@@ -25,6 +25,7 @@ flowchart TD
     
     %% Páginas Injetadas no Slot
     Slot --> Home[index.astro\n Viewport Travado]
+    Home --> HomeHero[HomeHero.astro\n Componente GSAP Observer]
     Slot --> Archive[archive.astro\n Scroll Horizontal]
     Slot --> About[about.astro\n Flexbox Simples]
     Slot --> Contact[contact.astro\n Flexbox + Dark Theme]
@@ -77,9 +78,11 @@ classDiagram
     }
 
     %% Páginas / Views
-    class HomeView {
-        <<View>>
+    class HomeHero {
+        <<Component>>
         +initGSAPObserver()
+        +onWheel()
+        +debounce()
     }
     class ArchiveView {
         <<View>>
@@ -125,6 +128,7 @@ classDiagram
     BackButton ..> AstroURL : Some na raiz
     
     LayoutAstro *-- HomeView : Injeta no slot
+    HomeView *-- HomeHero : Contém fisicamente
     LayoutAstro *-- ArchiveView : Injeta no slot
     LayoutAstro *-- AboutView : Injeta no slot
     LayoutAstro *-- ContactView : Injeta no slot
@@ -160,9 +164,9 @@ stateDiagram-v2
     Aberto --> Fechado : Clique fora / View Transition Completa
     
     note right of Fechado
-        A cor da Flor usa CSS 
-        mix-blend-mode: difference 
-        ou herda cor local.
+        A cor da Flor recebe props (estilo)
+        e visibilidade (hidden) a partir 
+        do navConfig.ts baseado na Rota.
     end note
 ```
 

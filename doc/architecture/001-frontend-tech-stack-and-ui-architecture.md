@@ -15,8 +15,8 @@ O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requ
 3. **Animações: GSAP (GreenSock)**
    Adoção do motor GSAP, em conjunto com seus plugins como ScrollTrigger e Observer, para gerenciar de forma robusta e performática a captura de intenções de scroll em páginas sem rolagem nativa, e cuidar das complexas animações de entrada e revelação de vídeos (prefetch em hover).
 
-4. **Gerenciamento de Estado Global: Nano Stores**
-   Adotado como a solução oficial para o compartilhamento de estado entre componentes visuais e a lógica de rotas (ex: informar o Menu Flutuante sobre o estilo atual e URL, independentemente da ilha interativa sendo usada).
+4. **Gerenciamento de Estado Global: Reatividade Nativa (Astro URL)**
+   Adoção do roteamento e propriedades atreladas à URL atual (`Astro.url.pathname`) como única fonte de verdade. Foi decidido remover a biblioteca externa Nano Stores em favor de configurações determinísticas baseadas em rotas (via `navConfig.ts`), garantindo zero dependências para gerir tema ou esconder componentes entre navegações com View Transitions.
 
 5. **Rejeição de Tema Global (Dark/Light Mode)**
    Ficou formalmente documentado e decidido que o site **não possui alternância de temas global** (toggle de tema). A variação entre interfaces claras (fundo off-white) e escuras (fundo preto) é estritamente atrelada ao *estilo da página específica* e ao seu contexto, nunca sendo uma configuração de preferência geral do usuário. 

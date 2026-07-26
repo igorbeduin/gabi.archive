@@ -1,0 +1,34 @@
+@use 'variables' as *;
+
+// Reset Global
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+// Configurações Root baseadas no dossier
+html, body {
+  width: 100vw;
+  height: 100vh;
+  
+  // Regra fundamental do projeto: viewport travado. 
+  // O scroll será gerenciado pelo GSAP/Event Listeners na maioria das telas.
+  // Rotas que rompem isso (como Archive ou Trabalho Destaque) farão override específico no nível do componente.
+  overflow: hidden; 
+
+  font-family: $font-body;
+  background-color: $color-offwhite;
+  color: $color-black;
+  
+  // Para prevenir overscroll no mac
+  overscroll-behavior: none;
+}
+
+
+
+// Links
+a {
+  text-decoration: none;
+  color: inherit;
+}

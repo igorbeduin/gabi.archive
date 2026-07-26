@@ -1,0 +1,35 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.scss';
+import Navigation from '../components/Navigation.astro';
+import BackButton from '../components/BackButton.astro';
+import { getNavConfig } from '../utils/navConfig';
+
+const { title = "Gabi.Archive" } = Astro.props;
+
+// Pega o path atual para configurar os elementos persistentes
+const currentPath = Astro.url.pathname;
+const navConfig = getNavConfig(currentPath);
+---
+
+<!DOCTYPE html>
+<html lang="pt-BR" data-current-path={currentPath}>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title}</title>
+  <ClientRouter />
+</head>
+<body>
+  
+  <Navigation styleType={navConfig.style} isHidden={navConfig.isHidden} />
+  <BackButton />
+
+  <main id="smooth-wrapper">
+    <div id="smooth-content">
+      <slot />
+    </div>
+  </main>
+
+</body>
+</html>

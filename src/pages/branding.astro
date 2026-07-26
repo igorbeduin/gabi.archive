@@ -1,0 +1,41 @@
+---
+import Layout from '../layouts/Layout.astro';
+import VideoHoverPreview from '../components/VideoHoverPreview.astro';
+
+// Mock de dados baseado no dossiê
+const brandingCases = [
+  { title: "Leticila Piercer", slug: "leticila-piercer", video: "https://www.w3schools.com/html/mov_bbb.mp4" },
+  { title: "Lang'Art", slug: "lang-art", video: "https://www.w3schools.com/html/mov_bbb.mp4" },
+  { title: "Catarine Camargo", slug: "catarine-camargo", video: "https://www.w3schools.com/html/mov_bbb.mp4" }
+];
+---
+
+<Layout title="Branding | Gabi.Archive">
+  <div class="branding-container">
+    <div class="cases-list">
+      {brandingCases.map((project) => (
+        <VideoHoverPreview 
+          title={project.title} 
+          slug={project.slug} 
+          videoSrc={project.video} 
+        />
+      ))}
+    </div>
+  </div>
+</Layout>
+
+<style lang="scss">
+  .branding-container {
+    padding: 6rem 4rem;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: left; // Branding é alinhado à esquerda
+    
+    .cases-list {
+      display: flex;
+      flex-direction: column;
+    }
+  }
+</style>

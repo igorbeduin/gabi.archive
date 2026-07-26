@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Home | Gabi.Archive">
+  <div class="home-container">
+    <h1>Gabi Archive</h1>
+    <p>Bem-vindo. A interface está travada (100vh/100vw). O scroll nativo está desabilitado aqui conforme as regras globais.</p>
+  </div>
+</Layout>
+
+<style lang="scss">
+  .home-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    width: 100vw;
+  }
+</style>

@@ -1,0 +1,24 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<!-- A página de contato tem fundo preto segundo os testes prévios! Gerenciaremos isso localmente -->
+<Layout title="Contato | Gabi.Archive">
+  <div class="contact-container">
+    <h1>Vamos conversar.</h1>
+    <p>Links e formulário / infos de contato.</p>
+  </div>
+</Layout>
+
+<style lang="scss">
+  .contact-container {
+    padding: 6rem 2rem;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background-color: $color-black;
+    color: $color-offwhite;
+  }
+</style>

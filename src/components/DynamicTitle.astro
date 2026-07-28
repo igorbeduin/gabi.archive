@@ -1,0 +1,30 @@
+---
+interface Props {
+	text: string;
+}
+
+const { text } = Astro.props;
+
+// Pega a primeira letra e o restante
+const firstChar = text.charAt(0);
+const restOfText = text.slice(1);
+---
+
+<div class="dynamic-title">
+	<span class="pixel-char">{firstChar}</span>{restOfText}
+</div>
+
+<style>
+	.dynamic-title {
+		font-family: var(--font-base);
+		font-size: 4rem;
+		font-weight: 700;
+		display: inline-block;
+	}
+	
+	.pixel-char {
+		font-family: var(--font-pixel);
+		font-size: 1.1em; /* Ajuste visual devido à diferença das fontes */
+		vertical-align: baseline;
+	}
+</style>

@@ -1,43 +1,50 @@
-# Astro Starter Kit: Minimal
+# Gabi Archive - Portfólio Digital
 
-```sh
-npm create astro@latest -- --template minimal
-```
+Este é o repositório oficial do portfólio digital da Gabi. Uma interface altamente imersiva construída com Astro, GSAP e SCSS, projetada para destacar projetos de design, branding e experimentos visuais.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## 🚀 Arquitetura e Stack Tecnológica
 
-## 🚀 Project Structure
+O projeto é construído em cima da arquitetura de **Ilhas (Islands Architecture)** utilizando as seguintes tecnologias:
 
-Inside of your Astro project, you'll see the following folders and files:
+*   **Astro:** Framework estático focado em conteúdo (SSG) provendo altíssima velocidade e transições de página nativas (View Transitions API).
+*   **GSAP (GreenSock):** Motor principal de animação para scroll locking, observers e interações complexas baseadas no cursor/gestos.
+*   **Sass/SCSS:** Estilização com escopo e organização componentizada sem poluição visual do HTML.
 
+Consulte a pasta `doc/architecture` para ler os *Architecture Decision Records (ADRs)* detalhados do projeto.
+
+## 🧠 Linguagem Ubíqua
+
+Para navegação no código e entendimento do projeto, adota-se a seguinte taxonomia:
+
+*   **Case / Project**: Cada trabalho de design (representado no componente `ProjectCard`).
+*   **Showcase**: A tela imersiva de detalhamento de um Case (scroll vertical).
+*   **Archive**: A galeria de experimentos com scroll horizontal (`ArchiveGallery` e `ArchiveItem`).
+*   **NavMenu & NavDrawer**: Menu global flutuante esquerdo.
+*   **ReturnButton**: Botão global flutuante direito.
+*   **DynamicTitle**: Componente tipográfico híbrido (pixelado + fonte base).
+*   **GlobalBackgroundVideo & VideoHoverTrigger**: Mecânica de eventos para exibir os vídeos no fundo de forma otimizada, evitando *Race Conditions*.
+
+## 🧞 Comandos Locais
+
+Para rodar este projeto na sua máquina local:
+
+| Comando | Ação |
+| :--- | :--- |
+| `npm install` | Instala as dependências |
+| `npm run dev` | Inicia o servidor local em `localhost:4321` |
+| `npm run build` | Compila o build de produção na pasta `./dist/` |
+| `npm run preview` | Testa localmente a versão final gerada no build |
+
+## 📁 Estrutura de Diretórios
 ```text
 /
-├── public/
+├── doc/
+│   └── architecture/          # Registros de Decisões de Arquitetura (ADRs)
+├── public/                    # Assets estáticos globais
 ├── src/
-│   └── pages/
-│       └── index.astro
+│   ├── components/            # Componentes reutilizáveis (NavMenu, GlobalBackgroundVideo, etc)
+│   ├── layouts/               # Layout base com viewport travado (Layout.astro)
+│   ├── pages/                 # Rotas (index, about, contato, archive, trabalhos)
+│   └── styles/                # SCSS globais e tipografia
 └── package.json
 ```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).

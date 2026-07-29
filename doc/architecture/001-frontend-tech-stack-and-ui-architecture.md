@@ -15,8 +15,11 @@ O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requ
 3. **Animações: GSAP (GreenSock)**
    Adoção do motor GSAP, em conjunto com seus plugins como ScrollTrigger e Observer, para gerenciar de forma robusta e performática a captura de intenções de scroll em páginas sem rolagem nativa, e cuidar das complexas animações de entrada e revelação de vídeos (prefetch em hover).
 
-4. **Gerenciamento de Estado Global: Nano Stores**
-   Adotado como a solução oficial para o compartilhamento de estado entre componentes visuais e a lógica de rotas (ex: informar o Menu Flutuante sobre o estilo atual e URL, independentemente da ilha interativa sendo usada).
+4. **Gerenciamento de Estado — Hierarquia de Preferência**
+   Definimos uma hierarquia clara para evitar complexidade desnecessária no gerenciamento de estado:
+   1. **URL Nativa do Astro (`Astro.url`):** Preferência máxima. Estado derivado da rota (ex: saber qual página está ativa para estilizar o NavMenu) deve ser lido diretamente da URL nativa, sem stores.
+   2. **Eventos DOM Customizados (`CustomEvent`):** Para comunicação entre componentes na mesma página (ex: `VideoHoverTrigger` notificando `GlobalBackgroundVideo` sobre mouseenter/mouseleave).
+   3. **Nano Stores (último recurso):** Reservado exclusivamente para estado global que precisa persistir entre rotas e ser reativo cross-component (ex: `activeVideoSrc` do player de background, estado de loading de mídia). Adotado por ser framework-agnostic, com ~1KB de tamanho e compatibilidade nativa com Astro.
 
 5. **Rejeição de Tema Global (Dark/Light Mode)**
    Ficou formalmente documentado e decidido que o site **não possui alternância de temas global** (toggle de tema). A variação entre interfaces claras (fundo off-white) e escuras (fundo preto) é estritamente atrelada ao *estilo da página específica* e ao seu contexto, nunca sendo uma configuração de preferência geral do usuário. 

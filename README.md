@@ -40,6 +40,7 @@ Para rodar este projeto na sua máquina local:
 /
 ├── doc/
 │   └── architecture/          # Registros de Decisões de Arquitetura (ADRs)
+│   └── specs/                 # Tech Specs detalhadas por Milestone
 ├── public/                    # Assets estáticos globais
 ├── src/
 │   ├── components/            # Componentes reutilizáveis (NavMenu, GlobalBackgroundVideo, etc)

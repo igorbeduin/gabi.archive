@@ -1,0 +1,29 @@
+# Tech Spec M3-03: TDD Core Mechanics (Anti-Race & Lifecycles)
+
+## Objetivo
+Mapear e planejar os testes críticos de arquitetura (ADRs) que devem ser protegidos contra regressões no desenvolvimento futuro, utilizando a infraestrutura criada no M3-01 e M3-02.
+
+## Pré-requisitos
+- [ ] M3-01 e M3-02 concluídos.
+- [ ] ADRs compreendidas pelo desenvolvedor.
+
+---
+
+## Instruções de Implementação (Planejamento de Testes)
+
+O `project-developer` DEVE utilizar esta spec como checklist de testes TDD durante o Milestone 4.
+
+### 1. View Transitions & Memory Leaks (Ref: ADR 001)
+Ao implementar animações GSAP (como o drawer do NavMenu ou o background video):
+- **Teste Unitário (Vitest)**: Simular a navegação (trigger do evento `astro:before-swap`) e verificar se os hooks de limpeza do GSAP (`window.__gsapCleanups`) são chamados e esvaziados, prevenindo memory leaks.
+
+### 2. Video Hover Anti-Race Condition (Ref: ADR 003)
+A funcionalidade de hover sobre textos de projetos na tela Branding/Trabalhos possui lógica de debounce.
+- **Teste Unitário (Vitest)**: Simular múltiplos eventos sequenciais de `mouseenter` e `mouseleave` num intervalo menor que 80ms e verificar (usando timer mocks) que o `CustomEvent` de `video-stop` é adequadamente cancelado e não interrompe a promise do vídeo de background.
+
+### 3. Navegação por Intenção (Observer na Home)
+- **Teste E2E (Playwright)**: Acessar a Home, despachar eventos de `wheel` e verificar se as classes CSS das seções (`.home-section--active`) mudam na ordem correta, já que não há scroll nativo.
+
+## Critérios de Aceite
+- [ ] Todos os testes acima foram devidamente criados, estão falhando (Red), foram codificados (Green) e refatorados (Refactor) de acordo com o paradigma TDD.
+- [ ] Nenhuma pull request ou milestone é aceita sem a cobertura desses mecanismos de defesa da arquitetura.

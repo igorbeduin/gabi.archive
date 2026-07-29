@@ -1,0 +1,25 @@
+---
+import Layout from "@layouts/Layout.astro";
+
+// Essencial para gerar páginas dinâmicas no modo estático
+export function getStaticPaths() {
+    return [{ params: { slug: "placeholder" } }];
+}
+
+const { slug } = Astro.params;
+---
+
+<Layout title={`Showcase — ${slug}`}>
+    <section class="page-showcase">
+        <h1>Showcase: {slug}</h1>
+        <p>Placeholder</p>
+    </section>
+</Layout>
+
+<style lang="scss">
+    .page-showcase {
+        width: 100%;
+        min-height: 100%;
+        overflow-y: auto;
+    }
+</style>

@@ -1,0 +1,29 @@
+// ==============================================
+// Design Tokens — gabi.archive
+// ==============================================
+
+// --- Cores Base ---
+$color-bg-light:   #f5f5f0;    // Off-white (About, Home)
+$color-bg-dark:    #0a0a0a;    // Quase-preto (Contato)
+$color-text-dark:  #1a1a1a;    // Tipografia sobre fundo claro
+$color-text-light: #f5f5f0;    // Tipografia sobre fundo escuro
+$color-accent:     #e8528a;    // Rosa — sotaque da marca (flor, highlights)
+
+// --- Espaçamento e Layout ---
+$viewport-width:  100vw;
+$viewport-height: 100dvh;      // dvh é mais confiável em mobile que vh
+$gutter:          clamp(16px, 2vw, 32px);
+$nav-z-index:     1000;
+$video-z-index:   -1;
+
+// --- Breakpoints ---
+$bp-mobile:  480px;
+$bp-tablet:  768px;
+$bp-desktop: 1024px;
+$bp-wide:    1440px;
+
+// --- Timing (Animações GSAP) ---
+$transition-fast:    0.2s;
+$transition-default: 0.3s;
+$transition-slow:    0.6s;
+$ease-default:       cubic-bezier(0.25, 0.1, 0.25, 1);

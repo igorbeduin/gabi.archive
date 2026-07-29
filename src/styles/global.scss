@@ -1,0 +1,59 @@
+// ==============================================
+// Reset e Estilos Globais — gabi.archive
+// ==============================================
+@use 'variables' as *;
+@use 'typography' as *;
+
+// --- Reset Mínimo ---
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    font-family: $font-body;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+
+    // Viewport travado
+    overflow: hidden;
+    height: $viewport-height;
+    width: $viewport-width;
+}
+
+body {
+    min-height: $viewport-height;
+    width: $viewport-width;
+    overflow: hidden;
+    color: $color-text-dark;
+    background-color: $color-bg-light;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+img,
+video {
+    display: block;
+    max-width: 100%;
+}
+
+// --- Utilitários ---
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

@@ -1,0 +1,82 @@
+---
+/**
+ * DynamicTitle.astro
+ *
+ * Componente de tipografia híbrida da marca.
+ * A primeira letra recebe a fonte pixelada (PF Pixel Script),
+ * o restante recebe a fonte de display (Aptos Display).
+ */
+
+interface Props {
+    text: string;
+    tag?: "h1" | "h2" | "h3" | "span" | "p";
+    size?: "xl" | "2xl" | "3xl" | "hero";
+    class?: string;
+}
+
+const {
+    text,
+    tag: Tag = "h2",
+    size = "2xl",
+    class: className = "",
+} = Astro.props;
+
+// Dividimos a string diretamente no servidor (Zero JS no cliente)
+const firstLetter = text.charAt(0);
+const restOfText = text.slice(1);
+---
+
+<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className]}>
+    <span class="dynamic-title__pixel" aria-hidden="true">{firstLetter}</span>
+    <span class="dynamic-title__display">{restOfText}</span>
+    <!-- Texto completo e legível para leitores de tela (Acessibilidade) -->
+    <span class="visually-hidden">{text}</span>
+</Tag>
+
+<style lang="scss">
+    .dynamic-title {
+        display: inline-flex; // Permite usar tanto em blocos H1 quanto no meio de frases
+        align-items: baseline;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+
+        &__pixel {
+            font-family: $font-pixel;
+            position: relative;
+            top: 0.05em; // Alinha a base da fonte pixelada com a fonte display
+        }
+
+        &__display {
+            font-family: $font-display;
+            font-weight: 400;
+            text-transform: lowercase;
+        }
+
+        // --- Escalas de tamanho (variáveis injetadas pelo global) ---
+        &--xl {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-xl;
+            }
+        }
+        &--2xl {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-2xl;
+            }
+        }
+        &--3xl {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-3xl;
+            }
+        }
+        &--hero {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-hero;
+            }
+        }
+    }
+</style>

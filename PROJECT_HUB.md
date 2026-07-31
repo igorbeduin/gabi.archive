@@ -31,10 +31,11 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **[2.4 DynamicTitle](repo/doc/specs/milestone-2/M2-04-dynamic-title-component.md)**: Desenvolver componente base `DynamicTitle.astro` (tipografia híbrida).
   - [x] **[2.5 Pages](repo/doc/specs/milestone-2/M2-05-static-page-scaffolding.md)**: Criar as páginas estáticas vazias vinculadas ao `Layout.astro` (index, about, contato, archive, branding, trabalhos).
 
-- [ ] **Milestone 3: Qualidade e Testes (TDD)**
-  - [ ] **[3.1 Vitest](repo/doc/specs/milestone-3/M3-01-vitest-setup.md)**: Configurar o Vitest no projeto Astro para permitir testes unitários e de componentes DOM.
-  - [ ] **[3.2 Playwright](repo/doc/specs/milestone-3/M3-02-playwright-setup.md)**: Configurar o Playwright para testes End-to-End e interações de interface.
-  - [ ] **[3.3 TDD Core Mechanics](repo/doc/specs/milestone-3/M3-03-tdd-core-mechanics.md)**: Planejar os testes críticos de arquitetura (ADRs) contra regressões (GSAP, ViewTransitions).
+- [x] **Milestone 3: Qualidade e Testes (TDD)**
+  - [x] **[3.0 Biome]**: Instalação e configuração do Biome (linter e formatador de código com scripts `lint`, `lint:fix` e `format`).
+  - [x] **[3.1 Vitest](repo/doc/specs/milestone-3/M3-01-vitest-setup.md)**: Configurar o Vitest no projeto Astro para permitir testes unitários e de componentes DOM.
+  - [x] **[3.2 Playwright](repo/doc/specs/milestone-3/M3-02-playwright-setup.md)**: Configurar o Playwright para testes End-to-End e interações de interface.
+  - [x] **[3.3 TDD Core Mechanics](repo/doc/specs/milestone-3/M3-03-tdd-core-mechanics.md)**: Planejar os testes críticos de arquitetura (ADRs) contra regressões (GSAP, ViewTransitions).
 
 - [ ] **Milestone 4: Desenvolvimento de Funcionalidades e Telas**
   - [ ] **[4.1 Global Components](repo/doc/specs/milestone-4/M4-01-global-components.md)**: Desenvolver `NavMenu.astro` (flor + drawer) e `ReturnButton.astro` com transições de estado.
@@ -53,7 +54,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` (fundação frontend da Milestone 2 concluída e pronta para Milestone 3/4).
+- **Branch ativa**: `interactive-coding` (Milestones 2 e 3 concluídas, pronta para Milestone 4).
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 
 ### Histórico de Rollback

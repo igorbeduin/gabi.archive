@@ -1,9 +1,9 @@
 ---
-import Layout from "@layouts/Layout.astro";
+import Layout from '@layouts/Layout.astro';
 
 // Essencial para gerar páginas dinâmicas no modo estático
 export function getStaticPaths() {
-    return [{ params: { slug: "placeholder" } }];
+  return [{ params: { slug: 'placeholder' } }];
 }
 
 const { slug } = Astro.params;

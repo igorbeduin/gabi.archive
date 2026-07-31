@@ -8,18 +8,13 @@
  */
 
 interface Props {
-    text: string;
-    tag?: "h1" | "h2" | "h3" | "span" | "p";
-    size?: "xl" | "2xl" | "3xl" | "hero";
-    class?: string;
+  text: string;
+  tag?: 'h1' | 'h2' | 'h3' | 'span' | 'p';
+  size?: 'xl' | '2xl' | '3xl' | 'hero';
+  class?: string;
 }
 
-const {
-    text,
-    tag: Tag = "h2",
-    size = "2xl",
-    class: className = "",
-} = Astro.props;
+const { text, tag: Tag = 'h2', size = '2xl', class: className = '' } = Astro.props;
 
 // Dividimos a string diretamente no servidor (Zero JS no cliente)
 const firstLetter = text.charAt(0);

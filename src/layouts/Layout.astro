@@ -1,19 +1,19 @@
 ---
-import { ClientRouter } from "astro:transitions";
-import "../styles/global.scss";
-import NavMenu from "@components/NavMenu.astro";
-import ReturnButton from "@components/ReturnButton.astro";
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.scss';
+import NavMenu from '@components/NavMenu.astro';
+import ReturnButton from '@components/ReturnButton.astro';
 
 interface Props {
-    title: string;
-    description?: string;
-    bgColor?: "light" | "dark";
+  title: string;
+  description?: string;
+  bgColor?: 'light' | 'dark';
 }
 
 const {
-    title,
-    description = "Portfólio digital de Gabi — Designer Gráfico e Artista Multimídia",
-    bgColor = "light",
+  title,
+  description = 'Portfólio digital de Gabi — Designer Gráfico e Artista Multimídia',
+  bgColor = 'light',
 } = Astro.props;
 
 const currentPath = Astro.url.pathname;

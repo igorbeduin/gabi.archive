@@ -12,6 +12,7 @@ interface Props {
   tag?: 'h1' | 'h2' | 'h3' | 'span' | 'p';
   size?: 'xl' | '2xl' | '3xl' | 'hero';
   class?: string;
+  style?: string | Record<string, string>;
   outlined?: boolean;
 }
 
@@ -20,6 +21,7 @@ const {
   tag: Tag = 'h2',
   size = '2xl',
   class: className = '',
+  style,
   outlined = false,
 } = Astro.props;
 
@@ -28,7 +30,7 @@ const firstLetter = text.charAt(0);
 const restOfText = text.slice(1);
 ---
 
-<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined }]}>
+<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined }]} style={style}>
     <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter}>{firstLetter}</span>
     <span class="dynamic-title__display" data-text={restOfText}>{restOfText}</span>
     <!-- Texto completo e legível para leitores de tela (Acessibilidade) -->
@@ -40,13 +42,14 @@ const restOfText = text.slice(1);
         display: inline-flex; // Permite usar tanto em blocos H1 quanto no meio de frases
         align-items: baseline;
         line-height: 1;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.04em; // Ajustado para deixar as letras mais próximas
         white-space: nowrap;
 
         &__pixel {
             font-family: $font-pixel;
             position: relative;
-            top: 0.05em; // Alinha a base da fonte pixelada com a fonte display
+            top: 0.05em;
+            margin-right: -0.05em; // Aproxima a fonte display da pixel
         }
 
         &__display {
@@ -57,11 +60,13 @@ const restOfText = text.slice(1);
         }
 
         &--outlined {
-            padding: 0.1em; // Previne o corte do contorno
+            padding: 0.1em;
+            position: relative;
+            z-index: 0; // Cria contexto de empilhamento para que os pseudo-elementos fiquem no fundo
 
             .dynamic-title__pixel,
             .dynamic-title__display {
-                z-index: 1;
+                // Remove z-index: 1 para respeitar o contexto do pai
 
                 &::before {
                     content: attr(data-text);

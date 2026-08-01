@@ -9,11 +9,14 @@
 import DynamicTitle from './DynamicTitle.astro';
 
 const navLinks = [
-  { href: '/about', labels: ['About me'] },
-  { href: '/archive', labels: ['Archive'] },
-  { href: '/branding', labels: ['Branding'] },
-  { href: '/trabalhos', labels: ['Trabalhos', 'Selecionados'] },
-  { href: '/contato', labels: ['Contato'] },
+  { href: '/about', lines: [{ text: 'About me' }] },
+  { href: '/archive', lines: [{ text: 'Archive' }] },
+  { href: '/branding', lines: [{ text: 'Branding' }] },
+  {
+    href: '/trabalhos',
+    lines: [{ text: 'Trabalhos' }, { text: 'Selecionados', offsetX: '-25px' }],
+  },
+  { href: '/contato', lines: [{ text: 'Contato' }] },
 ];
 ---
 
@@ -28,12 +31,18 @@ const navLinks = [
       {
         navLinks.map((link) => (
           <li class="nav-drawer__item">
-            <a href={link.href} class="nav-drawer__link">
-              {link.labels.map(l => (
-                <DynamicTitle text={l} tag="span" size="xl" outlined={true} />
-              ))}
-            </a>
-          </li>
+          <a href={link.href} class="nav-drawer__link">
+            {link.lines.map(line => (
+              <DynamicTitle 
+                text={line.text} 
+                tag="span" 
+                size="xl" 
+                outlined={true} 
+                style={line.offsetX ? `transform: translateX(${line.offsetX})` : undefined}
+              />
+            ))}
+          </a>
+        </li>
         ))
       }
     </ul>
@@ -57,7 +66,7 @@ const navLinks = [
       list-style: none;
       display: flex;
       flex-direction: row;
-      gap: 1rem;
+      gap: 1.5rem; // Aumentado o gap entre os menus
       align-items: center;
     }
 

@@ -38,7 +38,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **[3.3 TDD Core Mechanics](repo/doc/specs/milestone-3/M3-03-tdd-core-mechanics.md)**: Planejar os testes críticos de arquitetura (ADRs) contra regressões (GSAP, ViewTransitions).
 
 - [ ] **Milestone 4: Desenvolvimento de Funcionalidades e Telas**
-  - [ ] **[4.1 Global Components](repo/doc/specs/milestone-4/M4-01-global-components.md)**: Desenvolver `NavMenu.astro` (flor + drawer) e `ReturnButton.astro` com transições de estado.
+  - [x] **[4.1 Global Components](repo/doc/specs/milestone-4/M4-01-global-components.md)**: Desenvolver `NavMenu.astro` (flor + drawer) e `ReturnButton.astro` com transições de estado.
   - [ ] **[4.2 Home](repo/doc/specs/milestone-4/M4-02-home-gsap-animations.md)**: Implementar animações GSAP Observer no arquivo `index.astro`.
   - [ ] **[4.3 Rotas Base](repo/doc/specs/milestone-4/M4-03-about-contact-routes.md)**: Montar layouts fluidos de `about.astro` e `contato.astro`.
   - [ ] **[4.4 O Acervo (Archive)](repo/doc/specs/milestone-4/M4-04-archive-gallery.md)**: Codificar `ArchiveGallery.astro` e `ArchiveItem.astro` (scroll horizontal + tooltip).

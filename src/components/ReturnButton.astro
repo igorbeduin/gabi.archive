@@ -1,0 +1,59 @@
+---
+
+---
+
+<a
+    href="/"
+    class="return-button"
+    id="return-button"
+    aria-label="Voltar para a Home"
+>
+    <span class="return-button__arrow">←</span>
+    <span class="return-button__text">voltar</span>
+</a>
+
+<style lang="scss">
+    .return-button {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: $font-body;
+        font-size: $text-sm;
+        text-transform: lowercase;
+        text-decoration: none;
+        color: inherit;
+        opacity: 1;
+        transition: opacity $transition-default $ease-default;
+
+        &--hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        &__arrow {
+            font-size: 1.2em;
+            display: inline-block;
+            transition: transform $transition-fast;
+        }
+        &:hover &__arrow {
+            transform: translateX(-4px);
+        }
+    }
+</style>
+
+<script>
+    function initReturnButton() {
+        const btn = document.getElementById("return-button");
+        if (!btn) {
+            return;
+        }
+        function updateVisibility() {
+            const isHome = window.location.pathname === "/";
+            btn?.classList.toggle("return-button--hidden", isHome);
+        }
+
+        updateVisibility();
+        document.addEventListener("astro:page-load", updateVisibility);
+    }
+    initReturnButton();
+</script>

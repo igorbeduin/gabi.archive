@@ -16,7 +16,12 @@
       "alt": "Processo criativo",
       "fullWidth": true
     },
-    { "type": "image", "src": "/images/archive/chaveiro.png", "alt": "Aplicação em cartão", "fullWidth": false }
+    {
+      "type": "image",
+      "src": "/images/archive/chaveiro.png",
+      "alt": "Aplicação em cartão",
+      "fullWidth": false
+    }
   ],
   "videoPreview": "/videos/hover/leticia.gif"
 }

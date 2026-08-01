@@ -1,11 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('SEO Structural', () => {
   test('should have basic SEO tags on homepage', async ({ page }) => {
     await page.goto('/');
 
     await expect(page).toHaveTitle('Home | gabi.archive');
-    
+
     const canonical = page.locator('link[rel="canonical"]');
     await expect(canonical).toHaveAttribute('href', 'https://gabi.archive/');
 
@@ -22,7 +22,10 @@ test.describe('SEO Structural', () => {
     await expect(page).toHaveTitle('Letícia Piercer | gabi.archive');
 
     const metaDesc = page.locator('meta[name="description"]');
-    await expect(metaDesc).toHaveAttribute('content', 'Identidade visual completa para estúdio de piercing.');
+    await expect(metaDesc).toHaveAttribute(
+      'content',
+      'Identidade visual completa para estúdio de piercing.'
+    );
 
     const ogImage = page.locator('meta[property="og:image"]');
     const imageContent = await ogImage.getAttribute('content');

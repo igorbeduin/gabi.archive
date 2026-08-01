@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('Showcase Route', () => {
   test('should render leticia-piercer case with content layer data', async ({ page }) => {

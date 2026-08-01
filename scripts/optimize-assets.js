@@ -28,7 +28,7 @@ async function ensureDirs() {
 async function optimizeImage(srcPath, destDir, filename) {
   const ext = path.extname(filename);
   const basename = path.basename(filename, ext);
-  
+
   // Copy original (PNG/JPG)
   await fs.copyFile(srcPath, path.join(destDir, filename));
   console.log(`Copied: ${filename}`);
@@ -37,7 +37,8 @@ async function optimizeImage(srcPath, destDir, filename) {
   if (ext === '.png' || ext === '.jpg' || ext === '.jpeg') {
     try {
       const stats = await fs.stat(srcPath);
-      if (stats.size > 102400) { // Only convert if > 100KB for WebP, just a basic heuristic, or convert all
+      if (stats.size > 102400) {
+        // Only convert if > 100KB for WebP, just a basic heuristic, or convert all
         await sharp(srcPath)
           .webp({ quality: 80 })
           .toFile(path.join(destDir, `${basename}.webp`));
@@ -86,7 +87,7 @@ async function run() {
       console.log(`Missing or error with asset: ${item.src} - ${e.message}`);
     }
   }
-  
+
   console.log('Asset optimization complete.');
 }
 

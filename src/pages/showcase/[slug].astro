@@ -1,8 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
-import Layout from '@layouts/Layout.astro';
-import ShowcaseLayout from '@components/ShowcaseLayout.astro';
 import ResponsiveImage from '@components/ResponsiveImage.astro';
+import ShowcaseLayout from '@components/ShowcaseLayout.astro';
+import Layout from '@layouts/Layout.astro';
 
 export async function getStaticPaths() {
   const cases = await getCollection('showcase');

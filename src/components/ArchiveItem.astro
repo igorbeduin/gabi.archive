@@ -1,4 +1,6 @@
 ---
+import ResponsiveImage from './ResponsiveImage.astro';
+
 interface Props {
   src: string;
   alt: string;
@@ -11,12 +13,14 @@ const { src, alt, title, date, client } = Astro.props;
 ---
 
 <figure class="archive-item">
-  <img
-    src={src}
-    alt={alt}
-    class="archive-item__image"
-    loading="lazy"
-  />
+  <div class="archive-item__image-container">
+    <ResponsiveImage
+      src={src.replace(/\.[^/.]+$/, '')}
+      alt={alt}
+      class="archive-item__image"
+      loading="lazy"
+    />
+  </div>
   <figcaption class="archive-item__tooltip">
     <span class="archive-item__title">{title}</span>
     <span class="archive-item__date">{date}</span>
@@ -30,11 +34,22 @@ const { src, alt, title, date, client } = Astro.props;
     height: calc(50% - #{$gutter} / 2);
     flex-shrink: 0;
 
-    &__image {
+    &__image-container {
       height: 100%;
       width: auto;
-      object-fit: contain;
       border-radius: 4px;
+      overflow: hidden;
+
+      :global(.responsive-image-wrapper) {
+        height: 100%;
+        width: 100%;
+      }
+
+      :global(img) {
+        height: 100%;
+        width: auto;
+        object-fit: contain;
+      }
     }
 
     &__tooltip {

@@ -14,10 +14,9 @@ test.describe('Showcase Route', () => {
     await expect(mediaItems).toHaveCount(3);
 
     const images = page.locator('.showcase-media__image');
-    await expect(images).toHaveCount(2);
+    await expect(images).toHaveCount(3);
 
     const video = page.locator('.showcase-media__video');
-    await expect(video).toHaveCount(1);
-    await expect(video).toHaveAttribute('autoplay', '');
+    await expect(video).toHaveCount(0);
   });
 });

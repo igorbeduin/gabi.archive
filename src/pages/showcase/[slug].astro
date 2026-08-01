@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Layout from '@layouts/Layout.astro';
 import ShowcaseLayout from '@components/ShowcaseLayout.astro';
+import ResponsiveImage from '@components/ResponsiveImage.astro';
 
 export async function getStaticPaths() {
   const cases = await getCollection('showcase');
@@ -18,7 +19,7 @@ const { caseData } = Astro.props;
   <ShowcaseLayout title={caseData.title}>
     {caseData.media.map((item) => (
       <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>
-        {item.type === 'video' ? (
+        {item.type === 'video' && (
           <video
             src={item.src}
             autoplay
@@ -27,11 +28,19 @@ const { caseData } = Astro.props;
             playsinline
             class="showcase-media__video"
           />
-        ) : (
+        )}
+        {item.type === 'gif' && (
           <img
             src={item.src}
             alt={item.alt}
             loading="lazy"
+            class="showcase-media__image"
+          />
+        )}
+        {item.type === 'image' && (
+          <ResponsiveImage
+            src={item.src.replace(/\.[^/.]+$/, '')}
+            alt={item.alt}
             class="showcase-media__image"
           />
         )}

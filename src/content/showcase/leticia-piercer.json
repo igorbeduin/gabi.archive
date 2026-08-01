@@ -6,17 +6,17 @@
   "media": [
     {
       "type": "image",
-      "src": "/images/gabi.gif",
+      "src": "/images/showcase/panel.png",
       "alt": "Logo Letícia Piercer",
       "fullWidth": true
     },
     {
-      "type": "video",
-      "src": "/videos/leticia.mp4",
+      "type": "gif",
+      "src": "/videos/showcase/gabi.gif",
       "alt": "Processo criativo",
       "fullWidth": true
     },
-    { "type": "image", "src": "/images/gabi.gif", "alt": "Aplicação em cartão", "fullWidth": false }
+    { "type": "image", "src": "/images/archive/chaveiro.png", "alt": "Aplicação em cartão", "fullWidth": false }
   ],
-  "videoPreview": "/videos/leticia.mp4"
+  "videoPreview": "/videos/hover/leticia.gif"
 }

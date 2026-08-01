@@ -1,13 +1,10 @@
 ---
 ---
-<video
+<img
   class="global-bg-video"
   id="global-bg-video"
-  muted
-  playsinline
-  preload="auto"
   aria-hidden="true"
-></video>
+/>
 
 <style lang="scss">
   .global-bg-video {
@@ -26,16 +23,15 @@
   import { gsap } from 'gsap';
 
   function initGlobalBackgroundVideo() {
-    const video = document.getElementById('global-bg-video') as HTMLVideoElement;
+    const video = document.getElementById('global-bg-video') as HTMLImageElement;
     if (!video) return;
 
-    let playPromise: Promise<void> | undefined;
     let currentSrc = '';
 
     function handlePlay(e: CustomEvent<{ src: string }>) {
       const { src } = e.detail;
 
-      if (src === currentSrc && !video.paused) return;
+      if (src === currentSrc && gsap.getProperty(video, 'opacity') === 1) return;
 
       gsap.killTweensOf(video);
 
@@ -43,9 +39,6 @@
         video.src = src;
         currentSrc = src;
       }
-
-      playPromise = video.play();
-      playPromise.catch(() => {});
 
       gsap.to(video, {
         opacity: 1,
@@ -63,16 +56,6 @@
         duration: 0.3,
         ease: 'power2.in',
         overwrite: true,
-        onComplete: () => {
-          if (playPromise !== undefined) {
-            playPromise
-              .then(() => {
-                video.pause();
-                video.currentTime = 0;
-              })
-              .catch(() => {});
-          }
-        },
       });
 
       currentSrc = '';

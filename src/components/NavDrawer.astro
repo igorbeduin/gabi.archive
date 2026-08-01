@@ -17,16 +17,28 @@ const navLinks = [
 ];
 ---
 
-<div class="nav-drawer" id="nav-drawer" role="dialog" aria-label="Menu de navegação">
+<div
+  class="nav-drawer"
+  id="nav-drawer"
+  role="dialog"
+  aria-label="Menu de navegação"
+>
   <nav>
     <ul class="nav-drawer__list">
-      {navLinks.map((link) => (
-        <li class="nav-drawer__item">
-          <a href={link.href} class="nav-drawer__link">
-            <DynamicTitle text={link.label} tag="span" size="xl" outlined={true} />
-          </a>
-        </li>
-      ))}
+      {
+        navLinks.map((link) => (
+          <li class="nav-drawer__item">
+            <a href={link.href} class="nav-drawer__link">
+              <DynamicTitle
+                text={link.label}
+                tag="span"
+                size="xl"
+                outlined={true}
+              />
+            </a>
+          </li>
+        ))
+      }
     </ul>
   </nav>
 </div>
@@ -54,10 +66,11 @@ const navLinks = [
     &__link {
       color: $color-text-light;
       text-decoration: none;
-      transition: color $transition-fast;
+      transition: transform $transition-fast;
+      display: inline-block;
 
       &:hover {
-        color: $color-accent;
+        transform: scale(1.05);
       }
     }
   }

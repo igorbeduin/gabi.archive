@@ -1,0 +1,80 @@
+---
+import DynamicTile from "@components/DynamicTitle.astro";
+
+const navLinks = [
+    { href: "/about", label: "About me" },
+    { href: "/archive", label: "Archive" },
+    { href: "/branding", label: "Branding" },
+    { href: "/trabalhos", label: "Trabalhos" },
+    { href: "/contato", label: "Contato" },
+];
+---
+
+<div
+    class="nav-drawer"
+    id="nav-drawer"
+    role="dialog"
+    aria-label="Menu de navegação"
+>
+    <nav>
+        <ul class="nav-drawer__list">
+            {
+                navLinks.map((link) => (
+                    <li class="nav_drawer__items">
+                        <a href={link.href} class="nav=drawer__link">
+                            <dynamicTitle
+                                text={link.label}
+                                tag="span"
+                                size="xl"
+                            />
+                        </a>
+                    </li>
+                ))
+            }
+        </ul>
+    </nav>
+</div>
+
+<style lang="scss">
+    @use '../styles/_variables.scss' as *;
+    @use '../styles/_typography.scss' as *;
+
+    .nav-drawer {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: calc($nav-z-index - 1);
+        background: rgba(0, 0, 0, 0.85);
+        backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        opacity: 0;
+        transform: translateX(-20px);
+        pointer-events: none;
+
+        &.is-open {
+            pointer-events: auto;
+        }
+
+        &__list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        &__link {
+            color: $color-text-light;
+            text-decoration: none;
+            transition: color $transition-fast
+
+            &:hover {
+                color: $color-accent;
+            }
+        }
+    }
+</style>

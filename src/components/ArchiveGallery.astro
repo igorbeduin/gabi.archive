@@ -1,0 +1,91 @@
+---
+import ArchiveItem from './ArchiveItem.astro';
+
+interface ArchiveEntry {
+  src: string;
+  alt: string;
+  title: string;
+  date: string;
+  client?: string;
+}
+
+interface Props {
+  items: ArchiveEntry[];
+}
+
+const { items } = Astro.props;
+---
+
+<div class="archive-gallery" id="archive-gallery">
+  <div class="archive-gallery__track">
+    {items.map((item) => (
+      <ArchiveItem
+        src={item.src}
+        alt={item.alt}
+        title={item.title}
+        date={item.date}
+        client={item.client}
+      />
+    ))}
+  </div>
+</div>
+
+<style lang="scss">
+  .archive-gallery {
+    width: 100vw;
+    height: 100vh;
+    overflow-x: auto;
+    overflow-y: hidden;
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    &::-webkit-scrollbar {
+      height: 4px;
+    }
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: rgba($color-text-dark, 0.2);
+      border-radius: 2px;
+    }
+
+    &__track {
+      display: flex;
+      flex-wrap: wrap;
+      flex-direction: column;
+      align-content: flex-start;
+      gap: $gutter;
+      padding: calc(#{$gutter} + 120px) $gutter $gutter $gutter;
+      height: 100%;
+      width: max-content;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { Observer } from 'gsap/Observer';
+
+  gsap.registerPlugin(Observer);
+
+  function initArchiveScroll() {
+    const gallery = document.getElementById('archive-gallery');
+    if (!gallery) return;
+
+    Observer.create({
+      target: gallery,
+      type: 'wheel',
+      onUp: () => { gallery.scrollLeft -= 200; },
+      onDown: () => { gallery.scrollLeft += 200; },
+      tolerance: 10,
+    });
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    if (document.getElementById('archive-gallery')) {
+      initArchiveScroll();
+    }
+  });
+</script>

@@ -1,0 +1,73 @@
+---
+interface Props {
+  src: string;
+  alt: string;
+  title: string;
+  date: string;
+  client?: string;
+}
+
+const { src, alt, title, date, client } = Astro.props;
+---
+
+<figure class="archive-item">
+  <img
+    src={src}
+    alt={alt}
+    class="archive-item__image"
+    loading="lazy"
+  />
+  <figcaption class="archive-item__tooltip">
+    <span class="archive-item__title">{title}</span>
+    <span class="archive-item__date">{date}</span>
+    {client && <span class="archive-item__client">{client}</span>}
+  </figcaption>
+</figure>
+
+<style lang="scss">
+  .archive-item {
+    position: relative;
+    height: calc(50% - #{$gutter} / 2);
+    flex-shrink: 0;
+
+    &__image {
+      height: 100%;
+      width: auto;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+
+    &__tooltip {
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100%);
+      background: rgba($color-bg-dark, 0.9);
+      color: $color-text-light;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      white-space: nowrap;
+      font-size: $text-xs;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity $transition-fast $ease-default;
+      z-index: 10;
+    }
+
+    &:hover &__tooltip {
+      opacity: 1;
+    }
+
+    &__title {
+      font-weight: 700;
+    }
+
+    &__client {
+      color: $color-accent;
+    }
+  }
+</style>

@@ -9,11 +9,11 @@
 import DynamicTitle from './DynamicTitle.astro';
 
 const navLinks = [
-  { href: '/about', label: 'About me' },
-  { href: '/archive', label: 'Archive' },
-  { href: '/branding', label: 'Branding' },
-  { href: '/trabalhos', label: 'Trabalhos' },
-  { href: '/contato', label: 'Contato' },
+  { href: '/about', labels: ['About me'] },
+  { href: '/archive', labels: ['Archive'] },
+  { href: '/branding', labels: ['Branding'] },
+  { href: '/trabalhos', labels: ['Trabalhos', 'Selecionados'] },
+  { href: '/contato', labels: ['Contato'] },
 ];
 ---
 
@@ -29,12 +29,9 @@ const navLinks = [
         navLinks.map((link) => (
           <li class="nav-drawer__item">
             <a href={link.href} class="nav-drawer__link">
-              <DynamicTitle
-                text={link.label}
-                tag="span"
-                size="xl"
-                outlined={true}
-              />
+              {link.labels.map(l => (
+                <DynamicTitle text={l} tag="span" size="xl" outlined={true} />
+              ))}
             </a>
           </li>
         ))
@@ -50,7 +47,7 @@ const navLinks = [
     opacity: 0;
     transform: translateX(-20px);
     pointer-events: none;
-    margin-left: 1rem; // Espaçamento em relação à flor
+    margin-left: 0.5rem; // Reduzido o espaçamento em relação à flor
 
     &.is-open {
       pointer-events: auto;
@@ -60,14 +57,18 @@ const navLinks = [
       list-style: none;
       display: flex;
       flex-direction: row;
-      gap: 2rem;
+      gap: 1rem;
+      align-items: center;
     }
 
     &__link {
       color: $color-text-dark;
       text-decoration: none;
       transition: transform $transition-fast;
-      display: inline-block;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 0.8;
 
       &:hover {
         transform: scale(1.05);

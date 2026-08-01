@@ -80,6 +80,7 @@
 
     window.addEventListener('video-play', handlePlay as EventListener);
     window.addEventListener('video-stop', handleStop as EventListener);
+    document.addEventListener('astro:before-preparation', handleStop);
   }
 
   initGlobalBackgroundVideo();

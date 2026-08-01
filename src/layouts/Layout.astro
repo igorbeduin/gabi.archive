@@ -3,6 +3,7 @@ import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
 import NavMenu from '@components/NavMenu.astro';
 import ReturnButton from '@components/ReturnButton.astro';
+import GlobalBackgroundVideo from '@components/GlobalBackgroundVideo.astro';
 
 interface Props {
   title: string;
@@ -25,37 +26,23 @@ const currentPath = Astro.url.pathname;
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="description" content={description} />
         <title>{title} | gabi.archive</title>
-
-        <!-- View Transitions: habilita navegação SPA-like -->
         <ClientRouter />
+        <slot name="head" />
     </head>
 
     <body class:list={[`bg-${bgColor}`]} data-path={currentPath}>
-        <!-- ========================================
-         COMPONENTES PERSISTENTES (transition:persist)
-         Estes NÃO são destruídos durante navegação.
-         Serão implementados nas Milestones 3.1 e 3.5.
-         ======================================== -->
-
-        <!-- NavMenu — Canto superior esquerdo -->
         <nav transition:persist="nav-menu" class="global-nav">
             <NavMenu />
         </nav>
 
-        <!-- ReturnButton — Canto superior direito -->
         <div transition:persist="return-button" class="global-return">
             <ReturnButton />
         </div>
 
-        <!-- GlobalBackgroundVideo — Camada de fundo z-index:-1 -->
         <div transition:persist="global-video-player" class="global-video">
-            <!-- GlobalBackgroundVideo.astro será inserido aqui -->
+            <GlobalBackgroundVideo />
         </div>
 
-        <!-- ========================================
-         CONTEÚDO DINÂMICO (slot)
-         Destruído e recriado a cada troca de rota.
-         ======================================== -->
         <main class="page-content">
             <slot />
         </main>
@@ -63,7 +50,6 @@ const currentPath = Astro.url.pathname;
 </html>
 
 <style lang="scss">
-    // Viewport Lock — Regra de Ouro
     body {
         width: $viewport-width;
         height: $viewport-height;
@@ -87,7 +73,6 @@ const currentPath = Astro.url.pathname;
         position: relative;
     }
 
-    // Componentes flutuantes — posição fixa
     .global-nav,
     .global-return {
         position: fixed;
@@ -112,8 +97,6 @@ const currentPath = Astro.url.pathname;
 </style>
 
 <script>
-    // GSAP Lifecycle Management
-    // Limpar instâncias GSAP ao trocar de rota para evitar memory leaks
     document.addEventListener("astro:before-swap", () => {
         if (window.__gsapCleanups) {
             window.__gsapCleanups.forEach((cleanup) => cleanup());
@@ -122,7 +105,6 @@ const currentPath = Astro.url.pathname;
     });
 
     document.addEventListener("astro:page-load", () => {
-        // Inicializar array de cleanups para a nova página
         window.__gsapCleanups = window.__gsapCleanups || [];
     });
 </script>

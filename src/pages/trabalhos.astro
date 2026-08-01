@@ -1,20 +1,41 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import ProjectCard from '@components/ProjectCard.astro';
+
+const selectedProjects = [
+  { title: 'Trabalho Um', slug: 'trabalho-um', videoSrc: '/videos/trabalho1.mp4' },
+  { title: 'Projeto Dois', slug: 'projeto-dois', videoSrc: '/videos/projeto2.mp4' },
+  { title: 'Estudo Três', slug: 'estudo-tres', videoSrc: '/videos/estudo3.mp4' },
+];
 ---
 
-<Layout title="Trabalhos">
-    <section class="page-trabalhos">
-        <h1>Trabalhos</h1>
-        <p>Placeholder — será implementada na Milestone 4</p>
-    </section>
+<Layout title="Trabalhos Selecionados">
+  <Fragment slot="head">
+    {selectedProjects.map((p) => (
+      <link rel="preload" as="video" href={p.videoSrc} />
+    ))}
+  </Fragment>
+
+  <section class="directory directory--right">
+    {selectedProjects.map((p) => (
+      <ProjectCard title={p.title} slug={p.slug} videoSrc={p.videoSrc} />
+    ))}
+  </section>
 </Layout>
 
 <style lang="scss">
-    .page-trabalhos {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 100%;
+  .directory {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2rem;
+    padding: calc(#{$gutter} + 120px) $gutter $gutter $gutter;
+    width: 100%;
+    height: 100%;
+
+    &--right {
+      align-items: flex-end;
+      text-align: right;
     }
+  }
 </style>

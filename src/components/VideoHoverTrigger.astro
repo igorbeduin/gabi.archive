@@ -1,0 +1,51 @@
+---
+interface Props {
+  videoSrc: string;
+  slug: string;
+}
+
+const { videoSrc, slug } = Astro.props;
+---
+
+<a
+  href={`/showcase/${slug}`}
+  class="video-hover-trigger"
+  data-video-src={videoSrc}
+>
+  <slot />
+</a>
+
+<script>
+  function initVideoHoverTriggers() {
+    const triggers = document.querySelectorAll('.video-hover-trigger');
+    const HOVER_DEBOUNCE_MS = 80; 
+
+    triggers.forEach((trigger) => {
+      let leaveTimer: ReturnType<typeof setTimeout>;
+
+      trigger.addEventListener('mouseenter', () => {
+        clearTimeout(leaveTimer);
+
+        const src = (trigger as HTMLElement).dataset.videoSrc;
+        if (src) {
+          window.dispatchEvent(
+            new CustomEvent('video-play', { detail: { src } })
+          );
+        }
+      });
+
+      trigger.addEventListener('mouseleave', () => {
+        leaveTimer = setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('video-stop'));
+        }, HOVER_DEBOUNCE_MS);
+      });
+    });
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    const path = window.location.pathname;
+    if (path === '/branding' || path === '/trabalhos') {
+      initVideoHoverTriggers();
+    }
+  });
+</script>

@@ -1,0 +1,86 @@
+---
+---
+<video
+  class="global-bg-video"
+  id="global-bg-video"
+  muted
+  playsinline
+  preload="auto"
+  aria-hidden="true"
+></video>
+
+<style lang="scss">
+  .global-bg-video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    z-index: $video-z-index;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  function initGlobalBackgroundVideo() {
+    const video = document.getElementById('global-bg-video') as HTMLVideoElement;
+    if (!video) return;
+
+    let playPromise: Promise<void> | undefined;
+    let currentSrc = '';
+
+    function handlePlay(e: CustomEvent<{ src: string }>) {
+      const { src } = e.detail;
+
+      if (src === currentSrc && !video.paused) return;
+
+      gsap.killTweensOf(video);
+
+      if (src !== currentSrc) {
+        video.src = src;
+        currentSrc = src;
+      }
+
+      playPromise = video.play();
+      playPromise.catch(() => {});
+
+      gsap.to(video, {
+        opacity: 1,
+        duration: 0.3,
+        ease: 'power2.out',
+        overwrite: true,
+      });
+    }
+
+    function handleStop() {
+      gsap.killTweensOf(video);
+
+      gsap.to(video, {
+        opacity: 0,
+        duration: 0.3,
+        ease: 'power2.in',
+        overwrite: true,
+        onComplete: () => {
+          if (playPromise !== undefined) {
+            playPromise
+              .then(() => {
+                video.pause();
+                video.currentTime = 0;
+              })
+              .catch(() => {});
+          }
+        },
+      });
+
+      currentSrc = '';
+    }
+
+    window.addEventListener('video-play', handlePlay as EventListener);
+    window.addEventListener('video-stop', handleStop as EventListener);
+  }
+
+  initGlobalBackgroundVideo();
+</script>

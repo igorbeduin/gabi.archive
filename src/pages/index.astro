@@ -211,12 +211,10 @@ import DynamicTitle from '@components/DynamicTitle.astro';
     let currentIndex = 0;
     let isAnimating = false;
 
-    // Inicializa as seções ocultas
     gsap.set(sections, { 
         autoAlpha: 0, 
         y: 50 
     });
-    // Mostra a primeira seção
     gsap.set(sections[0], { autoAlpha: 1, y: 0 });
 
     function goToSection(index: number, direction: 'up' | 'down') {
@@ -230,7 +228,6 @@ import DynamicTitle from '@components/DynamicTitle.astro';
       const currentSection = sections[currentIndex];
       const nextSection = sections[index];
 
-      // Animar saída da seção atual
       tl.to(currentSection, {
         autoAlpha: 0,
         y: direction === 'down' ? -50 : 50,
@@ -238,7 +235,6 @@ import DynamicTitle from '@components/DynamicTitle.astro';
         ease: 'power2.inOut',
       });
 
-      // Animar entrada da nova seção
       tl.fromTo(
         nextSection,
         { autoAlpha: 0, y: direction === 'down' ? 50 : -50 },
@@ -252,17 +248,15 @@ import DynamicTitle from '@components/DynamicTitle.astro';
       currentIndex = index;
     }
 
-    // Observer: captura intenção de scroll
     Observer.create({
       target: window,
       type: 'wheel,touch,pointer',
       onUp: () => goToSection(currentIndex - 1, 'up'),
       onDown: () => goToSection(currentIndex + 1, 'down'),
       tolerance: 50,
-      preventDefault: true, // Bloqueia scroll nativo
+      preventDefault: true,
     });
 
-    // Cleanup
     window.__gsapCleanups.push(() => {
       Observer.getAll().forEach((o) => o.kill());
       gsap.killTweensOf(sections);

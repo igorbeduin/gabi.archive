@@ -2,19 +2,73 @@
 import Layout from '@layouts/Layout.astro';
 ---
 
-<Layout title="About">
-    <section class="page-about">
-        <h1>About</h1>
-        <p>Placeholder — será implementada na Milestone 4</p>
-    </section>
+<Layout title="About Me">
+  <section class="about">
+    <div class="about__manifesto">
+      <h1 class="about__title">About me</h1>
+      <p class="about__text">
+        Meu trabalho é um mix de processos digitais e analógicos.
+        Atuo como designer e artista desde 2017.
+      </p>
+    </div>
+
+    <div class="about__clients">
+      <h2 class="about__subtitle">Clientes</h2>
+      <ul class="about__client-list">
+        <li>Banco do Brasil</li>
+        <li>Caixa Econômica</li>
+        <li>Ministério da Saúde</li>
+        <li>SEBRAE</li>
+      </ul>
+    </div>
+
+    <div class="about__trajectory">
+    </div>
+  </section>
 </Layout>
 
 <style lang="scss">
-    .page-about {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 100%;
+  .about {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;
+    gap: $gutter;
+    padding: calc(#{$gutter} + 120px) $gutter $gutter $gutter;
+    width: 100%;
+    height: 100%;
+    align-content: center;
+
+    &__title {
+      font-family: $font-display;
+      font-size: $text-3xl;
+      margin-bottom: 1rem;
     }
+
+    &__subtitle {
+      font-family: $font-display;
+      font-size: $text-2xl;
+      margin-bottom: 1rem;
+    }
+
+    &__text {
+      font-size: $text-base;
+      line-height: 1.6;
+      max-width: 60ch;
+    }
+
+    &__client-list {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: $text-sm;
+    }
+  }
+
+  @media (max-width: $bp-tablet) {
+    .about {
+      grid-template-columns: 1fr;
+      overflow-y: auto;
+    }
+  }
 </style>

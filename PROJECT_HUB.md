@@ -52,11 +52,12 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **[5.3 Acessibilidade (a11y)](repo/doc/specs/milestone-5/M5-03-accessibility.md)**: Estados ARIA e foco no teclado.
 
 - [ ] **Milestone 6: Revisão Final Assistida (Mentoria)**
-  - [ ] **6.1 Revisão Base**: Validar `Layout.astro`, estilos globais e estado geral da arquitetura.
-  - [ ] **6.2 Componentes Globais**: Revisar `NavMenu`, `NavDrawer`, `DynamicTitle` e animações base.
-  - [ ] **6.3 Home & Interações**: Validar `index.astro` e lógica de GSAP Observer.
-  - [ ] **6.4 Listagens (Hover Videos)**: Validar `branding.astro`, `trabalhos.astro` e integração do `GlobalBackgroundVideo`.
-  - [ ] **6.5 Showcase & Acervo**: Validar `[slug].astro`, galeria `archive.astro` e `ArchiveItem.astro`.
+  - [ ] **6.1 Layouts & SEO**: `Layout.astro`, `SeoHead.astro`.
+  - [ ] **6.2 Componentes de Navegação**: `NavMenu.astro`, `NavDrawer.astro`, `ReturnButton.astro`.
+  - [ ] **6.3 Componentes Globais/Interativos**: `DynamicTitle.astro`, `ResponsiveImage.astro`, `GlobalBackgroundVideo.astro`, `VideoHoverTrigger.astro`.
+  - [ ] **6.4 Estruturas de Exibição**: `ArchiveGallery.astro`, `ArchiveItem.astro`, `ProjectCard.astro`, `ShowcaseLayout.astro`.
+  - [ ] **6.5 Páginas Estáticas Core**: `index.astro`, `about.astro`, `contato.astro`.
+  - [ ] **6.6 Páginas de Portfólio (Vitrine)**: `archive.astro`, `branding.astro`, `trabalhos.astro`, `showcase/[slug].astro`.
 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`

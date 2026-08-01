@@ -14,7 +14,7 @@ const navLinks = [
   { href: '/branding', lines: [{ text: 'Branding' }] },
   {
     href: '/trabalhos',
-    lines: [{ text: 'Trabalhos' }, { text: 'Selecionados', offsetX: '-25px' }],
+    lines: [{ text: 'Trabalhos' }, { text: 'Selecionados', offsetX: '-25px', offsetY: '-18px' }],
   },
   { href: '/contato', lines: [{ text: 'Contato' }] },
 ];
@@ -38,7 +38,10 @@ const navLinks = [
                 tag="span" 
                 size="xl" 
                 outlined={true} 
-                style={line.offsetX ? `transform: translateX(${line.offsetX})` : undefined}
+                style={[
+                  line.offsetX ? `transform: translateX(${line.offsetX})` : '',
+                  line.offsetY ? `margin-top: ${line.offsetY}` : ''
+                ].filter(Boolean).join(';')}
               />
             ))}
           </a>
@@ -66,7 +69,7 @@ const navLinks = [
       list-style: none;
       display: flex;
       flex-direction: row;
-      gap: 1.5rem; // Aumentado o gap entre os menus
+      gap: 2.5rem; // Aumentado bastante a distância entre opções
       align-items: center;
     }
 

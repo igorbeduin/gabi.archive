@@ -1,20 +1,277 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import DynamicTitle from '@components/DynamicTitle.astro';
 ---
 
 <Layout title="Home">
-	<section class="page-home">
-		<h1>Home</h1>
-		<p>Placeholder — será implementada na Milestone 4</p>
-	</section>
+  <div class="home-container">
+    <section class="home-section home-section--active">
+      <div class="collage">
+        <img src="/images/gabi.gif" alt="Gabi" class="collage__main-img" />
+        <img src="/images/g.png" alt="gabi" class="collage__g-img" />
+        <img src="/images/polaroid.png" alt="Flor polaroid" class="collage__polaroid" />
+        <img src="/images/chaveiro.png" alt="Chaveiro estrela" class="collage__chaveiro" />
+        
+        <div class="collage__text collage__text--left">
+          <span>DESIGNER</span><br/>
+          <span>GRÁFICO</span>
+        </div>
+        
+        <div class="collage__text collage__text--left-bottom">
+          <span>ARTISTA</span><br/>
+          <span>MULTIMÍDIA</span>
+        </div>
+
+        <img src="/images/estrelinha.png" alt="" class="collage__star collage__star--1" />
+        <img src="/images/estrelinha.png" alt="" class="collage__star collage__star--2" />
+        
+        <div class="collage__footer">
+          <p class="collage__hint">(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)</p>
+          <nav class="collage__nav">
+            <DynamicTitle text="About me" tag="span" size="xl" outlined={true} />
+            <DynamicTitle text="Archive" tag="span" size="xl" outlined={true} />
+            <DynamicTitle text="Branding" tag="span" size="xl" outlined={true} />
+            <div class="collage__nav-trabalhos">
+                <DynamicTitle text="Trabalhos" tag="span" size="xl" outlined={true} />
+                <DynamicTitle text="Selecionados" tag="span" size="xl" outlined={true} style="transform: translateX(-25px); margin-top: -15px;" />
+            </div>
+            <DynamicTitle text="Contato" tag="span" size="xl" outlined={true} />
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-section">
+      <div class="collage collage--dimmed">
+        <img src="/images/gabi.gif" alt="Gabi" class="collage__main-img" />
+        <img src="/images/g.png" alt="gabi" class="collage__g-img" />
+        <div class="collage__footer">
+            <h2 class="section-title">Seção 2 em desenvolvimento...</h2>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-section">
+      <div class="collage collage--dimmed">
+         <div class="collage__footer">
+             <h2 class="section-title">Seção 3 em desenvolvimento...</h2>
+         </div>
+      </div>
+    </section>
+  </div>
 </Layout>
 
 <style lang="scss">
-	.page-home {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 100%;
-		height: 100%;
-	}
+  .home-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .home-section {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+
+    &--active {
+      opacity: 1;
+      visibility: visible;
+    }
+  }
+
+  .collage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &--dimmed {
+      opacity: 0.3;
+    }
+
+    &__main-img {
+      max-height: 60vh;
+      object-fit: contain;
+      z-index: 10;
+    }
+
+    &__g-img {
+      position: absolute;
+      top: 15%;
+      right: 25%;
+      width: clamp(150px, 20vw, 250px);
+      z-index: 15;
+    }
+
+    &__polaroid {
+      position: absolute;
+      top: 25%;
+      right: 15%;
+      width: clamp(200px, 25vw, 350px);
+      z-index: 5;
+      transform: rotate(5deg);
+    }
+
+    &__chaveiro {
+      position: absolute;
+      bottom: 25%;
+      left: 15%;
+      width: clamp(200px, 25vw, 350px);
+      z-index: 15;
+    }
+
+    &__text {
+      position: absolute;
+      text-align: right;
+      z-index: 20;
+      font-family: $font-display;
+      font-size: $text-lg;
+      line-height: 1;
+      letter-spacing: -0.05em;
+
+      &--left {
+        top: 25%;
+        left: 20%;
+      }
+      &--left-bottom {
+        top: 45%;
+        left: 15%;
+      }
+    }
+
+    &__star {
+      position: absolute;
+      width: clamp(20px, 3vw, 40px);
+      
+      &--1 {
+        top: 20%;
+        left: 25%;
+      }
+      &--2 {
+        top: 40%;
+        left: 15%;
+      }
+    }
+
+    &__footer {
+      position: absolute;
+      bottom: clamp(1rem, 5vh, 3rem);
+      left: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      z-index: 30;
+    }
+
+    &__hint {
+      font-size: $text-xs;
+      font-family: $font-body;
+    }
+
+    &__nav {
+      display: flex;
+      gap: clamp(1rem, 2vw, 2.5rem);
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    
+    &__nav-trabalhos {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        line-height: 0.8;
+    }
+  }
+  
+  .section-title {
+      font-size: $text-2xl;
+      font-family: $font-display;
+  }
 </style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { Observer } from 'gsap/Observer';
+
+  gsap.registerPlugin(Observer);
+
+  function initHomeAnimations() {
+    const sections = document.querySelectorAll('.home-section');
+    if (sections.length === 0) return;
+
+    let currentIndex = 0;
+    let isAnimating = false;
+
+    // Inicializa as seções ocultas
+    gsap.set(sections, { 
+        autoAlpha: 0, 
+        y: 50 
+    });
+    // Mostra a primeira seção
+    gsap.set(sections[0], { autoAlpha: 1, y: 0 });
+
+    function goToSection(index: number, direction: 'up' | 'down') {
+      if (isAnimating || index < 0 || index >= sections.length) return;
+      isAnimating = true;
+
+      const tl = gsap.timeline({
+        onComplete: () => { isAnimating = false; },
+      });
+
+      const currentSection = sections[currentIndex];
+      const nextSection = sections[index];
+
+      // Animar saída da seção atual
+      tl.to(currentSection, {
+        autoAlpha: 0,
+        y: direction === 'down' ? -50 : 50,
+        duration: 0.7,
+        ease: 'power2.inOut',
+      });
+
+      // Animar entrada da nova seção
+      tl.fromTo(
+        nextSection,
+        { autoAlpha: 0, y: direction === 'down' ? 50 : -50 },
+        { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power2.inOut' },
+        "-=0.3"
+      );
+
+      currentSection.classList.remove('home-section--active');
+      nextSection.classList.add('home-section--active');
+
+      currentIndex = index;
+    }
+
+    // Observer: captura intenção de scroll
+    Observer.create({
+      target: window,
+      type: 'wheel,touch,pointer',
+      onUp: () => goToSection(currentIndex - 1, 'up'),
+      onDown: () => goToSection(currentIndex + 1, 'down'),
+      tolerance: 50,
+      preventDefault: true, // Bloqueia scroll nativo
+    });
+
+    // Cleanup
+    window.__gsapCleanups.push(() => {
+      Observer.getAll().forEach((o) => o.kill());
+      gsap.killTweensOf(sections);
+    });
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    if (window.location.pathname === '/') {
+      initHomeAnimations();
+    }
+  });
+</script>

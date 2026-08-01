@@ -1,12 +1,4 @@
 ---
-/**
- * DynamicTitle.astro
- *
- * Componente de tipografia híbrida da marca.
- * A primeira letra recebe a fonte pixelada (PF Pixel Script),
- * o restante recebe a fonte de display (Aptos Display).
- */
-
 interface Props {
   text: string;
   tag?: 'h1' | 'h2' | 'h3' | 'span' | 'p';
@@ -14,6 +6,8 @@ interface Props {
   class?: string;
   style?: string | Record<string, string>;
   outlined?: boolean;
+  outlineColor?: string;
+  outlineWidth?: string;
 }
 
 const {
@@ -23,65 +17,62 @@ const {
   class: className = '',
   style,
   outlined = false,
+  outlineColor = '#FDC5F6',
+  outlineWidth = '10px',
 } = Astro.props;
 
-// Dividimos a string diretamente no servidor (Zero JS no cliente)
 const firstLetter = text.charAt(0);
 const restOfText = text.slice(1);
 ---
 
 <Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined }]} style={style}>
-    <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter}>{firstLetter}</span>
-    <span class="dynamic-title__display" data-text={restOfText}>{restOfText}</span>
-    <!-- Texto completo e legível para leitores de tela (Acessibilidade) -->
+    <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter} style={outlined ? `--outline-color: ${outlineColor}; --outline-width: ${outlineWidth};` : undefined}>{firstLetter}</span>
+    <span class="dynamic-title__display" data-text={restOfText} style={outlined ? `--outline-color: ${outlineColor}; --outline-width: ${outlineWidth};` : undefined}>{restOfText}</span>
     <span class="visually-hidden">{text}</span>
 </Tag>
 
 <style lang="scss">
     .dynamic-title {
-        display: inline-flex; // Permite usar tanto em blocos H1 quanto no meio de frases
+        display: inline-flex;
         align-items: baseline;
         line-height: 1;
-        letter-spacing: -0.08em; // Ajustado para deixar as letras muito próximas
+        letter-spacing: -0.08em;
         white-space: nowrap;
 
         &__pixel {
             font-family: $font-pixel;
             position: relative;
             top: 0.05em;
-            margin-right: -0.1em; // Aproxima ainda mais a fonte display da pixel
+            margin-right: -0.1em;
         }
 
         &__display {
             font-family: $font-display;
             font-weight: 400;
             text-transform: lowercase;
-            position: relative; // Para o ::before absoluto funcionar caso outlined
+            position: relative;
         }
 
         &--outlined {
             padding: 0.1em;
             position: relative;
-            z-index: 0; // Cria contexto de empilhamento para que os pseudo-elementos fiquem no fundo
+            z-index: 0;
 
             .dynamic-title__pixel,
             .dynamic-title__display {
-                // Remove z-index: 1 para respeitar o contexto do pai
-
                 &::before {
                     content: attr(data-text);
                     position: absolute;
                     left: 0;
                     top: 0;
                     z-index: -1;
-                    -webkit-text-stroke: 10px #FDC5F6;
-                    color: #FDC5F6;
+                    -webkit-text-stroke: var(--outline-width, 10px) var(--outline-color, #FDC5F6);
+                    color: var(--outline-color, #FDC5F6);
                     paint-order: stroke fill;
                 }
             }
         }
 
-        // --- Escalas de tamanho (variáveis injetadas pelo global) ---
         &--xl {
             .dynamic-title__pixel,
             .dynamic-title__display {

@@ -12,5 +12,5 @@ const { title, slug, videoSrc } = Astro.props;
 ---
 
 <VideoHoverTrigger videoSrc={videoSrc} slug={slug}>
-  <DynamicTitle text={title} tag="h2" size="hero" />
+  <DynamicTitle text={title} tag="h2" size="hero" outlined={true} outlineColor="white" outlineWidth="30px" />
 </VideoHoverTrigger>

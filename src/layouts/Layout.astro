@@ -4,16 +4,21 @@ import '../styles/global.scss';
 import NavMenu from '@components/NavMenu.astro';
 import ReturnButton from '@components/ReturnButton.astro';
 import GlobalBackgroundVideo from '@components/GlobalBackgroundVideo.astro';
+import SeoHead from '@components/SeoHead.astro';
 
 interface Props {
   title: string;
   description?: string;
+  image?: string;
+  type?: 'website' | 'article';
   bgColor?: 'light' | 'dark';
 }
 
 const {
   title,
   description = 'Portfólio digital de Gabi — Designer Gráfico e Artista Multimídia',
+  image,
+  type,
   bgColor = 'light',
 } = Astro.props;
 
@@ -24,8 +29,7 @@ const currentPath = Astro.url.pathname;
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="description" content={description} />
-        <title>{title} | gabi.archive</title>
+        <SeoHead title={title} description={description} image={image} type={type} />
         <ClientRouter />
         <slot name="head" />
     </head>

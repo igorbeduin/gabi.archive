@@ -15,7 +15,12 @@ export async function getStaticPaths() {
 const { caseData } = Astro.props;
 ---
 
-<Layout title={caseData.title}>
+<Layout 
+  title={caseData.title} 
+  description={caseData.description}
+  image={caseData.media.find(m => m.type === 'image' || m.type === 'gif')?.src}
+  type="article"
+>
   <ShowcaseLayout title={caseData.title}>
     {caseData.media.map((item) => (
       <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>

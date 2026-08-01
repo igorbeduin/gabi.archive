@@ -48,7 +48,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
 - [ ] **Milestone 5: Otimização e Entrega**
   - [x] **[5.1 SEO Estrutural](repo/doc/specs/milestone-5/M5-01-seo-structural.md)**: Implementar componente `<SeoHead.astro>` com tags dinâmicas.
-  - [ ] **[5.2 Performance (Core Web Vitals)](repo/doc/specs/milestone-5/M5-02-performance-cwv.md)**: Pre-fetching de vídeos, lazy-loading (LCP).
+  - [x] **[5.2 Performance (Core Web Vitals)](repo/doc/specs/milestone-5/M5-02-performance-cwv.md)**: Pre-fetching de vídeos, lazy-loading (LCP).
   - [ ] **[5.3 Acessibilidade (a11y)](repo/doc/specs/milestone-5/M5-03-accessibility.md)**: Estados ARIA e foco no teclado.
 
 ## 4. Notas Técnicas e Recursos

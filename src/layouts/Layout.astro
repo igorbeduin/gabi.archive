@@ -39,6 +39,8 @@ const currentPath = Astro.url.pathname;
     </head>
 
     <body class:list={[`bg-${bgColor}`]} data-path={currentPath}>
+        <a href="#main-content" class="skip-link">Pular para o conteúdo</a>
+        
         <nav transition:persist="nav-menu" class="global-nav">
             <NavMenu />
         </nav>
@@ -51,7 +53,7 @@ const currentPath = Astro.url.pathname;
             <GlobalBackgroundVideo />
         </div>
 
-        <main class="page-content">
+        <main id="main-content" class="page-content">
             <slot />
         </main>
     </body>

@@ -57,3 +57,40 @@ video {
     white-space: nowrap;
     border: 0;
 }
+
+// --- Acessibilidade ---
+*:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+*:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.skip-link {
+    position: absolute;
+    top: -100%;
+    left: 0;
+    padding: 0.75rem 1.5rem;
+    background: $color-accent;
+    color: $color-text-light;
+    z-index: 9999;
+    font-weight: 700;
+    transition: top $transition-fast;
+
+    &:focus {
+        top: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

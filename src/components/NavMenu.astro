@@ -28,9 +28,38 @@ import NavDrawer from './NavDrawer.astro';
 
         let isOpen = false;
 
+        function trapFocus(container: HTMLElement) {
+            const focusables = container.querySelectorAll(
+                'a[href], button, [tabindex]:not([tabindex="-1"])'
+            ) as NodeListOf<HTMLElement>;
+            if (focusables.length === 0) return;
+            
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+
+            container.addEventListener('keydown', (e) => {
+                if (e.key !== 'Tab') return;
+
+                if (e.shiftKey) {
+                    if (document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    }
+                } else {
+                    if (document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
+            });
+
+            first?.focus();
+        }
+
         function openDrawer() {
             isOpen = true;
             trigger?.setAttribute("aria-expanded", "true");
+            drawer?.setAttribute("aria-modal", "true");
             drawer?.classList.add("is-open");
 
             gsap.to(drawer, {
@@ -38,12 +67,16 @@ import NavDrawer from './NavDrawer.astro';
                 x: 0,
                 duration: 0.4,
                 ease: "power2.out",
+                onComplete: () => {
+                    if (drawer) trapFocus(drawer);
+                }
             });
         }
 
         function closeDrawer() {
             isOpen = false;
             trigger?.setAttribute("aria-expanded", "false");
+            drawer?.setAttribute("aria-modal", "false");
 
             gsap.to(drawer, {
                 opacity: 0,
@@ -73,7 +106,7 @@ import NavDrawer from './NavDrawer.astro';
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape" && isOpen) {
                 closeDrawer();
-                // trigger.focus(); // Removido para evitar a borda de foco feia após fechar (conforme solicitado)
+                trigger.focus(); 
             }
         });
 

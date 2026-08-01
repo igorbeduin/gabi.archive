@@ -2,16 +2,18 @@
 import NavDrawer from './NavDrawer.astro';
 ---
 
-<button
-    class="nav-trigger"
-    id="nav-trigger"
-    aria-label="Abrir menu de navegação"
-    aria-expanded="false"
-    aria-controls="nav-drawer"
->
-    <img src="/images/flor-menu.svg" alt="" class="nav-trigger__icon" />
-</button>
-<NavDrawer />
+<div class="nav-menu-wrapper">
+    <button
+        class="nav-trigger"
+        id="nav-trigger"
+        aria-label="Abrir menu de navegação"
+        aria-expanded="false"
+        aria-controls="nav-drawer"
+    >
+        <img src="/images/flor-menu.svg" alt="" class="nav-trigger__icon" />
+    </button>
+    <NavDrawer />
+</div>
 
 <script>
     import { gsap } from "gsap";
@@ -71,7 +73,7 @@ import NavDrawer from './NavDrawer.astro';
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape" && isOpen) {
                 closeDrawer();
-                trigger.focus();
+                // trigger.focus(); // Removido para evitar a borda de foco feia após fechar (conforme solicitado)
             }
         });
 
@@ -86,6 +88,11 @@ import NavDrawer from './NavDrawer.astro';
 </script>
 
 <style lang="scss">
+    .nav-menu-wrapper {
+        display: flex;
+        align-items: center;
+    }
+
     .nav-trigger {
         background: none;
         border: none;
@@ -96,8 +103,8 @@ import NavDrawer from './NavDrawer.astro';
             transform: scale(1.1);
         }
         &__icon {
-            width: 40px;
-            height: 40px;
+            width: 80px;
+            height: 80px;
             object-fit: contain;
         }
 

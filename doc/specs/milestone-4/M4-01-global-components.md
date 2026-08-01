@@ -108,7 +108,7 @@ import NavDrawer from './NavDrawer.astro';
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && isOpen) {
         closeDrawer();
-        trigger.focus();
+        // trigger.focus(); // Removido para evitar a borda de foco feia após fechar (ajuste de design)
       }
     });
 
@@ -156,7 +156,7 @@ const navLinks = [
       {navLinks.map((link) => (
         <li class="nav-drawer__item">
           <a href={link.href} class="nav-drawer__link">
-            <DynamicTitle text={link.label} tag="span" size="xl" />
+            <DynamicTitle text={link.label} tag="span" size="xl" outlined={true} />
           </a>
         </li>
       ))}
@@ -194,22 +194,14 @@ const navLinks = [
 
 // No <style lang="scss"> do NavDrawer.astro
 .nav-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: calc($nav-z-index - 1);
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
-  justify-content: center;
   
   // Estado inicial: escondido
   opacity: 0;
   transform: translateX(-20px);
   pointer-events: none;
+  margin-left: 1rem; // Espaçamento da flor
 
   &.is-open {
     pointer-events: auto;
@@ -218,7 +210,7 @@ const navLinks = [
   &__list {
     list-style: none;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     gap: 2rem;
   }
 
@@ -341,8 +333,8 @@ import ReturnButton from '@components/ReturnButton.astro';
 - [ ] O ícone da flor aparece no canto superior esquerdo em todas as páginas
 - [ ] Clicar na flor abre o drawer com animação GSAP suave
 - [ ] Clicar fora do drawer o fecha
-- [ ] Pressionar `Escape` fecha o drawer e retorna foco ao botão
-- [ ] Links do drawer usam `DynamicTitle` com fonte híbrida
+- [ ] Pressionar `Escape` fecha o drawer (foco no botão foi removido por design)
+- [ ] Links do drawer usam `DynamicTitle` com fonte híbrida e outline ativado
 - [ ] O drawer fecha automaticamente ao navegar para outra rota
 - [ ] A cor da flor adapta-se ao fundo escuro na página de Contato
 - [ ] O ReturnButton aparece em todas as páginas **exceto** na Home

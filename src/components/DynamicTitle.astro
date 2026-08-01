@@ -12,18 +12,25 @@ interface Props {
   tag?: 'h1' | 'h2' | 'h3' | 'span' | 'p';
   size?: 'xl' | '2xl' | '3xl' | 'hero';
   class?: string;
+  outlined?: boolean;
 }
 
-const { text, tag: Tag = 'h2', size = '2xl', class: className = '' } = Astro.props;
+const {
+  text,
+  tag: Tag = 'h2',
+  size = '2xl',
+  class: className = '',
+  outlined = false,
+} = Astro.props;
 
 // Dividimos a string diretamente no servidor (Zero JS no cliente)
 const firstLetter = text.charAt(0);
 const restOfText = text.slice(1);
 ---
 
-<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className]}>
-    <span class="dynamic-title__pixel" aria-hidden="true">{firstLetter}</span>
-    <span class="dynamic-title__display">{restOfText}</span>
+<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined }]}>
+    <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter}>{firstLetter}</span>
+    <span class="dynamic-title__display" data-text={restOfText}>{restOfText}</span>
     <!-- Texto completo e legível para leitores de tela (Acessibilidade) -->
     <span class="visually-hidden">{text}</span>
 </Tag>
@@ -46,6 +53,26 @@ const restOfText = text.slice(1);
             font-family: $font-display;
             font-weight: 400;
             text-transform: lowercase;
+            position: relative; // Para o ::before absoluto funcionar caso outlined
+        }
+
+        &--outlined {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                z-index: 1;
+
+                &::before {
+                    content: attr(data-text);
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    z-index: -1;
+                    -webkit-text-stroke: 6px $color-accent;
+                    color: $color-accent;
+                    // Prevenir que o outline quebre a legibilidade em alguns navegadores
+                    paint-order: stroke fill;
+                }
+            }
         }
 
         // --- Escalas de tamanho (variáveis injetadas pelo global) ---

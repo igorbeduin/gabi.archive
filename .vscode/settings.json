@@ -3,8 +3,7 @@
   "scss.additionalData": "@use 'src/styles/_variables.scss' as *; @use 'src/styles/_typography.scss' as *;",
   "editor.formatOnSave": true,
   "editor.codeActionsOnSave": {
-    "quickfix.biome": "explicit",
-    "source.organizeImports.biome": "explicit"
+    "source.fixAll.biome": "explicit"
   },
   "[javascript]": {
     "editor.defaultFormatter": "biomejs.biome"

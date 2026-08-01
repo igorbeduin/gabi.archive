@@ -1,0 +1,22 @@
+{
+  "title": "Letícia Piercer",
+  "slug": "leticia-piercer",
+  "category": "branding",
+  "description": "Identidade visual completa para estúdio de piercing.",
+  "media": [
+    {
+      "type": "image",
+      "src": "/images/gabi.gif",
+      "alt": "Logo Letícia Piercer",
+      "fullWidth": true
+    },
+    {
+      "type": "video",
+      "src": "/videos/leticia.mp4",
+      "alt": "Processo criativo",
+      "fullWidth": true
+    },
+    { "type": "image", "src": "/images/gabi.gif", "alt": "Aplicação em cartão", "fullWidth": false }
+  ],
+  "videoPreview": "/videos/leticia.mp4"
+}

@@ -1,25 +1,65 @@
 ---
+import { getCollection } from 'astro:content';
 import Layout from '@layouts/Layout.astro';
+import ShowcaseLayout from '@components/ShowcaseLayout.astro';
 
-// Essencial para gerar páginas dinâmicas no modo estático
-export function getStaticPaths() {
-  return [{ params: { slug: 'placeholder' } }];
+export async function getStaticPaths() {
+  const cases = await getCollection('showcase');
+  return cases.map((entry) => ({
+    params: { slug: entry.data.slug },
+    props: { caseData: entry.data },
+  }));
 }
 
-const { slug } = Astro.params;
+const { caseData } = Astro.props;
 ---
 
-<Layout title={`Showcase — ${slug}`}>
-    <section class="page-showcase">
-        <h1>Showcase: {slug}</h1>
-        <p>Placeholder</p>
-    </section>
+<Layout title={caseData.title}>
+  <ShowcaseLayout title={caseData.title}>
+    {caseData.media.map((item) => (
+      <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>
+        {item.type === 'video' ? (
+          <video
+            src={item.src}
+            autoplay
+            muted
+            loop
+            playsinline
+            class="showcase-media__video"
+          />
+        ) : (
+          <img
+            src={item.src}
+            alt={item.alt}
+            loading="lazy"
+            class="showcase-media__image"
+          />
+        )}
+      </div>
+    ))}
+  </ShowcaseLayout>
 </Layout>
 
 <style lang="scss">
-    .page-showcase {
+  .showcase-media {
+    width: 100%;
+
+    &--full {
+      img, video {
         width: 100%;
-        min-height: 100%;
-        overflow-y: auto;
+        height: auto;
+        display: block;
+      }
     }
+
+    &__video {
+      width: 100%;
+      height: auto;
+    }
+
+    &__image {
+      width: 100%;
+      height: auto;
+    }
+  }
 </style>

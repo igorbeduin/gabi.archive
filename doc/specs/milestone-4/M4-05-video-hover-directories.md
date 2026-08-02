@@ -1,4 +1,4 @@
-# Tech Spec M3-05: Diretórios com Vídeo (Branding + Trabalhos Selecionados)
+# Tech Spec M4-05: Diretórios com Vídeo (Branding + Trabalhos Selecionados)
 
 ## Objetivo
 Implementar o `GlobalBackgroundVideo.astro` e `VideoHoverTrigger.astro`, integrando-os nas páginas `branding.astro` e `trabalhos.astro`. Esta é a tela de **maior complexidade de performance** do projeto, exigindo a lógica Anti-Race Condition aprovada no ADR 003.
@@ -6,7 +6,7 @@ Implementar o `GlobalBackgroundVideo.astro` e `VideoHoverTrigger.astro`, integra
 ## Pré-requisitos
 - [ ] M2-03 completo (Layout com slot persistente para GlobalBackgroundVideo)
 - [ ] M2-04 completo (DynamicTitle para títulos dos projetos)
-- [ ] M3-01 completo (NavMenu funcional)
+- [ ] M4-01 completo (NavMenu funcional)
 
 ## Referências
 - [ADR 003 — GSAP Video Hover e Race Conditions](../architecture/003-gsap-video-hover-race-conditions.md)
@@ -353,3 +353,18 @@ Os vídeos em `/videos/*.mp4` devem ser leves (< 5MB cada). Para pre-loading agr
 - [ ] Clicar no título navega para `/showcase/[slug]`
 - [ ] Branding alinha títulos à esquerda, Trabalhos alinha à direita
 - [ ] O GlobalBackgroundVideo persiste entre rotas (não re-renderiza)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue, com troca do meio de reprodução.** O mecanismo de hover funciona: `VideoHoverTrigger` despacha `video-play` / `video-stop` no `window`, e o `GlobalBackgroundVideo` — instância única e persistente — reage com fade via GSAP.
+
+Notas de implementação:
+
+- **Não é `<video>` nem MP4.** O `GlobalBackgroundVideo.astro` renderiza uma tag `<img>` alimentada por GIFs em `/videos/hover/`. A decisão está registrada no [ADR 007](../../architecture/007-background-media-format.md). Consequência para esta spec: o critério de aceite sobre o erro `"play() was interrupted"` é **inalcançável por construção** — sem `<video>`, não existe a chamada `play()` que produziria esse erro.
+- **O preload usa `as="image"`**, coerente com GIF, e não `as="video"` como previa a M5-02.
+- **Catarine reutiliza o vídeo da Letícia.** `branding.astro` aponta o Case da Catarine para `/videos/hover/leticia.gif`. É placeholder, não intenção de design.
+- **Os links de Case levam a 404**, exceto `leticia-piercer`. Ver [ADR 005](../../architecture/005-content-collections-content-layer.md) e Milestone 7.
+- **Correção aplicada na auditoria:** o timer de debounce era declarado dentro do `forEach`, ou seja, um por trigger. Ao mover o cursor diretamente de um Case para o vizinho, o `mouseleave` do primeiro agendava um `video-stop` que chegava **depois** do `video-play` do segundo, apagando o vídeo recém-pedido — exatamente a race condition que o ADR 003 pretendia eliminar. O timer passou a ser compartilhado por todos os triggers da página.
+- **A prévia é exclusiva do mouse.** Não há handler de `focus` ou `focusin`, então navegar por teclado entre os Cases nunca exibe o vídeo. Alterar isso muda o comportamento percebido e está na Milestone 7.

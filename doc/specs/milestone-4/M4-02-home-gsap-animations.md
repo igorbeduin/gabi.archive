@@ -1,11 +1,11 @@
-# Tech Spec M3-02: Home — Animações GSAP Observer
+# Tech Spec M4-02: Home — Animações GSAP Observer
 
 ## Objetivo
 Implementar a tela de boas-vindas (`index.astro`) com layout travado e animações de elementos que reagem a eventos de scroll/wheel do mouse e gestos de touch, utilizando GSAP Observer. Sem scroll nativo — a interface reage à **intenção** de scroll.
 
 ## Pré-requisitos
 - [ ] M2-05 completo (página index.astro scaffoldada)
-- [ ] M3-01 completo (NavMenu e ReturnButton funcionais)
+- [ ] M4-01 completo (NavMenu e ReturnButton funcionais)
 
 ## Referências
 - [description.md — Seção 5.1: Home](../../../Projects/gabi.archive/description.md)
@@ -157,3 +157,17 @@ O Observer é destruído via `window.__gsapCleanups` no hook `astro:before-swap`
 - [ ] Movimentos rápidos consecutivos não quebram a animação (flag `isAnimating`)
 - [ ] Navegar para outra página e voltar reinicializa as animações corretamente
 - [ ] Não há memory leaks (verificar listeners no DevTools Performance)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue.** `src/pages/index.astro` implementa a navegação entre seções com o `Observer` do GSAP, guardada pela flag `isAnimating`, com respeito a `prefers-reduced-motion` e com limpeza registrada em `window.__gsapCleanups`.
+
+Notas de implementação:
+
+- **`autoAlpha`, não `opacity`.** A spec falava em animar `opacity`; o código usa `autoAlpha`, que combina `opacity` com `visibility`. A diferença importa: um elemento com `opacity: 0` continua capturando cliques e sendo lido por leitores de tela, enquanto `autoAlpha: 0` também aplica `visibility: hidden`, removendo-o da interação e da árvore de acessibilidade.
+- **`preventDefault: true` no Observer.** É o que impede o scroll nativo na home. É também a razão pela qual a home não tem rolagem convencional — comportamento intencional do produto, mas com custo de acessibilidade (ver M5-03).
+- **Correção aplicada na auditoria:** a função de limpeza chamava `Observer.getAll().forEach((o) => o.kill())`, matando **todos** os Observers da aplicação, inclusive os de outros componentes. Passou a matar apenas a própria instância.
+- **Duas das três seções ainda são placeholder** ("em desenvolvimento"). O conteúdo real depende de material editorial e está na Milestone 7.
+- **O rodapé da home não navega.** Os rótulos (About, Archive, Branding, etc.) são renderizados com `DynamicTitle` sem envoltório `<a>`. Visualmente parecem navegação, mas não são clicáveis nem alcançáveis por teclado. Como transformá-los em links muda o comportamento percebido, a decisão foi registrada na Milestone 7.

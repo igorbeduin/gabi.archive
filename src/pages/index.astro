@@ -254,7 +254,7 @@ import Layout from '@layouts/Layout.astro';
       currentIndex = index;
     }
 
-    Observer.create({
+    const observer = Observer.create({
       target: window,
       type: 'wheel,touch,pointer',
       onUp: () => goToSection(currentIndex - 1, 'up'),
@@ -263,8 +263,9 @@ import Layout from '@layouts/Layout.astro';
       preventDefault: true,
     });
 
+    window.__gsapCleanups = window.__gsapCleanups || [];
     window.__gsapCleanups.push(() => {
-      Observer.getAll().forEach((o) => o.kill());
+      observer.kill();
       gsap.killTweensOf(sections);
     });
   }

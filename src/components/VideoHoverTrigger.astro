@@ -16,17 +16,25 @@ const { videoSrc, slug } = Astro.props;
 </a>
 
 <script>
+  const HOVER_DEBOUNCE_MS = 80;
+
+  // O timer é compartilhado por todos os triggers da página: ao mover o cursor
+  // direto de um card para o outro, o `mouseleave` do primeiro não pode derrubar
+  // o vídeo que o `mouseenter` do segundo acabou de pedir (ver ADR 003).
+  let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+
   function initVideoHoverTriggers() {
     const triggers = document.querySelectorAll('.video-hover-trigger');
-    const HOVER_DEBOUNCE_MS = 80; 
 
     triggers.forEach((trigger) => {
-      let leaveTimer: ReturnType<typeof setTimeout>;
+      const el = trigger as HTMLElement;
+      if (el.dataset.hoverBound === 'true') return;
+      el.dataset.hoverBound = 'true';
 
-      trigger.addEventListener('mouseenter', () => {
+      el.addEventListener('mouseenter', () => {
         clearTimeout(leaveTimer);
 
-        const src = (trigger as HTMLElement).dataset.videoSrc;
+        const src = el.dataset.videoSrc;
         if (src) {
           window.dispatchEvent(
             new CustomEvent('video-play', { detail: { src } })
@@ -34,7 +42,8 @@ const { videoSrc, slug } = Astro.props;
         }
       });
 
-      trigger.addEventListener('mouseleave', () => {
+      el.addEventListener('mouseleave', () => {
+        clearTimeout(leaveTimer);
         leaveTimer = setTimeout(() => {
           window.dispatchEvent(new CustomEvent('video-stop'));
         }, HOVER_DEBOUNCE_MS);

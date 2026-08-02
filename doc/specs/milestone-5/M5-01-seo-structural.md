@@ -1,10 +1,10 @@
-# Tech Spec M4-01: SEO Estrutural — SeoHead.astro
+# Tech Spec M5-01: SEO Estrutural — SeoHead.astro
 
 ## Objetivo
 Implementar o componente `<SeoHead.astro>` com meta tags dinâmicas, Open Graph, Twitter Cards e dados estruturados (JSON-LD) para cada rota, maximizando a descoberta do portfólio em mecanismos de busca e redes sociais.
 
 ## Pré-requisitos
-- [ ] Milestone 3 completa (todas as páginas com conteúdo)
+- [ ] Milestone 4 completa (todas as páginas com conteúdo)
 
 ## Referências
 - Todas as rotas definidas no [PROJECT_HUB.md](../../../Projects/gabi.archive/PROJECT_HUB.md)
@@ -146,3 +146,18 @@ Gerar uma imagem OG (1200×630px) que represente o portfólio. Colocar em `publi
 - [ ] A imagem OG padrão carrega corretamente
 - [ ] Páginas de Showcase usam descrição e imagem do case específico
 - [ ] `Astro.site` resolve para URL absoluta no build
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue.** `SeoHead.astro` centraliza título, descrição, canonical, robots, Open Graph, Twitter Card e JSON-LD, e é invocado uma única vez, dentro do `Layout.astro`. Como todas as páginas passam pelo Layout, a cobertura de SEO é uniforme por construção — nenhuma rota pode esquecer de incluí-lo.
+
+É a spec com melhor cobertura de teste do projeto: `tests/e2e/seo.spec.ts` valida título, canonical, descrição e `og:title` na home, e título, descrição e `og:image` num Showcase.
+
+Notas de implementação:
+
+- **O domínio em `astro.config.mjs` é `https://gabi.archive`, que não é um domínio válido na internet** (`.archive` não é um TLD delegado). Isso torna todas as URLs canônicas e absolutas de Open Graph inválidas em produção. O valor foi mantido porque escolher o domínio real é decisão do dono do projeto; está registrado na Milestone 7 como pendência de alta prioridade — é o tipo de erro que só se manifesta depois do site publicado.
+- **Só as páginas de Showcase têm descrição própria.** As seis rotas estáticas usam a descrição padrão definida no `Layout.astro`, ou seja, compartilham a mesma meta description. Para SEO isso é subótimo, mas foi mantido por exigir redação de conteúdo.
+- **A imagem OG de um Showcase é a primeira mídia do tipo imagem ou GIF do Case.** Funciona hoje, mas é implícito: reordenar as mídias no JSON troca silenciosamente a imagem de compartilhamento. Um campo explícito no schema resolveria.
+- `noindex` está implementado como prop mas nunca é usado — todas as páginas são indexáveis.

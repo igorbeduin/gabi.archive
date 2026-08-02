@@ -3,6 +3,15 @@
 ## Contexto
 O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requisitos estritos de layout (ex: viewport travado em `100vh`/`100vw` na maioria das telas), animações customizadas complexas vinculadas a eventos de mouse/scroll, e transições pesadas de mídia (ex: pre-fetch de vídeos em hover). O site possui componentes globais flutuantes (como o Menu de Navegação e Botão Voltar) que precisam manter o estado e reagir ao contexto da página em exibição. Havia a necessidade de definir uma stack tecnológica que aliasse altíssima performance, flexibilidade para o motor de animações e manutenção a longo prazo.
 
+## Opções Consideradas
+
+| Eixo | Opções avaliadas | Escolha | Por que as outras foram descartadas |
+| :--- | :--- | :--- | :--- |
+| Framework | Astro (SSG + Islands), Next.js (React SSR/SSG), site estático artesanal (HTML/JS puro) | **Astro** | Next.js traria um runtime React inteiro para um site sem estado de aplicação, sem formulários e sem autenticação — custo de payload sem contrapartida. Um site artesanal não daria roteamento, colocation de componentes nem View Transitions sem reimplementar tudo à mão. |
+| Estilização | Sass/SCSS, TailwindCSS, CSS Modules, CSS-in-JS | **Sass/SCSS** | Tailwind foi rejeitado explicitamente: o GSAP escreve continuamente no atributo `style` inline, e somar isso a dezenas de classes utilitárias tornaria o markup ilegível; além disso, `calc()` dinâmico exigiria sintaxe de colchetes arbitrária. CSS-in-JS pressupõe runtime de componente, que a arquitetura de ilhas não tem. |
+| Animação | GSAP, Web Animations API, `framer-motion`, CSS puro | **GSAP** | As páginas não têm scroll nativo: é preciso capturar a *intenção* de scroll (wheel, touch, pointer) e traduzi-la em navegação entre seções. O plugin Observer resolve isso diretamente; WAAPI e CSS puro não capturam intenção, e `framer-motion` exigiria React. |
+| Estado | Hierarquia URL → CustomEvent → Nano Stores, store global único, sem estado | **Hierarquia** | Um store global único para tudo seria complexidade prematura num site onde a maior parte do estado é derivável da rota. |
+
 ## Decisões
 
 1. **Framework Principal: Astro**
@@ -28,3 +37,19 @@ O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requ
 - A experiência de desenvolvimento envolverá escrever código de estilo segregado (Sass) que conversa diretamente com classes alvo do GSAP.
 - A navegação ocorrerá interceptada pela View Transitions API, o que significa que o ciclo de vida e a limpeza (cleanup) das estâncias do GSAP deverão ser destruídas e recriadas cuidadosamente nos hooks customizados de transição de rota do Astro, a fim de evitar memory leaks.
 - O HTML e o payload JavaScript entregue ao usuário final serão mínimos e ultra-otimizados.
+
+## Estado da Implementação
+
+*Registrado na auditoria intermediária de 02/08/2026. Reflete o código na branch `interactive-coding`.*
+
+| Decisão | Estado | Evidência no código |
+| :--- | :--- | :--- |
+| Astro como framework | **Implementada** | `astro.config.mjs`, 7 rotas em `src/pages/`, build estático. |
+| Sass/SCSS sem Tailwind | **Implementada** | `src/styles/`, `<style lang="scss">` em todos os componentes. |
+| GSAP + Observer | **Implementada** | `src/pages/index.astro` (navegação entre seções), `src/components/ArchiveGallery.astro` (scroll horizontal). |
+| Estado nível 1 — URL | **Implementada** | `Astro.url.pathname` no `Layout.astro`; `ReturnButton` e `VideoHoverTrigger` decidem comportamento pela rota. |
+| Estado nível 2 — CustomEvent | **Implementada** | Eventos `video-play` / `video-stop` entre `VideoHoverTrigger` e `GlobalBackgroundVideo`. |
+| Estado nível 3 — Nano Stores | **Não utilizada** | Não há nenhum import de `nanostores` em `src/`; `src/stores/` está vazio. As dependências seguem declaradas no `package.json`. Ver [ADR 006](./006-nano-stores-status.md). |
+| Ausência de tema global | **Implementada** | Cor de fundo é decidida por página via prop `bgColor` do `Layout.astro` (apenas `contato.astro` usa `dark`). Não existe toggle nem persistência de preferência. |
+
+A hierarquia de estado se provou correta na prática: os dois primeiros níveis atenderam a todos os casos reais, e o terceiro nunca foi necessário.

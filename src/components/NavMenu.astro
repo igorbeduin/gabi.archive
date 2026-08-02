@@ -28,33 +28,47 @@ import NavDrawer from './NavDrawer.astro';
 
         let isOpen = false;
 
-        function trapFocus(container: HTMLElement) {
-            const focusables = container.querySelectorAll(
-                'a[href], button, [tabindex]:not([tabindex="-1"])'
-            ) as NodeListOf<HTMLElement>;
-            if (focusables.length === 0) return;
-            
+        function getFocusables(container: HTMLElement) {
+            return Array.from(
+                container.querySelectorAll(
+                    'a[href], button, [tabindex]:not([tabindex="-1"])'
+                )
+            ) as HTMLElement[];
+        }
+
+        // Registrado uma única vez no init. Antes o listener era criado dentro
+        // do `onComplete` de cada abertura, empilhando um handler por abertura.
+        function handleDrawerKeydown(e: KeyboardEvent) {
+            if (!isOpen || e.key !== 'Tab') {
+                return;
+            }
+
+            const focusables = getFocusables(drawer as HTMLElement);
+            if (focusables.length === 0) {
+                return;
+            }
+
             const first = focusables[0];
             const last = focusables[focusables.length - 1];
 
-            container.addEventListener('keydown', (e) => {
-                if (e.key !== 'Tab') return;
-
-                if (e.shiftKey) {
-                    if (document.activeElement === first) {
-                        e.preventDefault();
-                        last.focus();
-                    }
-                } else {
-                    if (document.activeElement === last) {
-                        e.preventDefault();
-                        first.focus();
-                    }
+            if (e.shiftKey) {
+                if (document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
                 }
-            });
-
-            first?.focus();
+            } else {
+                if (document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
         }
+
+        function focusFirstItem(container: HTMLElement) {
+            getFocusables(container)[0]?.focus();
+        }
+
+        drawer.addEventListener('keydown', handleDrawerKeydown);
 
         function openDrawer() {
             isOpen = true;
@@ -68,7 +82,9 @@ import NavDrawer from './NavDrawer.astro';
                 duration: 0.4,
                 ease: "power2.out",
                 onComplete: () => {
-                    if (drawer) trapFocus(drawer);
+                    if (drawer) {
+                        focusFirstItem(drawer);
+                    }
                 }
             });
         }

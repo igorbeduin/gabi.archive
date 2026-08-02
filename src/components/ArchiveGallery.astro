@@ -74,13 +74,16 @@ const { items } = Astro.props;
     const gallery = document.getElementById('archive-gallery');
     if (!gallery) return;
 
-    Observer.create({
+    const observer = Observer.create({
       target: gallery,
       type: 'wheel',
       onUp: () => { gallery.scrollLeft -= 200; },
       onDown: () => { gallery.scrollLeft += 200; },
       tolerance: 10,
     });
+
+    window.__gsapCleanups = window.__gsapCleanups || [];
+    window.__gsapCleanups.push(() => observer.kill());
   }
 
   document.addEventListener('astro:page-load', () => {

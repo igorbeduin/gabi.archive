@@ -57,17 +57,17 @@ const currentPath = Astro.url.pathname;
 
     <!-- NavMenu — Canto superior esquerdo -->
     <nav transition:persist="nav-menu" class="global-nav">
-      <!-- NavMenu.astro será inserido aqui (M3-01) -->
+      <!-- NavMenu.astro será inserido aqui (M4-01) -->
     </nav>
 
     <!-- ReturnButton — Canto superior direito -->
     <div transition:persist="return-button" class="global-return">
-      <!-- ReturnButton.astro será inserido aqui (M3-01) -->
+      <!-- ReturnButton.astro será inserido aqui (M4-01) -->
     </div>
 
     <!-- GlobalBackgroundVideo — Camada de fundo z-index:-1 -->
     <div transition:persist="global-video-player" class="global-video">
-      <!-- GlobalBackgroundVideo.astro será inserido aqui (M3-05) -->
+      <!-- GlobalBackgroundVideo.astro será inserido aqui (M4-05) -->
     </div>
 
     <!-- ========================================
@@ -205,3 +205,25 @@ A View Transitions API do Astro permite hooks. Usamos `astro:before-swap` para d
 - [ ] Os elementos `transition:persist` não são re-renderizados ao navegar entre páginas
 - [ ] A prop `bgColor="dark"` aplica fundo escuro e texto claro corretamente
 - [ ] O script de GSAP lifecycle registra `window.__gsapCleanups` sem erros no console
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue.** `src/layouts/Layout.astro` é a casca única de todas as rotas e concentra quatro responsabilidades: shell de HTML, ponto de SEO, montagem dos componentes persistentes e orquestração do ciclo de vida do GSAP.
+
+### O contrato `__gsapCleanups`
+
+Este é o mecanismo mais importante desta spec e o menos óbvio ao ler o código, porque suas duas metades vivem em arquivos diferentes:
+
+1. O `Layout.astro` garante que `window.__gsapCleanups` exista a cada `astro:page-load` e, em `astro:before-swap`, executa todas as funções acumuladas e esvazia o array.
+2. **Qualquer componente ou página que crie instância de GSAP e não seja persistente deve empurrar sua própria função de limpeza para esse array.** Sem isso, a instância sobrevive à navegação e se acumula a cada visita.
+
+O tipo de `window.__gsapCleanups` é declarado em `src/env.d.ts`.
+
+Notas de implementação:
+
+- Os placeholders de componentes previstos nesta spec foram preenchidos na M4-01 e M4-05: `NavMenu`, `ReturnButton` e `GlobalBackgroundVideo` estão montados, cada um dentro de um wrapper com `transition:persist` e identificador próprio.
+- **`data-bgColor` nunca foi implementado.** A spec M4-01 previa que o `body` expusesse a cor de fundo num dataset para o ícone do menu se adaptar em páginas escuras. O `Layout.astro` aplica apenas a classe `bg-light` / `bg-dark`; o dataset não existe e a regra CSS `.nav-trigger--light` no `NavMenu.astro` é código morto (ver M4-01).
+- O atributo `data-path` com o pathname corrente **é** aplicado ao `body`, conforme previsto.
+- Na auditoria de 02/08/2026 o `Layout.astro` passou a declarar o favicon (os arquivos existiam em `public/` sem nenhuma referência) e a pré-carregar `pfpixelscript.ttf`, que é usada na primeira letra de todo `DynamicTitle` e ficava fora do preload.

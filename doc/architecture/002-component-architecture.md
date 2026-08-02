@@ -1,6 +1,28 @@
-# Arquitetura de Componentes
+# ADR 002: Arquitetura de Componentes
 
 Este documento mapeia e descreve todos os componentes fundamentais do projeto `gabi.archive`, documentando sua hierarquia, relacionamentos e fluxos de estado, alinhados com a Linguagem Ubíqua atualizada. O modelo arquitetural favorece a Reatividade Nativa por URL do Astro View Transitions e a orquestração via GSAP.
+
+## Contexto
+
+O [ADR 001](./001-frontend-tech-stack-and-ui-architecture.md) fixou a stack, mas não disse *como* os componentes se organizam. O site tem uma característica incomum que força uma decisão explícita: parte da interface (menu flutuante, botão de voltar, player de fundo) precisa **sobreviver** à troca de rota, enquanto o conteúdo da página precisa ser **destruído e recriado**. Sem uma regra clara sobre quem persiste e quem não persiste, cada componente resolveria isso de um jeito, e o resultado seriam listeners órfãos, estado perdido e flashes visuais durante as transições.
+
+## Opções Consideradas
+
+| Opção | Descrição | Veredito |
+| :--- | :--- | :--- |
+| Tudo dentro do slot da página | Cada rota renderiza seu próprio menu, botão de voltar e player. | **Rejeitada.** O menu piscaria a cada navegação e o player perderia a mídia já carregada em memória. |
+| Casca persistente com `transition:persist` | Componentes globais vivem no `Layout.astro` e recebem `transition:persist`; o conteúdo vive no `<slot />`. | **Escolhida.** Separa explicitamente o que é casca do que é conteúdo. |
+| SPA com framework client-side | Um shell React/Vue controlando o roteamento. | **Rejeitada** no ADR 001 (payload e complexidade incompatíveis com um site de conteúdo). |
+
+## Decisão
+
+Adotar a **casca persistente**: `Layout.astro` é o único ponto de montagem dos componentes globais, cada um envolvido por um wrapper com `transition:persist` e identificador único. Todo o restante vive no `<slot />` e é descartável por definição. As seções abaixo detalham a hierarquia, os contratos de cada componente e os fluxos de estado resultantes.
+
+## Consequências
+
+- Componentes persistentes inicializam **uma única vez**; seus listeners não podem ser registrados dentro de handlers de `astro:page-load`, sob pena de empilhar.
+- Componentes dentro do `<slot />` reinicializam a cada navegação e, por isso, precisam registrar limpeza em `window.__gsapCleanups` (contrato definido na spec M2-03 e executado no hook `astro:before-swap`).
+- O `Layout.astro` concentra responsabilidade: é simultaneamente casca de HTML, ponto de SEO e orquestrador do ciclo de vida do GSAP.
 
 ---
 
@@ -272,3 +294,31 @@ Sem essa diretiva, cada View Transition destruiria e recriaria esses elementos, 
 ```
 
 **Regra:** Todo componente que precise sobreviver a uma troca de rota DEVE receber `transition:persist` com um identificador único. Componentes dentro do `<slot />` são naturalmente destruídos e recriados a cada navegação — esse é o comportamento esperado.
+
+---
+
+## 6. Estado da Implementação
+
+*Registrado na auditoria intermediária de 02/08/2026.*
+
+A arquitetura descrita acima foi implementada integralmente. Os 12 componentes existem, todos são efetivamente usados, e a casca persistente está montada no `Layout.astro` exatamente como no exemplo da seção 5.
+
+Dois pontos deste documento não correspondem ao código atual:
+
+1. **O diagrama de sequência da seção 4 mostra `playPromise.then(() => videoEl.pause())`.** O `GlobalBackgroundVideo` usa hoje uma tag `<img>` com GIF, que não tem `play()` nem `pause()`. Ver [ADR 007](./007-background-media-format.md).
+2. **A seção 3 associa o `GlobalBackgroundVideo` a Nano Stores.** O componente não usa store algum: o estado (`currentSrc`, `isVisible`) é local ao módulo, e a comunicação é feita só por `CustomEvent`. Ver [ADR 006](./006-nano-stores-status.md).
+
+### Tabela de ciclo de vida (referência rápida)
+
+Quem inicializa o quê, e quem limpa. Esta é a informação mais frequentemente necessária ao mexer em qualquer componente com `<script>`:
+
+| Componente | Persistente? | Inicialização | Limpeza |
+| :--- | :--- | :--- | :--- |
+| `Layout.astro` | casca | — | Executa `window.__gsapCleanups` em `astro:before-swap` |
+| `NavMenu.astro` | sim (`nav-menu`) | Uma vez, no load do módulo | Não precisa (persiste); fecha o drawer em `astro:page-load` |
+| `ReturnButton.astro` | sim (`return-button`) | Uma vez | Recalcula visibilidade em `astro:page-load` |
+| `GlobalBackgroundVideo.astro` | sim (`global-video-player`) | Uma vez | Para o vídeo em `astro:before-preparation` |
+| `index.astro` | não | A cada `astro:page-load` em `/` | Registra `observer.kill()` em `__gsapCleanups` |
+| `ArchiveGallery.astro` | não | A cada `astro:page-load` em `/archive` | Registra `observer.kill()` em `__gsapCleanups` |
+| `VideoHoverTrigger.astro` | não | A cada `astro:page-load` em `/branding` e `/trabalhos` | Listeners idempotentes (`data-hover-bound`); morrem com o nó |
+| `ResponsiveImage.astro` | não | Load do módulo + `astro:page-load` | Listeners idempotentes (`data-load-bound`); morrem com o nó |

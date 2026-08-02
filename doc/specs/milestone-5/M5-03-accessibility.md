@@ -1,11 +1,11 @@
-# Tech Spec M4-03: Acessibilidade (a11y)
+# Tech Spec M5-03: Acessibilidade (a11y)
 
 ## Objetivo
 Implementar os requisitos mínimos de acessibilidade: estados ARIA corretos, navegação por teclado completa, gerenciamento de foco e indicadores visuais para todos os elementos interativos.
 
 ## Pré-requisitos
-- [ ] M4-02 completo (performance otimizada)
-- [ ] Milestone 3 completa (todos os componentes interativos implementados)
+- [ ] M5-02 completo (performance otimizada)
+- [ ] Milestone 4 completa (todos os componentes interativos implementados)
 
 ## Referências
 - WCAG 2.1 AA (alvo mínimo)
@@ -82,7 +82,7 @@ function trapFocus(container) {
 
 #### 1.3: Escape para Fechar
 
-Já implementado em M3-01 (`NavMenu`). Verificar que funciona e retorna foco ao trigger.
+Já implementado em M4-01 (`NavMenu`). Verificar que funciona e retorna foco ao trigger.
 
 ### 2. ARIA States
 
@@ -223,3 +223,30 @@ npx @axe-core/cli http://localhost:4321
 - [ ] Contraste de cores ≥ 4.5:1 para todo texto normal
 - [ ] Cada página tem exatamente um `<h1>` com hierarquia de headings correta
 - [ ] O vídeo de background é `aria-hidden="true"` (decorativo)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue parcialmente.** Os fundamentos estão no lugar, mas a cobertura não alcança todos os componentes interativos, e nenhuma verificação automatizada de acessibilidade foi executada — **não há axe-core no projeto**, então o critério "0 violações críticas" não foi verificado.
+
+Implementado e confirmado:
+
+- Skip link para o conteúdo principal no `Layout.astro`.
+- Estilo de `:focus-visible` com contorno de acento no `global.scss`.
+- `NavMenu` com `aria-label`, `aria-expanded` e `aria-controls`; drawer com `role="dialog"`; Escape fecha e devolve o foco ao trigger; ciclo de `Tab` contido no drawer.
+- `prefers-reduced-motion` neutraliza transições e animações CSS, e desliga a navegação animada da home.
+- O player de fundo é `aria-hidden="true"`.
+
+Lacunas confirmadas:
+
+- **`prefers-reduced-motion` não alcança o GSAP fora da home.** As animações do drawer do menu e o scroll horizontal do Acervo continuam animando mesmo com a preferência de movimento reduzido ativa. A regra CSS não afeta GSAP, que anima via JavaScript — cada componente precisa consultar a media query, e só o `index.astro` faz isso.
+- **O critério de um `<h1>` por página não é cumprido.** A home não tem `<h1>` na seção ativa, e `/branding` e `/trabalhos` têm vários `<h2>` de Case sem um `<h1>` que os anteceda.
+- **O drawer fechado continua alcançável por `Tab`**, porque é ocultado por opacidade e não por `visibility`, `inert` ou `aria-hidden`.
+- **A prévia em vídeo e o tooltip do Acervo são exclusivos do mouse**, sem equivalente por foco de teclado.
+- **O rodapé da home aparenta ser navegação mas não tem links**, sendo inalcançável por teclado.
+- **O contraste de cores não foi auditado** com ferramenta.
+
+Correção aplicada na auditoria: o `DynamicTitle` marcava como decorativo apenas o span da primeira letra, deixando o restante do texto visível para a tecnologia assistiva **além** do texto completo do elemento `.visually-hidden`. O resultado era uma leitura duplicada ("abi", depois "Gabi"). O `aria-hidden` foi estendido ao segundo span. Como o componente é usado em títulos, no menu e nos cartões de Case, a correção melhora a leitura em praticamente todas as telas.
+
+As demais lacunas alteram comportamento percebido (ordem de foco, estrutura de headings, animações) e estão registradas na Milestone 7.

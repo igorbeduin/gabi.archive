@@ -39,7 +39,7 @@ import Layout from '@layouts/Layout.astro';
 <Layout title="Home">
   <section class="page-home">
     <h1>Home</h1>
-    <p>Placeholder — será implementada na M3-02</p>
+    <p>Placeholder — será implementada na M4-02</p>
   </section>
 </Layout>
 
@@ -65,7 +65,7 @@ import Layout from '@layouts/Layout.astro';
 <Layout title="Archive">
   <section class="page-archive">
     <h1>Archive</h1>
-    <p>Placeholder — será implementada na M3-04</p>
+    <p>Placeholder — será implementada na M4-04</p>
   </section>
 </Layout>
 
@@ -88,7 +88,7 @@ import Layout from '@layouts/Layout.astro';
 // Em SSG, precisamos de getStaticPaths para rotas dinâmicas.
 // Por enquanto, exportar um placeholder vazio.
 export function getStaticPaths() {
-  // Será populado quando os cases forem cadastrados (M3-06)
+  // Será populado quando os cases forem cadastrados (M4-06)
   return [
     { params: { slug: 'placeholder' } },
   ];
@@ -100,7 +100,7 @@ const { slug } = Astro.params;
 <Layout title={`Showcase — ${slug}`}>
   <section class="page-showcase">
     <h1>Showcase: {slug}</h1>
-    <p>Placeholder — será implementada na M3-06</p>
+    <p>Placeholder — será implementada na M4-06</p>
   </section>
 </Layout>
 
@@ -123,7 +123,7 @@ import Layout from '@layouts/Layout.astro';
 <Layout title="Contato" bgColor="dark">
   <section class="page-contato">
     <h1>Contato</h1>
-    <p>Placeholder — será implementada na M3-03</p>
+    <p>Placeholder — será implementada na M4-03</p>
   </section>
 </Layout>
 
@@ -178,3 +178,15 @@ src/pages/
 - [ ] `/showcase/placeholder` renderiza a rota dinâmica corretamente
 - [ ] Nenhuma página (exceto Archive e Showcase) exibe scrollbar
 - [ ] `npm run build` compila sem erros com todas as rotas
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue.** As 7 rotas existem e o build gera 7 páginas: `/`, `/about`, `/archive`, `/branding`, `/contato`, `/trabalhos` e `/showcase/leticia-piercer`.
+
+Notas de implementação:
+
+- **A rota dinâmica gera uma única página.** `showcase/[slug].astro` deriva seus caminhos da coleção de conteúdo, que hoje tem um só arquivo. Os links para os demais Cases em `/branding` e `/trabalhos` **resultam em 404** (ver [ADR 005](../../architecture/005-content-collections-content-layer.md) e Milestone 7).
+- **O scroll horizontal do Archive não fica na página.** A spec previa `overflow-x: auto` na seção de `archive.astro`; a implementação delegou isso ao `ArchiveGallery.astro`, que se posiciona de forma absoluta ocupando a viewport inteira. A página é apenas o hospedeiro do componente.
+- **Conteúdo ainda placeholder.** Duas das três seções da home, o bloco de trajetória em `about.astro` e o CTA de `contato.astro` continuam vazios ou com texto provisório. Como isso é conteúdo editorial e não código, foi registrado na Milestone 7 em vez de preenchido pela auditoria.

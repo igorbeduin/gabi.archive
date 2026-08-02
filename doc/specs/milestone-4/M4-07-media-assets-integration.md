@@ -1,12 +1,12 @@
-# Tech Spec M3-07: Integração de Assets e Placeholders
+# Tech Spec M4-07: Integração de Assets e Placeholders
 
 ## Objetivo
 Integrar os assets de mídia reais (imagens, vídeos, GIFs) do diretório `~/Projects/gabi.archive/assets/` no projeto, convertendo formatos pesados conforme a estratégia documentada no Hub. Implementar placeholders de carregamento (skeleton/blur) para evitar layout shifts.
 
 ## Pré-requisitos
-- [ ] M3-04 completo (Archive com ArchiveItems esperando imagens)
-- [ ] M3-05 completo (ProjectCards esperando vídeos de preview)
-- [ ] M3-06 completo (Showcase esperando mídias de case)
+- [ ] M4-04 completo (Archive com ArchiveItems esperando imagens)
+- [ ] M4-05 completo (ProjectCards esperando vídeos de preview)
+- [ ] M4-06 completo (Showcase esperando mídias de case)
 
 ## Referências
 - [PROJECT_HUB.md — Estratégia de Assets](../../../Projects/gabi.archive/PROJECT_HUB.md)
@@ -166,3 +166,18 @@ O blur-up é mais adequado que skeleton screens para um portfólio visual. Retâ
 - [ ] Placeholders de carregamento são visíveis durante o lazy-load
 - [ ] O tamanho total de `public/` (sem fontes) é < 50MB após conversões
 - [ ] Nenhum asset exibe layout shift (CLS) ao carregar (dimensões width/height definidas)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue parcialmente.** `ResponsiveImage.astro` existe e entrega `<picture>` com WebP e fallback PNG, mais um placeholder desfocado durante o carregamento. Os assets reais foram integrados em `public/`.
+
+Notas de implementação:
+
+- **A conversão de GIF para MP4 não aconteceu.** O critério "todos os GIFs > 1MB convertidos" **não foi cumprido**: as prévias de hover e a mídia da home continuam em GIF. Ver [ADR 007](../../architecture/007-background-media-format.md).
+- **Não há AVIF.** A spec previa `<source type="image/avif">`; o componente entrega apenas WebP e PNG.
+- **O pipeline não é automatizado.** `scripts/optimize-assets.js` existe, mas **não está ligado a nenhum script npm** e tem o diretório de origem cravado como caminho absoluto da máquina do autor (`/home/igorbeduin/Projects/gabi.archive/assets`). Foi executado manualmente uma vez. Ele também depende de `sharp`, que não estava declarado no `package.json` e funcionava por acaso, como dependência transitiva do Astro — corrigido na auditoria.
+- **Dimensões não são passadas** na maioria das chamadas de `ResponsiveImage`, o que deixa o CLS sem proteção (ver M5-02).
+- **Assets órfãos.** Sete arquivos MP4 em `public/videos/` e quatro PNG na raiz de `public/images/` não são referenciados por nenhum arquivo de `src/`. São resíduo da abordagem anterior e de cópias manuais. A remoção não foi executada — apagar mídia versionada é irreversível sem consulta — e está na Milestone 7.
+- **Correção aplicada na auditoria:** os imports de módulos nativos do Node no script passaram a usar o protocolo `node:`, deixando o `npm run lint` sem apontamentos.

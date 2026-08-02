@@ -44,3 +44,16 @@ export default getViteConfig({
 ## Critérios de Aceite
 - [ ] O comando `npm run test` executa com sucesso.
 - [ ] O ambiente `jsdom` está emulando a DOM para os componentes Astro.
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue como infraestrutura.** `vitest.config.ts` usa `getViteConfig` do Astro (herdando aliases e plugins), ambiente `jsdom`, `setupFiles: ['./tests/setup.ts']` e coleta apenas `tests/unit/**`.
+
+Notas de implementação:
+
+- **Não existe teste unitário de aplicação.** O único arquivo é `tests/unit/sanity.test.ts`, com duas asserções que provam que o runner e o `jsdom` funcionam (`1 + 1 === 2` e a criação de um `div`). Nenhum teste importa nada de `src/`.
+- **`tests/setup.ts` está vazio** — contém apenas um comentário descrevendo o que poderia conter. Nenhum hook global, mock ou polyfill é registrado.
+- **`@testing-library/dom` está declarado no `package.json` mas nunca é importado.** Foi previsto por esta spec e não chegou a ser usado.
+- A divisão entre `tests/unit/` (Vitest) e `tests/e2e/` (Playwright) é aplicada pelo `include` do Vitest e pelo `testDir` do Playwright, então os dois runners não colidem.

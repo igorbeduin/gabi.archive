@@ -127,10 +127,10 @@ O componente será utilizado nos seguintes contextos:
 
 | Contexto | Tag | Size | Milestone |
 |----------|-----|------|-----------|
-| Itens do NavDrawer | `span` | `xl` | M3-01 |
-| Títulos de Case (Branding/Trabalhos) | `h2` | `hero` | M3-05 |
-| Títulos da Home | `h1` | `3xl` | M3-02 |
-| Títulos do Archive | `h3` | `2xl` | M3-04 |
+| Itens do NavDrawer | `span` | `xl` | M4-01 |
+| Títulos de Case (Branding/Trabalhos) | `h2` | `hero` | M4-05 |
+| Títulos da Home | `h1` | `3xl` | M4-02 |
+| Títulos do Archive | `h3` | `2xl` | M4-04 |
 
 ---
 
@@ -158,3 +158,19 @@ O pseudo-elemento `::first-letter` não permite trocar a `font-family` de forma 
 - [ ] O componente funciona com `tag="h1"`, `tag="span"` e `tag="p"`
 - [ ] As 4 escalas (`xl`, `2xl`, `3xl`, `hero`) são visualmente distintas e fluid
 - [ ] Um screen reader lê o texto completo de forma contínua (testar com Accessibility Inspector)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue e ampliado.** `src/components/DynamicTitle.astro` implementa a tipografia híbrida e é usado no `NavDrawer`, na home, nos `ProjectCard` e no `ArchiveItem`.
+
+A solução de acessibilidade merece destaque porque é contraintuitiva: partir uma palavra em dois `<span>` faria um leitor de tela anunciar duas palavras separadas ("G", "abi"). Por isso o componente renderiza o texto completo num elemento `.visually-hidden`, que é o que a tecnologia assistiva lê, e marca as partes visíveis como decorativas com `aria-hidden`.
+
+Notas de implementação:
+
+- **Correção aplicada na auditoria de 02/08/2026.** Apenas o span da primeira letra tinha `aria-hidden="true"`; o span com o restante do texto ficou de fora. O resultado era um leitor de tela anunciar o fragmento visível e, em seguida, a palavra inteira do elemento `.visually-hidden` — para "Gabi", algo como "abi, Gabi". O `aria-hidden` foi estendido ao segundo span, sem qualquer efeito visual.
+
+- **Prop `outlined` não estava na spec.** Foi adicionada durante a M4-05 para os títulos de Case sobre vídeo de fundo, onde texto sólido some contra a mídia. Vem acompanhada de `outlineColor` e `outlineWidth`, e o contorno é feito com um pseudo-elemento `::before` alimentado por `data-text`.
+- **Uso multilinha.** O `NavDrawer` renderiza "Trabalhos / Selecionados" em duas linhas, caso não previsto no snippet original da spec.
+- A tabela de escalas por contexto (`xl`, `2xl`, `3xl`, `hero`) foi seguida na prática.

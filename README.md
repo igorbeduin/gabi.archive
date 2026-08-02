@@ -1,51 +1,119 @@
-# Gabi Archive - Portfólio Digital
+# gabi.archive — Portfólio Digital
 
-Este é o repositório oficial do portfólio digital da Gabi. Uma interface altamente imersiva construída com Astro, GSAP e SCSS, projetada para destacar projetos de design, branding e experimentos visuais.
+Portfólio digital da Gabi, designer gráfica e artista multimídia. É um site estático, sem backend, sem login e sem banco de dados, cujo diferencial está na experiência de navegação: **a viewport é travada em quase todas as telas**, e o avanço entre seções acontece por captura da intenção de scroll (roda do mouse, toque, ponteiro) em vez de rolagem nativa.
 
-## 🚀 Arquitetura e Stack Tecnológica
+Só duas telas quebram essa regra de propósito: o **Acervo**, que rola na horizontal, e o **Showcase**, que rola livremente na vertical.
 
-O projeto é construído em cima da arquitetura de **Ilhas (Islands Architecture)** utilizando as seguintes tecnologias:
+## Stack
 
-*   **Astro:** Framework estático focado em conteúdo (SSG) provendo altíssima velocidade e transições de página nativas (View Transitions API).
-*   **GSAP (GreenSock):** Motor principal de animação para scroll locking, observers e interações complexas baseadas no cursor/gestos.
-*   **Sass/SCSS:** Estilização com escopo e organização componentizada sem poluição visual do HTML.
+| Camada | Tecnologia | Versão |
+| :--- | :--- | :--- |
+| Framework | [Astro](https://astro.build) (SSG + Islands + View Transitions) | `^7.1.5` |
+| Estilo | Sass/SCSS | `^1.102.0` |
+| Animação | GSAP, com o plugin Observer | `^3.15.0` |
+| Lint e formatação | Biome | `2.5.6` |
+| Testes unitários | Vitest + jsdom | `^4.1.10` |
+| Testes E2E | Playwright | `^1.62.1` |
+| Checagem de tipos | `astro check` + TypeScript | — |
 
-Consulte a pasta `doc/architecture` para ler os *Architecture Decision Records (ADRs)* detalhados do projeto.
+O porquê de cada escolha está nos ADRs, não aqui. Comece pelo [ADR 001](./doc/architecture/001-frontend-tech-stack-and-ui-architecture.md).
 
-## 🧠 Linguagem Ubíqua
+> **Nano Stores** aparece nas dependências mas **não é usado** em lugar nenhum do código. Ver [ADR 006](./doc/architecture/006-nano-stores-status.md) antes de assumir que existe uma camada de store.
 
-Para navegação no código e entendimento do projeto, adota-se a seguinte taxonomia:
+## Pré-requisitos
 
-*   **Case / Project**: Cada trabalho de design (representado no componente `ProjectCard`).
-*   **Showcase**: A tela imersiva de detalhamento de um Case (scroll vertical).
-*   **Archive**: A galeria de experimentos com scroll horizontal (`ArchiveGallery` e `ArchiveItem`).
-*   **NavMenu & NavDrawer**: Menu global flutuante esquerdo.
-*   **ReturnButton**: Botão global flutuante direito.
-*   **DynamicTitle**: Componente tipográfico híbrido (pixelado + fonte base).
-*   **GlobalBackgroundVideo & VideoHoverTrigger**: Mecânica de eventos para exibir os vídeos no fundo de forma otimizada, evitando *Race Conditions*.
+- **Node.js >= 22.12.0** (exigido pelo Astro 7; fixado em `engines` no `package.json`)
+- npm
 
-## 🧞 Comandos Locais
+```bash
+npm install
+```
 
-Para rodar este projeto na sua máquina local:
+Para rodar os testes E2E pela primeira vez, instale também os navegadores do Playwright:
 
-| Comando | Ação |
+```bash
+npx playwright install
+```
+
+## Comandos
+
+| Comando | O que faz |
 | :--- | :--- |
-| `npm install` | Instala as dependências |
-| `npm run dev` | Inicia o servidor local em `localhost:4321` |
-| `npm run build` | Compila o build de produção na pasta `./dist/` |
-| `npm run preview` | Testa localmente a versão final gerada no build |
+| `npm run dev` | Sobe o servidor de desenvolvimento em `localhost:4321` |
+| `npm run build` | Compila o site estático em `dist/` |
+| `npm run preview` | Serve o conteúdo de `dist/` — exige um `build` anterior |
+| `npm run lint` | Verifica lint e formatação com Biome |
+| `npm run lint:fix` | Aplica as correções automáticas do Biome |
+| `npm run format` | Só formata, sem checar regras de lint |
+| `npm run typecheck` | Roda `astro check` (tipos em `.astro` e `.ts`) |
+| `npm test` | Testes unitários com Vitest, em modo watch |
+| `npm run test:ui` | Vitest com a interface gráfica |
+| `npm run test:e2e` | Testes E2E com Playwright |
+| `npm run test:e2e:ui` | Playwright em modo interativo |
 
-## 📁 Estrutura de Diretórios
+**Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. A suíte roda apenas em Chromium; os demais navegadores estão comentados no `playwright.config.ts`.
+
+Antes de considerar uma mudança pronta:
+
+```bash
+npm run lint && npm run typecheck && npm test -- --run && npm run build && npm run test:e2e
+```
+
+## Estrutura de diretórios
+
 ```text
 /
 ├── doc/
-│   └── architecture/          # Registros de Decisões de Arquitetura (ADRs)
-│   └── specs/                 # Tech Specs detalhadas por Milestone
-├── public/                    # Assets estáticos globais
+│   ├── architecture/          # ADRs — decisões de arquitetura e seus porquês
+│   └── specs/                 # Tech Specs por milestone (milestone-2 a milestone-5)
+├── public/                    # Servido como está: fontes, imagens, vídeos, favicons
+│   ├── fonts/                 # Aptos, Aptos Display, PF Pixel Script (.ttf)
+│   ├── images/                # Imagens do Acervo, da home e de compartilhamento
+│   └── videos/                # Mídia de fundo; as prévias de hover ficam em videos/hover/
+├── scripts/
+│   └── optimize-assets.js     # Pipeline manual de otimização (não ligado a npm script)
 ├── src/
-│   ├── components/            # Componentes reutilizáveis (NavMenu, GlobalBackgroundVideo, etc)
-│   ├── layouts/               # Layout base com viewport travado (Layout.astro)
-│   ├── pages/                 # Rotas (index, about, contato, archive, trabalhos)
-│   └── styles/                # SCSS globais e tipografia
-└── package.json
+│   ├── components/            # 12 componentes .astro
+│   ├── content/showcase/      # Conteúdo dos Cases, em JSON
+│   ├── content.config.ts      # Schema da coleção (Content Layer API)
+│   ├── layouts/Layout.astro   # Casca única: viewport travado, SEO, ciclo de vida do GSAP
+│   ├── pages/                 # 7 rotas, incluindo a dinâmica showcase/[slug].astro
+│   └── styles/                # _variables.scss, _typography.scss, global.scss
+├── tests/
+│   ├── e2e/                   # Playwright
+│   └── unit/                  # Vitest
+├── astro.config.mjs
+├── biome.json
+├── playwright.config.ts
+├── vitest.config.ts
+└── PROJECT_HUB.md             # Estado do projeto e roadmap por milestone
 ```
+
+### Dois pontos não óbvios da estrutura
+
+**As variáveis SCSS são injetadas automaticamente.** O `astro.config.mjs` usa `additionalData` para injetar `_variables.scss` e `_typography.scss` em todo bloco `<style lang="scss">`. Ou seja, você usa `$color-accent` em qualquer componente **sem escrever `@use`**. Se adicionar um novo arquivo de tokens, ele precisa entrar nessa configuração.
+
+**Componentes globais precisam limpar suas instâncias GSAP.** O `Layout.astro` executa `window.__gsapCleanups` no evento `astro:before-swap`. Qualquer página ou componente **não persistente** que crie um `Observer` ou uma timeline precisa registrar sua própria função de limpeza nesse array — caso contrário a instância sobrevive à navegação e se acumula a cada visita. Detalhes na spec [M2-03](./doc/specs/milestone-2/M2-03-layout-viewport-lock.md) e no [ADR 002](./doc/architecture/002-component-architecture.md).
+
+## Linguagem Ubíqua
+
+Estes termos têm significado fixo no código e na documentação. O glossário canônico, com o mapeamento para cada componente, está no [`PROJECT_HUB.md`](./PROJECT_HUB.md).
+
+| Termo | O que é |
+| :--- | :--- |
+| **Case / Project** | Um trabalho de design da Gabi. Componente: `ProjectCard`. |
+| **Showcase** | A página imersiva de detalhe de um Case, com scroll vertical livre. Rota `/showcase/[slug]`. |
+| **Archive (Acervo)** | A galeria de experimentos, com scroll horizontal. Rota `/archive`. |
+| **Branding** e **Trabalhos** | As duas rotas de listagem de Cases. Diferem pelo alinhamento do texto: Branding à esquerda, Trabalhos à direita. |
+| **Directory (Diretório)** | O nome genérico dessas duas rotas de listagem. |
+| **Floating Nav** | O menu flutuante com ícone de flor. Componentes: `NavMenu` + `NavDrawer`. |
+| **Dynamic Title** | Título com a primeira letra em fonte pixelada e o restante na fonte base. Componente: `DynamicTitle`. |
+| **Background Player** | A camada de mídia em tela cheia acionada no hover. Componente: `GlobalBackgroundVideo`. |
+| **Hover Trigger** | O texto que aciona o Background Player. Componente: `VideoHoverTrigger`. |
+
+## Documentação
+
+- **[`PROJECT_HUB.md`](./PROJECT_HUB.md)** — estado atual, roadmap, glossário e pendências. É a fonte de verdade sobre o que está pronto.
+- **[`doc/architecture/`](./doc/architecture/)** — os sete ADRs. Leia antes de mudar arquitetura.
+- **[`doc/specs/`](./doc/specs/)** — as Tech Specs, por milestone. Cada uma tem um bloco **Estado Final** dizendo o que foi realmente implementado e onde o código divergiu do plano.
+- **[`AGENTS.md`](./AGENTS.md)** — convenções obrigatórias para quem for trabalhar neste repositório (humano ou agente).

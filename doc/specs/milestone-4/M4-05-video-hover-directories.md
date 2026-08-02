@@ -1,4 +1,4 @@
-# Tech Spec M3-05: Diretórios com Vídeo (Branding + Trabalhos Selecionados)
+# Tech Spec M4-05: Diretórios com Vídeo (Branding + Trabalhos Selecionados)
 
 ## Objetivo
 Implementar o `GlobalBackgroundVideo.astro` e `VideoHoverTrigger.astro`, integrando-os nas páginas `branding.astro` e `trabalhos.astro`. Esta é a tela de **maior complexidade de performance** do projeto, exigindo a lógica Anti-Race Condition aprovada no ADR 003.
@@ -6,7 +6,7 @@ Implementar o `GlobalBackgroundVideo.astro` e `VideoHoverTrigger.astro`, integra
 ## Pré-requisitos
 - [ ] M2-03 completo (Layout com slot persistente para GlobalBackgroundVideo)
 - [ ] M2-04 completo (DynamicTitle para títulos dos projetos)
-- [ ] M3-01 completo (NavMenu funcional)
+- [ ] M4-01 completo (NavMenu funcional)
 
 ## Referências
 - [ADR 003 — GSAP Video Hover e Race Conditions](../architecture/003-gsap-video-hover-race-conditions.md)

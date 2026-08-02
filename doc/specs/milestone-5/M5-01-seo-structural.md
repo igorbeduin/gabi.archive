@@ -1,10 +1,10 @@
-# Tech Spec M4-01: SEO Estrutural — SeoHead.astro
+# Tech Spec M5-01: SEO Estrutural — SeoHead.astro
 
 ## Objetivo
 Implementar o componente `<SeoHead.astro>` com meta tags dinâmicas, Open Graph, Twitter Cards e dados estruturados (JSON-LD) para cada rota, maximizando a descoberta do portfólio em mecanismos de busca e redes sociais.
 
 ## Pré-requisitos
-- [ ] Milestone 3 completa (todas as páginas com conteúdo)
+- [ ] Milestone 4 completa (todas as páginas com conteúdo)
 
 ## Referências
 - Todas as rotas definidas no [PROJECT_HUB.md](../../../Projects/gabi.archive/PROJECT_HUB.md)

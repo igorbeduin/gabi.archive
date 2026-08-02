@@ -1,12 +1,12 @@
-# Tech Spec M3-07: Integração de Assets e Placeholders
+# Tech Spec M4-07: Integração de Assets e Placeholders
 
 ## Objetivo
 Integrar os assets de mídia reais (imagens, vídeos, GIFs) do diretório `~/Projects/gabi.archive/assets/` no projeto, convertendo formatos pesados conforme a estratégia documentada no Hub. Implementar placeholders de carregamento (skeleton/blur) para evitar layout shifts.
 
 ## Pré-requisitos
-- [ ] M3-04 completo (Archive com ArchiveItems esperando imagens)
-- [ ] M3-05 completo (ProjectCards esperando vídeos de preview)
-- [ ] M3-06 completo (Showcase esperando mídias de case)
+- [ ] M4-04 completo (Archive com ArchiveItems esperando imagens)
+- [ ] M4-05 completo (ProjectCards esperando vídeos de preview)
+- [ ] M4-06 completo (Showcase esperando mídias de case)
 
 ## Referências
 - [PROJECT_HUB.md — Estratégia de Assets](../../../Projects/gabi.archive/PROJECT_HUB.md)

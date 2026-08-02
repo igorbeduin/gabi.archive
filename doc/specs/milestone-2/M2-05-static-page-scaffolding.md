@@ -39,7 +39,7 @@ import Layout from '@layouts/Layout.astro';
 <Layout title="Home">
   <section class="page-home">
     <h1>Home</h1>
-    <p>Placeholder — será implementada na M3-02</p>
+    <p>Placeholder — será implementada na M4-02</p>
   </section>
 </Layout>
 
@@ -65,7 +65,7 @@ import Layout from '@layouts/Layout.astro';
 <Layout title="Archive">
   <section class="page-archive">
     <h1>Archive</h1>
-    <p>Placeholder — será implementada na M3-04</p>
+    <p>Placeholder — será implementada na M4-04</p>
   </section>
 </Layout>
 
@@ -88,7 +88,7 @@ import Layout from '@layouts/Layout.astro';
 // Em SSG, precisamos de getStaticPaths para rotas dinâmicas.
 // Por enquanto, exportar um placeholder vazio.
 export function getStaticPaths() {
-  // Será populado quando os cases forem cadastrados (M3-06)
+  // Será populado quando os cases forem cadastrados (M4-06)
   return [
     { params: { slug: 'placeholder' } },
   ];
@@ -100,7 +100,7 @@ const { slug } = Astro.params;
 <Layout title={`Showcase — ${slug}`}>
   <section class="page-showcase">
     <h1>Showcase: {slug}</h1>
-    <p>Placeholder — será implementada na M3-06</p>
+    <p>Placeholder — será implementada na M4-06</p>
   </section>
 </Layout>
 
@@ -123,7 +123,7 @@ import Layout from '@layouts/Layout.astro';
 <Layout title="Contato" bgColor="dark">
   <section class="page-contato">
     <h1>Contato</h1>
-    <p>Placeholder — será implementada na M3-03</p>
+    <p>Placeholder — será implementada na M4-03</p>
   </section>
 </Layout>
 

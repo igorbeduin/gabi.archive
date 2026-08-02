@@ -1,11 +1,11 @@
-# Tech Spec M3-04: O Acervo (Archive Gallery)
+# Tech Spec M4-04: O Acervo (Archive Gallery)
 
 ## Objetivo
 Implementar a galeria `archive.astro` com scroll horizontal infinito, utilizando `ArchiveGallery.astro` como container e `ArchiveItem.astro` como cada imagem individual com tooltip de metadados no hover.
 
 ## Pré-requisitos
 - [ ] M2-05 completo (archive.astro com overflow-x habilitado)
-- [ ] M3-01 completo (NavMenu funcional)
+- [ ] M4-01 completo (NavMenu funcional)
 
 ## Referências
 - [description.md — Seção 5.4: Archive](../../../Projects/gabi.archive/description.md)

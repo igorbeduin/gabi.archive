@@ -57,17 +57,17 @@ const currentPath = Astro.url.pathname;
 
     <!-- NavMenu — Canto superior esquerdo -->
     <nav transition:persist="nav-menu" class="global-nav">
-      <!-- NavMenu.astro será inserido aqui (M3-01) -->
+      <!-- NavMenu.astro será inserido aqui (M4-01) -->
     </nav>
 
     <!-- ReturnButton — Canto superior direito -->
     <div transition:persist="return-button" class="global-return">
-      <!-- ReturnButton.astro será inserido aqui (M3-01) -->
+      <!-- ReturnButton.astro será inserido aqui (M4-01) -->
     </div>
 
     <!-- GlobalBackgroundVideo — Camada de fundo z-index:-1 -->
     <div transition:persist="global-video-player" class="global-video">
-      <!-- GlobalBackgroundVideo.astro será inserido aqui (M3-05) -->
+      <!-- GlobalBackgroundVideo.astro será inserido aqui (M4-05) -->
     </div>
 
     <!-- ========================================

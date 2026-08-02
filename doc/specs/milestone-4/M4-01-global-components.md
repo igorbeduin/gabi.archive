@@ -1,4 +1,4 @@
-# Tech Spec M3-01: Global Components (NavMenu + ReturnButton)
+# Tech Spec M4-01: Global Components (NavMenu + ReturnButton)
 
 ## Objetivo
 Implementar os dois componentes flutuantes globais persistentes: `NavMenu.astro` (ícone flor + drawer com links) e `ReturnButton.astro` (seta para voltar à Home). Ambos vivem dentro do `Layout.astro` com `transition:persist`.

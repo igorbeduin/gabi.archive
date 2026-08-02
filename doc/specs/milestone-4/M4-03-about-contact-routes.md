@@ -1,11 +1,11 @@
-# Tech Spec M3-03: Rotas Base — About Me e Contato
+# Tech Spec M4-03: Rotas Base — About Me e Contato
 
 ## Objetivo
 Implementar as telas `about.astro` (fundo claro) e `contato.astro` (fundo escuro) como layouts fluidos estáticos, garantindo que todo o conteúdo caiba perfeitamente no viewport sem scroll, em qualquer resolução.
 
 ## Pré-requisitos
 - [ ] M2-05 completo (páginas scaffoldadas)
-- [ ] M3-01 completo (NavMenu funcional para navegação)
+- [ ] M4-01 completo (NavMenu funcional para navegação)
 
 ## Referências
 - [description.md — Seção 5.2: About Me](../../../Projects/gabi.archive/description.md)

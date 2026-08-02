@@ -127,10 +127,10 @@ O componente será utilizado nos seguintes contextos:
 
 | Contexto | Tag | Size | Milestone |
 |----------|-----|------|-----------|
-| Itens do NavDrawer | `span` | `xl` | M3-01 |
-| Títulos de Case (Branding/Trabalhos) | `h2` | `hero` | M3-05 |
-| Títulos da Home | `h1` | `3xl` | M3-02 |
-| Títulos do Archive | `h3` | `2xl` | M3-04 |
+| Itens do NavDrawer | `span` | `xl` | M4-01 |
+| Títulos de Case (Branding/Trabalhos) | `h2` | `hero` | M4-05 |
+| Títulos da Home | `h1` | `3xl` | M4-02 |
+| Títulos do Archive | `h3` | `2xl` | M4-04 |
 
 ---
 

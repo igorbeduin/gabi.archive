@@ -1,11 +1,11 @@
-# Tech Spec M4-03: Acessibilidade (a11y)
+# Tech Spec M5-03: Acessibilidade (a11y)
 
 ## Objetivo
 Implementar os requisitos mínimos de acessibilidade: estados ARIA corretos, navegação por teclado completa, gerenciamento de foco e indicadores visuais para todos os elementos interativos.
 
 ## Pré-requisitos
-- [ ] M4-02 completo (performance otimizada)
-- [ ] Milestone 3 completa (todos os componentes interativos implementados)
+- [ ] M5-02 completo (performance otimizada)
+- [ ] Milestone 4 completa (todos os componentes interativos implementados)
 
 ## Referências
 - WCAG 2.1 AA (alvo mínimo)
@@ -82,7 +82,7 @@ function trapFocus(container) {
 
 #### 1.3: Escape para Fechar
 
-Já implementado em M3-01 (`NavMenu`). Verificar que funciona e retorna foco ao trigger.
+Já implementado em M4-01 (`NavMenu`). Verificar que funciona e retorna foco ao trigger.
 
 ### 2. ARIA States
 

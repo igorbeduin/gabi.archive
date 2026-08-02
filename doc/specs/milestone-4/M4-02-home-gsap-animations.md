@@ -1,11 +1,11 @@
-# Tech Spec M3-02: Home — Animações GSAP Observer
+# Tech Spec M4-02: Home — Animações GSAP Observer
 
 ## Objetivo
 Implementar a tela de boas-vindas (`index.astro`) com layout travado e animações de elementos que reagem a eventos de scroll/wheel do mouse e gestos de touch, utilizando GSAP Observer. Sem scroll nativo — a interface reage à **intenção** de scroll.
 
 ## Pré-requisitos
 - [ ] M2-05 completo (página index.astro scaffoldada)
-- [ ] M3-01 completo (NavMenu e ReturnButton funcionais)
+- [ ] M4-01 completo (NavMenu e ReturnButton funcionais)
 
 ## Referências
 - [description.md — Seção 5.1: Home](../../../Projects/gabi.archive/description.md)

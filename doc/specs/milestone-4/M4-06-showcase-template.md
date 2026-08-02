@@ -1,11 +1,11 @@
-# Tech Spec M3-06: Showcase (Template de Case)
+# Tech Spec M4-06: Showcase (Template de Case)
 
 ## Objetivo
 Criar o layout dinâmico `/showcase/[slug].astro` — a tela de detalhamento imersivo de um Case/Projeto. Esta é a **única rota com scroll vertical infinito**, rompendo a regra de viewport travado para permitir uma experiência de mergulho no projeto.
 
 ## Pré-requisitos
 - [ ] M2-05 completo (showcase/[slug].astro scaffoldado com getStaticPaths)
-- [ ] M3-05 completo (ProjectCards linkam para `/showcase/[slug]`)
+- [ ] M4-05 completo (ProjectCards linkam para `/showcase/[slug]`)
 
 ## Referências
 - [description.md — Seção 5.6: Trabalho de Destaque](../../../Projects/gabi.archive/description.md)

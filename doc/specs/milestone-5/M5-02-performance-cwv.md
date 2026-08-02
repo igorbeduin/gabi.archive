@@ -1,11 +1,11 @@
-# Tech Spec M4-02: Performance — Core Web Vitals
+# Tech Spec M5-02: Performance — Core Web Vitals
 
 ## Objetivo
 Otimizar as métricas de Core Web Vitals (LCP, INP, CLS) com foco em pre-fetching de vídeos, lazy-loading de imagens, e otimização de fontes. Alvo: pontuação verde (≥ 90) no Lighthouse.
 
 ## Pré-requisitos
-- [ ] M3-07 completo (assets integrados e convertidos)
-- [ ] M4-01 completo (SeoHead integrado)
+- [ ] M4-07 completo (assets integrados e convertidos)
+- [ ] M5-01 completo (SeoHead integrado)
 
 ## Referências
 - [ADR 001 — Performance como decisão de stack](../architecture/001-frontend-tech-stack-and-ui-architecture.md)
@@ -84,7 +84,7 @@ O `font-display: swap` (definido em M2-02) pode causar flash. Mitigar com `size-
 
 #### 3.1: Debounce em Interações Pesadas
 
-O VideoHoverTrigger já implementa debounce (80ms, M3-05). Verificar que não há handlers de evento pesados bloqueando o main thread.
+O VideoHoverTrigger já implementa debounce (80ms, M4-05). Verificar que não há handlers de evento pesados bloqueando o main thread.
 
 #### 3.2: `content-visibility: auto` para Conteúdo Off-Screen
 
@@ -108,7 +108,7 @@ Todas as animações GSAP devem usar propriedades composited (GPU-accelerated):
 Toda mídia que não é LCP ou above-the-fold deve usar `loading="lazy"`:
 
 ```astro
-<!-- Já configurado no ResponsiveImage (M3-07) e ArchiveItem (M3-04) -->
+<!-- Já configurado no ResponsiveImage (M4-07) e ArchiveItem (M4-04) -->
 <img loading="lazy" decoding="async" />
 ```
 

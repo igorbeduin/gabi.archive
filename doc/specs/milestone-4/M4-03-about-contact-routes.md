@@ -182,3 +182,15 @@ As regras do projeto proíbem scroll na maioria das telas. Porém, em viewports 
 - [ ] Em mobile (375x812), se conteúdo exceder, scroll vertical é habilitado como fallback
 - [ ] Links de contato usam a cor de acento `$color-accent` (rosa)
 - [ ] Tipografia é fluid e legível em todas as resoluções
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue estruturalmente; conteúdo incompleto.** `about.astro` e `contato.astro` compartilham a mesma estrutura de grid, e `/contato` recebe `bgColor="dark"` do `Layout.astro`, resultando em fundo preto com texto claro.
+
+Notas de implementação:
+
+- **O bloco de trajetória do About está vazio** (`about__trajectory`), assim como o CTA de `contato.astro` (`contato__cta`). O manifesto presente é uma versão curta do texto descrito no dossiê funcional.
+- Os dados de contato (e-mail e Instagram) são **placeholders**, não os endereços reais.
+- Ambas as pendências são de conteúdo editorial e estão na Milestone 7.

@@ -27,7 +27,7 @@ const restOfText = text.slice(1);
 
 <Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined }]} style={style}>
     <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter} style={outlined ? `--outline-color: ${outlineColor}; --outline-width: ${outlineWidth};` : undefined}>{firstLetter}</span>
-    <span class="dynamic-title__display" data-text={restOfText} style={outlined ? `--outline-color: ${outlineColor}; --outline-width: ${outlineWidth};` : undefined}>{restOfText}</span>
+    <span class="dynamic-title__display" aria-hidden="true" data-text={restOfText} style={outlined ? `--outline-color: ${outlineColor}; --outline-width: ${outlineWidth};` : undefined}>{restOfText}</span>
     <span class="visually-hidden">{text}</span>
 </Tag>
 

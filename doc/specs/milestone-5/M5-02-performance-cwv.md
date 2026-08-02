@@ -153,3 +153,26 @@ npx lighthouse http://localhost:4321 --output=html --output-path=./lighthouse-re
 - [ ] INP < 200ms (testar interações de hover no Branding)
 - [ ] Nenhum vídeo de hover exibe tela preta ao primeiro mouseenter
 - [ ] Total Transfer Size da Home < 500KB (sem cache)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue parcialmente. Nenhuma das metas numéricas acima foi medida.** Não existe no repositório qualquer artefato de Lighthouse, WebPageTest ou medição de campo. Os critérios de aceite desta spec são, portanto, **não verificados** — e não devem ser lidos como cumpridos.
+
+O que foi de fato implementado:
+
+- Preload das fontes principais no `Layout.astro` (e, desde a auditoria, também da PF Pixel Script, usada na primeira letra de todo `DynamicTitle`).
+- `fetchpriority="high"` e `loading="eager"` na imagem de LCP da home.
+- `loading="lazy"` e `decoding="async"` como padrão no `ResponsiveImage`.
+- `content-visibility` na página de Showcase, para adiar a renderização de mídias fora da tela.
+- Debounce de 80 ms no hover, protegendo o INP nas rotas de diretório.
+
+O que diverge do planejado:
+
+- **`size-adjust` / `ascent-override` nos `@font-face` não foram aplicados.** O projeto usa apenas `font-display: swap`, o que deixa espaço para deslocamento de layout no momento da troca de fonte.
+- **As fontes continuam em `.ttf`.** Converter para `.woff2` reduziria de 30% a 50% do peso sem perda visual, e é a otimização de melhor relação custo-benefício ainda disponível.
+- **As dimensões de imagem raramente são informadas**, deixando o CLS desprotegido justamente na galeria do Acervo e na home, que são as telas com mais imagens.
+- **A mídia de hover é GIF, não MP4**, o que contraria a premissa de peso desta spec (ver [ADR 007](../../architecture/007-background-media-format.md)). O preload é feito como `as="image"`, e não `as="video"` como o texto acima descreve.
+
+Executar uma medição real de Core Web Vitals está registrado na Milestone 7.

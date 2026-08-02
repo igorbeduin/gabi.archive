@@ -277,3 +277,18 @@ test.describe('Home Navigation (Observer)', () => {
 | M4-01 Global Components | Grupo 1 (GSAP Cleanup) | `tests/unit/gsap-lifecycle.test.ts` | Vitest |
 | M4-02 Home Animations | Grupo 1 (GSAP Cleanup) + Grupo 3 (Navigation) | `tests/unit/gsap-lifecycle.test.ts` + `tests/e2e/home-navigation.spec.ts` | Vitest + Playwright |
 | M4-05 Video Hover | Grupo 2 (Race Condition) | `tests/unit/video-hover-race.test.ts` | Vitest + fake timers |
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Nenhum dos testes deste playbook foi escrito.** Os três arquivos da tabela acima não existem no repositório. Ver o bloco de estado final em [M3-03 TDD Core Mechanics](./M3-03-tdd-core-mechanics.md).
+
+Este documento continua válido como **plano de execução** e ficou fora do índice do `PROJECT_HUB.md` até a auditoria de 02/08/2026, quando passou a ser referenciado.
+
+Dois ajustes a fazer quando os testes forem escritos, porque o playbook descreve um código que mudou desde então:
+
+1. **O cenário do Grupo 2 pressupõe um `<video>` com Promise de `play()`.** O `GlobalBackgroundVideo` usa hoje uma tag `<img>` com GIF, que não tem essa API (ver [ADR 007](../../architecture/007-background-media-format.md)). O teste de race condition deve, portanto, verificar o *sequenciamento dos eventos* `video-play` / `video-stop` e o estado de opacidade, não a Promise de mídia.
+2. **O playbook menciona um evento intermediário `video-intent-leave`.** Ele nunca foi implementado: o `VideoHoverTrigger` dispara `video-stop` diretamente após o timeout de 80ms. O teste deve escutar `video-stop`.
+
+Além disso, o caso de regressão mais importante a cobrir hoje é o que a auditoria corrigiu: **mover o cursor de um trigger para outro dentro da janela de debounce não pode disparar `video-stop` depois do `video-play` do novo trigger.** Com `vi.useFakeTimers()`, o cenário é: `mouseenter` em A, `mouseleave` em A, `mouseenter` em B com menos de 80ms de intervalo, avançar o relógio e assertar que nenhum `video-stop` foi despachado.

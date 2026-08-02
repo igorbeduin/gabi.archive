@@ -27,3 +27,23 @@ A funcionalidade de hover sobre textos de projetos na tela Branding/Trabalhos po
 ## Critérios de Aceite
 - [ ] Todos os testes acima foram devidamente criados, estão falhando (Red), foram codificados (Green) e refatorados (Refactor) de acordo com o paradigma TDD.
 - [ ] Nenhuma pull request ou milestone é aceita sem a cobertura desses mecanismos de defesa da arquitetura.
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Planejamento entregue; testes NÃO entregues.** Esta é a maior divergência entre documentação e código do projeto, e está registrada aqui de forma explícita para que ninguém a descubra por acidente.
+
+O detalhamento desta spec virou o [M3-03 TDD Playbook](./M3-03-tdd-playbook.md), com cenários Red/Green completos. Nenhum dos três testes previstos foi escrito:
+
+| Teste previsto | Arquivo esperado | Situação |
+| :--- | :--- | :--- |
+| Cleanup de GSAP nas transições de rota | `tests/unit/gsap-lifecycle.test.ts` | **Não existe** |
+| Debounce / race condition do hover de vídeo | `tests/unit/video-hover-race.test.ts` | **Não existe** |
+| Navegação por intenção na home (wheel) | `tests/e2e/home-navigation.spec.ts` | **Não existe** |
+
+O que existe em `tests/` é: `unit/sanity.test.ts` (verificação de ambiente), `e2e/example.spec.ts` (título da home), `e2e/seo.spec.ts` e `e2e/showcase.spec.ts`.
+
+**Consequência prática:** os dois mecanismos que este projeto considera críticos — a limpeza de instâncias GSAP entre rotas e a ausência de race condition no hover — não têm rede de proteção automatizada. A auditoria de 02/08/2026 corrigiu bugs reais nos dois (um Observer que nunca era destruído em `ArchiveGallery.astro` e um timer de debounce por trigger em `VideoHoverTrigger.astro`), e **nenhum teste falhou antes nem passou depois**, porque não havia teste algum cobrindo esses caminhos.
+
+Escrever esses três testes está registrado como pendência na Milestone 7 do `PROJECT_HUB.md`. A auditoria não os escreveu por estarem fora do seu escopo (higiene e documentação) e por serem trabalho de desenvolvimento planejado, não correção de inconsistência.

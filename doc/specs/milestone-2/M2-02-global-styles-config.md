@@ -229,3 +229,17 @@ Confirmar que o `astro.config.mjs` (configurado em M2-01) injeta `_variables.scs
 - [ ] `font-display: swap` garante que o texto é visível durante o carregamento das fontes
 - [ ] O reset CSS elimina margens/paddings padrão do navegador
 - [ ] Não há scrollbar em nenhum eixo (verificar em viewport 1920x1080 e 375x812)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue.** Os três arquivos existem e são a base de estilo de todo o projeto: `src/styles/_variables.scss` (tokens), `src/styles/_typography.scss` (`@font-face` e escalas) e `src/styles/global.scss` (reset, viewport lock, utilitários de acessibilidade).
+
+Notas de implementação:
+
+- **`100dvh`, não `100vh`.** O token `$viewport-height` usa `100dvh` (*dynamic viewport height*), enquanto o dossiê funcional e o ADR 001 falam em `100vh`. A troca é intencional e importante: em navegadores móveis, `100vh` inclui a barra de endereço que se retrai durante o scroll, causando corte de conteúdo num layout de viewport travado. `100dvh` acompanha a área realmente visível.
+- **Sete `@font-face` declarados**, cobrindo Aptos (regular, bold, italic, bold italic), Aptos Display (regular, bold) e PF Pixel Script. Dois arquivos presentes em `public/fonts/` **não são declarados** e portanto nunca carregam: `aptosdisplayitalic.ttf` e `aptosdisplaybolditalic.ttf`.
+- **Formato das fontes.** Todas são `.ttf`. Converter para `.woff2` reduziria o peso em cerca de 30–50% sem perda visual; não foi feito e está registrado como pendência na Milestone 7.
+- **`prefers-reduced-motion`** é tratado no `global.scss` neutralizando transições e animações CSS. Isso **não** alcança animações feitas via GSAP, que precisam checar a media query em JavaScript — o `index.astro` faz isso, os demais componentes não (ver M5-03).
+- **Dupla carga em `global.scss`.** O arquivo declara `@use 'variables'` e `@use 'typography'` explicitamente, além de recebê-los via `additionalData` do `astro.config.mjs`. Como o Sass deduplica `@use`, não há saída duplicada; o import explícito foi mantido por deixar a dependência visível na leitura do arquivo.

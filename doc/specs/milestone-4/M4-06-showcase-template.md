@@ -225,3 +225,16 @@ O description.md descreve "assets do projeto ocupam o espaço inteiro da tela en
 - [ ] Imagens usam `loading="lazy"` para carregamento progressivo
 - [ ] `npm run build` compila todas as rotas dinâmicas sem erros
 - [ ] Content Collections validam o schema em build time
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue, com API diferente da planejada.** `ShowcaseLayout.astro` e `src/pages/showcase/[slug].astro` renderizam o Case a partir da coleção de conteúdo, e a rota quebra deliberadamente a regra de viewport travado para permitir scroll vertical livre.
+
+Notas de implementação:
+
+- **A configuração não fica onde a spec dizia.** Esta spec descreve `src/content/config.ts` com `defineCollection({ type: 'data' })`, forma descontinuada no Astro v5+. O código usa **`src/content.config.ts`** com a Content Layer API e um loader `glob`. A migração foi feita no commit `37eec5f` e está documentada no [ADR 005](../../architecture/005-content-collections-content-layer.md).
+- **Existe um único Case cadastrado:** `src/content/showcase/leticia-piercer.json`. Como `getStaticPaths()` deriva as rotas da coleção, todos os outros links de Showcase espalhados por `/branding` e `/trabalhos` retornam 404.
+- **Nenhum Case usa mídia de vídeo hoje.** O `leticia-piercer.json` tem três mídias: duas imagens e um GIF. O ramo de `<video>` do template existe e está correto, mas nunca é exercitado — e o teste `tests/e2e/showcase.spec.ts` inclusive assevera que há **zero** elementos de vídeo na página.
+- Os campos `category` e `videoPreview` do schema não são lidos por nenhum componente.

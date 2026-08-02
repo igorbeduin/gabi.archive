@@ -5,7 +5,7 @@ Criar o projeto Astro do zero na branch `interactive-coding`, instalando todas a
 
 ## Pré-requisitos
 - [x] Milestone 1 completa
-- Node.js >= 18 instalado
+- Node.js >= 22.12.0 instalado (versão fixada em `engines` no `package.json`)
 - Branch `interactive-coding` limpa (sem código-fonte)
 
 ## Referências
@@ -145,3 +145,16 @@ O servidor deve iniciar em `localhost:4321` exibindo a página padrão do templa
 - [ ] GSAP é importável via `import { gsap } from "gsap"` em um `<script>`
 - [ ] Fontes estão acessíveis em `/fonts/*.ttf` via navegador
 - [ ] Path aliases (`@components/`, etc.) resolvem corretamente no TypeScript
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue.** O projeto compila, roda e serve as 7 rotas.
+
+Notas de implementação, onde o entregue difere do planejado:
+
+- **Versão do Node.** A spec pedia `>= 18`; o `package.json` fixa `>= 22.12.0`, exigido pelo Astro 7. O texto acima foi corrigido.
+- **Injeção do SCSS.** A spec mostrava `additionalData` com caminhos relativos (`@use "src/styles/_variables"`). O `astro.config.mjs` usa caminhos **absolutos**, montados com `path.join(__dirname, ...)`. A forma relativa é sensível ao diretório a partir do qual o compilador resolve o import e quebrava conforme a origem do arquivo `.scss`; a absoluta é estável.
+- **Path aliases.** Os quatro aliases estão declarados no `tsconfig.json`, mas só **dois são usados** no código: `@components/*` e `@layouts/*`. O `@styles/*` nunca é usado (o `Layout.astro` importa `../styles/global.scss` por caminho relativo) e o `@stores/*` aponta para um diretório vazio (ver [ADR 006](../../architecture/006-nano-stores-status.md)).
+- **Nome do pacote.** O campo `name` do `package.json` ficou vazio desde a inicialização e foi preenchido com `gabi.archive` na auditoria.

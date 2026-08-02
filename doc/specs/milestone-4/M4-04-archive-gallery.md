@@ -255,3 +255,17 @@ O description.md especifica "descrição flutuante (tooltip) contendo data, clie
 - [ ] Não há scroll vertical na página (apenas horizontal)
 - [ ] Imagens usam `loading="lazy"` para carregamento progressivo
 - [ ] A scrollbar é sutil e estilizada
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue.** `ArchiveGallery.astro` (container com scroll horizontal) e `ArchiveItem.astro` (figura com tooltip) implementam o Acervo, e a página `archive.astro` apenas fornece a lista de itens.
+
+Notas de implementação:
+
+- **Usa `ResponsiveImage`, não `<img>` puro.** A spec mostrava uma tag simples com `loading="lazy"`; o `ArchiveItem` delega ao `ResponsiveImage`, ganhando WebP com fallback PNG e placeholder de carregamento.
+- **O `Observer` de wheel era um vazamento.** Ele é criado a cada `astro:page-load` na rota `/archive` e, até a auditoria de 02/08/2026, nunca era destruído: cada visita à página somava mais uma instância escutando a roda do mouse. Agora registra `observer.kill()` em `window.__gsapCleanups`, seguindo o contrato da M2-03.
+- **O tooltip é exclusivo do mouse.** Aparece no `:hover` e não tem equivalente em `:focus-within`, então um usuário de teclado não alcança os metadados (título, data, cliente). Registrado na Milestone 7.
+- **Há uma entrada duplicada** na lista de `archive.astro`: o item `chaveiro` aparece duas vezes. Pode ser intencional (preencher a segunda fileira do carrossel) ou engano de edição; por ser conteúdo visível, a decisão ficou para a Milestone 7.
+- **Sem `width`/`height` nos itens**, o que deixa espaço para layout shift durante o carregamento (ver M5-02).

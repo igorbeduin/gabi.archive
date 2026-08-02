@@ -340,3 +340,18 @@ import ReturnButton from '@components/ReturnButton.astro';
 - [ ] O ReturnButton aparece em todas as páginas **exceto** na Home
 - [ ] O ReturnButton tem animação hover na seta
 - [ ] Ambos os componentes persistem entre rotas (não pisca/re-renderiza)
+
+---
+
+## Estado Final (auditoria de 02/08/2026)
+
+**Entregue com desvios.** `NavMenu.astro`, `NavDrawer.astro` e `ReturnButton.astro` existem e são montados como componentes persistentes no `Layout.astro`.
+
+Notas de implementação:
+
+- **A flor não se adapta ao fundo escuro.** Este critério de aceite **não foi cumprido**. A regra `.nav-trigger--light` existe no CSS do `NavMenu.astro`, mas nada jamais aplica essa classe: o mecanismo previsto era ler `document.body.dataset.bgColor`, e esse dataset nunca foi implementado (ver M2-03). Em `/contato`, que tem fundo escuro, o ícone continua na versão clara. Registrado na Milestone 7 — não foi corrigido aqui por ser mudança visual perceptível.
+- **O ícone é SVG, não PNG.** A spec indicava `/images/flor-menu.png`; o código usa `/images/flor-menu.svg`.
+- **Escape devolve o foco ao trigger.** O critério de aceite acima diz "foco no botão foi removido por design", mas o código executa `trigger.focus()` ao fechar com Escape. Isso contradiz esta spec e **cumpre** a M5-03, escrita depois, que exige o retorno de foco. A M5-03 prevalece: devolver o foco à origem é o comportamento correto para um diálogo modal, e sem ele o usuário de teclado é jogado de volta ao início do documento.
+- **Cor dos links do drawer.** A spec indicava `$color-text-light`; o `NavDrawer.astro` usa `$color-text-dark`, coerente com o fundo claro do overlay.
+- **Correção aplicada na auditoria:** o focus trap registrava um novo listener de `keydown` a cada abertura do drawer, dentro do `onComplete` da animação de entrada. Abrir e fechar o menu cinco vezes deixava cinco handlers ativos, todos disparando no mesmo `Tab`. O listener passou a ser registrado uma única vez na inicialização e a consultar a flag `isOpen`.
+- **Pendência de acessibilidade:** o drawer fechado fica invisível por opacidade e `pointer-events`, mas seus links permanecem no fluxo de foco e podem ser alcançados por `Tab`. A correção (usar `inert`, `visibility: hidden` ou `aria-hidden`) altera comportamento de navegação e foi registrada na Milestone 7.

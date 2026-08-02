@@ -126,6 +126,13 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **7.21 Débitos de configuração.** `biome.json` usa o campo `linter.recommended`, já sinalizado como descontinuado pelo Biome 2.5.6 em favor de `preset` (migração via `biome migrate` pode alterar o conjunto de regras ativas). O `z` reexportado por `astro:content` também está descontinuado e gera hints no `astro check`. `tests/setup.ts` está vazio, `tests/e2e/example.spec.ts` é redundante com `seo.spec.ts`, e `@testing-library/dom` e `@types/estree` são dependências declaradas e nunca importadas.
   - [ ] **7.22 `scripts/optimize-assets.js` não é reproduzível.** O diretório de origem está cravado como caminho absoluto da máquina do autor (`/home/igorbeduin/Projects/gabi.archive/assets`) e o script não está ligado a nenhum script npm.
 
+  **Estrutura de documentação**
+
+  - [ ] **7.23 Avaliar a migração de `doc/` para `docs/`.** O motivo é funcional, não estético: **`docs/` é a pasta que o GitHub serve nativamente**, tanto no GitHub Pages (opção "deploy from branch → /docs") quanto na renderização de documentação do repositório. Com `doc/`, publicar a documentação como site exigiria mover a pasta ou configurar uma GitHub Action.
+    - *Custo real da migração (medido em 02/08/2026):* um `git mv doc docs` mais **40 referências em 3 arquivos** — `README.md`, `AGENTS.md` e este `PROJECT_HUB.md`. Os 36 links relativos internos (`../architecture/…`) **sobrevivem intactos**, porque a árvore inteira se move junto. É trabalho de minutos.
+    - *Impacto no ecossistema:* o `ECOSYSTEM.md` acabou de ser alinhado para `doc/`. Migrar exigiria alinhá-lo de volta para `docs/` — mudança de uma linha no diagrama e uma na tabela de convenções, já que este é o único projeto real do workspace.
+    - *Provisório:* mantido `doc/`, com o `ECOSYSTEM.md` ajustado para descrever a prática atual. **Decisão necessária:** migrar para `docs/` visando publicação da documentação no GitHub, ou manter `doc/` e resolver a publicação por Action quando (e se) ela for necessária.
+
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
@@ -149,7 +156,9 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 | [AGENTS.md](repo/AGENTS.md) | Convenções obrigatórias de trabalho no repositório |
 | `description.md` | Dossiê funcional original (UX, rotas, comportamento) |
 
-> **Nota de convenção:** o `ECOSYSTEM.md` do workspace indica `docs/` como pasta de documentação dos projetos. Este projeto usa **`doc/`** (singular), com a subdivisão `doc/architecture/` e `doc/specs/`. A divergência é apenas de nome de pasta; a semântica é a mesma. Fica registrada aqui para que ninguém "corrija" o caminho e quebre os links de todas as specs e ADRs.
+> **Nota de convenção:** o `ECOSYSTEM.md` do workspace indicava `docs/` como pasta de documentação, enquanto este projeto usa **`doc/`** (singular). Em 02/08/2026 a convenção do ecossistema foi **alinhada ao que este projeto pratica**: o `ECOSYSTEM.md` passou a descrever `doc/` com a subdivisão `architecture/` e `specs/`, e ganhou uma seção de convenções de documentação (nomenclatura de ADR e de Tech Spec, regra do bloco Estado Final, imutabilidade de ADR). Os templates que faltavam foram criados em `~/Projects/_template/` (`ADR_TEMPLATE.md` e `TECH_SPEC_TEMPLATE.md`).
+>
+> A migração para `docs/` **não** foi descartada — ela tem um argumento funcional próprio (integração nativa com GitHub Pages) e está registrada como pendência no item **7.23**.
 
 ### Histórico de Rollback
 Em 27/07/2026, a estrutura Astro criada durante a PoC (scaffolding, layouts, componentes NavMenu, DynamicTitle, VideoHoverArea, páginas e estilos SCSS) foi **deliberadamente destruída** (commit `479701e`) para um recomeço limpo na branch `interactive-coding`. Os ADRs e a documentação de arquitetura foram preservados. O estado da PoC pode ser consultado na branch `poc-structure` para referência de implementações anteriores.

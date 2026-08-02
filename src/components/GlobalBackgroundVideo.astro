@@ -27,11 +27,15 @@
     if (!video) return;
 
     let currentSrc = '';
+    // Estado de intenção, não de renderização: ler a opacidade via
+    // `gsap.getProperty` no meio de um fade devolve valores intermediários e
+    // deixa o guard de reentrada passar quando não deveria.
+    let isVisible = false;
 
     function handlePlay(e: CustomEvent<{ src: string }>) {
       const { src } = e.detail;
 
-      if (src === currentSrc && gsap.getProperty(video, 'opacity') === 1) return;
+      if (src === currentSrc && isVisible) return;
 
       gsap.killTweensOf(video);
 
@@ -39,6 +43,8 @@
         video.src = src;
         currentSrc = src;
       }
+
+      isVisible = true;
 
       gsap.to(video, {
         opacity: 1,
@@ -50,6 +56,8 @@
 
     function handleStop() {
       gsap.killTweensOf(video);
+
+      isVisible = false;
 
       gsap.to(video, {
         opacity: 0,

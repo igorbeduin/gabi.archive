@@ -31,14 +31,18 @@ const { src, alt, width, height, loading = 'lazy', class: className } = Astro.pr
   function initImageLoading() {
     const images = document.querySelectorAll('.responsive-image__img');
     images.forEach((img) => {
-      if (img instanceof HTMLImageElement) {
-        if (img.complete) {
+      if (!(img instanceof HTMLImageElement)) return;
+      // O init roda no carregamento do módulo e a cada `astro:page-load`;
+      // a marca evita registrar o mesmo listener `load` mais de uma vez.
+      if (img.dataset.loadBound === 'true') return;
+      img.dataset.loadBound = 'true';
+
+      if (img.complete) {
+        img.dataset.loaded = 'true';
+      } else {
+        img.addEventListener('load', () => {
           img.dataset.loaded = 'true';
-        } else {
-          img.addEventListener('load', () => {
-            img.dataset.loaded = 'true';
-          });
-        }
+        });
       }
     });
   }

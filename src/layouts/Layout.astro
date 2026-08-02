@@ -30,8 +30,12 @@ const currentPath = Astro.url.pathname;
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="alternate icon" href="/favicon.ico" />
+
         <link rel="preload" href="/fonts/aptosregular.ttf" as="font" type="font/ttf" crossorigin />
         <link rel="preload" href="/fonts/aptosdisplay.ttf" as="font" type="font/ttf" crossorigin />
+        <link rel="preload" href="/fonts/pfpixelscript.ttf" as="font" type="font/ttf" crossorigin />
 
         <SeoHead title={title} description={description} image={image} type={type} />
         <ClientRouter />

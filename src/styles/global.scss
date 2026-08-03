@@ -85,6 +85,17 @@ video {
     }
 }
 
+// M6-02: sobre o fundo rosa do About Me, o halo rosa padrão dos rótulos do
+// menu (herdado do fallback `#FDC5F6` em DynamicTitle.astro) some contra a
+// página. O mockup usa halo claro/esbranquiçado ali e mantém rosa nas demais
+// rotas — daí a regra ficar restrita a `.nav-drawer__link`.
+body[data-bg-color='pink'] .nav-drawer__link {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+        --outline-color: #fdf1fb;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -17,17 +17,29 @@ const {
   class: className = '',
   style,
   outlined = false,
-  outlineColor = '#FDC5F6',
+  outlineColor,
   outlineWidth = '10px',
 } = Astro.props;
 
 const firstLetter = text.charAt(0);
 const restOfText = text.slice(1);
+
+// `outlineColor` só entra no `style` inline quando o chamador o informa
+// explicitamente. Sem isso, o CSS de `--outline-color` sobrescrito por um
+// ancestral (ex.: o halo claro do menu sobre o fundo rosa do About, ver
+// M6-02) nunca teria efeito: uma custom property declarada inline no próprio
+// elemento sempre vence a herdada de um ancestral, não importa a
+// especificidade da regra ancestral.
+const outlineStyle = outlined
+  ? [outlineColor ? `--outline-color: ${outlineColor};` : '', `--outline-width: ${outlineWidth};`]
+      .filter(Boolean)
+      .join(' ')
+  : undefined;
 ---
 
 <Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined }]} style={style}>
-    <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter} style={outlined ? `--outline-color: ${outlineColor}; --outline-width: ${outlineWidth};` : undefined}>{firstLetter}</span>
-    <span class="dynamic-title__display" aria-hidden="true" data-text={restOfText} style={outlined ? `--outline-color: ${outlineColor}; --outline-width: ${outlineWidth};` : undefined}>{restOfText}</span>
+    <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter} style={outlineStyle}>{firstLetter}</span>
+    <span class="dynamic-title__display" aria-hidden="true" data-text={restOfText} style={outlineStyle}>{restOfText}</span>
     <span class="visually-hidden">{text}</span>
 </Tag>
 

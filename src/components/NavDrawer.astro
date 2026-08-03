@@ -14,7 +14,7 @@ const navLinks = [
   { href: '/branding', lines: [{ text: 'Branding' }] },
   {
     href: '/trabalhos',
-    lines: [{ text: 'Trabalhos' }, { text: 'Selecionados', offsetX: '-25px', offsetY: '-15px' }],
+    lines: [{ text: 'Trabalhos' }, { text: 'Selecionados', offsetY: '-15px' }],
   },
   { href: '/contato', lines: [{ text: 'Contato' }] },
 ];
@@ -25,6 +25,7 @@ const navLinks = [
   id="nav-drawer"
   role="dialog"
   aria-label="Menu de navegação"
+  inert
 >
   <nav>
     <ul class="nav-drawer__list">
@@ -38,10 +39,7 @@ const navLinks = [
                 tag="span" 
                 size="xl" 
                 outlined={true} 
-                style={[
-                  line.offsetX ? `transform: translateX(${line.offsetX})` : '',
-                  line.offsetY ? `margin-top: ${line.offsetY}` : ''
-                ].filter(Boolean).join(';')}
+                style={line.offsetY ? `margin-top: ${line.offsetY}` : undefined}
               />
             ))}
           </a>

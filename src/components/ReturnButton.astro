@@ -8,7 +8,7 @@
     id="return-button"
     aria-label="Voltar para a Home"
 >
-    <span class="return-button__arrow">←</span>
+    <span class="return-button__arrow" aria-hidden="true"></span>
     <span class="return-button__text">voltar</span>
 </a>
 
@@ -19,7 +19,10 @@
         gap: 0.5rem;
         font-family: $font-body;
         font-size: $text-sm;
-        text-transform: lowercase;
+        // O mockup usa VOLTAR em caixa alta (prancha 11); o texto continua
+        // em minúscula no HTML/DOM (leitores de tela lêem melhor) e o
+        // text-transform só cuida da apresentação visual.
+        text-transform: uppercase;
         text-decoration: none;
         color: inherit;
         opacity: 1;
@@ -31,7 +34,13 @@
         }
 
         &__arrow {
-            font-size: 1.2em;
+            // Triângulo cheio apontando à esquerda, via border-trick — o
+            // mockup não usa o glifo de seta "←" que estava aqui.
+            width: 0;
+            height: 0;
+            border-top: 6px solid transparent;
+            border-bottom: 6px solid transparent;
+            border-right: 10px solid currentColor;
             display: inline-block;
             transition: transform $transition-fast;
         }

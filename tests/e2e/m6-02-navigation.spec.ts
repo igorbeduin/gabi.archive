@@ -60,14 +60,18 @@ test.describe('Nav Menu compact size on Showcase (item 6.4 da M6-01)', () => {
   test('flower icon should shrink on the Showcase route', async ({ page }) => {
     await page.goto('/showcase/leticia-piercer');
 
-    // Espera a classe — o sync roda no init e de novo em astro:page-load;
-    // medir o box antes disso pegava os 120px do estado default.
-    await expect(page.locator('#nav-trigger')).toHaveClass(/nav-trigger--compact/);
+    // Espera a classe e o fim da transição de width (0.3s) — medir no
+    // mesmo tick da classe ainda pegava os 120px intermediários.
+    const trigger = page.locator('#nav-trigger');
+    await expect(trigger).toHaveClass(/nav-trigger--compact/);
 
     const icon = page.locator('.nav-trigger__icon');
-    const box = await icon.boundingBox();
-
-    expect(box?.width).toBeLessThan(100);
+    await expect
+      .poll(async () => {
+        const box = await icon.boundingBox();
+        return box?.width ?? 0;
+      })
+      .toBeLessThan(100);
   });
 
   test('flower icon should keep the default size elsewhere', async ({ page }) => {

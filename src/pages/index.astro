@@ -1,67 +1,123 @@
 ---
 import DynamicTitle from '@components/DynamicTitle.astro';
 import Layout from '@layouts/Layout.astro';
+
+const footerLinks = [
+  { href: '/about', text: 'About me', color: '#f795e6' },
+  { href: '/archive', text: 'Archive', color: '#3795f0' },
+  { href: '/branding', text: 'Branding', color: '#f8e68a' },
+  {
+    href: '/trabalhos',
+    text: 'Trabalhos',
+    color: '#92e8a9',
+    stacked: 'Selecionados',
+  },
+  { href: '/contato', text: 'Contato', color: '#4bf0f6' },
+] as const;
 ---
 
 <Layout title="Home">
   <div class="home-container">
-    <section class="home-section home-section--active">
+    <section class="home-section home-section--active" aria-labelledby="home-heading">
+      <h1 id="home-heading" class="visually-hidden">Gabi — Designer gráfico e artista multimídia</h1>
       <div class="collage">
-        <img src="/images/gabi.gif" alt="Gabi" class="collage__main-img" fetchpriority="high" loading="eager" />
-        <img src="/images/g.png" alt="gabi" class="collage__g-img" />
+        <img
+          src="/images/gabi.gif"
+          alt="Gabi"
+          class="collage__main-img"
+          fetchpriority="high"
+          loading="eager"
+        />
+        {/*
+          Asset provisório: o mockup pede o wordmark "Gabi" em pérolas.
+          `g.png` atual é outro artefato (disco cinza). Item 7.29 / M6-05.
+        */}
+        <img src="/images/g.png" alt="" class="collage__g-img" aria-hidden="true" />
         <img src="/images/polaroid.png" alt="Flor polaroid" class="collage__polaroid" />
+        {/*
+          Adesivo de estrela sobre a polaroid e ícone de cursor ao lado da
+          legenda: assets ainda não entregues (item 7.29).
+        */}
         <img src="/images/chaveiro.png" alt="Chaveiro estrela" class="collage__chaveiro" />
-        
-        <div class="collage__text collage__text--left">
-          <span>DESIGNER</span><br/>
-          <span>GRÁFICO</span>
-        </div>
-        
-        <div class="collage__text collage__text--left-bottom">
-          <span>ARTISTA</span><br/>
-          <span>MULTIMÍDIA</span>
+
+        <div class="collage__text collage__text--designer">
+          <img src="/images/estrelinha.png" alt="" class="collage__star" />
+          <p>
+            <span>DESIGNER</span>
+            <span>GRÁFICO</span>
+          </p>
         </div>
 
-        <img src="/images/estrelinha.png" alt="" class="collage__star collage__star--1" />
-        <img src="/images/estrelinha.png" alt="" class="collage__star collage__star--2" />
-        
+        <div class="collage__text collage__text--artista">
+          <img src="/images/estrelinha.png" alt="" class="collage__star" />
+          <p>
+            <span>ARTISTA</span>
+            <span>MULTIMÍDIA</span>
+          </p>
+        </div>
+
         <div class="collage__footer">
-          <p class="collage__hint">(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)</p>
-          <!--
+          <p class="collage__hint">
+            (° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)
+          </p>
+          {/*
             M6-03: as cinco cores foram amostradas por pixel da prancha
-            01-home-boas-vindas.jpg (uma cor por destino, como no mockup).
-            São aproximadas — item 7.30 do hub pede os valores exatos do
-            arquivo do Illustrator, que ainda não temos.
-          -->
-          <nav class="collage__nav">
-            <DynamicTitle text="About me" tag="span" size="xl" outlined={true} outlineColor="#f795e6" />
-            <DynamicTitle text="Archive" tag="span" size="xl" outlined={true} outlineColor="#3795f0" />
-            <DynamicTitle text="Branding" tag="span" size="xl" outlined={true} outlineColor="#f8e68a" />
-            <div class="collage__nav-trabalhos">
-                <DynamicTitle text="Trabalhos" tag="span" size="xl" outlined={true} outlineColor="#92e8a9" />
-                <DynamicTitle text="Selecionados" tag="span" size="xl" outlined={true} outlineColor="#92e8a9" style="margin-top: -15px;" />
-            </div>
-            <DynamicTitle text="Contato" tag="span" size="xl" outlined={true} outlineColor="#4bf0f6" />
+            01-home-boas-vindas.jpg. Aproximadas — item 7.30.
+            M6-05: agora são links reais (item 7.11).
+          */}
+          <nav class="collage__nav" aria-label="Navegação principal">
+            {footerLinks.map((link) =>
+              'stacked' in link && link.stacked ? (
+                <a href={link.href} class="collage__nav-link collage__nav-trabalhos">
+                  <DynamicTitle
+                    text={link.text}
+                    tag="span"
+                    size="xl"
+                    outlined={true}
+                    outlineColor={link.color}
+                  />
+                  <DynamicTitle
+                    text={link.stacked}
+                    tag="span"
+                    size="xl"
+                    outlined={true}
+                    outlineColor={link.color}
+                    style="margin-top: -15px;"
+                  />
+                </a>
+              ) : (
+                <a href={link.href} class="collage__nav-link">
+                  <DynamicTitle
+                    text={link.text}
+                    tag="span"
+                    size="xl"
+                    outlined={true}
+                    outlineColor={link.color}
+                  />
+                </a>
+              )
+            )}
           </nav>
         </div>
       </div>
     </section>
 
-    <section class="home-section">
+    <section class="home-section" aria-label="Seção 2">
       <div class="collage collage--dimmed">
-        <img src="/images/gabi.gif" alt="Gabi" class="collage__main-img" />
-        <img src="/images/g.png" alt="gabi" class="collage__g-img" />
+        <img src="/images/gabi.gif" alt="" class="collage__main-img" aria-hidden="true" />
+        <img src="/images/g.png" alt="" class="collage__g-img" aria-hidden="true" />
         <div class="collage__footer">
-            <h2 class="section-title">Seção 2 em desenvolvimento...</h2>
+          {/* Conteúdo editorial pendente da Gabi — item 7.2 / M6-05. */}
+          <h2 class="section-title">Seção 2 em desenvolvimento…</h2>
         </div>
       </div>
     </section>
 
-    <section class="home-section">
+    <section class="home-section" aria-label="Seção 3">
       <div class="collage collage--dimmed">
-         <div class="collage__footer">
-             <h2 class="section-title">Seção 3 em desenvolvimento...</h2>
-         </div>
+        <div class="collage__footer">
+          <h2 class="section-title">Seção 3 em desenvolvimento…</h2>
+        </div>
       </div>
     </section>
   </div>
@@ -109,60 +165,67 @@ import Layout from '@layouts/Layout.astro';
 
     &__g-img {
       position: absolute;
-      top: 15%;
-      right: 25%;
+      top: 8%;
+      right: 18%;
       width: clamp(150px, 20vw, 250px);
       z-index: 15;
     }
 
     &__polaroid {
       position: absolute;
-      top: 25%;
-      right: 15%;
+      top: 22%;
+      right: 12%;
       width: clamp(200px, 25vw, 350px);
       z-index: 5;
       transform: rotate(5deg);
     }
 
+    // Abaixo e à esquerda da foto — não cobre "ARTISTA MULTIMÍDIA".
     &__chaveiro {
       position: absolute;
-      bottom: 25%;
-      left: 15%;
-      width: clamp(200px, 25vw, 350px);
-      z-index: 15;
+      bottom: 12%;
+      left: 2%;
+      width: clamp(120px, 13vw, 200px);
+      z-index: 12;
     }
 
     &__text {
       position: absolute;
-      text-align: right;
       z-index: 20;
-      font-family: $font-display;
-      font-size: $text-lg;
-      line-height: 1;
-      letter-spacing: -0.05em;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.35rem;
+      text-align: left;
 
-      &--left {
-        top: 25%;
-        left: 20%;
+      p {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        font-family: $font-display;
+        font-size: clamp(1.6rem, 1.1rem + 2.2vw, 3rem);
+        line-height: 0.95;
+        letter-spacing: -0.04em;
+        font-weight: 700;
       }
-      &--left-bottom {
-        top: 45%;
-        left: 15%;
+
+      &--designer {
+        top: 20%;
+        left: 14%;
+      }
+
+      // Acima do chaveiro, mais à direita — no mockup o chaveiro fica
+      // abaixo/esquerda sem encostar no bloco de texto.
+      &--artista {
+        top: 38%;
+        left: 18%;
       }
     }
 
     &__star {
-      position: absolute;
-      width: clamp(20px, 3vw, 40px);
-      
-      &--1 {
-        top: 20%;
-        left: 25%;
-      }
-      &--2 {
-        top: 40%;
-        left: 15%;
-      }
+      width: clamp(36px, 4.5vw, 64px);
+      height: auto;
+      display: block;
     }
 
     &__footer {
@@ -189,18 +252,28 @@ import Layout from '@layouts/Layout.astro';
       flex-wrap: wrap;
       justify-content: center;
     }
-    
+
+    &__nav-link {
+      display: inline-flex;
+      color: inherit;
+      text-decoration: none;
+
+      &:focus-visible {
+        outline: 2px solid $color-accent;
+        outline-offset: 4px;
+      }
+    }
+
     &__nav-trabalhos {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        line-height: 0.8;
+      flex-direction: column;
+      align-items: center;
+      line-height: 0.8;
     }
   }
-  
+
   .section-title {
-      font-size: $text-2xl;
-      font-family: $font-display;
+    font-size: $text-2xl;
+    font-family: $font-display;
   }
 </style>
 
@@ -218,15 +291,15 @@ import Layout from '@layouts/Layout.astro';
     let isAnimating = false;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    gsap.set(sections, { 
-        autoAlpha: 0, 
-        y: prefersReducedMotion ? 0 : 50 
+    gsap.set(sections, {
+      autoAlpha: 0,
+      y: prefersReducedMotion ? 0 : 50,
     });
     gsap.set(sections[0], { autoAlpha: 1, y: 0 });
 
     if (prefersReducedMotion) {
       sections[0].classList.add('home-section--active');
-      return; // Desabilita animações de scroll se prefers-reduced-motion estiver ativo
+      return;
     }
 
     function goToSection(index: number, direction: 'up' | 'down') {
@@ -234,7 +307,9 @@ import Layout from '@layouts/Layout.astro';
       isAnimating = true;
 
       const tl = gsap.timeline({
-        onComplete: () => { isAnimating = false; },
+        onComplete: () => {
+          isAnimating = false;
+        },
       });
 
       const currentSection = sections[currentIndex];
@@ -251,7 +326,7 @@ import Layout from '@layouts/Layout.astro';
         nextSection,
         { autoAlpha: 0, y: direction === 'down' ? 50 : -50 },
         { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power2.inOut' },
-        "-=0.3"
+        '-=0.3'
       );
 
       currentSection.classList.remove('home-section--active');

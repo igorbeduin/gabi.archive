@@ -78,6 +78,8 @@ As páginas de Showcase são geradas a partir de `src/content/showcase/*.json`, 
 | Estado do projeto, roadmap, pendências | `PROJECT_HUB.md` |
 | Decisões de arquitetura e seus porquês | `doc/architecture/` (ADRs 001 a 007) |
 | Specs por milestone, com bloco "Estado Final" | `doc/specs/milestone-{2..5}/` |
+| Auditoria visual: mockup contra o renderizado | `doc/specs/milestone-6/` |
+| Procedência das imagens temporárias | `doc/placeholders-credits.md` (gerado; não editar à mão) |
 | Dossiê funcional original | `../gabi.archive/description.md` (fora do repositório, no wrapper do projeto) |
 
 ## O que não tocar

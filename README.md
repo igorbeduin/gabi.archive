@@ -50,8 +50,11 @@ npx playwright install
 | `npm run test:ui` | Vitest com a interface gráfica |
 | `npm run test:e2e` | Testes E2E com Playwright |
 | `npm run test:e2e:ui` | Playwright em modo interativo |
+| `npm run assets:placeholders` | Rebaixa as imagens temporárias de domínio público |
 
 **Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. A suíte roda apenas em Chromium; os demais navegadores estão comentados no `playwright.config.ts`.
+
+**Sobre a captura de baseline:** `tests/e2e/capture-baseline.spec.ts` não afirma nada — ele fotografa cada rota em 1024x576 para comparação com o mockup do Illustrator. As imagens caem em `test-results/baseline/`, ou onde `BASELINE_DIR` apontar. É a ferramenta da auditoria visual da [Milestone 6](./doc/specs/milestone-6/M6-01-layout-e-seo.md).
 
 Antes de considerar uma mudança pronta:
 
@@ -65,17 +68,21 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 /
 ├── doc/
 │   ├── architecture/          # ADRs — decisões de arquitetura e seus porquês
-│   └── specs/                 # Tech Specs por milestone (milestone-2 a milestone-5)
+│   ├── specs/                 # Tech Specs por milestone (milestone-2 a milestone-6)
+│   └── placeholders-credits.md  # Gerado; procedência das imagens temporárias
 ├── public/                    # Servido como está: fontes, imagens, vídeos, favicons
 │   ├── fonts/                 # Aptos, Aptos Display, PF Pixel Script (.ttf)
 │   ├── images/                # Imagens do Acervo, da home e de compartilhamento
-│   └── videos/                # Mídia de fundo; as prévias de hover ficam em videos/hover/
+│   │   └── hover/             # Mídia de fundo dos diretórios (placeholders)
+│   └── videos/                # Mídia de fundo em GIF; prévias antigas em videos/hover/
 ├── scripts/
-│   └── optimize-assets.js     # Pipeline manual de otimização (não ligado a npm script)
+│   ├── optimize-assets.js     # Pipeline manual de otimização (não ligado a npm script)
+│   └── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
 ├── src/
 │   ├── components/            # 12 componentes .astro
 │   ├── content/showcase/      # Conteúdo dos Cases, em JSON
 │   ├── content.config.ts      # Schema da coleção (Content Layer API)
+│   ├── data/placeholders.json # Gerado; alimenta a lista do Acervo
 │   ├── layouts/Layout.astro   # Casca única: viewport travado, SEO, ciclo de vida do GSAP
 │   ├── pages/                 # 7 rotas, incluindo a dinâmica showcase/[slug].astro
 │   └── styles/                # _variables.scss, _typography.scss, global.scss

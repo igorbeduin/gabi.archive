@@ -12,10 +12,10 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 - **Case / Project**: Cada trabalho de design ou projeto da Gabi. No código: variáveis `project`, componente `ProjectCard`.
 - **Showcase (Trabalho de Destaque)**: A tela de detalhamento imersiva de um Case específico com scroll vertical infinito. No código: `ShowcaseLayout`, rota `/showcase/[slug]`. O conteúdo vem de `src/content/showcase/*.json`.
 - **Archive (Acervo)**: A galeria de experimentos e artes menores, com scroll horizontal. No código: `ArchiveGallery`, `ArchiveItem`.
-- **Directory (Diretório)**: Nome genérico das duas rotas de listagem de Cases — **Branding** e **Trabalhos Selecionados**. Compartilham estrutura e mecânica de hover, e diferem pelo alinhamento do texto (Branding à esquerda, Trabalhos à direita). No código: classe CSS `.directory` em `branding.astro` e `trabalhos.astro`.
+- **Directory (Diretório)**: Nome genérico das duas rotas de listagem de Cases — **Branding** e **Trabalhos Selecionados**. Compartilham estrutura e mecânica de hover, e diferem pelo alinhamento do texto: no mockup, **Branding à direita** (numeração em sufixo, `.01`) e **Trabalhos à esquerda** (prefixo, `01.`). No código: classe CSS `.directory` em `branding.astro` e `trabalhos.astro`. ⚠️ **O código implementa o inverso disso** — este glossário afirmava o inverso até a auditoria visual de 03/08/2026. Ver [M6-06](repo/doc/specs/milestone-6/M6-06-paginas-portfolio.md).
 - **Branding**: Diretório dos Cases de identidade visual. Também é o valor `category: 'branding'` no schema de conteúdo.
 - **Trabalhos (Trabalhos Selecionados)**: Diretório dos demais projetos de destaque. Também é o valor `category: 'trabalhos'`.
-- **Floating Nav / NavMenu**: O menu de navegação flutuante global (ícone de flor). No código: `NavMenu`, `NavDrawer`.
+- **Floating Nav / NavMenu**: O menu de navegação flutuante global (ícone de flor). No código: `NavMenu`, `NavDrawer`. **O `NavDrawer` não é uma gaveta**: no mockup e no código ele é uma **barra horizontal** de cinco rótulos que se abre à direita da flor. O nome é histórico; o `description.md`, que descrevia um "modal/drawer", foi corrigido em 03/08/2026.
 - **Dynamic Title**: O padrão visual onde a primeira letra possui fonte pixelada e o restante possui a fonte base. No código: `DynamicTitle`.
 - **Background Player**: O gerenciador global da camada de mídia em tela cheia exibida no hover. No código: `GlobalBackgroundVideo`. **O nome diz "video", mas o meio atual é um GIF renderizado em `<img>`** — o termo designa o papel (camada de mídia de fundo), não o formato. Ver [ADR 007](repo/doc/architecture/007-background-media-format.md).
 - **Hover Area / Trigger**: Os textos que o usuário passa o mouse por cima para ativar os vídeos de background. No código: `VideoHoverTrigger`.
@@ -78,12 +78,23 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ---
 
 - [ ] **Milestone 6: Revisão Final Assistida (Mentoria)**
-  - [ ] **6.1 Layouts & SEO**: `Layout.astro`, `SeoHead.astro`.
-  - [ ] **6.2 Componentes de Navegação**: `NavMenu.astro`, `NavDrawer.astro`, `ReturnButton.astro`.
-  - [ ] **6.3 Componentes Globais/Interativos**: `DynamicTitle.astro`, `ResponsiveImage.astro`, `GlobalBackgroundVideo.astro`, `VideoHoverTrigger.astro`.
-  - [ ] **6.4 Estruturas de Exibição**: `ArchiveGallery.astro`, `ArchiveItem.astro`, `ProjectCard.astro`, `ShowcaseLayout.astro`.
-  - [ ] **6.5 Páginas Estáticas Core**: `index.astro`, `about.astro`, `contato.astro`.
-  - [ ] **6.6 Páginas de Portfólio (Vitrine)**: `archive.astro`, `branding.astro`, `trabalhos.astro`, `showcase/[slug].astro`.
+
+  > **Auditoria visual concluída em 03/08/2026.** As seis specs abaixo deixaram de ser só uma lista de arquivos a revisar: cada uma traz o comparativo item a item entre as 14 pranchas do mockup (`~/Projects/gabi.archive/assets/portfolio/`) e o que o navegador realmente renderiza, capturado por [`tests/e2e/capture-baseline.spec.ts`](repo/tests/e2e/capture-baseline.spec.ts). O método está descrito na M6-01. **A implementação das correções continua pendente** — a auditoria produziu as checklists, não as executou.
+  >
+  > **Premissa adotada:** o mockup é a fonte da verdade. Onde a documentação o contradizia, a documentação foi corrigida (ver 6.2 e 6.6).
+
+  - [ ] **[6.1 Layouts & SEO](repo/doc/specs/milestone-6/M6-01-layout-e-seo.md)**: `Layout.astro`, `SeoHead.astro`. *Fundo rosa do About Me ausente; `ReturnButton` e `NavMenu` aparecem em rotas que o mockup não mostra.*
+  - [ ] **[6.2 Componentes de Navegação](repo/doc/specs/milestone-6/M6-02-componentes-navegacao.md)**: `NavMenu.astro`, `NavDrawer.astro`, `ReturnButton.astro`. *Rótulos do menu se sobrepõem; a flor não muda de estado com o fundo; o botão de retorno não é o do desenho.*
+  - [ ] **[6.3 Componentes Globais/Interativos](repo/doc/specs/milestone-6/M6-03-componentes-globais.md)**: `DynamicTitle.astro`, `ResponsiveImage.astro`, `GlobalBackgroundVideo.astro`, `VideoHoverTrigger.astro`. *O caixa-baixa forçado destrói nomes próprios; contorno branco permanente nos diretórios.*
+  - [ ] **[6.4 Estruturas de Exibição](repo/doc/specs/milestone-6/M6-04-estruturas-exibicao.md)**: `ArchiveGallery.astro`, `ArchiveItem.astro`, `ProjectCard.astro`, `ShowcaseLayout.astro`. *Itens do Acervo com altura fixa; tooltip fora do desenho; sem carrossel infinito. Contém também o achado mais grave da auditoria — o Showcase não rolava —, já corrigido.*
+  - [ ] **[6.5 Páginas Estáticas Core](repo/doc/specs/milestone-6/M6-05-paginas-estaticas.md)**: `index.astro`, `about.astro`, `contato.astro`. *About Me e Contato são esboços; a distância para o mockup é a maior do projeto.*
+  - [ ] **[6.6 Páginas de Portfólio (Vitrine)](repo/doc/specs/milestone-6/M6-06-paginas-portfolio.md)**: `archive.astro`, `branding.astro`, `trabalhos.astro`, `showcase/[slug].astro`. *O alinhamento dos diretórios está invertido; falta a numeração dos projetos.*
+
+  **Corrigido durante a auditoria:**
+
+  - [x] **O Showcase não rolava.** A rota inteira era inalcançável abaixo da tela de título. Ver o item 7.24 abaixo.
+  - [x] **Borrão de carregamento sobre todas as imagens do site.** `ResponsiveImage` escondia o `.placeholder-blur` com `img[data-loaded="true"] ~ .placeholder-blur`, mas o `<img>` mora dentro do `<picture>` e não é irmão do borrão — o seletor nunca casava. Corrigido o seletor, o borrão **continuou**: a animação `placeholder-pulse` anima a própria `opacity` e declaração de animação vence declaração normal na cascata. As duas causas foram tratadas.
+  - [x] **Assets de placeholder para Acervo, Branding e Trabalhos.** Ver a seção *Placeholders de domínio público* mais abaixo.
 
 - [ ] **Milestone 7: Resolução de Pendências**
 
@@ -91,10 +102,10 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   **Conteúdo e produto**
 
-  - [ ] **7.1 Links de Showcase quebrados.** `branding.astro` e `trabalhos.astro` linkam para `/showcase/langart`, `/showcase/catarine-camargo`, `/showcase/trabalho-um` e outros, mas só existe `src/content/showcase/leticia-piercer.json`. Como `getStaticPaths()` deriva as rotas da coleção, **esses links retornam 404 no site publicado**. Opções: (a) cadastrar o JSON de cada Case; (b) remover o link dos Cases sem conteúdo, deixando só o hover; (c) criar uma página de "em breve". *Provisório:* nada foi alterado. **Decisão necessária:** qual das três, e quem produz o conteúdo dos Cases faltantes.
-  - [ ] **7.2 Conteúdo placeholder.** Duas das três seções da home ("em desenvolvimento"), o bloco de trajetória do About, o CTA do Contato e os dados reais de e-mail/Instagram continuam vazios ou fictícios. Os Cases de `/trabalhos` usam nomes genéricos ("Trabalho Um"), e não os projetos reais citados no dossiê (Fylhas do Dragão, A Leste, Djs Gostosas). *Provisório:* mantido como está. **Decisão necessária:** o conteúdo editorial definitivo.
-  - [ ] **7.3 Vídeo de hover duplicado.** O Case da Catarine em `branding.astro` aponta para `/videos/hover/leticia.gif`. *Provisório:* mantido. **Decisão necessária:** fornecer a mídia correta.
-  - [ ] **7.4 Item repetido no Acervo.** O item `chaveiro` aparece duas vezes na lista de `archive.astro`. Pode ser intencional (preencher a segunda fileira do carrossel) ou engano. *Provisório:* mantido. **Decisão necessária:** confirmar se é proposital.
+  - [ ] **7.1 Links de Showcase quebrados.** `branding.astro` e `trabalhos.astro` linkam para `/showcase/langart`, `/showcase/catarine-camargo` e outros, mas só existe `src/content/showcase/leticia-piercer.json`. Como `getStaticPaths()` deriva as rotas da coleção, **esses links retornam 404 no site publicado**. Opções: (a) cadastrar o JSON de cada Case; (b) remover o link dos Cases sem conteúdo, deixando só o hover; (c) criar uma página de "em breve". *Atualização de 03/08/2026:* os slugs de `/trabalhos` mudaram de `trabalho-um`/`projeto-dois`/`estudo-tres` para `fylhas-do-dragao`/`a-leste`/`djs-gostosas`, acompanhando os nomes do mockup. Os três já quebravam antes e continuam quebrando — muda só quais slugs precisarão de JSON. **Decisão necessária:** qual das três opções, e quem produz o conteúdo dos Cases faltantes.
+  - [ ] **7.2 Conteúdo placeholder.** Duas das três seções da home ("em desenvolvimento"), o bloco de trajetória do About, o CTA do Contato e os dados reais de e-mail/Instagram continuam vazios ou fictícios. *Atualização de 03/08/2026:* os Cases de `/trabalhos` deixaram de usar nomes genéricos e passaram a usar os do mockup (Fylhas do Dragão, A Leste, Djs Gostosas). A auditoria visual mostrou que o buraco é bem maior do que este item registrava: **o About Me e o Contato são esboços**, sem o manifesto, a lista de 23 clientes, a coluna de Branding nem o bloco de trajetória que as pranchas trazem. Detalhamento na [M6-05](repo/doc/specs/milestone-6/M6-05-paginas-estaticas.md). **Decisão necessária:** o conteúdo editorial definitivo.
+  - [x] **7.3 Vídeo de hover duplicado.** ~~O Case da Catarine em `branding.astro` aponta para `/videos/hover/leticia.gif`.~~ **Resolvido em 03/08/2026:** os seis destinos de `/branding` e `/trabalhos` passaram a apontar para placeholders distintos em `public/images/hover/`. Volta a valer quando a mídia real da Gabi chegar.
+  - [x] **7.4 Item repetido no Acervo.** ~~O item `chaveiro` aparece duas vezes na lista de `archive.astro`.~~ **Resolvido em 03/08/2026:** a lista passou a vir de `src/data/placeholders.json`, com dez obras distintas.
 
   **Domínio e publicação**
 
@@ -103,8 +114,8 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   **Arquitetura e dependências**
 
   - [ ] **7.6 Destino do Nano Stores.** `nanostores` e `@nanostores/persistent` são dependências de produção declaradas e **nunca importadas**; `src/stores/` está vazio e o alias `@stores/*` aponta para o nada. O motivo é que `transition:persist` absorveu o caso de uso previsto. Contexto completo no [ADR 006](repo/doc/architecture/006-nano-stores-status.md). Opções: (a) desinstalar, apagar `src/stores/` e remover o alias; (b) manter reservado. *Provisório:* mantido e documentado. **Decisão necessária:** remover ou manter.
-  - [ ] **7.7 Formato da mídia de fundo: GIF ou MP4.** A implementação usa GIF em `<img>`, divergindo do previsto nos ADRs 003 e na spec M4-05. Isso elimina por construção a race condition de `play()`/`pause()`, mas os GIFs de origem chegam a 21 MB. Contexto no [ADR 007](repo/doc/architecture/007-background-media-format.md). *Provisório:* GIF mantido. **Decisão necessária:** aceitar o custo de banda ou investir na conversão para MP4 (o que reabre a necessidade do guard de Promise).
-  - [ ] **7.8 Assets órfãos em `public/`.** Não são referenciados por nenhum arquivo de `src/`: sete MP4 (`catarine`, `dummy`, `estudo3`, `langart`, `leticia`, `projeto2`, `trabalho1`), quatro PNG na raiz de `public/images/` (`coelho_full`, `coelho_head`, `panel`, `relogio`) e duas fontes não declaradas em `_typography.scss` (`aptosdisplayitalic.ttf`, `aptosdisplaybolditalic.ttf`). *Provisório:* nada removido — apagar mídia versionada é irreversível. **Decisão necessária:** autorizar a limpeza, item a item.
+  - [ ] **7.7 Formato da mídia de fundo: GIF ou MP4.** A implementação usa GIF em `<img>`, divergindo do previsto nos ADRs 003 e na spec M4-05. Isso elimina por construção a race condition de `play()`/`pause()`, mas os GIFs de origem chegam a 21 MB. Contexto no [ADR 007](repo/doc/architecture/007-background-media-format.md). *Atualização de 03/08/2026:* os diretórios passaram a usar **JPEG** de placeholder, e a home segue em GIF. A decisão continua aberta e volta inteira assim que a mídia real entrar — a troca por JPEG é temporária e não constitui escolha de formato. **Decisão necessária:** aceitar o custo de banda do GIF ou investir na conversão para MP4 (o que reabre a necessidade do guard de Promise).
+  - [ ] **7.8 Assets órfãos em `public/`.** Não são referenciados por nenhum arquivo de `src/`: sete MP4 (`catarine`, `dummy`, `estudo3`, `langart`, `leticia`, `projeto2`, `trabalho1`), quatro PNG na raiz de `public/images/` (`coelho_full`, `coelho_head`, `panel`, `relogio`) e duas fontes não declaradas em `_typography.scss` (`aptosdisplayitalic.ttf`, `aptosdisplaybolditalic.ttf`). *Atualização de 03/08/2026:* a lista cresceu. Ficaram órfãos os dois GIFs de hover (`videos/hover/langart.gif`, `videos/hover/leticia.gif`, juntos ~26 MB) e os cinco PNG/WebP de `images/archive/` que a página não usa mais (`chaveiro`, `coelho_full`, `coelho_head`, `polaroid`, `relogio`). **Nenhum deles deve ser apagado**: são material original de design e voltam quando os placeholders saírem. *Provisório:* nada removido. **Decisão necessária:** autorizar a limpeza, item a item, depois que a arte definitiva entrar.
   - [ ] **7.9 Fontes duplicadas fora do repositório.** `~/Projects/gabi.archive/fonts/` contém os mesmos 9 arquivos de `repo/public/fonts/`, byte a byte idênticos (verificado por checksum). A cópia do wrapper não é usada por nada. *Provisório:* mantida. **Decisão necessária:** apagar a cópia do wrapper.
   - [ ] **7.10 Campos de schema sem uso.** `category` e `videoPreview` existem no schema da coleção de Showcase e não são lidos por nenhum componente. *Provisório:* mantidos. **Decisão necessária:** implementar o filtro por categoria que eles anteciparam, ou removê-los.
 
@@ -126,6 +137,18 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **7.21 Débitos de configuração.** `biome.json` usa o campo `linter.recommended`, já sinalizado como descontinuado pelo Biome 2.5.6 em favor de `preset` (migração via `biome migrate` pode alterar o conjunto de regras ativas). O `z` reexportado por `astro:content` também está descontinuado e gera hints no `astro check`. `tests/setup.ts` está vazio, `tests/e2e/example.spec.ts` é redundante com `seo.spec.ts`, e `@testing-library/dom` e `@types/estree` são dependências declaradas e nunca importadas.
   - [ ] **7.22 `scripts/optimize-assets.js` não é reproduzível.** O diretório de origem está cravado como caminho absoluto da máquina do autor (`/home/igorbeduin/Projects/gabi.archive/assets`) e o script não está ligado a nenhum script npm.
 
+  **Divergências do mockup** *(levantadas na auditoria visual de 03/08/2026; o detalhamento por tela está nas specs da Milestone 6)*
+
+  - [x] **7.24 O Showcase não rolava.** ~~A única rota cujo propósito é o scroll vertical livre não rolava.~~ **Corrigido em 03/08/2026.** `.showcase-layout` usava `min-height: 100%` em vez de `height`: crescia até caber o conteúdo, nunca transbordava e o `overflow-y: auto` jamais virava contêiner de rolagem; o excedente vazava para o `.page-content` e era recortado pelo `overflow: hidden` do `body`. Na prática **o case inteiro era inalcançável abaixo da tela de título**. Nenhum teste pegou, porque `showcase.spec.ts` verificava que os três blocos existem no DOM — e existiam, invisíveis. Junto da correção entrou um teste E2E que mede `scrollHeight > clientHeight` e exige que o último bloco chegue ao viewport. Medição antes e depois na [M6-04](repo/doc/specs/milestone-6/M6-04-estruturas-exibicao.md).
+  - [ ] **7.25 Qual é a interação de hover dos diretórios.** A prancha `13-destaque-wireframe-variacao-imagens.jpg` mostra uma alternativa incompatível com a prancha `10`: em vez da mídia em tela cheia, **três miniaturas em linha** acima da lista de projetos. O código implementa só a primeira. **Decisão necessária:** qual das duas vale.
+  - [ ] **7.26 Grafia oficial dos Cases.** Circulam três grafias para o mesmo estúdio — `Leticila Piercer` (diretório do mockup), `Leticila Piercing` (lista de clientes do About Me) e `Letícia Piercer` (código e JSON do Showcase) — e duas para o outro, `Langart` e `Lang'Art`. **Decisão necessária:** fixar uma e propagar.
+  - [ ] **7.27 A tela de Contato não tem contato.** A prancha `14` é o About Me inteiro em fundo preto: mesmo manifesto, mesma lista de clientes, mesmo rodapé, **sem e-mail, Instagram ou CTA**. O código tem o oposto: um título "Contato" e dois links fictícios. **Decisão necessária:** o desenho está certo e a tela é só um fecho visual, ou falta o dado de contato na prancha?
+  - [ ] **7.28 A flor e o botão de retorno somem de telas onde hoje aparecem.** O mockup não mostra a flor na Home nem o botão de retorno em nenhuma tela que não seja o Showcase. **Decisão necessária:** confirmar, e definir como se sai de `/about` ou `/archive` sem o botão.
+  - [ ] **7.29 Assets da Home que não existem.** Faltam o wordmark "Gabi" em pérolas (o `g.png` atual é outra coisa), o adesivo de estrela sobre a polaroid de flor e o ícone de cursor ao lado da legenda. **Decisão necessária:** a Gabi exporta os três.
+  - [ ] **7.30 As cinco cores do rodapé da Home.** Cada rótulo tem um halo de cor própria no mockup (rosa, azul, amarelo, verde, ciano). Amostrar por cima da prancha dá valor aproximado. **Decisão necessária:** extrair os valores exatos do arquivo do Illustrator.
+  - [ ] **7.31 `Estúdio Portra` aparece na lista de Branding do About Me mas não no diretório.** **Decisão necessária:** é um quarto Case que falta, ou apenas um cliente?
+  - [ ] **7.32 Anomalia da prancha do Contato.** Os títulos "Clientes" e "Branding" não aparecem na prancha `14`, provavelmente por terem ficado pretos sobre o fundo preto na troca de camada do Illustrator. **Decisão necessária:** confirmar que é artefato, e não intenção.
+
   **Estrutura de documentação**
 
   - [ ] **7.23 Avaliar a migração de `doc/` para `docs/`.** O motivo é funcional, não estético: **`docs/` é a pasta que o GitHub serve nativamente**, tanto no GitHub Pages (opção "deploy from branch → /docs") quanto na renderização de documentação do repositório. Com `doc/`, publicar a documentação como site exigiria mover a pasta ou configurar uma GitHub Action.
@@ -136,7 +159,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas, mais a etapa intermediária de auditoria (02/08/2026). **Milestone 6 aberta e ainda não iniciada.**
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas, mais a etapa intermediária de auditoria documental (02/08/2026) e a auditoria visual contra o mockup (03/08/2026). **Milestone 6 tem as specs escritas e as correções pendentes.**
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Estado de verificação (02/08/2026)**: `lint`, `typecheck`, `build`, 2 testes unitários e 4 testes E2E passando.
@@ -154,6 +177,8 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 | [ADR 007](repo/doc/architecture/007-background-media-format.md) | Mídia de fundo em GIF/`<img>` no lugar de MP4/`<video>` |
 | [README](repo/README.md) | Comandos, pré-requisitos e estrutura de diretórios |
 | [AGENTS.md](repo/AGENTS.md) | Convenções obrigatórias de trabalho no repositório |
+| [Specs da Milestone 6](repo/doc/specs/milestone-6/) | Auditoria visual: mockup contra o renderizado, tela a tela |
+| [Créditos dos placeholders](repo/doc/placeholders-credits.md) | Procedência das imagens temporárias de domínio público |
 | `description.md` | Dossiê funcional original (UX, rotas, comportamento) |
 
 > **Nota de convenção:** o `ECOSYSTEM.md` do workspace indicava `docs/` como pasta de documentação, enquanto este projeto usa **`doc/`** (singular). Em 02/08/2026 a convenção do ecossistema foi **alinhada ao que este projeto pratica**: o `ECOSYSTEM.md` passou a descrever `doc/` com a subdivisão `architecture/` e `specs/`, e ganhou uma seção de convenções de documentação (nomenclatura de ADR e de Tech Spec, regra do bloco Estado Final, imutabilidade de ADR). Os templates que faltavam foram criados em `~/Projects/_template/` (`ADR_TEMPLATE.md` e `TECH_SPEC_TEMPLATE.md`).
@@ -182,3 +207,12 @@ Os assets brutos ficam em `~/Projects/gabi.archive/assets/` (cerca de 79 MB, inc
 - **Imagens**: convertidas para WebP com fallback PNG, servidas pelo componente `ResponsiveImage` via `<picture>`. **AVIF não foi implementado**, apesar de previsto na spec.
 - **GIFs**: **não** foram convertidos para WebM/MP4. As prévias de hover e a mídia da home continuam em GIF, decisão registrada no [ADR 007](repo/doc/architecture/007-background-media-format.md) e pendente de reavaliação no item 7.7.
 - **Pipeline**: `repo/scripts/optimize-assets.js` executa a cópia e a conversão para WebP usando `sharp`, mas foi rodado manualmente e não está ligado a nenhum script npm (item 7.22).
+
+### Placeholders de domínio público (03/08/2026)
+
+O Acervo e os dois diretórios rodavam com o que havia à mão — coelhos, chaveiro, relógio, o mesmo GIF repetido em dois Cases — nada disso relacionado ao que as pranchas mostram. Enquanto a arte real não chega, as três rotas passaram a usar **obras de domínio público do [Art Institute of Chicago](https://www.artic.edu/)**.
+
+- **Script**: `repo/scripts/fetch-placeholders.js`, ligado a `npm run assets:placeholders`. Busca por temas próximos ao mockup (cavalo, flor, botânica, gravura, padrão têxtil), filtra por `is_public_domain: true` e por tipo de obra — objeto tridimensional é o que a busca textual mais devolve e o que mais destoa —, baixa o IIIF a 843 px e converte para WebP com `sharp`.
+- **Detalhe que custa tempo se não estiver escrito**: o IIIF do museu responde **403 sem o header `AIC-User-Agent`**, e limita a taxa de requisições. O script trata os dois casos com repetição espaçada e candidatos de reserva.
+- **Saídas**: `public/images/archive/ph-*` (dez peças), `public/images/hover/*` (seis mídias de hover), o manifesto `src/data/placeholders.json` que alimenta `archive.astro`, e os créditos em [`doc/placeholders-credits.md`](repo/doc/placeholders-credits.md).
+- **São temporários.** Não são trabalho da Gabi e precisam sair do projeto quando a arte definitiva entrar. Os assets originais que saíram de cena continuam versionados em `public/` (item 7.8).

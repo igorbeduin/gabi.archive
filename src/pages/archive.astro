@@ -17,6 +17,11 @@ const archiveItems = placeholders
     title: item.title,
     date: item.date,
     client: item.artist,
+    // placeholders.json já traz as dimensões reais de cada peça — só
+    // faltava repassar até o <img> para o navegador reservar o espaço
+    // certo antes do carregamento (item 7.20 do hub).
+    width: item.width,
+    height: item.height,
   }));
 ---
 

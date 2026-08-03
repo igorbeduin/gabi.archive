@@ -8,7 +8,9 @@
       "type": "image",
       "src": "/images/showcase/panel.png",
       "alt": "Logo Letícia Piercer",
-      "fullWidth": true
+      "fullWidth": true,
+      "width": 1448,
+      "height": 1343
     },
     {
       "type": "gif",
@@ -20,7 +22,9 @@
       "type": "image",
       "src": "/images/archive/chaveiro.png",
       "alt": "Aplicação em cartão",
-      "fullWidth": false
+      "fullWidth": false,
+      "width": 1080,
+      "height": 1080
     }
   ],
   "videoPreview": "/videos/hover/leticia.gif"

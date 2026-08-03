@@ -8,6 +8,14 @@ interface Props {
   outlined?: boolean;
   outlineColor?: string;
   outlineWidth?: string;
+  /**
+   * Preserva a capitalização original do restante do texto. O padrão
+   * (`false`) força minúsculas — correto para os rótulos de uma palavra do
+   * menu ("Archive", "Branding"), onde o efeito estilístico não perde
+   * informação. Nomes próprios compostos ("Fylhas do Dragão", "Djs
+   * Gostosas") perdem a capitalização interna sem isso — item M6-03.
+   */
+  preserveCase?: boolean;
 }
 
 const {
@@ -18,26 +26,31 @@ const {
   style,
   outlined = false,
   outlineColor,
-  outlineWidth = '10px',
+  outlineWidth,
+  preserveCase = false,
 } = Astro.props;
 
 const firstLetter = text.charAt(0);
 const restOfText = text.slice(1);
 
-// `outlineColor` só entra no `style` inline quando o chamador o informa
-// explicitamente. Sem isso, o CSS de `--outline-color` sobrescrito por um
-// ancestral (ex.: o halo claro do menu sobre o fundo rosa do About, ver
-// M6-02) nunca teria efeito: uma custom property declarada inline no próprio
-// elemento sempre vence a herdada de um ancestral, não importa a
-// especificidade da regra ancestral.
+// `outlineColor`/`outlineWidth` só entram no `style` inline quando o
+// chamador os informa explicitamente. Sem isso, o CSS de `--outline-color`/
+// `--outline-width` sobrescrito por um ancestral — o halo claro do menu
+// sobre o fundo rosa do About (M6-02), ou o halo branco condicional ao
+// hover do ProjectCard (M6-03) — nunca teria efeito: uma custom property
+// declarada inline no próprio elemento sempre vence a herdada de um
+// ancestral, não importa a especificidade da regra ancestral.
 const outlineStyle = outlined
-  ? [outlineColor ? `--outline-color: ${outlineColor};` : '', `--outline-width: ${outlineWidth};`]
+  ? [
+      outlineColor ? `--outline-color: ${outlineColor};` : '',
+      outlineWidth ? `--outline-width: ${outlineWidth};` : '',
+    ]
       .filter(Boolean)
-      .join(' ')
+      .join(' ') || undefined
   : undefined;
 ---
 
-<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined }]} style={style}>
+<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined, "dynamic-title--preserve-case": preserveCase }]} style={style}>
     <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter} style={outlineStyle}>{firstLetter}</span>
     <span class="dynamic-title__display" aria-hidden="true" data-text={restOfText} style={outlineStyle}>{restOfText}</span>
     <span class="visually-hidden">{text}</span>
@@ -55,7 +68,11 @@ const outlineStyle = outlined
             font-family: $font-pixel;
             position: relative;
             top: 0.05em;
-            margin-right: -0.1em;
+            // O mockup também sobrepõe a primeira letra na segunda, mas sem
+            // encobri-la ("Fylhas", "Djs"). -0.1em cobria a letra inteira em
+            // fontes mais largas; -0.04em preserva a sobreposição intencional
+            // sem esconder o caractere seguinte.
+            margin-right: -0.04em;
         }
 
         &__display {
@@ -63,6 +80,10 @@ const outlineStyle = outlined
             font-weight: 400;
             text-transform: lowercase;
             position: relative;
+        }
+
+        &--preserve-case &__display {
+            text-transform: none;
         }
 
         &--outlined {

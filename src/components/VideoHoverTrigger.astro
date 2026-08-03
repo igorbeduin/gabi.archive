@@ -31,7 +31,7 @@ const { videoSrc, slug } = Astro.props;
       if (el.dataset.hoverBound === 'true') return;
       el.dataset.hoverBound = 'true';
 
-      el.addEventListener('mouseenter', () => {
+      function showMedia() {
         clearTimeout(leaveTimer);
 
         const src = el.dataset.videoSrc;
@@ -40,14 +40,23 @@ const { videoSrc, slug } = Astro.props;
             new CustomEvent('video-play', { detail: { src } })
           );
         }
-      });
+      }
 
-      el.addEventListener('mouseleave', () => {
+      function hideMedia() {
         clearTimeout(leaveTimer);
         leaveTimer = setTimeout(() => {
           window.dispatchEvent(new CustomEvent('video-stop'));
         }, HOVER_DEBOUNCE_MS);
-      });
+      }
+
+      el.addEventListener('mouseenter', showMedia);
+      el.addEventListener('mouseleave', hideMedia);
+
+      // Item 7.14: mouseenter/mouseleave não têm equivalente por teclado.
+      // focus/blur no próprio link cobrem a navegação por Tab; o CSS de
+      // :focus-visible (global.scss) já dá o indicador visual de foco.
+      el.addEventListener('focus', showMedia);
+      el.addEventListener('blur', hideMedia);
     });
   }
 

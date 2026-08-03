@@ -96,6 +96,28 @@ body[data-bg-color='pink'] .nav-drawer__link {
     }
 }
 
+// M6-03: os títulos dos Cases (ProjectCard/VideoHoverTrigger) ficam pretos
+// limpos em repouso e só ganham o halo branco no hover, quando precisam
+// vencer a mídia de fundo revelada por trás — o halo é resposta à mídia, não
+// um traço fixo do tipo. `--outline-width: 0` no repouso não expõe nenhum
+// contorno (o `::before` fica encoberto pixel a pixel pela letra real).
+.video-hover-trigger {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+        --outline-width: 0px;
+        transition: color $transition-fast $ease-default;
+    }
+
+    &:hover,
+    &:focus-visible {
+        .dynamic-title__pixel,
+        .dynamic-title__display {
+            --outline-color: #ffffff;
+            --outline-width: 20px;
+        }
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

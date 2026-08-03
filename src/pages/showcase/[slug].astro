@@ -46,6 +46,8 @@ const { caseData } = Astro.props;
           <ResponsiveImage
             src={item.src.replace(/\.[^/.]+$/, '')}
             alt={item.alt}
+            width={item.width}
+            height={item.height}
             class="showcase-media__image"
           />
         )}

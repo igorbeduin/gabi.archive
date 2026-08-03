@@ -1,7 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
-import GlobalBackgroundVideo from '@components/GlobalBackgroundVideo.astro';
+import GlobalBackgroundMedia from '@components/GlobalBackgroundMedia.astro';
 import NavMenu from '@components/NavMenu.astro';
 import ReturnButton from '@components/ReturnButton.astro';
 import SeoHead from '@components/SeoHead.astro';
@@ -54,7 +54,7 @@ const currentPath = Astro.url.pathname;
         </div>
 
         <div transition:persist="global-video-player" class="global-video">
-            <GlobalBackgroundVideo />
+            <GlobalBackgroundMedia />
         </div>
 
         <main id="main-content" class="page-content">

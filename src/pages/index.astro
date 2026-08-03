@@ -27,15 +27,21 @@ import Layout from '@layouts/Layout.astro';
         
         <div class="collage__footer">
           <p class="collage__hint">(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)</p>
+          <!--
+            M6-03: as cinco cores foram amostradas por pixel da prancha
+            01-home-boas-vindas.jpg (uma cor por destino, como no mockup).
+            São aproximadas — item 7.30 do hub pede os valores exatos do
+            arquivo do Illustrator, que ainda não temos.
+          -->
           <nav class="collage__nav">
-            <DynamicTitle text="About me" tag="span" size="xl" outlined={true} />
-            <DynamicTitle text="Archive" tag="span" size="xl" outlined={true} />
-            <DynamicTitle text="Branding" tag="span" size="xl" outlined={true} />
+            <DynamicTitle text="About me" tag="span" size="xl" outlined={true} outlineColor="#f795e6" />
+            <DynamicTitle text="Archive" tag="span" size="xl" outlined={true} outlineColor="#3795f0" />
+            <DynamicTitle text="Branding" tag="span" size="xl" outlined={true} outlineColor="#f8e68a" />
             <div class="collage__nav-trabalhos">
-                <DynamicTitle text="Trabalhos" tag="span" size="xl" outlined={true} />
-                <DynamicTitle text="Selecionados" tag="span" size="xl" outlined={true} style="margin-top: -15px;" />
+                <DynamicTitle text="Trabalhos" tag="span" size="xl" outlined={true} outlineColor="#92e8a9" />
+                <DynamicTitle text="Selecionados" tag="span" size="xl" outlined={true} outlineColor="#92e8a9" style="margin-top: -15px;" />
             </div>
-            <DynamicTitle text="Contato" tag="span" size="xl" outlined={true} />
+            <DynamicTitle text="Contato" tag="span" size="xl" outlined={true} outlineColor="#4bf0f6" />
           </nav>
         </div>
       </div>

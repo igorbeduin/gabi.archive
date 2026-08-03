@@ -12,5 +12,19 @@ const { title, slug, videoSrc } = Astro.props;
 ---
 
 <VideoHoverTrigger videoSrc={videoSrc} slug={slug}>
-  <DynamicTitle text={title} tag="h2" size="hero" outlined={true} outlineColor="white" outlineWidth="20px" />
+  {/*
+    outlineColor/outlineWidth ficam de fora de propósito: o halo branco só
+    deve aparecer no hover, quando o título precisa vencer a mídia de fundo
+    revelada por trás — em repouso o mockup pede título preto limpo, sem
+    halo. Controlado via CSS em global.scss (.video-hover-trigger:hover),
+    não aqui, porque a cor/largura precisam reagir a um estado do ancestral
+    `<a>` que o VideoHoverTrigger renderiza, fora do escopo deste componente.
+  */}
+  <DynamicTitle
+    text={title}
+    tag="h2"
+    size="hero"
+    outlined={true}
+    preserveCase={true}
+  />
 </VideoHoverTrigger>

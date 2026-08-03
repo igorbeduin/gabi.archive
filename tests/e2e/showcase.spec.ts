@@ -37,7 +37,35 @@ test.describe('Showcase Route', () => {
 
     expect(scrollHeight).toBeGreaterThan(clientHeight);
 
-    await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    /**
+     * `.showcase-media` usa `content-visibility: auto` com
+     * `contain-intrinsic-size: auto 100vw 56.25vw` como estimativa de
+     * altura (16:9) enquanto o bloco está fora da tela. Depois que o item 5
+     * da M6-03 passou a informar `width`/`height` reais no `<img>` (item
+     * 7.20), o primeiro bloco (proporção ~1:1, mais alto que o 16:9
+     * estimado) resolve a altura verdadeira assim que carrega — mas os
+     * blocos ainda não revelados continuam usando a estimativa até ficarem
+     * próximos da viewport. Um único `scrollTo(scrollHeight)` captura um
+     * `scrollHeight` desatualizado, porque revelar o bloco final também
+     * altera a altura total. Rolar em passos até o valor estabilizar é a
+     * forma correta de alcançar o fim de um contêiner
+     * `content-visibility: auto`.
+     */
+    let previousScrollHeight = -1;
+    let currentScrollHeight = scrollHeight;
+
+    for (let i = 0; i < 10 && previousScrollHeight !== currentScrollHeight; i++) {
+      previousScrollHeight = currentScrollHeight;
+      await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+      // `content-visibility: auto` reavalia o `contain-intrinsic-size` de
+      // forma assíncrona (ligada ao ciclo de intersection observer interno
+      // do navegador) — ler `scrollHeight` no mesmo tick do `scrollTo` pega
+      // o valor de antes da reavaliação. Sob carga (suíte inteira, mais
+      // contenção de CPU), isso já foi o suficiente para deixar o loop
+      // "estabilizar" cedo demais.
+      await page.waitForTimeout(150);
+      currentScrollHeight = await scroller.evaluate((el) => el.scrollHeight);
+    }
 
     await expect(page.locator('.showcase-media').last()).toBeInViewport();
   });

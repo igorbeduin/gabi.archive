@@ -43,6 +43,15 @@ async function optimizeImage(srcPath, destDir, filename) {
           .webp({ quality: 80 })
           .toFile(path.join(destDir, `${basename}.webp`));
         console.log(`Converted to WebP: ${basename}.webp`);
+
+        // ResponsiveImage.astro tenta <source type="image/avif"> antes do
+        // WebP (item 7.20/M6-03) — sem o arquivo aqui, navegadores com
+        // suporte a AVIF ficam sem imagem, já que <picture> não recua para
+        // a próxima fonte quando o arquivo escolhido falha em carregar.
+        await sharp(srcPath)
+          .avif({ quality: 60 })
+          .toFile(path.join(destDir, `${basename}.avif`));
+        console.log(`Converted to AVIF: ${basename}.avif`);
       }
     } catch (e) {
       console.error(`Error converting ${filename}:`, e.message);

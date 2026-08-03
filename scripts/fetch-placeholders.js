@@ -151,6 +151,11 @@ async function run() {
       await sharp(buffer)
         .webp({ quality: 80 })
         .toFile(path.join(destDir, `${item.name}.webp`));
+      // ResponsiveImage.astro tenta AVIF antes do WebP (item 7.20/M6-03); sem
+      // o arquivo, <picture> não recua para a próxima fonte sozinho.
+      await sharp(buffer)
+        .avif({ quality: 60 })
+        .toFile(path.join(destDir, `${item.name}.avif`));
 
       const { width, height } = await sharp(buffer).metadata();
 

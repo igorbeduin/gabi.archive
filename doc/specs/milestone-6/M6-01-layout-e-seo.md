@@ -96,13 +96,31 @@ inviabiliza URL canônica, `og:url` e `og:image` absolutas em produção.
 
 ## Checklist de revisão
 
-- [ ] Aferir `$color-bg-light` contra a prancha e decidir entre manter o creme ou neutralizar
-- [ ] Criar token de fundo rosa e um terceiro valor de `bgColor` no `Layout.astro`
-- [ ] Restringir o `ReturnButton` à rota de Showcase
-- [ ] Suprimir o `NavMenu` na Home
-- [ ] Implementar o `data-bgColor` no `body` que a M4-01 previa, para a flor e o menu saberem em que fundo estão (ver item 7.16 e a [M6-02](./M6-02-componentes-navegacao.md))
-- [ ] Confirmar que a viewport travada (`100vw` × `100dvh`, `overflow: hidden`) continua valendo depois das mudanças acima
-- [ ] Resolver o domínio de produção (item 7.5) antes de qualquer publicação
+- [x] Aferir `$color-bg-light` contra a prancha e decidir entre manter o creme ou neutralizar — amostrado por pixel na prancha `01-home-boas-vindas.jpg` (`#f2f2f2`/`#f3f3f3`, neutro); `$color-bg-light` passou de `#f5f5f0` para `#f2f2f2`
+- [x] Criar token de fundo rosa e um terceiro valor de `bgColor` no `Layout.astro` — `$color-bg-pink` (`#ffc6f8`, amostrado da prancha `03-about-me-institucional.jpg`) e `bgColor="pink"` aplicado em `about.astro`
+- [x] Restringir o `ReturnButton` à rota de Showcase — `updateVisibility()` agora testa `pathname.startsWith('/showcase')` em vez de `!== '/'`
+- [x] Suprimir o `NavMenu` na Home — nova classe `.nav-menu-wrapper--hidden`, sincronizada em `astro:page-load` no mesmo padrão do `ReturnButton`, fechando o drawer se estiver aberto ao chegar na Home
+- [x] Implementar o `data-bgColor` no `body` que a M4-01 previa, para a flor e o menu saberem em que fundo estão (ver item 7.16 e a [M6-02](./M6-02-componentes-navegacao.md)) — implementado como `data-bg-color` (kebab-case; HTML normaliza atributos para minúsculas, então `data-bgColor` nunca produziria o `dataset.bgColor` esperado). `NavMenu` lê esse atributo e aplica `.nav-trigger--light` quando o fundo é `dark`
+- [x] Confirmar que a viewport travada (`100vw` × `100dvh`, `overflow: hidden`) continua valendo depois das mudanças acima — os três blocos `&.bg-*` só declaram `background-color`/`color`, a regra de `body` permanece intocada
+- [ ] Resolver o domínio de produção (item 7.5) antes de qualquer publicação — decisão da Gabi, fora do escopo de código
+
+## Estado Final (03/08/2026)
+
+6 dos 7 itens implementados e cobertos por E2E (`tests/e2e/layout-bg-color.spec.ts`,
+`tests/e2e/nav-menu.spec.ts`). O item do domínio de produção permanece aberto
+por depender de decisão externa (item 7.5 do hub).
+
+Um bug real surgiu na implementação e foi corrigido antes do commit: o token
+e o CSS do fundo rosa foram criados, mas `about.astro` não chegou a declarar
+`bgColor="pink"` — a página continuava renderizando com o `bgColor` padrão
+(`'light'`). `lint`, `typecheck` e `build` passaram limpos nesse estado
+intermediário; só um teste que observasse a classe/cor efetivamente
+renderizada (e não apenas a existência do token) capturou o problema.
+
+A suíte `capture-baseline.spec.ts` precisou de ajuste: o teste `home: estado
+inicial e menu aberto` pressupunha a flor clicável na Home, comportamento que
+esta spec removeu deliberadamente. Renomeado para `home: estado inicial`, sem
+a etapa de menu — nenhuma prancha do mockup mostra esse estado.
 
 ## Decisões que dependem da Gabi
 

@@ -54,10 +54,21 @@ O mockup tem três variantes:
 - **contorno rosa/claro** — no Contato (fundo preto)
 
 Hoje `flor-menu.svg` é um arquivo único, sempre preenchido de rosa. A classe
-`.nav-trigger--light` existe no SCSS mas nunca é aplicada, porque o
-`data-bgColor` no `body` que a acionaria nunca foi implementado. É o item **7.16**
-do hub, agora com evidência visual: na captura do Contato a flor rosa clara
-sobre preto destoa do desenho.
+`.nav-trigger--light` existe no SCSS mas, até a execução da M6-01, nunca era
+aplicada, porque o `data-bgColor` no `body` que a acionaria nunca foi
+implementado. Era o item **7.16** do hub, com evidência visual: na captura do
+Contato a flor rosa clara sobre preto destoa do desenho.
+
+**Atualização de 03/08/2026:** a M6-01 implementou o `data-bg-color` no
+`body` e a sincronização em `NavMenu.astro` (ver
+[Estado Final da M6-01](./M6-01-layout-e-seo.md#estado-final-03082026)) —
+o bloqueio de infraestrutura do item 7.16 está resolvido. **O que falta é
+diferente do que a infra desbloqueou**: a classe `.nav-trigger--light` só
+aplica `filter: brightness(2)` sobre a mesma arte preenchida, um interruptor
+binário claro/escuro. As três variantes que o mockup pede — preenchida,
+contorno preto, contorno rosa/claro — exigem arte nova (SVGs ou variantes de
+`fill`/`stroke`), não só o sensor de fundo. Esse trabalho de asset segue
+pendente nesta spec.
 
 ### A flor tem tamanho fixo
 
@@ -100,7 +111,7 @@ confirmados nas capturas:
 - [ ] Tornar o tamanho da flor variável, com a versão reduzida no Showcase
 - [ ] Fazer a cor do halo dos rótulos acompanhar o fundo da página
 - [ ] Trocar a seta pelo triângulo cheio e o texto para caixa alta no `ReturnButton`
-- [ ] Restringir o `ReturnButton` ao Showcase (ver [M6-01](./M6-01-layout-e-seo.md))
+- [x] Restringir o `ReturnButton` ao Showcase — implementado na M6-01 (ver [Estado Final](./M6-01-layout-e-seo.md#estado-final-03082026)), `updateVisibility()` agora testa `pathname.startsWith('/showcase')`
 - [ ] Tirar a barra fechada do fluxo de foco — `inert` ou `visibility: hidden` (item 7.12)
 - [ ] Respeitar `prefers-reduced-motion` na animação GSAP da barra (item 7.13)
 

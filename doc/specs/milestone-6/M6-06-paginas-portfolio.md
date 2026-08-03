@@ -118,21 +118,40 @@ dados.
 
 ## Checklist de revisão
 
-- [ ] Inverter o alinhamento: Branding à direita, Trabalhos à esquerda
-- [ ] Implementar a numeração, sufixo `.01` no Branding e prefixo `01.` nos Trabalhos
-- [ ] Escalonar as linhas do Branding em diagonal, mantendo os Trabalhos uniformes
-- [ ] Reordenar o Branding para Langart, Leticila Piercer, Catarine Camargo
-- [ ] Fixar a grafia oficial de cada estúdio e propagá-la para o About Me, o diretório e o JSON do Showcase
-- [ ] Definir `<h1>` nas duas rotas (item 7.15)
-- [ ] Resolver os links de Showcase quebrados (item 7.1)
+- [x] Inverter o alinhamento: Branding à direita, Trabalhos à esquerda
+- [x] Implementar a numeração, sufixo `.01` no Branding e prefixo `01.` nos Trabalhos — número na fonte de display + título no `DynamicTitle` (letra pixelada, como nas pranchas 08/12)
+- [x] Escalonar as linhas do Branding em diagonal, mantendo os Trabalhos uniformes
+- [x] Reordenar o Branding para Langart, Leticila Piercer, Catarine Camargo
+- [ ] Fixar a grafia oficial de cada estúdio e propagá-la para o About Me, o diretório e o JSON do Showcase — *provisório:* diretório + JSON do Showcase usam as grafias da prancha 08 (`Langart`, `Leticila Piercer`); o About mantém `Lang'Art` / `Leticila Piercing` da prancha 03 até a Gabi unificar (7.26)
+- [x] Definir `<h1>` nas duas rotas (item 7.15) — `visually-hidden`
+- [x] Resolver os links de Showcase quebrados (item 7.1) — opção (a): JSON stub de cada Case com a prévia de hover como única mídia; conteúdo editorial definitivo continua pendente
 - [ ] Substituir os placeholders de hover pelas mídias reais quando chegarem
 - [ ] Reavaliar o formato da mídia de fundo com o material definitivo (item 7.7)
+
+## Estado Final (03/08/2026)
+
+6 de 9 itens implementados e cobertos por E2E
+(`tests/e2e/m6-06-portfolio-pages.spec.ts`). Os três restantes são grafia
+oficial (7.26), mídia real de hover e a decisão de formato da mídia de
+fundo (7.7).
+
+**Diretórios.** Alinhamento corrigido (Branding à direita, Trabalhos à
+esquerda), numeração ligada via `ProjectCard` (`index` + `numberPosition`),
+Branding em diagonal e Trabalhos uniformes, ordem/grafias da prancha 08 no
+diretório, `<h1>` oculto nas duas rotas.
+
+**Showcase.** Cinco JSON stubs (`langart`, `catarine-camargo`,
+`fylhas-do-dragao`, `a-leste`, `djs-gostosas`) + título do
+`leticia-piercer` alinhado a `Leticila Piercer`. Os links deixam de
+devolver 404; as páginas stubs usam a prévia de hover como bloco único
+até a Gabi entregar o case.
 
 ## Decisões que dependem da Gabi
 
 - **A grafia oficial**: `Leticila Piercer`, `Leticila Piercing` ou
-  `Letícia Piercer`? `Langart` ou `Lang'Art`?
-- **O que fazer com os cinco Cases sem conteúdo** (item 7.1): cadastrar o JSON,
-  remover o link deixando só o hover, ou criar uma página de "em breve".
+  `Letícia Piercer`? `Langart` ou `Lang'Art`? *Provisório:* diretório =
+  prancha 08; About = prancha 03.
+- **Conteúdo editorial dos cinco Cases stub** (item 7.1): as rotas existem;
+  falta o material do Showcase.
 - **`Estúdio Portra` aparece na lista de Branding do About Me mas não no
   diretório.** É um quarto case que falta, ou só um cliente?

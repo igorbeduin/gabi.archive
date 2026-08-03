@@ -132,18 +132,44 @@ nunca vê a prévia.
 
 ## Checklist de revisão
 
-- [ ] Remover o `text-transform: lowercase` ou torná-lo opcional, para preservar nomes próprios
-- [ ] Ajustar o avanço negativo da letra pixelada para sobrepor sem encobrir
-- [ ] Suportar as cinco cores de contorno do rodapé da Home
-- [ ] Tornar o contorno branco dos diretórios condicional ao hover
-- [ ] Informar `width`/`height` nos chamadores do `ResponsiveImage` (item 7.20)
-- [ ] Avaliar AVIF, previsto na M4-07 e não entregue
-- [ ] Dar equivalente por foco de teclado ao hover dos diretórios (item 7.14)
-- [ ] Renomear `GlobalBackgroundVideo` para algo que não prometa vídeo, ou assumir MP4 (item 7.7)
+- [x] Remover o `text-transform: lowercase` ou torná-lo opcional, para preservar nomes próprios — nova prop `preserveCase` no `DynamicTitle`, aplicada nos títulos de Case (`ProjectCard`); rótulos de uma palavra do menu continuam com o comportamento padrão (correto para eles)
+- [x] Ajustar o avanço negativo da letra pixelada para sobrepor sem encobrir — `margin-right` de `-0.1em` para `-0.04em`
+- [x] Suportar as cinco cores de contorno do rodapé da Home — amostradas por pixel de `01-home-boas-vindas.jpg` (ver nota de proveniência abaixo)
+- [x] Tornar o contorno branco dos diretórios condicional ao hover — `--outline-width: 0` em repouso, `20px` branco em `:hover`/`:focus-visible` via `global.scss`, sem tocar o componente em si
+- [x] Informar `width`/`height` nos chamadores do `ResponsiveImage` (item 7.20) — os dados já existiam em `placeholders.json` (Acervo) e entraram no schema do `content.config.ts` (Showcase); só faltava repassar pela cadeia de props
+- [x] Avaliar AVIF, previsto na M4-07 e não entregue — `<source type="image/avif">` antes do WebP no `ResponsiveImage`; os dois scripts de asset (`optimize-assets.js`, `fetch-placeholders.js`) passam a gerar `.avif` junto do `.webp`; os 12 arquivos hoje em uso foram gerados retroativamente
+- [x] Dar equivalente por foco de teclado ao hover dos diretórios (item 7.14) — `focus`/`blur` no `VideoHoverTrigger`, espelhando `mouseenter`/`mouseleave`
+- [x] Renomear `GlobalBackgroundVideo` para algo que não prometa vídeo, ou assumir MP4 (item 7.7) — renomeado para `GlobalBackgroundMedia` (só o componente; classes internas, `transition:persist` key e os eventos `video-play`/`video-stop` ficaram como estavam, para não espalhar a mudança para fora do escopo deste item)
+
+## Estado Final (03/08/2026)
+
+8 de 8 itens implementados e cobertos por E2E
+(`tests/e2e/m6-03-global-components.spec.ts`).
+
+**Proveniência das cinco cores do rodapé:** amostradas por pixel da prancha
+`01-home-boas-vindas.jpg` com a mesma técnica usada para `$color-bg-pink` na
+M6-01 (região recortada, cor dominante saturada por rótulo, conferida
+visualmente antes de aplicar). São valores reais da prancha, não um palpite —
+mas a decisão abaixo continua aberta porque amostragem sobre JPEG comprimido
+não é o mesmo que os valores exatos do arquivo do Illustrator.
+
+**Efeito colateral encontrado e corrigido:** dar `width`/`height` reais ao
+`<img>` do primeiro bloco do Showcase (proporção ~1:1) fez o navegador
+resolver a altura verdadeira dele assim que carrega, em vez de usar a
+estimativa `contain-intrinsic-size: 56.25vw` (16:9) que os blocos ainda fora
+da tela usam. Como blocos ainda ocultos por `content-visibility: auto` só
+recalculam a própria altura quando se aproximam da viewport, um único
+`scrollTo(scrollHeight)` no teste `showcase.spec.ts` passou a capturar um
+`scrollHeight` desatualizado. O teste foi reescrito para rolar em passos até
+o valor estabilizar — a forma correta de alcançar o fim de um contêiner
+`content-visibility: auto`, independente de quantos blocos existam.
 
 ## Decisões que dependem da Gabi
 
 - **Qual hover vale**: mídia em tela cheia (prancha 10) ou três miniaturas
   (prancha 13)? São desenhos incompatíveis e o código só implementa o primeiro.
-- **As cinco cores do rodapé da Home**: extrair os valores exatos do arquivo do
-  Illustrator, já que a amostragem por cima da prancha é aproximada.
+- **As cinco cores do rodapé da Home**: os valores atuais (`#f795e6`,
+  `#3795f0`, `#f8e68a`, `#92e8a9`, `#4bf0f6`) vêm de amostragem sobre a
+  prancha; os exatos do arquivo do Illustrator, se diferentes, substituem
+  essa aproximação sem mudar a arquitetura (é só trocar a prop `outlineColor`
+  em `index.astro`).

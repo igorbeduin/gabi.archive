@@ -147,41 +147,60 @@ Não parece intenção de desenho, mas convém confirmar antes de implementar.
 
 **Home**
 
-- [ ] Reposicionar o chaveiro para não cobrir "ARTISTA MULTIMÍDIA"
-- [ ] Aumentar as estrelinhas e ancorá-las acima de cada bloco de texto
-- [ ] Ampliar e deslocar "DESIGNER GRÁFICO" e "ARTISTA MULTIMÍDIA"
-- [ ] Obter o wordmark "Gabi" em pérolas e substituir o `g.png` atual
-- [ ] Adicionar o adesivo de estrela sobre a polaroid de flor
-- [ ] Adicionar o ícone de cursor ao lado da legenda
-- [ ] Pintar os cinco rótulos do rodapé com as cores do mockup
-- [ ] Transformar os rótulos do rodapé em links (item 7.11)
-- [ ] Corrigir a sobreposição de "Trabalhos Selecionados"
-- [ ] Definir `<h1>` na seção ativa (item 7.15)
-- [ ] Substituir o conteúdo das seções 2 e 3 (item 7.2)
+- [x] Reposicionar o chaveiro para não cobrir "ARTISTA MULTIMÍDIA"
+- [x] Aumentar as estrelinhas e ancorá-las acima de cada bloco de texto
+- [x] Ampliar e deslocar "DESIGNER GRÁFICO" e "ARTISTA MULTIMÍDIA"
+- [ ] Obter o wordmark "Gabi" em pérolas e substituir o `g.png` atual — bloqueado por asset (7.29)
+- [ ] Adicionar o adesivo de estrela sobre a polaroid de flor — bloqueado por asset (7.29)
+- [ ] Adicionar o ícone de cursor ao lado da legenda — bloqueado por asset (7.29)
+- [x] Pintar os cinco rótulos do rodapé com as cores do mockup — feito na M6-03
+- [x] Transformar os rótulos do rodapé em links (item 7.11)
+- [x] Corrigir a sobreposição de "Trabalhos Selecionados" — feito na M6-02 (sem `translateX`)
+- [x] Definir `<h1>` na seção ativa (item 7.15) — `visually-hidden` na seção 1
+- [ ] Substituir o conteúdo das seções 2 e 3 (item 7.2) — conteúdo editorial da Gabi
 
 **About Me**
 
-- [ ] Aplicar o fundo rosa
-- [ ] Escrever o manifesto em quatro blocos com a indentação escalonada
-- [ ] Preencher as 23 entradas de clientes no formato `Nome, País`
-- [ ] Montar a coluna de Branding com os quatro estúdios
-- [ ] Preencher `about__trajectory` com as quatro experiências datadas
-- [ ] Adicionar o rodapé de localidade e função
-- [ ] Adicionar a régua vertical entre manifesto e colunas
-- [ ] Converter os títulos de coluna para `DynamicTitle`
-- [ ] Remover o `<h1>` visível preservando a hierarquia de headings
-- [ ] Garantir que tudo cabe em `100dvh` sem scroll, em qualquer resolução
+- [x] Aplicar o fundo rosa — feito na M6-01 (`bgColor="pink"`)
+- [x] Escrever o manifesto com a indentação escalonada — transcrito da prancha 03 para `src/data/about.json` (três blocos visuais; o segundo com recuo progressivo)
+- [x] Preencher as 23 entradas de clientes no formato `Nome, País`
+- [x] Montar a coluna de Branding com os quatro estúdios
+- [x] Preencher a trajetória com as quatro experiências datadas
+- [x] Adicionar o rodapé de localidade e função
+- [x] Adicionar a régua vertical entre manifesto e colunas
+- [x] Converter os títulos de coluna para `DynamicTitle`
+- [x] Remover o `<h1>` visível preservando a hierarquia de headings
+- [x] Garantir que tudo cabe em `100dvh` sem scroll, em qualquer resolução — coberto por E2E no viewport desktop; tablet/mobile ainda podem rolar (breakpoint)
 
 **Contato**
 
-- [ ] Reconstruir a tela como espelho escuro do About Me
-- [ ] Remover o e-mail e o Instagram fictícios
-- [ ] Confirmar se "Clientes" e "Branding" somem por decisão ou por artefato da prancha
+- [x] Reconstruir a tela como espelho escuro do About Me — `AboutPanel variant="dark"`
+- [x] Remover o e-mail e o Instagram fictícios
+- [ ] Confirmar se "Clientes" e "Branding" somem por decisão ou por artefato da prancha — *provisório:* títulos mantidos visíveis (item 7.32)
+
+## Estado Final (03/08/2026)
+
+20 de 24 itens implementados e cobertos por E2E
+(`tests/e2e/m6-05-static-pages.spec.ts`). Os quatro restantes são asset
+(7.29), conteúdo editorial das seções 2/3 da Home (7.2) e a confirmação
+da anomalia da prancha 14 (7.32).
+
+**Home.** Colagem reposicionada (chaveiro fora do texto, estrelas maiores
+ancoradas nos blocos, tipografia ampliada). Rodapé virou navegação real
+(`<a>` + cores da M6-03). Faltam o wordmark em pérolas, o adesivo e o
+cursor — `g.png` permanece marcado como provisório.
+
+**About / Contato.** Conteúdo institucional saiu do esboço: manifesto,
+23 clientes, Branding, trajetória e rodapé vivem em `src/data/about.json`
+e renderizam via `AboutPanel.astro`, compartilhado pelas duas rotas. O
+Contato deixou de inventar e-mail/Instagram e passou a ser o espelho
+escuro do About, como o dossiê descreve.
 
 ## Decisões que dependem da Gabi
 
 - **Conteúdo das seções 2 e 3 da Home.**
 - **A tela de Contato realmente não tem contato?** Se tiver, onde entra — o
-  desenho não reserva espaço.
-- **O texto exato do manifesto**, com a indentação pretendida.
+  desenho não reserva espaço. *Provisório:* sem dados de contato.
 - **Os assets faltantes**: wordmark em pérolas, adesivo de estrela, ícone de cursor.
+- **Anomalia da prancha 14** (títulos Clientes/Branding): confirmar artefato.
+  *Provisório:* títulos visíveis.

@@ -48,8 +48,10 @@
             return;
         }
         function updateVisibility() {
-            const isHome = window.location.pathname === "/";
-            btn?.classList.toggle("return-button--hidden", isHome);
+            // O mockup só mostra o botão de retorno no Showcase (prancha 11).
+            // Nas demais rotas — inclusive Home — ele fica oculto.
+            const isShowcase = window.location.pathname.startsWith("/showcase");
+            btn?.classList.toggle("return-button--hidden", !isShowcase);
         }
 
         updateVisibility();

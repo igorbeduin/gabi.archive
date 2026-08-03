@@ -40,13 +40,12 @@ async function openMenu(page: import('@playwright/test').Page) {
 }
 
 test.describe('Captura da baseline visual', () => {
-  test('home: estado inicial e menu aberto', async ({ page }) => {
+  test('home: estado inicial', async ({ page }) => {
+    // A flor não aparece na Home (correção do item M6-01/7.16 — nenhuma
+    // prancha do mockup mostra o menu ativo aqui, diferente de About/Branding).
     await page.goto('/');
     await settle(page);
     await shoot(page, '01-home-boas-vindas');
-
-    await openMenu(page);
-    await shoot(page, '01b-home-menu-ativo');
   });
 
   test('home: segunda seção após o scroll', async ({ page }) => {

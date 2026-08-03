@@ -21,12 +21,16 @@ import NavDrawer from './NavDrawer.astro';
     function initNavMenu() {
         const trigger = document.getElementById("nav-trigger");
         const drawer = document.getElementById("nav-drawer");
+        const wrapper = trigger?.closest(".nav-menu-wrapper");
 
         if (!trigger || !drawer) {
             return;
         }
 
         let isOpen = false;
+
+        syncBgColorState();
+        syncHomeVisibility();
 
         function getFocusables(container: HTMLElement) {
             return Array.from(
@@ -105,6 +109,24 @@ import NavDrawer from './NavDrawer.astro';
             });
         }
 
+        function syncBgColorState() {
+            const bgColor = document.body.dataset.bgColor;
+            const isDark = bgColor === 'dark';
+            trigger?.classList.toggle('nav-trigger--light', isDark);
+        }
+
+        function syncHomeVisibility() {
+            // O mockup não mostra a flor na Home: a navegação ali é feita
+            // pelos rótulos coloridos do rodapé (ver M6-05).
+            const isHome = window.location.pathname === '/';
+
+            if (isOpen && isHome) {
+                closeDrawer();
+            }
+
+            wrapper?.classList.toggle('nav-menu-wrapper--hidden', isHome);
+        }
+
         trigger.addEventListener("click", () => {
             isOpen ? closeDrawer() : openDrawer();
         });
@@ -130,6 +152,8 @@ import NavDrawer from './NavDrawer.astro';
             if (isOpen) {
                 closeDrawer();
             }
+            syncBgColorState();
+            syncHomeVisibility();
         });
     }
 
@@ -140,6 +164,13 @@ import NavDrawer from './NavDrawer.astro';
     .nav-menu-wrapper {
         display: flex;
         align-items: center;
+        opacity: 1;
+        transition: opacity $transition-default $ease-default;
+
+        &--hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
     }
 
     .nav-trigger {

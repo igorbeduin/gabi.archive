@@ -11,7 +11,7 @@ interface Props {
   description?: string;
   image?: string;
   type?: 'website' | 'article';
-  bgColor?: 'light' | 'dark';
+  bgColor?: 'light' | 'dark' | 'pink';
 }
 
 const {
@@ -42,7 +42,7 @@ const currentPath = Astro.url.pathname;
         <slot name="head" />
     </head>
 
-    <body class:list={[`bg-${bgColor}`]} data-path={currentPath}>
+    <body class:list={[`bg-${bgColor}`]} data-path={currentPath} data-bg-color={bgColor}>
         <a href="#main-content" class="skip-link">Pular para o conteúdo</a>
         
         <nav transition:persist="nav-menu" class="global-nav">
@@ -78,6 +78,10 @@ const currentPath = Astro.url.pathname;
         &.bg-dark {
             background-color: $color-bg-dark;
             color: $color-text-light;
+        }
+        &.bg-pink {
+            background-color: $color-bg-pink;
+            color: $color-text-dark;
         }
     }
 

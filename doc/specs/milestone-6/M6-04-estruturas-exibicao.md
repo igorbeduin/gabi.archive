@@ -163,21 +163,46 @@ altura própria, conforme o mockup.
 
 ## Checklist de revisão
 
-- [ ] Deixar cada item do Acervo com sua proporção original, em vez da altura fixa de 50%
-- [ ] Escalonar as duas fileiras, sem alinhamento de grade
-- [ ] Refazer o tooltip: fundo rosa, texto preto, duas linhas, canto inferior direito
-- [ ] Implementar o loop infinito do carrossel
-- [ ] Centralizar as fileiras no eixo vertical e permitir sangria nas bordas
-- [ ] Aceitar `touch` e `pointer` no `Observer` do Acervo
-- [ ] Dar acesso por teclado aos metadados do tooltip (item 7.14)
-- [ ] Permitir numeração no `ProjectCard` sem passar pelo `DynamicTitle`
+- [x] Deixar cada item do Acervo com sua proporção original, em vez da altura fixa de 50% — altura por aspect-ratio + escala `28/√aspect` (18–40vh); sumiu o `height: calc(50% - …)`
+- [x] Escalonar as duas fileiras, sem alinhamento de grade — pares/ímpares em `.archive-gallery__row`; a de baixo ganha `margin-left`/`padding-right` de stagger
+- [x] Refazer o tooltip: fundo rosa, texto preto, duas linhas, canto inferior direito — `$color-bg-pink` / `$color-text-dark`; linhas `date,` + `title.`; `right`/`bottom` sobre a imagem
+- [x] Implementar o loop infinito do carrossel — dois sets idênticos; `wrapScroll` salta meio track; clone com `inert`
+- [x] Centralizar as fileiras no eixo vertical e permitir sangria nas bordas — `align-items: center` no track; padding lateral/topo 120px removidos
+- [x] Aceitar `touch` e `pointer` no `Observer` do Acervo — `type: 'wheel,touch,pointer'`; com `prefers-reduced-motion` cai na rolagem nativa (fecha a metade restante do 7.13)
+- [x] Dar acesso por teclado aos metadados do tooltip (item 7.14) — `tabindex="0"` + `:focus-visible`/`:focus-within` no tooltip
+- [x] Permitir numeração no `ProjectCard` sem passar pelo `DynamicTitle` — props `index`/`numberPosition`; caminho numerado em fonte de display (a ligação nas páginas é M6-06)
 - [x] **Fazer o Showcase rolar** — `height: 100%` no lugar de `min-height: 100%`
 - [x] Cobrir o scroll do Showcase com teste E2E que verifique alcance, não presença no DOM
-- [ ] Remover a tela de título do `ShowcaseLayout` e abrir direto na mídia
+- [x] Remover a tela de título do `ShowcaseLayout` e abrir direto na mídia — `<h1 class="visually-hidden">` preserva hierarquia; decisão de título discreto sobre a 1ª mídia segue com a Gabi
 - [ ] Trocar os placeholders pelas peças reais quando a Gabi entregar
+
+## Estado Final (03/08/2026)
+
+11 de 12 itens implementados e cobertos por E2E
+(`tests/e2e/m6-04-display-structures.spec.ts`, mais ajustes em
+`showcase.spec.ts`). O item restante é entrega de asset da Gabi, não de
+código.
+
+**Acervo.** A grade regular de altura 50% foi trocada por duas fileiras
+explícitas com peças de proporção própria, centradas no eixo vertical e
+sangrando nas bordas. O carrossel passa a ter loop (set clonado + wrap) e
+responde a roda, toque e ponteiro. O tooltip segue a prancha 07 (rosa/
+preto/duas linhas/canto inferior direito) e fica alcançável por Tab.
+
+**Showcase.** A tela tipográfica de `100dvh` saiu; a rota abre no primeiro
+bloco de mídia. O `<h1>` ficou `visually-hidden` para não reabrir o buraco
+de hierarquia (7.15) enquanto a Gabi decide se quer um título discreto
+sobre a primeira mídia.
+
+**ProjectCard.** A assinatura aceita `index` + `numberPosition` e, quando
+ambos vêm, renderiza título+número sem `DynamicTitle`. As páginas de
+diretório ainda não passam esses props — isso é trabalho da M6-06.
 
 ## Decisões que dependem da Gabi
 
 - **O título do case desaparece de vez** ou vira algo discreto sobre a primeira
-  mídia? O mockup não mostra título em lugar nenhum do Showcase.
+  mídia? O mockup não mostra título em lugar nenhum do Showcase. *Provisório:*
+  sumiu visualmente; `<h1>` oculto mantém a hierarquia.
 - **Quantas peças o Acervo terá**, e se as duas fileiras têm quantidade fixa.
+- **Peças reais do Acervo** (*Zine Soft and Gentle*, *Year of the Horse*,
+  *Ano da Serpente*, etc.) no lugar dos placeholders do Art Institute.

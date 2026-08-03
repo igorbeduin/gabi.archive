@@ -7,6 +7,7 @@ interface ArchiveEntry {
   title: string;
   date: string;
   client?: string;
+  ext?: 'png' | 'jpg';
 }
 
 interface Props {
@@ -21,6 +22,7 @@ const { items } = Astro.props;
     {items.map((item) => (
       <ArchiveItem
         src={item.src}
+        ext={item.ext}
         alt={item.alt}
         title={item.title}
         date={item.date}

@@ -2,10 +2,23 @@
 import ProjectCard from '@components/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
 
+/**
+ * As mídias de hover são placeholders de domínio público
+ * (`npm run assets:placeholders`, créditos em `doc/placeholders-credits.md`).
+ * Antes disso a Catarine reaproveitava o GIF da Letícia — item 7.3 do hub.
+ */
 const brandingProjects = [
-  { title: 'Letícia Piercer', slug: 'leticia-piercer', videoSrc: '/videos/hover/leticia.gif' },
-  { title: "Lang'Art", slug: 'langart', videoSrc: '/videos/hover/langart.gif' },
-  { title: 'Catarine Camargo', slug: 'catarine-camargo', videoSrc: '/videos/hover/leticia.gif' },
+  {
+    title: 'Letícia Piercer',
+    slug: 'leticia-piercer',
+    videoSrc: '/images/hover/leticia-piercer.jpg',
+  },
+  { title: "Lang'Art", slug: 'langart', videoSrc: '/images/hover/langart.jpg' },
+  {
+    title: 'Catarine Camargo',
+    slug: 'catarine-camargo',
+    videoSrc: '/images/hover/catarine-camargo.jpg',
+  },
 ];
 ---
 

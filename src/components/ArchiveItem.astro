@@ -7,15 +7,17 @@ interface Props {
   title: string;
   date: string;
   client?: string;
+  ext?: 'png' | 'jpg';
 }
 
-const { src, alt, title, date, client } = Astro.props;
+const { src, alt, title, date, client, ext } = Astro.props;
 ---
 
 <figure class="archive-item" role="group" aria-label={title}>
   <div class="archive-item__image-container">
     <ResponsiveImage
       src={src.replace(/\.[^/.]+$/, '')}
+      ext={ext}
       alt={alt}
       class="archive-item__image"
       loading="lazy"

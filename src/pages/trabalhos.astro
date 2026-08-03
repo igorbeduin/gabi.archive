@@ -2,10 +2,22 @@
 import ProjectCard from '@components/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
 
+/**
+ * Nomes vindos do mockup, no lugar dos genéricos "Trabalho Um / Projeto Dois /
+ * Estudo Três". As mídias de hover são placeholders de domínio público
+ * (créditos em `doc/placeholders-credits.md`).
+ *
+ * Nenhum dos três tem JSON em `src/content/showcase/`, então os links seguem
+ * levando a 404 — item 7.1 do hub, ainda aberto.
+ */
 const selectedProjects = [
-  { title: 'Trabalho Um', slug: 'trabalho-um', videoSrc: '/videos/hover/langart.gif' },
-  { title: 'Projeto Dois', slug: 'projeto-dois', videoSrc: '/videos/hover/leticia.gif' },
-  { title: 'Estudo Três', slug: 'estudo-tres', videoSrc: '/videos/hover/langart.gif' },
+  {
+    title: 'Fylhas do Dragão',
+    slug: 'fylhas-do-dragao',
+    videoSrc: '/images/hover/fylhas-do-dragao.jpg',
+  },
+  { title: 'A Leste', slug: 'a-leste', videoSrc: '/images/hover/a-leste.jpg' },
+  { title: 'Djs Gostosas', slug: 'djs-gostosas', videoSrc: '/images/hover/djs-gostosas.jpg' },
 ];
 ---
 

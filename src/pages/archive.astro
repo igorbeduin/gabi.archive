@@ -1,48 +1,23 @@
 ---
 import ArchiveGallery from '@components/ArchiveGallery.astro';
+import placeholders from '@data/placeholders.json';
 import Layout from '@layouts/Layout.astro';
 
-const archiveItems = [
-  {
-    src: '/images/archive/coelho_full',
-    alt: 'Coelho Full',
-    title: 'Desenho de Coelho',
-    date: '2023',
-    client: 'Projeto Pessoal',
-  },
-  {
-    src: '/images/archive/polaroid',
-    alt: 'Polaroid de Flores',
-    title: 'Polaroid de Flores',
-    date: '2022',
-  },
-  {
-    src: '/images/archive/chaveiro',
-    alt: 'Chaveiro Estrela',
-    title: 'Chaveiro Estrela',
-    date: '2021',
-  },
-  {
-    src: '/images/archive/coelho_head',
-    alt: 'Cabeça de Coelho',
-    title: 'Estudo de Expressão',
-    date: '2023',
-    client: 'Cliente A',
-  },
-  {
-    src: '/images/archive/relogio',
-    alt: 'Relógio Design',
-    title: 'Design de Produto',
-    date: '2020',
-  },
-  {
-    src: '/images/archive/chaveiro',
-    alt: 'Design de Produto 6',
-    title: 'Design de Produto',
-    date: '2023',
-    client: 'Marca B',
-  },
-];
+/**
+ * Enquanto a arte real do acervo não chega, a galeria roda com obras de domínio
+ * público baixadas por `npm run assets:placeholders`. Créditos em
+ * `doc/placeholders-credits.md`. Ver item 7.2 do PROJECT_HUB.
+ */
+const archiveItems = placeholders
+  .filter((item) => item.src.startsWith('/images/archive/'))
+  .map((item) => ({
+    src: item.src,
+    ext: 'jpg' as const,
+    alt: item.title,
+    title: item.title,
+    date: item.date,
+    client: item.artist,
+  }));
 ---
 
 <Layout title="Archive">

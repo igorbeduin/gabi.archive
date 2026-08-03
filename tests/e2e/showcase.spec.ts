@@ -6,12 +6,18 @@ test.describe('Showcase Route', () => {
 
     expect(response?.status()).toBe(200);
 
-    const title = page.locator('h1.showcase-layout__title');
-    await expect(title).toBeVisible();
+    // M6-04: a tela tipográfica de 100dvh sumiu — o case abre direto na
+    // mídia. O <h1> permanece só para hierarquia (visually-hidden).
+    // Playwright trata o clip de 1px do .visually-hidden como "visible";
+    // o que importa é a classe + a ausência do header de 100dvh.
+    const title = page.locator('h1.visually-hidden');
     await expect(title).toHaveText('Letícia Piercer');
+    await expect(page.locator('.showcase-layout__header')).toHaveCount(0);
+    await expect(page.locator('h1.showcase-layout__title')).toHaveCount(0);
 
     const mediaItems = page.locator('.showcase-media');
     await expect(mediaItems).toHaveCount(3);
+    await expect(mediaItems.first()).toBeInViewport();
 
     const images = page.locator('.showcase-media__image');
     await expect(images).toHaveCount(3);

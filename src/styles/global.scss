@@ -103,7 +103,8 @@ body[data-bg-color='pink'] .nav-drawer__link {
 // contorno (o `::before` fica encoberto pixel a pixel pela letra real).
 .video-hover-trigger {
     .dynamic-title__pixel,
-    .dynamic-title__display {
+    .dynamic-title__display,
+    .project-card__title--numbered {
         --outline-width: 0px;
         transition: color $transition-fast $ease-default;
     }
@@ -111,7 +112,8 @@ body[data-bg-color='pink'] .nav-drawer__link {
     &:hover,
     &:focus-visible {
         .dynamic-title__pixel,
-        .dynamic-title__display {
+        .dynamic-title__display,
+        .project-card__title--numbered {
             --outline-color: #ffffff;
             --outline-width: 20px;
         }

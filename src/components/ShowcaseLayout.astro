@@ -7,10 +7,14 @@ const { title } = Astro.props;
 ---
 
 <div class="showcase-layout">
-  <header class="showcase-layout__header">
-    <h1 class="showcase-layout__title">{title}</h1>
-  </header>
-  
+  {/*
+    O mockup (prancha 11) abre direto no primeiro bloco de mídia — não há
+    tela de título tipográfica de 100dvh. O <h1> fica só para hierarquia
+    de headings / leitores de tela (item 7.15); a decisão de um título
+    discreto sobre a primeira mídia continua com a Gabi.
+  */}
+  <h1 class="visually-hidden">{title}</h1>
+
   <div class="showcase-layout__content">
     <slot />
   </div>
@@ -26,19 +30,6 @@ const { title } = Astro.props;
     height: 100%;
     overflow-y: auto;
     overflow-x: hidden;
-
-    &__header {
-      height: $viewport-height;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    &__title {
-      font-family: $font-display;
-      font-size: $text-hero;
-      text-align: center;
-    }
 
     &__content {
       display: flex;

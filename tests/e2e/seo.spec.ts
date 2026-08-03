@@ -19,7 +19,7 @@ test.describe('SEO Structural', () => {
   test('should have showcase specific SEO tags', async ({ page }) => {
     await page.goto('/showcase/leticia-piercer');
 
-    await expect(page).toHaveTitle('Letícia Piercer | gabi.archive');
+    await expect(page).toHaveTitle('Leticila Piercer | gabi.archive');
 
     const metaDesc = page.locator('meta[name="description"]');
     await expect(metaDesc).toHaveAttribute(

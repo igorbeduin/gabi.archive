@@ -104,7 +104,7 @@ body[data-bg-color='pink'] .nav-drawer__link {
 .video-hover-trigger {
     .dynamic-title__pixel,
     .dynamic-title__display,
-    .project-card__title--numbered {
+    .project-card__number {
         --outline-width: 0px;
         transition: color $transition-fast $ease-default;
     }
@@ -113,7 +113,7 @@ body[data-bg-color='pink'] .nav-drawer__link {
     &:focus-visible {
         .dynamic-title__pixel,
         .dynamic-title__display,
-        .project-card__title--numbered {
+        .project-card__number {
             --outline-color: #ffffff;
             --outline-width: 20px;
         }

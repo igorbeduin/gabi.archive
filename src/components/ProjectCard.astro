@@ -7,9 +7,9 @@ interface Props {
   slug: string;
   videoSrc: string;
   /**
-   * Numeração 1-based do Case na lista. Quando informada, o cartão renderiza
-   * título + número na fonte de display — sem passar pelo DynamicTitle, porque
-   * o mockup compõe a numeração sem a primeira letra pixelada (M6-04 / M6-06).
+   * Numeração 1-based do Case na lista. O número fica na fonte de display,
+   * na mesma linha do título; o título continua no DynamicTitle (letra
+   * pixelada), como nas pranchas 08 e 12.
    */
   index?: number;
   /** Sufixo `.01` no Branding; prefixo `01.` nos Trabalhos. */
@@ -19,33 +19,20 @@ interface Props {
 const { title, slug, videoSrc, index, numberPosition = 'suffix' } = Astro.props;
 
 const padded = typeof index === 'number' ? String(index).padStart(2, '0') : undefined;
-const numberedLabel =
-  padded == null
-    ? title
-    : numberPosition === 'prefix'
-      ? `${padded}. ${title}`
-      : `${title} .${padded}`;
-const useNumberedTitle = padded != null;
+const numberLabel =
+  padded == null ? undefined : numberPosition === 'prefix' ? `${padded}.` : `.${padded}`;
 ---
 
-{useNumberedTitle ? (
-  <VideoHoverTrigger videoSrc={videoSrc} slug={slug}>
-    {/*
-      Numeração + título na mesma linha, fonte de display, sem letra
-      pixelada. O halo branco no hover espelha o caminho do DynamicTitle
-      via as mesmas custom properties em global.scss.
-    */}
-    <span class="project-card__title project-card__title--numbered" data-text={numberedLabel}>
-      {numberedLabel}
-    </span>
-  </VideoHoverTrigger>
-) : (
-  <VideoHoverTrigger videoSrc={videoSrc} slug={slug}>
+<VideoHoverTrigger videoSrc={videoSrc} slug={slug}>
+  <span class:list={['project-card__label', { 'project-card__label--numbered': !!numberLabel }]}>
+    {numberLabel && numberPosition === 'prefix' && (
+      <span class="project-card__number" data-text={numberLabel} aria-hidden="true">
+        {numberLabel}
+      </span>
+    )}
     {/*
       outlineColor/outlineWidth ficam de fora de propósito: o halo branco só
-      deve aparecer no hover, quando o título precisa vencer a mídia de fundo
-      revelada por trás — em repouso o mockup pede título preto limpo, sem
-      halo. Controlado via CSS em global.scss (.video-hover-trigger:hover).
+      deve aparecer no hover. Controlado via CSS em global.scss.
     */}
     <DynamicTitle
       text={title}
@@ -54,32 +41,43 @@ const useNumberedTitle = padded != null;
       outlined={true}
       preserveCase={true}
     />
-  </VideoHoverTrigger>
-)}
+    {numberLabel && numberPosition === 'suffix' && (
+      <span class="project-card__number" data-text={` ${numberLabel}`} aria-hidden="true">
+        {' '}{numberLabel}
+      </span>
+    )}
+  </span>
+</VideoHoverTrigger>
 
 <style lang="scss">
-  .project-card__title--numbered {
-    display: inline-block;
+  .project-card__label {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.15em;
+
+    &--numbered {
+      font-size: $text-hero;
+    }
+  }
+
+  .project-card__number {
     font-family: $font-display;
-    font-size: $text-hero;
     font-weight: 400;
+    font-size: inherit;
     line-height: 1;
     letter-spacing: -0.08em;
     white-space: nowrap;
     color: $color-text-dark;
     position: relative;
     z-index: 0;
-    padding: 0.1em;
-    // Mesmas custom properties do DynamicTitle outlined — o global.scss
-    // já zera/liga --outline-width no hover do .video-hover-trigger.
     --outline-width: 0px;
     --outline-color: #ffffff;
 
     &::before {
       content: attr(data-text);
       position: absolute;
-      left: 0.1em;
-      top: 0.1em;
+      left: 0;
+      top: 0;
       z-index: -1;
       -webkit-text-stroke: var(--outline-width) var(--outline-color);
       color: var(--outline-color);

@@ -156,16 +156,12 @@ test.describe('Showcase opens on media (M6-04)', () => {
   });
 });
 
-test.describe('ProjectCard numbering signature (M6-04)', () => {
-  /**
-   * A numeração em si é ligada nas páginas na M6-06. Aqui só garantimos que
-   * a assinatura do componente aceita index/numberPosition sem quebrar o
-   * caminho atual (sem número → DynamicTitle).
-   */
-  test('Branding cards still render DynamicTitle without numbers', async ({ page }) => {
+test.describe('ProjectCard numbering signature (M6-04/M6-06)', () => {
+  test('Branding cards keep DynamicTitle and add suffix numbers', async ({ page }) => {
     await page.goto('/branding');
 
     await expect(page.locator('.video-hover-trigger .dynamic-title')).toHaveCount(3);
-    await expect(page.locator('.project-card__title--numbered')).toHaveCount(0);
+    await expect(page.locator('.project-card__number')).toHaveCount(3);
+    await expect(page.locator('.project-card__number').first()).toHaveText('.01');
   });
 });

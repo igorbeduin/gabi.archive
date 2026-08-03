@@ -3,12 +3,12 @@ import ProjectCard from '@components/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
 
 /**
- * Nomes vindos do mockup, no lugar dos genéricos "Trabalho Um / Projeto Dois /
- * Estudo Três". As mídias de hover são placeholders de domínio público
- * (créditos em `doc/placeholders-credits.md`).
+ * Nomes e ordem da prancha 12. Prefixo `01.` / alinhamento à esquerda /
+ * espaçamento uniforme — M6-06.
  *
- * Nenhum dos três tem JSON em `src/content/showcase/`, então os links seguem
- * levando a 404 — item 7.1 do hub, ainda aberto.
+ * As mídias de hover são placeholders de domínio público. Os JSON de
+ * Showcase dos três Cases existem como stubs mínimos para não devolver
+ * 404 (item 7.1); o conteúdo editorial definitivo continua com a Gabi.
  */
 const selectedProjects = [
   {
@@ -28,9 +28,17 @@ const selectedProjects = [
     ))}
   </Fragment>
 
-  <section class="directory directory--right">
-    {selectedProjects.map((p) => (
-      <ProjectCard title={p.title} slug={p.slug} videoSrc={p.videoSrc} />
+  <h1 class="visually-hidden">Trabalhos Selecionados</h1>
+
+  <section class="directory directory--left" aria-label="Trabalhos selecionados">
+    {selectedProjects.map((p, i) => (
+      <ProjectCard
+        title={p.title}
+        slug={p.slug}
+        videoSrc={p.videoSrc}
+        index={i + 1}
+        numberPosition="prefix"
+      />
     ))}
   </section>
 </Layout>
@@ -45,9 +53,9 @@ const selectedProjects = [
     width: 100%;
     height: 100%;
 
-    &--right {
-      align-items: flex-end;
-      text-align: right;
+    // Mockup: Trabalhos à esquerda, texto alinhado à esquerda, sem diagonal.
+    &--left {
+      align-items: flex-start;
     }
   }
 </style>

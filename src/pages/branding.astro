@@ -3,17 +3,21 @@ import ProjectCard from '@components/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
 
 /**
+ * Ordem e grafias da prancha 08. Sufixo `.01` / alinhamento à direita /
+ * escalonamento em diagonal — M6-06. Grafia oficial ainda pendente (7.26):
+ * o mockup do diretório usa "Langart" e "Leticila Piercer"; o About usa
+ * "Lang'Art" e "Leticila Piercing".
+ *
  * As mídias de hover são placeholders de domínio público
  * (`npm run assets:placeholders`, créditos em `doc/placeholders-credits.md`).
- * Antes disso a Catarine reaproveitava o GIF da Letícia — item 7.3 do hub.
  */
 const brandingProjects = [
+  { title: 'Langart', slug: 'langart', videoSrc: '/images/hover/langart.jpg' },
   {
-    title: 'Letícia Piercer',
+    title: 'Leticila Piercer',
     slug: 'leticia-piercer',
     videoSrc: '/images/hover/leticia-piercer.jpg',
   },
-  { title: "Lang'Art", slug: 'langart', videoSrc: '/images/hover/langart.jpg' },
   {
     title: 'Catarine Camargo',
     slug: 'catarine-camargo',
@@ -29,9 +33,19 @@ const brandingProjects = [
     ))}
   </Fragment>
 
-  <section class="directory directory--left">
-    {brandingProjects.map((p) => (
-      <ProjectCard title={p.title} slug={p.slug} videoSrc={p.videoSrc} />
+  <h1 class="visually-hidden">Branding</h1>
+
+  <section class="directory directory--right" aria-label="Cases de Branding">
+    {brandingProjects.map((p, i) => (
+      <div class={`directory__item directory__item--${i + 1}`}>
+        <ProjectCard
+          title={p.title}
+          slug={p.slug}
+          videoSrc={p.videoSrc}
+          index={i + 1}
+          numberPosition="suffix"
+        />
+      </div>
     ))}
   </section>
 </Layout>
@@ -46,8 +60,23 @@ const brandingProjects = [
     width: 100%;
     height: 100%;
 
-    &--left {
-      align-items: flex-start;
+    // Mockup: Branding à direita, texto alinhado à direita.
+    &--right {
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    &__item {
+      // Escalonamento em diagonal: cada linha seguinte recua da borda direita.
+      &--1 {
+        transform: translateX(0);
+      }
+      &--2 {
+        transform: translateX(-4rem);
+      }
+      &--3 {
+        transform: translateX(-10rem);
+      }
     }
   }
 </style>

@@ -11,7 +11,7 @@ test.describe('Showcase Route', () => {
     // Playwright trata o clip de 1px do .visually-hidden como "visible";
     // o que importa é a classe + a ausência do header de 100dvh.
     const title = page.locator('h1.visually-hidden');
-    await expect(title).toHaveText('Letícia Piercer');
+    await expect(title).toHaveText('Leticila Piercer');
     await expect(page.locator('.showcase-layout__header')).toHaveCount(0);
     await expect(page.locator('h1.showcase-layout__title')).toHaveCount(0);
 

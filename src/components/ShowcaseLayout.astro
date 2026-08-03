@@ -19,7 +19,11 @@ const { title } = Astro.props;
 <style lang="scss">
   .showcase-layout {
     width: 100%;
-    min-height: 100%;
+    // `height`, e não `min-height`: com `min-height` o elemento cresce até caber
+    // o conteúdo, nunca transborda e o `overflow-y` abaixo jamais vira contêiner
+    // de rolagem. O excedente então vazava para o `.page-content` e era recortado
+    // pelo `overflow: hidden` do `body` — o case inteiro ficava inalcançável.
+    height: 100%;
     overflow-y: auto;
     overflow-x: hidden;
 

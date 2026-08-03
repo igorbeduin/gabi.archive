@@ -6,16 +6,18 @@ interface Props {
   height?: number;
   loading?: 'lazy' | 'eager';
   class?: string;
+  /** Formato do fallback. Os assets originais são PNG; os placeholders, JPEG. */
+  ext?: 'png' | 'jpg';
 }
 
-const { src, alt, width, height, loading = 'lazy', class: className } = Astro.props;
+const { src, alt, width, height, loading = 'lazy', class: className, ext = 'png' } = Astro.props;
 ---
 
 <div class:list={['responsive-image-wrapper', className]}>
   <picture>
     <source srcset={`${src}.webp`} type="image/webp" />
     <img
-      src={`${src}.png`}
+      src={`${src}.${ext}`}
       alt={alt}
       width={width}
       height={height}
@@ -86,7 +88,12 @@ const { src, alt, width, height, loading = 'lazy', class: className } = Astro.pr
       transition: opacity 0.3s ease;
     }
 
-    img[data-loaded="true"] ~ .placeholder-blur {
+    // Duas armadilhas aqui. O `img` mora dentro do `<picture>`, então não é
+    // irmão do borrão e o seletor precisa subir até o wrapper. E a animação
+    // `placeholder-pulse` anima a própria `opacity`: enquanto ela estiver
+    // rodando, vence qualquer declaração normal e o borrão nunca some.
+    &:has(img[data-loaded='true']) .placeholder-blur {
+      animation: none;
       opacity: 0;
     }
   }

@@ -40,6 +40,11 @@ async function openMenu(page: import('@playwright/test').Page) {
 }
 
 test.describe('Captura da baseline visual', () => {
+  // Desktop mockup frames only — skip when cross-browser projects (7.19) run.
+  test.beforeEach(({ browserName }) => {
+    test.skip(browserName !== 'chromium', 'baseline visual — Chromium desktop only');
+  });
+
   test('home: estado inicial', async ({ page }) => {
     // A flor não aparece na Home (correção do item M6-01/7.16 — nenhuma
     // prancha do mockup mostra o menu ativo aqui, diferente de About/Branding).

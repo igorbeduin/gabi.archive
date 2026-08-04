@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,9 +6,40 @@ import sharp from 'sharp';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..');
 
-const ASSETS_DIR = '/home/igorbeduin/Projects/gabi.archive/assets';
-const PUBLIC_DIR = path.resolve(__dirname, '../public');
+/**
+ * Resolve the raw-assets directory without hardcoding a machine path.
+ *
+ * Priority:
+ * 1. CLI arg: `node scripts/optimize-assets.js /path/to/assets`
+ * 2. Env: `GABI_ASSETS_DIR` or `ASSETS_DIR`
+ * 3. Sibling wrapper: `../assets` (Projects layout: assets/ beside repo/)
+ * 4. In-repo fallback: `./assets`
+ */
+function resolveAssetsDir() {
+  const fromCli = process.argv[2];
+  if (fromCli) {
+    return path.resolve(fromCli);
+  }
+
+  const fromEnv = process.env.GABI_ASSETS_DIR || process.env.ASSETS_DIR;
+  if (fromEnv) {
+    return path.resolve(fromEnv);
+  }
+
+  const home = process.env.HOME || process.env.USERPROFILE || '';
+  const candidates = [
+    // Canonical workspace layout from PROJECT_HUB (assets live beside `repo/`).
+    home ? path.join(home, 'Projects', 'gabi.archive', 'assets') : null,
+    path.resolve(REPO_ROOT, '../assets'),
+    path.resolve(REPO_ROOT, 'assets'),
+  ].filter(Boolean);
+  return candidates.find((dir) => existsSync(dir)) ?? candidates[0];
+}
+
+const ASSETS_DIR = resolveAssetsDir();
+const PUBLIC_DIR = path.resolve(REPO_ROOT, 'public');
 const IMAGES_DIR = path.join(PUBLIC_DIR, 'images');
 const VIDEOS_DIR = path.join(PUBLIC_DIR, 'videos');
 
@@ -29,25 +61,18 @@ async function optimizeImage(srcPath, destDir, filename) {
   const ext = path.extname(filename);
   const basename = path.basename(filename, ext);
 
-  // Copy original (PNG/JPG)
   await fs.copyFile(srcPath, path.join(destDir, filename));
   console.log(`Copied: ${filename}`);
 
-  // Skip small decoratives or non-images for webp conversion
   if (ext === '.png' || ext === '.jpg' || ext === '.jpeg') {
     try {
       const stats = await fs.stat(srcPath);
       if (stats.size > 102400) {
-        // Only convert if > 100KB for WebP, just a basic heuristic, or convert all
         await sharp(srcPath)
           .webp({ quality: 80 })
           .toFile(path.join(destDir, `${basename}.webp`));
         console.log(`Converted to WebP: ${basename}.webp`);
 
-        // ResponsiveImage.astro tenta <source type="image/avif"> antes do
-        // WebP (item 7.20/M6-03) — sem o arquivo aqui, navegadores com
-        // suporte a AVIF ficam sem imagem, já que <picture> não recua para
-        // a próxima fonte quando o arquivo escolhido falha em carregar.
         await sharp(srcPath)
           .avif({ quality: 60 })
           .toFile(path.join(destDir, `${basename}.avif`));
@@ -61,18 +86,33 @@ async function optimizeImage(srcPath, destDir, filename) {
 
 async function run() {
   console.log('Starting asset optimization...');
+  console.log(`Assets source: ${ASSETS_DIR}`);
+
+  try {
+    await fs.access(ASSETS_DIR);
+  } catch {
+    console.error(
+      [
+        `Assets directory not found: ${ASSETS_DIR}`,
+        'Pass a path as the first CLI argument, or set GABI_ASSETS_DIR / ASSETS_DIR.',
+        'Example: npm run assets:optimize -- /path/to/gabi.archive/assets',
+      ].join('\n')
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   await ensureDirs();
 
-  // Mapping from original assets to destinations
   const assetMap = [
-    { src: 'flores_video.gif', dest: 'videos/hover/leticia.gif' }, // Using GIF directly
+    { src: 'flores_video.gif', dest: 'videos/hover/leticia.gif' },
     { src: 'flores_video-3.gif', dest: 'videos/hover/langart.gif' },
     { src: 'gif gabi.gif', dest: 'videos/showcase/gabi.gif' },
     { src: 'chaveiro.png', dest: 'images/archive/chaveiro.png' },
     { src: 'coelho_full.png', dest: 'images/archive/coelho_full.png' },
     { src: 'coelho_head.png', dest: 'images/archive/coelho_head.png' },
-    { src: 'estrelinha.png', dest: 'images/estrelinha.png' }, // Decorativo
-    { src: 'g.png', dest: 'images/g.png' }, // Decorativo
+    { src: 'estrelinha.png', dest: 'images/estrelinha.png' },
+    { src: 'g.png', dest: 'images/g.png' },
     { src: 'panel.png', dest: 'images/showcase/panel.png' },
     { src: 'polaroid.png', dest: 'images/archive/polaroid.png' },
     { src: 'relogio.png', dest: 'images/archive/relogio.png' },

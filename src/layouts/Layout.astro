@@ -33,9 +33,9 @@ const currentPath = Astro.url.pathname;
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="alternate icon" href="/favicon.ico" />
 
-        <link rel="preload" href="/fonts/aptosregular.ttf" as="font" type="font/ttf" crossorigin />
-        <link rel="preload" href="/fonts/aptosdisplay.ttf" as="font" type="font/ttf" crossorigin />
-        <link rel="preload" href="/fonts/pfpixelscript.ttf" as="font" type="font/ttf" crossorigin />
+        <link rel="preload" href="/fonts/aptosregular.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/fonts/aptosdisplay.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/fonts/pfpixelscript.woff2" as="font" type="font/woff2" crossorigin />
 
         <SeoHead title={title} description={description} image={image} type={type} />
         <ClientRouter />
@@ -115,14 +115,7 @@ const currentPath = Astro.url.pathname;
 </style>
 
 <script>
-    document.addEventListener("astro:before-swap", () => {
-        if (window.__gsapCleanups) {
-            window.__gsapCleanups.forEach((cleanup) => cleanup());
-            window.__gsapCleanups = [];
-        }
-    });
+    import { registerGsapLifecycle } from '../lib/gsap-lifecycle';
 
-    document.addEventListener("astro:page-load", () => {
-        window.__gsapCleanups = window.__gsapCleanups || [];
-    });
+    registerGsapLifecycle();
 </script>

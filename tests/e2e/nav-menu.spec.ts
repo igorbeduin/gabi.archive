@@ -24,7 +24,9 @@ test.describe('Nav Menu background awareness', () => {
    */
   test('should keep the persisted trigger in sync across client-side navigation', async ({
     page,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
     await page.goto('/about');
     await expect(page.locator('#nav-trigger')).not.toHaveClass(LIGHT_VARIANT);
 

@@ -5,7 +5,7 @@
 // --- @font-face: Aptos (Corpo de Texto) ---
 @font-face {
     font-family: 'Aptos';
-    src: url('/fonts/aptosregular.ttf') format('truetype');
+    src: url('/fonts/aptosregular.woff2') format('woff2');
     font-weight: 400;
     font-style: normal;
     font-display: swap;
@@ -15,7 +15,7 @@
 
 @font-face {
     font-family: 'Aptos';
-    src: url('/fonts/aptosbold.ttf') format('truetype');
+    src: url('/fonts/aptosbold.woff2') format('woff2');
     font-weight: 700;
     font-style: normal;
     font-display: swap;
@@ -23,7 +23,7 @@
 
 @font-face {
     font-family: 'Aptos';
-    src: url('/fonts/aptositalic.ttf') format('truetype');
+    src: url('/fonts/aptositalic.woff2') format('woff2');
     font-weight: 400;
     font-style: italic;
     font-display: swap;
@@ -31,7 +31,7 @@
 
 @font-face {
     font-family: 'Aptos';
-    src: url('/fonts/aptosbolditalic.ttf') format('truetype');
+    src: url('/fonts/aptosbolditalic.woff2') format('woff2');
     font-weight: 700;
     font-style: italic;
     font-display: swap;
@@ -40,7 +40,7 @@
 // --- @font-face: Aptos Display (Títulos e Destaque) ---
 @font-face {
     font-family: 'Aptos Display';
-    src: url('/fonts/aptosdisplay.ttf') format('truetype');
+    src: url('/fonts/aptosdisplay.woff2') format('woff2');
     font-weight: 400;
     font-style: normal;
     font-display: swap;
@@ -50,7 +50,7 @@
 
 @font-face {
     font-family: 'Aptos Display';
-    src: url('/fonts/aptosdisplaybold.ttf') format('truetype');
+    src: url('/fonts/aptosdisplaybold.woff2') format('woff2');
     font-weight: 700;
     font-style: normal;
     font-display: swap;
@@ -59,7 +59,7 @@
 // --- @font-face: PF Pixel Script (Primeira letra do DynamicTitle) ---
 @font-face {
     font-family: 'PF Pixel Script';
-    src: url('/fonts/pfpixelscript.ttf') format('truetype');
+    src: url('/fonts/pfpixelscript.woff2') format('woff2');
     font-weight: 400;
     font-style: normal;
     font-display: swap;

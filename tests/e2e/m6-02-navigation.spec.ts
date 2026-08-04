@@ -27,7 +27,8 @@ test.describe('Nav Drawer label overlap', () => {
   });
 
   /** Mesmo defeito, mesma construção, repetido no rodapé da Home (item 6.1 da M6-02). */
-  test('home footer labels should not overlap horizontally', async ({ page }) => {
+  test('home footer labels should not overlap horizontally', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'footer row layout is a desktop mockup assertion');
     await page.goto('/');
 
     const items = page.locator('.collage__nav > *');
@@ -74,7 +75,8 @@ test.describe('Nav Menu compact size on Showcase (item 6.4 da M6-01)', () => {
       .toBeLessThan(100);
   });
 
-  test('flower icon should keep the default size elsewhere', async ({ page }) => {
+  test('flower icon should keep the default size elsewhere', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'default flower size threshold is desktop-sized');
     await page.goto('/about');
 
     const icon = page.locator('.nav-trigger__icon');

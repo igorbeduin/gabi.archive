@@ -22,7 +22,7 @@ const { variant = 'pink', hideSideTitles = false } = Astro.props;
 const pageTitle = variant === 'dark' ? 'Contato' : 'About me';
 ---
 
-<section class:list={['about-panel', `about-panel--${variant}`]}>
+<section class:list={['about-panel', `about-panel--${variant}`]} tabindex="0">
   <h1 class="visually-hidden">{pageTitle}</h1>
 
   <div class="about-panel__manifesto">

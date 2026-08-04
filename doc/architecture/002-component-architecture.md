@@ -47,7 +47,7 @@ flowchart TD
     Layout --> Slot["&lt;slot /&gt;\n Conteúdo Dinâmico"]
     
     %% Páginas Injetadas no Slot
-    Slot --> Home["index.astro\n Viewport Travado"]
+    Slot --> Home["Home.astro\n Viewport Travado\n via index.astro"]
     Slot --> Archive["archive.astro\n Scroll Horizontal"]
     Slot --> About["about.astro\n Flexbox Simples"]
     Slot --> Contact["contato.astro\n Flexbox + Dark Theme"]
@@ -301,7 +301,7 @@ Sem essa diretiva, cada View Transition destruiria e recriaria esses elementos, 
 
 *Registrado na auditoria intermediária de 02/08/2026.*
 
-A arquitetura descrita acima foi implementada integralmente. Os 12 componentes existem, todos são efetivamente usados, e a casca persistente está montada no `Layout.astro` exatamente como no exemplo da seção 5.
+A arquitetura descrita acima foi implementada integralmente. Os 14 componentes existem, todos são efetivamente usados, e a casca persistente está montada no `Layout.astro` exatamente como no exemplo da seção 5. A rota `/` é fina (`index.astro`) e delega o miolo a `Home.astro`, no mesmo padrão de `about.astro` → `AboutPanel`.
 
 Dois pontos deste documento não correspondem ao código atual:
 
@@ -318,7 +318,7 @@ Quem inicializa o quê, e quem limpa. Esta é a informação mais frequentemente
 | `NavMenu.astro` | sim (`nav-menu`) | Uma vez, no load do módulo | Não precisa (persiste); fecha o drawer em `astro:page-load` |
 | `ReturnButton.astro` | sim (`return-button`) | Uma vez | Recalcula visibilidade em `astro:page-load` |
 | `GlobalBackgroundVideo.astro` | sim (`global-video-player`) | Uma vez | Para o vídeo em `astro:before-preparation` |
-| `index.astro` | não | A cada `astro:page-load` em `/` | Registra `observer.kill()` em `__gsapCleanups` |
+| `Home.astro` | não | A cada `astro:page-load` em `/` | Registra `observer.kill()` em `__gsapCleanups` |
 | `ArchiveGallery.astro` | não | A cada `astro:page-load` em `/archive` | Registra `observer.kill()` em `__gsapCleanups` |
 | `VideoHoverTrigger.astro` | não | A cada `astro:page-load` em `/branding` e `/trabalhos` | Listeners idempotentes (`data-hover-bound`); morrem com o nó |
 | `ResponsiveImage.astro` | não | Load do módulo + `astro:page-load` | Listeners idempotentes (`data-load-bound`); morrem com o nó |

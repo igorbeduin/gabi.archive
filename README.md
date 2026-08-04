@@ -82,7 +82,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 │   ├── lighthouse-baseline.js # npm run audit:lighthouse — CWV baseline
 │   └── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
 ├── src/
-│   ├── components/            # 12 componentes .astro
+│   ├── components/            # 14 componentes .astro (inclui Home.astro)
 │   ├── content/showcase/      # Conteúdo dos Cases, em JSON
 │   ├── content.config.ts      # Schema da coleção (Content Layer API)
 │   ├── data/placeholders.json # Gerado; alimenta a lista do Acervo

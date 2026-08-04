@@ -46,7 +46,7 @@ O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requ
 | :--- | :--- | :--- |
 | Astro como framework | **Implementada** | `astro.config.mjs`, 7 rotas em `src/pages/`, build estático. |
 | Sass/SCSS sem Tailwind | **Implementada** | `src/styles/`, `<style lang="scss">` em todos os componentes. |
-| GSAP + Observer | **Implementada** | `src/pages/index.astro` (navegação entre seções), `src/components/ArchiveGallery.astro` (scroll horizontal). |
+| GSAP + Observer | **Implementada** | `src/components/Home.astro` (navegação entre seções na rota `/` via `index.astro`), `src/components/ArchiveGallery.astro` (scroll horizontal). |
 | Estado nível 1 — URL | **Implementada** | `Astro.url.pathname` no `Layout.astro`; `ReturnButton` e `VideoHoverTrigger` decidem comportamento pela rota. |
 | Estado nível 2 — CustomEvent | **Implementada** | Eventos `video-play` / `video-stop` entre `VideoHoverTrigger` e `GlobalBackgroundVideo`. |
 | Estado nível 3 — Nano Stores | **Não utilizada** | Não há nenhum import de `nanostores` em `src/`; `src/stores/` está vazio. As dependências seguem declaradas no `package.json`. Ver [ADR 006](./006-nano-stores-status.md). |

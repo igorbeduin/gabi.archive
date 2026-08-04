@@ -16,7 +16,9 @@ Método em [M6-01](./M6-01-layout-e-seo.md).
 
 ---
 
-## Home (`index.astro`)
+## Home (`index.astro` + `Home.astro`)
+
+A rota `/` é [`src/pages/index.astro`](../../../src/pages/index.astro) (fina: `Layout` + `<Home />`). O miolo visual e o Observer GSAP vivem em [`src/components/Home.astro`](../../../src/components/Home.astro).
 
 ### A colagem está montada, mas desalinhada
 
@@ -184,6 +186,10 @@ Não parece intenção de desenho, mas convém confirmar antes de implementar.
 (`tests/e2e/m6-05-static-pages.spec.ts`). Os quatro restantes são asset
 (7.29), conteúdo editorial das seções 2/3 da Home (7.2) e a confirmação
 da anomalia da prancha 14 (7.32).
+
+*Atualização posterior:* o miolo da Home (colagem, seções, Observer GSAP) foi
+extraído para `src/components/Home.astro`; `index.astro` ficou só como rota
+fina (`Layout` + `<Home />`), alinhado a `about.astro` → `AboutPanel`.
 
 **Home.** Colagem reposicionada (chaveiro fora do texto, estrelas maiores
 ancoradas nos blocos, tipografia ampliada). Rodapé virou navegação real

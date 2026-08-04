@@ -240,7 +240,7 @@ Implementado e confirmado:
 
 Lacunas confirmadas:
 
-- **`prefers-reduced-motion` não alcança o GSAP fora da home.** As animações do drawer do menu e o scroll horizontal do Acervo continuam animando mesmo com a preferência de movimento reduzido ativa. A regra CSS não afeta GSAP, que anima via JavaScript — cada componente precisa consultar a media query, e só o `index.astro` faz isso.
+- **`prefers-reduced-motion` não alcança o GSAP fora da home.** As animações do drawer do menu e o scroll horizontal do Acervo continuam animando mesmo com a preferência de movimento reduzido ativa. A regra CSS não afeta GSAP, que anima via JavaScript — cada componente precisa consultar a media query, e só o `Home.astro` (rota `/`) fazia isso na época deste registro — drawer e Acervo passaram a checar depois (itens 7.13).
 - **O critério de um `<h1>` por página não é cumprido.** A home não tem `<h1>` na seção ativa, e `/branding` e `/trabalhos` têm vários `<h2>` de Case sem um `<h1>` que os anteceda.
 - **O drawer fechado continua alcançável por `Tab`**, porque é ocultado por opacidade e não por `visibility`, `inert` ou `aria-hidden`.
 - **A prévia em vídeo e o tooltip do Acervo são exclusivos do mouse**, sem equivalente por foco de teclado.

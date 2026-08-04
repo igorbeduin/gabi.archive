@@ -48,7 +48,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
 - [x] **Milestone 4: Desenvolvimento de Funcionalidades e Telas**
   - [x] **[4.1 Global Components](repo/doc/specs/milestone-4/M4-01-global-components.md)**: Desenvolver `NavMenu.astro` (flor + drawer) e `ReturnButton.astro` com transições de estado.
-  - [x] **[4.2 Home](repo/doc/specs/milestone-4/M4-02-home-gsap-animations.md)**: Implementar animações GSAP Observer no arquivo `index.astro`.
+  - [x] **[4.2 Home](repo/doc/specs/milestone-4/M4-02-home-gsap-animations.md)**: Implementar animações GSAP Observer na Home (`Home.astro`, rota `index.astro`).
   - [x] **[4.3 Rotas Base](repo/doc/specs/milestone-4/M4-03-about-contact-routes.md)**: Montar layouts fluidos de `about.astro` e `contato.astro`.
   - [x] **[4.4 O Acervo (Archive)](repo/doc/specs/milestone-4/M4-04-archive-gallery.md)**: Codificar `ArchiveGallery.astro` e `ArchiveItem.astro` (scroll horizontal + tooltip).
   - [x] **[4.5 Diretórios com Vídeo](repo/doc/specs/milestone-4/M4-05-video-hover-directories.md)**: Integrar `GlobalBackgroundVideo` e `VideoHoverTrigger` nas páginas `branding.astro` e `trabalhos.astro` utilizando a lógica Anti-Race Condition aprovada.
@@ -118,6 +118,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **7.8 Assets órfãos em `public/`.** Não são referenciados por nenhum arquivo de `src/`: sete MP4 (`catarine`, `dummy`, `estudo3`, `langart`, `leticia`, `projeto2`, `trabalho1`), quatro PNG na raiz de `public/images/` (`coelho_full`, `coelho_head`, `panel`, `relogio`) e duas fontes não declaradas em `_typography.scss` (`aptosdisplayitalic.ttf`, `aptosdisplaybolditalic.ttf`). *Atualização de 03/08/2026:* a lista cresceu. Ficaram órfãos os dois GIFs de hover (`videos/hover/langart.gif`, `videos/hover/leticia.gif`, juntos ~26 MB) e os cinco PNG/WebP de `images/archive/` que a página não usa mais (`chaveiro`, `coelho_full`, `coelho_head`, `polaroid`, `relogio`). **Nenhum deles deve ser apagado**: são material original de design e voltam quando os placeholders saírem. *Provisório:* nada removido. **Decisão necessária:** autorizar a limpeza, item a item, depois que a arte definitiva entrar.
   - [ ] **7.9 Fontes duplicadas fora do repositório.** `~/Projects/gabi.archive/fonts/` contém os mesmos 9 arquivos de `repo/public/fonts/`, byte a byte idênticos (verificado por checksum). A cópia do wrapper não é usada por nada. *Provisório:* mantida. **Decisão necessária:** apagar a cópia do wrapper.
   - [ ] **7.10 Campos de schema sem uso.** `category` e `videoPreview` existem no schema da coleção de Showcase e não são lidos por nenhum componente. *Provisório:* mantidos. **Decisão necessária:** implementar o filtro por categoria que eles anteciparam, ou removê-los.
+  - [ ] **7.33 Listagens de mídia sincronas / locais — preparar carga async (ex.: S3).** Hoje o Acervo monta a lista no frontmatter a partir de `src/data/placeholders.json` ([`archive.astro`](repo/src/pages/archive.astro)), e os diretórios Branding / Trabalhos usam arrays literais com `videoSrc` apontando para `/images/hover/*` em [`branding.astro`](repo/src/pages/branding.astro) e [`trabalhos.astro`](repo/src/pages/trabalhos.astro). Tudo é resolvido no build (SSG) e as URLs são estáticas em `public/`. **Pendência:** evoluir esse carregamento para um modelo **async** (fetch em runtime ou no build a partir de um manifesto remoto) que simule / antecipie mídia hospedada fora do repo — por exemplo bucket S3 / CDN — sem acoplar as páginas a paths locais. Inclui contrato de dados (lista de itens + URLs + dimensões), estados de loading/erro e impacto em preload/`ResponsiveImage`/hover. *Provisório:* arrays e JSON locais mantidos. **Decisão necessária:** só simular async em dev (mock), ou já definir origem remota real e formato do manifesto.
 
   **Acessibilidade e UX** *(todos alteram comportamento percebido, por isso não foram aplicados)*
 
@@ -156,10 +157,104 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
     - *Impacto no ecossistema:* o `ECOSYSTEM.md` acabou de ser alinhado para `doc/`. Migrar exigiria alinhá-lo de volta para `docs/` — mudança de uma linha no diagrama e uma na tabela de convenções, já que este é o único projeto real do workspace.
     - *Provisório:* mantido `doc/`, com o `ECOSYSTEM.md` ajustado para descrever a prática atual. **Decisão necessária:** migrar para `docs/` visando publicação da documentação no GitHub, ou manter `doc/` e resolver a publicação por Action quando (e se) ela for necessária.
 
+- [ ] **Milestone 8: Walkthrough — Compreensão total do código**
+
+  > **Objetivo:** o dono do projeto destrincha **cada** peça do repositório (páginas, componentes, libs, estilos, dados, config, scripts, testes e ADRs) em sessões de pergunta-e-resposta — no mesmo formato usado com o `Layout.astro` — até entender como o sistema funciona de ponta a ponta. **Não altera comportamento do produto**; só marca progresso de aprendizado.
+  >
+  > **Protocolo (como usar):**
+  > 1. Dizer **"vamos para o próximo"** (ou nomear um item).
+  > 2. O agente abre o arquivo, explica o papel no sistema e espera as perguntas.
+  > 3. Quando o dono der por encerrado aquele item, marcar `[x]` aqui e avançar ao próximo da fila.
+  > 4. Ordem abaixo é **pedagógica** (fundação → casca → UI → rotas → dados → tooling → testes → ADRs). Pode pular ou revisitar.
+  > 5. **Cursor atual:** próximo item aberto — **8.1.2 `SeoHead.astro`**.
+
+  ### 8.1 Casca e ciclo de vida
+
+  - [x] **8.1.1** [`src/layouts/Layout.astro`](repo/src/layouts/Layout.astro) — viewport lock, `ClientRouter`, `transition:persist`, slot, props `bgColor` / SEO. *(Revisado: slot e swap de documento vs shell React; ids de persist; props → SeoHead/`body`; `interface Props` tipando `Astro.props`; `$gutter`; `gsap-lifecycle` em `lib/` vs colocation.)*
+  - [ ] **8.1.2** [`src/components/SeoHead.astro`](repo/src/components/SeoHead.astro) — title, canonical, Open Graph, Twitter, JSON-LD; uso de `Astro.site`.
+  - [ ] **8.1.3** [`src/lib/gsap-lifecycle.ts`](repo/src/lib/gsap-lifecycle.ts) — `window.__gsapCleanups`, `astro:before-swap` / `astro:page-load`.
+  - [ ] **8.1.4** [`src/env.d.ts`](repo/src/env.d.ts) — tipos globais (ex. `__gsapCleanups`).
+
+  ### 8.2 Tokens e estilo global
+
+  - [ ] **8.2.1** [`src/styles/_variables.scss`](repo/src/styles/_variables.scss) — cores, viewport, gutters, z-index, timing.
+  - [ ] **8.2.2** [`src/styles/_typography.scss`](repo/src/styles/_typography.scss) — `@font-face`, escalas tipográficas.
+  - [ ] **8.2.3** [`src/styles/global.scss`](repo/src/styles/global.scss) — reset, skip-link, focus, `prefers-reduced-motion`, utilitários.
+  - [ ] **8.2.4** [`astro.config.mjs`](repo/astro.config.mjs) — `site`, injeção SCSS via `additionalData`.
+
+  ### 8.3 Navegação flutuante (persistente)
+
+  - [ ] **8.3.1** [`src/components/NavMenu.astro`](repo/src/components/NavMenu.astro) — flor, open/close, focus trap, `inert`, sync de rota/fundo/home, GSAP do drawer.
+  - [ ] **8.3.2** [`src/components/NavDrawer.astro`](repo/src/components/NavDrawer.astro) — barra de links (não é modal lateral).
+  - [ ] **8.3.3** [`src/components/ReturnButton.astro`](repo/src/components/ReturnButton.astro) — visibilidade só em `/showcase/*`, persist.
+
+  ### 8.4 Mídia de fundo e hover dos diretórios
+
+  - [ ] **8.4.1** [`src/components/GlobalBackgroundMedia.astro`](repo/src/components/GlobalBackgroundMedia.astro) — player global `<img>`, eventos `video-play` / `video-stop`, guard `isVisible`.
+  - [ ] **8.4.2** [`src/lib/video-hover.ts`](repo/src/lib/video-hover.ts) — debounce compartilhado, ADR 003/007.
+  - [ ] **8.4.3** [`src/components/VideoHoverTrigger.astro`](repo/src/components/VideoHoverTrigger.astro) — triggers, `data-hover-bound`, focus/blur.
+  - [ ] **8.4.4** [`src/components/ProjectCard.astro`](repo/src/components/ProjectCard.astro) — card do Case + numeração prefix/suffix.
+
+  ### 8.5 Tipografia e imagens
+
+  - [ ] **8.5.1** [`src/components/DynamicTitle.astro`](repo/src/components/DynamicTitle.astro) — letra pixelada, outline, a11y.
+  - [ ] **8.5.2** [`src/components/ResponsiveImage.astro`](repo/src/components/ResponsiveImage.astro) — `<picture>` AVIF/WebP, placeholder blur, `data-load-bound`.
+
+  ### 8.6 Telas e estruturas de conteúdo
+
+  - [ ] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem, rodapé-links, Observer GSAP entre seções.
+  - [ ] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`.
+  - [ ] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — manifesto, clientes, branding, trajetória; variantes pink/dark.
+  - [ ] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas espelho com `bgColor` / `variant`.
+  - [ ] **8.6.5** [`src/components/ArchiveItem.astro`](repo/src/components/ArchiveItem.astro) — peça + tooltip + teclado.
+  - [ ] **8.6.6** [`src/components/ArchiveGallery.astro`](repo/src/components/ArchiveGallery.astro) — track duplicado, loop horizontal, Observer, `inert` no clone.
+  - [ ] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (ver também 7.33).
+  - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover.
+  - [ ] **8.6.9** [`src/components/ShowcaseLayout.astro`](repo/src/components/ShowcaseLayout.astro) — scroll vertical livre (`height` + `overflow-y`).
+  - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia.
+
+  ### 8.7 Dados e Content Layer
+
+  - [ ] **8.7.1** [`src/content.config.ts`](repo/src/content.config.ts) — schema Zod da coleção `showcase`.
+  - [ ] **8.7.2** [`src/content/showcase/*.json`](repo/src/content/showcase/) — um case completo (`leticia-piercer`) + stubs; campos `category` / `videoPreview` (7.10).
+  - [ ] **8.7.3** [`src/data/about.json`](repo/src/data/about.json) — conteúdo do About/Contato.
+  - [ ] **8.7.4** [`src/data/placeholders.json`](repo/src/data/placeholders.json) — manifesto do Acervo + hover; créditos em `doc/placeholders-credits.md`.
+
+  ### 8.8 Tooling e configuração do repo
+
+  - [ ] **8.8.1** [`package.json`](repo/package.json) — scripts (`dev`, `build`, `test`, `assets:*`, `audit:lighthouse`), deps (incl. Nano Stores não usados — ADR 006 / 7.6).
+  - [ ] **8.8.2** [`tsconfig.json`](repo/tsconfig.json) — aliases `@components`, `@layouts`, `@stores`, `@styles`.
+  - [ ] **8.8.3** [`biome.json`](repo/biome.json) — lint/format (ADR 004).
+  - [ ] **8.8.4** [`vitest.config.ts`](repo/vitest.config.ts) / [`playwright.config.ts`](repo/playwright.config.ts) — unit vs E2E; browsers; `webServer` via preview.
+  - [ ] **8.8.5** [`AGENTS.md`](repo/AGENTS.md) / [`README.md`](repo/README.md) — convenções obrigatórias e mapa do repo.
+
+  ### 8.9 Scripts de assets e performance
+
+  - [ ] **8.9.1** [`scripts/optimize-assets.js`](repo/scripts/optimize-assets.js) — brutos → WebP/AVIF em `public/`.
+  - [ ] **8.9.2** [`scripts/fetch-placeholders.js`](repo/scripts/fetch-placeholders.js) — AIC API, header `AIC-User-Agent`, manifesto.
+  - [ ] **8.9.3** [`scripts/lighthouse-baseline.js`](repo/scripts/lighthouse-baseline.js) + [`doc/performance/`](repo/doc/performance/) — CWV (7.18).
+
+  ### 8.10 Testes (o que cada suíte garante)
+
+  - [ ] **8.10.1** Unit: [`tests/unit/gsap-lifecycle.test.ts`](repo/tests/unit/gsap-lifecycle.test.ts), [`video-hover-race.test.ts`](repo/tests/unit/video-hover-race.test.ts), [`sanity.test.ts`](repo/tests/unit/sanity.test.ts).
+  - [ ] **8.10.2** E2E navegação / casca: `home-navigation`, `nav-menu`, `layout-bg-color`, `m6-02-navigation`.
+  - [ ] **8.10.3** E2E UI por milestone: `m6-03`, `m6-04`, `m6-05`, `m6-06`, `showcase`, `seo`, `a11y`.
+  - [ ] **8.10.4** [`tests/e2e/capture-baseline.spec.ts`](repo/tests/e2e/capture-baseline.spec.ts) — fotos para auditoria visual (não asserta).
+
+  ### 8.11 ADRs (por quê das decisões)
+
+  - [ ] **8.11.1** [ADR 001](repo/doc/architecture/001-frontend-tech-stack-and-ui-architecture.md) — stack e hierarquia de estado.
+  - [ ] **8.11.2** [ADR 002](repo/doc/architecture/002-component-architecture.md) — casca persistente.
+  - [ ] **8.11.3** [ADR 003](repo/doc/architecture/003-gsap-video-hover-race-conditions.md) — race no hover.
+  - [ ] **8.11.4** [ADR 004](repo/doc/architecture/004-biome-as-toolchain.md) — Biome.
+  - [ ] **8.11.5** [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md) — Content Layer.
+  - [ ] **8.11.6** [ADR 006](repo/doc/architecture/006-nano-stores-status.md) — Nano Stores ocioso.
+  - [ ] **8.11.7** [ADR 007](repo/doc/architecture/007-background-media-format.md) — GIF/`<img>` vs MP4.
+
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas, mais a etapa intermediária de auditoria documental (02/08/2026) e a auditoria visual contra o mockup (03/08/2026). **Milestone 6: correções das specs 6.1–6.6 implementadas na medida do possível; restam bloqueios de asset/conteúdo/decisão da Gabi (ver itens 7.x e Estado Final de cada M6).**
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — 8.1.1 Layout revisado; próximo: **8.1.2 `SeoHead.astro`**.
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Estado de verificação (04/08/2026)**: `lint`, `typecheck`, `build`, 8 testes unitários e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.
@@ -180,6 +275,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 | [Specs da Milestone 6](repo/doc/specs/milestone-6/) | Auditoria visual: mockup contra o renderizado, tela a tela |
 | [Créditos dos placeholders](repo/doc/placeholders-credits.md) | Procedência das imagens temporárias de domínio público |
 | [Lighthouse baseline](repo/doc/performance/lighthouse-baseline.md) | Medição CWV / Lighthouse (item 7.18) |
+| [Milestone 8 — Walkthrough](#milestone-8-walkthrough--compreensão-total-do-código) | Fila de estudo arquivo a arquivo (páginas, componentes, libs, testes, ADRs) |
 | `description.md` | Dossiê funcional original (UX, rotas, comportamento) |
 
 > **Nota de convenção:** o `ECOSYSTEM.md` do workspace indicava `docs/` como pasta de documentação, enquanto este projeto usa **`doc/`** (singular). Em 02/08/2026 a convenção do ecossistema foi **alinhada ao que este projeto pratica**: o `ECOSYSTEM.md` passou a descrever `doc/` com a subdivisão `architecture/` e `specs/`, e ganhou uma seção de convenções de documentação (nomenclatura de ADR e de Tech Spec, regra do bloco Estado Final, imutabilidade de ADR). Os templates que faltavam foram criados em `~/Projects/_template/` (`ADR_TEMPLATE.md` e `TECH_SPEC_TEMPLATE.md`).

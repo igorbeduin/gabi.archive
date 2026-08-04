@@ -162,7 +162,7 @@ O Observer é destruído via `window.__gsapCleanups` no hook `astro:before-swap`
 
 ## Estado Final (auditoria de 02/08/2026)
 
-**Entregue.** `src/pages/index.astro` implementa a navegação entre seções com o `Observer` do GSAP, guardada pela flag `isAnimating`, com respeito a `prefers-reduced-motion` e com limpeza registrada em `window.__gsapCleanups`.
+**Entregue.** `src/components/Home.astro` (montado pela rota `src/pages/index.astro`) implementa a navegação entre seções com o `Observer` do GSAP, guardada pela flag `isAnimating`, com respeito a `prefers-reduced-motion` e com limpeza registrada em `window.__gsapCleanups`.
 
 Notas de implementação:
 

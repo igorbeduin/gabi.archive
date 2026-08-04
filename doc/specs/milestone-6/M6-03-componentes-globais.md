@@ -172,4 +172,4 @@ o valor estabilizar — a forma correta de alcançar o fim de um contêiner
   `#3795f0`, `#f8e68a`, `#92e8a9`, `#4bf0f6`) vêm de amostragem sobre a
   prancha; os exatos do arquivo do Illustrator, se diferentes, substituem
   essa aproximação sem mudar a arquitetura (é só trocar a prop `outlineColor`
-  em `index.astro`).
+  em `Home.astro`).

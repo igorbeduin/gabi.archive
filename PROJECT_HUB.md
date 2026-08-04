@@ -130,12 +130,12 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   **Qualidade e verificação**
 
-  - [ ] **7.17 Escrever os três testes de TDD planejados na M3-03.** `gsap-lifecycle.test.ts`, `video-hover-race.test.ts` e `home-navigation.spec.ts` nunca foram escritos. Os bugs corrigidos na auditoria estavam exatamente nesses caminhos e nenhum teste os pegou. O playbook precisa de dois ajustes antes (o cenário pressupõe `<video>` e menciona um evento `video-intent-leave` que não existe).
-  - [ ] **7.18 Medir Core Web Vitals.** Nenhuma das metas numéricas da M5-02 (Lighthouse ≥ 90, LCP < 2,5 s, CLS < 0,1, INP < 200 ms) foi medida. Não há axe-core para o critério de acessibilidade da M5-03.
-  - [ ] **7.19 Cobertura cross-browser.** O Playwright roda só em Chromium; Firefox, WebKit e viewports móveis estão comentados no `playwright.config.ts`.
-  - [ ] **7.20 Otimizações de peso não aplicadas.** Fontes seguem em `.ttf` (converter para `.woff2` economizaria 30–50% sem perda visual) e as chamadas de `ResponsiveImage` raramente informam `width`/`height`, deixando o CLS desprotegido. *Atualização de 03/08/2026:* a parte de `width`/`height` foi resolvida na M6-03 — os dados já existiam em `placeholders.json` e entraram no schema do Showcase; só faltava repassar pela cadeia de props. **A conversão de fontes para `.woff2` continua aberta**, é um item independente.
-  - [ ] **7.21 Débitos de configuração.** `biome.json` usa o campo `linter.recommended`, já sinalizado como descontinuado pelo Biome 2.5.6 em favor de `preset` (migração via `biome migrate` pode alterar o conjunto de regras ativas). O `z` reexportado por `astro:content` também está descontinuado e gera hints no `astro check`. `tests/setup.ts` está vazio, `tests/e2e/example.spec.ts` é redundante com `seo.spec.ts`, e `@testing-library/dom` e `@types/estree` são dependências declaradas e nunca importadas.
-  - [ ] **7.22 `scripts/optimize-assets.js` não é reproduzível.** O diretório de origem está cravado como caminho absoluto da máquina do autor (`/home/igorbeduin/Projects/gabi.archive/assets`) e o script não está ligado a nenhum script npm.
+  - [x] **7.17 Escrever os três testes de TDD planejados na M3-03.** ~~`gsap-lifecycle.test.ts`, `video-hover-race.test.ts` e `home-navigation.spec.ts` nunca foram escritos.~~ **Resolvido em 04/08/2026:** os três arquivos existem e passam; debounce/GSAP extraídos para `src/lib/`; playbook alinhado ao código (`<img>`, sem `video-intent-leave`).
+  - [x] **7.18 Medir Core Web Vitals.** ~~Nenhuma das metas numéricas da M5-02 foi medida; sem axe-core.~~ **Resolvido em 04/08/2026:** `npm run audit:lighthouse` grava baseline em [`doc/performance/`](repo/doc/performance/lighthouse-baseline.md); axe-core nas rotas principais via `tests/e2e/a11y.spec.ts`. Baseline desktop (04/08/2026): Home perf **67** (LCP ~32 s — GIF pesado da collage; meta M5-02 não atingida aí); About/Branding/Showcase perf **84–86**, a11y **100**, CLS ≤ 0,005. Metas numéricas da M5-02 na Home continuam abertas como dívida de performance (ligado a 7.7), não como ausência de medição.
+  - [x] **7.19 Cobertura cross-browser.** ~~Playwright só em Chromium.~~ **Resolvido em 04/08/2026:** projetos Chromium, Firefox e Mobile Chrome habilitados (suíte verde). WebKit / Mobile Safari entram automaticamente quando o host tem as deps (`libavif16` via `sudo npx playwright install-deps`); sem elas o config omite esses projetos com aviso (ou force com `PLAYWRIGHT_WEBKIT=1`).
+  - [x] **7.20 Otimizações de peso não aplicadas.** ~~Fontes em `.ttf`.~~ **Resolvido em 04/08/2026:** fontes em uso convertidas para `.woff2` (~44% do tamanho TTF; Pixel Script ~24%), `@font-face` e preloads atualizados; TTF órfãos de itálico Display permanecem (item 7.8). *Atualização prévia (03/08/2026):* `width`/`height` no ResponsiveImage já tinha sido fechado na M6-03.
+  - [x] **7.21 Débitos de configuração.** ~~`linter.recommended`, `z` de `astro:content`, setup vazio, example.spec, deps órfãs.~~ **Resolvido em 04/08/2026:** `biome migrate` → `preset: "recommended"`; schema com `import { z } from 'zod'`; removidos `tests/setup.ts`, `tests/e2e/example.spec.ts`, `@testing-library/dom` e `@types/estree`.
+  - [x] **7.22 `scripts/optimize-assets.js` não é reproduzível.** ~~Path absoluto hardcodado; sem script npm.~~ **Resolvido em 04/08/2026:** origem via CLI / `GABI_ASSETS_DIR` / `ASSETS_DIR` / `~/Projects/gabi.archive/assets`; `npm run assets:optimize`.
 
   **Divergências do mockup** *(levantadas na auditoria visual de 03/08/2026; o detalhamento por tela está nas specs da Milestone 6)*
 
@@ -162,7 +162,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 - **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas, mais a etapa intermediária de auditoria documental (02/08/2026) e a auditoria visual contra o mockup (03/08/2026). **Milestone 6: correções das specs 6.1–6.6 implementadas na medida do possível; restam bloqueios de asset/conteúdo/decisão da Gabi (ver itens 7.x e Estado Final de cada M6).**
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
-- **Estado de verificação (02/08/2026)**: `lint`, `typecheck`, `build`, 2 testes unitários e 4 testes E2E passando.
+- **Estado de verificação (04/08/2026)**: `lint`, `typecheck`, `build`, 8 testes unitários e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.
 
 ### Mapa da Documentação
 
@@ -179,6 +179,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 | [AGENTS.md](repo/AGENTS.md) | Convenções obrigatórias de trabalho no repositório |
 | [Specs da Milestone 6](repo/doc/specs/milestone-6/) | Auditoria visual: mockup contra o renderizado, tela a tela |
 | [Créditos dos placeholders](repo/doc/placeholders-credits.md) | Procedência das imagens temporárias de domínio público |
+| [Lighthouse baseline](repo/doc/performance/lighthouse-baseline.md) | Medição CWV / Lighthouse (item 7.18) |
 | `description.md` | Dossiê funcional original (UX, rotas, comportamento) |
 
 > **Nota de convenção:** o `ECOSYSTEM.md` do workspace indicava `docs/` como pasta de documentação, enquanto este projeto usa **`doc/`** (singular). Em 02/08/2026 a convenção do ecossistema foi **alinhada ao que este projeto pratica**: o `ECOSYSTEM.md` passou a descrever `doc/` com a subdivisão `architecture/` e `specs/`, e ganhou uma seção de convenções de documentação (nomenclatura de ADR e de Tech Spec, regra do bloco Estado Final, imutabilidade de ADR). Os templates que faltavam foram criados em `~/Projects/_template/` (`ADR_TEMPLATE.md` e `TECH_SPEC_TEMPLATE.md`).
@@ -206,7 +207,7 @@ Os assets brutos ficam em `~/Projects/gabi.archive/assets/` (cerca de 79 MB, inc
 
 - **Imagens**: convertidas para WebP com fallback PNG, servidas pelo componente `ResponsiveImage` via `<picture>`. *Atualização de 03/08/2026:* AVIF entrou como primeira opção do `<picture>` (M6-03) — `optimize-assets.js` e `fetch-placeholders.js` passaram a gerar `.avif` junto do `.webp`, e os 12 arquivos hoje em uso já têm o par gerado retroativamente.
 - **GIFs**: **não** foram convertidos para WebM/MP4. As prévias de hover e a mídia da home continuam em GIF, decisão registrada no [ADR 007](repo/doc/architecture/007-background-media-format.md) e pendente de reavaliação no item 7.7.
-- **Pipeline**: `repo/scripts/optimize-assets.js` executa a cópia e a conversão para WebP usando `sharp`, mas foi rodado manualmente e não está ligado a nenhum script npm (item 7.22).
+- **Pipeline**: `repo/scripts/optimize-assets.js` (npm `assets:optimize`) copia/converte com `sharp`; a origem dos brutos é configurável (CLI / env / layout do wrapper).
 
 ### Placeholders de domínio público (03/08/2026)
 

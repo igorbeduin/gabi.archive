@@ -51,8 +51,10 @@ npx playwright install
 | `npm run test:e2e` | Testes E2E com Playwright |
 | `npm run test:e2e:ui` | Playwright em modo interativo |
 | `npm run assets:placeholders` | Rebaixa as imagens temporárias de domínio público |
+| `npm run assets:optimize` | Copia/converte assets brutos → `public/` (WebP/AVIF); origem via argumento, `GABI_ASSETS_DIR` / `ASSETS_DIR`, ou `~/Projects/gabi.archive/assets` |
+| `npm run audit:lighthouse` | Mede Lighthouse (desktop) nas rotas principais e grava `doc/performance/` |
 
-**Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. A suíte roda apenas em Chromium; os demais navegadores estão comentados no `playwright.config.ts`.
+**Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. Projetos: Chromium, Firefox, Mobile Chrome; WebKit / Mobile Safari entram se o host tiver as deps do Playwright (`sudo npx playwright install-deps`), senão são omitidos com aviso.
 
 **Sobre a captura de baseline:** `tests/e2e/capture-baseline.spec.ts` não afirma nada — ele fotografa cada rota em 1024x576 para comparação com o mockup do Illustrator. As imagens caem em `test-results/baseline/`, ou onde `BASELINE_DIR` apontar. É a ferramenta da auditoria visual da [Milestone 6](./doc/specs/milestone-6/M6-01-layout-e-seo.md).
 
@@ -71,12 +73,13 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 │   ├── specs/                 # Tech Specs por milestone (milestone-2 a milestone-6)
 │   └── placeholders-credits.md  # Gerado; procedência das imagens temporárias
 ├── public/                    # Servido como está: fontes, imagens, vídeos, favicons
-│   ├── fonts/                 # Aptos, Aptos Display, PF Pixel Script (.ttf)
+│   ├── fonts/                 # Aptos, Aptos Display, PF Pixel Script (.woff2)
 │   ├── images/                # Imagens do Acervo, da home e de compartilhamento
 │   │   └── hover/             # Mídia de fundo dos diretórios (placeholders)
 │   └── videos/                # Mídia de fundo em GIF; prévias antigas em videos/hover/
 ├── scripts/
-│   ├── optimize-assets.js     # Pipeline manual de otimização (não ligado a npm script)
+│   ├── optimize-assets.js     # npm run assets:optimize — brutos → public/
+│   ├── lighthouse-baseline.js # npm run audit:lighthouse — CWV baseline
 │   └── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
 ├── src/
 │   ├── components/            # 12 componentes .astro

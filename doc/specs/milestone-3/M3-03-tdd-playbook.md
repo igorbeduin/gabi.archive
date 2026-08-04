@@ -96,90 +96,37 @@ describe('GSAP Lifecycle Cleanup (ADR 001)', () => {
 ### Contexto do problema
 
 Nas páginas `branding.astro` e `trabalhos.astro`, o usuário passa o mouse sobre nomes
-de projetos e um vídeo de background aparece. Movimentos rápidos de mouse geram
-chamadas simultâneas de `play()` e `pause()` que colidem porque `play()` retorna
-uma Promise assíncrona. Chamar `pause()` antes da Promise resolver gera a exceção:
-*"The play() request was interrupted by a call to pause()"*.
+de projetos e a mídia de fundo aparece. Movimentos rápidos entre triggers não podem
+deixar um `video-stop` atrasado derrubar o `video-play` do trigger seguinte.
 
-A solução é um debounce de ~80ms no `mouseleave` + Promise handling + GSAP `overwrite: true`.
+A solução vigente é um debounce de 80ms compartilhado em `src/lib/video-hover.ts`
+(`showVideoHover` / `hideVideoHover`), usado pelo `VideoHoverTrigger`. O player
+(`GlobalBackgroundMedia`) escuta `video-play` / `video-stop` e anima um `<img>`
+(ADR 007) — não há Promise de `HTMLMediaElement.play()`.
 
 ### Cenário de teste
 
 ```
 Cenário: Movimentos rápidos de mouse sobre múltiplos triggers
   Dado: Timer mocks do Vitest ativados (vi.useFakeTimers)
-  Quando: mouseenter é disparado em um trigger
-  E: mouseleave é disparado no mesmo trigger em menos de 80ms
-  E: mouseenter é disparado em outro trigger
-  Então: O CustomEvent 'video-stop' do primeiro mouseleave é cancelado (timeout limpo)
-  E: A Promise do play() do primeiro vídeo não é interrompida por um pause() prematuro
-  E: Apenas o segundo vídeo é reproduzido
+  Quando: showVideoHover('a.gif') é chamado
+  E: hideVideoHover() inicia o debounce de 80ms
+  E: showVideoHover('b.gif') chega antes dos 80ms
+  Então: Nenhum CustomEvent 'video-stop' é despachado
+  E: O segundo video-play (b.gif) permanece
 ```
 
-### Esqueleto do teste (Vitest + fake timers)
+### Implementação de referência
 
-```typescript
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-
-describe('Video Hover Anti-Race Condition (ADR 003)', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('should cancel video-stop if a new mouseenter arrives within debounce window', () => {
-    const stopHandler = vi.fn();
-    document.addEventListener('video-stop', stopHandler);
-
-    // Simula: mouseenter no trigger A
-    document.dispatchEvent(new CustomEvent('video-play', { detail: { src: 'a.mp4' } }));
-
-    // Simula: mouseleave do trigger A (inicia debounce de 80ms)
-    document.dispatchEvent(new CustomEvent('video-intent-leave', { detail: { src: 'a.mp4' } }));
-
-    // Avança 40ms (ainda dentro do debounce)
-    vi.advanceTimersByTime(40);
-
-    // Simula: mouseenter no trigger B (deve cancelar o stop pendente)
-    document.dispatchEvent(new CustomEvent('video-play', { detail: { src: 'b.mp4' } }));
-
-    // Avança além do debounce
-    vi.advanceTimersByTime(100);
-
-    // O stop NUNCA deve ter sido chamado
-    expect(stopHandler).not.toHaveBeenCalled();
-
-    document.removeEventListener('video-stop', stopHandler);
-  });
-
-  it('should emit video-stop after debounce completes without interruption', () => {
-    const stopHandler = vi.fn();
-    document.addEventListener('video-stop', stopHandler);
-
-    document.dispatchEvent(new CustomEvent('video-intent-leave', { detail: { src: 'a.mp4' } }));
-
-    // Avança além do debounce sem interrupção
-    vi.advanceTimersByTime(100);
-
-    expect(stopHandler).toHaveBeenCalledOnce();
-
-    document.removeEventListener('video-stop', stopHandler);
-  });
-});
-```
+A lógica testável vive em `src/lib/video-hover.ts`. O teste unitário chama
+`showVideoHover` / `hideVideoHover` diretamente (não há evento
+`video-intent-leave` — o leave só agenda o `video-stop` após o timeout).
 
 ### Notas de implementação
 
-- Os nomes dos `CustomEvent` (`video-play`, `video-intent-leave`, `video-stop`) são
-  sugestões baseadas na ADR 003. O nome final deve ser definido durante a implementação
-  da M4-05, e este documento deve ser atualizado para refletir.
-- O componente `GlobalBackgroundVideo` deve manter um `timeoutId` interno e limpá-lo
-  quando um novo `video-play` chegar antes do debounce expirar.
-- O `play()` do HTML5 Video retorna uma Promise. O `pause()` só pode ser chamado
-  dentro do `.then()` dessa Promise (conforme pattern da ADR 003).
+- Eventos reais: `video-play` (com `{ detail: { src } }`) e `video-stop`.
+- O timer de leave é **global** entre triggers da página (regressão da auditoria).
+- Com mídia em `<img>`, o teste cobre sequenciamento de eventos, não Promise de vídeo.
 
 ---
 
@@ -280,15 +227,14 @@ test.describe('Home Navigation (Observer)', () => {
 
 ---
 
-## Estado Final (auditoria de 02/08/2026)
+## Estado Final (04/08/2026)
 
-**Nenhum dos testes deste playbook foi escrito.** Os três arquivos da tabela acima não existem no repositório. Ver o bloco de estado final em [M3-03 TDD Core Mechanics](./M3-03-tdd-core-mechanics.md).
+**Os três testes do playbook existem e passam** (item 7.17 do hub):
 
-Este documento continua válido como **plano de execução** e ficou fora do índice do `PROJECT_HUB.md` até a auditoria de 02/08/2026, quando passou a ser referenciado.
+| Arquivo | Ferramenta | Situação |
+| :--- | :--- | :--- |
+| `tests/unit/gsap-lifecycle.test.ts` | Vitest | Passa — cobre `registerGsapLifecycle` / `runGsapCleanups` |
+| `tests/unit/video-hover-race.test.ts` | Vitest + fake timers | Passa — cobre debounce compartilhado em `src/lib/video-hover.ts` |
+| `tests/e2e/home-navigation.spec.ts` | Playwright | Passa — wheel → `.home-section--active` |
 
-Dois ajustes a fazer quando os testes forem escritos, porque o playbook descreve um código que mudou desde então:
-
-1. **O cenário do Grupo 2 pressupõe um `<video>` com Promise de `play()`.** O `GlobalBackgroundVideo` usa hoje uma tag `<img>` com GIF, que não tem essa API (ver [ADR 007](../../architecture/007-background-media-format.md)). O teste de race condition deve, portanto, verificar o *sequenciamento dos eventos* `video-play` / `video-stop` e o estado de opacidade, não a Promise de mídia.
-2. **O playbook menciona um evento intermediário `video-intent-leave`.** Ele nunca foi implementado: o `VideoHoverTrigger` dispara `video-stop` diretamente após o timeout de 80ms. O teste deve escutar `video-stop`.
-
-Além disso, o caso de regressão mais importante a cobrir hoje é o que a auditoria corrigiu: **mover o cursor de um trigger para outro dentro da janela de debounce não pode disparar `video-stop` depois do `video-play` do novo trigger.** Com `vi.useFakeTimers()`, o cenário é: `mouseenter` em A, `mouseleave` em A, `mouseenter` em B com menos de 80ms de intervalo, avançar o relógio e assertar que nenhum `video-stop` foi despachado.
+O Grupo 2 deste documento foi alinhado ao código real (sem `video-intent-leave`, mídia via `<img>` / ADR 007). A lógica de debounce e o listener de `astro:before-swap` foram extraídos para `src/lib/` para ficarem unit-testáveis sem montar `.astro`.

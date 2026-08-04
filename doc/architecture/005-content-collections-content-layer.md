@@ -55,4 +55,4 @@ A página `src/pages/showcase/[slug].astro` consome a coleção via `getCollecti
 - Adicionar um Case novo é uma operação de conteúdo, não de código: basta criar um JSON válido segundo o schema.
 - O schema valida no build. Um campo obrigatório ausente **quebra o build**, o que é desejável: o erro aparece na hora de compilar, não em produção.
 - Os campos `category` e `videoPreview` existem no schema mas não são lidos por nenhum componente. Foram mantidos por serem baratos e por anteciparem filtro por categoria; registrados como pendência de decisão na Milestone 7.
-- O `z` reexportado por `astro:content` está marcado como descontinuado nesta versão do Astro (`astro check` emite hints). A troca para importar Zod diretamente foi deixada para uma decisão futura, por ser mudança transversal ao schema.
+- O schema importa `z` de `zod` diretamente (não mais o reexport descontinuado de `astro:content`). Ajustado no item 7.21 (04/08/2026).

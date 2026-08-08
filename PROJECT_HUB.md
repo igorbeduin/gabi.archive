@@ -131,7 +131,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   **Qualidade e verificação**
 
-  - [x] **7.17 Escrever os três testes de TDD planejados na M3-03.** ~~`gsap-lifecycle.test.ts`, `video-hover-race.test.ts` e `home-navigation.spec.ts` nunca foram escritos.~~ **Resolvido em 04/08/2026:** os três arquivos existem e passam; debounce/GSAP extraídos para `src/lib/`; playbook alinhado ao código (`<img>`, sem `video-intent-leave`).
+  - [x] **7.17 Escrever os três testes de TDD planejados na M3-03.** ~~`gsap-lifecycle.test.ts`, `video-hover-race.test.ts` e `home-navigation.spec.ts` nunca foram escritos.~~ **Resolvido em 04/08/2026:** os três arquivos existiam e passavam; debounce em `src/lib/video-hover.ts`; playbook alinhado ao código (`<img>`, sem `video-intent-leave`). *Atualização:* com a aposentadoria do registry `__gsapCleanups`, `gsap-lifecycle.ts` e seu unitário foram removidos; cleanup/re-init ficam cobertos por E2E (`home-navigation`, `m6-04-display-structures`).
   - [x] **7.18 Medir Core Web Vitals.** ~~Nenhuma das metas numéricas da M5-02 foi medida; sem axe-core.~~ **Resolvido em 04/08/2026:** `npm run audit:lighthouse` grava baseline em [`doc/performance/`](repo/doc/performance/lighthouse-baseline.md); axe-core nas rotas principais via `tests/e2e/a11y.spec.ts`. Baseline desktop (04/08/2026): Home perf **67** (LCP ~32 s — GIF pesado da collage; meta M5-02 não atingida aí); About/Branding/Showcase perf **84–86**, a11y **100**, CLS ≤ 0,005. Metas numéricas da M5-02 na Home continuam abertas como dívida de performance (ligado a 7.7), não como ausência de medição.
   - [x] **7.19 Cobertura cross-browser.** ~~Playwright só em Chromium.~~ **Resolvido em 04/08/2026:** projetos Chromium, Firefox e Mobile Chrome habilitados (suíte verde). WebKit / Mobile Safari entram automaticamente quando o host tem as deps (`libavif16` via `sudo npx playwright install-deps`); sem elas o config omite esses projetos com aviso (ou force com `PLAYWRIGHT_WEBKIT=1`).
   - [x] **7.20 Otimizações de peso não aplicadas.** ~~Fontes em `.ttf`.~~ **Resolvido em 04/08/2026:** fontes em uso convertidas para `.woff2` (~44% do tamanho TTF; Pixel Script ~24%), `@font-face` e preloads atualizados; TTF órfãos de itálico Display permanecem (item 7.8). *Atualização prévia (03/08/2026):* `width`/`height` no ResponsiveImage já tinha sido fechado na M6-03.
@@ -166,14 +166,14 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   > 2. O agente abre o arquivo, explica o papel no sistema e espera as perguntas.
   > 3. Quando o dono der por encerrado aquele item, marcar `[x]` aqui e avançar ao próximo da fila.
   > 4. Ordem abaixo é **pedagógica** (fundação → casca → UI → rotas → dados → tooling → testes → ADRs). Pode pular ou revisitar.
-  > 5. **Cursor atual:** próximo item aberto — **8.1.2 `SeoHead.astro`**.
+  > 5. **Cursor atual:** próximo item aberto — **8.6.2 `index.astro`** (fila pulou 8.2–8.5; voltam depois se quiser).
 
   ### 8.1 Casca e ciclo de vida
 
   - [x] **8.1.1** [`src/layouts/Layout.astro`](repo/src/layouts/Layout.astro) — viewport lock, `ClientRouter`, `transition:persist`, slot, props `bgColor` / SEO. *(Revisado: slot e swap de documento vs shell React; ids de persist; props → SeoHead/`body`; `interface Props` tipando `Astro.props`; `$gutter`; `gsap-lifecycle` em `lib/` vs colocation.)*
-  - [ ] **8.1.2** [`src/components/SeoHead.astro`](repo/src/components/SeoHead.astro) — title, canonical, Open Graph, Twitter, JSON-LD; uso de `Astro.site`.
-  - [ ] **8.1.3** [`src/lib/gsap-lifecycle.ts`](repo/src/lib/gsap-lifecycle.ts) — `window.__gsapCleanups`, `astro:before-swap` / `astro:page-load`.
-  - [ ] **8.1.4** [`src/env.d.ts`](repo/src/env.d.ts) — tipos globais (ex. `__gsapCleanups`).
+  - [x] **8.1.2** [`src/components/SeoHead.astro`](repo/src/components/SeoHead.astro) — title, canonical, Open Graph, Twitter, JSON-LD; uso de `Astro.site`. *(Revisado: JSON-LD/schema.org; author Person; tags básicas; Open Graph; `set:html` + `application/ld+json`.)*
+  - [x] **8.1.3** ~~`src/lib/gsap-lifecycle.ts`~~ — era o registry `window.__gsapCleanups`. *(Revisado no walkthrough; depois Home + Acervo migraram para before-swap colocalizado e o módulo/registry foram removidos.)*
+  - [x] **8.1.4** [`src/env.d.ts`](repo/src/env.d.ts) — referência `astro/client` (tipo `__gsapCleanups` removido com o registry).
 
   ### 8.2 Tokens e estilo global
 
@@ -202,7 +202,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   ### 8.6 Telas e estruturas de conteúdo
 
-  - [ ] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem, rodapé-links, Observer GSAP entre seções.
+  - [x] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem, rodapé-links, Observer GSAP entre seções. *(Revisado: closures; prefers-reduced-motion; Observer vs listeners; cleanup colocalizado before-swap; módulo JS vs HTML; sections/goToSection/timeline; `.to` vs `.fromTo`; registerPlugin.)*
   - [ ] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`.
   - [ ] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — manifesto, clientes, branding, trajetória; variantes pink/dark.
   - [ ] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas espelho com `bgColor` / `variant`.
@@ -236,8 +236,8 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   ### 8.10 Testes (o que cada suíte garante)
 
-  - [ ] **8.10.1** Unit: [`tests/unit/gsap-lifecycle.test.ts`](repo/tests/unit/gsap-lifecycle.test.ts), [`video-hover-race.test.ts`](repo/tests/unit/video-hover-race.test.ts), [`sanity.test.ts`](repo/tests/unit/sanity.test.ts).
-  - [ ] **8.10.2** E2E navegação / casca: `home-navigation`, `nav-menu`, `layout-bg-color`, `m6-02-navigation`.
+  - [ ] **8.10.1** Unit: [`tests/unit/video-hover-race.test.ts`](repo/tests/unit/video-hover-race.test.ts), [`sanity.test.ts`](repo/tests/unit/sanity.test.ts). *(O antigo `gsap-lifecycle.test.ts` saiu com o registry — ver 8.1.3 / 7.17.)*
+  - [ ] **8.10.2** E2E navegação / casca: `home-navigation` (incl. re-init Observer), `nav-menu`, `layout-bg-color`, `m6-02-navigation`.
   - [ ] **8.10.3** E2E UI por milestone: `m6-03`, `m6-04`, `m6-05`, `m6-06`, `showcase`, `seo`, `a11y`.
   - [ ] **8.10.4** [`tests/e2e/capture-baseline.spec.ts`](repo/tests/e2e/capture-baseline.spec.ts) — fotos para auditoria visual (não asserta).
 
@@ -254,10 +254,10 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — 8.1.1 Layout revisado; próximo: **8.1.2 `SeoHead.astro`**.
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — Home revisada; próximo: **8.6.2 `index.astro`**.
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
-- **Estado de verificação (04/08/2026)**: `lint`, `typecheck`, `build`, 8 testes unitários e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.
+- **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.
 
 ### Mapa da Documentação
 
@@ -290,7 +290,7 @@ Em 27/07/2026, a estrutura Astro criada durante a PoC (scaffolding, layouts, com
 ### Reconstrução da Fundação Frontend (Milestone 2 Concluída)
 Em 28/07/2026, a fundação frontend foi reconstruída na branch `interactive-coding` (commit `8dbda17`), estabelecendo uma base modular alinhada com os ADRs 001, 002 e 003:
 - **Stack Tecnológica**: Astro 7 + Sass/SCSS + GSAP 3 + Nano Stores (`nanostores`, `@nanostores/persistent`).
-- **Layout Base**: `Layout.astro` com Viewport Lock (`100vw`/`100dvh`, `overflow: hidden`), View Transitions (`ClientRouter`) e gerenciador de ciclo de vida GSAP (`astro:before-swap`).
+- **Layout Base**: `Layout.astro` com Viewport Lock (`100vw`/`100dvh`, `overflow: hidden`) e View Transitions (`ClientRouter`). *Atualização:* o gerenciador global `__gsapCleanups` / `gsap-lifecycle` que existiu nessa época foi aposentado; cleanup GSAP é colocalizado em Home e ArchiveGallery.
 - **Componente Core**: `DynamicTitle.astro` com tipografia híbrida (primeira letra em PF Pixel Script, restante em Aptos Display) e suporte a acessibilidade.
 - **Estruturação de Rotas**: Scaffolding de `index.astro`, `about.astro`, `branding.astro`, `contato.astro`, `trabalhos.astro`, `archive.astro`, e `showcase/[slug].astro`.
 

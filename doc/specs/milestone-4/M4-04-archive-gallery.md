@@ -265,7 +265,7 @@ O description.md especifica "descrição flutuante (tooltip) contendo data, clie
 Notas de implementação:
 
 - **Usa `ResponsiveImage`, não `<img>` puro.** A spec mostrava uma tag simples com `loading="lazy"`; o `ArchiveItem` delega ao `ResponsiveImage`, ganhando WebP com fallback PNG e placeholder de carregamento.
-- **O `Observer` de wheel era um vazamento.** Ele é criado a cada `astro:page-load` na rota `/archive` e, até a auditoria de 02/08/2026, nunca era destruído: cada visita à página somava mais uma instância escutando a roda do mouse. Agora registra `observer.kill()` em `window.__gsapCleanups`, seguindo o contrato da M2-03.
+- **O `Observer` de wheel era um vazamento.** Ele é criado a cada `astro:page-load` na rota `/archive` e, até a auditoria de 02/08/2026, nunca era destruído: cada visita à página somava mais uma instância escutando a roda do mouse. A correção registrou `observer.kill()` no teardown de navegação; *atualização posterior:* o Acervo usa listener colocalizado em `astro:before-swap` (mesmo padrão da Home), sem `window.__gsapCleanups`.
 - **O tooltip é exclusivo do mouse.** Aparece no `:hover` e não tem equivalente em `:focus-within`, então um usuário de teclado não alcança os metadados (título, data, cliente). Registrado na Milestone 7.
 - **Há uma entrada duplicada** na lista de `archive.astro`: o item `chaveiro` aparece duas vezes. Pode ser intencional (preencher a segunda fileira do carrossel) ou engano de edição; por ser conteúdo visível, a decisão ficou para a Milestone 7.
 - **Sem `width`/`height` nos itens**, o que deixa espaço para layout shift durante o carregamento (ver M5-02).

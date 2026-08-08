@@ -86,7 +86,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 │   ├── content/showcase/      # Conteúdo dos Cases, em JSON
 │   ├── content.config.ts      # Schema da coleção (Content Layer API)
 │   ├── data/placeholders.json # Gerado; alimenta a lista do Acervo
-│   ├── layouts/Layout.astro   # Casca única: viewport travado, SEO, ciclo de vida do GSAP
+│   ├── layouts/Layout.astro   # Casca única: viewport travado, ClientRouter, SEO
 │   ├── pages/                 # 7 rotas, incluindo a dinâmica showcase/[slug].astro
 │   └── styles/                # _variables.scss, _typography.scss, global.scss
 ├── tests/
@@ -103,7 +103,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 
 **As variáveis SCSS são injetadas automaticamente.** O `astro.config.mjs` usa `additionalData` para injetar `_variables.scss` e `_typography.scss` em todo bloco `<style lang="scss">`. Ou seja, você usa `$color-accent` em qualquer componente **sem escrever `@use`**. Se adicionar um novo arquivo de tokens, ele precisa entrar nessa configuração.
 
-**Componentes globais precisam limpar suas instâncias GSAP.** O `Layout.astro` executa `window.__gsapCleanups` no evento `astro:before-swap`. Qualquer página ou componente **não persistente** que crie um `Observer` ou uma timeline precisa registrar sua própria função de limpeza nesse array — caso contrário a instância sobrevive à navegação e se acumula a cada visita. Detalhes na spec [M2-03](./doc/specs/milestone-2/M2-03-layout-viewport-lock.md) e no [ADR 002](./doc/architecture/002-component-architecture.md).
+**Componentes não persistentes precisam limpar GSAP no `astro:before-swap`.** Home e Acervo usam listener colocalizado no próprio script (`removeEventListener` no teardown). Detalhes no [AGENTS.md](./AGENTS.md) e no [ADR 002](./doc/architecture/002-component-architecture.md).
 
 ## Linguagem Ubíqua
 

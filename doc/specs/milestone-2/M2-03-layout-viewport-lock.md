@@ -210,16 +210,18 @@ A View Transitions API do Astro permite hooks. Usamos `astro:before-swap` para d
 
 ## Estado Final (auditoria de 02/08/2026)
 
-**Entregue.** `src/layouts/Layout.astro` é a casca única de todas as rotas e concentra quatro responsabilidades: shell de HTML, ponto de SEO, montagem dos componentes persistentes e orquestração do ciclo de vida do GSAP.
+**Entregue.** `src/layouts/Layout.astro` é a casca única de todas as rotas: shell de HTML, ponto de SEO e montagem dos componentes persistentes.
 
-### O contrato `__gsapCleanups`
+### O contrato `__gsapCleanups` (histórico)
 
-Este é o mecanismo mais importante desta spec e o menos óbvio ao ler o código, porque suas duas metades vivem em arquivos diferentes:
+Na entrega desta spec (e até o walkthrough M8), o Layout orquestrava a limpeza GSAP via registry global — o mecanismo mais importante do desenho original, e o menos óbvio ao ler o código, porque as duas metades viviam em arquivos diferentes:
 
-1. O `Layout.astro` garante que `window.__gsapCleanups` exista a cada `astro:page-load` e, em `astro:before-swap`, executa todas as funções acumuladas e esvazia o array.
-2. **Qualquer componente ou página que crie instância de GSAP e não seja persistente deve empurrar sua própria função de limpeza para esse array.** Sem isso, a instância sobrevive à navegação e se acumula a cada visita.
+1. O `Layout.astro` garantia que `window.__gsapCleanups` existisse a cada `astro:page-load` e, em `astro:before-swap`, executava todas as funções acumuladas e esvaziava o array (depois extraído para `src/lib/gsap-lifecycle.ts`).
+2. **Qualquer componente ou página que criasse instância de GSAP e não fosse persistente empurrava sua própria função de limpeza para esse array.** Sem isso, a instância sobrevivia à navegação e se acumulava a cada visita.
 
-O tipo de `window.__gsapCleanups` é declarado em `src/env.d.ts`.
+O tipo de `window.__gsapCleanups` era declarado em `src/env.d.ts`.
+
+*Atualização (refactor pós-revisão M8):* o registry foi **aposentado**. `Layout.astro` não registra mais lifecycle GSAP; `src/lib/gsap-lifecycle.ts` e a declaração `__gsapCleanups` em `env.d.ts` foram removidos. O padrão vigente é **listener colocalizado** em `Home.astro` e `ArchiveGallery.astro` (`astro:before-swap` + self-`removeEventListener` + `dispose*` de módulo). Ver [AGENTS.md](../../../AGENTS.md) e [ADR 002](../../architecture/002-component-architecture.md).
 
 Notas de implementação:
 

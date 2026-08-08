@@ -36,8 +36,10 @@ A funcionalidade de hover sobre textos de projetos na tela Branding/Trabalhos po
 
 | Teste previsto | Arquivo | Situação |
 | :--- | :--- | :--- |
-| Cleanup de GSAP nas transições de rota | `tests/unit/gsap-lifecycle.test.ts` | Passa |
+| Cleanup de GSAP nas transições de rota (registry `__gsapCleanups`) | `tests/unit/gsap-lifecycle.test.ts` | Entregue em 04/08/2026; **removido** quando o registry foi aposentado |
 | Debounce / race condition do hover de vídeo | `tests/unit/video-hover-race.test.ts` | Passa |
-| Navegação por intenção na home (wheel) | `tests/e2e/home-navigation.spec.ts` | Passa |
+| Navegação por intenção na home (wheel) | `tests/e2e/home-navigation.spec.ts` | Passa (inclui re-init após client nav) |
 
-Detalhamento vivo: [M3-03 TDD Playbook](./M3-03-tdd-playbook.md). A lógica testável está em `src/lib/gsap-lifecycle.ts` e `src/lib/video-hover.ts`.
+*Atualização:* o teardown GSAP deixou de ser um módulo unit-testável (`gsap-lifecycle`) e passou a ser colocalizado em `Home.astro` / `ArchiveGallery.astro`. A regressão de cleanup/re-init é coberta por E2E (`home-navigation.spec.ts`, `m6-04-display-structures.spec.ts`). Lógica unit-testável restante em `src/lib/`: `video-hover.ts`.
+
+Detalhamento vivo: [M3-03 TDD Playbook](./M3-03-tdd-playbook.md). O planejamento da seção 1 acima descreve o contrato histórico do registry — não reescreve a história.

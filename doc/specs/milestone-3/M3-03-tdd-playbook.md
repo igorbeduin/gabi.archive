@@ -31,8 +31,9 @@ sem destruir o contexto JavaScript. Instâncias GSAP (tweens, timelines, ScrollT
 que não forem explicitamente destruídas nos hooks de transição continuam referenciando
 elementos que já não existem no DOM — causando **memory leaks**.
 
-A solução arquitetural é registrar funções de cleanup em `window.__gsapCleanups`
-e executá-las no evento `astro:before-swap`.
+A solução arquitetural **original** (e a que este grupo de testes protegia) era registrar funções de cleanup em `window.__gsapCleanups` e executá-las no evento `astro:before-swap` a partir do Layout / `gsap-lifecycle`.
+
+> **Estado atual:** esse registry foi aposentado. Home e Acervo usam listener colocalizado em `astro:before-swap` (self-remove + `dispose*` de módulo). O unitário abaixo permanece como registro do contrato TDD da época; a cobertura vigente de re-init/cleanup é E2E.
 
 ### Cenário de teste
 
@@ -77,12 +78,12 @@ describe('GSAP Lifecycle Cleanup (ADR 001)', () => {
 });
 ```
 
-### Notas de implementação
+### Notas de implementação (contrato histórico do Grupo 1)
 
-- O listener de `astro:before-swap` deve ser registrado **uma vez** no `Layout.astro`
-  (dentro de um `<script>` que sobrevive às transições).
-- Cada componente que cria instâncias GSAP deve `push` sua função de cleanup no array.
-- O listener itera o array, executa cada função, e esvazia o array.
+- O listener de `astro:before-swap` era registrado **uma vez** no `Layout.astro` / `gsap-lifecycle`.
+- Cada componente que criava instâncias GSAP fazia `push` da sua função de cleanup no array.
+- O listener iterava o array, executava cada função e esvaziava o array.
+- **Hoje:** não há array global; cada miolo registra e remove o próprio listener (ver AGENTS.md).
 
 ---
 
@@ -221,20 +222,21 @@ test.describe('Home Navigation (Observer)', () => {
 
 | Tarefa M4 | Grupo de Teste | Arquivo | Ferramenta |
 |---|---|---|---|
-| M4-01 Global Components | Grupo 1 (GSAP Cleanup) | `tests/unit/gsap-lifecycle.test.ts` | Vitest |
-| M4-02 Home Animations | Grupo 1 (GSAP Cleanup) + Grupo 3 (Navigation) | `tests/unit/gsap-lifecycle.test.ts` + `tests/e2e/home-navigation.spec.ts` | Vitest + Playwright |
+| M4-01 Global Components | Grupo 1 (GSAP Cleanup) — histórico | ~~`tests/unit/gsap-lifecycle.test.ts`~~ (removido) | Vitest (na época) |
+| M4-02 Home Animations | Grupo 3 (Navigation) + cleanup via E2E | `tests/e2e/home-navigation.spec.ts` | Playwright |
 | M4-05 Video Hover | Grupo 2 (Race Condition) | `tests/unit/video-hover-race.test.ts` | Vitest + fake timers |
 
 ---
 
 ## Estado Final (04/08/2026)
 
-**Os três testes do playbook existem e passam** (item 7.17 do hub):
+**Os três testes do playbook foram entregues** (item 7.17 do hub). Evolução posterior do contrato GSAP:
 
 | Arquivo | Ferramenta | Situação |
 | :--- | :--- | :--- |
-| `tests/unit/gsap-lifecycle.test.ts` | Vitest | Passa — cobre `registerGsapLifecycle` / `runGsapCleanups` |
-| `tests/unit/video-hover-race.test.ts` | Vitest + fake timers | Passa — cobre debounce compartilhado em `src/lib/video-hover.ts` |
-| `tests/e2e/home-navigation.spec.ts` | Playwright | Passa — wheel → `.home-section--active` |
+| `tests/unit/gsap-lifecycle.test.ts` | Vitest | Existiu cobrindo `registerGsapLifecycle` / `runGsapCleanups`; **removido** com o registry |
+| `tests/unit/video-hover-race.test.ts` | Vitest + fake timers | Passa — debounce em `src/lib/video-hover.ts` |
+| `tests/e2e/home-navigation.spec.ts` | Playwright | Passa — wheel → `.home-section--active`; re-init após nav |
+| `tests/e2e/m6-04-display-structures.spec.ts` | Playwright | Passa — re-init do Observer do Acervo após nav |
 
-O Grupo 2 deste documento foi alinhado ao código real (sem `video-intent-leave`, mídia via `<img>` / ADR 007). A lógica de debounce e o listener de `astro:before-swap` foram extraídos para `src/lib/` para ficarem unit-testáveis sem montar `.astro`.
+O Grupo 2 deste documento foi alinhado ao código real (sem `video-intent-leave`, mídia via `<img>` / ADR 007). A lógica de debounce permanece em `src/lib/video-hover.ts`. O Grupo 1 (registry global) é histórico — o padrão vigente é cleanup colocalizado (ver [AGENTS.md](../../../AGENTS.md)).

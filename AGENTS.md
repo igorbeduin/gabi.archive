@@ -38,14 +38,17 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 
 ### Ciclo de vida do GSAP
 
-Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa registrar sua limpeza:
+Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa limpar no `astro:before-swap`. O padrão vigente é **listener colocalizado** no próprio componente (`Home.astro`, `ArchiveGallery.astro`):
 
 ```js
-window.__gsapCleanups = window.__gsapCleanups || [];
-window.__gsapCleanups.push(() => observer.kill());
+const cleanup = () => {
+  observer.kill();
+  document.removeEventListener('astro:before-swap', cleanup);
+};
+document.addEventListener('astro:before-swap', cleanup);
 ```
 
-O `Layout.astro` executa e esvazia esse array no evento `astro:before-swap`. Sem esse registro, a instância se acumula a cada visita à rota.
+Guarde a referência num `dispose` de módulo e chame-a no início da próxima `init` para não empilhar Observers se `astro:page-load` disparar de novo na mesma rota.
 
 **Mate apenas o que você criou.** Nunca use `Observer.getAll().forEach((o) => o.kill())`: isso derruba os Observers de outros componentes.
 

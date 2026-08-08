@@ -35,7 +35,7 @@ O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requ
 
 ## Consequências
 - A experiência de desenvolvimento envolverá escrever código de estilo segregado (Sass) que conversa diretamente com classes alvo do GSAP.
-- A navegação ocorrerá interceptada pela View Transitions API, o que significa que o ciclo de vida e a limpeza (cleanup) das estâncias do GSAP deverão ser destruídas e recriadas cuidadosamente nos hooks customizados de transição de rota do Astro, a fim de evitar memory leaks.
+- A navegação ocorrerá interceptada pela View Transitions API, o que significa que o ciclo de vida e a limpeza (cleanup) das instâncias do GSAP deverão ser destruídas e recriadas cuidadosamente nos hooks de transição de rota do Astro (`astro:before-swap` / `astro:page-load`), a fim de evitar memory leaks. *Implementação vigente:* cleanup colocalizado nos componentes de miolo (não um registry global no Layout) — ver [ADR 002](./002-component-architecture.md).
 - O HTML e o payload JavaScript entregue ao usuário final serão mínimos e ultra-otimizados.
 
 ## Estado da Implementação

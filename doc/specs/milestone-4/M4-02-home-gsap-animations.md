@@ -141,7 +141,7 @@ A estrutura exata dos elementos depende dos assets do mockup. Template base:
 ScrollTrigger depende de scroll real no DOM. Como a Home tem viewport travado e `overflow: hidden`, não há scroll. Observer intercepta a **intenção** de scroll (wheel, touch, pointer) sem exigir mudança de scrollTop.
 
 ### GSAP Cleanup
-O Observer é destruído via `window.__gsapCleanups` no hook `astro:before-swap` (definido em M2-03), evitando listeners órfãos ao navegar para outra página.
+Historicamente o Observer era destruído via `window.__gsapCleanups` no hook `astro:before-swap` (contrato da M2-03). *Atualização:* a limpeza é **colocalizada** em `Home.astro` — listener próprio em `astro:before-swap` com self-`removeEventListener`, mais `disposeHomeAnimations` no nível do módulo para não empilhar Observers; o registry global foi aposentado.
 
 ---
 
@@ -162,7 +162,7 @@ O Observer é destruído via `window.__gsapCleanups` no hook `astro:before-swap`
 
 ## Estado Final (auditoria de 02/08/2026)
 
-**Entregue.** `src/components/Home.astro` (montado pela rota `src/pages/index.astro`) implementa a navegação entre seções com o `Observer` do GSAP, guardada pela flag `isAnimating`, com respeito a `prefers-reduced-motion` e com limpeza registrada em `window.__gsapCleanups`.
+**Entregue.** `src/components/Home.astro` (montado pela rota `src/pages/index.astro`) implementa a navegação entre seções com o `Observer` do GSAP, guardada pela flag `isAnimating`, com respeito a `prefers-reduced-motion`. *Atualização:* limpeza via listener próprio em `astro:before-swap` (self-remove); o registry `window.__gsapCleanups` foi aposentado — Acervo usa o mesmo padrão colocalizado.
 
 Notas de implementação:
 

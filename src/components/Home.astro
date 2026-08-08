@@ -280,9 +280,16 @@ const footerLinks = [
 
   gsap.registerPlugin(Observer);
 
+  // Teardown da última init (módulo persiste entre View Transitions).
+  let disposeHomeAnimations: (() => void) | undefined;
+
   function initHomeAnimations() {
+    disposeHomeAnimations?.();
+
     const sections = document.querySelectorAll('.home-section');
-    if (sections.length === 0) return;
+    if (sections.length === 0) {
+      return;
+    }
 
     let currentIndex = 0;
     let isAnimating = false;
@@ -300,7 +307,9 @@ const footerLinks = [
     }
 
     function goToSection(index: number, direction: 'up' | 'down') {
-      if (isAnimating || index < 0 || index >= sections.length) return;
+      if (isAnimating || index < 0 || index >= sections.length) {
+        return
+      };
       isAnimating = true;
 
       const tl = gsap.timeline({
@@ -341,11 +350,18 @@ const footerLinks = [
       preventDefault: true,
     });
 
-    window.__gsapCleanups = window.__gsapCleanups || [];
-    window.__gsapCleanups.push(() => {
+    // Cleanup colocalizado: o próprio componente ouve before-swap e se remove.
+    const cleanup = () => {
       observer.kill();
       gsap.killTweensOf(sections);
-    });
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeHomeAnimations === cleanup) {
+        disposeHomeAnimations = undefined;
+      }
+    };
+
+    disposeHomeAnimations = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
   }
 
   document.addEventListener('astro:page-load', () => {

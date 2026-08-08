@@ -157,7 +157,12 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
 
   gsap.registerPlugin(Observer);
 
+  // Teardown da última init (módulo persiste entre View Transitions).
+  let disposeArchiveScroll: (() => void) | undefined;
+
   function initArchiveScroll() {
+    disposeArchiveScroll?.();
+
     const galleryEl = document.getElementById('archive-gallery');
     if (!(galleryEl instanceof HTMLElement)) return;
     const gallery = galleryEl;
@@ -189,13 +194,24 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
     const onScroll = () => wrapScroll();
     gallery.addEventListener('scroll', onScroll, { passive: true });
 
+    const registerCleanup = (teardown: () => void) => {
+      const cleanup = () => {
+        teardown();
+        document.removeEventListener('astro:before-swap', cleanup);
+        if (disposeArchiveScroll === cleanup) {
+          disposeArchiveScroll = undefined;
+        }
+      };
+      disposeArchiveScroll = cleanup;
+      document.addEventListener('astro:before-swap', cleanup);
+    };
+
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // Com reduced-motion: rolagem nativa + wrap (item 7.13, metade do Acervo).
     // Sem Observer interceptando a roda/gesto.
     if (prefersReduced) {
-      window.__gsapCleanups = window.__gsapCleanups || [];
-      window.__gsapCleanups.push(() => {
+      registerCleanup(() => {
         gallery.removeEventListener('scroll', onScroll);
       });
       return;
@@ -219,8 +235,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       },
     });
 
-    window.__gsapCleanups = window.__gsapCleanups || [];
-    window.__gsapCleanups.push(() => {
+    registerCleanup(() => {
       observer.kill();
       gallery.removeEventListener('scroll', onScroll);
     });

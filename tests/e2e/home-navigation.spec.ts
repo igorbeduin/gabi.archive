@@ -51,4 +51,40 @@ test.describe('Home Navigation (Observer)', () => {
     expect(activeIndex).toBeGreaterThanOrEqual(0);
     expect(activeIndex).toBeLessThanOrEqual(2);
   });
+
+  /**
+   * Garante que o Observer da Home morre no before-swap e renasce limpo ao
+   * voltar: um único wheel deve avançar exatamente uma seção (sem Observers
+   * empilhados da visita anterior).
+   */
+  test('should re-init a single Observer after client navigation away and back', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+
+    await wheelDown(page);
+    await expect(page.locator('.home-section').nth(1)).toHaveClass(/home-section--active/, {
+      timeout: 3000,
+    });
+
+    // Após o wheel a seção 1 (com o rodapé) não está visível — clique real
+    // falha. dispatchEvent no link da colagem ainda aciona o ClientRouter.
+    await page.locator('.collage__nav a[href="/about"]').dispatchEvent('click');
+    await expect(page).toHaveURL(/\/about/);
+
+    // Mesmo truque do nav-menu.spec: único href="/" é o ReturnButton (oculto).
+    await page.locator('#return-button').dispatchEvent('click');
+    await expect(page).toHaveURL(/\/$/);
+
+    const firstSection = page.locator('.home-section').first();
+    const secondSection = page.locator('.home-section').nth(1);
+    await expect(firstSection).toHaveClass(/home-section--active/);
+
+    await wheelDown(page);
+
+    await expect(secondSection).toHaveClass(/home-section--active/, { timeout: 3000 });
+    await expect(firstSection).not.toHaveClass(/home-section--active/);
+    await expect(page.locator('.home-section--active')).toHaveCount(1);
+  });
 });

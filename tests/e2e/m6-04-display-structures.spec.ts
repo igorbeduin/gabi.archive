@@ -144,6 +144,44 @@ test.describe('Archive infinite carousel (M6-04)', () => {
     expect(scrollLeft).toBeLessThan(half);
     expect(scrollLeft).toBeGreaterThanOrEqual(0);
   });
+
+  test('should re-init archive scroll after client navigation away and back', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/archive');
+    await expect(page.locator('#archive-gallery')).toBeVisible();
+
+    await page.locator('#nav-trigger').click();
+    await page.locator('.nav-drawer__link[href="/about"]').click();
+    await expect(page).toHaveURL(/\/about/);
+
+    await page.locator('#nav-trigger').click();
+    await page.locator('.nav-drawer__link[href="/archive"]').click();
+    await expect(page).toHaveURL(/\/archive/);
+
+    const gallery = page.locator('#archive-gallery');
+    await expect(gallery).toBeVisible();
+
+    const half = await page
+      .locator('[data-archive-set]')
+      .first()
+      .evaluate((el) => {
+        const node = el as HTMLElement;
+        const track = node.parentElement as HTMLElement;
+        const gap = Number.parseFloat(getComputedStyle(track).gap || '0');
+        return node.offsetWidth + gap;
+      });
+
+    await gallery.evaluate((el, h) => {
+      el.scrollLeft = h + 40;
+      el.dispatchEvent(new Event('scroll'));
+    }, half);
+
+    await page.waitForTimeout(50);
+
+    const scrollLeft = await gallery.evaluate((el) => el.scrollLeft);
+    expect(scrollLeft).toBeLessThan(half);
+    expect(scrollLeft).toBeGreaterThanOrEqual(0);
+  });
 });
 
 test.describe('Showcase opens on media (M6-04)', () => {

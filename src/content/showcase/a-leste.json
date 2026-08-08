@@ -1,0 +1,17 @@
+{
+  "title": "A Leste",
+  "slug": "a-leste",
+  "category": "trabalhos",
+  "description": "Case selecionado — conteúdo editorial pendente da Gabi (stub M6-06 / item 7.1).",
+  "media": [
+    {
+      "type": "image",
+      "src": "/images/hover/a-leste.jpg",
+      "alt": "Prévia placeholder — A Leste",
+      "fullWidth": true,
+      "width": 843,
+      "height": 578
+    }
+  ],
+  "videoPreview": "/images/hover/a-leste.jpg"
+}

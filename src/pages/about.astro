@@ -1,19 +1,8 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import AboutPanel from '@components/AboutPanel.astro';
+import Layout from '@layouts/Layout.astro';
 ---
 
-<!-- Nota: Sobre usa fundo diferente de acordo com o design? Deixando flexível -->
-<Layout title="Sobre | Gabi.Archive">
-  <div class="about-container">
-    <h1>Sobre Mim</h1>
-    <p>Apresentação e manifesto.</p>
-  </div>
+<Layout title="About Me" bgColor="pink">
+  <AboutPanel />
 </Layout>
-
-<style lang="scss">
-  .about-container {
-    padding: 6rem 2rem;
-    max-width: 800px;
-    margin: 0 auto;
-  }
-</style>

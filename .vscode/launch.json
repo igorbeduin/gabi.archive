@@ -2,28 +2,45 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Server Only",
+      "name": "Astro Server",
       "type": "node-terminal",
       "request": "launch",
-      "command": "npm run dev"
+      "command": "npm run dev",
+      "cwd": "${workspaceFolder}"
     },
     {
-      "name": "Browser Only",
+      "name": "Astro Browser",
       "type": "chrome",
       "request": "launch",
       "url": "http://localhost:4321",
       "webRoot": "${workspaceFolder}"
     },
     {
-      "name": "Server + Browser",
+      "name": "Pages: dev com senha",
       "type": "node-terminal",
       "request": "launch",
-      "command": "npm run dev",
-      "serverReadyAction": {
-        "pattern": "http://localhost:([0-9]+)",
-        "action": "debugWithChrome",
-        "webRoot": "${workspaceFolder}"
-      }
+      "command": "npm run pages:dev",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "pages: build"
+    },
+    {
+      "name": "Pages Browser",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8788",
+      "webRoot": "${workspaceFolder}"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Astro: Server + Browser",
+      "configurations": ["Astro Server", "Astro Browser"],
+      "stopAll": true
+    },
+    {
+      "name": "Pages: dev com senha + Browser",
+      "configurations": ["Pages: dev com senha", "Pages Browser"],
+      "stopAll": true
     }
   ]
 }

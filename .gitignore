@@ -17,8 +17,22 @@ pnpm-debug.log*
 .env
 .env.production
 
+# Cloudflare Wrangler local state
+.wrangler/
+.dev.vars
+
 # macOS-specific files
 .DS_Store
 
 # jetbrains setting folder
 .idea/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Capturas / artefatos locais de agentes
+/tmp/

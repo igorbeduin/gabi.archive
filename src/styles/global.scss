@@ -1,34 +1,131 @@
+// ==============================================
+// Reset e Estilos Globais — gabi.archive
+// ==============================================
 @use 'variables' as *;
+@use 'typography' as *;
 
-// Reset Global
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+// --- Reset Mínimo ---
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
 }
 
-// Configurações Root baseadas no dossier
-html, body {
-  width: 100vw;
-  height: 100vh;
-  
-  // Regra fundamental do projeto: viewport travado. 
-  // O scroll será gerenciado pelo GSAP/Event Listeners na maioria das telas.
-  // Rotas que rompem isso (como Archive ou Trabalho Destaque) farão override específico no nível do componente.
-  overflow: hidden; 
+html {
+    font-family: $font-body;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 
-  font-family: $font-body;
-  background-color: $color-offwhite;
-  color: $color-black;
-  
-  // Para prevenir overscroll no mac
-  overscroll-behavior: none;
+    // Viewport travado
+    overflow: hidden;
+    height: $viewport-height;
+    width: $viewport-width;
 }
 
+body {
+    min-height: $viewport-height;
+    width: $viewport-width;
+    overflow: hidden;
+    color: $color-text-dark;
+    background-color: $color-bg-light;
+}
 
-
-// Links
 a {
-  text-decoration: none;
-  color: inherit;
+    color: inherit;
+    text-decoration: none;
+}
+
+img,
+video {
+    display: block;
+    max-width: 100%;
+}
+
+// --- Utilitários ---
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+// --- Acessibilidade ---
+*:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+*:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.skip-link {
+    position: absolute;
+    top: -100%;
+    left: 0;
+    padding: 0.75rem 1.5rem;
+    background: $color-accent;
+    color: $color-text-light;
+    z-index: 9999;
+    font-weight: 700;
+    transition: top $transition-fast;
+
+    &:focus {
+        top: 0;
+    }
+}
+
+// M6-02: sobre o fundo rosa do About Me, o halo rosa padrão dos rótulos do
+// menu (herdado do fallback `#FDC5F6` em DynamicTitle.astro) some contra a
+// página. O mockup usa halo claro/esbranquiçado ali e mantém rosa nas demais
+// rotas — daí a regra ficar restrita a `.nav-drawer__link`.
+body[data-bg-color='pink'] .nav-drawer__link {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+        --outline-color: #fdf1fb;
+    }
+}
+
+// M6-03: os títulos dos Cases (ProjectCard/VideoHoverTrigger) ficam pretos
+// limpos em repouso e só ganham o halo branco no hover, quando precisam
+// vencer a mídia de fundo revelada por trás — o halo é resposta à mídia, não
+// um traço fixo do tipo. `--outline-width: 0` no repouso não expõe nenhum
+// contorno (o `::before` fica encoberto pixel a pixel pela letra real).
+.video-hover-trigger {
+    .dynamic-title__pixel,
+    .dynamic-title__display,
+    .project-card__number {
+        --outline-width: 0px;
+        transition: color $transition-fast $ease-default;
+    }
+
+    &:hover,
+    &:focus-visible {
+        .dynamic-title__pixel,
+        .dynamic-title__display,
+        .project-card__number {
+            --outline-color: #ffffff;
+            --outline-width: 20px;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

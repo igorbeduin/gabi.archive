@@ -1,0 +1,31 @@
+{
+  "title": "Leticila Piercer",
+  "slug": "leticia-piercer",
+  "category": "branding",
+  "description": "Identidade visual completa para estúdio de piercing.",
+  "media": [
+    {
+      "type": "image",
+      "src": "/images/showcase/panel.png",
+      "alt": "Logo Leticila Piercer",
+      "fullWidth": true,
+      "width": 1448,
+      "height": 1343
+    },
+    {
+      "type": "gif",
+      "src": "/videos/showcase/gabi.gif",
+      "alt": "Processo criativo",
+      "fullWidth": true
+    },
+    {
+      "type": "image",
+      "src": "/images/archive/chaveiro.png",
+      "alt": "Aplicação em cartão",
+      "fullWidth": false,
+      "width": 1080,
+      "height": 1080
+    }
+  ],
+  "videoPreview": "/videos/hover/leticia.gif"
+}

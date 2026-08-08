@@ -1,0 +1,70 @@
+---
+
+---
+
+<a
+    href="/"
+    class="return-button"
+    id="return-button"
+    aria-label="Voltar para a Home"
+>
+    <span class="return-button__arrow" aria-hidden="true"></span>
+    <span class="return-button__text">voltar</span>
+</a>
+
+<style lang="scss">
+    .return-button {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: $font-body;
+        font-size: $text-sm;
+        // O mockup usa VOLTAR em caixa alta (prancha 11); o texto continua
+        // em minúscula no HTML/DOM (leitores de tela lêem melhor) e o
+        // text-transform só cuida da apresentação visual.
+        text-transform: uppercase;
+        text-decoration: none;
+        color: inherit;
+        opacity: 1;
+        transition: opacity $transition-default $ease-default;
+
+        &--hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        &__arrow {
+            // Triângulo cheio apontando à esquerda, via border-trick — o
+            // mockup não usa o glifo de seta "←" que estava aqui.
+            width: 0;
+            height: 0;
+            border-top: 6px solid transparent;
+            border-bottom: 6px solid transparent;
+            border-right: 10px solid currentColor;
+            display: inline-block;
+            transition: transform $transition-fast;
+        }
+        &:hover &__arrow {
+            transform: translateX(-4px);
+        }
+    }
+</style>
+
+<script>
+    function initReturnButton() {
+        const btn = document.getElementById("return-button");
+        if (!btn) {
+            return;
+        }
+        function updateVisibility() {
+            // O mockup só mostra o botão de retorno no Showcase (prancha 11).
+            // Nas demais rotas — inclusive Home — ele fica oculto.
+            const isShowcase = window.location.pathname.startsWith("/showcase");
+            btn?.classList.toggle("return-button--hidden", !isShowcase);
+        }
+
+        updateVisibility();
+        document.addEventListener("astro:page-load", updateVisibility);
+    }
+    initReturnButton();
+</script>

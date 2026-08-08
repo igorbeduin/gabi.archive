@@ -1,0 +1,134 @@
+---
+interface Props {
+  text: string;
+  tag?: 'h1' | 'h2' | 'h3' | 'span' | 'p';
+  size?: 'xl' | '2xl' | '3xl' | 'hero';
+  class?: string;
+  style?: string | Record<string, string>;
+  outlined?: boolean;
+  outlineColor?: string;
+  outlineWidth?: string;
+  /**
+   * Preserva a capitalização original do restante do texto. O padrão
+   * (`false`) força minúsculas — correto para os rótulos de uma palavra do
+   * menu ("Archive", "Branding"), onde o efeito estilístico não perde
+   * informação. Nomes próprios compostos ("Fylhas do Dragão", "Djs
+   * Gostosas") perdem a capitalização interna sem isso — item M6-03.
+   */
+  preserveCase?: boolean;
+}
+
+const {
+  text,
+  tag: Tag = 'h2',
+  size = '2xl',
+  class: className = '',
+  style,
+  outlined = false,
+  outlineColor,
+  outlineWidth,
+  preserveCase = false,
+} = Astro.props;
+
+const firstLetter = text.charAt(0);
+const restOfText = text.slice(1);
+
+// `outlineColor`/`outlineWidth` só entram no `style` inline quando o
+// chamador os informa explicitamente. Sem isso, o CSS de `--outline-color`/
+// `--outline-width` sobrescrito por um ancestral — o halo claro do menu
+// sobre o fundo rosa do About (M6-02), ou o halo branco condicional ao
+// hover do ProjectCard (M6-03) — nunca teria efeito: uma custom property
+// declarada inline no próprio elemento sempre vence a herdada de um
+// ancestral, não importa a especificidade da regra ancestral.
+const outlineStyle = outlined
+  ? [
+      outlineColor ? `--outline-color: ${outlineColor};` : '',
+      outlineWidth ? `--outline-width: ${outlineWidth};` : '',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+  : undefined;
+---
+
+<Tag class:list={["dynamic-title", `dynamic-title--${size}`, className, { "dynamic-title--outlined": outlined, "dynamic-title--preserve-case": preserveCase }]} style={style}>
+    <span class="dynamic-title__pixel" aria-hidden="true" data-text={firstLetter} style={outlineStyle}>{firstLetter}</span>
+    <span class="dynamic-title__display" aria-hidden="true" data-text={restOfText} style={outlineStyle}>{restOfText}</span>
+    <span class="visually-hidden">{text}</span>
+</Tag>
+
+<style lang="scss">
+    .dynamic-title {
+        display: inline-flex;
+        align-items: baseline;
+        line-height: 1;
+        letter-spacing: -0.08em;
+        white-space: nowrap;
+
+        &__pixel {
+            font-family: $font-pixel;
+            position: relative;
+            top: 0.05em;
+            // O mockup também sobrepõe a primeira letra na segunda, mas sem
+            // encobri-la ("Fylhas", "Djs"). -0.1em cobria a letra inteira em
+            // fontes mais largas; -0.04em preserva a sobreposição intencional
+            // sem esconder o caractere seguinte.
+            margin-right: -0.04em;
+        }
+
+        &__display {
+            font-family: $font-display;
+            font-weight: 400;
+            text-transform: lowercase;
+            position: relative;
+        }
+
+        &--preserve-case &__display {
+            text-transform: none;
+        }
+
+        &--outlined {
+            padding: 0.1em;
+            position: relative;
+            z-index: 0;
+
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                &::before {
+                    content: attr(data-text);
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    z-index: -1;
+                    -webkit-text-stroke: var(--outline-width, 10px) var(--outline-color, #FDC5F6);
+                    color: var(--outline-color, #FDC5F6);
+                    paint-order: stroke fill;
+                }
+            }
+        }
+
+        &--xl {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-xl;
+            }
+        }
+        &--2xl {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-2xl;
+            }
+        }
+        &--3xl {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-3xl;
+            }
+        }
+        &--hero {
+            .dynamic-title__pixel,
+            .dynamic-title__display {
+                font-size: $text-hero;
+            }
+        }
+    }
+</style>

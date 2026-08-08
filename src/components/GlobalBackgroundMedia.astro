@@ -1,0 +1,78 @@
+---
+---
+<img
+  class="global-bg-video"
+  id="global-bg-video"
+  aria-hidden="true"
+/>
+
+<style lang="scss">
+  .global-bg-video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    z-index: $video-z-index;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  function initGlobalBackgroundVideo() {
+    const video = document.getElementById('global-bg-video') as HTMLImageElement;
+    if (!video) return;
+
+    let currentSrc = '';
+    // Estado de intenção, não de renderização: ler a opacidade via
+    // `gsap.getProperty` no meio de um fade devolve valores intermediários e
+    // deixa o guard de reentrada passar quando não deveria.
+    let isVisible = false;
+
+    function handlePlay(e: CustomEvent<{ src: string }>) {
+      const { src } = e.detail;
+
+      if (src === currentSrc && isVisible) return;
+
+      gsap.killTweensOf(video);
+
+      if (src !== currentSrc) {
+        video.src = src;
+        currentSrc = src;
+      }
+
+      isVisible = true;
+
+      gsap.to(video, {
+        opacity: 1,
+        duration: 0.3,
+        ease: 'power2.out',
+        overwrite: true,
+      });
+    }
+
+    function handleStop() {
+      gsap.killTweensOf(video);
+
+      isVisible = false;
+
+      gsap.to(video, {
+        opacity: 0,
+        duration: 0.3,
+        ease: 'power2.in',
+        overwrite: true,
+      });
+
+      currentSrc = '';
+    }
+
+    window.addEventListener('video-play', handlePlay as EventListener);
+    window.addEventListener('video-stop', handleStop as EventListener);
+    document.addEventListener('astro:before-preparation', handleStop);
+  }
+
+  initGlobalBackgroundVideo();
+</script>

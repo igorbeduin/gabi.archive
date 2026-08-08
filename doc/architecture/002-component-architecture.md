@@ -1,6 +1,28 @@
-# Arquitetura de Componentes
+# ADR 002: Arquitetura de Componentes
 
-Este documento mapeia e descreve todos os componentes fundamentais do projeto `gabi.archive`, documentando sua hierarquia, relacionamentos e fluxos de estado. O modelo arquitetural foi atualizado para favorecer a Reatividade Nativa por URL do Astro View Transitions, removendo dependências desnecessárias (como o Nano Stores para a troca de rotas).
+Este documento mapeia e descreve todos os componentes fundamentais do projeto `gabi.archive`, documentando sua hierarquia, relacionamentos e fluxos de estado, alinhados com a Linguagem Ubíqua atualizada. O modelo arquitetural favorece a Reatividade Nativa por URL do Astro View Transitions e a orquestração via GSAP.
+
+## Contexto
+
+O [ADR 001](./001-frontend-tech-stack-and-ui-architecture.md) fixou a stack, mas não disse *como* os componentes se organizam. O site tem uma característica incomum que força uma decisão explícita: parte da interface (menu flutuante, botão de voltar, player de fundo) precisa **sobreviver** à troca de rota, enquanto o conteúdo da página precisa ser **destruído e recriado**. Sem uma regra clara sobre quem persiste e quem não persiste, cada componente resolveria isso de um jeito, e o resultado seriam listeners órfãos, estado perdido e flashes visuais durante as transições.
+
+## Opções Consideradas
+
+| Opção | Descrição | Veredito |
+| :--- | :--- | :--- |
+| Tudo dentro do slot da página | Cada rota renderiza seu próprio menu, botão de voltar e player. | **Rejeitada.** O menu piscaria a cada navegação e o player perderia a mídia já carregada em memória. |
+| Casca persistente com `transition:persist` | Componentes globais vivem no `Layout.astro` e recebem `transition:persist`; o conteúdo vive no `<slot />`. | **Escolhida.** Separa explicitamente o que é casca do que é conteúdo. |
+| SPA com framework client-side | Um shell React/Vue controlando o roteamento. | **Rejeitada** no ADR 001 (payload e complexidade incompatíveis com um site de conteúdo). |
+
+## Decisão
+
+Adotar a **casca persistente**: `Layout.astro` é o único ponto de montagem dos componentes globais, cada um envolvido por um wrapper com `transition:persist` e identificador único. Todo o restante vive no `<slot />` e é descartável por definição. As seções abaixo detalham a hierarquia, os contratos de cada componente e os fluxos de estado resultantes.
+
+## Consequências
+
+- Componentes persistentes inicializam **uma única vez**; seus listeners não podem ser registrados dentro de handlers de `astro:page-load`, sob pena de empilhar.
+- Componentes dentro do `<slot />` reinicializam a cada navegação e, por isso, precisam limpar GSAP/Observers no `astro:before-swap` com listener colocalizado (self-remove) — ver `ShowcaseLayout.astro` e `ArchiveGallery.astro`.
+- O `Layout.astro` concentra a casca de HTML e o SEO; a limpeza de GSAP ficou nos próprios componentes de miolo.
 
 ---
 
@@ -10,41 +32,57 @@ Este diagrama em árvore demonstra a relação de "pai para filho" (quem encapsu
 
 ```mermaid
 flowchart TD
-    App[Astro Application\n View Transitions] --> Layout[Layout.astro\n Casca Persistente]
+    App["Astro Application\n View Transitions"] --> Layout["Layout.astro\n Casca Persistente"]
     
-    %% UI Persistente
-    Layout --> Nav[Navigation.astro\n UI Flutuante]
-    Layout --> Back[BackButton.astro\n UI Flutuante]
+    %% UI Persistente (transition:persist)
+    Layout -->|"transition:persist"| Nav["🔒 NavMenu.astro\n UI Flutuante"]
+    Layout -->|"transition:persist"| Back["🔒 ReturnButton.astro\n UI Flutuante"]
+    Layout -->|"transition:persist"| GlobalBackgroundVideo["🔒 GlobalBackgroundVideo.astro\n Player Fixo z-index:-1"]
     
     %% Dentro da Navigation
-    Nav --> NavTrigger[Ícone Flor\n Botão Menu]
-    Nav --> NavDrawer[Drawer\n Overlay de Links]
+    Nav --> NavTrigger["Ícone Flor\n Botão Menu"]
+    Nav --> NavDrawer["NavDrawer.astro\n Overlay de Links"]
     
-    %% Slot Dinâmico (Páginas)
-    Layout --> Slot[< slot />\n Roteamento SPA Dinâmico]
+    %% Slot Dinâmico (Páginas — destruídas e recriadas a cada navegação)
+    Layout --> Slot["&lt;slot /&gt;\n Conteúdo Dinâmico"]
     
     %% Páginas Injetadas no Slot
-    Slot --> Home[index.astro\n Viewport Travado]
-    Home --> HomeHero[HomeHero.astro\n Componente GSAP Observer]
-    Slot --> Archive[archive.astro\n Scroll Horizontal]
-    Slot --> About[about.astro\n Flexbox Simples]
-    Slot --> Contact[contact.astro\n Flexbox + Dark Theme]
-    Slot --> Branding[branding.astro\n Lista de Cases Alinhado Esq]
-    Slot --> SelectedWorks[selecionados.astro\n Lista de Cases Alinhado Dir]
-    Slot --> CaseStudy[case/[slug].astro\n Scroll Infinito]
-    Slot --> NotFound[404.astro\n Rota Inválida]
-    Slot --> ProjectNotFound[branding/not-found.astro\n Case Inexistente]
+    Slot --> Home["Home.astro\n Viewport Travado\n via index.astro"]
+    Slot --> Archive["archive.astro\n Scroll Horizontal"]
+    Slot --> About["about.astro\n bgColor pink"]
+    Slot --> Contact["contato.astro\n bgColor dark"]
+    Slot --> Branding["branding.astro\n Lista de Cases Alinhado Esq"]
+    Slot --> SelectedWorks["trabalhos.astro\n Lista de Cases Alinhado Dir"]
+    Slot --> Showcase["showcase/slug.astro\n Seções + Observer"]
+    Showcase --> ShowcaseLayout["ShowcaseLayout.astro\n goToSection / Observer"]
     
     %% Componentes Específicos de Páginas
-    Branding --> VideoHover[VideoHoverPreview.astro\n GSAP Opacity Effect]
-    SelectedWorks --> VideoHover
+    About --> AboutPanel["AboutPanel.astro\n Painel rosa"]
+    Contact --> ContatoPanel["ContatoPanel.astro\n Painel escuro"]
+    AboutPanel --> DynamicTitleAbout["DynamicTitle.astro"]
+    ContatoPanel --> DynamicTitleContato["DynamicTitle.astro"]
+
+    Archive --> ArchiveGallery["ArchiveGallery.astro\n Container de Carrossel"]
+    ArchiveGallery --> ArchiveItem["ArchiveItem.astro\n Imagem com Tooltip"]
+    
+    Branding --> ProjectCard["ProjectCard.astro\n Link do Case"]
+    SelectedWorks --> ProjectCard
+    
+    ProjectCard --> DynamicTitle["DynamicTitle.astro\n Tipografia Híbrida"]
+    ProjectCard --> VideoHoverTrigger["VideoHoverTrigger.astro\n Área de Hover"]
+    
+    %% Estilos visuais
+    style Nav fill:#2d6a4f,stroke:#1b4332,color:#fff
+    style Back fill:#2d6a4f,stroke:#1b4332,color:#fff
+    style GlobalBackgroundVideo fill:#2d6a4f,stroke:#1b4332,color:#fff
+    style Slot fill:#e76f51,stroke:#c1440e,color:#fff
 ```
 
 ---
 
 ## 2. Diagrama Arquitetural de Relações (UML)
 
-Este diagrama exibe como as peças interagem entre si, demonstrando que o roteamento e a cor do tema agora são controlados nativamente pela URL e pelo próprio Astro.
+Este diagrama exibe como as peças interagem entre si, utilizando Astro nativo para roteamento e GSAP para interações avançadas de UI.
 
 ```mermaid
 classDiagram
@@ -61,93 +99,106 @@ classDiagram
     
     class GSAPEngine {
         <<Library>>
+        +to(target, vars)
+        +killTweensOf(target)
     }
 
-    %% UI Persistente Acoplada
-    class NavigationMenu {
-        <<Component>>
+    class NanoStores {
+        <<State Layer - Último Recurso>>
+        +atom(initialValue)
+        +computed(stores, fn)
+    }
+
+    class CustomEvent {
+        <<DOM API>>
+        +dispatch(name, detail)
+        +listen(name, handler)
+    }
+
+    %% UI Persistente (transition:persist)
+    class NavMenu {
+        <<Component - Persistente>>
         -String icon
         -Boolean isDrawerOpen
         +toggleMenu()
         +listenToAstroPageLoad()
     }
-    class BackButton {
-        <<Component>>
+    class ReturnButton {
+        <<Component - Persistente>>
         +isHiddenOnHome()
         +goHome()
     }
 
-    %% Páginas / Views
-    class HomeHero {
-        <<Component>>
-        +initGSAPObserver()
-        +onWheel()
-        +debounce()
-    }
-    class ArchiveView {
-        <<View>>
-        +initHorizontalScroll()
-    }
-    class AboutView {
-        <<View>>
-    }
-    class ContactView {
-        <<View>>
-    }
-    class BrandingView {
-        <<View>>
-        +renderTitles()
-    }
-    class SelectedWorksView {
-        <<View>>
-        +renderTitles()
-    }
-    class CaseStudyDetailView {
-        <<View>>
-    }
-    class NotFound404View {
-        <<View>>
-    }
-    class ProjectNotFoundView {
-        <<View>>
-    }
-    class VideoHoverPreview {
-        <<Component>>
+    %% Componente Global Player
+    class GlobalBackgroundVideo {
+        <<Component - Persistente>>
         -VideoElement videoRef
-        -Boolean isHovered
-        +preloadVideo()
+        -String activeVideoSrc
+        -Boolean isPlaying
+        -Promise playPromise
+        -Number hoverTimeout
+        +preloadVideos()
+        +playVideo(src)
+        +stopVideo()
+    }
+
+    %% Componentes de Páginas
+    class ProjectCard {
+        <<Component>>
+        -String slug
+        -String videoSrc
+    }
+
+    class VideoHoverTrigger {
+        <<Component>>
+        -String videoSrc
         +onMouseEnter()
         +onMouseLeave()
     }
 
-    %% Relacionamentos
-    LayoutAstro *-- NavigationMenu : Contém fisicamente
-    LayoutAstro *-- BackButton : Contém fisicamente
+    class DynamicTitle {
+        <<Component>>
+        -String text
+        +renderPixelatedFirstLetter()
+    }
+
+    class ArchiveGallery {
+        <<Component>>
+        +initHorizontalScroll()
+    }
+
+    class ArchiveItem {
+        <<Component>>
+        -String imageSrc
+        -String tooltipText
+        +showTooltip()
+    }
+
+    %% Relacionamentos — Composição
+    LayoutAstro *-- NavMenu : persist=nav-menu
+    LayoutAstro *-- ReturnButton : persist=return-button
+    LayoutAstro *-- GlobalBackgroundVideo : persist=global-video-player
+    ProjectCard *-- DynamicTitle
+    ProjectCard *-- VideoHoverTrigger
+    ArchiveGallery *-- ArchiveItem
     
-    NavigationMenu ..> AstroURL : Lê a URL nativa
-    BackButton ..> AstroURL : Some na raiz
+    %% Relacionamentos — Estado (Hierarquia de Preferência)
+    NavMenu ..> AstroURL : 1. Lê rota nativa
+    ReturnButton ..> AstroURL : 1. Some na raiz
+    VideoHoverTrigger ..> CustomEvent : 2. Dispara play/stop via CustomEvent
+    CustomEvent ..> GlobalBackgroundVideo : 2. Recebe sinais
+    GlobalBackgroundVideo ..> NanoStores : 3. activeVideoSrc reativo cross-rota
     
-    LayoutAstro *-- HomeView : Injeta no slot
-    HomeView *-- HomeHero : Contém fisicamente
-    LayoutAstro *-- ArchiveView : Injeta no slot
-    LayoutAstro *-- AboutView : Injeta no slot
-    LayoutAstro *-- ContactView : Injeta no slot
-    LayoutAstro *-- BrandingView : Injeta no slot
-    LayoutAstro *-- SelectedWorksView : Injeta no slot
-    LayoutAstro *-- CaseStudyDetailView : Injeta no slot
-    LayoutAstro *-- NotFound404View : Injeta no slot
-    LayoutAstro *-- ProjectNotFoundView : Injeta no slot
-    
-    BrandingView *-- VideoHoverPreview : Contém múltiplos
-    SelectedWorksView *-- VideoHoverPreview : Contém múltiplos
-    VideoHoverPreview ..> GSAPEngine : Anima opacity
+    %% Relacionamentos — Animação e Mídia
+    GlobalBackgroundVideo ..> GSAPEngine : overwrite=true, opacity tweens
+    VideoHoverTrigger ..> GSAPEngine : Animações de transição
 ```
 
 ---
 
-## 3. Máquina de Estado do Menu Flutuante (Navigation)
+## 3. Máquina de Estado do NavMenu
 
-O Botão Flor (Trigger) e o Drawer (Gaveta) agora estão encapsulados juntos. O estado não depende de um gerenciador externo, ele existe de forma efêmera no DOM e se renova sutilmente a cada transição de página (`astro:page-load`).
+O Botão Flor (Trigger) e o `NavDrawer` (Gaveta) interagem via eventos DOM e se renovam sutilmente a cada transição de página (`astro:page-load`).
 
 ```mermaid
 stateDiagram-v2
@@ -158,47 +209,124 @@ stateDiagram-v2
     state Aberto {
         [*] --> MenuExibido
         MenuExibido --> MudancaDeRota : Clique em um Link
-        MudancaDeRota --> Desmontando : Início do View Transition
+        MudancaDeRota --> FechandoDrawer : View Transition inicia
     }
     
-    Aberto --> Fechado : Clique fora / View Transition Completa
+    Aberto --> Fechado : Clique fora
+    FechandoDrawer --> Fechado : Drawer fecha via GSAP
     
     note right of Fechado
-        A cor da Flor recebe props (estilo)
-        e visibilidade (hidden) a partir 
-        do navConfig.ts baseado na Rota.
+        O NavMenu persiste via transition:persist.
+        Apenas o drawer fecha — o componente
+        NÃO é destruído entre rotas.
+        A cor da Flor adapta-se ao fundo
+        via astro:page-load.
     end note
 ```
 
 ---
 
-## 4. Fluxo de Interação de Alta Performance (Branding View)
+## 4. Fluxo de Interação de Vídeo e Hover Triggers
 
-A página de Trabalhos em Destaque requer muitos vídeos grandes, o que pode causar travamentos (Jank). A solução mapeada envolve desacoplamento via GSAP e `z-index`.
+A página de Trabalhos em Destaque aciona `GlobalBackgroundVideo` através de múltiplos `VideoHoverTrigger`s. Para evitar engasgos e múltiplas instâncias de vídeo pesadas.
 
 ```mermaid
 sequenceDiagram
     actor U as Usuário
-    participant DOM as Título do Projeto (HTML)
-    participant VHP as VideoHoverPreview
+    participant DOM as VideoHoverTrigger
+    participant GBV as GlobalBackgroundVideo
     participant GSAP as Motor GSAP
     participant Browser as GPU/Navegador
 
-    Note over Browser,VHP: Durante o carregamento da Página
-    VHP->>Browser: Injeta <video preload="auto" muted opacity="0" z-index="-1">
-    Browser-->>VHP: Vídeos alocados silenciosamente em memória
+    Note over Browser,GBV: Fase de Bootstrap (Layout com transition:persist)
+    GBV->>Browser: Injeta video preload=auto muted opacity=0 z-index=-1
     
-    U->>DOM: Move o cursor sobre o título
-    DOM->>VHP: Dispara evento onMouseEnter()
+    rect rgb(40, 80, 60)
+    Note over U,Browser: Fluxo de Entrada (mouseenter)
+    U->>DOM: Move o cursor sobre o título (mouseenter)
+    DOM->>DOM: clearTimeout(hoverLeaveTimer)
+    DOM->>GBV: CustomEvent: video-play (videoSrc)
     
-    VHP->>Browser: JS invoca .play() no vídeo correspondente
-    VHP->>GSAP: to(video, { opacity: 1, duration: 0.3 })
-    GSAP-->>U: Vídeo transiciona de Alpha 0 para 1 atrás do texto
+    GBV->>GSAP: killTweensOf(videoEl)
+    Note right of GSAP: overwrite:true mata tweens conflitantes
+    GBV->>Browser: Atualiza .src
+    GBV->>Browser: playPromise = videoEl.play()
+    GBV->>GSAP: to(video, { opacity: 1, duration: 0.3 })
+    GSAP-->>U: Vídeo revela suavemente no fundo
+    end
     
-    U->>DOM: Remove o cursor (MouseLeave)
-    DOM->>VHP: Dispara evento onMouseLeave()
+    rect rgb(120, 50, 40)
+    Note over U,Browser: Fluxo de Saída (mouseleave com Hover Intent)
+    U->>DOM: Remove o cursor (mouseleave)
+    DOM->>DOM: hoverLeaveTimer = setTimeout(50-100ms)
+    Note right of DOM: Debounce: ignora esbarrões rápidos
+    DOM->>GBV: CustomEvent: video-stop (após timer)
     
-    VHP->>GSAP: to(video, { opacity: 0, duration: 0.3 })
-    GSAP-->>U: Vídeo desaparece suavemente
-    VHP->>Browser: JS invoca .pause()
+    GBV->>GSAP: killTweensOf(videoEl)
+    GBV->>GSAP: to(video, { opacity: 0, duration: 0.3 })
+    GSAP-->>U: Vídeo desaparece
+    GBV->>GBV: playPromise.then(() => videoEl.pause())
+    Note right of GBV: Promise guard: nunca .pause() antes do .play() resolver
+    end
 ```
+
+---
+
+## 5. Persistência de Componentes via View Transitions
+
+Os componentes globais flutuantes (`NavMenu`, `ReturnButton`, `GlobalBackgroundVideo`) vivem dentro do `Layout.astro` e **devem usar a diretiva `transition:persist`** do Astro para manter seu estado DOM e JavaScript intacto durante a navegação entre páginas.
+
+Sem essa diretiva, cada View Transition destruiria e recriaria esses elementos, causando:
+- Perda do estado do drawer (aberto/fechado) no `NavMenu`.
+- Re-inicialização do `GlobalBackgroundVideo`, perdendo vídeos pré-carregados na memória.
+- Flash visual nos componentes fixos durante a transição.
+
+**Implementação no Layout:**
+```astro
+<!-- Layout.astro -->
+<nav transition:persist="nav-menu">
+  <NavMenu />
+</nav>
+
+<div transition:persist="return-button">
+  <ReturnButton />
+</div>
+
+<div transition:persist="global-video-player">
+  <GlobalBackgroundVideo />
+</div>
+
+<slot /> <!-- Conteúdo dinâmico da página -->
+```
+
+**Regra:** Todo componente que precise sobreviver a uma troca de rota DEVE receber `transition:persist` com um identificador único. Componentes dentro do `<slot />` são naturalmente destruídos e recriados a cada navegação — esse é o comportamento esperado.
+
+---
+
+## 6. Estado da Implementação
+
+*Registrado na auditoria intermediária de 02/08/2026.*
+
+A arquitetura descrita acima foi implementada integralmente. Os 15 componentes existem, todos são efetivamente usados, e a casca persistente está montada no `Layout.astro` exatamente como no exemplo da seção 5. A rota `/` é fina (`index.astro`) e delega o miolo a `Home.astro`; `/about` usa `AboutPanel` e `/contato` usa `ContatoPanel` (painéis dedicados, sem prop de tema compartilhada).
+
+Três pontos de atenção sobre o código atual:
+
+1. **O diagrama de sequência da seção 4 mostra `playPromise.then(() => videoEl.pause())`.** O `GlobalBackgroundVideo` usa hoje uma tag `<img>` com GIF, que não tem `play()` nem `pause()`. Ver [ADR 007](./007-background-media-format.md).
+2. **A seção 3 associa o `GlobalBackgroundVideo` a Nano Stores.** O componente não usa store algum: o estado (`currentSrc`, `isVisible`) é local ao módulo, e a comunicação é feita só por `CustomEvent`. Ver [ADR 006](./006-nano-stores-status.md).
+3. **O registry `window.__gsapCleanups` (spec M2-03 / antigo `gsap-lifecycle`) foi aposentado.** A limpeza de Observers/tweens não-persistentes é colocalizada em `ShowcaseLayout.astro` e `ArchiveGallery.astro` (listener `astro:before-swap` com self-remove + `dispose*` de módulo). A Home não usa mais Observer. A tabela abaixo reflete esse contrato.
+
+### Tabela de ciclo de vida (referência rápida)
+
+Quem inicializa o quê, e quem limpa. Esta é a informação mais frequentemente necessária ao mexer em qualquer componente com `<script>`:
+
+| Componente | Persistente? | Inicialização | Limpeza |
+| :--- | :--- | :--- | :--- |
+| `Layout.astro` | casca | — | — |
+| `NavMenu.astro` | sim (`nav-menu`) | Uma vez, no load do módulo | Não precisa (persiste); fecha o drawer em `astro:page-load` |
+| `ReturnButton.astro` | sim (`return-button`) | Uma vez | Recalcula visibilidade em `astro:page-load` |
+| `GlobalBackgroundVideo.astro` | sim (`global-video-player`) | Uma vez | Para o vídeo em `astro:before-preparation` |
+| `Home.astro` | não | Sem script GSAP (só colagem) | — |
+| `ShowcaseLayout.astro` | não | A cada `astro:page-load` em `/showcase/*` | Listener próprio em `astro:before-swap` (self-remove + `observer.kill()`) |
+| `ArchiveGallery.astro` | não | A cada `astro:page-load` em `/archive` | Listener próprio em `astro:before-swap` (self-remove + `observer.kill()` / remove scroll) |
+| `VideoHoverTrigger.astro` | não | A cada `astro:page-load` em `/branding` e `/trabalhos` | Listeners idempotentes (`data-hover-bound`); morrem com o nó |
+| `ResponsiveImage.astro` | não | Load do módulo + `astro:page-load` | Listeners idempotentes (`data-load-bound`); morrem com o nó |

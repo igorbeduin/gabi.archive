@@ -1,0 +1,229 @@
+---
+import NavDrawer from './NavDrawer.astro';
+---
+
+<div class="nav-menu-wrapper">
+    <button
+        class="nav-trigger"
+        id="nav-trigger"
+        aria-label="Abrir menu de navegação"
+        aria-expanded="false"
+        aria-controls="nav-drawer"
+    >
+        <img src="/images/flor-menu.svg" alt="" class="nav-trigger__icon" />
+    </button>
+    <NavDrawer />
+</div>
+
+<script>
+    import { gsap } from "gsap";
+
+    function initNavMenu() {
+        const trigger = document.getElementById("nav-trigger");
+        const drawer = document.getElementById("nav-drawer");
+        const wrapper = trigger?.closest(".nav-menu-wrapper");
+
+        if (!trigger || !drawer) {
+            return;
+        }
+
+        let isOpen = false;
+
+        syncBgColorState();
+        syncHomeVisibility();
+        syncCompactSize();
+
+        function getFocusables(container: HTMLElement) {
+            return Array.from(
+                container.querySelectorAll(
+                    'a[href], button, [tabindex]:not([tabindex="-1"])'
+                )
+            ) as HTMLElement[];
+        }
+
+        // Registrado uma única vez no init. Antes o listener era criado dentro
+        // do `onComplete` de cada abertura, empilhando um handler por abertura.
+        function handleDrawerKeydown(e: KeyboardEvent) {
+            if (!isOpen || e.key !== 'Tab') {
+                return;
+            }
+
+            const focusables = getFocusables(drawer as HTMLElement);
+            if (focusables.length === 0) {
+                return;
+            }
+
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+
+            if (e.shiftKey) {
+                if (document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                }
+            } else {
+                if (document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+        }
+
+        function focusFirstItem(container: HTMLElement) {
+            getFocusables(container)[0]?.focus();
+        }
+
+        drawer.addEventListener('keydown', handleDrawerKeydown);
+
+        // A regra global de `prefers-reduced-motion` (global.scss) zera
+        // transições e animações CSS, mas não alcança tweens do GSAP — item
+        // 7.13. Checar a cada chamada (não guardar num const) porque a
+        // preferência pode mudar em runtime sem reload da página.
+        function prefersReducedMotion() {
+            return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        }
+
+        function openDrawer() {
+            isOpen = true;
+            trigger?.setAttribute("aria-expanded", "true");
+            drawer?.setAttribute("aria-modal", "true");
+            drawer?.classList.add("is-open");
+            // Precisa sair da árvore de foco inerte antes do tween começar,
+            // senão o primeiro Tab durante a animação não alcança os links.
+            if (drawer) {
+                drawer.inert = false;
+            }
+
+            gsap.to(drawer, {
+                opacity: 1,
+                x: 0,
+                duration: prefersReducedMotion() ? 0 : 0.4,
+                ease: "power2.out",
+                onComplete: () => {
+                    if (drawer) {
+                        focusFirstItem(drawer);
+                    }
+                }
+            });
+        }
+
+        function closeDrawer() {
+            isOpen = false;
+            trigger?.setAttribute("aria-expanded", "false");
+            drawer?.setAttribute("aria-modal", "false");
+            // Fechado, os cinco links não devem mais ser alcançáveis por
+            // Tab (item 7.12) — a classe `is-open` só controlava opacidade e
+            // pointer-events, que não tiram elemento do fluxo de foco.
+            if (drawer) {
+                drawer.inert = true;
+            }
+
+            gsap.to(drawer, {
+                opacity: 0,
+                x: -20,
+                duration: prefersReducedMotion() ? 0 : 0.3,
+                ease: "power2.in",
+                onComplete: () => {
+                    drawer?.classList.remove("is-open");
+                },
+            });
+        }
+
+        function syncBgColorState() {
+            const bgColor = document.body.dataset.bgColor;
+            const isDark = bgColor === 'dark';
+            trigger?.classList.toggle('nav-trigger--light', isDark);
+        }
+
+        function syncHomeVisibility() {
+            // O mockup não mostra a flor na Home: a navegação ali é feita
+            // pelos rótulos coloridos do rodapé (ver M6-05).
+            const isHome = window.location.pathname === '/';
+
+            if (isOpen && isHome) {
+                closeDrawer();
+            }
+
+            wrapper?.classList.toggle('nav-menu-wrapper--hidden', isHome);
+        }
+
+        function syncCompactSize() {
+            // A flor do Showcase é visivelmente menor no mockup (prancha 11),
+            // proporcional ao cabeçalho discreto daquela tela.
+            const isShowcase = window.location.pathname.startsWith('/showcase');
+            trigger?.classList.toggle('nav-trigger--compact', isShowcase);
+        }
+
+        trigger.addEventListener("click", () => {
+            isOpen ? closeDrawer() : openDrawer();
+        });
+
+        document.addEventListener("click", (e) => {
+            if (
+                isOpen &&
+                !trigger.contains(e.target as Node) &&
+                !drawer.contains(e.target as Node)
+            ) {
+                closeDrawer();
+            }
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && isOpen) {
+                closeDrawer();
+                trigger.focus(); 
+            }
+        });
+
+        document.addEventListener("astro:page-load", () => {
+            if (isOpen) {
+                closeDrawer();
+            }
+            syncBgColorState();
+            syncHomeVisibility();
+            syncCompactSize();
+        });
+    }
+
+    initNavMenu();
+</script>
+
+<style lang="scss">
+    .nav-menu-wrapper {
+        display: flex;
+        align-items: center;
+        opacity: 1;
+        transition: opacity $transition-default $ease-default;
+
+        &--hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
+    .nav-trigger {
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 8px;
+        transition: transform $transition-fast $ease-default;
+        &:hover {
+            transform: scale(1.1);
+        }
+        &__icon {
+            width: 120px;
+            height: 120px;
+            object-fit: contain;
+            transition: width $transition-default $ease-default, height $transition-default $ease-default;
+        }
+
+        &--light &__icon {
+            filter: brightness(2);
+        }
+
+        &--compact &__icon {
+            width: 72px;
+            height: 72px;
+        }
+    }
+</style>

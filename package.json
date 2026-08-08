@@ -1,5 +1,5 @@
 {
-  "name": "temp",
+  "name": "gabi.archive",
   "type": "module",
   "version": "0.0.1",
   "engines": {
@@ -9,14 +9,46 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "assets:placeholders": "node scripts/fetch-placeholders.js",
+    "assets:optimize": "node scripts/optimize-assets.js",
+    "audit:lighthouse": "node scripts/lighthouse-baseline.js",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "typecheck": "astro check",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "cf:login": "wrangler login",
+    "cf:whoami": "wrangler whoami",
+    "pages:build": "npm run build",
+    "pages:project:create": "wrangler pages project create gabi-archive --production-branch=main",
+    "pages:deploy": "npm run pages:build && wrangler pages deploy dist --project-name=gabi-archive --branch=main",
+    "pages:dev": "wrangler pages dev dist --port 8788"
   },
   "dependencies": {
-    "astro": "^7.1.3",
+    "@nanostores/persistent": "^1.3.5",
+    "astro": "^7.1.5",
     "gsap": "^3.15.0",
     "nanostores": "^1.4.1"
   },
   "devDependencies": {
-    "sass": "^1.102.0"
+    "@astrojs/check": "^0.9.10",
+    "@axe-core/playwright": "^4.12.1",
+    "@biomejs/biome": "2.5.6",
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^26.1.2",
+    "@vitest/ui": "^4.1.10",
+    "jsdom": "^30.0.1",
+    "lighthouse": "^13.4.1",
+    "sass": "^1.102.0",
+    "sharp": "^0.35.3",
+    "ttf2woff2": "^8.0.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10",
+    "wrangler": "^4.120.0",
+    "zod": "^4.4.3"
   }
 }

@@ -1,0 +1,88 @@
+---
+/**
+ * NavDrawer.astro
+ *
+ * Overlay de navegação aberto pelo NavMenu.
+ * Links: About Me, Archive, Branding, Trabalhos Selecionados, Contato
+ * Cada link usa DynamicTitle para a estilização de marca.
+ */
+import DynamicTitle from './DynamicTitle.astro';
+
+const navLinks = [
+  { href: '/about', lines: [{ text: 'About me' }] },
+  { href: '/archive', lines: [{ text: 'Archive' }] },
+  { href: '/branding', lines: [{ text: 'Branding' }] },
+  {
+    href: '/trabalhos',
+    lines: [{ text: 'Trabalhos' }, { text: 'Selecionados', offsetY: '-15px' }],
+  },
+  { href: '/contato', lines: [{ text: 'Contato' }] },
+];
+---
+
+<div
+  class="nav-drawer"
+  id="nav-drawer"
+  role="dialog"
+  aria-label="Menu de navegação"
+  inert
+>
+  <nav>
+    <ul class="nav-drawer__list">
+      {
+        navLinks.map((link) => (
+          <li class="nav-drawer__item">
+          <a href={link.href} class="nav-drawer__link">
+            {link.lines.map(line => (
+              <DynamicTitle 
+                text={line.text} 
+                tag="span" 
+                size="xl" 
+                outlined={true} 
+                style={line.offsetY ? `margin-top: ${line.offsetY}` : undefined}
+              />
+            ))}
+          </a>
+        </li>
+        ))
+      }
+    </ul>
+  </nav>
+</div>
+
+<style lang="scss">
+  .nav-drawer {
+    display: flex;
+    align-items: center;
+    opacity: 0;
+    transform: translateX(-20px);
+    pointer-events: none;
+    margin-left: 0.5rem; // Reduzido o espaçamento em relação à flor
+
+    &.is-open {
+      pointer-events: auto;
+    }
+
+    &__list {
+      list-style: none;
+      display: flex;
+      flex-direction: row;
+      gap: 2.5rem; // Aumentado bastante a distância entre opções
+      align-items: center;
+    }
+
+    &__link {
+      color: $color-text-dark;
+      text-decoration: none;
+      transition: transform $transition-fast;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 0.8;
+
+      &:hover {
+        transform: scale(1.05);
+      }
+    }
+  }
+</style>

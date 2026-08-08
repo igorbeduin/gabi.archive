@@ -1,0 +1,131 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('Nav Drawer label overlap', () => {
+  /**
+   * A falha mais visível da auditoria visual: "Selecionados" usava
+   * `transform: translateX(-25px)`, que desloca visualmente sem alterar a
+   * caixa reservada pelo flex, invadindo os rótulos vizinhos. O teste
+   * verifica a ausência de sobreposição horizontal entre os cinco itens.
+   */
+  test('menu labels should not overlap horizontally when open', async ({ page }) => {
+    await page.goto('/about');
+    await page.locator('#nav-trigger').click();
+    await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+
+    const items = page.locator('.nav-drawer__item');
+    const boxes = await items.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().toJSON())
+    );
+
+    expect(boxes).toHaveLength(5);
+
+    for (let i = 0; i < boxes.length - 1; i++) {
+      // Os itens estão em uma única linha (flex-direction: row): o próximo
+      // item só pode começar depois que o atual termina.
+      expect(boxes[i + 1].left).toBeGreaterThanOrEqual(boxes[i].right);
+    }
+  });
+
+  /** Mesmo defeito, mesma construção, repetido no rodapé da Home (item 6.1 da M6-02). */
+  test('home footer labels should not overlap horizontally', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'footer row layout is a desktop mockup assertion');
+    await page.goto('/');
+
+    const items = page.locator('.collage__nav > *');
+    const boxes = await items.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().toJSON())
+    );
+
+    for (let i = 0; i < boxes.length - 1; i++) {
+      expect(boxes[i + 1].left).toBeGreaterThanOrEqual(boxes[i].right);
+    }
+  });
+});
+
+test.describe('Nav Drawer focus trap (item 7.12)', () => {
+  test('closed drawer links should not be reachable by Tab', async ({ page }) => {
+    await page.goto('/about');
+
+    await expect(page.locator('#nav-drawer')).toHaveJSProperty('inert', true);
+  });
+
+  test('open drawer should release the focus trap', async ({ page }) => {
+    await page.goto('/about');
+
+    await page.locator('#nav-trigger').click();
+    await expect(page.locator('#nav-drawer')).toHaveJSProperty('inert', false);
+  });
+});
+
+test.describe('Nav Menu compact size on Showcase (item 6.4 da M6-01)', () => {
+  test('flower icon should shrink on the Showcase route', async ({ page }) => {
+    await page.goto('/showcase/leticia-piercer');
+
+    // Espera a classe e o fim da transição de width (0.3s) — medir no
+    // mesmo tick da classe ainda pegava os 120px intermediários.
+    const trigger = page.locator('#nav-trigger');
+    await expect(trigger).toHaveClass(/nav-trigger--compact/);
+
+    const icon = page.locator('.nav-trigger__icon');
+    await expect
+      .poll(async () => {
+        const box = await icon.boundingBox();
+        return box?.width ?? 0;
+      })
+      .toBeLessThan(100);
+  });
+
+  test('flower icon should keep the default size elsewhere', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'default flower size threshold is desktop-sized');
+    await page.goto('/about');
+
+    const icon = page.locator('.nav-trigger__icon');
+    const box = await icon.boundingBox();
+
+    expect(box?.width).toBeGreaterThan(100);
+  });
+});
+
+test.describe('Return Button visual update (M6-02)', () => {
+  test('text should render in upper case', async ({ page }) => {
+    await page.goto('/showcase/leticia-piercer');
+
+    const text = page.locator('#return-button .return-button__text');
+    await expect(text).toHaveCSS('text-transform', 'uppercase');
+  });
+
+  test('arrow should be a CSS triangle, not the old arrow glyph', async ({ page }) => {
+    await page.goto('/showcase/leticia-piercer');
+
+    const arrow = page.locator('#return-button .return-button__arrow');
+    await expect(arrow).toHaveText('');
+    await expect(arrow).toHaveCSS('border-right-style', 'solid');
+  });
+});
+
+test.describe('Menu label halo follows the page background (M6-02)', () => {
+  /**
+   * Sobre o rosa do About, o halo precisa ficar claro para manter contraste
+   * (mockup 04). Em qualquer outra rota de fundo claro/escuro, o halo
+   * permanece o rosa padrão do componente.
+   */
+  test('should use the light halo on the pink About background', async ({ page }) => {
+    await page.goto('/about');
+
+    const color = await page
+      .locator('.nav-drawer__link[href="/about"] .dynamic-title__pixel')
+      .evaluate((el) => getComputedStyle(el, '::before').color);
+
+    expect(color).toBe('rgb(253, 241, 251)');
+  });
+
+  test('should keep the default pink halo on the Archive route', async ({ page }) => {
+    await page.goto('/archive');
+
+    const color = await page
+      .locator('.nav-drawer__link[href="/archive"] .dynamic-title__pixel')
+      .evaluate((el) => getComputedStyle(el, '::before').color);
+
+    expect(color).toBe('rgb(253, 197, 246)');
+  });
+});

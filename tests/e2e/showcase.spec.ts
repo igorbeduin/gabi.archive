@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+
+async function wheelDown(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new WheelEvent('wheel', {
+        deltaY: 120,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  });
+}
+
+test.describe('Showcase Route', () => {
+  test('should render leticia-piercer case with content layer data', async ({ page }) => {
+    const response = await page.goto('/showcase/leticia-piercer');
+
+    expect(response?.status()).toBe(200);
+
+    // M6-04: a tela tipográfica de 100dvh sumiu — o case abre direto na
+    // mídia. O <h1> permanece só para hierarquia (visually-hidden).
+    const title = page.locator('h1.visually-hidden');
+    await expect(title).toHaveText('Leticila Piercer');
+    await expect(page.locator('.showcase-layout__header')).toHaveCount(0);
+    await expect(page.locator('h1.showcase-layout__title')).toHaveCount(0);
+
+    const mediaItems = page.locator('.showcase-media');
+    await expect(mediaItems).toHaveCount(3);
+    await expect(mediaItems.first()).toBeInViewport();
+
+    const images = page.locator('.showcase-media__image');
+    await expect(images).toHaveCount(3);
+
+    const video = page.locator('.showcase-media__video');
+    await expect(video).toHaveCount(0);
+  });
+
+  /**
+   * Cada mídia é uma seção de viewport; wheel/Observer leva à última.
+   * Presença no DOM não basta — a seção ativa precisa trocar.
+   */
+  test('should reach the last media section via Observer wheel', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/showcase/leticia-piercer');
+
+    const sections = page.locator('.showcase-section');
+    await expect(sections).toHaveCount(3);
+    await expect(sections.first()).toHaveClass(/showcase-section--active/);
+
+    await wheelDown(page);
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    // `isAnimating` só libera no onComplete da timeline (~1.1s).
+    await page.waitForTimeout(1200);
+
+    await wheelDown(page);
+    await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await expect(page.locator('.showcase-media').last()).toBeInViewport();
+  });
+});

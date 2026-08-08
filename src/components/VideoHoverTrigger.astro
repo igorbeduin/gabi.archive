@@ -1,0 +1,61 @@
+---
+interface Props {
+  videoSrc: string;
+  slug: string;
+}
+
+const { videoSrc, slug } = Astro.props;
+---
+
+<a
+  href={`/showcase/${slug}`}
+  class="video-hover-trigger"
+  data-video-src={videoSrc}
+>
+  <slot />
+</a>
+
+<script>
+  import { hideVideoHover, showVideoHover } from '../lib/video-hover';
+
+  // O timer é compartilhado por todos os triggers (src/lib/video-hover.ts):
+  // ao mover o cursor de um card para o outro, o leave do primeiro não pode
+  // derrubar a mídia que o enter do segundo acabou de pedir (ADR 003).
+
+  function initVideoHoverTriggers() {
+    const triggers = document.querySelectorAll('.video-hover-trigger');
+
+    triggers.forEach((trigger) => {
+      const el = trigger as HTMLElement;
+      if (el.dataset.hoverBound === 'true') return;
+      el.dataset.hoverBound = 'true';
+
+      function showMedia() {
+        const src = el.dataset.videoSrc;
+        if (src) {
+          showVideoHover(src);
+        }
+      }
+
+      function hideMedia() {
+        hideVideoHover();
+      }
+
+      el.addEventListener('mouseenter', showMedia);
+      el.addEventListener('mouseleave', hideMedia);
+
+      // Item 7.14: mouseenter/mouseleave não têm equivalente por teclado.
+      // focus/blur no próprio link cobrem a navegação por Tab; o CSS de
+      // :focus-visible (global.scss) já dá o indicador visual de foco.
+      el.addEventListener('focus', showMedia);
+      el.addEventListener('blur', hideMedia);
+    });
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    const path = window.location.pathname;
+    if (path === '/branding' || path === '/trabalhos') {
+      initVideoHoverTriggers();
+    }
+  });
+</script>

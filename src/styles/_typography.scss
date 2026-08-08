@@ -1,0 +1,81 @@
+// ==============================================
+// Sistema Tipográfico — gabi.archive
+// ==============================================
+
+// --- @font-face: Aptos (Corpo de Texto) ---
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptosregular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    size-adjust: 100%;
+    ascent-override: 90%;
+}
+
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptosbold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptositalic.woff2') format('woff2');
+    font-weight: 400;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptosbolditalic.woff2') format('woff2');
+    font-weight: 700;
+    font-style: italic;
+    font-display: swap;
+}
+
+// --- @font-face: Aptos Display (Títulos e Destaque) ---
+@font-face {
+    font-family: 'Aptos Display';
+    src: url('/fonts/aptosdisplay.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    size-adjust: 100%;
+    ascent-override: 90%;
+}
+
+@font-face {
+    font-family: 'Aptos Display';
+    src: url('/fonts/aptosdisplaybold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+// --- @font-face: PF Pixel Script (Primeira letra do DynamicTitle) ---
+@font-face {
+    font-family: 'PF Pixel Script';
+    src: url('/fonts/pfpixelscript.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+// --- Font Stacks ---
+$font-body: 'Aptos', system-ui, -apple-system, sans-serif;
+$font-display: 'Aptos Display', 'Aptos', system-ui, sans-serif;
+$font-pixel: 'PF Pixel Script', monospace;
+
+// --- Escala Tipográfica (fluid) ---
+$text-xs: clamp(0.7rem, 0.65rem + 0.25vw, 0.8rem);
+$text-sm: clamp(0.8rem, 0.75rem + 0.3vw, 0.95rem);
+$text-base: clamp(0.95rem, 0.85rem + 0.4vw, 1.1rem);
+$text-lg: clamp(1.15rem, 1rem + 0.6vw, 1.4rem);
+$text-xl: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+$text-2xl: clamp(2rem, 1.5rem + 2vw, 3.5rem);
+$text-3xl: clamp(3rem, 2rem + 3vw, 5.5rem);
+$text-hero: clamp(4rem, 2.5rem + 5vw, 8rem);

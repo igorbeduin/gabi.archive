@@ -1,0 +1,106 @@
+---
+interface Props {
+  src: string;
+  alt: string;
+  width?: number;
+  height?: number;
+  loading?: 'lazy' | 'eager';
+  class?: string;
+  /** Formato do fallback. Os assets originais são PNG; os placeholders, JPEG. */
+  ext?: 'png' | 'jpg';
+}
+
+const { src, alt, width, height, loading = 'lazy', class: className, ext = 'png' } = Astro.props;
+---
+
+<div class:list={['responsive-image-wrapper', className]}>
+  <picture>
+    <source srcset={`${src}.avif`} type="image/avif" />
+    <source srcset={`${src}.webp`} type="image/webp" />
+    <img
+      src={`${src}.${ext}`}
+      alt={alt}
+      width={width}
+      height={height}
+      loading={loading}
+      decoding="async"
+      class="responsive-image__img"
+    />
+  </picture>
+  <div class="placeholder-blur" aria-hidden="true"></div>
+</div>
+
+<script>
+  function initImageLoading() {
+    const images = document.querySelectorAll('.responsive-image__img');
+    images.forEach((img) => {
+      if (!(img instanceof HTMLImageElement)) return;
+      // O init roda no carregamento do módulo e a cada `astro:page-load`;
+      // a marca evita registrar o mesmo listener `load` mais de uma vez.
+      if (img.dataset.loadBound === 'true') return;
+      img.dataset.loadBound = 'true';
+
+      if (img.complete) {
+        img.dataset.loaded = 'true';
+      } else {
+        img.addEventListener('load', () => {
+          img.dataset.loaded = 'true';
+        });
+      }
+    });
+  }
+
+  document.addEventListener('astro:page-load', initImageLoading);
+  initImageLoading();
+</script>
+
+<style lang="scss">
+  .responsive-image-wrapper {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    width: 100%;
+    height: 100%;
+
+    picture, img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: opacity 0.3s ease;
+    }
+
+    img:not([data-loaded="true"]) {
+      opacity: 0;
+    }
+
+    img[data-loaded="true"] {
+      opacity: 1;
+    }
+
+    .placeholder-blur {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(100, 100, 100, 0.1), rgba(100, 100, 100, 0.05));
+      backdrop-filter: blur(20px);
+      animation: placeholder-pulse 1.5s ease-in-out infinite;
+      z-index: 1;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    // Duas armadilhas aqui. O `img` mora dentro do `<picture>`, então não é
+    // irmão do borrão e o seletor precisa subir até o wrapper. E a animação
+    // `placeholder-pulse` anima a própria `opacity`: enquanto ela estiver
+    // rodando, vence qualquer declaração normal e o borrão nunca some.
+    &:has(img[data-loaded='true']) .placeholder-blur {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
+  @keyframes placeholder-pulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+</style>

@@ -1,0 +1,270 @@
+---
+/**
+ * Painel institucional de `/about` (fundo rosa). Conteúdo em
+ * `src/data/about.json` — prancha 03 / M6-05.
+ */
+import about from '@data/about.json';
+import DynamicTitle from './DynamicTitle.astro';
+---
+
+<section class="about-panel" tabindex="0">
+  <h1 class="visually-hidden">About me</h1>
+
+  <div class="about-panel__manifesto">
+    {about.manifesto.map((block) =>
+      block.kind === 'staggered' ? (
+        <p class="about-panel__block about-panel__block--staggered">
+          {block.lines.map((line) => (
+            <span class="about-panel__stagger-line">{line}</span>
+          ))}
+        </p>
+      ) : (
+        <p class="about-panel__block">
+          {block.lines.map((line) => (
+            <span class="about-panel__line">{line}</span>
+          ))}
+        </p>
+      )
+    )}
+  </div>
+
+  <div class="about-panel__rule" aria-hidden="true" />
+
+  <div class="about-panel__clients">
+    <DynamicTitle text="Clientes" tag="h2" size="2xl" class="about-panel__heading" />
+    <ul class="about-panel__list">
+      {about.clients.map((client) => (
+        <li>{client}</li>
+      ))}
+    </ul>
+  </div>
+
+  <div class="about-panel__side">
+    <div class="about-panel__branding">
+      <DynamicTitle text="Branding" tag="h2" size="2xl" class="about-panel__heading" />
+      <ul class="about-panel__list">
+        {about.branding.map((entry) => (
+          <li>{entry}</li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="about-panel__trajectory">
+      <DynamicTitle text="Estudos" tag="h2" size="2xl" class="about-panel__heading" />
+      <DynamicTitle
+        text="Trabalhos"
+        tag="h2"
+        size="2xl"
+        class="about-panel__heading about-panel__heading--stacked"
+      />
+      <ul class="about-panel__jobs">
+        {about.trajectory.map((job) => (
+          <li class="about-panel__job">
+            <span class="about-panel__job-title">{job.title}</span>
+            <span class="about-panel__job-meta">{job.period}</span>
+            {job.role && <span class="about-panel__job-meta">{job.role}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+
+  <footer class="about-panel__footer">
+    <span>{about.footer.location}</span>
+    <span>{about.footer.role}</span>
+  </footer>
+</section>
+
+<style lang="scss">
+  .about-panel {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) 1px minmax(0, 0.85fr) minmax(0, 0.95fr);
+    grid-template-rows: 1fr auto;
+    column-gap: clamp(1rem, 2.5vw, 2.5rem);
+    row-gap: clamp(0.75rem, 2vh, 1.5rem);
+    width: 100%;
+    height: 100%;
+    padding: calc(#{$gutter} + 96px) clamp(1.25rem, 3vw, 3rem) clamp(1rem, 2.5vh, 2rem);
+    overflow: hidden;
+    align-content: stretch;
+    color: $color-text-dark;
+
+    &__manifesto {
+      grid-column: 1;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(1.25rem, 3vh, 2.5rem);
+      font-family: $font-body;
+      font-size: clamp(0.85rem, 0.75rem + 0.55vw, 1.15rem);
+      line-height: 1.35;
+      max-width: 36ch;
+    }
+
+    &__block {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15em;
+    }
+
+    &__line {
+      display: block;
+    }
+
+    &__stagger-line {
+      display: block;
+
+      &:nth-child(2) {
+        padding-left: 1.5em;
+      }
+
+      &:nth-child(3) {
+        padding-left: 3em;
+      }
+    }
+
+    &__rule {
+      grid-column: 2;
+      grid-row: 1;
+      width: 1px;
+      background: rgba($color-text-dark, 0.45);
+      align-self: stretch;
+      margin: 0.5rem 0;
+    }
+
+    &__clients {
+      grid-column: 3;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    &__side {
+      grid-column: 4;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(1.5rem, 4vh, 3rem);
+      min-width: 0;
+    }
+
+    &__heading {
+      margin-bottom: 0.65rem;
+    }
+
+    &__heading--stacked {
+      margin-top: -0.35em;
+      margin-bottom: 0.85rem;
+    }
+
+    &__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      font-family: $font-body;
+      font-size: clamp(0.65rem, 0.55rem + 0.35vw, 0.8rem);
+      line-height: 1.45;
+      text-transform: none;
+    }
+
+    &__jobs {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    &__job {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      font-family: $font-body;
+      font-size: clamp(0.7rem, 0.6rem + 0.35vw, 0.85rem);
+      line-height: 1.3;
+    }
+
+    &__job-title {
+      font-weight: 700;
+    }
+
+    &__job-meta {
+      font-weight: 400;
+      opacity: 0.9;
+    }
+
+    &__footer {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: $font-body;
+      font-size: $text-sm;
+      gap: 1rem;
+    }
+  }
+
+  @media (max-width: $bp-desktop) {
+    .about-panel {
+      grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+      overflow-y: auto;
+
+      &__manifesto {
+        grid-column: 1;
+        grid-row: 1;
+      }
+
+      &__rule {
+        grid-column: 2;
+        grid-row: 1 / 3;
+      }
+
+      &__clients {
+        grid-column: 3;
+        grid-row: 1;
+      }
+
+      &__side {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        flex-direction: row;
+        align-items: flex-start;
+      }
+
+      &__footer {
+        grid-row: 3;
+      }
+    }
+  }
+
+  @media (max-width: $bp-tablet) {
+    .about-panel {
+      grid-template-columns: 1fr;
+      padding-top: calc(#{$gutter} + 100px);
+
+      &__rule {
+        display: none;
+      }
+
+      &__manifesto,
+      &__clients,
+      &__side,
+      &__footer {
+        grid-column: 1;
+      }
+
+      &__side {
+        flex-direction: column;
+      }
+    }
+  }
+</style>

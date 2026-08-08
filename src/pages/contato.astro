@@ -1,0 +1,16 @@
+---
+import ContatoPanel from '@components/ContatoPanel.astro';
+import Layout from '@layouts/Layout.astro';
+
+/**
+ * Contato é o espelho escuro do About Me (prancha 14 / dossiê). Não há
+ * e-mail nem Instagram no desenho aprovado — os links fictícios saíram.
+ * Títulos "Clientes"/"Branding" ficam visíveis (provável artefato da
+ * prancha; item 7.32). Cor de fundo e tipografia ficam nesta rota /
+ * ContatoPanel — sem prop de tema compartilhada.
+ */
+---
+
+<Layout title="Contato" bgColor="dark">
+  <ContatoPanel />
+</Layout>

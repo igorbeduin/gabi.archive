@@ -1,24 +1,30 @@
-// Variáveis do Design System (Gabi Archive)
+// ==============================================
+// Design Tokens — gabi.archive
+// ==============================================
 
-// Cores Base
-$color-offwhite: #F5F5F5;
-$color-black: #0A0A0A;
-$color-pink: #FF69B4; // Sotaque da marca (flor, highlights)
+// --- Cores Base ---
+$color-bg-light:   #f2f2f2;    // Cinza-branco neutro (Home), amostrado da prancha 01
+$color-bg-pink:    #ffc6f8;    // Rosa pastel do About Me (amostrado da prancha 03)
+$color-bg-dark:    #0a0a0a;    // Quase-preto (Contato)
+$color-text-dark:  #1a1a1a;    // Tipografia sobre fundo claro
+$color-text-light: #f5f5f0;    // Tipografia sobre fundo escuro
+$color-accent:     #e8528a;    // Rosa — sotaque da marca (flor, highlights)
 
-// Tipografia
-// Placeholder para as fontes do projeto. A serem substituídas pelos arquivos/links reais.
-$font-body: 'Helvetica Neue', Arial, sans-serif; // Fonte comum de texto
-$font-title-pixel: 'Press Start 2P', monospace; // Fonte pixelada
-$font-title-common: 'Times New Roman', serif; // Fonte comum de título
+// --- Espaçamento e Layout ---
+$viewport-width:  100vw;
+$viewport-height: 100dvh;      // dvh é mais confiável em mobile que vh
+$gutter:          clamp(16px, 2vw, 32px);
+$nav-z-index:     1000;
+$video-z-index:   -1;
 
-// Z-Indexes Globais (Para componentes flutuantes)
-$z-index-base: 1;
-$z-index-content: 10;
-$z-index-floating: 100; // Menus e botões persistentes
-$z-index-modal: 1000; // Modal de navegação ou overlays de vídeo em fullscreen
-
-// Breakpoints
-$bp-mobile: 480px;
-$bp-tablet: 768px;
+// --- Breakpoints ---
+$bp-mobile:  480px;
+$bp-tablet:  768px;
 $bp-desktop: 1024px;
-$bp-large: 1440px;
+$bp-wide:    1440px;
+
+// --- Timing (Animações GSAP) ---
+$transition-fast:    0.2s;
+$transition-default: 0.3s;
+$transition-slow:    0.6s;
+$ease-default:       cubic-bezier(0.25, 0.1, 0.25, 1);

@@ -1,35 +1,115 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
-import Navigation from '../components/Navigation.astro';
-import BackButton from '../components/BackButton.astro';
-import { getNavConfig } from '../utils/navConfig';
+import GlobalBackgroundMedia from '@components/GlobalBackgroundMedia.astro';
+import NavMenu from '@components/NavMenu.astro';
+import ReturnButton from '@components/ReturnButton.astro';
+import SeoHead from '@components/SeoHead.astro';
 
-const { title = "Gabi.Archive" } = Astro.props;
+interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article';
+  bgColor?: 'light' | 'dark' | 'pink';
+}
 
-// Pega o path atual para configurar os elementos persistentes
+const {
+  title,
+  description = 'Portfólio digital de Gabi — Designer Gráfico e Artista Multimídia',
+  image,
+  type,
+  bgColor = 'light',
+} = Astro.props;
+
 const currentPath = Astro.url.pathname;
-const navConfig = getNavConfig(currentPath);
 ---
 
-<!DOCTYPE html>
-<html lang="pt-BR" data-current-path={currentPath}>
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{title}</title>
-  <ClientRouter />
-</head>
-<body>
-  
-  <Navigation styleType={navConfig.style} isHidden={navConfig.isHidden} />
-  <BackButton />
+<html lang="pt-BR">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="alternate icon" href="/favicon.ico" />
 
-  <main id="smooth-wrapper">
-    <div id="smooth-content">
-      <slot />
-    </div>
-  </main>
+        <link rel="preload" href="/fonts/aptosregular.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/fonts/aptosdisplay.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/fonts/pfpixelscript.woff2" as="font" type="font/woff2" crossorigin />
 
-</body>
+        <SeoHead title={title} description={description} image={image} type={type} />
+        <ClientRouter />
+        <slot name="head" />
+    </head>
+
+    <body class:list={[`bg-${bgColor}`]} data-path={currentPath} data-bg-color={bgColor}>
+        <a href="#main-content" class="skip-link">Pular para o conteúdo</a>
+        
+        <nav transition:persist="nav-menu" class="global-nav">
+            <NavMenu />
+        </nav>
+
+        <div transition:persist="return-button" class="global-return">
+            <ReturnButton />
+        </div>
+
+        <div transition:persist="global-video-player" class="global-video">
+            <GlobalBackgroundMedia />
+        </div>
+
+        <main id="main-content" class="page-content">
+            <slot />
+        </main>
+    </body>
 </html>
+
+<style lang="scss">
+    body {
+        width: $viewport-width;
+        height: $viewport-height;
+        overflow: hidden;
+        position: relative;
+
+        &.bg-light {
+            background-color: $color-bg-light;
+            color: $color-text-dark;
+        }
+
+        &.bg-dark {
+            background-color: $color-bg-dark;
+            color: $color-text-light;
+        }
+        &.bg-pink {
+            background-color: $color-bg-pink;
+            color: $color-text-dark;
+        }
+    }
+
+    .page-content {
+        width: 100%;
+        height: 100%;
+        position: relative;
+    }
+
+    .global-nav,
+    .global-return {
+        position: fixed;
+        top: $gutter;
+        z-index: $nav-z-index;
+    }
+
+    .global-nav {
+        left: $gutter;
+    }
+
+    .global-return {
+        right: $gutter;
+    }
+
+    .global-video {
+        position: fixed;
+        inset: 0;
+        z-index: $video-z-index;
+        pointer-events: none;
+    }
+</style>

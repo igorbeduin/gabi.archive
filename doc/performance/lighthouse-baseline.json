@@ -1,0 +1,143 @@
+{
+  "generatedAt": "2026-08-04T03:16:12.164Z",
+  "baseUrl": "http://localhost:4321",
+  "formFactor": "desktop",
+  "routes": [
+    {
+      "route": "/",
+      "name": "home",
+      "fetchTime": "2026-08-04T03:15:31.685Z",
+      "categories": {
+        "performance": 67,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100
+      },
+      "vitals": {
+        "LCP": {
+          "display": "32.0 s",
+          "numeric": 32001.6167,
+          "score": 0
+        },
+        "CLS": {
+          "display": "0.005",
+          "numeric": 0.004700291257086389,
+          "score": 1
+        },
+        "INP": null,
+        "TBT": {
+          "display": "110 ms",
+          "numeric": 107,
+          "score": 0.96
+        },
+        "FCP": {
+          "display": "1.5 s",
+          "numeric": 1514.92505,
+          "score": 0.55
+        }
+      }
+    },
+    {
+      "route": "/about",
+      "name": "about",
+      "fetchTime": "2026-08-04T03:15:41.775Z",
+      "categories": {
+        "performance": 86,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100
+      },
+      "vitals": {
+        "LCP": {
+          "display": "1.9 s",
+          "numeric": 1880.77175,
+          "score": 0.67
+        },
+        "CLS": {
+          "display": "0",
+          "numeric": 0,
+          "score": 1
+        },
+        "INP": null,
+        "TBT": {
+          "display": "70 ms",
+          "numeric": 68.57717500000001,
+          "score": 0.99
+        },
+        "FCP": {
+          "display": "1.5 s",
+          "numeric": 1451.385875,
+          "score": 0.59
+        }
+      }
+    },
+    {
+      "route": "/branding",
+      "name": "branding",
+      "fetchTime": "2026-08-04T03:15:51.996Z",
+      "categories": {
+        "performance": 85,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100
+      },
+      "vitals": {
+        "LCP": {
+          "display": "2.0 s",
+          "numeric": 1953.1304,
+          "score": 0.64
+        },
+        "CLS": {
+          "display": "0",
+          "numeric": 0,
+          "score": 1
+        },
+        "INP": null,
+        "TBT": {
+          "display": "0 ms",
+          "numeric": 0,
+          "score": 1
+        },
+        "FCP": {
+          "display": "1.5 s",
+          "numeric": 1467.5978,
+          "score": 0.58
+        }
+      }
+    },
+    {
+      "route": "/showcase/leticia-piercer",
+      "name": "showcase",
+      "fetchTime": "2026-08-04T03:16:04.080Z",
+      "categories": {
+        "performance": 84,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100
+      },
+      "vitals": {
+        "LCP": {
+          "display": "2.1 s",
+          "numeric": 2111.6659999999997,
+          "score": 0.59
+        },
+        "CLS": {
+          "display": "0",
+          "numeric": 0,
+          "score": 1
+        },
+        "INP": null,
+        "TBT": {
+          "display": "0 ms",
+          "numeric": 0,
+          "score": 1
+        },
+        "FCP": {
+          "display": "1.4 s",
+          "numeric": 1404.0829999999999,
+          "score": 0.62
+        }
+      }
+    }
+  ]
+}

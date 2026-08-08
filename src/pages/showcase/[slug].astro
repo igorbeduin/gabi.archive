@@ -1,0 +1,90 @@
+---
+import { getCollection } from 'astro:content';
+import ResponsiveImage from '@components/ResponsiveImage.astro';
+import ShowcaseLayout from '@components/ShowcaseLayout.astro';
+import Layout from '@layouts/Layout.astro';
+
+export async function getStaticPaths() {
+  const cases = await getCollection('showcase');
+  return cases.map((entry) => ({
+    params: { slug: entry.data.slug },
+    props: { caseData: entry.data },
+  }));
+}
+
+const { caseData } = Astro.props;
+---
+
+<Layout
+  title={caseData.title}
+  description={caseData.description}
+  image={caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src}
+  type="article"
+>
+  <ShowcaseLayout title={caseData.title}>
+    {caseData.media.map((item, index) => (
+      <section class:list={['showcase-section', { 'showcase-section--active': index === 0 }]}>
+        <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>
+          {item.type === 'video' && (
+            <video
+              src={item.src}
+              autoplay
+              muted
+              loop
+              playsinline
+              class="showcase-media__video"
+            />
+          )}
+          {item.type === 'gif' && (
+            <img src={item.src} alt={item.alt} loading="lazy" class="showcase-media__image" />
+          )}
+          {item.type === 'image' && (
+            <ResponsiveImage
+              src={item.src.replace(/\.[^/.]+$/, '')}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              class="showcase-media__image"
+            />
+          )}
+        </div>
+      </section>
+    ))}
+  </ShowcaseLayout>
+</Layout>
+
+<style lang="scss">
+  .showcase-media {
+    width: 100%;
+    max-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(1rem, 4vh, 3rem) clamp(1rem, 4vw, 3rem);
+
+    &--full {
+      img,
+      video {
+        width: 100%;
+        height: auto;
+        max-height: calc(100dvh - 2 * clamp(1rem, 4vh, 3rem));
+        object-fit: contain;
+        display: block;
+      }
+    }
+
+    &__video {
+      width: 100%;
+      height: auto;
+      max-height: calc(100dvh - 2 * clamp(1rem, 4vh, 3rem));
+      object-fit: contain;
+    }
+
+    &__image {
+      width: 100%;
+      height: auto;
+      max-height: calc(100dvh - 2 * clamp(1rem, 4vh, 3rem));
+      object-fit: contain;
+    }
+  }
+</style>

@@ -1,0 +1,141 @@
+---
+import ResponsiveImage from './ResponsiveImage.astro';
+
+interface Props {
+  src: string;
+  alt: string;
+  title: string;
+  date: string;
+  client?: string;
+  ext?: 'png' | 'jpg';
+  width?: number;
+  height?: number;
+  /** false desliga ids/aria do tooltip (ex.: peça decorativa). */
+  interactive?: boolean;
+}
+
+const { src, alt, title, date, ext, width, height, interactive = true } = Astro.props;
+
+const aspect = width && height && height > 0 ? width / height : 1;
+// Peças de proporções próprias: retratos ficam mais altos, paisagens mais
+// largas e baixas — sem a altura fixa de 50% que forçava a grade regular.
+const heightVh = Math.min(40, Math.max(18, 28 / Math.sqrt(aspect)));
+const tooltipId = interactive ? `archive-tip-${src.replace(/[^a-z0-9_-]/gi, '')}` : undefined;
+
+// Mockup (prancha 07): duas linhas — `2026,` / `Zine Soft and Gentle.`
+const dateLine = date.endsWith(',') ? date : `${date},`;
+const titleLine = title.endsWith('.') ? title : `${title}.`;
+---
+
+<figure
+  class="archive-item"
+  role="group"
+  aria-label={interactive ? title : undefined}
+  aria-describedby={tooltipId}
+  style={`--item-height: ${heightVh}vh; --w: ${width ?? 1}; --h: ${height ?? 1};`}
+>
+  <div class="archive-item__image-container">
+    <ResponsiveImage
+      src={src.replace(/\.[^/.]+$/, '')}
+      ext={ext}
+      alt={alt}
+      width={width}
+      height={height}
+      class="archive-item__image"
+      loading="lazy"
+    />
+  </div>
+  <figcaption class="archive-item__tooltip" id={tooltipId} aria-hidden={interactive ? undefined : 'true'}>
+    <span class="archive-item__date">{dateLine}</span>
+    <span class="archive-item__title">{titleLine}</span>
+  </figcaption>
+</figure>
+
+<style lang="scss">
+  .archive-item {
+    position: relative;
+    flex-shrink: 0;
+    height: var(--item-height);
+    aspect-ratio: var(--w) / var(--h);
+    width: auto;
+    // Moldura rosa só no hover no <figure> (sem overflow:hidden).
+    // box-shadow no __image-container era clipado pelo overflow:hidden.
+    // Espessura: --archive-frame (atual 14px). Para testar: 3 | 6 | 8 | 12 | 16.
+    --archive-frame: 14px;
+    box-shadow: 0 0 0 0 $color-bg-pink;
+    transition: box-shadow $transition-fast $ease-default;
+
+    &__image-container {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+
+      :global(.responsive-image-wrapper) {
+        display: block;
+        height: 100%;
+        width: 100%;
+      }
+
+      :global(picture),
+      :global(img) {
+        height: 100%;
+        width: 100%;
+        max-width: none;
+        object-fit: contain;
+        display: block;
+      }
+    }
+
+    &__tooltip {
+      position: absolute;
+      // Canto superior direito do tip = canto inferior direito da moldura
+      // (borda externa do box-shadow de --archive-frame).
+      top: calc(100% + var(--archive-frame));
+      right: calc(-1 * var(--archive-frame));
+      bottom: auto;
+      left: auto;
+      transform: none;
+      max-width: 45%;
+      width: max-content;
+      min-width: 0;
+      overflow: hidden;
+      background: $color-bg-pink;
+      color: $color-text-dark;
+      padding: 0.4rem 0.7rem;
+      border-radius: 0;
+      font-size: $text-xs;
+      font-family: $font-body;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      text-align: left;
+      line-height: 1.25;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity $transition-fast $ease-default;
+      z-index: 10;
+    }
+
+    &:hover {
+      // Acima das vizinhas para o tip/moldura não ficarem por baixo.
+      z-index: 5;
+      box-shadow: 0 0 0 var(--archive-frame) $color-bg-pink;
+    }
+
+    &:hover &__tooltip {
+      opacity: 1;
+    }
+
+    &__title,
+    &__date {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 400;
+      color: $color-text-dark;
+    }
+  }
+</style>

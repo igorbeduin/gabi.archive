@@ -14,12 +14,32 @@
       "request": "launch",
       "url": "http://localhost:4321",
       "webRoot": "${workspaceFolder}"
+    },
+    {
+      "name": "Pages: dev com senha",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run pages:dev",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "pages: build"
+    },
+    {
+      "name": "Pages Browser",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8788",
+      "webRoot": "${workspaceFolder}"
     }
   ],
   "compounds": [
     {
       "name": "Astro: Server + Browser",
       "configurations": ["Astro Server", "Astro Browser"],
+      "stopAll": true
+    },
+    {
+      "name": "Pages: dev com senha + Browser",
+      "configurations": ["Pages: dev com senha", "Pages Browser"],
       "stopAll": true
     }
   ]

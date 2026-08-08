@@ -45,7 +45,7 @@ const ALLOWED_TYPES = new Set([
  * A ordem do array é a ordem em que os itens entram na página.
  */
 const WANTED = [
-  // --- Acervo: duas fileiras, dez peças ---
+  // --- Acervo: ~50 peças (5× as 10 originais) para stress de scroll/perf ---
   { name: 'ph-cavalo-01', dir: 'images/archive', query: 'Muybridge animal locomotion horse' },
   { name: 'ph-cavalo-02', dir: 'images/archive', query: 'horse racing print' },
   { name: 'ph-flor-01', dir: 'images/archive', query: 'flowers still life painting' },
@@ -56,6 +56,46 @@ const WANTED = [
   { name: 'ph-gravura-02', dir: 'images/archive', query: 'etching landscape trees' },
   { name: 'ph-textura-01', dir: 'images/archive', query: 'floral wallpaper pattern' },
   { name: 'ph-livro-01', dir: 'images/archive', query: 'photograph portrait study' },
+  { name: 'ph-cavalo-03', dir: 'images/archive', query: 'equestrian portrait painting' },
+  { name: 'ph-cavalo-04', dir: 'images/archive', query: 'horse drawing sketch' },
+  { name: 'ph-flor-03', dir: 'images/archive', query: 'rose botanical print' },
+  { name: 'ph-flor-04', dir: 'images/archive', query: 'tulip still life painting' },
+  { name: 'ph-flor-05', dir: 'images/archive', query: 'orchid watercolor drawing' },
+  { name: 'ph-botanica-01', dir: 'images/archive', query: 'herbarium plant specimen print' },
+  { name: 'ph-botanica-02', dir: 'images/archive', query: 'fern botanical illustration' },
+  { name: 'ph-botanica-03', dir: 'images/archive', query: 'leaf study drawing' },
+  { name: 'ph-cianotipia-02', dir: 'images/archive', query: 'cyanotype botanical' },
+  { name: 'ph-cianotipia-03', dir: 'images/archive', query: 'blueprint textile pattern' },
+  { name: 'ph-gravura-03', dir: 'images/archive', query: 'japanese woodblock bird' },
+  { name: 'ph-gravura-04', dir: 'images/archive', query: 'ukiyo-e wave print' },
+  { name: 'ph-gravura-05', dir: 'images/archive', query: 'etching portrait print' },
+  { name: 'ph-gravura-06', dir: 'images/archive', query: 'lithograph cityscape' },
+  { name: 'ph-textura-02', dir: 'images/archive', query: 'textile fabric pattern print' },
+  { name: 'ph-textura-03', dir: 'images/archive', query: 'ornament decorative border' },
+  { name: 'ph-textura-04', dir: 'images/archive', query: 'marble paper pattern' },
+  { name: 'ph-livro-02', dir: 'images/archive', query: 'illuminated manuscript page' },
+  { name: 'ph-livro-03', dir: 'images/archive', query: 'book illustration engraving' },
+  { name: 'ph-foto-01', dir: 'images/archive', query: 'vintage photograph street' },
+  { name: 'ph-foto-02', dir: 'images/archive', query: 'daguerreotype portrait' },
+  { name: 'ph-foto-03', dir: 'images/archive', query: 'landscape photograph mountains' },
+  { name: 'ph-pintura-01', dir: 'images/archive', query: 'impressionist landscape painting' },
+  { name: 'ph-pintura-02', dir: 'images/archive', query: 'still life fruit painting' },
+  { name: 'ph-pintura-03', dir: 'images/archive', query: 'abstract composition painting' },
+  { name: 'ph-pintura-04', dir: 'images/archive', query: 'watercolor seascape' },
+  { name: 'ph-animal-01', dir: 'images/archive', query: 'bird engraving print' },
+  { name: 'ph-animal-02', dir: 'images/archive', query: 'cat drawing print' },
+  { name: 'ph-animal-03', dir: 'images/archive', query: 'fish illustration print' },
+  { name: 'ph-animal-04', dir: 'images/archive', query: 'insect entomology print' },
+  { name: 'ph-poster-01', dir: 'images/archive', query: 'art nouveau poster print' },
+  { name: 'ph-poster-02', dir: 'images/archive', query: 'theater poster lithograph' },
+  { name: 'ph-poster-03', dir: 'images/archive', query: 'travel poster print' },
+  { name: 'ph-mapa-01', dir: 'images/archive', query: 'antique map engraving' },
+  { name: 'ph-mapa-02', dir: 'images/archive', query: 'celestial chart print' },
+  { name: 'ph-arquitetura-01', dir: 'images/archive', query: 'architectural drawing facade' },
+  { name: 'ph-arquitetura-02', dir: 'images/archive', query: 'building elevation print' },
+  { name: 'ph-tipografia-01', dir: 'images/archive', query: 'letterpress typography specimen' },
+  { name: 'ph-tipografia-02', dir: 'images/archive', query: 'calligraphy manuscript page' },
+  { name: 'ph-misc-01', dir: 'images/archive', query: 'surreal collage print' },
 
   // --- Branding: mídia de fundo do hover ---
   { name: 'langart', dir: 'images/hover', query: 'abstract watercolor composition' },
@@ -132,6 +172,43 @@ async function run() {
 
     const destDir = path.join(PUBLIC_DIR, item.dir);
     await fs.mkdir(destDir, { recursive: true });
+    const jpgPath = path.join(destDir, `${item.name}.jpg`);
+
+    // Retomada: se o JPG já existe (run interrompido), só regenera webp/avif
+    // se faltarem e registra metadados do primeiro candidato da busca.
+    try {
+      await fs.access(jpgPath);
+      const artwork = candidates[0];
+      used.add(artwork.image_id);
+      const { width, height } = await sharp(jpgPath).metadata();
+      const webpPath = path.join(destDir, `${item.name}.webp`);
+      const avifPath = path.join(destDir, `${item.name}.avif`);
+      try {
+        await fs.access(webpPath);
+      } catch {
+        await sharp(jpgPath).webp({ quality: 80 }).toFile(webpPath);
+      }
+      try {
+        await fs.access(avifPath);
+      } catch {
+        await sharp(jpgPath).avif({ quality: 60 }).toFile(avifPath);
+      }
+      credits.push({
+        name: item.name,
+        dir: item.dir,
+        width,
+        height,
+        title: artwork.title,
+        artist: artwork.artist_title ?? 'Autoria não identificada',
+        date: artwork.date_display ?? 's.d.',
+        sourceUrl: `https://www.artic.edu/artworks/${artwork.id}`,
+      });
+      console.log(`${item.name}: (já existia) ${artwork.title}`);
+      await sleep(200);
+      continue;
+    } catch {
+      // arquivo ausente — segue o fluxo normal de download
+    }
 
     let saved = false;
 
@@ -147,7 +224,7 @@ async function run() {
 
       used.add(artwork.image_id);
 
-      await fs.writeFile(path.join(destDir, `${item.name}.jpg`), buffer);
+      await fs.writeFile(jpgPath, buffer);
       await sharp(buffer)
         .webp({ quality: 80 })
         .toFile(path.join(destDir, `${item.name}.webp`));

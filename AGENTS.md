@@ -6,7 +6,7 @@ Este arquivo vale para qualquer agente ou pessoa que edite este repositório. `C
 
 Portfólio estático de uma designer, feito em Astro 7. Sem backend, sem autenticação, sem banco. A experiência depende de duas coisas frágeis e fáceis de quebrar sem perceber:
 
-1. **A viewport é travada** (`100vw` × `100dvh`, `overflow: hidden`). A navegação entre seções acontece por interceptação da intenção de scroll com o `Observer` do GSAP, não por rolagem nativa. Só `/archive` (horizontal) e `/showcase/[slug]` (vertical) rolam.
+1. **A viewport é travada** (`100vw` × `100dvh`, `overflow: hidden`). A navegação por intenção de scroll usa o `Observer` do GSAP: no **Showcase**, entre seções de mídia; no **Acervo**, para scroll horizontal **finito** (sem loop). Com `prefers-reduced-motion`, Showcase e Acervo caem em rolagem nativa.
 2. **A navegação usa View Transitions** (`ClientRouter`). A página não recarrega, então **instâncias de GSAP e listeners sobrevivem à troca de rota se não forem destruídos**.
 
 Antes de mexer em qualquer coisa relacionada a animação, mídia ou navegação, leia o [ADR 002](./doc/architecture/002-component-architecture.md) e o [ADR 003](./doc/architecture/003-gsap-video-hover-race-conditions.md).
@@ -38,7 +38,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 
 ### Ciclo de vida do GSAP
 
-Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa limpar no `astro:before-swap`. O padrão vigente é **listener colocalizado** no próprio componente (`Home.astro`, `ArchiveGallery.astro`):
+Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa limpar no `astro:before-swap`. O padrão vigente é **listener colocalizado** no próprio componente (`ShowcaseLayout.astro`, `ArchiveGallery.astro`):
 
 ```js
 const cleanup = () => {

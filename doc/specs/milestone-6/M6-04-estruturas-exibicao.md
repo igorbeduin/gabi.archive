@@ -164,9 +164,9 @@ altura própria, conforme o mockup.
 ## Checklist de revisão
 
 - [x] Deixar cada item do Acervo com sua proporção original, em vez da altura fixa de 50% — altura por aspect-ratio + escala `28/√aspect` (18–40vh); sumiu o `height: calc(50% - …)`
-- [x] Escalonar as duas fileiras, sem alinhamento de grade — pares/ímpares em `.archive-gallery__row`; a de baixo ganha `margin-left`/`padding-right` de stagger
+- [x] Duas fileiras (pares/ímpares) com gap uniforme — *stagger da fileira de baixo removido a pedido do dono;* itens seguem com proporção própria
 - [x] Refazer o tooltip: fundo rosa, texto preto, duas linhas, canto inferior direito — `$color-bg-pink` / `$color-text-dark`; linhas `date,` + `title.`; `right`/`bottom` sobre a imagem
-- [x] Implementar o loop infinito do carrossel — dois sets idênticos; `wrapScroll` salta meio track; clone com `inert`
+- [x] ~~Implementar o loop infinito do carrossel~~ — *revertido a pedido do dono:* um único set; scroll horizontal para no fim do track (sem clone/`wrapScroll`)
 - [x] Centralizar as fileiras no eixo vertical e permitir sangria nas bordas — `align-items: center` no track; padding lateral/topo 120px removidos
 - [x] Aceitar `touch` e `pointer` no `Observer` do Acervo — `type: 'wheel,touch,pointer'`; com `prefers-reduced-motion` cai na rolagem nativa (fecha a metade restante do 7.13)
 - [x] Dar acesso por teclado aos metadados do tooltip (item 7.14) — `tabindex="0"` + `:focus-visible`/`:focus-within` no tooltip
@@ -185,9 +185,10 @@ código.
 
 **Acervo.** A grade regular de altura 50% foi trocada por duas fileiras
 explícitas com peças de proporção própria, centradas no eixo vertical e
-sangrando nas bordas. O carrossel passa a ter loop (set clonado + wrap) e
-responde a roda, toque e ponteiro. O tooltip segue a prancha 07 (rosa/
-preto/duas linhas/canto inferior direito) e fica alcançável por Tab.
+sangrando nas bordas (sem stagger horizontal entre fileiras). O scroll é
+horizontal e **finito** (um set; sem clone/loop) e responde a roda, toque e
+ponteiro. O tooltip segue a prancha 07 (rosa/preto/duas linhas/canto
+inferior direito) e fica alcançável por Tab.
 
 **Showcase.** A tela tipográfica de `100dvh` saiu; a rota abre no primeiro
 bloco de mídia. O `<h1>` ficou `visually-hidden` para não reabrir o buraco

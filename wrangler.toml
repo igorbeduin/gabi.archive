@@ -1,0 +1,14 @@
+# Cloudflare Pages — site estático Astro (SSG)
+# Docs: https://developers.cloudflare.com/pages/configuration/build-configuration/
+#
+# No dashboard (Connect Git), use o preset Astro ou estes valores (iguais ao package.json):
+#   Root directory:     /  (raiz do repositório gabi.archive)
+#   Build command:      npm run build    → script "build": "astro build"
+#   Build output:       dist
+#   Production branch:  main             (configure no dashboard; renomeie `master` → `main` no GitHub se ainda não existir)
+#
+# Deploy manual (CLI): npm run pages:deploy
+# Senha no site (Pages Functions): CFP_PASSWORD — doc/deploy/cloudflare-pages-password.md
+name = "gabi-archive"
+compatibility_date = "2025-08-08"
+pages_build_output_dir = "./dist"

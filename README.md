@@ -1,8 +1,6 @@
 # gabi.archive — Portfólio Digital
 
-Portfólio digital da Gabi, designer gráfica e artista multimídia. É um site estático, sem backend, sem login e sem banco de dados, cujo diferencial está na experiência de navegação: **a viewport é travada em quase todas as telas**, e o avanço entre seções acontece por captura da intenção de scroll (roda do mouse, toque, ponteiro) em vez de rolagem nativa.
-
-Só duas telas quebram essa regra de propósito: o **Acervo**, que rola na horizontal, e o **Showcase**, que rola livremente na vertical.
+Portfólio digital da Gabi, designer gráfica e artista multimídia. É um site estático (SSG no Cloudflare Pages), cujo diferencial está na experiência de navegação: **a viewport é travada em quase todas as telas**, e o avanço entre seções / mídias acontece por captura da intenção de scroll (roda, toque, ponteiro) em vez de rolagem nativa — com exceção do **Acervo** (scroll horizontal finito) e do **Showcase** sob `prefers-reduced-motion` (rolagem nativa vertical).
 
 ## Stack
 
@@ -53,6 +51,8 @@ npx playwright install
 | `npm run assets:placeholders` | Rebaixa as imagens temporárias de domínio público |
 | `npm run assets:optimize` | Copia/converte assets brutos → `public/` (WebP/AVIF); origem via argumento, `GABI_ASSETS_DIR` / `ASSETS_DIR`, ou `~/Projects/gabi.archive/assets` |
 | `npm run audit:lighthouse` | Mede Lighthouse (desktop) nas rotas principais e grava `doc/performance/` |
+| `npm run pages:dev` | Serve `dist/` via Wrangler Pages (porta 8788); exige `build` anterior |
+| `npm run pages:deploy` | Build + deploy no projeto Cloudflare Pages `gabi-archive` |
 
 **Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. Projetos: Chromium, Firefox, Mobile Chrome; WebKit / Mobile Safari entram se o host tiver as deps do Playwright (`sudo npx playwright install-deps`), senão são omitidos com aviso.
 
@@ -70,6 +70,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 /
 ├── doc/
 │   ├── architecture/          # ADRs — decisões de arquitetura e seus porquês
+│   ├── deploy/                # Notas Cloudflare Pages (senha / Functions)
 │   ├── specs/                 # Tech Specs por milestone (milestone-2 a milestone-6)
 │   └── placeholders-credits.md  # Gerado; procedência das imagens temporárias
 ├── public/                    # Servido como está: fontes, imagens, vídeos, favicons
@@ -92,10 +93,12 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 ├── tests/
 │   ├── e2e/                   # Playwright
 │   └── unit/                  # Vitest
+├── functions/                 # Cloudflare Pages Functions (gate de senha)
 ├── astro.config.mjs
 ├── biome.json
 ├── playwright.config.ts
 ├── vitest.config.ts
+├── wrangler.toml              # Projeto Pages `gabi-archive`
 └── PROJECT_HUB.md             # Estado do projeto e roadmap por milestone
 ```
 
@@ -103,7 +106,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 
 **As variáveis SCSS são injetadas automaticamente.** O `astro.config.mjs` usa `additionalData` para injetar `_variables.scss` e `_typography.scss` em todo bloco `<style lang="scss">`. Ou seja, você usa `$color-accent` em qualquer componente **sem escrever `@use`**. Se adicionar um novo arquivo de tokens, ele precisa entrar nessa configuração.
 
-**Componentes não persistentes precisam limpar GSAP no `astro:before-swap`.** Home e Acervo usam listener colocalizado no próprio script (`removeEventListener` no teardown). Detalhes no [AGENTS.md](./AGENTS.md) e no [ADR 002](./doc/architecture/002-component-architecture.md).
+**Componentes não persistentes precisam limpar GSAP no `astro:before-swap`.** Showcase e Acervo usam listener colocalizado no próprio script (`removeEventListener` no teardown). Detalhes no [AGENTS.md](./AGENTS.md) e no [ADR 002](./doc/architecture/002-component-architecture.md).
 
 ## Linguagem Ubíqua
 
@@ -113,7 +116,7 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 | :--- | :--- |
 | **Case / Project** | Um trabalho de design da Gabi. Componente: `ProjectCard`. |
 | **Showcase** | Detalhe de um Case: cada mídia é uma seção de viewport (Observer); rolagem nativa só com reduced-motion. Rota `/showcase/[slug]`. |
-| **Archive (Acervo)** | A galeria de experimentos, com scroll horizontal. Rota `/archive`. |
+| **Archive (Acervo)** | Galeria de experimentos: duas fileiras, scroll horizontal **finito** (sem loop), moldura/tooltip no hover. Rota `/archive`. |
 | **Branding** e **Trabalhos** | As duas rotas de listagem de Cases. Diferem pelo alinhamento do texto: Branding à esquerda, Trabalhos à direita. |
 | **Directory (Diretório)** | O nome genérico dessas duas rotas de listagem. |
 | **Floating Nav** | O menu flutuante com ícone de flor. Componentes: `NavMenu` + `NavDrawer`. |

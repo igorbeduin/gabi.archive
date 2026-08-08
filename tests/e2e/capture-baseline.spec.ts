@@ -86,7 +86,7 @@ test.describe('Captura da baseline visual', () => {
     await page.waitForTimeout(500);
 
     const firstItem = page.locator('.archive-item').first();
-    await firstItem.hover();
+    await firstItem.hover({ force: true });
     await page.waitForTimeout(600);
     await shoot(page, '07-archive-detalhe-tooltip');
   });

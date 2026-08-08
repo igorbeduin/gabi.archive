@@ -52,7 +52,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **[4.3 Rotas Base](repo/doc/specs/milestone-4/M4-03-about-contact-routes.md)**: Montar layouts fluidos de `about.astro` e `contato.astro`.
   - [x] **[4.4 O Acervo (Archive)](repo/doc/specs/milestone-4/M4-04-archive-gallery.md)**: Codificar `ArchiveGallery.astro` e `ArchiveItem.astro` (scroll horizontal + tooltip).
   - [x] **[4.5 Diretórios com Vídeo](repo/doc/specs/milestone-4/M4-05-video-hover-directories.md)**: Integrar `GlobalBackgroundVideo` e `VideoHoverTrigger` nas páginas `branding.astro` e `trabalhos.astro` utilizando a lógica Anti-Race Condition aprovada.
-  - [x] **[4.6 Showcase (Template)](repo/doc/specs/milestone-4/M4-06-showcase-template.md)**: Criar o layout `/showcase/[slug].astro` com scroll vertical livre. Estratégia de conteúdo no [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md).
+  - [x] **[4.6 Showcase (Template)](repo/doc/specs/milestone-4/M4-06-showcase-template.md)**: Criar o layout `/showcase/[slug].astro` com seções de viewport + Observer (reduced-motion → scroll nativo). Estratégia de conteúdo no [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md).
   - [x] **[4.7 Assets](repo/doc/specs/milestone-4/M4-07-media-assets-integration.md)**: Integrar mídias disponíveis e adicionar placeholders de carregamento.
 
 - [x] **Milestone 5: Otimização e Entrega**
@@ -124,7 +124,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   - [x] **7.11 Rodapé da home não navega.** ~~Os rótulos são `DynamicTitle` sem `<a>`.~~ **Resolvido em 03/08/2026** (M6-05): cada rótulo do rodapé é um `<a>` para o destino correspondente, alcançável por teclado.
   - [x] **7.12 Drawer fechado continua no fluxo de foco.** ~~É ocultado por opacidade e `pointer-events`, então seus links ainda podem ser alcançados por `Tab` com o menu fechado.~~ **Resolvido em 03/08/2026** (M6-02): atributo `inert` alternado em `openDrawer`/`closeDrawer`, presente por padrão no HTML estático do `NavDrawer`. Testado em `tests/e2e/m6-02-navigation.spec.ts`.
-  - [x] **7.13 `prefers-reduced-motion` não alcança o GSAP fora da home.** ~~O drawer do menu e o scroll horizontal do Acervo continuam animando com a preferência ativa.~~ **Resolvido em 03/08/2026:** drawer na M6-02 (`duration: 0`); Acervo na M6-04 (com a preferência ativa o `Observer` não é criado — rolagem nativa + wrap do loop).
+  - [x] **7.13 `prefers-reduced-motion` não alcança o GSAP fora da home.** ~~O drawer do menu e o scroll horizontal do Acervo continuam animando com a preferência ativa.~~ **Resolvido em 03/08/2026:** drawer na M6-02 (`duration: 0`); Acervo na M6-04 (com a preferência ativa o `Observer` não é criado — rolagem nativa). *Atualização:* o Acervo deixou de ter loop/clone; o track acaba com os itens.
   - [x] **7.14 Hover e tooltip são exclusivos do mouse.** ~~A prévia de vídeo nos diretórios e o tooltip de metadados no Acervo não têm equivalente por foco de teclado.~~ **Resolvido em 03/08/2026:** prévia na M6-03 (`focus`/`blur` no `VideoHoverTrigger`); tooltip do Acervo na M6-04 (`tabindex="0"` + `:focus-visible` no `ArchiveItem`).
   - [x] **7.15 Hierarquia de headings.** ~~Home sem `<h1>`; `/branding` e `/trabalhos` com `<h2>` órfãos.~~ **Resolvido em 03/08/2026:** Home/About/Contato (M6-05) e Branding/Trabalhos/Showcase (M6-04/M6-06) usam `<h1 class="visually-hidden">` onde o mockup não mostra título visível.
   - [ ] **7.16 A flor do menu não se adapta a fundos escuros.** Critério de aceite da M4-01 não cumprido: a classe `.nav-trigger--light` existe no CSS mas nunca é aplicada, porque o `data-bgColor` no `body` que a acionaria nunca foi implementado. Em `/contato` o ícone fica na versão clara. *Atualização de 03/08/2026:* o bloqueio de infraestrutura foi resolvido na execução da M6-01 — o `data-bg-color` existe no `body` e `NavMenu.astro` já alterna `.nav-trigger--light` sozinho, com teste E2E (`tests/e2e/nav-menu.spec.ts`). **O item continua aberto** porque essa classe só aplica um filtro binário sobre a mesma arte; as três variantes de flor que o mockup pede (preenchida, contorno preto, contorno rosa/claro — ver [M6-02](repo/doc/specs/milestone-6/M6-02-componentes-navegacao.md)) exigem arte nova, não só o sensor de fundo.
@@ -166,7 +166,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   > 2. O agente abre o arquivo, explica o papel no sistema e espera as perguntas.
   > 3. Quando o dono der por encerrado aquele item, marcar `[x]` aqui e avançar ao próximo da fila.
   > 4. Ordem abaixo é **pedagógica** (fundação → casca → UI → rotas → dados → tooling → testes → ADRs). Pode pular ou revisitar.
-  > 5. **Cursor atual:** próximo item aberto — **8.6.3 `AboutPanel.astro`** (após split ContatoPanel; fila pulou 8.2–8.5).
+  > 5. **Cursor atual:** **8.6.8 `branding.astro` / `trabalhos.astro`**.
 
   ### 8.1 Casca e ciclo de vida
 
@@ -204,13 +204,13 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   - [x] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase).
   - [x] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`. *(Revisado: `/` exige `pages/index.*`; arquivo só compõe Layout + Home.)*
-  - [ ] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória.
-  - [ ] **8.6.3b** [`src/components/ContatoPanel.astro`](repo/src/components/ContatoPanel.astro) — painel de `/contato` (escuro); mesmo conteúdo, tipografia clara.
-  - [ ] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas com `bgColor` próprio + painel dedicado.
-  - [ ] **8.6.5** [`src/components/ArchiveItem.astro`](repo/src/components/ArchiveItem.astro) — peça + tooltip + teclado.
-  - [ ] **8.6.6** [`src/components/ArchiveGallery.astro`](repo/src/components/ArchiveGallery.astro) — track duplicado, loop horizontal, Observer, `inert` no clone.
-  - [ ] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (ver também 7.33).
-  - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover.
+  - [x] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória. *(Revisado: JSON → grid; manifesto staggered; DynamicTitle; breakpoints; sem props/tema.)*
+  - [x] **8.6.3b** [`src/components/ContatoPanel.astro`](repo/src/components/ContatoPanel.astro) — painel de `/contato` (escuro); mesmo conteúdo, tipografia clara. *(Revisado: espelho do About; outline `#FDC5F6`; sem mailto; duplicação intencional.)*
+  - [x] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas com `bgColor` próprio + painel dedicado. *(Revisado: rotas finas; `bgColor`/`title` no Layout; painel dedicado por página.)*
+  - [x] **8.6.5** [`src/components/ArchiveItem.astro`](repo/src/components/ArchiveItem.astro) — peça + tooltip. *(Revisado: figure; moldura 14px hover-only; tooltip abaixo da moldura, max 45% + ellipsis.)*
+  - [x] **8.6.6** [`src/components/ArchiveGallery.astro`](repo/src/components/ArchiveGallery.astro) — duas fileiras, scroll horizontal finito (sem clone/stagger), Observer; reduced-motion → nativo. *(Revisado: um set; gap uniforme; proporções variáveis; cleanup before-swap.)*
+  - [x] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (ver também 7.33). *(Revisado: rota fina; filter placeholders → ArchiveGallery; 7.33.)*
+  - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover. *(Sessão pausada aqui — 08/08/2026.)*
   - [ ] **8.6.9** [`src/components/ShowcaseLayout.astro`](repo/src/components/ShowcaseLayout.astro) — seções de viewport + Observer GSAP (ex-Home); reduced-motion → scroll nativo.
   - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia por seção.
 
@@ -255,7 +255,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — Observer na Home → Showcase; próximo: **8.6.3 `AboutPanel.astro`**.
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — cursor em **8.6.8 `branding.astro` / `trabalhos.astro`**.
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.

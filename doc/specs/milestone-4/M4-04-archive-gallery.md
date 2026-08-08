@@ -1,7 +1,7 @@
 # Tech Spec M4-04: O Acervo (Archive Gallery)
 
 ## Objetivo
-Implementar a galeria `archive.astro` com scroll horizontal infinito, utilizando `ArchiveGallery.astro` como container e `ArchiveItem.astro` como cada imagem individual com tooltip de metadados no hover.
+Implementar a galeria `archive.astro` com scroll horizontal (hoje **finito**, sem clone/loop), utilizando `ArchiveGallery.astro` como container e `ArchiveItem.astro` como cada imagem individual com tooltip de metadados no hover.
 
 ## Pré-requisitos
 - [ ] M2-05 completo (archive.astro com overflow-x habilitado)
@@ -260,7 +260,7 @@ O description.md especifica "descrição flutuante (tooltip) contendo data, clie
 
 ## Estado Final (auditoria de 02/08/2026)
 
-**Entregue.** `ArchiveGallery.astro` (container com scroll horizontal) e `ArchiveItem.astro` (figura com tooltip) implementam o Acervo, e a página `archive.astro` apenas fornece a lista de itens.
+**Entregue.** `ArchiveGallery.astro` (container com scroll horizontal) e `ArchiveItem.astro` (figura com tooltip) implementam o Acervo, e a página `archive.astro` apenas fornece a lista de itens. *Atualização:* o track é **finito** — um único set, sem clone/`wrapScroll`; ao acabar os itens, o scroll para.
 
 Notas de implementação:
 

@@ -18,16 +18,20 @@ interface Props {
 
 const { items } = Astro.props;
 
-// Duas fileiras explícitas (pares em cima, ímpares embaixo) — o flex column
-// wrap com altura 50% gerava grade alinhada; o mockup pede fileiras
-// desencontradas com peças de proporção própria.
+// Duas fileiras explícitas (pares em cima, ímpares embaixo), gap uniforme
+// entre fileiras e entre itens; cada peça mantém a própria proporção.
 const topRow = items.filter((_, i) => i % 2 === 0);
 const bottomRow = items.filter((_, i) => i % 2 === 1);
 ---
 
-<div class="archive-gallery" id="archive-gallery">
+<div
+  class="archive-gallery"
+  id="archive-gallery"
+  tabindex="0"
+  role="region"
+  aria-label="Acervo"
+>
   <div class="archive-gallery__track" data-archive-track>
-    {/* Dois sets idênticos: o loop infinito salta meio track sem costura. */}
     <div class="archive-gallery__set" data-archive-set>
       <div class="archive-gallery__row archive-gallery__row--top">
         {topRow.map((item) => (
@@ -58,42 +62,6 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
         ))}
       </div>
     </div>
-    {/*
-      `inert` tira o clone do fluxo de Tab e da árvore de acessibilidade —
-      aria-hidden sozinho deixaria os tabindex="0" dos ArchiveItem alcançáveis.
-    */}
-    <div class="archive-gallery__set" data-archive-set inert>
-      <div class="archive-gallery__row archive-gallery__row--top">
-        {topRow.map((item) => (
-          <ArchiveItem
-            src={item.src}
-            ext={item.ext}
-            alt=""
-            title={item.title}
-            date={item.date}
-            client={item.client}
-            width={item.width}
-            height={item.height}
-            interactive={false}
-          />
-        ))}
-      </div>
-      <div class="archive-gallery__row archive-gallery__row--bottom">
-        {bottomRow.map((item) => (
-          <ArchiveItem
-            src={item.src}
-            ext={item.ext}
-            alt=""
-            title={item.title}
-            date={item.date}
-            client={item.client}
-            width={item.width}
-            height={item.height}
-            interactive={false}
-          />
-        ))}
-      </div>
-    </div>
   </div>
 </div>
 
@@ -119,10 +87,12 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       flex-direction: row;
       align-items: center;
       gap: $gutter;
-      // Sem padding lateral: as peças sangram nas bordas. Sem o recuo de
-      // 120px que empurrava o conjunto para baixo — o align-items: center
-      // centra as fileiras no eixo vertical.
-      padding: 0;
+      // Sem padding lateral: as peças sangram nas bordas.
+      // overflow-y:hidden na galeria cliparia o tip sob a fileira de baixo
+      // (fora da imagem, sob a moldura). Reserva interna em vez de
+      // overflow-y:visible — com overflow-x ≠ visible o browser coerces y.
+      // 14px = ArchiveItem --archive-frame; 3.5rem ≈ tip de duas linhas.
+      padding: 0 0 calc(14px + 3.5rem);
       height: 100%;
       width: max-content;
     }
@@ -140,13 +110,6 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       flex-direction: row;
       align-items: center;
       gap: $gutter;
-
-      // Fileiras desencontradas: a de baixo começa deslocada, e o mesmo
-      // recuo à direita mantém a largura do set estável para o cálculo do loop.
-      &--bottom {
-        margin-left: clamp(48px, 8vw, 140px);
-        padding-right: clamp(48px, 8vw, 140px);
-      }
     }
   }
 </style>
@@ -167,53 +130,12 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
     if (!(galleryEl instanceof HTMLElement)) return;
     const gallery = galleryEl;
 
-    const track = gallery.querySelector<HTMLElement>('[data-archive-track]');
-    const sets = gallery.querySelectorAll<HTMLElement>('[data-archive-set]');
-    if (!track || sets.length < 2) return;
-
-    const setWidth = () =>
-      sets[0].offsetWidth + Number.parseFloat(getComputedStyle(track).gap || '0');
-
-    function wrapScroll() {
-      const half = setWidth();
-      if (half <= 0) return;
-
-      // Mantém o scrollLeft dentro do primeiro set; o segundo é só o
-      // clone visual que torna o salto invisível.
-      if (gallery.scrollLeft >= half) {
-        gallery.scrollLeft -= half;
-      } else if (gallery.scrollLeft < 0) {
-        gallery.scrollLeft += half;
-      }
-    }
-
-    // Parte do meio do primeiro set — itens cortados nas duas bordas,
-    // como na prancha 07.
-    gallery.scrollLeft = setWidth() * 0.15;
-
-    const onScroll = () => wrapScroll();
-    gallery.addEventListener('scroll', onScroll, { passive: true });
-
-    const registerCleanup = (teardown: () => void) => {
-      const cleanup = () => {
-        teardown();
-        document.removeEventListener('astro:before-swap', cleanup);
-        if (disposeArchiveScroll === cleanup) {
-          disposeArchiveScroll = undefined;
-        }
-      };
-      disposeArchiveScroll = cleanup;
-      document.addEventListener('astro:before-swap', cleanup);
-    };
-
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Com reduced-motion: rolagem nativa + wrap (item 7.13, metade do Acervo).
+    // Com reduced-motion: rolagem nativa horizontal (item 7.13).
     // Sem Observer interceptando a roda/gesto.
     if (prefersReduced) {
-      registerCleanup(() => {
-        gallery.removeEventListener('scroll', onScroll);
-      });
+      disposeArchiveScroll = undefined;
       return;
     }
 
@@ -226,19 +148,23 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       tolerance: 0,
       onChangeY: (self) => {
         gallery.scrollLeft += self.deltaY;
-        wrapScroll();
       },
       onChangeX: (self) => {
         // Arrastar para a esquerda revela o que está à direita.
         gallery.scrollLeft -= self.deltaX;
-        wrapScroll();
       },
     });
 
-    registerCleanup(() => {
+    const cleanup = () => {
       observer.kill();
-      gallery.removeEventListener('scroll', onScroll);
-    });
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeArchiveScroll === cleanup) {
+        disposeArchiveScroll = undefined;
+      }
+    };
+
+    disposeArchiveScroll = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
   }
 
   document.addEventListener('astro:page-load', () => {

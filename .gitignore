@@ -17,6 +17,10 @@ pnpm-debug.log*
 .env
 .env.production
 
+# Cloudflare Wrangler local state
+.wrangler/
+.dev.vars
+
 # macOS-specific files
 .DS_Store
 
@@ -29,3 +33,6 @@ pnpm-debug.log*
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Capturas / artefatos locais de agentes
+/tmp/

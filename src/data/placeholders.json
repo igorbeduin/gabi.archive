@@ -11,11 +11,11 @@
   {
     "src": "/images/archive/ph-cavalo-02",
     "name": "ph-cavalo-02",
-    "title": "The Races at Longchamp",
-    "artist": "Édouard Manet",
-    "date": "1866",
+    "title": "Panel (Furnishing Fabric)",
+    "artist": "Lancaster Prints",
+    "date": "1856",
     "width": 843,
-    "height": 439
+    "height": 352
   },
   {
     "src": "/images/archive/ph-flor-01",
@@ -39,10 +39,10 @@
     "src": "/images/archive/ph-cianotipia-01",
     "name": "ph-cianotipia-01",
     "title": "Panel (Furnishing Fabric)",
-    "artist": "Lancaster Prints",
-    "date": "1856",
+    "artist": "Bannister Hall Print Works",
+    "date": "c. 1815",
     "width": 843,
-    "height": 352
+    "height": 905
   },
   {
     "src": "/images/archive/ph-serpente-01",
@@ -90,6 +90,366 @@
     "height": 1360
   },
   {
+    "src": "/images/archive/ph-cavalo-03",
+    "name": "ph-cavalo-03",
+    "title": "Self-Portrait",
+    "artist": "Walter Shirlaw",
+    "date": "1878",
+    "width": 843,
+    "height": 1101
+  },
+  {
+    "src": "/images/archive/ph-cavalo-04",
+    "name": "ph-cavalo-04",
+    "title": "Study for The Horse Fair",
+    "artist": "Rosa Bonheur",
+    "date": "c. 1850",
+    "width": 843,
+    "height": 414
+  },
+  {
+    "src": "/images/archive/ph-flor-03",
+    "name": "ph-flor-03",
+    "title": "Panel (Furnishing Fabric)",
+    "artist": "Bannister Hall Print Works",
+    "date": "c. 1815",
+    "width": 843,
+    "height": 530
+  },
+  {
+    "src": "/images/archive/ph-flor-04",
+    "name": "ph-flor-04",
+    "title": "For Sunday's Dinner",
+    "artist": "William Michael Harnett",
+    "date": "1888",
+    "width": 843,
+    "height": 1495
+  },
+  {
+    "src": "/images/archive/ph-flor-05",
+    "name": "ph-flor-05",
+    "title": "Priest and Boy",
+    "artist": "Lawrence Carmichael Earle",
+    "date": "n.d.",
+    "width": 843,
+    "height": 640
+  },
+  {
+    "src": "/images/archive/ph-botanica-01",
+    "name": "ph-botanica-01",
+    "title": "Two Plant Specimens",
+    "artist": "William Henry Fox Talbot",
+    "date": "1839",
+    "width": 843,
+    "height": 1028
+  },
+  {
+    "src": "/images/archive/ph-botanica-02",
+    "name": "ph-botanica-02",
+    "title": "Bird's Nest and Ferns",
+    "artist": "Fidelia Bridges",
+    "date": "1863",
+    "width": 843,
+    "height": 1012
+  },
+  {
+    "src": "/images/archive/ph-botanica-03",
+    "name": "ph-botanica-03",
+    "title": "Illuminated Initial \"N\" with Acanthus Leaves from a Choirbook",
+    "artist": "Autoria não identificada",
+    "date": "18th or 19th century",
+    "width": 843,
+    "height": 1172
+  },
+  {
+    "src": "/images/archive/ph-cianotipia-02",
+    "name": "ph-cianotipia-02",
+    "title": "Untitled (Fern Study), c. 1850, from the Hatton Fern Album",
+    "artist": "Unknown",
+    "date": "c. 1850",
+    "width": 843,
+    "height": 481
+  },
+  {
+    "src": "/images/archive/ph-cianotipia-03",
+    "name": "ph-cianotipia-03",
+    "title": "Fragment",
+    "artist": "Autoria não identificada",
+    "date": "16th century",
+    "width": 843,
+    "height": 518
+  },
+  {
+    "src": "/images/archive/ph-gravura-03",
+    "name": "ph-gravura-03",
+    "title": "Hamamatsu, from the series \"Fifty-three Stations of the Tokaido (Tokaido gojusan tsugi),\" also known as the Tokaido with Poem (Kyoka iri Tokaido)",
+    "artist": "Utagawa Hiroshige",
+    "date": "c. 1837/42",
+    "width": 843,
+    "height": 628
+  },
+  {
+    "src": "/images/archive/ph-gravura-04",
+    "name": "ph-gravura-04",
+    "title": "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series \"Thirty-Six Views of Mount Fuji (Fugaku sanjurokkei)\"",
+    "artist": "Katsushika Hokusai",
+    "date": "1830/33",
+    "width": 843,
+    "height": 583
+  },
+  {
+    "src": "/images/archive/ph-gravura-05",
+    "name": "ph-gravura-05",
+    "title": "Self-Portrait Etching at a Window",
+    "artist": "Rembrandt van Rijn",
+    "date": "1648",
+    "width": 843,
+    "height": 1016
+  },
+  {
+    "src": "/images/archive/ph-gravura-06",
+    "name": "ph-gravura-06",
+    "title": "The Lithograph Seller",
+    "artist": "Nicolas Toussaint Charlet",
+    "date": "c. 1819",
+    "width": 843,
+    "height": 584
+  },
+  {
+    "src": "/images/archive/ph-textura-02",
+    "name": "ph-textura-02",
+    "title": "Fragment",
+    "artist": "Autoria não identificada",
+    "date": "1575/1600",
+    "width": 843,
+    "height": 1329
+  },
+  {
+    "src": "/images/archive/ph-textura-03",
+    "name": "ph-textura-03",
+    "title": "Fragment of a Decorative Border",
+    "artist": "Nasca",
+    "date": "100 BCE-200 CE",
+    "width": 843,
+    "height": 1066
+  },
+  {
+    "src": "/images/archive/ph-textura-04",
+    "name": "ph-textura-04",
+    "title": "Woman on Rose Divan",
+    "artist": "Henri Matisse",
+    "date": "1921",
+    "width": 843,
+    "height": 694
+  },
+  {
+    "src": "/images/archive/ph-livro-02",
+    "name": "ph-livro-02",
+    "title": "Illuminated Manuscript Leaf",
+    "artist": "Autoria não identificada",
+    "date": "c. 1450",
+    "width": 843,
+    "height": 1304
+  },
+  {
+    "src": "/images/archive/ph-livro-03",
+    "name": "ph-livro-03",
+    "title": "Martyrdom of Saint Cipriano from Heiligenleben (Lives of the Saints), Plate 18 from Woodcuts from Books of the 15th Century",
+    "artist": "Master of the Boccaccio Illustrations",
+    "date": "1481, portfolio assembled 1929",
+    "width": 843,
+    "height": 1231
+  },
+  {
+    "src": "/images/archive/ph-foto-01",
+    "name": "ph-foto-01",
+    "title": "\"A Scene in York\" - York Minster from Lop Lane",
+    "artist": "William Henry Fox Talbot",
+    "date": "July 28, 1845",
+    "width": 843,
+    "height": 905
+  },
+  {
+    "src": "/images/archive/ph-foto-02",
+    "name": "ph-foto-02",
+    "title": "“- Here, my wife, is my daguerreotype portrait which I brought back for you from Paris... - Why didn't you have mine done while you were there... get lost, you egotist!,” plate 28 from Les Bons Bourgeois",
+    "artist": "Honoré-Victorin Daumier",
+    "date": "1846",
+    "width": 843,
+    "height": 1093
+  },
+  {
+    "src": "/images/archive/ph-foto-03",
+    "name": "ph-foto-03",
+    "title": "View of Cotopaxi",
+    "artist": "Frederic Edwin Church",
+    "date": "1857",
+    "width": 843,
+    "height": 560
+  },
+  {
+    "src": "/images/archive/ph-pintura-01",
+    "name": "ph-pintura-01",
+    "title": "A Sunday on La Grande Jatte — 1884",
+    "artist": "Georges Seurat",
+    "date": "1884–86, border added 1888–89",
+    "width": 843,
+    "height": 565
+  },
+  {
+    "src": "/images/archive/ph-pintura-02",
+    "name": "ph-pintura-02",
+    "title": "Fish (Still Life)",
+    "artist": "Édouard Manet",
+    "date": "1864",
+    "width": 843,
+    "height": 668
+  },
+  {
+    "src": "/images/archive/ph-pintura-03",
+    "name": "ph-pintura-03",
+    "title": "Mahana no atua (Day of the God)",
+    "artist": "Paul Gauguin",
+    "date": "1894",
+    "width": 843,
+    "height": 629
+  },
+  {
+    "src": "/images/archive/ph-pintura-04",
+    "name": "ph-pintura-04",
+    "title": "The Water Fan",
+    "artist": "Winslow Homer",
+    "date": "1898/99",
+    "width": 843,
+    "height": 587
+  },
+  {
+    "src": "/images/archive/ph-animal-01",
+    "name": "ph-animal-01",
+    "title": "Joseph Sold by his Brothers",
+    "artist": "Master of the Die",
+    "date": "1533",
+    "width": 843,
+    "height": 624
+  },
+  {
+    "src": "/images/archive/ph-animal-02",
+    "name": "ph-animal-02",
+    "title": "Winter: Cat on a Cushion",
+    "artist": "Théophile-Alexandre Pierre Steinlen",
+    "date": "1909",
+    "width": 843,
+    "height": 648
+  },
+  {
+    "src": "/images/archive/ph-animal-03",
+    "name": "ph-animal-03",
+    "title": "Life-Size Black Bass",
+    "artist": "Winslow Homer",
+    "date": "1904",
+    "width": 843,
+    "height": 561
+  },
+  {
+    "src": "/images/archive/ph-animal-04",
+    "name": "ph-animal-04",
+    "title": "Panel",
+    "artist": "Bannister Hall Print Works",
+    "date": "c. 1815",
+    "width": 843,
+    "height": 528
+  },
+  {
+    "src": "/images/archive/ph-poster-01",
+    "name": "ph-poster-01",
+    "title": "Panel Entitled \"Femme à marguerite\" (Woman with Daisy)",
+    "artist": "Alphonse Marie Mucha",
+    "date": "c. 1898/1900",
+    "width": 843,
+    "height": 779
+  },
+  {
+    "src": "/images/archive/ph-poster-02",
+    "name": "ph-poster-02",
+    "title": "Aristide Bruant",
+    "artist": "Henri de Toulouse-Lautrec",
+    "date": "1893",
+    "width": 843,
+    "height": 1117
+  },
+  {
+    "src": "/images/archive/ph-poster-03",
+    "name": "ph-poster-03",
+    "title": "Samuel Slater, The Father of American Manufacturers (Handkerchief)",
+    "artist": "Cranston Print Works Company",
+    "date": "1890",
+    "width": 843,
+    "height": 635
+  },
+  {
+    "src": "/images/archive/ph-mapa-01",
+    "name": "ph-mapa-01",
+    "title": "Noah Smith",
+    "artist": "Ralph Earl",
+    "date": "1798",
+    "width": 843,
+    "height": 1286
+  },
+  {
+    "src": "/images/archive/ph-mapa-02",
+    "name": "ph-mapa-02",
+    "title": "The Miraculous Pool at Bethesda",
+    "artist": "Andrea Celesti",
+    "date": "n.d.",
+    "width": 843,
+    "height": 319
+  },
+  {
+    "src": "/images/archive/ph-arquitetura-01",
+    "name": "ph-arquitetura-01",
+    "title": "Sheet of Sketches: Architectural and Erotic Drawings",
+    "artist": "Pierre Antoine Mongin",
+    "date": "n.d.",
+    "width": 843,
+    "height": 686
+  },
+  {
+    "src": "/images/archive/ph-arquitetura-02",
+    "name": "ph-arquitetura-02",
+    "title": "Fragment (Furnishing Fabric)",
+    "artist": "American Print Works",
+    "date": "c. 1876",
+    "width": 843,
+    "height": 730
+  },
+  {
+    "src": "/images/archive/ph-tipografia-01",
+    "name": "ph-tipografia-01",
+    "title": "Title Page to Paul Gauguin: 10 Traesnit (Pola Gauguin Portfolio)",
+    "artist": "Pola Gauguin",
+    "date": "1921",
+    "width": 843,
+    "height": 1179
+  },
+  {
+    "src": "/images/archive/ph-tipografia-02",
+    "name": "ph-tipografia-02",
+    "title": "Page from a Copy of the Qur'an",
+    "artist": "Islamic",
+    "date": "13th/14th century",
+    "width": 843,
+    "height": 898
+  },
+  {
+    "src": "/images/archive/ph-misc-01",
+    "name": "ph-misc-01",
+    "title": "Plum Trees and Pheasants (Furnishing Fabric)",
+    "artist": "Bannister Hall Print Works",
+    "date": "c. 1830/40",
+    "width": 843,
+    "height": 1334
+  },
+  {
     "src": "/images/hover/langart",
     "name": "langart",
     "title": "Composition (No. 1) Gray-Red",
@@ -119,7 +479,7 @@
   {
     "src": "/images/hover/fylhas-do-dragao",
     "name": "fylhas-do-dragao",
-    "title": "Hamamatsu, from the series \"Fifty-three Stations of the Tokaido (Tokaido gojusan tsugi),\" also known as the Tokaido with Poem (Kyoka iri Tokaido)",
+    "title": "Mitsuke: Ferries Crossing the Tenryu River (Mitsuke, Tenryugawa funawatashi), from the series \"Fifty-three Stations of the Tokaido (Tokaido gojusan tsugi),\" also known as the Tokaido with Poem (Kyoka iri Tokaido)",
     "artist": "Utagawa Hiroshige",
     "date": "c. 1837/42",
     "width": 843,

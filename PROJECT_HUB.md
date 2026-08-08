@@ -4,13 +4,13 @@
 Site portfólio focado em exibição de conteúdo estático para uma designer.
 Alta performance, sem sistema de login, estruturado a partir de um PDF de mockup criado no Illustrator e um sitemap fornecido.
 
-O traço definidor do produto é a **viewport travada**: em quase todas as telas não há rolagem nativa, e o avanço entre seções é obtido interceptando a intenção de scroll (roda, toque, ponteiro) com o `Observer` do GSAP. Apenas duas telas rompem essa regra deliberadamente — o **Archive**, que rola na horizontal, e o **Showcase**, que rola livremente na vertical.
+O traço definidor do produto é a **viewport travada**: em quase todas as telas não há rolagem nativa. O **Showcase** avança entre blocos de mídia com o `Observer` do GSAP (seções de viewport); o **Archive** rola na horizontal. Com `prefers-reduced-motion`, o Showcase cai em rolagem nativa vertical.
 
 ## 2. Linguagem Ubíqua (Glossário)
 Para garantir coerência entre os requisitos de negócio e o código, definimos os seguintes termos padronizados:
 
 - **Case / Project**: Cada trabalho de design ou projeto da Gabi. No código: variáveis `project`, componente `ProjectCard`.
-- **Showcase (Trabalho de Destaque)**: A tela de detalhamento imersiva de um Case específico com scroll vertical infinito. No código: `ShowcaseLayout`, rota `/showcase/[slug]`. O conteúdo vem de `src/content/showcase/*.json`.
+- **Showcase (Trabalho de Destaque)**: A tela de detalhamento imersiva de um Case — cada mídia é uma seção de viewport navegada por Observer (rolagem nativa só com reduced-motion). No código: `ShowcaseLayout`, rota `/showcase/[slug]`. O conteúdo vem de `src/content/showcase/*.json`.
 - **Archive (Acervo)**: A galeria de experimentos e artes menores, com scroll horizontal. No código: `ArchiveGallery`, `ArchiveItem`.
 - **Directory (Diretório)**: Nome genérico das duas rotas de listagem de Cases — **Branding** e **Trabalhos Selecionados**. Compartilham estrutura e mecânica de hover, e diferem pelo alinhamento do texto: **Branding à direita** (numeração em sufixo, `.01`, linhas em diagonal) e **Trabalhos à esquerda** (prefixo, `01.`, espaçamento uniforme). No código: classe CSS `.directory` em `branding.astro` e `trabalhos.astro`. Alinhamento corrigido na M6-06 (03/08/2026).
 - **Branding**: Diretório dos Cases de identidade visual. Também é o valor `category: 'branding'` no schema de conteúdo.
@@ -140,7 +140,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   **Divergências do mockup** *(levantadas na auditoria visual de 03/08/2026; o detalhamento por tela está nas specs da Milestone 6)*
 
-  - [x] **7.24 O Showcase não rolava.** ~~A única rota cujo propósito é o scroll vertical livre não rolava.~~ **Corrigido em 03/08/2026.** `.showcase-layout` usava `min-height: 100%` em vez de `height`: crescia até caber o conteúdo, nunca transbordava e o `overflow-y: auto` jamais virava contêiner de rolagem; o excedente vazava para o `.page-content` e era recortado pelo `overflow: hidden` do `body`. Na prática **o case inteiro era inalcançável abaixo da tela de título**. Nenhum teste pegou, porque `showcase.spec.ts` verificava que os três blocos existem no DOM — e existiam, invisíveis. Junto da correção entrou um teste E2E que mede `scrollHeight > clientHeight` e exige que o último bloco chegue ao viewport. Medição antes e depois na [M6-04](repo/doc/specs/milestone-6/M6-04-estruturas-exibicao.md).
+  - [x] **7.24 O Showcase não rolava.** ~~A única rota cujo propósito é o scroll vertical livre não rolava.~~ **Corrigido em 03/08/2026** (`height` + `overflow-y`). *Atualização:* o Showcase passou a usar seções de viewport + Observer (lógica que saiu da Home); com reduced-motion mantém rolagem nativa. Testes cobrem troca de `.showcase-section--active` via wheel.
   - [ ] **7.25 Qual é a interação de hover dos diretórios.** A prancha `13-destaque-wireframe-variacao-imagens.jpg` mostra uma alternativa incompatível com a prancha `10`: em vez da mídia em tela cheia, **três miniaturas em linha** acima da lista de projetos. O código implementa só a primeira. **Decisão necessária:** qual das duas vale.
   - [ ] **7.26 Grafia oficial dos Cases.** Circulam grafias distintas — `Leticila Piercer` (diretório + Showcase, M6-06), `Leticila Piercing` (About Me, prancha 03), e historicamente `Letícia Piercer`; `Langart` (diretório) vs `Lang'Art` (About). *Provisório:* cada tela segue a própria prancha. **Decisão necessária:** fixar uma grafia e propagar.
   - [ ] **7.27 A tela de Contato não tem contato.** A prancha `14` é o About Me inteiro em fundo preto: mesmo manifesto, mesma lista de clientes, mesmo rodapé, **sem e-mail, Instagram ou CTA**. *Atualização de 03/08/2026 (M6-05):* o código agora espelha o About em fundo escuro e removeu os links fictícios. **Decisão necessária:** o desenho está certo e a tela é só um fecho visual, ou falta o dado de contato na prancha?
@@ -202,7 +202,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   ### 8.6 Telas e estruturas de conteúdo
 
-  - [x] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem, rodapé-links, Observer GSAP entre seções. *(Revisado: closures; prefers-reduced-motion; Observer vs listeners; cleanup colocalizado before-swap; módulo JS vs HTML; sections/goToSection/timeline; `.to` vs `.fromTo`; registerPlugin.)*
+  - [x] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase).
   - [x] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`. *(Revisado: `/` exige `pages/index.*`; arquivo só compõe Layout + Home.)*
   - [ ] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória.
   - [ ] **8.6.3b** [`src/components/ContatoPanel.astro`](repo/src/components/ContatoPanel.astro) — painel de `/contato` (escuro); mesmo conteúdo, tipografia clara.
@@ -211,8 +211,8 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **8.6.6** [`src/components/ArchiveGallery.astro`](repo/src/components/ArchiveGallery.astro) — track duplicado, loop horizontal, Observer, `inert` no clone.
   - [ ] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (ver também 7.33).
   - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover.
-  - [ ] **8.6.9** [`src/components/ShowcaseLayout.astro`](repo/src/components/ShowcaseLayout.astro) — scroll vertical livre (`height` + `overflow-y`).
-  - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia.
+  - [ ] **8.6.9** [`src/components/ShowcaseLayout.astro`](repo/src/components/ShowcaseLayout.astro) — seções de viewport + Observer GSAP (ex-Home); reduced-motion → scroll nativo.
+  - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia por seção.
 
   ### 8.7 Dados e Content Layer
 
@@ -255,7 +255,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — próximo: **8.6.3 `AboutPanel.astro`**.
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — Observer na Home → Showcase; próximo: **8.6.3 `AboutPanel.astro`**.
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.

@@ -16,108 +16,87 @@ const footerLinks = [
 ---
 
 <div class="home-container">
-  <section class="home-section home-section--active" aria-labelledby="home-heading">
-    <h1 id="home-heading" class="visually-hidden">Gabi — Designer gráfico e artista multimídia</h1>
-    <div class="collage">
-      <img
-        src="/images/gabi.gif"
-        alt="Gabi"
-        class="collage__main-img"
-        fetchpriority="high"
-        loading="eager"
-      />
+  <h1 id="home-heading" class="visually-hidden">Gabi — Designer gráfico e artista multimídia</h1>
+  <div class="collage">
+    <img
+      src="/images/gabi.gif"
+      alt="Gabi"
+      class="collage__main-img"
+      fetchpriority="high"
+      loading="eager"
+    />
+    {/*
+      Asset provisório: o mockup pede o wordmark "Gabi" em pérolas.
+      `g.png` atual é outro artefato (disco cinza). Item 7.29 / M6-05.
+    */}
+    <img src="/images/g.png" alt="" class="collage__g-img" aria-hidden="true" />
+    <img src="/images/polaroid.png" alt="Flor polaroid" class="collage__polaroid" />
+    {/*
+      Adesivo de estrela sobre a polaroid e ícone de cursor ao lado da
+      legenda: assets ainda não entregues (item 7.29).
+    */}
+    <img src="/images/chaveiro.png" alt="Chaveiro estrela" class="collage__chaveiro" />
+
+    <div class="collage__text collage__text--designer">
+      <img src="/images/estrelinha.png" alt="" class="collage__star" />
+      <p>
+        <span>DESIGNER</span>
+        <span>GRÁFICO</span>
+      </p>
+    </div>
+
+    <div class="collage__text collage__text--artista">
+      <img src="/images/estrelinha.png" alt="" class="collage__star" />
+      <p>
+        <span>ARTISTA</span>
+        <span>MULTIMÍDIA</span>
+      </p>
+    </div>
+
+    <div class="collage__footer">
+      <p class="collage__hint">
+        (° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)
+      </p>
       {/*
-        Asset provisório: o mockup pede o wordmark "Gabi" em pérolas.
-        `g.png` atual é outro artefato (disco cinza). Item 7.29 / M6-05.
+        M6-03: as cinco cores foram amostradas por pixel da prancha
+        01-home-boas-vindas.jpg. Aproximadas — item 7.30.
+        M6-05: agora são links reais (item 7.11).
       */}
-      <img src="/images/g.png" alt="" class="collage__g-img" aria-hidden="true" />
-      <img src="/images/polaroid.png" alt="Flor polaroid" class="collage__polaroid" />
-      {/*
-        Adesivo de estrela sobre a polaroid e ícone de cursor ao lado da
-        legenda: assets ainda não entregues (item 7.29).
-      */}
-      <img src="/images/chaveiro.png" alt="Chaveiro estrela" class="collage__chaveiro" />
-
-      <div class="collage__text collage__text--designer">
-        <img src="/images/estrelinha.png" alt="" class="collage__star" />
-        <p>
-          <span>DESIGNER</span>
-          <span>GRÁFICO</span>
-        </p>
-      </div>
-
-      <div class="collage__text collage__text--artista">
-        <img src="/images/estrelinha.png" alt="" class="collage__star" />
-        <p>
-          <span>ARTISTA</span>
-          <span>MULTIMÍDIA</span>
-        </p>
-      </div>
-
-      <div class="collage__footer">
-        <p class="collage__hint">
-          (° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)
-        </p>
-        {/*
-          M6-03: as cinco cores foram amostradas por pixel da prancha
-          01-home-boas-vindas.jpg. Aproximadas — item 7.30.
-          M6-05: agora são links reais (item 7.11).
-        */}
-        <nav class="collage__nav" aria-label="Navegação principal">
-          {footerLinks.map((link) =>
-            'stacked' in link && link.stacked ? (
-              <a href={link.href} class="collage__nav-link collage__nav-trabalhos">
-                <DynamicTitle
-                  text={link.text}
-                  tag="span"
-                  size="xl"
-                  outlined={true}
-                  outlineColor={link.color}
-                />
-                <DynamicTitle
-                  text={link.stacked}
-                  tag="span"
-                  size="xl"
-                  outlined={true}
-                  outlineColor={link.color}
-                  style="margin-top: -15px;"
-                />
-              </a>
-            ) : (
-              <a href={link.href} class="collage__nav-link">
-                <DynamicTitle
-                  text={link.text}
-                  tag="span"
-                  size="xl"
-                  outlined={true}
-                  outlineColor={link.color}
-                />
-              </a>
-            )
-          )}
-        </nav>
-      </div>
+      <nav class="collage__nav" aria-label="Navegação principal">
+        {footerLinks.map((link) =>
+          'stacked' in link && link.stacked ? (
+            <a href={link.href} class="collage__nav-link collage__nav-trabalhos">
+              <DynamicTitle
+                text={link.text}
+                tag="span"
+                size="xl"
+                outlined={true}
+                outlineColor={link.color}
+              />
+              <DynamicTitle
+                text={link.stacked}
+                tag="span"
+                size="xl"
+                outlined={true}
+                outlineColor={link.color}
+                style="margin-top: -15px;"
+              />
+            </a>
+          ) : (
+            <a href={link.href} class="collage__nav-link">
+              <DynamicTitle
+                text={link.text}
+                tag="span"
+                size="xl"
+                outlined={true}
+                outlineColor={link.color}
+              />
+            </a>
+          )
+        )}
+      </nav>
     </div>
-  </section>
-
-  <section class="home-section" aria-label="Seção 2">
-    <div class="collage collage--dimmed">
-      <img src="/images/gabi.gif" alt="" class="collage__main-img" aria-hidden="true" />
-      <img src="/images/g.png" alt="" class="collage__g-img" aria-hidden="true" />
-      <div class="collage__footer">
-        {/* Conteúdo editorial pendente da Gabi — item 7.2 / M6-05. */}
-        <h2 class="section-title">Seção 2 em desenvolvimento…</h2>
-      </div>
-    </div>
-  </section>
-
-  <section class="home-section" aria-label="Seção 3">
-    <div class="collage collage--dimmed">
-      <div class="collage__footer">
-        <h2 class="section-title">Seção 3 em desenvolvimento…</h2>
-      </div>
-    </div>
-  </section>
+  </div>
 </div>
 
 <style lang="scss">
@@ -127,21 +106,6 @@ const footerLinks = [
     height: 100%;
   }
 
-  .home-section {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    visibility: hidden;
-
-    &--active {
-      opacity: 1;
-      visibility: visible;
-    }
-  }
-
   .collage {
     position: relative;
     width: 100%;
@@ -149,10 +113,6 @@ const footerLinks = [
     display: flex;
     align-items: center;
     justify-content: center;
-
-    &--dimmed {
-      opacity: 0.3;
-    }
 
     &__main-img {
       max-height: 60vh;
@@ -267,106 +227,4 @@ const footerLinks = [
       line-height: 0.8;
     }
   }
-
-  .section-title {
-    font-size: $text-2xl;
-    font-family: $font-display;
-  }
 </style>
-
-<script>
-  import { gsap } from 'gsap';
-  import { Observer } from 'gsap/Observer';
-
-  gsap.registerPlugin(Observer);
-
-  // Teardown da última init (módulo persiste entre View Transitions).
-  let disposeHomeAnimations: (() => void) | undefined;
-
-  function initHomeAnimations() {
-    disposeHomeAnimations?.();
-
-    const sections = document.querySelectorAll('.home-section');
-    if (sections.length === 0) {
-      return;
-    }
-
-    let currentIndex = 0;
-    let isAnimating = false;
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    gsap.set(sections, {
-      autoAlpha: 0,
-      y: prefersReducedMotion ? 0 : 50,
-    });
-    gsap.set(sections[0], { autoAlpha: 1, y: 0 });
-
-    if (prefersReducedMotion) {
-      sections[0].classList.add('home-section--active');
-      return;
-    }
-
-    function goToSection(index: number, direction: 'up' | 'down') {
-      if (isAnimating || index < 0 || index >= sections.length) {
-        return
-      };
-      isAnimating = true;
-
-      const tl = gsap.timeline({
-        onComplete: () => {
-          isAnimating = false;
-        },
-      });
-
-      const currentSection = sections[currentIndex];
-      const nextSection = sections[index];
-
-      tl.to(currentSection, {
-        autoAlpha: 0,
-        y: direction === 'down' ? -50 : 50,
-        duration: 0.7,
-        ease: 'power2.inOut',
-      });
-
-      tl.fromTo(
-        nextSection,
-        { autoAlpha: 0, y: direction === 'down' ? 50 : -50 },
-        { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power2.inOut' },
-        '-=0.3'
-      );
-
-      currentSection.classList.remove('home-section--active');
-      nextSection.classList.add('home-section--active');
-
-      currentIndex = index;
-    }
-
-    const observer = Observer.create({
-      target: window,
-      type: 'wheel,touch,pointer',
-      onUp: () => goToSection(currentIndex - 1, 'up'),
-      onDown: () => goToSection(currentIndex + 1, 'down'),
-      tolerance: 50,
-      preventDefault: true,
-    });
-
-    // Cleanup colocalizado: o próprio componente ouve before-swap e se remove.
-    const cleanup = () => {
-      observer.kill();
-      gsap.killTweensOf(sections);
-      document.removeEventListener('astro:before-swap', cleanup);
-      if (disposeHomeAnimations === cleanup) {
-        disposeHomeAnimations = undefined;
-      }
-    };
-
-    disposeHomeAnimations = cleanup;
-    document.addEventListener('astro:before-swap', cleanup);
-  }
-
-  document.addEventListener('astro:page-load', () => {
-    if (window.location.pathname === '/') {
-      initHomeAnimations();
-    }
-  });
-</script>

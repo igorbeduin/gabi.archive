@@ -114,19 +114,25 @@ test.describe('Captura da baseline visual', () => {
   });
 
   test('showcase', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/showcase/leticia-piercer');
     await settle(page);
     await shoot(page, '11a-destaque-primeira-dobra');
 
-    // `.showcase-media` usa `content-visibility: auto`, então a captura de
-    // página inteira sai em branco: o navegador pula o que está fora da tela.
-    // Rolar de verdade é a única forma de ver se a mídia pinta.
-    const scroller = page.locator('.showcase-layout');
-    await scroller.evaluate((el) => el.scrollTo({ top: el.clientHeight }));
+    // Seções de viewport via Observer — wheel avança a mídia ativa.
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
+      );
+    });
     await page.waitForTimeout(1200);
     await shoot(page, '11b-destaque-primeira-midia');
 
-    await scroller.evaluate((el) => el.scrollTo({ top: el.clientHeight * 2.5 }));
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
+      );
+    });
     await page.waitForTimeout(1200);
     await shoot(page, '11c-destaque-midia-intermediaria');
   });

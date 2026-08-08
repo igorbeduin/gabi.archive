@@ -162,7 +162,7 @@ Historicamente o Observer era destruído via `window.__gsapCleanups` no hook `as
 
 ## Estado Final (auditoria de 02/08/2026)
 
-**Entregue.** `src/components/Home.astro` (montado pela rota `src/pages/index.astro`) implementa a navegação entre seções com o `Observer` do GSAP, guardada pela flag `isAnimating`, com respeito a `prefers-reduced-motion`. *Atualização:* limpeza via listener próprio em `astro:before-swap` (self-remove); o registry `window.__gsapCleanups` foi aposentado — Acervo usa o mesmo padrão colocalizado.
+**Entregue (histórico).** A Home chegou a implementar seções + `Observer` GSAP. *Atualização:* essa lógica foi movida para `ShowcaseLayout.astro` (cada mídia = seção de viewport). A Home ficou só com a colagem e o rodapé de links — sem Observer.
 
 Notas de implementação:
 

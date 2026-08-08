@@ -112,7 +112,7 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 | Termo | O que é |
 | :--- | :--- |
 | **Case / Project** | Um trabalho de design da Gabi. Componente: `ProjectCard`. |
-| **Showcase** | A página imersiva de detalhe de um Case, com scroll vertical livre. Rota `/showcase/[slug]`. |
+| **Showcase** | Detalhe de um Case: cada mídia é uma seção de viewport (Observer); rolagem nativa só com reduced-motion. Rota `/showcase/[slug]`. |
 | **Archive (Acervo)** | A galeria de experimentos, com scroll horizontal. Rota `/archive`. |
 | **Branding** e **Trabalhos** | As duas rotas de listagem de Cases. Diferem pelo alinhamento do texto: Branding à esquerda, Trabalhos à direita. |
 | **Directory (Diretório)** | O nome genérico dessas duas rotas de listagem. |

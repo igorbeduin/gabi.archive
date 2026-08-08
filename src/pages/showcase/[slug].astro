@@ -15,43 +15,40 @@ export async function getStaticPaths() {
 const { caseData } = Astro.props;
 ---
 
-<Layout 
-  title={caseData.title} 
+<Layout
+  title={caseData.title}
   description={caseData.description}
-  image={caseData.media.find(m => m.type === 'image' || m.type === 'gif')?.src}
+  image={caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src}
   type="article"
 >
   <ShowcaseLayout title={caseData.title}>
-    {caseData.media.map((item) => (
-      <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>
-        {item.type === 'video' && (
-          <video
-            src={item.src}
-            autoplay
-            muted
-            loop
-            playsinline
-            class="showcase-media__video"
-          />
-        )}
-        {item.type === 'gif' && (
-          <img
-            src={item.src}
-            alt={item.alt}
-            loading="lazy"
-            class="showcase-media__image"
-          />
-        )}
-        {item.type === 'image' && (
-          <ResponsiveImage
-            src={item.src.replace(/\.[^/.]+$/, '')}
-            alt={item.alt}
-            width={item.width}
-            height={item.height}
-            class="showcase-media__image"
-          />
-        )}
-      </div>
+    {caseData.media.map((item, index) => (
+      <section class:list={['showcase-section', { 'showcase-section--active': index === 0 }]}>
+        <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>
+          {item.type === 'video' && (
+            <video
+              src={item.src}
+              autoplay
+              muted
+              loop
+              playsinline
+              class="showcase-media__video"
+            />
+          )}
+          {item.type === 'gif' && (
+            <img src={item.src} alt={item.alt} loading="lazy" class="showcase-media__image" />
+          )}
+          {item.type === 'image' && (
+            <ResponsiveImage
+              src={item.src.replace(/\.[^/.]+$/, '')}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              class="showcase-media__image"
+            />
+          )}
+        </div>
+      </section>
     ))}
   </ShowcaseLayout>
 </Layout>
@@ -59,13 +56,19 @@ const { caseData } = Astro.props;
 <style lang="scss">
   .showcase-media {
     width: 100%;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 100vw 56.25vw;
+    max-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(1rem, 4vh, 3rem) clamp(1rem, 4vw, 3rem);
 
     &--full {
-      img, video {
+      img,
+      video {
         width: 100%;
         height: auto;
+        max-height: calc(100dvh - 2 * clamp(1rem, 4vh, 3rem));
+        object-fit: contain;
         display: block;
       }
     }
@@ -73,11 +76,15 @@ const { caseData } = Astro.props;
     &__video {
       width: 100%;
       height: auto;
+      max-height: calc(100dvh - 2 * clamp(1rem, 4vh, 3rem));
+      object-fit: contain;
     }
 
     &__image {
       width: 100%;
       height: auto;
+      max-height: calc(100dvh - 2 * clamp(1rem, 4vh, 3rem));
+      object-fit: contain;
     }
   }
 </style>

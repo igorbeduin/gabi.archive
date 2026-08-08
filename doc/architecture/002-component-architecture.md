@@ -21,7 +21,7 @@ Adotar a **casca persistente**: `Layout.astro` é o único ponto de montagem dos
 ## Consequências
 
 - Componentes persistentes inicializam **uma única vez**; seus listeners não podem ser registrados dentro de handlers de `astro:page-load`, sob pena de empilhar.
-- Componentes dentro do `<slot />` reinicializam a cada navegação e, por isso, precisam limpar GSAP/Observers no `astro:before-swap` com listener colocalizado (self-remove) — ver `Home.astro` e `ArchiveGallery.astro`.
+- Componentes dentro do `<slot />` reinicializam a cada navegação e, por isso, precisam limpar GSAP/Observers no `astro:before-swap` com listener colocalizado (self-remove) — ver `ShowcaseLayout.astro` e `ArchiveGallery.astro`.
 - O `Layout.astro` concentra a casca de HTML e o SEO; a limpeza de GSAP ficou nos próprios componentes de miolo.
 
 ---
@@ -53,7 +53,8 @@ flowchart TD
     Slot --> Contact["contato.astro\n bgColor dark"]
     Slot --> Branding["branding.astro\n Lista de Cases Alinhado Esq"]
     Slot --> SelectedWorks["trabalhos.astro\n Lista de Cases Alinhado Dir"]
-    Slot --> Showcase["showcase/slug.astro\n Scroll Vertical Infinito"]
+    Slot --> Showcase["showcase/slug.astro\n Seções + Observer"]
+    Showcase --> ShowcaseLayout["ShowcaseLayout.astro\n goToSection / Observer"]
     
     %% Componentes Específicos de Páginas
     About --> AboutPanel["AboutPanel.astro\n Painel rosa"]
@@ -312,7 +313,7 @@ Três pontos de atenção sobre o código atual:
 
 1. **O diagrama de sequência da seção 4 mostra `playPromise.then(() => videoEl.pause())`.** O `GlobalBackgroundVideo` usa hoje uma tag `<img>` com GIF, que não tem `play()` nem `pause()`. Ver [ADR 007](./007-background-media-format.md).
 2. **A seção 3 associa o `GlobalBackgroundVideo` a Nano Stores.** O componente não usa store algum: o estado (`currentSrc`, `isVisible`) é local ao módulo, e a comunicação é feita só por `CustomEvent`. Ver [ADR 006](./006-nano-stores-status.md).
-3. **O registry `window.__gsapCleanups` (spec M2-03 / antigo `gsap-lifecycle`) foi aposentado.** A limpeza de Observers/tweens não-persistentes é colocalizada em `Home.astro` e `ArchiveGallery.astro` (listener `astro:before-swap` com self-remove + `dispose*` de módulo). A tabela abaixo reflete esse contrato.
+3. **O registry `window.__gsapCleanups` (spec M2-03 / antigo `gsap-lifecycle`) foi aposentado.** A limpeza de Observers/tweens não-persistentes é colocalizada em `ShowcaseLayout.astro` e `ArchiveGallery.astro` (listener `astro:before-swap` com self-remove + `dispose*` de módulo). A Home não usa mais Observer. A tabela abaixo reflete esse contrato.
 
 ### Tabela de ciclo de vida (referência rápida)
 
@@ -324,7 +325,8 @@ Quem inicializa o quê, e quem limpa. Esta é a informação mais frequentemente
 | `NavMenu.astro` | sim (`nav-menu`) | Uma vez, no load do módulo | Não precisa (persiste); fecha o drawer em `astro:page-load` |
 | `ReturnButton.astro` | sim (`return-button`) | Uma vez | Recalcula visibilidade em `astro:page-load` |
 | `GlobalBackgroundVideo.astro` | sim (`global-video-player`) | Uma vez | Para o vídeo em `astro:before-preparation` |
-| `Home.astro` | não | A cada `astro:page-load` em `/` | Listener próprio em `astro:before-swap` (self-remove + `observer.kill()`) |
+| `Home.astro` | não | Sem script GSAP (só colagem) | — |
+| `ShowcaseLayout.astro` | não | A cada `astro:page-load` em `/showcase/*` | Listener próprio em `astro:before-swap` (self-remove + `observer.kill()`) |
 | `ArchiveGallery.astro` | não | A cada `astro:page-load` em `/archive` | Listener próprio em `astro:before-swap` (self-remove + `observer.kill()` / remove scroll) |
 | `VideoHoverTrigger.astro` | não | A cada `astro:page-load` em `/branding` e `/trabalhos` | Listeners idempotentes (`data-hover-bound`); morrem com o nó |
 | `ResponsiveImage.astro` | não | Load do módulo + `astro:page-load` | Listeners idempotentes (`data-load-bound`); morrem com o nó |

@@ -18,7 +18,7 @@ Método em [M6-01](./M6-01-layout-e-seo.md).
 
 ## Home (`index.astro` + `Home.astro`)
 
-A rota `/` é [`src/pages/index.astro`](../../../src/pages/index.astro) (fina: `Layout` + `<Home />`). O miolo visual e o Observer GSAP vivem em [`src/components/Home.astro`](../../../src/components/Home.astro).
+A rota `/` é [`src/pages/index.astro`](../../../src/pages/index.astro) (fina: `Layout` + `<Home />`). O miolo visual (colagem + rodapé) vive em [`src/components/Home.astro`](../../../src/components/Home.astro). O Observer de seções ficou no Showcase.
 
 ### A colagem está montada, mas desalinhada
 

@@ -43,10 +43,10 @@ test.describe('Home collage adjustments (M6-05)', () => {
     await expect(links.nth(0)).toBeFocused();
   });
 
-  test('active section should expose an h1 (item 7.15)', async ({ page }) => {
+  test('home should expose an h1 (item 7.15)', async ({ page }) => {
     await page.goto('/');
 
-    const h1 = page.locator('.home-section--active h1');
+    const h1 = page.locator('.home-container h1');
     await expect(h1).toHaveCount(1);
     await expect(h1).toHaveClass(/visually-hidden/);
   });

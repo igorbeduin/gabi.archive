@@ -230,7 +230,7 @@ O description.md descreve "assets do projeto ocupam o espaço inteiro da tela en
 
 ## Estado Final (auditoria de 02/08/2026)
 
-**Entregue, com API diferente da planejada.** `ShowcaseLayout.astro` e `src/pages/showcase/[slug].astro` renderizam o Case a partir da coleção de conteúdo, e a rota quebra deliberadamente a regra de viewport travado para permitir scroll vertical livre.
+**Entregue, com API diferente da planejada.** `ShowcaseLayout.astro` e `src/pages/showcase/[slug].astro` renderizam o Case a partir da coleção de conteúdo. *Atualização:* cada mídia é uma `.showcase-section` de viewport; o `Observer` GSAP (ex-Home) avança entre seções. Com `prefers-reduced-motion`, cai em rolagem nativa vertical.
 
 Notas de implementação:
 

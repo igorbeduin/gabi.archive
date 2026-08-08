@@ -1,29 +1,14 @@
 ---
-import about from '@data/about.json';
 /**
- * Painel institucional compartilhado por `/about` (fundo rosa) e `/contato`
- * (espelho escuro). Conteúdo transcrito da prancha 03 do mockup — ver
- * `src/data/about.json` e M6-05.
+ * Painel institucional de `/about` (fundo rosa). Conteúdo em
+ * `src/data/about.json` — prancha 03 / M6-05.
  */
+import about from '@data/about.json';
 import DynamicTitle from './DynamicTitle.astro';
-
-interface Props {
-  /** `pink` = About Me; `dark` = Contato (mesmo grid, tipografia clara). */
-  variant?: 'pink' | 'dark';
-  /**
-   * Na prancha 14 os títulos "Clientes" e "Branding" somem — provavelmente
-   * artefato (preto sobre preto). Mantemos visíveis por padrão; a Gabi
-   * confirma no item 7.32.
-   */
-  hideSideTitles?: boolean;
-}
-
-const { variant = 'pink', hideSideTitles = false } = Astro.props;
-const pageTitle = variant === 'dark' ? 'Contato' : 'About me';
 ---
 
-<section class:list={['about-panel', `about-panel--${variant}`]} tabindex="0">
-  <h1 class="visually-hidden">{pageTitle}</h1>
+<section class="about-panel" tabindex="0">
+  <h1 class="visually-hidden">About me</h1>
 
   <div class="about-panel__manifesto">
     {about.manifesto.map((block) =>
@@ -46,17 +31,7 @@ const pageTitle = variant === 'dark' ? 'Contato' : 'About me';
   <div class="about-panel__rule" aria-hidden="true" />
 
   <div class="about-panel__clients">
-    {!hideSideTitles && (
-      <DynamicTitle
-        text="Clientes"
-        tag="h2"
-        size="2xl"
-        outlined={variant === 'dark'}
-        outlineColor={variant === 'dark' ? '#FDC5F6' : undefined}
-        class="about-panel__heading"
-      />
-    )}
-    {hideSideTitles && <h2 class="visually-hidden">Clientes</h2>}
+    <DynamicTitle text="Clientes" tag="h2" size="2xl" class="about-panel__heading" />
     <ul class="about-panel__list">
       {about.clients.map((client) => (
         <li>{client}</li>
@@ -66,17 +41,7 @@ const pageTitle = variant === 'dark' ? 'Contato' : 'About me';
 
   <div class="about-panel__side">
     <div class="about-panel__branding">
-      {!hideSideTitles && (
-        <DynamicTitle
-          text="Branding"
-          tag="h2"
-          size="2xl"
-          outlined={variant === 'dark'}
-          outlineColor={variant === 'dark' ? '#FDC5F6' : undefined}
-          class="about-panel__heading"
-        />
-      )}
-      {hideSideTitles && <h2 class="visually-hidden">Branding</h2>}
+      <DynamicTitle text="Branding" tag="h2" size="2xl" class="about-panel__heading" />
       <ul class="about-panel__list">
         {about.branding.map((entry) => (
           <li>{entry}</li>
@@ -85,20 +50,11 @@ const pageTitle = variant === 'dark' ? 'Contato' : 'About me';
     </div>
 
     <div class="about-panel__trajectory">
-      <DynamicTitle
-        text="Estudos"
-        tag="h2"
-        size="2xl"
-        outlined={variant === 'dark'}
-        outlineColor={variant === 'dark' ? '#FDC5F6' : undefined}
-        class="about-panel__heading"
-      />
+      <DynamicTitle text="Estudos" tag="h2" size="2xl" class="about-panel__heading" />
       <DynamicTitle
         text="Trabalhos"
         tag="h2"
         size="2xl"
-        outlined={variant === 'dark'}
-        outlineColor={variant === 'dark' ? '#FDC5F6' : undefined}
         class="about-panel__heading about-panel__heading--stacked"
       />
       <ul class="about-panel__jobs">
@@ -132,18 +88,7 @@ const pageTitle = variant === 'dark' ? 'Contato' : 'About me';
     padding: calc(#{$gutter} + 96px) clamp(1.25rem, 3vw, 3rem) clamp(1rem, 2.5vh, 2rem);
     overflow: hidden;
     align-content: stretch;
-
-    &--pink {
-      color: $color-text-dark;
-    }
-
-    &--dark {
-      color: $color-text-light;
-
-      .about-panel__rule {
-        background: rgba($color-text-light, 0.35);
-      }
-    }
+    color: $color-text-dark;
 
     &__manifesto {
       grid-column: 1;
@@ -163,10 +108,6 @@ const pageTitle = variant === 'dark' ? 'Contato' : 'About me';
       display: flex;
       flex-direction: column;
       gap: 0.15em;
-
-      &--staggered {
-        gap: 0.15em;
-      }
     }
 
     &__line {

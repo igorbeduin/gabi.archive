@@ -104,8 +104,8 @@ test.describe('Contato as dark About mirror (M6-05)', () => {
 
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'dark');
     await expect(page.locator('h1.visually-hidden')).toHaveText('Contato');
-    await expect(page.locator('.about-panel--dark')).toBeVisible();
-    await expect(page.locator('.about-panel__clients li')).toHaveCount(23);
+    await expect(page.locator('.contato-panel')).toBeVisible();
+    await expect(page.locator('.contato-panel__clients li')).toHaveCount(23);
     await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
     await expect(page.locator('a[href*="instagram"]')).toHaveCount(0);
     await expect(page.getByText('gabi@archive.com')).toHaveCount(0);

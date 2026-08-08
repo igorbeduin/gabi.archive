@@ -49,13 +49,18 @@ flowchart TD
     %% Páginas Injetadas no Slot
     Slot --> Home["Home.astro\n Viewport Travado\n via index.astro"]
     Slot --> Archive["archive.astro\n Scroll Horizontal"]
-    Slot --> About["about.astro\n Flexbox Simples"]
-    Slot --> Contact["contato.astro\n Flexbox + Dark Theme"]
+    Slot --> About["about.astro\n bgColor pink"]
+    Slot --> Contact["contato.astro\n bgColor dark"]
     Slot --> Branding["branding.astro\n Lista de Cases Alinhado Esq"]
     Slot --> SelectedWorks["trabalhos.astro\n Lista de Cases Alinhado Dir"]
     Slot --> Showcase["showcase/slug.astro\n Scroll Vertical Infinito"]
     
     %% Componentes Específicos de Páginas
+    About --> AboutPanel["AboutPanel.astro\n Painel rosa"]
+    Contact --> ContatoPanel["ContatoPanel.astro\n Painel escuro"]
+    AboutPanel --> DynamicTitleAbout["DynamicTitle.astro"]
+    ContatoPanel --> DynamicTitleContato["DynamicTitle.astro"]
+
     Archive --> ArchiveGallery["ArchiveGallery.astro\n Container de Carrossel"]
     ArchiveGallery --> ArchiveItem["ArchiveItem.astro\n Imagem com Tooltip"]
     
@@ -301,7 +306,7 @@ Sem essa diretiva, cada View Transition destruiria e recriaria esses elementos, 
 
 *Registrado na auditoria intermediária de 02/08/2026.*
 
-A arquitetura descrita acima foi implementada integralmente. Os 14 componentes existem, todos são efetivamente usados, e a casca persistente está montada no `Layout.astro` exatamente como no exemplo da seção 5. A rota `/` é fina (`index.astro`) e delega o miolo a `Home.astro`, no mesmo padrão de `about.astro` → `AboutPanel`.
+A arquitetura descrita acima foi implementada integralmente. Os 15 componentes existem, todos são efetivamente usados, e a casca persistente está montada no `Layout.astro` exatamente como no exemplo da seção 5. A rota `/` é fina (`index.astro`) e delega o miolo a `Home.astro`; `/about` usa `AboutPanel` e `/contato` usa `ContatoPanel` (painéis dedicados, sem prop de tema compartilhada).
 
 Três pontos de atenção sobre o código atual:
 

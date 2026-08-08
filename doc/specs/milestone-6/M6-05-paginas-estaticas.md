@@ -176,7 +176,7 @@ Não parece intenção de desenho, mas convém confirmar antes de implementar.
 
 **Contato**
 
-- [x] Reconstruir a tela como espelho escuro do About Me — `AboutPanel variant="dark"`
+- [x] Reconstruir a tela como espelho escuro do About Me — `ContatoPanel` dedicado (antes era `AboutPanel variant="dark"`)
 - [x] Remover o e-mail e o Instagram fictícios
 - [ ] Confirmar se "Clientes" e "Branding" somem por decisão ou por artefato da prancha — *provisório:* títulos mantidos visíveis (item 7.32)
 
@@ -197,9 +197,10 @@ ancoradas nos blocos, tipografia ampliada). Rodapé virou navegação real
 cursor — `g.png` permanece marcado como provisório.
 
 **About / Contato.** Conteúdo institucional saiu do esboço: manifesto,
-23 clientes, Branding, trajetória e rodapé vivem em `src/data/about.json`
-e renderizam via `AboutPanel.astro`, compartilhado pelas duas rotas. O
-Contato deixou de inventar e-mail/Instagram e passou a ser o espelho
+23 clientes, Branding, trajetória e rodapé vivem em `src/data/about.json`.
+`/about` renderiza via `AboutPanel.astro` (rosa); `/contato` via
+`ContatoPanel.astro` (escuro) — painéis dedicados, sem prop de tema.
+O Contato deixou de inventar e-mail/Instagram e passou a ser o espelho
 escuro do About, como o dossiê descreve.
 
 ## Decisões que dependem da Gabi

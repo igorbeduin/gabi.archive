@@ -166,7 +166,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   > 2. O agente abre o arquivo, explica o papel no sistema e espera as perguntas.
   > 3. Quando o dono der por encerrado aquele item, marcar `[x]` aqui e avançar ao próximo da fila.
   > 4. Ordem abaixo é **pedagógica** (fundação → casca → UI → rotas → dados → tooling → testes → ADRs). Pode pular ou revisitar.
-  > 5. **Cursor atual:** próximo item aberto — **8.6.2 `index.astro`** (fila pulou 8.2–8.5; voltam depois se quiser).
+  > 5. **Cursor atual:** próximo item aberto — **8.6.3 `AboutPanel.astro`** (após split ContatoPanel; fila pulou 8.2–8.5).
 
   ### 8.1 Casca e ciclo de vida
 
@@ -203,9 +203,10 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   ### 8.6 Telas e estruturas de conteúdo
 
   - [x] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem, rodapé-links, Observer GSAP entre seções. *(Revisado: closures; prefers-reduced-motion; Observer vs listeners; cleanup colocalizado before-swap; módulo JS vs HTML; sections/goToSection/timeline; `.to` vs `.fromTo`; registerPlugin.)*
-  - [ ] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`.
-  - [ ] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — manifesto, clientes, branding, trajetória; variantes pink/dark.
-  - [ ] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas espelho com `bgColor` / `variant`.
+  - [x] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`. *(Revisado: `/` exige `pages/index.*`; arquivo só compõe Layout + Home.)*
+  - [ ] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória.
+  - [ ] **8.6.3b** [`src/components/ContatoPanel.astro`](repo/src/components/ContatoPanel.astro) — painel de `/contato` (escuro); mesmo conteúdo, tipografia clara.
+  - [ ] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas com `bgColor` próprio + painel dedicado.
   - [ ] **8.6.5** [`src/components/ArchiveItem.astro`](repo/src/components/ArchiveItem.astro) — peça + tooltip + teclado.
   - [ ] **8.6.6** [`src/components/ArchiveGallery.astro`](repo/src/components/ArchiveGallery.astro) — track duplicado, loop horizontal, Observer, `inert` no clone.
   - [ ] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (ver também 7.33).
@@ -254,7 +255,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — Home revisada; próximo: **8.6.2 `index.astro`**.
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — próximo: **8.6.3 `AboutPanel.astro`**.
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.

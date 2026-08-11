@@ -262,7 +262,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   >
   > **Não-objetivos:** R2 SDK, CMS/auth/UI de upload, fetch de catálogo no browser, migrar o corpo do Showcase para o manifesto.
 
-  - [ ] **[9.1 Contratos + mock client](repo/docs/specs/milestone-9/M9-01-contracts-and-mock-client.md)**: Zod Archive / Directory; `src/lib/storage` (`fetchCatalog`, `resolveMediaUrl`, materialize); `src/data/catalogs/*.manifest.json` populados a partir do estado atual; testes unitários de invariantes; envs `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` no `.env.example`.
+  - [x] **[9.1 Contratos + mock client](repo/docs/specs/milestone-9/M9-01-contracts-and-mock-client.md)**: Zod Archive / Directory; `src/lib/storage` (`fetchCatalog`, `resolveMediaUrl`, materialize); `src/data/catalogs/*.manifest.json` populados a partir do estado atual; testes unitários de invariantes; envs `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` no `.env.example`. **Entregue 11/08/2026.**
   - [ ] **[9.2 Migração das páginas + ops](repo/docs/specs/milestone-9/M9-02-page-migration-and-designer-ops.md)**: `archive.astro` / `branding.astro` / `trabalhos.astro` só via `fetchCatalog`; preloads intactos; `npm run catalogs:check`; ajustar ou isolar `placeholders.json` / `fetch-placeholders.js`; atualizar Estado da Implementação da ADR 008.
   - [ ] **9.3 Docs de agente**: README/AGENTS já apontam catálogos (architect); developer confirma paths reais após o código existir.
   - [ ] **9.4 Verificação**: `lint`, `typecheck`, `test`, `build`, `test:e2e` verdes com as mesmas listagens públicas de hoje.

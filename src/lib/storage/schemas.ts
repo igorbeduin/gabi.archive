@@ -1,0 +1,89 @@
+import { z } from 'zod';
+
+export const ArchiveItemSchema = z.object({
+  id: z.string().min(1),
+  key: z.string().min(1),
+  alt: z.string(),
+  title: z.string(),
+  date: z.string(),
+  client: z.string().optional(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+});
+
+export const ArchiveManifestSchema = z.object({
+  version: z.literal(1),
+  catalog: z.literal('archive'),
+  order: z.array(z.string().min(1)),
+  items: z.record(z.string(), ArchiveItemSchema),
+});
+
+export const DirectoryHoverSchema = z.object({
+  key: z.string().min(1),
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
+  alt: z.string().optional(),
+});
+
+export const DirectoryItemSchema = z.object({
+  id: z.string().min(1),
+  slug: z.string().min(1),
+  title: z.string(),
+  category: z.enum(['branding', 'trabalhos']),
+  hover: DirectoryHoverSchema,
+});
+
+export const DirectoryManifestSchema = z.object({
+  version: z.literal(1),
+  catalog: z.literal('directory'),
+  category: z.enum(['branding', 'trabalhos']),
+  order: z.array(z.string().min(1)),
+  items: z.record(z.string(), DirectoryItemSchema),
+});
+
+export type ArchiveItem = z.infer<typeof ArchiveItemSchema>;
+export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
+export type DirectoryItem = z.infer<typeof DirectoryItemSchema>;
+export type DirectoryManifest = z.infer<typeof DirectoryManifestSchema>;
+
+function assertOrderIdsExist(
+  order: string[],
+  items: Record<string, { id: string }>,
+  label: string
+) {
+  for (const id of order) {
+    if (!(id in items)) {
+      throw new Error(`${label}: order references missing id "${id}"`);
+    }
+  }
+}
+
+function assertItemIdsMatchKeys(items: Record<string, { id: string }>, label: string) {
+  for (const [key, item] of Object.entries(items)) {
+    if (item.id !== key) {
+      throw new Error(`${label}: items["${key}"].id is "${item.id}" (must match key)`);
+    }
+  }
+}
+
+export function parseArchiveManifest(data: unknown): ArchiveManifest {
+  const manifest = ArchiveManifestSchema.parse(data);
+  assertOrderIdsExist(manifest.order, manifest.items, 'archive');
+  assertItemIdsMatchKeys(manifest.items, 'archive');
+  return manifest;
+}
+
+export function parseDirectoryManifest(data: unknown): DirectoryManifest {
+  const manifest = DirectoryManifestSchema.parse(data);
+  assertOrderIdsExist(manifest.order, manifest.items, 'directory');
+  assertItemIdsMatchKeys(manifest.items, 'directory');
+  for (const item of Object.values(manifest.items)) {
+    if (item.category !== manifest.category) {
+      throw new Error(
+        `directory: item "${item.id}" has category "${item.category}" but manifest is "${manifest.category}"`
+      );
+    }
+  }
+  return manifest;
+}

@@ -103,16 +103,22 @@ tests/unit/
 
 ## Requisitos de Teste (TDD)
 
-- [ ] Parse falha se `order` referencia id inexistente.
-- [ ] Parse falha se Directory item tem `category` ≠ manifesto.
-- [ ] `resolveMediaUrl('archive/a.jpg')` sem base → `/images/archive/a.jpg`.
-- [ ] `resolveMediaUrl` com `PUBLIC_MEDIA_BASE_URL=https://cdn.example` → `https://cdn.example/archive/a.jpg`.
-- [ ] `listArchiveEntries` / `listDirectoryEntries` respeitam `order`, não a ordem de inserção do mapa `items`.
+- [x] Parse falha se `order` referencia id inexistente.
+- [x] Parse falha se Directory item tem `category` ≠ manifesto.
+- [x] `resolveMediaUrl('archive/a.jpg')` sem base → `/images/archive/a.jpg`.
+- [x] `resolveMediaUrl` com `PUBLIC_MEDIA_BASE_URL=https://cdn.example` → `https://cdn.example/archive/a.jpg`.
+- [x] `listArchiveEntries` / `listDirectoryEntries` respeitam `order`, não a ordem de inserção do mapa `items`.
 
 ## Critérios de Aceite
 
-- [ ] Contratos Zod exportados e cobertos por testes unitários.
-- [ ] `fetchCatalog` é `async` e usado (ou usável) sem import síncrono do JSON nas páginas — páginas ainda podem não estar migradas até M9-02, mas a API existe.
-- [ ] Três manifestos versionados (`version: 1`) refletem o conteúdo publicado hoje.
-- [ ] Nenhuma chamada a API Cloudflare / R2 SDK.
-- [ ] `npm run lint && npm run typecheck && npm test -- --run` passam com os novos testes.
+- [x] Contratos Zod exportados e cobertos por testes unitários.
+- [x] `fetchCatalog` é `async` e usado (ou usável) sem import síncrono do JSON nas páginas — páginas ainda podem não estar migradas até M9-02, mas a API existe.
+- [x] Três manifestos versionados (`version: 1`) refletem o conteúdo publicado hoje.
+- [x] Nenhuma chamada a API Cloudflare / R2 SDK.
+- [x] `npm run lint && npm run typecheck && npm test -- --run` passam com os novos testes.
+
+## Estado Final (11/08/2026)
+
+M9-01 entregue: `src/lib/storage/*`, `src/data/catalogs/*.manifest.json`,
+`tests/unit/storage-catalog.test.ts`, envs no `.env.example` / `src/env.d.ts`.
+Páginas ainda usam literais/`placeholders.json` até M9-02.

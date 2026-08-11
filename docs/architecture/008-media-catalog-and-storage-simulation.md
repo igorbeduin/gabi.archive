@@ -182,11 +182,11 @@ Não há UI drag-and-drop nesta fase. Ferramenta headless / script de validaçã
 
 ## Estado da Implementação
 
-*Registrado em 11/08/2026.*
+*Atualizado em 11/08/2026.*
 
 | Decisão | Estado | Evidência |
 | :--- | :--- | :--- |
-| Contratos Archive / Directory | Documentados | Este ADR + [M9-01](../specs/milestone-9/M9-01-contracts-and-mock-client.md) |
-| Pasta `src/data/catalogs/` + `src/lib/storage/` | Não implementada | Aguardando `project-developer` (M9) |
-| Páginas consumindo `fetchCatalog` | Não implementada | `archive.astro` / `branding.astro` / `trabalhos.astro` ainda locais |
+| Contratos Archive / Directory | Documentados + Zod | Este ADR + `src/lib/storage/schemas.ts` |
+| Pasta `src/data/catalogs/` + `src/lib/storage/` | **M9-01 entregue** | Manifestos + `fetchCatalog` / `resolveMediaUrl` / materialize; testes em `tests/unit/storage-catalog.test.ts` |
+| Páginas consumindo `fetchCatalog` | Não implementada | Aguardando M9-02 — páginas ainda locais |
 | R2 / API Cloudflare | Fora de escopo | — |

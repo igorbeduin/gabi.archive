@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "catalog": "directory",
+  "category": "branding",
+  "order": ["langart", "leticia-piercer", "catarine-camargo"],
+  "items": {
+    "langart": {
+      "id": "langart",
+      "slug": "langart",
+      "title": "Langart",
+      "category": "branding",
+      "hover": {
+        "key": "hover/langart.jpg"
+      }
+    },
+    "leticia-piercer": {
+      "id": "leticia-piercer",
+      "slug": "leticia-piercer",
+      "title": "Leticila Piercer",
+      "category": "branding",
+      "hover": {
+        "key": "hover/leticia-piercer.jpg"
+      }
+    },
+    "catarine-camargo": {
+      "id": "catarine-camargo",
+      "slug": "catarine-camargo",
+      "title": "Catarine Camargo",
+      "category": "branding",
+      "hover": {
+        "key": "hover/catarine-camargo.jpg"
+      }
+    }
+  }
+}

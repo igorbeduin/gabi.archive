@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "catalog": "directory",
+  "category": "trabalhos",
+  "order": ["fylhas-do-dragao", "a-leste", "djs-gostosas"],
+  "items": {
+    "fylhas-do-dragao": {
+      "id": "fylhas-do-dragao",
+      "slug": "fylhas-do-dragao",
+      "title": "Fylhas do Dragão",
+      "category": "trabalhos",
+      "hover": {
+        "key": "hover/fylhas-do-dragao.jpg"
+      }
+    },
+    "a-leste": {
+      "id": "a-leste",
+      "slug": "a-leste",
+      "title": "A Leste",
+      "category": "trabalhos",
+      "hover": {
+        "key": "hover/a-leste.jpg"
+      }
+    },
+    "djs-gostosas": {
+      "id": "djs-gostosas",
+      "slug": "djs-gostosas",
+      "title": "Djs Gostosas",
+      "category": "trabalhos",
+      "hover": {
+        "key": "hover/djs-gostosas.jpg"
+      }
+    }
+  }
+}

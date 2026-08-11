@@ -1,7 +1,7 @@
 ---
 import ProjectCard from '@components/ProjectCard/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
-import { fetchCatalog, listDirectoryEntries, type DirectoryEntry } from '../lib/storage';
+import { type DirectoryEntry, fetchCatalog, listDirectoryEntries } from '../lib/storage';
 
 /**
  * Trabalhos via catálogo async no build (ADR 008 / Milestone 9).
@@ -9,9 +9,7 @@ import { fetchCatalog, listDirectoryEntries, type DirectoryEntry } from '../lib/
  * Prefixo `01.` / alinhamento à esquerda — M6-06.
  * Showcase stubs existem (7.1); conteúdo editorial definitivo com a Gabi.
  */
-const selectedProjects: DirectoryEntry[] = listDirectoryEntries(
-  await fetchCatalog('trabalhos')
-);
+const selectedProjects: DirectoryEntry[] = listDirectoryEntries(await fetchCatalog('trabalhos'));
 ---
 
 <Layout title="Trabalhos Selecionados">

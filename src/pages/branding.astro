@@ -1,16 +1,14 @@
 ---
 import ProjectCard from '@components/ProjectCard/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
-import { fetchCatalog, listDirectoryEntries, type DirectoryEntry } from '../lib/storage';
+import { type DirectoryEntry, fetchCatalog, listDirectoryEntries } from '../lib/storage';
 
 /**
  * Branding via catálogo async no build (ADR 008 / Milestone 9).
  * Ordem/grafias: `src/data/catalogs/branding.manifest.json`.
  * Sufixo `.01` / alinhamento à direita — M6-06.
  */
-const brandingProjects: DirectoryEntry[] = listDirectoryEntries(
-  await fetchCatalog('branding')
-);
+const brandingProjects: DirectoryEntry[] = listDirectoryEntries(await fetchCatalog('branding'));
 ---
 
 <Layout title="Branding">

@@ -14,7 +14,7 @@ Criar o componente reutilizável `DynamicTitle` — a assinatura visual do portf
 
 ## Instruções de Implementação
 
-### Passo 1: Criar `src/components/DynamicTitle.astro`
+### Passo 1: Criar `src/components/DynamicTitle/DynamicTitle.astro`
 
 ```astro
 ---
@@ -163,7 +163,7 @@ O pseudo-elemento `::first-letter` não permite trocar a `font-family` de forma 
 
 ## Estado Final (auditoria de 02/08/2026)
 
-**Entregue e ampliado.** `src/components/DynamicTitle.astro` implementa a tipografia híbrida e é usado no `NavDrawer`, na home, nos `ProjectCard` e no `ArchiveItem`.
+**Entregue e ampliado.** `src/components/DynamicTitle/DynamicTitle.astro` implementa a tipografia híbrida e é usado no `NavDrawer`, na home, nos `ProjectCard` e no `ArchiveItem`.
 
 A solução de acessibilidade merece destaque porque é contraintuitiva: partir uma palavra em dois `<span>` faria um leitor de tela anunciar duas palavras separadas ("G", "abi"). Por isso o componente renderiza o texto completo num elemento `.visually-hidden`, que é o que a tecnologia assistiva lê, e marca as partes visíveis como decorativas com `aria-hidden`.
 

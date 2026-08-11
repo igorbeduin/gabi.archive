@@ -13,7 +13,7 @@ Implementar o componente `<SeoHead.astro>` com meta tags dinâmicas, Open Graph,
 
 ## Instruções de Implementação
 
-### Passo 1: Criar `src/components/SeoHead.astro`
+### Passo 1: Criar `src/components/SeoHead/SeoHead.astro`
 
 ```astro
 ---

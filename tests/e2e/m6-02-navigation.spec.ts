@@ -107,25 +107,27 @@ test.describe('Menu label halo follows the page background (M6-02)', () => {
   /**
    * Sobre o rosa do About, o halo precisa ficar claro para manter contraste
    * (mockup 04). Em qualquer outra rota de fundo claro/escuro, o halo
-   * permanece o rosa padrão do componente.
+   * permanece o rosa padrão do componente. HaloTitle expõe a cor em
+   * `--halo-color` (SVG flood), não mais em `::before` do DynamicTitle.
    */
   test('should use the light halo on the pink About background', async ({ page }) => {
     await page.goto('/about');
 
     const color = await page
-      .locator('.nav-drawer__link[href="/about"] .dynamic-title__pixel')
-      .evaluate((el) => getComputedStyle(el, '::before').color);
+      .locator('.nav-drawer__link[href="/about"] .halo-title')
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
 
-    expect(color).toBe('rgb(253, 241, 251)');
+    expect(color.toLowerCase()).toBe('#fdf1fb');
   });
 
   test('should keep the default pink halo on the Archive route', async ({ page }) => {
     await page.goto('/archive');
 
     const color = await page
-      .locator('.nav-drawer__link[href="/archive"] .dynamic-title__pixel')
-      .evaluate((el) => getComputedStyle(el, '::before').color);
+      .locator('.nav-drawer__link[href="/archive"] .halo-title')
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
 
-    expect(color).toBe('rgb(253, 197, 246)');
+    // Default do HaloTitle / token de outline (`#FDC5F6`).
+    expect(color.toLowerCase()).toBe('#fdc5f6');
   });
 });

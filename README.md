@@ -82,8 +82,9 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 │   ├── optimize-assets.js     # npm run assets:optimize — brutos → public/
 │   ├── lighthouse-baseline.js # npm run audit:lighthouse — CWV baseline
 │   └── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
+├── .storybook/                # Storybook (stories em `src/components/**/*.stories.ts`)
 ├── src/
-│   ├── components/            # 15 componentes .astro (inclui Home / ContatoPanel)
+│   ├── components/            # Um diretório por componente (Astro + estilos/stories colocalizados)
 │   ├── content/showcase/      # Conteúdo dos Cases, em JSON
 │   ├── content.config.ts      # Schema da coleção (Content Layer API)
 │   ├── data/placeholders.json # Gerado; alimenta a lista do Acervo

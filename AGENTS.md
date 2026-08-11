@@ -66,7 +66,7 @@ Use os tokens existentes em vez de valores literais. Se precisar de um token nov
 
 ### Imports
 
-Use os aliases `@components/*` e `@layouts/*` a partir de páginas e do layout. Dentro de `src/components/`, imports relativos entre componentes irmãos são a convenção vigente.
+Use os aliases `@components/*` e `@layouts/*` a partir de páginas e do layout. Cada componente vive em `src/components/<Nome>/` com o `.astro` principal e arquivos colocalizados (`.styles.scss`, `.stories.ts`, helpers). Nas páginas/layout: `@components/Home/Home.astro`. Dentro de `src/components/`, imports relativos entre pastas irmãs (`../HomeNav/HomeNav.astro`) são a convenção vigente.
 
 Os aliases `@styles/*` e `@stores/*` estão declarados no `tsconfig.json` mas não são usados hoje.
 

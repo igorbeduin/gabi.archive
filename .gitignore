@@ -1,5 +1,6 @@
 # build output
 dist/
+storybook-static/
 # generated types
 .astro/
 
@@ -36,3 +37,5 @@ pnpm-debug.log*
 
 # Capturas / artefatos locais de agentes
 /tmp/
+/tmp-*.png
+debug-storybook.log

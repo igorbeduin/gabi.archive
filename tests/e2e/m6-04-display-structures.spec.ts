@@ -296,7 +296,14 @@ test.describe('ProjectCard numbering signature (M6-04/M6-06)', () => {
   test('Branding cards keep DynamicTitle and add suffix numbers', async ({ page }) => {
     await page.goto('/branding');
 
-    await expect(page.locator('.video-hover-trigger .dynamic-title')).toHaveCount(3);
+    // HaloTitle empilha duas camadas DynamicTitle (halo + fill); o contrato
+    // visível do card é um HaloTitle por Case.
+    await expect(page.locator('.video-hover-trigger .project-card__title.halo-title')).toHaveCount(
+      3
+    );
+    await expect(page.locator('.video-hover-trigger .halo-title__fill .dynamic-title')).toHaveCount(
+      3
+    );
     await expect(page.locator('.project-card__number')).toHaveCount(3);
     await expect(page.locator('.project-card__number').first()).toHaveText('.01');
   });

@@ -171,7 +171,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   ### 8.1 Casca e ciclo de vida
 
   - [x] **8.1.1** [`src/layouts/Layout.astro`](repo/src/layouts/Layout.astro) — viewport lock, `ClientRouter`, `transition:persist`, slot, props `bgColor` / SEO. *(Revisado: slot e swap de documento vs shell React; ids de persist; props → SeoHead/`body`; `interface Props` tipando `Astro.props`; `$gutter`; `gsap-lifecycle` em `lib/` vs colocation.)*
-  - [x] **8.1.2** [`src/components/SeoHead.astro`](repo/src/components/SeoHead.astro) — title, canonical, Open Graph, Twitter, JSON-LD; uso de `Astro.site`. *(Revisado: JSON-LD/schema.org; author Person; tags básicas; Open Graph; `set:html` + `application/ld+json`.)*
+  - [x] **8.1.2** [`src/components/SeoHead/SeoHead.astro`](repo/src/components/SeoHead/SeoHead.astro) — title, canonical, Open Graph, Twitter, JSON-LD; uso de `Astro.site`. *(Revisado: JSON-LD/schema.org; author Person; tags básicas; Open Graph; `set:html` + `application/ld+json`.)*
   - [x] **8.1.3** ~~`src/lib/gsap-lifecycle.ts`~~ — era o registry `window.__gsapCleanups`. *(Revisado no walkthrough; depois Home + Acervo migraram para before-swap colocalizado e o módulo/registry foram removidos.)*
   - [x] **8.1.4** [`src/env.d.ts`](repo/src/env.d.ts) — referência `astro/client` (tipo `__gsapCleanups` removido com o registry).
 
@@ -184,34 +184,34 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   ### 8.3 Navegação flutuante (persistente)
 
-  - [ ] **8.3.1** [`src/components/NavMenu.astro`](repo/src/components/NavMenu.astro) — flor, open/close, focus trap, `inert`, sync de rota/fundo/home, GSAP do drawer.
-  - [ ] **8.3.2** [`src/components/NavDrawer.astro`](repo/src/components/NavDrawer.astro) — barra de links (não é modal lateral).
-  - [ ] **8.3.3** [`src/components/ReturnButton.astro`](repo/src/components/ReturnButton.astro) — visibilidade só em `/showcase/*`, persist.
+  - [ ] **8.3.1** [`src/components/NavMenu/NavMenu.astro`](repo/src/components/NavMenu/NavMenu.astro) — flor, open/close, focus trap, `inert`, sync de rota/fundo/home, GSAP do drawer.
+  - [ ] **8.3.2** [`src/components/NavDrawer/NavDrawer.astro`](repo/src/components/NavDrawer/NavDrawer.astro) — barra de links (não é modal lateral).
+  - [ ] **8.3.3** [`src/components/ReturnButton/ReturnButton.astro`](repo/src/components/ReturnButton/ReturnButton.astro) — visibilidade só em `/showcase/*`, persist.
 
   ### 8.4 Mídia de fundo e hover dos diretórios
 
-  - [ ] **8.4.1** [`src/components/GlobalBackgroundMedia.astro`](repo/src/components/GlobalBackgroundMedia.astro) — player global `<img>`, eventos `video-play` / `video-stop`, guard `isVisible`.
+  - [ ] **8.4.1** [`src/components/GlobalBackgroundMedia/GlobalBackgroundMedia.astro`](repo/src/components/GlobalBackgroundMedia/GlobalBackgroundMedia.astro) — player global `<img>`, eventos `video-play` / `video-stop`, guard `isVisible`.
   - [ ] **8.4.2** [`src/lib/video-hover.ts`](repo/src/lib/video-hover.ts) — debounce compartilhado, ADR 003/007.
-  - [ ] **8.4.3** [`src/components/VideoHoverTrigger.astro`](repo/src/components/VideoHoverTrigger.astro) — triggers, `data-hover-bound`, focus/blur.
-  - [ ] **8.4.4** [`src/components/ProjectCard.astro`](repo/src/components/ProjectCard.astro) — card do Case + numeração prefix/suffix.
+  - [ ] **8.4.3** [`src/components/VideoHoverTrigger/VideoHoverTrigger.astro`](repo/src/components/VideoHoverTrigger/VideoHoverTrigger.astro) — triggers, `data-hover-bound`, focus/blur.
+  - [ ] **8.4.4** [`src/components/ProjectCard/ProjectCard.astro`](repo/src/components/ProjectCard/ProjectCard.astro) — card do Case + numeração prefix/suffix.
 
   ### 8.5 Tipografia e imagens
 
-  - [ ] **8.5.1** [`src/components/DynamicTitle.astro`](repo/src/components/DynamicTitle.astro) — letra pixelada, outline, a11y.
-  - [ ] **8.5.2** [`src/components/ResponsiveImage.astro`](repo/src/components/ResponsiveImage.astro) — `<picture>` AVIF/WebP, placeholder blur, `data-load-bound`.
+  - [ ] **8.5.1** [`src/components/DynamicTitle/DynamicTitle.astro`](repo/src/components/DynamicTitle/DynamicTitle.astro) — letra pixelada, outline, a11y.
+  - [ ] **8.5.2** [`src/components/ResponsiveImage/ResponsiveImage.astro`](repo/src/components/ResponsiveImage/ResponsiveImage.astro) — `<picture>` AVIF/WebP, placeholder blur, `data-load-bound`.
 
   ### 8.6 Telas e estruturas de conteúdo
 
-  - [x] **8.6.1** [`src/components/Home.astro`](repo/src/components/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase).
+  - [x] **8.6.1** [`src/components/Home/Home.astro`](repo/src/components/Home/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase).
   - [x] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`. *(Revisado: `/` exige `pages/index.*`; arquivo só compõe Layout + Home.)*
-  - [x] **8.6.3** [`src/components/AboutPanel.astro`](repo/src/components/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória. *(Revisado: JSON → grid; manifesto staggered; DynamicTitle; breakpoints; sem props/tema.)*
-  - [x] **8.6.3b** [`src/components/ContatoPanel.astro`](repo/src/components/ContatoPanel.astro) — painel de `/contato` (escuro); mesmo conteúdo, tipografia clara. *(Revisado: espelho do About; outline `#FDC5F6`; sem mailto; duplicação intencional.)*
+  - [x] **8.6.3** [`src/components/AboutPanel/AboutPanel.astro`](repo/src/components/AboutPanel/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória. *(Revisado: JSON → grid; manifesto staggered; DynamicTitle; breakpoints; sem props/tema.)*
+  - [x] **8.6.3b** [`src/components/ContatoPanel/ContatoPanel.astro`](repo/src/components/ContatoPanel/ContatoPanel.astro) — painel de `/contato` (escuro); mesmo conteúdo, tipografia clara. *(Revisado: espelho do About; outline `#FDC5F6`; sem mailto; duplicação intencional.)*
   - [x] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas com `bgColor` próprio + painel dedicado. *(Revisado: rotas finas; `bgColor`/`title` no Layout; painel dedicado por página.)*
-  - [x] **8.6.5** [`src/components/ArchiveItem.astro`](repo/src/components/ArchiveItem.astro) — peça + tooltip. *(Revisado: figure; moldura 14px hover-only; tooltip abaixo da moldura, max 45% + ellipsis.)*
-  - [x] **8.6.6** [`src/components/ArchiveGallery.astro`](repo/src/components/ArchiveGallery.astro) — duas fileiras, scroll horizontal finito (sem clone/stagger), Observer; reduced-motion → nativo. *(Revisado: um set; gap uniforme; proporções variáveis; cleanup before-swap.)*
+  - [x] **8.6.5** [`src/components/ArchiveItem/ArchiveItem.astro`](repo/src/components/ArchiveItem/ArchiveItem.astro) — peça + tooltip. *(Revisado: figure; moldura 14px hover-only; tooltip abaixo da moldura, max 45% + ellipsis.)*
+  - [x] **8.6.6** [`src/components/ArchiveGallery/ArchiveGallery.astro`](repo/src/components/ArchiveGallery/ArchiveGallery.astro) — duas fileiras, scroll horizontal finito (sem clone/stagger), Observer; reduced-motion → nativo. *(Revisado: um set; gap uniforme; proporções variáveis; cleanup before-swap.)*
   - [x] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (ver também 7.33). *(Revisado: rota fina; filter placeholders → ArchiveGallery; 7.33.)*
   - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover. *(Sessão pausada aqui — 08/08/2026.)*
-  - [ ] **8.6.9** [`src/components/ShowcaseLayout.astro`](repo/src/components/ShowcaseLayout.astro) — seções de viewport + Observer GSAP (ex-Home); reduced-motion → scroll nativo.
+  - [ ] **8.6.9** [`src/components/ShowcaseLayout/ShowcaseLayout.astro`](repo/src/components/ShowcaseLayout/ShowcaseLayout.astro) — seções de viewport + Observer GSAP (ex-Home); reduced-motion → scroll nativo.
   - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia por seção.
 
   ### 8.7 Dados e Content Layer
@@ -258,6 +258,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 - **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — cursor em **8.6.8 `branding.astro` / `trabalhos.astro`**.
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
+- **Organização de componentes (10/08/2026):** cada peça em `src/components/<Nome>/` com `.astro` + arquivos colocalizados (`.styles.scss`, `.stories.ts`, helpers). Imports públicos: `@components/Home/Home.astro`.
 - **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.
 
 ### Mapa da Documentação

@@ -1,0 +1,67 @@
+// Estilos do DynamicTitle com @use explícito.
+// Necessário para o Storybook: o SSR interno do storybook-astro sobe Vite
+// com `configFile: false` e não herda o `additionalData` do astro.config.
+@use '../../styles/variables' as *;
+@use '../../styles/typography' as *;
+
+.dynamic-title {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1;
+  // Iteração visual vs prancha "about me": -0.04/-0.06 afrouxam o bloco;
+  // -0.12 empurra a pixelada sobre o "b" (já há margin-right: -0.04em).
+  // -0.10em aproxima o kerning “quase colado” da referência sem cobrir glifos.
+  // Override via prop `letterSpacing` → CSS var (Storybook / HaloTitle).
+  letter-spacing: var(--letter-spacing, -0.10em);
+  white-space: nowrap;
+
+  &__pixel {
+    font-family: $font-pixel;
+    position: relative;
+    top: 0.05em;
+    // O mockup também sobrepõe a primeira letra na segunda, mas sem
+    // encobri-la ("Fylhas", "Djs"). -0.1em cobria a letra inteira em
+    // fontes mais largas; -0.04em preserva a sobreposição intencional
+    // sem esconder o caractere seguinte.
+    margin-right: -0.04em;
+  }
+
+  &__display {
+    font-family: $font-display;
+    font-weight: 400;
+    text-transform: lowercase;
+    position: relative;
+  }
+
+  &--preserve-case &__display {
+    text-transform: none;
+  }
+
+  &--xl {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+      font-size: $text-xl;
+    }
+  }
+
+  &--2xl {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+      font-size: $text-2xl;
+    }
+  }
+
+  &--3xl {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+      font-size: $text-3xl;
+    }
+  }
+
+  &--hero {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+      font-size: $text-hero;
+    }
+  }
+}

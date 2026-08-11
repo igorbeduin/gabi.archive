@@ -1,82 +1,104 @@
 ---
 /**
- * Painel institucional de `/about` (fundo rosa). Conteúdo em
- * `src/data/about.json` — prancha 03 / M6-05.
+ * Painel institucional de `/contato` (espelho escuro do About Me, prancha 14).
+ * Mesmo conteúdo de `src/data/about.json`; tipografia e halo claros.
+ * Títulos "Clientes"/"Branding" ficam visíveis (item 7.32).
  */
 import about from '@data/about.json';
-import DynamicTitle from './DynamicTitle.astro';
+import HaloTitle from '../HaloTitle/HaloTitle.astro';
+
+const haloColor = '#FDC5F6';
 ---
 
-<section class="about-panel" tabindex="0">
-  <h1 class="visually-hidden">About me</h1>
+<section class="contato-panel" tabindex="0">
+  <h1 class="visually-hidden">Contato</h1>
 
-  <div class="about-panel__manifesto">
+  <div class="contato-panel__manifesto">
     {about.manifesto.map((block) =>
       block.kind === 'staggered' ? (
-        <p class="about-panel__block about-panel__block--staggered">
+        <p class="contato-panel__block contato-panel__block--staggered">
           {block.lines.map((line) => (
-            <span class="about-panel__stagger-line">{line}</span>
+            <span class="contato-panel__stagger-line">{line}</span>
           ))}
         </p>
       ) : (
-        <p class="about-panel__block">
+        <p class="contato-panel__block">
           {block.lines.map((line) => (
-            <span class="about-panel__line">{line}</span>
+            <span class="contato-panel__line">{line}</span>
           ))}
         </p>
       )
     )}
   </div>
 
-  <div class="about-panel__rule" aria-hidden="true" />
+  <div class="contato-panel__rule" aria-hidden="true" />
 
-  <div class="about-panel__clients">
-    <DynamicTitle text="Clientes" tag="h2" size="2xl" class="about-panel__heading" />
-    <ul class="about-panel__list">
+  <div class="contato-panel__clients">
+    <HaloTitle
+      text="Clientes"
+      tag="h2"
+      size="2xl"
+      haloColor={haloColor}
+      class="contato-panel__heading"
+    />
+    <ul class="contato-panel__list">
       {about.clients.map((client) => (
         <li>{client}</li>
       ))}
     </ul>
   </div>
 
-  <div class="about-panel__side">
-    <div class="about-panel__branding">
-      <DynamicTitle text="Branding" tag="h2" size="2xl" class="about-panel__heading" />
-      <ul class="about-panel__list">
+  <div class="contato-panel__side">
+    <div class="contato-panel__branding">
+      <HaloTitle
+        text="Branding"
+        tag="h2"
+        size="2xl"
+        haloColor={haloColor}
+        class="contato-panel__heading"
+      />
+      <ul class="contato-panel__list">
         {about.branding.map((entry) => (
           <li>{entry}</li>
         ))}
       </ul>
     </div>
 
-    <div class="about-panel__trajectory">
-      <DynamicTitle text="Estudos" tag="h2" size="2xl" class="about-panel__heading" />
-      <DynamicTitle
+    <div class="contato-panel__trajectory">
+      <HaloTitle
+        text="Estudos"
+        tag="h2"
+        size="2xl"
+        haloColor={haloColor}
+        class="contato-panel__heading"
+      />
+      <HaloTitle
         text="Trabalhos"
         tag="h2"
         size="2xl"
-        class="about-panel__heading about-panel__heading--stacked"
+        haloColor={haloColor}
+        class="contato-panel__heading contato-panel__heading--stacked"
       />
-      <ul class="about-panel__jobs">
+      <ul class="contato-panel__jobs">
         {about.trajectory.map((job) => (
-          <li class="about-panel__job">
-            <span class="about-panel__job-title">{job.title}</span>
-            <span class="about-panel__job-meta">{job.period}</span>
-            {job.role && <span class="about-panel__job-meta">{job.role}</span>}
+          <li class="contato-panel__job">
+            <span class="contato-panel__job-title">{job.title}</span>
+            <span class="contato-panel__job-meta">{job.period}</span>
+            {job.role && <span class="contato-panel__job-meta">{job.role}</span>}
           </li>
         ))}
       </ul>
     </div>
   </div>
 
-  <footer class="about-panel__footer">
+  <footer class="contato-panel__footer">
     <span>{about.footer.location}</span>
     <span>{about.footer.role}</span>
   </footer>
 </section>
 
 <style lang="scss">
-  .about-panel {
+  .contato-panel {
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) 1px minmax(0, 0.85fr) minmax(0, 0.95fr);
@@ -88,7 +110,7 @@ import DynamicTitle from './DynamicTitle.astro';
     padding: calc(#{$gutter} + 96px) clamp(1.25rem, 3vw, 3rem) clamp(1rem, 2.5vh, 2rem);
     overflow: hidden;
     align-content: stretch;
-    color: $color-text-dark;
+    color: $color-text-light;
 
     &__manifesto {
       grid-column: 1;
@@ -130,7 +152,7 @@ import DynamicTitle from './DynamicTitle.astro';
       grid-column: 2;
       grid-row: 1;
       width: 1px;
-      background: rgba($color-text-dark, 0.45);
+      background: rgba($color-text-light, 0.35);
       align-self: stretch;
       margin: 0.5rem 0;
     }
@@ -213,7 +235,7 @@ import DynamicTitle from './DynamicTitle.astro';
   }
 
   @media (max-width: $bp-desktop) {
-    .about-panel {
+    .contato-panel {
       grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
       grid-template-rows: auto auto auto;
       overflow-y: auto;
@@ -247,7 +269,7 @@ import DynamicTitle from './DynamicTitle.astro';
   }
 
   @media (max-width: $bp-tablet) {
-    .about-panel {
+    .contato-panel {
       grid-template-columns: 1fr;
       padding-top: calc(#{$gutter} + 100px);
 

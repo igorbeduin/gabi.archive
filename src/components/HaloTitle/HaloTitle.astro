@@ -1,0 +1,160 @@
+---
+/**
+ * HaloTitle — dois `DynamicTitle` empilhados no mesmo lugar.
+ * - Trás: tipografia sólida na cor do halo + dilatação SVG (silhueta/sticker).
+ * - Frente: tipografia idêntica preenchida (sem scale — scale desalinha).
+ *
+ * Não usa -webkit-text-stroke: stroke grosso cria miter no “v” e buracos
+ * even-odd no ponto do “i”. Ver HaloTitle.styles.scss.
+ */
+import DynamicTitle from '../DynamicTitle/DynamicTitle.astro';
+import './HaloTitle.styles.scss';
+
+interface Props {
+  text: string;
+  tag?: 'h1' | 'h2' | 'h3' | 'span' | 'p';
+  size?: 'xl' | '2xl' | '3xl' | 'hero';
+  class?: string;
+  style?: string;
+  preserveCase?: boolean;
+  /** Cor do halo (camada de trás dilatada). */
+  haloColor?: string;
+  /** Cor do texto interno. */
+  fillColor?: string;
+  /**
+   * Espessura do halo em em (ex.: `0.12em` ou `0.12`) — vira radius do feMorphology.
+   * Número = em.
+   */
+  haloThickness?: string | number;
+  /**
+   * Suavização pós-dilate em em (feGaussianBlur stdDeviation).
+   * Default `0.020`. `0` = kernel dilate mais “quadrado”.
+   * Valores típicos para silhueta mais redonda: `0.04`–`0.1`.
+   */
+  haloSoftness?: string | number;
+  /**
+   * Corte de alpha após o blur (0–1). Mais alto = silhueta mais apertada.
+   * Só importa quando haloSoftness > 0. Default `0`.
+   */
+  haloThreshold?: number;
+  /**
+   * Letter-spacing em em — encaminhado às duas camadas DynamicTitle
+   * (halo + fill). Número = em. Default `-0.10em`.
+   */
+  letterSpacing?: string | number;
+}
+
+function toEmVar(value: string | number, fallbackEm: string): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? `${value}em` : fallbackEm;
+  }
+  const trimmed = value.trim();
+  return trimmed || fallbackEm;
+}
+
+const {
+  text,
+  tag = 'h2',
+  size = '2xl',
+  class: className = '',
+  style = '',
+  preserveCase = false,
+  haloColor,
+  fillColor,
+  haloThickness = '0.12em',
+  haloSoftness = 0.02,
+  haloThreshold = 0,
+  letterSpacing = '-0.10em',
+} = Astro.props;
+
+// Avoid crypto.randomUUID — unavailable in Storybook Astro SSR renderer.
+const filterId = `halo-dilate-${Math.random().toString(36).slice(2, 11)}`;
+
+// Só inline cores quando a prop veio do consumidor — defaults ficam no SCSS
+// (`--halo-color: #fdc5f6`) para `body[data-bg-color='pink'] .nav-drawer…`
+// poder sobrescrever o menu no About.
+const layerVars = [
+  haloColor != null && haloColor !== '' ? `--halo-color: ${haloColor}` : '',
+  fillColor != null && fillColor !== '' ? `--fill-color: ${fillColor}` : '',
+  `--halo-thickness: ${toEmVar(haloThickness, '0.12em')}`,
+  `--halo-softness: ${toEmVar(haloSoftness, '0.02em')}`,
+  `--halo-threshold: ${haloThreshold}`,
+  style,
+]
+  .filter(Boolean)
+  .join('; ');
+---
+
+<div class:list={['halo-title', className]} style={layerVars} data-halo-title>
+  {/*
+    Filtro SVG por instância (sticker):
+    SourceAlpha → dilate → (opcional) blur → threshold alpha → flood.
+    O blur arredonda o kernel quadrado do dilate; o threshold devolve
+    borda sólida. Radius/blur em px vêm do script (font-size × CSS vars).
+  */}
+  <svg class="halo-title__filter" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <filter
+        id={filterId}
+        x="-100%"
+        y="-100%"
+        width="300%"
+        height="300%"
+        color-interpolation-filters="sRGB"
+      >
+        <feMorphology
+          in="SourceAlpha"
+          operator="dilate"
+          radius="10"
+          result="dilated"
+          data-halo-morph
+        ></feMorphology>
+        <feGaussianBlur
+          in="dilated"
+          stdDeviation="0"
+          result="blurred"
+          data-halo-blur
+        ></feGaussianBlur>
+        <feColorMatrix
+          in="blurred"
+          type="matrix"
+          values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 40 0"
+          result="hard"
+          data-halo-threshold
+        ></feColorMatrix>
+        <feFlood result="flood" data-halo-flood></feFlood>
+        <feComposite in="flood" in2="hard" operator="in"></feComposite>
+      </filter>
+    </defs>
+  </svg>
+  {/*
+    Halo decorativo em span (aria-hidden). Fill carrega a tag semântica.
+    CSS força font-size base idêntico — senão letter-spacing em `em` do
+    DynamicTitle diverge (span 16px vs h2 24px) e desalinha glifo a glifo.
+  */}
+  <div class="halo-title__halo" aria-hidden="true" style={`filter: url(#${filterId})`}>
+    <DynamicTitle
+      text={text}
+      tag="span"
+      size={size}
+      preserveCase={preserveCase}
+      letterSpacing={letterSpacing}
+    />
+  </div>
+  <div class="halo-title__fill">
+    <DynamicTitle
+      text={text}
+      tag={tag}
+      size={size}
+      preserveCase={preserveCase}
+      letterSpacing={letterSpacing}
+    />
+  </div>
+</div>
+
+<script>
+  import { initHaloTitles } from '../../lib/halo-title';
+
+  initHaloTitles();
+  document.addEventListener('astro:page-load', initHaloTitles);
+</script>

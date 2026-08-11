@@ -23,7 +23,7 @@ src/components/
 └── ArchiveItem.astro      ← Cada imagem com tooltip
 ```
 
-### Passo 2: Criar `src/components/ArchiveGallery.astro`
+### Passo 2: Criar `src/components/ArchiveGallery/ArchiveGallery.astro`
 
 ```astro
 ---
@@ -100,7 +100,7 @@ const { items } = Astro.props;
 }
 ```
 
-### Passo 3: Criar `src/components/ArchiveItem.astro`
+### Passo 3: Criar `src/components/ArchiveItem/ArchiveItem.astro`
 
 ```astro
 ---

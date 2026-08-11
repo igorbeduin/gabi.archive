@@ -22,7 +22,7 @@ Implementar o `GlobalBackgroundVideo.astro` e `VideoHoverTrigger.astro`, integra
 
 Componente global **persistente** (transition:persist) que recebe sinais de play/stop via CustomEvent e gerencia um único `<video>` de background.
 
-#### Passo 1: Criar `src/components/GlobalBackgroundVideo.astro`
+#### Passo 1: Criar `src/components/GlobalBackgroundVideo/GlobalBackgroundVideo.astro`
 
 ```astro
 ---
@@ -146,7 +146,7 @@ Componente global **persistente** (transition:persist) que recebe sinais de play
 
 Componente local usado dentro de `ProjectCard` que dispara CustomEvents com debounce.
 
-#### Passo 2: Criar `src/components/VideoHoverTrigger.astro`
+#### Passo 2: Criar `src/components/VideoHoverTrigger/VideoHoverTrigger.astro`
 
 ```astro
 ---
@@ -219,7 +219,7 @@ const { videoSrc, slug } = Astro.props;
 
 ### Parte C: ProjectCard.astro
 
-#### Passo 3: Criar `src/components/ProjectCard.astro`
+#### Passo 3: Criar `src/components/ProjectCard/ProjectCard.astro`
 
 ```astro
 ---

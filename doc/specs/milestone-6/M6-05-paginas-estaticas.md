@@ -18,7 +18,7 @@ Método em [M6-01](./M6-01-layout-e-seo.md).
 
 ## Home (`index.astro` + `Home.astro`)
 
-A rota `/` é [`src/pages/index.astro`](../../../src/pages/index.astro) (fina: `Layout` + `<Home />`). O miolo visual (colagem + rodapé) vive em [`src/components/Home.astro`](../../../src/components/Home.astro). O Observer de seções ficou no Showcase.
+A rota `/` é [`src/pages/index.astro`](../../../src/pages/index.astro) (fina: `Layout` + `<Home />`). O miolo visual (colagem + rodapé) vive em [`src/components/Home/Home.astro`](../../../src/components/Home/Home.astro). O Observer de seções ficou no Showcase.
 
 ### A colagem está montada, mas desalinhada
 
@@ -188,7 +188,7 @@ Não parece intenção de desenho, mas convém confirmar antes de implementar.
 da anomalia da prancha 14 (7.32).
 
 *Atualização posterior:* o miolo da Home (colagem, seções, Observer GSAP) foi
-extraído para `src/components/Home.astro`; `index.astro` ficou só como rota
+extraído para `src/components/Home/Home.astro`; `index.astro` ficou só como rota
 fina (`Layout` + `<Home />`), alinhado a `about.astro` → `AboutPanel`.
 
 **Home.** Colagem reposicionada (chaveiro fora do texto, estrelas maiores

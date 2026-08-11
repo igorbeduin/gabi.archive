@@ -1,6 +1,6 @@
 ---
-import DynamicTitle from './DynamicTitle.astro';
-import VideoHoverTrigger from './VideoHoverTrigger.astro';
+import HaloTitle from '../HaloTitle/HaloTitle.astro';
+import VideoHoverTrigger from '../VideoHoverTrigger/VideoHoverTrigger.astro';
 
 interface Props {
   title: string;
@@ -31,15 +31,16 @@ const numberLabel =
       </span>
     )}
     {/*
-      outlineColor/outlineWidth ficam de fora de propósito: o halo branco só
-      deve aparecer no hover. Controlado via CSS em global.scss.
+      Halo branco só no hover (global.scss): em repouso a camada de halo
+      fica invisível; no hover/focus aparece atrás do título.
     */}
-    <DynamicTitle
+    <HaloTitle
       text={title}
       tag="h2"
       size="hero"
-      outlined={true}
       preserveCase={true}
+      haloColor="#ffffff"
+      class="project-card__title"
     />
     {numberLabel && numberPosition === 'suffix' && (
       <span class="project-card__number" data-text={` ${numberLabel}`} aria-hidden="true">

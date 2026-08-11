@@ -26,7 +26,7 @@ src/components/
 └── NavDrawer.astro       ← Overlay com links de navegação
 ```
 
-#### Passo 1: Criar `src/components/NavMenu.astro`
+#### Passo 1: Criar `src/components/NavMenu/NavMenu.astro`
 
 ```astro
 ---
@@ -128,7 +128,7 @@ import NavDrawer from './NavDrawer.astro';
 </script>
 ```
 
-#### Passo 2: Criar `src/components/NavDrawer.astro`
+#### Passo 2: Criar `src/components/NavDrawer/NavDrawer.astro`
 
 ```astro
 ---
@@ -229,7 +229,7 @@ const navLinks = [
 
 ### Parte B: ReturnButton.astro
 
-#### Passo 1: Criar `src/components/ReturnButton.astro`
+#### Passo 1: Criar `src/components/ReturnButton/ReturnButton.astro`
 
 ```astro
 ---

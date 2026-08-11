@@ -23,34 +23,33 @@ test.describe('DynamicTitle case preservation (item M6-03)', () => {
 });
 
 test.describe('ProjectCard halo reacts to hover (item M6-03)', () => {
-  test('title should have no visible outline at rest', async ({ page }) => {
+  test('title halo layer should be hidden at rest', async ({ page }) => {
     await page.goto('/branding');
 
-    const pixel = page.locator('.video-hover-trigger .dynamic-title__pixel').first();
-    const width = await pixel.evaluate((el) =>
-      getComputedStyle(el).getPropertyValue('--outline-width')
-    );
-    expect(width.trim()).toBe('0px');
+    const halo = page
+      .locator('.video-hover-trigger .project-card__title .halo-title__halo')
+      .first();
+    await expect(halo).toHaveCSS('opacity', '0');
   });
 
-  test('title should gain a white halo on hover', async ({ page }) => {
+  test('title should reveal the white halo on hover', async ({ page }) => {
     await page.goto('/branding');
 
     const trigger = page.locator('.video-hover-trigger').first();
     await trigger.hover();
 
-    const pixel = trigger.locator('.dynamic-title__pixel').first();
-    await expect(pixel).toHaveCSS('--outline-width', '20px');
+    const halo = trigger.locator('.project-card__title .halo-title__halo').first();
+    await expect(halo).toHaveCSS('opacity', '1');
   });
 
-  test('title should gain the halo on keyboard focus too (item 7.14)', async ({ page }) => {
+  test('title should reveal the halo on keyboard focus too (item 7.14)', async ({ page }) => {
     await page.goto('/branding');
 
     const trigger = page.locator('.video-hover-trigger').first();
     await trigger.focus();
 
-    const pixel = trigger.locator('.dynamic-title__pixel').first();
-    await expect(pixel).toHaveCSS('--outline-width', '20px');
+    const halo = trigger.locator('.project-card__title .halo-title__halo').first();
+    await expect(halo).toHaveCSS('opacity', '1');
   });
 });
 

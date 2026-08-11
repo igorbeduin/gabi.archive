@@ -1,10 +1,11 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
-import GlobalBackgroundMedia from '@components/GlobalBackgroundMedia.astro';
-import NavMenu from '@components/NavMenu.astro';
-import ReturnButton from '@components/ReturnButton.astro';
-import SeoHead from '@components/SeoHead.astro';
+import GlobalBackgroundMedia from '@components/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
+import NavMenu from '@components/NavMenu/NavMenu.astro';
+import PixelTrailLayer from '@components/PixelTrailLayer/PixelTrailLayer.astro';
+import ReturnButton from '@components/ReturnButton/ReturnButton.astro';
+import SeoHead from '@components/SeoHead/SeoHead.astro';
 
 interface Props {
   title: string;
@@ -56,6 +57,8 @@ const currentPath = Astro.url.pathname;
         <div transition:persist="global-video-player" class="global-video">
             <GlobalBackgroundMedia />
         </div>
+
+        <PixelTrailLayer />
 
         <main id="main-content" class="page-content">
             <slot />

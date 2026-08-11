@@ -1,0 +1,69 @@
+// Estilos do rodapé-menu da Home (hint + nav).
+// @use explícito: o SSR do Storybook sobe Vite com `configFile: false`
+// e não herda o `additionalData` do astro.config.
+@use '../../styles/variables' as *;
+@use '../../styles/typography' as *;
+
+.collage__footer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+
+  // Posicionamento absoluto só dentro da colagem da Home; no Storybook
+  // o bloco flui no canvas (sem ancestral `.collage`).
+  .collage & {
+    position: absolute;
+    bottom: clamp(1rem, 5vh, 3rem);
+    left: 0;
+    z-index: 30;
+  }
+}
+
+.collage__hint {
+  font-size: $text-xs;
+  font-family: $font-body;
+}
+
+.collage__nav {
+  display: flex;
+  gap: clamp(1rem, 2vw, 2.5rem);
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.collage__nav-link {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 4px;
+  }
+}
+
+.collage__nav-trabalhos {
+  flex-direction: column;
+  align-items: center;
+  // Reserva o hang da 2ª linha (padding) para o translate não invadir Branding.
+  // Fator unitless via `--nav-trabalhos-stacked-offset` (prop; default −0.67
+  // alinha o "l" de Selecionados sob o "T" de Trabalhos).
+  --nav-trabalhos-stack-shift: calc(
+    #{$text-xl} * var(--nav-trabalhos-stacked-offset, -0.67)
+  );
+  padding-left: calc(-1 * var(--nav-trabalhos-stack-shift));
+}
+
+// Segunda linha: empilhamento vertical + offset horizontal.
+// `margin-top` (não `line-height` no pai): filhos HaloTitle são flex items
+// com `line-height: 1` próprio — o leading do wrapper era ignorado.
+// Escala: (lh - 1) * 150px → lh 0.9 ≡ −15px (M6-02 / mockup).
+.collage__nav-trabalhos-stacked {
+  margin-top: calc(
+    (var(--nav-trabalhos-line-height, 0.9) - 1) * 150px
+  );
+  transform: translateX(var(--nav-trabalhos-stack-shift));
+}

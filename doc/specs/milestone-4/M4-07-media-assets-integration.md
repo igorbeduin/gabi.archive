@@ -57,7 +57,7 @@ done
 
 ### Passo 3: Componente de Imagem Responsiva
 
-Criar `src/components/ResponsiveImage.astro` para servir WebP com fallback:
+Criar `src/components/ResponsiveImage/ResponsiveImage.astro` para servir WebP com fallback:
 
 ```astro
 ---

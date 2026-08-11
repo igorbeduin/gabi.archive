@@ -1,0 +1,101 @@
+---
+/**
+ * HomeNav — rodapé-menu da Home: hint + links com HaloTitle.
+ *
+ * Cada item declara explicitamente:
+ * - `href` — destino do click
+ * - `haloColor` — cor do outline/halo (passada ao HaloTitle)
+ * - `label` — texto principal (+ `stackedLabel` opcional, ex. Trabalhos/Selecionados)
+ *
+ * Defaults do HaloTitle (thickness 0.12em, softness 0.02, threshold 0) valem
+ * sem override. Classes `collage__*` preservadas para e2e existentes.
+ */
+import HaloTitle from '../HaloTitle/HaloTitle.astro';
+import { defaultHomeNavItems, type HomeNavItem } from './home-nav';
+import './HomeNav.styles.scss';
+
+interface Props {
+  /** Items do menu — cada um com `href` + `haloColor` + `label`. */
+  items?: readonly HomeNavItem[];
+  /** Exibe a linha (° ｡ * Fique à vontade… * ｡ °). Default true. */
+  showHint?: boolean;
+  hint?: string;
+  /**
+   * Leading unitless do stack Trabalhos / Selecionados (default `0.9`).
+   * Vira `--nav-trabalhos-line-height` → `margin-top` na 2ª linha
+   * (`(lh - 1) * 150px`; 0.9 ≡ −15px do mockup). Não usa `line-height`
+   * no wrapper: HaloTitle/DynamicTitle forçam `line-height: 1` e o link
+   * é flex column — `line-height` do pai não afeta o gap entre itens.
+   */
+  trabalhosLineHeight?: number;
+  /**
+   * Offset horizontal unitless da 2ª linha (Selecionados) relativo a
+   * Trabalhos (default `-0.67`). Vira `--nav-trabalhos-stacked-offset`
+   * → `translateX(calc($text-xl * factor))` + `padding-left` compensatório
+   * no link (evita colisão com Branding). −0.67 alinha o "l" sob o "T".
+   */
+  trabalhosStackedOffset?: number;
+  class?: string;
+}
+
+const {
+  items = defaultHomeNavItems,
+  showHint = true,
+  hint = '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+  trabalhosLineHeight = 0.9,
+  trabalhosStackedOffset = -0.67,
+  class: className,
+} = Astro.props;
+
+const rootClass = ['collage__footer', className].filter(Boolean).join(' ');
+const lh = Number.isFinite(trabalhosLineHeight) ? trabalhosLineHeight : 0.9;
+const stackOffset = Number.isFinite(trabalhosStackedOffset) ? trabalhosStackedOffset : -0.67;
+const rootStyle = [
+  `--nav-trabalhos-line-height: ${lh}`,
+  `--nav-trabalhos-stacked-offset: ${stackOffset}`,
+].join('; ');
+---
+
+<div class={rootClass} style={rootStyle}>
+  {showHint && <p class="collage__hint">{hint}</p>}
+  {/*
+    M6-03: as cinco cores foram amostradas por pixel da prancha
+    01-home-boas-vindas.jpg. Aproximadas — item 7.30.
+    M6-05: agora são links reais (item 7.11).
+  */}
+  <nav class="collage__nav" aria-label="Navegação principal">
+    {
+      items.map((item) =>
+        item.stackedLabel ? (
+          <a
+            href={item.href}
+            class="collage__nav-link collage__nav-trabalhos"
+          >
+            <HaloTitle
+              text={item.label}
+              tag="span"
+              size="xl"
+              haloColor={item.haloColor}
+            />
+            <HaloTitle
+              text={item.stackedLabel}
+              tag="span"
+              size="xl"
+              haloColor={item.haloColor}
+              class="collage__nav-trabalhos-stacked"
+            />
+          </a>
+        ) : (
+          <a href={item.href} class="collage__nav-link">
+            <HaloTitle
+              text={item.label}
+              tag="span"
+              size="xl"
+              haloColor={item.haloColor}
+            />
+          </a>
+        )
+      )
+    }
+  </nav>
+</div>

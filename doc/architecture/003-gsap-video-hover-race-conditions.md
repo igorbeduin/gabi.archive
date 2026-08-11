@@ -64,10 +64,10 @@ As demais decisões estão ativas:
 
 | Decisão | Estado | Evidência |
 | :--- | :--- | :--- |
-| 1. Player global único | **Implementada** | `src/components/GlobalBackgroundVideo.astro`, montado uma única vez no `Layout.astro` com `transition:persist="global-video-player"`. |
+| 1. Player global único | **Implementada** | `src/components/GlobalBackgroundVideo/GlobalBackgroundVideo.astro`, montado uma única vez no `Layout.astro` com `transition:persist="global-video-player"`. |
 | 2. Debounce e lock via GSAP | **Implementada** | `gsap.killTweensOf()` + `overwrite: true` nos fades de entrada e saída. O guard de reentrada usa uma flag explícita de intenção (`isVisible`) em vez de ler a opacidade corrente — ler `gsap.getProperty(el, 'opacity')` no meio de um fade devolve valores intermediários e deixa o guard passar indevidamente. |
 | 3. Promise handling | **Não aplicável** | Ver acima. |
-| 4. Hover intent (debounce de saída) | **Implementada** | `HOVER_DEBOUNCE_MS = 80` em `src/components/VideoHoverTrigger.astro`. |
+| 4. Hover intent (debounce de saída) | **Implementada** | `HOVER_DEBOUNCE_MS = 80` em `src/components/VideoHoverTrigger/VideoHoverTrigger.astro`. |
 
 ### Correção aplicada na auditoria
 

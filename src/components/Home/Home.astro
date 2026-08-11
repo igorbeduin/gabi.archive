@@ -1,0 +1,362 @@
+---
+import HomeNav from '../HomeNav/HomeNav.astro';
+---
+
+<div
+  class="home-container"
+  id="home-container"
+  data-scrolling-up="false"
+  data-scrolling-down="false"
+>
+  <h1 id="home-heading" class="visually-hidden">Gabi — Designer gráfico e artista multimídia</h1>
+
+  {/* TEMP: indicador visual dos booleanos de direção de scroll — remover depois. */}
+  <aside
+    class="home-scroll-debug"
+    id="home-scroll-debug"
+    aria-live="polite"
+    data-temp-debug="scroll-direction"
+  >
+    <p class="home-scroll-debug__title">scroll debug (temp)</p>
+    <p>
+      <span class="home-scroll-debug__flag" data-flag="up">isScrollingUp</span>
+      <span class="home-scroll-debug__value" data-value="up">false</span>
+    </p>
+    <p>
+      <span class="home-scroll-debug__flag" data-flag="down">isScrollingDown</span>
+      <span class="home-scroll-debug__value" data-value="down">false</span>
+    </p>
+  </aside>
+
+  <div class="collage">
+    <img
+      src="/images/gabi.gif"
+      alt="Gabi"
+      class="collage__main-img"
+      fetchpriority="high"
+      loading="eager"
+    />
+    {/*
+      Asset provisório: o mockup pede o wordmark "Gabi" em pérolas.
+      `g.png` atual é outro artefato (disco cinza). Item 7.29 / M6-05.
+    */}
+    <img src="/images/g.png" alt="" class="collage__g-img" aria-hidden="true" />
+    <img src="/images/polaroid.png" alt="Flor polaroid" class="collage__polaroid" />
+    {/*
+      Adesivo de estrela sobre a polaroid e ícone de cursor ao lado da
+      legenda: assets ainda não entregues (item 7.29).
+    */}
+    <img
+      src="/images/chaveiro.png"
+      alt="Chaveiro estrela"
+      class="collage__chaveiro"
+      data-home-chaveiro
+    />
+
+    <div class="collage__text collage__text--designer">
+      <img src="/images/estrelinha.png" alt="" class="collage__star" />
+      <p>
+        <span>DESIGNER</span>
+        <span>GRÁFICO</span>
+      </p>
+    </div>
+
+    <div class="collage__text collage__text--artista">
+      <img src="/images/estrelinha.png" alt="" class="collage__star" />
+      <p>
+        <span>ARTISTA</span>
+        <span>MULTIMÍDIA</span>
+      </p>
+    </div>
+
+    <HomeNav />
+  </div>
+</div>
+
+<style lang="scss">
+  .home-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  // TEMP: HUD de direção de scroll — remover com o script abaixo.
+  .home-scroll-debug {
+    position: fixed;
+    top: $gutter;
+    right: $gutter;
+    z-index: calc(#{$nav-z-index} + 1);
+    min-width: 12rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.92);
+    font-family: $font-body;
+    font-size: $text-xs;
+    line-height: 1.4;
+    pointer-events: none;
+
+    &__title {
+      margin: 0 0 0.5rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    p {
+      margin: 0.25rem 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    &__flag {
+      opacity: 0.55;
+      transition: opacity $transition-fast;
+
+      &[data-active='true'] {
+        opacity: 1;
+        font-weight: 700;
+        color: $color-accent;
+      }
+    }
+
+    &__value {
+      font-variant-numeric: tabular-nums;
+
+      &[data-active='true'] {
+        color: $color-accent;
+        font-weight: 700;
+      }
+    }
+  }
+
+  .collage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &__main-img {
+      max-height: 60vh;
+      object-fit: contain;
+      z-index: 10;
+    }
+
+    &__g-img {
+      position: absolute;
+      top: 8%;
+      right: 18%;
+      width: clamp(150px, 20vw, 250px);
+      z-index: 15;
+    }
+
+    &__polaroid {
+      position: absolute;
+      top: 22%;
+      right: 12%;
+      width: clamp(200px, 25vw, 350px);
+      z-index: 5;
+      transform: rotate(5deg);
+    }
+
+    // Abaixo e à esquerda da foto — não cobre "ARTISTA MULTIMÍDIA".
+    &__chaveiro {
+      position: absolute;
+      bottom: 12%;
+      left: 2%;
+      width: clamp(120px, 13vw, 200px);
+      z-index: 12;
+      transform-origin: 50% 10%;
+      will-change: transform;
+    }
+
+    &__text {
+      position: absolute;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.35rem;
+      text-align: left;
+
+      p {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        font-family: $font-display;
+        font-size: clamp(1.6rem, 1.1rem + 2.2vw, 3rem);
+        line-height: 0.95;
+        letter-spacing: -0.04em;
+        font-weight: 700;
+      }
+
+      &--designer {
+        top: 20%;
+        left: 14%;
+      }
+
+      // Acima do chaveiro, mais à direita — no mockup o chaveiro fica
+      // abaixo/esquerda sem encostar no bloco de texto.
+      &--artista {
+        top: 38%;
+        left: 18%;
+      }
+    }
+
+    &__star {
+      width: clamp(36px, 4.5vw, 64px);
+      height: auto;
+      display: block;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { Observer } from 'gsap/Observer';
+  import { getPixelTrail } from '../../lib/pixel-trail';
+
+  gsap.registerPlugin(Observer);
+
+  // Teardown da última init (módulo persiste entre View Transitions).
+  let disposeHomeScrollDirection: (() => void) | undefined;
+
+  const IDLE_MS = 150;
+  const CHAVEIRO_ROTATION_DEG = 18;
+
+  function initHomeScrollDirection() {
+    disposeHomeScrollDirection?.();
+
+    const home = document.getElementById('home-container');
+    const debug = document.getElementById('home-scroll-debug');
+    const chaveiro = document.querySelector<HTMLElement>('[data-home-chaveiro]');
+    if (!(home instanceof HTMLElement) || !(debug instanceof HTMLElement)) return;
+
+    let isScrollingUp = false;
+    let isScrollingDown = false;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const valueUp = debug.querySelector<HTMLElement>('[data-value="up"]');
+    const valueDown = debug.querySelector<HTMLElement>('[data-value="down"]');
+    const flagUp = debug.querySelector<HTMLElement>('[data-flag="up"]');
+    const flagDown = debug.querySelector<HTMLElement>('[data-flag="down"]');
+
+    const emitFromChaveiro = (up: boolean, down: boolean) => {
+      const trail = getPixelTrail();
+      if (!chaveiro || !trail) return;
+      const biasX = up ? 1 : down ? -1 : 0;
+      trail.emitFromElement(chaveiro, {
+        mode: 'pop',
+        count: 12,
+        biasX,
+      });
+    };
+
+    const syncChaveiro = (up: boolean, down: boolean, emit = true) => {
+      if (!chaveiro) return;
+      // Direita no scroll up; esquerda no scroll down; neutro quando idle.
+      const rotation = up ? CHAVEIRO_ROTATION_DEG : down ? -CHAVEIRO_ROTATION_DEG : 0;
+      gsap.killTweensOf(chaveiro);
+      if (prefersReduced) {
+        gsap.set(chaveiro, { rotation });
+        return;
+      }
+      gsap.to(chaveiro, {
+        rotation,
+        duration: 0.3,
+        ease: 'power2.out',
+        overwrite: true,
+      });
+      // Partículas saem do chaveiro com pulinho (não só caem).
+      if (emit) emitFromChaveiro(up, down);
+    };
+
+    const paint = () => {
+      home.dataset.scrollingUp = String(isScrollingUp);
+      home.dataset.scrollingDown = String(isScrollingDown);
+
+      if (valueUp) {
+        valueUp.textContent = String(isScrollingUp);
+        valueUp.dataset.active = String(isScrollingUp);
+      }
+      if (valueDown) {
+        valueDown.textContent = String(isScrollingDown);
+        valueDown.dataset.active = String(isScrollingDown);
+      }
+      if (flagUp) flagUp.dataset.active = String(isScrollingUp);
+      if (flagDown) flagDown.dataset.active = String(isScrollingDown);
+    };
+
+    const setDirection = (up: boolean, down: boolean) => {
+      const directionChanged = up !== isScrollingUp || down !== isScrollingDown;
+      isScrollingUp = up;
+      isScrollingDown = down;
+      paint();
+      if (directionChanged) syncChaveiro(up, down);
+    };
+
+    const scheduleIdle = () => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        setDirection(false, false);
+        idleTimer = undefined;
+      }, IDLE_MS);
+    };
+
+    const onIntent = (deltaY: number) => {
+      if (deltaY === 0) return;
+      // deltaY > 0 = conteúdo "para baixo" (gesto de scroll down).
+      setDirection(deltaY < 0, deltaY > 0);
+      scheduleIdle();
+    };
+
+    // Wheel nativo em capture: a camada global do trail não pode engolir o gesto.
+    // Observer cobre touch/pointer (arraste) como no restante do site.
+    const onWheel = (event: WheelEvent) => {
+      onIntent(event.deltaY);
+    };
+
+    const observer = Observer.create({
+      target: home,
+      type: 'touch,pointer',
+      tolerance: 10,
+      onChangeY: (self) => {
+        onIntent(self.deltaY);
+      },
+    });
+
+    window.addEventListener('wheel', onWheel, { capture: true, passive: true });
+
+    const cleanup = () => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      if (chaveiro) {
+        gsap.killTweensOf(chaveiro);
+        gsap.set(chaveiro, { clearProps: 'transform' });
+      }
+      window.removeEventListener('wheel', onWheel, { capture: true });
+      observer.kill();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeHomeScrollDirection === cleanup) {
+        disposeHomeScrollDirection = undefined;
+      }
+    };
+
+    disposeHomeScrollDirection = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+    paint();
+    syncChaveiro(false, false, false);
+  }
+
+  const tryInitHomeScroll = () => {
+    if (document.getElementById('home-container')) {
+      initHomeScrollDirection();
+    }
+  };
+
+  document.addEventListener('astro:page-load', tryInitHomeScroll);
+  // Primeira pintura / HMR: não depender só do page-load.
+  tryInitHomeScroll();
+</script>

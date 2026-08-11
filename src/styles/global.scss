@@ -85,25 +85,22 @@ video {
     }
 }
 
-// M6-02: sobre o fundo rosa do About Me, o halo rosa padrão dos rótulos do
-// menu (herdado do fallback `#FDC5F6` em DynamicTitle.astro) some contra a
-// página. O mockup usa halo claro/esbranquiçado ali e mantém rosa nas demais
-// rotas — daí a regra ficar restrita a `.nav-drawer__link`.
-body[data-bg-color='pink'] .nav-drawer__link {
-    .dynamic-title__pixel,
-    .dynamic-title__display {
-        --outline-color: #fdf1fb;
-    }
+// M6-02: sobre o fundo rosa do About Me, o halo rosa padrão do HaloTitle
+// (`#FDC5F6`) some contra a página. O mockup usa halo claro/esbranquiçado
+// ali e mantém rosa nas demais rotas — daí a regra ficar restrita ao menu.
+body[data-bg-color='pink'] .nav-drawer__link .halo-title {
+    --halo-color: #fdf1fb;
 }
 
-// M6-03: os títulos dos Cases (ProjectCard/VideoHoverTrigger) ficam pretos
-// limpos em repouso e só ganham o halo branco no hover, quando precisam
-// vencer a mídia de fundo revelada por trás — o halo é resposta à mídia, não
-// um traço fixo do tipo. `--outline-width: 0` no repouso não expõe nenhum
-// contorno (o `::before` fica encoberto pixel a pixel pela letra real).
+// M6-03: títulos dos Cases (ProjectCard) ficam limpos em repouso e só
+// revelam o halo branco no hover/focus, quando precisam vencer a mídia de
+// fundo. A numeração ao lado ainda usa stroke próprio via `--outline-*`.
 .video-hover-trigger {
-    .dynamic-title__pixel,
-    .dynamic-title__display,
+    .project-card__title .halo-title__halo {
+        opacity: 0;
+        transition: opacity $transition-fast $ease-default;
+    }
+
     .project-card__number {
         --outline-width: 0px;
         transition: color $transition-fast $ease-default;
@@ -111,8 +108,10 @@ body[data-bg-color='pink'] .nav-drawer__link {
 
     &:hover,
     &:focus-visible {
-        .dynamic-title__pixel,
-        .dynamic-title__display,
+        .project-card__title .halo-title__halo {
+            opacity: 1;
+        }
+
         .project-card__number {
             --outline-color: #ffffff;
             --outline-width: 20px;

@@ -4,9 +4,9 @@
  *
  * Overlay de navegação aberto pelo NavMenu.
  * Links: About Me, Archive, Branding, Trabalhos Selecionados, Contato
- * Cada link usa DynamicTitle para a estilização de marca.
+ * Cada link usa HaloTitle (DynamicTitle + halo).
  */
-import DynamicTitle from './DynamicTitle.astro';
+import HaloTitle from '../HaloTitle/HaloTitle.astro';
 
 const navLinks = [
   { href: '/about', lines: [{ text: 'About me' }] },
@@ -32,18 +32,17 @@ const navLinks = [
       {
         navLinks.map((link) => (
           <li class="nav-drawer__item">
-          <a href={link.href} class="nav-drawer__link">
-            {link.lines.map(line => (
-              <DynamicTitle 
-                text={line.text} 
-                tag="span" 
-                size="xl" 
-                outlined={true} 
-                style={line.offsetY ? `margin-top: ${line.offsetY}` : undefined}
-              />
-            ))}
-          </a>
-        </li>
+            <a href={link.href} class="nav-drawer__link">
+              {link.lines.map((line) => (
+                <HaloTitle
+                  text={line.text}
+                  tag="span"
+                  size="xl"
+                  style={line.offsetY ? `margin-top: ${line.offsetY}` : undefined}
+                />
+              ))}
+            </a>
+          </li>
         ))
       }
     </ul>

@@ -1,0 +1,15 @@
+// Estilos globais no canvas do Storybook (Layout.astro não roda aqui).
+// Overflow liberado: o viewport lock do site atrapalharia o painel.
+@use '../src/styles/global.scss';
+
+html,
+body {
+  overflow: auto !important;
+  height: auto !important;
+  width: auto !important;
+  min-height: 100%;
+}
+
+body {
+  padding: 2rem;
+}

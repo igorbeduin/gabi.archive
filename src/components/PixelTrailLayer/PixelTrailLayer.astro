@@ -1,0 +1,53 @@
+---
+/**
+ * Camada global do rastro de pixels (todas as rotas).
+ * `transition:persist` — inicializa uma vez; não destrói no swap.
+ */
+---
+
+<div
+  class="pixel-trail-layer"
+  id="pixel-trail-layer"
+  transition:persist="pixel-trail"
+  aria-hidden="true"
+>
+</div>
+
+<style lang="scss">
+  .pixel-trail-layer {
+    position: fixed;
+    inset: 0;
+    // Acima do conteúdo visual, abaixo do nav (1000); nunca captura input.
+    z-index: 40;
+    pointer-events: none !important;
+  }
+
+  :global(.pixel-trail-canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  import { createPixelTrail, getPixelTrail } from '../../lib/pixel-trail';
+
+  function initPixelTrailLayer() {
+    if (getPixelTrail()) return;
+
+    const layer = document.getElementById('pixel-trail-layer');
+    if (!(layer instanceof HTMLElement)) return;
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    // HMR / reentrada: remove canvas órfão sem handle ativo.
+    layer.querySelector('.pixel-trail-canvas')?.remove();
+    createPixelTrail({ container: layer });
+  }
+
+  initPixelTrailLayer();
+</script>

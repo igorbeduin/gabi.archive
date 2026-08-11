@@ -1,31 +1,17 @@
 ---
 import ArchiveGallery from '@components/ArchiveGallery/ArchiveGallery.astro';
-import placeholders from '@data/placeholders.json';
 import Layout from '@layouts/Layout.astro';
+import { fetchCatalog, listArchiveEntries } from '../lib/storage';
 
 /**
- * Enquanto a arte real do acervo não chega, a galeria roda com obras de domínio
- * público baixadas por `npm run assets:placeholders`. Créditos em
- * `docs/placeholders-credits.md`. Ver item 7.2 do PROJECT_HUB.
- *
- * Carga hoje é síncrona no build (JSON local). Item 7.33: evoluir para async
- * (ex. manifesto / URLs em S3 ou CDN).
+ * Acervo via catálogo async no build (ADR 008 / Milestone 9).
+ * Designer edita `src/data/catalogs/archive.manifest.json` (order + items).
+ * Arte real da Gabi ainda pendente — manifesto atual espelha placeholders AIC.
  */
-const archiveItems = placeholders
-  .filter((item) => item.src.startsWith('/images/archive/'))
-  .map((item) => ({
-    src: item.src,
-    ext: 'jpg' as const,
-    alt: item.title,
-    title: item.title,
-    date: item.date,
-    client: item.artist,
-    // placeholders.json já traz as dimensões reais de cada peça — só
-    // faltava repassar até o <img> para o navegador reservar o espaço
-    // certo antes do carregamento (item 7.20 do hub).
-    width: item.width,
-    height: item.height,
-  }));
+const archiveItems = listArchiveEntries(await fetchCatalog('archive')).map((item) => ({
+  ...item,
+  ext: item.ext === 'png' || item.ext === 'jpg' ? item.ext : ('jpg' as const),
+}));
 ---
 
 <Layout title="Archive">

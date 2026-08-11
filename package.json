@@ -12,6 +12,7 @@
     "astro": "astro",
     "assets:placeholders": "node scripts/fetch-placeholders.js",
     "assets:optimize": "node scripts/optimize-assets.js",
+    "catalogs:check": "node --experimental-strip-types scripts/check-catalogs.js",
     "audit:lighthouse": "node scripts/lighthouse-baseline.js",
     "test": "vitest",
     "test:ui": "vitest --ui",

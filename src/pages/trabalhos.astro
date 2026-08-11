@@ -1,30 +1,22 @@
 ---
 import ProjectCard from '@components/ProjectCard/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
+import { fetchCatalog, listDirectoryEntries, type DirectoryEntry } from '../lib/storage';
 
 /**
- * Nomes e ordem da prancha 12. Prefixo `01.` / alinhamento à esquerda /
- * espaçamento uniforme — M6-06.
- *
- * As mídias de hover são placeholders de domínio público. Os JSON de
- * Showcase dos três Cases existem como stubs mínimos para não devolver
- * 404 (item 7.1); o conteúdo editorial definitivo continua com a Gabi.
+ * Trabalhos via catálogo async no build (ADR 008 / Milestone 9).
+ * Ordem: `src/data/catalogs/trabalhos.manifest.json`.
+ * Prefixo `01.` / alinhamento à esquerda — M6-06.
+ * Showcase stubs existem (7.1); conteúdo editorial definitivo com a Gabi.
  */
-// Arrays locais no build. Item 7.33: carga async (ex. manifesto / mídia em S3).
-const selectedProjects = [
-  {
-    title: 'Fylhas do Dragão',
-    slug: 'fylhas-do-dragao',
-    videoSrc: '/images/hover/fylhas-do-dragao.jpg',
-  },
-  { title: 'A Leste', slug: 'a-leste', videoSrc: '/images/hover/a-leste.jpg' },
-  { title: 'Djs Gostosas', slug: 'djs-gostosas', videoSrc: '/images/hover/djs-gostosas.jpg' },
-];
+const selectedProjects: DirectoryEntry[] = listDirectoryEntries(
+  await fetchCatalog('trabalhos')
+);
 ---
 
 <Layout title="Trabalhos Selecionados">
   <Fragment slot="head">
-    {selectedProjects.map((p) => (
+    {selectedProjects.map((p: DirectoryEntry) => (
       <link rel="preload" as="image" href={p.videoSrc} />
     ))}
   </Fragment>
@@ -32,7 +24,7 @@ const selectedProjects = [
   <h1 class="visually-hidden">Trabalhos Selecionados</h1>
 
   <section class="directory directory--left" aria-label="Trabalhos selecionados">
-    {selectedProjects.map((p, i) => (
+    {selectedProjects.map((p: DirectoryEntry, i: number) => (
       <ProjectCard
         title={p.title}
         slug={p.slug}

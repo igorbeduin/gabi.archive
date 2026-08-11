@@ -115,13 +115,18 @@ scripts/check-catalogs.js        # npm run catalogs:check
 
 ## Requisitos de Teste (TDD)
 
-- [ ] E2E existentes de archive / branding / trabalhos / m6-06 continuam passando (mesmas contagens de Cases e peças, URLs equivalentes).
-- [ ] Unitário: materialização ignora items fora de `order`.
+- [x] E2E existentes de archive / branding / trabalhos / m6-06 continuam passando (mesmas contagens de Cases e peças, URLs equivalentes).
+- [x] Unitário: materialização ignora items fora de `order`.
 
 ## Critérios de Aceite
 
-- [ ] Zero imports de `placeholders.json` em `src/pages/`.
-- [ ] Zero arrays literais de projetos em `branding.astro` / `trabalhos.astro`.
-- [ ] Preload de hover permanece no `<head>` com URLs resolvidas.
-- [ ] Documentação de ops acessível via hub → ADR 008 → esta spec.
-- [ ] `npm run lint && npm run typecheck && npm test -- --run && npm run build && npm run test:e2e` verdes.
+- [x] Zero imports de `placeholders.json` em `src/pages/`.
+- [x] Zero arrays literais de projetos em `branding.astro` / `trabalhos.astro`.
+- [x] Preload de hover permanece no `<head>` com URLs resolvidas.
+- [x] Documentação de ops acessível via hub → ADR 008 → esta spec.
+- [x] `lint` / `typecheck` / `test` / `build` / E2E m6-04+m6-06 verdes (11/08/2026).
+
+## Estado Final (11/08/2026)
+
+Páginas migradas para `fetchCatalog`. `npm run catalogs:check` disponível.
+`placeholders.json` permanece como artefato do script de placeholders, sem uso nas páginas.

@@ -1,34 +1,21 @@
 ---
 import ProjectCard from '@components/ProjectCard/ProjectCard.astro';
 import Layout from '@layouts/Layout.astro';
+import { fetchCatalog, listDirectoryEntries, type DirectoryEntry } from '../lib/storage';
 
 /**
- * Ordem e grafias oficiais (7.26, 11/08/2026): `Langart`, `Leticila Piercer`
- * — mesmas do diretório / Showcase / DynamicTitle (duas fontes). Sufixo `.01` /
- * alinhamento à direita / coluna pela borda direita — M6-06.
- *
- * As mídias de hover são placeholders de domínio público
- * (`npm run assets:placeholders`, créditos em `docs/placeholders-credits.md`).
+ * Branding via catálogo async no build (ADR 008 / Milestone 9).
+ * Ordem/grafias: `src/data/catalogs/branding.manifest.json`.
+ * Sufixo `.01` / alinhamento à direita — M6-06.
  */
-// Arrays locais no build. Item 7.33: carga async (ex. manifesto / mídia em S3).
-const brandingProjects = [
-  { title: 'Langart', slug: 'langart', videoSrc: '/images/hover/langart.jpg' },
-  {
-    title: 'Leticila Piercer',
-    slug: 'leticia-piercer',
-    videoSrc: '/images/hover/leticia-piercer.jpg',
-  },
-  {
-    title: 'Catarine Camargo',
-    slug: 'catarine-camargo',
-    videoSrc: '/images/hover/catarine-camargo.jpg',
-  },
-];
+const brandingProjects: DirectoryEntry[] = listDirectoryEntries(
+  await fetchCatalog('branding')
+);
 ---
 
 <Layout title="Branding">
   <Fragment slot="head">
-    {brandingProjects.map((p) => (
+    {brandingProjects.map((p: DirectoryEntry) => (
       <link rel="preload" as="image" href={p.videoSrc} />
     ))}
   </Fragment>
@@ -36,7 +23,7 @@ const brandingProjects = [
   <h1 class="visually-hidden">Branding</h1>
 
   <section class="directory directory--right" aria-label="Cases de Branding">
-    {brandingProjects.map((p, i) => (
+    {brandingProjects.map((p: DirectoryEntry, i: number) => (
       <ProjectCard
         title={p.title}
         slug={p.slug}

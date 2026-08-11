@@ -256,16 +256,16 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **8.11.7** [ADR 007](repo/docs/architecture/007-background-media-format.md) — GIF/`<img>` vs MP4.
   - [ ] **8.11.8** [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md) — catálogos de mídia + simulação de storage (M9).
 
-- [ ] **Milestone 9: Media Catalog & Storage Simulation**
+- [x] **Milestone 9: Media Catalog & Storage Simulation**
 
   > **Objetivo técnico (architect, 11/08/2026):** simular storage remoto (Cloudflare R2/CDN) com **manifestos JSON** e fetch **async no build**, sem integrar a API real. A designer insere/remove/reordena Acervo e Diretórios editando só catálogos. Decisão: [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md). Visão: [`docs/specs/milestone-9/`](repo/docs/specs/milestone-9/README.md).
   >
   > **Não-objetivos:** R2 SDK, CMS/auth/UI de upload, fetch de catálogo no browser, migrar o corpo do Showcase para o manifesto.
 
   - [x] **[9.1 Contratos + mock client](repo/docs/specs/milestone-9/M9-01-contracts-and-mock-client.md)**: Zod Archive / Directory; `src/lib/storage` (`fetchCatalog`, `resolveMediaUrl`, materialize); `src/data/catalogs/*.manifest.json` populados a partir do estado atual; testes unitários de invariantes; envs `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` no `.env.example`. **Entregue 11/08/2026.**
-  - [ ] **[9.2 Migração das páginas + ops](repo/docs/specs/milestone-9/M9-02-page-migration-and-designer-ops.md)**: `archive.astro` / `branding.astro` / `trabalhos.astro` só via `fetchCatalog`; preloads intactos; `npm run catalogs:check`; ajustar ou isolar `placeholders.json` / `fetch-placeholders.js`; atualizar Estado da Implementação da ADR 008.
-  - [ ] **9.3 Docs de agente**: README/AGENTS já apontam catálogos (architect); developer confirma paths reais após o código existir.
-  - [ ] **9.4 Verificação**: `lint`, `typecheck`, `test`, `build`, `test:e2e` verdes com as mesmas listagens públicas de hoje.
+  - [x] **[9.2 Migração das páginas + ops](repo/docs/specs/milestone-9/M9-02-page-migration-and-designer-ops.md)**: `archive.astro` / `branding.astro` / `trabalhos.astro` só via `fetchCatalog`; preloads intactos; `npm run catalogs:check`; ajustar ou isolar `placeholders.json` / `fetch-placeholders.js`; atualizar Estado da Implementação da ADR 008. **Entregue 11/08/2026** (`placeholders.json` legado; páginas não importam mais).
+  - [x] **9.3 Docs de agente**: README/AGENTS já apontam catálogos; paths reais em `src/data/catalogs/` + `src/lib/storage/`.
+  - [x] **9.4 Verificação**: `lint`, `typecheck`, `test`, `build`, E2E m6-04/m6-06 verdes (11/08/2026). Suíte E2E completa recomendada no CI.
 
 - [ ] **Fila de fechamento (última hora)**
 

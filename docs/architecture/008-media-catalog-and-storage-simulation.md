@@ -188,5 +188,5 @@ Não há UI drag-and-drop nesta fase. Ferramenta headless / script de validaçã
 | :--- | :--- | :--- |
 | Contratos Archive / Directory | Documentados + Zod | Este ADR + `src/lib/storage/schemas.ts` |
 | Pasta `src/data/catalogs/` + `src/lib/storage/` | **M9-01 entregue** | Manifestos + `fetchCatalog` / `resolveMediaUrl` / materialize; testes em `tests/unit/storage-catalog.test.ts` |
-| Páginas consumindo `fetchCatalog` | Não implementada | Aguardando M9-02 — páginas ainda locais |
+| Páginas consumindo `fetchCatalog` | **M9-02 entregue** | `archive.astro` / `branding.astro` / `trabalhos.astro` via `fetchCatalog` + `list*Entries`; `npm run catalogs:check` |
 | R2 / API Cloudflare | Fora de escopo | — |

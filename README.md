@@ -66,6 +66,7 @@ npx playwright install
 | `npm run test:ui` | Vitest com a interface gráfica |
 | `npm run test:e2e` | Testes E2E com Playwright |
 | `npm run test:e2e:ui` | Playwright em modo interativo |
+| `npm run catalogs:check` | Valida manifestos Archive/Directory (Zod + arquivos / Showcase) |
 | `npm run assets:placeholders` | Rebaixa as imagens temporárias de domínio público |
 | `npm run assets:optimize` | Copia/converte assets brutos → `public/` (WebP/AVIF); origem via argumento, `GABI_ASSETS_DIR` / `ASSETS_DIR`, ou `~/Projects/gabi.archive/assets` |
 | `npm run audit:lighthouse` | Mede Lighthouse (desktop) nas rotas principais e grava `docs/performance/` |

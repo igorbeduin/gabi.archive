@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { resolveMediaUrl } from './resolve-url';
 import {
   type ArchiveManifest,
@@ -18,7 +17,8 @@ const FILE_BY_NAME: Record<CatalogName, string> = {
 };
 
 function catalogsDir(): string {
-  return path.join(fileURLToPath(new URL('../../data/catalogs', import.meta.url)));
+  // Astro prerender bundles this module under dist/; resolve from project root.
+  return path.join(process.cwd(), 'src/data/catalogs');
 }
 
 async function loadManifestJson(name: CatalogName): Promise<unknown> {

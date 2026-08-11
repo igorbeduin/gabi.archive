@@ -99,7 +99,8 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 
 - **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`.
 - Binários ficam em `public/images/…` na simulação; a página resolve `key` → URL via `src/lib/storage` ([ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md)).
-- Até M9 estar implementada, o código ainda pode usar `placeholders.json` / literais — o hub marca o progresso.
+- Após M9-02, as páginas **só** leem catálogos via `fetchCatalog` (`src/lib/storage`). `placeholders.json` é legado do script `assets:placeholders`.
+- Validar: `npm run catalogs:check`.
 
 ## Onde ficam as coisas
 
@@ -109,7 +110,7 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 | Decisões de arquitetura e seus porquês | `docs/architecture/` (ADRs 001 a 008) |
 | Specs por milestone, com bloco "Estado Final" | `docs/specs/milestone-{2..6}/`, `milestone-9/` |
 | Auditoria visual: mockup contra o renderizado | `docs/specs/milestone-6/` |
-| Catálogos de mídia + mock storage (planejado M9) | `src/data/catalogs/`, `src/lib/storage/`, [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md) |
+| Catálogos de mídia + mock storage (M9) | `src/data/catalogs/`, `src/lib/storage/`, [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md) |
 | Procedência das imagens temporárias | `docs/placeholders-credits.md` (gerado; não editar à mão) |
 | Dossiê funcional original | `../gabi.archive/description.md` (fora do repositório, no wrapper do projeto) |
 

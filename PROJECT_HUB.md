@@ -21,6 +21,10 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 - **Hover Area / Trigger**: Os textos que o usuário passa o mouse por cima para ativar os vídeos de background. No código: `VideoHoverTrigger`.
   - *Termo histórico:* durante a PoC este componente se chamava `VideoHoverArea`. Esse nome aparece no histórico de rollback abaixo e não existe mais no código.
 - **Viewport travado**: A regra de layout `100vw` × `100dvh` com `overflow: hidden`, aplicada pelo `Layout.astro`. Usa `dvh` (dynamic viewport height) e não `vh`, para não ser cortado pela barra de endereço em navegadores móveis.
+- **Catalog (Catálogo)**: Manifesto versionado que descreve uma listagem de mídia (Acervo ou um Diretório). Contém metadados dos itens e a ordem de exibição. Não contém os bytes das imagens. Ver [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md).
+- **Manifest (Manifesto)**: Arquivo JSON do catálogo (`*.manifest.json` em `src/data/catalogs/`). Inclui `version`, `order: string[]` (única fonte de ordem) e `items` (mapa por `id`).
+- **Storage key**: Identificador de objeto no storage (estilo path R2), ex. `archive/ph-cavalo-01.jpg` ou `hover/langart.jpg`. As páginas nunca hardcodam a URL final; o resolver (`key` + `PUBLIC_MEDIA_BASE_URL`) produz a URL pública.
+- **Media base URL**: Prefixo CDN/público (`PUBLIC_MEDIA_BASE_URL`). Vazio na simulação ⇒ URLs site-relative sob `/images/…`. Futuro: origem Cloudflare R2/Images/CDN.
 
 ## 3. Milestones (Planejamento)
 
@@ -118,7 +122,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **7.8 Assets órfãos em `public/`.** Não são referenciados por nenhum arquivo de `src/`: sete MP4 (`catarine`, `dummy`, `estudo3`, `langart`, `leticia`, `projeto2`, `trabalho1`), quatro PNG na raiz de `public/images/` (`coelho_full`, `coelho_head`, `panel`, `relogio`) e duas fontes não declaradas em `_typography.scss` (`aptosdisplayitalic.ttf`, `aptosdisplaybolditalic.ttf`). *Atualização de 03/08/2026:* a lista cresceu. Ficaram órfãos os dois GIFs de hover (`videos/hover/langart.gif`, `videos/hover/leticia.gif`, juntos ~26 MB) e os cinco PNG/WebP de `images/archive/` que a página não usa mais (`chaveiro`, `coelho_full`, `coelho_head`, `polaroid`, `relogio`). **Nenhum deles deve ser apagado**: são material original de design e voltam quando os placeholders saírem. *Provisório:* nada removido. **Decisão necessária:** autorizar a limpeza, item a item, depois que a arte definitiva entrar.
   - [ ] **7.9 Fontes duplicadas fora do repositório.** `~/Projects/gabi.archive/fonts/` contém os mesmos 9 arquivos de `repo/public/fonts/`, byte a byte idênticos (verificado por checksum). A cópia do wrapper não é usada por nada. *Provisório:* mantida. **Decisão necessária:** apagar a cópia do wrapper.
   - [ ] **7.10 Campos de schema sem uso.** `category` e `videoPreview` existem no schema da coleção de Showcase e não são lidos por nenhum componente. *Provisório:* mantidos. **Decisão necessária:** implementar o filtro por categoria que eles anteciparam, ou removê-los.
-  - [ ] **7.33 Listagens de mídia sincronas / locais — preparar carga async (ex.: S3).** Hoje o Acervo monta a lista no frontmatter a partir de `src/data/placeholders.json` ([`archive.astro`](repo/src/pages/archive.astro)), e os diretórios Branding / Trabalhos usam arrays literais com `videoSrc` apontando para `/images/hover/*` em [`branding.astro`](repo/src/pages/branding.astro) e [`trabalhos.astro`](repo/src/pages/trabalhos.astro). Tudo é resolvido no build (SSG) e as URLs são estáticas em `public/`. **Pendência:** evoluir esse carregamento para um modelo **async** (fetch em runtime ou no build a partir de um manifesto remoto) que simule / antecipie mídia hospedada fora do repo — por exemplo bucket S3 / CDN — sem acoplar as páginas a paths locais. Inclui contrato de dados (lista de itens + URLs + dimensões), estados de loading/erro e impacto em preload/`ResponsiveImage`/hover. *Provisório:* arrays e JSON locais mantidos. **Decisão necessária:** só simular async em dev (mock), ou já definir origem remota real e formato do manifesto.
+  - [x] **7.33 Listagens de mídia sincronas / locais — preparar carga async (ex.: S3).** ~~Decisão em aberto entre mock vs origem remota real.~~ **Decisão em 11/08/2026** ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)): catálogos manifesto-based (Archive vs Directory), fetch **async no build** (SSG), simulação local sem API Cloudflare; designer edita `order`/`items` em JSON sem mudar páginas. **Implementação** rastreada na [Milestone 9](#milestone-9-media-catalog--storage-simulation) (código ainda não migrado — `placeholders.json` e literais permanecem até M9-01/M9-02).
 
   **Acessibilidade e UX** *(todos alteram comportamento percebido, por isso não foram aplicados)*
 
@@ -203,7 +207,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   ### 8.6 Telas e estruturas de conteúdo
 
   - [x] **8.6.1** [`src/components/Home/Home.astro`](repo/src/components/Home/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase). Editor de debug: [`CollageEditable`](repo/src/components/CollageEditable/) (wrapper + `CollageEditorConfig` JSON; presets imagem/hint/nav).
-  - [x] **8.6.1b** [`src/components/CollageEditable/`](repo/src/components/CollageEditable/) — HOC Astro (slot) + runtime `initCollageEditable`; gate `PUBLIC_DEBUG` / `gabi-debug`. *(Entregue 11/08/2026.)*
+  - [x] **8.6.1b** [`src/components/CollageEditable/`](repo/src/components/CollageEditable/) — HOC Astro (slot) + runtime `initCollageEditable`; gate `PUBLIC_DEBUG` / `gabi-debug`. Render bypass com debug off (passthrough sem chrome; lazy-init + dynamic import). *(Entregue 11/08/2026; bypass 11/08/2026.)*
   - [x] **8.6.1c** [`src/components/HomeNavHint/HomeNavHint.astro`](repo/src/components/HomeNavHint/HomeNavHint.astro) — linha de convite do rodapé; na Home envolvida por `CollageEditable` id=`hint`.
   - [x] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`. *(Revisado: `/` exige `pages/index.*`; arquivo só compõe Layout + Home.)*
   - [x] **8.6.3** [`src/components/AboutPanel/AboutPanel.astro`](repo/src/components/AboutPanel/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória. *(Revisado: JSON → grid; manifesto staggered; DynamicTitle; breakpoints; sem props/tema.)*
@@ -211,8 +215,8 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **8.6.4** [`src/pages/about.astro`](repo/src/pages/about.astro) / [`contato.astro`](repo/src/pages/contato.astro) — rotas com `bgColor` próprio + painel dedicado. *(Revisado: rotas finas; `bgColor`/`title` no Layout; painel dedicado por página.)*
   - [x] **8.6.5** [`src/components/ArchiveItem/ArchiveItem.astro`](repo/src/components/ArchiveItem/ArchiveItem.astro) — peça + tooltip. *(Revisado: figure; moldura 14px hover-only; tooltip abaixo da moldura, max 45% + ellipsis.)*
   - [x] **8.6.6** [`src/components/ArchiveGallery/ArchiveGallery.astro`](repo/src/components/ArchiveGallery/ArchiveGallery.astro) — duas fileiras, scroll horizontal finito (sem clone/stagger), Observer; reduced-motion → nativo. *(Revisado: um set; gap uniforme; proporções variáveis; cleanup before-swap.)*
-  - [x] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (ver também 7.33). *(Revisado: rota fina; filter placeholders → ArchiveGallery; 7.33.)*
-  - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover. *(Sessão pausada aqui — 08/08/2026.)*
+  - [x] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (7.33 decidido → ADR 008 / M9). *(Revisado: rota fina; filter placeholders → ArchiveGallery.)*
+  - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover. *(Sessão pausada — 08/08/2026. Pós-M9: via `fetchCatalog`.)*
   - [ ] **8.6.9** [`src/components/ShowcaseLayout/ShowcaseLayout.astro`](repo/src/components/ShowcaseLayout/ShowcaseLayout.astro) — seções de viewport + Observer GSAP (ex-Home); reduced-motion → scroll nativo.
   - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia por seção.
 
@@ -221,7 +225,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **8.7.1** [`src/content.config.ts`](repo/src/content.config.ts) — schema Zod da coleção `showcase`.
   - [ ] **8.7.2** [`src/content/showcase/*.json`](repo/src/content/showcase/) — um case completo (`leticia-piercer`) + stubs; campos `category` / `videoPreview` (7.10).
   - [ ] **8.7.3** [`src/data/about.json`](repo/src/data/about.json) — conteúdo do About/Contato.
-  - [ ] **8.7.4** [`src/data/placeholders.json`](repo/src/data/placeholders.json) — manifesto do Acervo + hover; créditos em `doc/placeholders-credits.md`.
+  - [ ] **8.7.4** [`src/data/placeholders.json`](repo/src/data/placeholders.json) — legado do script de placeholders (Acervo + hover misturados). **Sucessor (M9):** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)). Créditos em `doc/placeholders-credits.md`.
 
   ### 8.8 Tooling e configuração do repo
 
@@ -253,14 +257,27 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **8.11.5** [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md) — Content Layer.
   - [ ] **8.11.6** [ADR 006](repo/doc/architecture/006-nano-stores-status.md) — Nano Stores ocioso.
   - [ ] **8.11.7** [ADR 007](repo/doc/architecture/007-background-media-format.md) — GIF/`<img>` vs MP4.
+  - [ ] **8.11.8** [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md) — catálogos de mídia + simulação de storage (M9).
+
+- [ ] **Milestone 9: Media Catalog & Storage Simulation**
+
+  > **Objetivo técnico (architect, 11/08/2026):** simular storage remoto (Cloudflare R2/CDN) com **manifestos JSON** e fetch **async no build**, sem integrar a API real. A designer insere/remove/reordena Acervo e Diretórios editando só catálogos. Decisão: [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md). Visão: [`doc/specs/milestone-9/`](repo/doc/specs/milestone-9/README.md).
+  >
+  > **Não-objetivos:** R2 SDK, CMS/auth/UI de upload, fetch de catálogo no browser, migrar o corpo do Showcase para o manifesto.
+
+  - [ ] **[9.1 Contratos + mock client](repo/doc/specs/milestone-9/M9-01-contracts-and-mock-client.md)**: Zod Archive / Directory; `src/lib/storage` (`fetchCatalog`, `resolveMediaUrl`, materialize); `src/data/catalogs/*.manifest.json` populados a partir do estado atual; testes unitários de invariantes; envs `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` no `.env.example`.
+  - [ ] **[9.2 Migração das páginas + ops](repo/doc/specs/milestone-9/M9-02-page-migration-and-designer-ops.md)**: `archive.astro` / `branding.astro` / `trabalhos.astro` só via `fetchCatalog`; preloads intactos; `npm run catalogs:check`; ajustar ou isolar `placeholders.json` / `fetch-placeholders.js`; atualizar Estado da Implementação da ADR 008.
+  - [ ] **9.3 Docs de agente**: README/AGENTS já apontam catálogos (architect); developer confirma paths reais após o código existir.
+  - [ ] **9.4 Verificação**: `lint`, `typecheck`, `test`, `build`, `test:e2e` verdes com as mesmas listagens públicas de hoje.
 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 pendências abertas; **M8 Walkthrough em andamento** — cursor em **8.6.8 `branding.astro` / `trabalhos.astro`**.
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 com 7.33 **decidido** (ADR 008); **M8 Walkthrough em andamento** — cursor em **8.6.8**; **M9** planejada (catálogos / storage simulation — docs prontas, código pendente).
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Organização de componentes (10/08/2026):** cada peça em `src/components/<Nome>/` com `.astro` + arquivos colocalizados (`.styles.scss`, `.stories.ts`, helpers). Imports públicos: `@components/Home/Home.astro`.
+- **Catálogos de mídia (11/08/2026):** após M9, listagens em `src/data/catalogs/` + `src/lib/storage/` ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)). Até lá, Acervo = `placeholders.json`; Diretórios = literais nas páginas.
 - **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.
 
 ### Mapa da Documentação
@@ -274,12 +291,15 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 | [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md) | Content Collections com a Content Layer API do Astro v5 |
 | [ADR 006](repo/doc/architecture/006-nano-stores-status.md) | Situação do Nano Stores (declarado, nunca usado) |
 | [ADR 007](repo/doc/architecture/007-background-media-format.md) | Mídia de fundo em GIF/`<img>` no lugar de MP4/`<video>` |
+| [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md) | Catálogos de mídia (Archive / Directory) + simulação de storage remoto |
 | [README](repo/README.md) | Comandos, pré-requisitos e estrutura de diretórios |
 | [AGENTS.md](repo/AGENTS.md) | Convenções obrigatórias de trabalho no repositório |
 | [Specs da Milestone 6](repo/doc/specs/milestone-6/) | Auditoria visual: mockup contra o renderizado, tela a tela |
+| [Specs da Milestone 9](repo/doc/specs/milestone-9/) | Contratos de catálogo, mock client, migração das listagens |
 | [Créditos dos placeholders](repo/doc/placeholders-credits.md) | Procedência das imagens temporárias de domínio público |
 | [Lighthouse baseline](repo/doc/performance/lighthouse-baseline.md) | Medição CWV / Lighthouse (item 7.18) |
 | [Milestone 8 — Walkthrough](#milestone-8-walkthrough--compreensão-total-do-código) | Fila de estudo arquivo a arquivo (páginas, componentes, libs, testes, ADRs) |
+| [Milestone 9 — Media Catalog](#milestone-9-media-catalog--storage-simulation) | Simulação de storage + CRUD de ordem via manifestos |
 | `description.md` | Dossiê funcional original (UX, rotas, comportamento) |
 
 > **Nota de convenção:** o `ECOSYSTEM.md` do workspace indicava `docs/` como pasta de documentação, enquanto este projeto usa **`doc/`** (singular). Em 02/08/2026 a convenção do ecossistema foi **alinhada ao que este projeto pratica**: o `ECOSYSTEM.md` passou a descrever `doc/` com a subdivisão `architecture/` e `specs/`, e ganhou uma seção de convenções de documentação (nomenclatura de ADR e de Tech Spec, regra do bloco Estado Final, imutabilidade de ADR). Os templates que faltavam foram criados em `~/Projects/_template/` (`ADR_TEMPLATE.md` e `TECH_SPEC_TEMPLATE.md`).
@@ -315,5 +335,5 @@ O Acervo e os dois diretórios rodavam com o que havia à mão — coelhos, chav
 
 - **Script**: `repo/scripts/fetch-placeholders.js`, ligado a `npm run assets:placeholders`. Busca por temas próximos ao mockup (cavalo, flor, botânica, gravura, padrão têxtil), filtra por `is_public_domain: true` e por tipo de obra — objeto tridimensional é o que a busca textual mais devolve e o que mais destoa —, baixa o IIIF a 843 px e converte para WebP com `sharp`.
 - **Detalhe que custa tempo se não estiver escrito**: o IIIF do museu responde **403 sem o header `AIC-User-Agent`**, e limita a taxa de requisições. O script trata os dois casos com repetição espaçada e candidatos de reserva.
-- **Saídas**: `public/images/archive/ph-*` (dez peças), `public/images/hover/*` (seis mídias de hover), o manifesto `src/data/placeholders.json` que alimenta `archive.astro`, e os créditos em [`doc/placeholders-credits.md`](repo/doc/placeholders-credits.md).
+- **Saídas**: `public/images/archive/ph-*` (dez+ peças), `public/images/hover/*` (seis mídias de hover), o manifesto legado `src/data/placeholders.json` (ainda alimenta `archive.astro` até M9), e os créditos em [`doc/placeholders-credits.md`](repo/doc/placeholders-credits.md). **Sucessor planejado:** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)).
 - **São temporários.** Não são trabalho da Gabi e precisam sair do projeto quando a arte definitiva entrar. Os assets originais que saíram de cena continuam versionados em `public/` (item 7.8).

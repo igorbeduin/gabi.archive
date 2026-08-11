@@ -85,16 +85,31 @@ Os aliases `@styles/*` e `@stores/*` estão declarados no `tsconfig.json` mas n�
 
 ### Conteúdo dos Cases
 
-As páginas de Showcase são geradas a partir de `src/content/showcase/*.json`, validados pelo schema em `src/content.config.ts`. **Criar um link para `/showcase/algum-slug` sem o JSON correspondente produz um 404** — isso já acontece hoje em vários Cases de `/branding` e `/trabalhos`. Ver [ADR 005](./doc/architecture/005-content-collections-content-layer.md).
+As páginas de Showcase são geradas a partir de `src/content/showcase/*.json`, validados pelo schema em `src/content.config.ts`. **Criar um link para `/showcase/algum-slug` sem o JSON correspondente produz um 404**. Ver [ADR 005](./doc/architecture/005-content-collections-content-layer.md).
+
+### Listagens Archive / Branding / Trabalhos (M9)
+
+Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `branding.astro` ou `trabalhos.astro`. A fonte é o catálogo:
+
+| Listagem | Manifesto | Contrato |
+| :--- | :--- | :--- |
+| Acervo | `src/data/catalogs/archive.manifest.json` | Archive (`order` + `items` com `key`, tooltip, dimensões) |
+| Branding | `src/data/catalogs/branding.manifest.json` | Directory (`slug`, `title`, `hover.key`) |
+| Trabalhos | `src/data/catalogs/trabalhos.manifest.json` | Directory (idem) |
+
+- **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`.
+- Binários ficam em `public/images/…` na simulação; a página resolve `key` → URL via `src/lib/storage` ([ADR 008](./doc/architecture/008-media-catalog-and-storage-simulation.md)).
+- Até M9 estar implementada, o código ainda pode usar `placeholders.json` / literais — o hub marca o progresso.
 
 ## Onde ficam as coisas
 
 | O que | Onde |
 | :--- | :--- |
 | Estado do projeto, roadmap, pendências | `PROJECT_HUB.md` |
-| Decisões de arquitetura e seus porquês | `doc/architecture/` (ADRs 001 a 007) |
-| Specs por milestone, com bloco "Estado Final" | `doc/specs/milestone-{2..5}/` |
+| Decisões de arquitetura e seus porquês | `doc/architecture/` (ADRs 001 a 008) |
+| Specs por milestone, com bloco "Estado Final" | `doc/specs/milestone-{2..6}/`, `milestone-9/` |
 | Auditoria visual: mockup contra o renderizado | `doc/specs/milestone-6/` |
+| Catálogos de mídia + mock storage (planejado M9) | `src/data/catalogs/`, `src/lib/storage/`, [ADR 008](./doc/architecture/008-media-catalog-and-storage-simulation.md) |
 | Procedência das imagens temporárias | `doc/placeholders-credits.md` (gerado; não editar à mão) |
 | Dossiê funcional original | `../gabi.archive/description.md` (fora do repositório, no wrapper do projeto) |
 

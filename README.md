@@ -93,7 +93,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 ├── doc/
 │   ├── architecture/          # ADRs — decisões de arquitetura e seus porquês
 │   ├── deploy/                # Notas Cloudflare Pages (senha / Functions)
-│   ├── specs/                 # Tech Specs por milestone (milestone-2 a milestone-6)
+│   ├── specs/                 # Tech Specs por milestone (milestone-2 a milestone-6, milestone-9)
 │   └── placeholders-credits.md  # Gerado; procedência das imagens temporárias
 ├── public/                    # Servido como está: fontes, imagens, vídeos, favicons
 │   ├── fonts/                 # Aptos, Aptos Display, PF Pixel Script (.woff2)
@@ -107,9 +107,12 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 ├── .storybook/                # Storybook (stories em `src/components/**/*.stories.ts`)
 ├── src/
 │   ├── components/            # Um diretório por componente (Astro + estilos/stories colocalizados)
-│   ├── content/showcase/      # Conteúdo dos Cases, em JSON
+│   ├── content/showcase/      # Conteúdo dos Cases, em JSON (ADR 005)
 │   ├── content.config.ts      # Schema da coleção (Content Layer API)
-│   ├── data/placeholders.json # Gerado; alimenta a lista do Acervo
+│   ├── data/
+│   │   ├── placeholders.json  # Legado do script de placeholders (pré-M9)
+│   │   └── catalogs/          # Manifestos Archive/Directory (ADR 008 / M9)
+│   ├── lib/storage/           # fetchCatalog + resolveMediaUrl (M9; planejado)
 │   ├── layouts/Layout.astro   # Casca única: viewport travado, ClientRouter, SEO
 │   ├── pages/                 # 7 rotas, incluindo a dinâmica showcase/[slug].astro
 │   └── styles/                # _variables.scss, _typography.scss, global.scss
@@ -140,8 +143,9 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 | **Case / Project** | Um trabalho de design da Gabi. Componente: `ProjectCard`. |
 | **Showcase** | Detalhe de um Case: cada mídia é uma seção de viewport (Observer); rolagem nativa só com reduced-motion. Rota `/showcase/[slug]`. |
 | **Archive (Acervo)** | Galeria de experimentos: duas fileiras, scroll horizontal **finito** (sem loop), moldura/tooltip no hover. Rota `/archive`. |
-| **Branding** e **Trabalhos** | As duas rotas de listagem de Cases. Diferem pelo alinhamento do texto: Branding à esquerda, Trabalhos à direita. |
+| **Branding** e **Trabalhos** | As duas rotas de listagem de Cases. Diferem pelo alinhamento do texto: Branding à direita, Trabalhos à esquerda. |
 | **Directory (Diretório)** | O nome genérico dessas duas rotas de listagem. |
+| **Catalog / Manifest** | JSON de listagem (`order` + `items`); keys de storage → URL. Ver ADR 008 / M9. |
 | **Floating Nav** | O menu flutuante com ícone de flor. Componentes: `NavMenu` + `NavDrawer`. |
 | **Dynamic Title** | Título com a primeira letra em fonte pixelada e o restante na fonte base. Componente: `DynamicTitle`. |
 | **Background Player** | A camada de mídia em tela cheia acionada no hover. Componente: `GlobalBackgroundVideo`. |
@@ -150,6 +154,6 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 ## Documentação
 
 - **[`PROJECT_HUB.md`](./PROJECT_HUB.md)** — estado atual, roadmap, glossário e pendências. É a fonte de verdade sobre o que está pronto.
-- **[`doc/architecture/`](./doc/architecture/)** — os sete ADRs. Leia antes de mudar arquitetura.
-- **[`doc/specs/`](./doc/specs/)** — as Tech Specs, por milestone. Cada uma tem um bloco **Estado Final** dizendo o que foi realmente implementado e onde o código divergiu do plano.
+- **[`doc/architecture/`](./doc/architecture/)** — ADRs 001–008. Leia antes de mudar arquitetura. Catálogos de mídia: [ADR 008](./doc/architecture/008-media-catalog-and-storage-simulation.md).
+- **[`doc/specs/`](./doc/specs/)** — as Tech Specs, por milestone (incl. [milestone-9](./doc/specs/milestone-9/)). Cada uma tem (ou terá) um bloco **Estado Final** dizendo o que foi realmente implementado.
 - **[`AGENTS.md`](./AGENTS.md)** — convenções obrigatórias para quem for trabalhar neste repositório (humano ou agente).

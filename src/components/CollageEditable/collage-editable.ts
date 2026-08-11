@@ -493,6 +493,16 @@ function bindItem(el: HTMLElement, collage: HTMLElement) {
     if (event.button !== 0) {
       return;
     }
+    // HomeNav (and any future controls) live inside `__visual` when it is the
+    // drag handle. preventDefault here would swallow the subsequent click and
+    // block <a href> navigation — only start a drag outside interactive targets.
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest('a[href], button, input, select, textarea, label')
+    ) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
 

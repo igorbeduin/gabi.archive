@@ -120,6 +120,17 @@ const currentPath = Astro.url.pathname;
         right: $gutter;
     }
 
+    // Home: hide flower + return before client JS (avoids ~2s flash).
+    // `data-path` is SSR'd on <body>; View Transitions update it on navigate.
+    // NavMenu/ReturnButton scripts still toggle `--hidden` for persist sync.
+    body[data-path='/'] {
+        :global(.nav-menu-wrapper),
+        :global(.return-button) {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
     .global-video {
         position: fixed;
         inset: 0;

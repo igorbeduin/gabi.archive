@@ -5,9 +5,7 @@ import { expect, test } from '@playwright/test';
  * Esconder via CSS/`data-path` no HTML inicial, sem esperar o script de hide.
  */
 test.describe('Home chrome first paint (no JS flash)', () => {
-  test('flower and return button are hidden on Home without client JS', async ({
-    browser,
-  }) => {
+  test('flower and return button are hidden on Home without client JS', async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
 
@@ -49,13 +47,14 @@ test.describe('HomeNav link navigation', () => {
     });
     await page.goto('/');
 
+    // Render bypass: no editor chrome until debug turns on.
+    await expect(page.locator('[data-collage-controls]')).toHaveCount(0);
+
     await page.locator('.collage__nav a[href="/about"]').click();
     await expect(page).toHaveURL(/\/about\/?$/);
   });
 
-  test('clicking a footer nav link navigates even when collage debug is on', async ({
-    page,
-  }) => {
+  test('clicking a footer nav link navigates even when collage debug is on', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('gabi-debug', '1');
     });
@@ -63,6 +62,7 @@ test.describe('HomeNav link navigation', () => {
 
     await expect(page.locator('#home-container')).toHaveAttribute('data-debug-active', 'true');
     await expect(page.locator('.collage__nav-editor')).toHaveClass(/collage-editable--debug/);
+    await expect(page.locator('.collage__nav-editor [data-collage-controls]')).toBeVisible();
 
     await page.locator('.collage__nav a[href="/archive"]').click();
     await expect(page).toHaveURL(/\/archive\/?$/);

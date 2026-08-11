@@ -280,10 +280,6 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
 <script>
   import { gsap } from 'gsap';
   import { Observer } from 'gsap/Observer';
-  import {
-    initCollageEditable,
-    readAllCollageItemParams,
-  } from '../CollageEditable/collage-editable';
   import { getPixelTrail } from '../../lib/pixel-trail';
 
   gsap.registerPlugin(Observer);
@@ -296,6 +292,8 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   let disposeHomeScrollDirection: (() => void) | undefined;
   let disposeCollageEditor: (() => void) | undefined;
   let disposeDebugToggle: (() => void) | undefined;
+  /** Avoid overlapping async init when toggling debug quickly. */
+  let collageEditorInitGen = 0;
 
   const IDLE_MS = 150;
   const CHAVEIRO_ROTATION_DEG = 18;
@@ -327,8 +325,17 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     }
   }
 
-  function initHomeCollageEditor() {
+  async function initHomeCollageEditor() {
     disposeCollageEditor?.();
+
+    const gen = ++collageEditorInitGen;
+    // Lazy: collage-editable stays out of the critical path when debug is off.
+    const { initCollageEditable, readAllCollageItemParams } = await import(
+      '../CollageEditable/collage-editable'
+    );
+    if (gen !== collageEditorInitGen) {
+      return;
+    }
 
     const dumpBtn = document.getElementById('home-collage-dump');
     const unbindItems = initCollageEditable();
@@ -355,7 +362,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     document.addEventListener('astro:before-swap', cleanup);
   }
 
-  function applyDebugMode(on: boolean) {
+  async function applyDebugMode(on: boolean) {
     const home = document.getElementById('home-container');
     if (home) home.dataset.debugActive = String(on);
 
@@ -371,11 +378,13 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       toggle.textContent = on ? 'Debug on' : 'Debug';
     }
 
-    setCollageItemsDebug(on);
-
     if (on) {
-      initHomeCollageEditor();
+      // Mount controls first, then reveal (SSR ships no editor chrome).
+      await initHomeCollageEditor();
+      setCollageItemsDebug(true);
     } else {
+      collageEditorInitGen += 1;
+      setCollageItemsDebug(false);
       disposeCollageEditor?.();
     }
   }
@@ -393,7 +402,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       const currentlyOn = home?.dataset.debugActive === 'true';
       const next = !currentlyOn;
       writeDebugPreference(next);
-      applyDebugMode(next);
+      void applyDebugMode(next);
     };
 
     toggle.addEventListener('click', onClick);
@@ -547,7 +556,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     if (!document.getElementById('home-container')) return;
     initHomeScrollDirection();
     initDebugToggle();
-    applyDebugMode(readDebugPreference());
+    void applyDebugMode(readDebugPreference());
   };
 
   document.addEventListener('astro:page-load', tryInitHome);

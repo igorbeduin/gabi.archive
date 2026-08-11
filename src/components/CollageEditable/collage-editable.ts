@@ -3,6 +3,9 @@
  *
  * Capabilities come from `data-collage-config` (JSON CollageEditorConfig).
  * Dump includes only `id`, `x`, `y` and fields present in that config.
+ *
+ * Editor chrome is **not** in the Astro SSR markup (render bypass). Controls
+ * are mounted from config on first `initCollageEditable` (debug on).
  */
 
 import { syncHaloTitle } from '../../lib/halo-title';
@@ -64,7 +67,17 @@ type ItemState = {
 
 const TITLE_SIZE_CLASS_RE = /dynamic-title--(xl|2xl|3xl|hero)/g;
 
+const CONTROL_LABELS: Record<string, string> = {
+  rotation: 'Ângulo',
+  scale: 'Escala',
+  gap: 'Espaço',
+  size: 'Tamanho',
+  textSize: 'Texto',
+  fontWeight: 'Peso',
+};
+
 const states = new WeakMap<HTMLElement, ItemState>();
+const boundCleanups = new WeakMap<HTMLElement, () => void>();
 
 function round(n: number, digits = 2): number {
   const f = 10 ** digits;
@@ -376,6 +389,111 @@ export function readAllCollageItemParams(root: ParentNode = document): CollageIt
   );
 }
 
+function appendNumberField(
+  controls: HTMLElement,
+  id: string,
+  key: 'rotation' | 'scale' | 'gap',
+  ctrl: { min: number; max: number; step: number; default?: number },
+  value: number
+) {
+  const label = document.createElement('label');
+  label.className = 'collage-editable__field';
+
+  const span = document.createElement('span');
+  span.textContent = CONTROL_LABELS[key];
+  label.appendChild(span);
+
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = String(ctrl.min);
+  input.max = String(ctrl.max);
+  input.step = String(ctrl.step);
+  input.value = String(value);
+  input.dataset.collageControl = key;
+  input.setAttribute('aria-label', `${CONTROL_LABELS[key]} — ${id}`);
+  label.appendChild(input);
+
+  controls.appendChild(label);
+}
+
+function appendSelectField(
+  controls: HTMLElement,
+  id: string,
+  key: 'size' | 'textSize' | 'fontWeight',
+  ctrl: { options: readonly string[]; default?: string },
+  value: string
+) {
+  const label = document.createElement('label');
+  label.className = 'collage-editable__field';
+
+  const span = document.createElement('span');
+  span.textContent = CONTROL_LABELS[key];
+  label.appendChild(span);
+
+  const select = document.createElement('select');
+  select.dataset.collageControl = key;
+  select.setAttribute('aria-label', `${CONTROL_LABELS[key]} — ${id}`);
+  for (const opt of ctrl.options) {
+    const option = document.createElement('option');
+    option.value = opt;
+    option.textContent = opt;
+    if (opt === value) {
+      option.selected = true;
+    }
+    select.appendChild(option);
+  }
+  label.appendChild(select);
+
+  controls.appendChild(label);
+}
+
+/**
+ * Mount editor chrome from `data-collage-config` when missing (SSR bypass).
+ * Idempotent — returns the existing panel if already present.
+ */
+export function ensureCollageControls(el: HTMLElement, state = getState(el)): HTMLElement {
+  const existing = el.querySelector<HTMLElement>('[data-collage-controls]');
+  if (existing) {
+    return existing;
+  }
+
+  const id = el.dataset.collageEditorItem ?? 'unknown';
+  const { config } = state;
+  const controls = document.createElement('div');
+  controls.className = 'collage-editable__controls';
+  controls.dataset.collageControls = '';
+  controls.hidden = true;
+
+  if (config.rotation) {
+    appendNumberField(controls, id, 'rotation', config.rotation, state.rotation);
+  }
+  if (config.scale) {
+    appendNumberField(controls, id, 'scale', config.scale, state.scale);
+  }
+  if (config.gap) {
+    appendNumberField(controls, id, 'gap', config.gap, state.gap);
+  }
+  if (config.size) {
+    appendSelectField(controls, id, 'size', config.size, state.size);
+  }
+  if (config.textSize) {
+    appendSelectField(controls, id, 'textSize', config.textSize, state.textSize);
+  }
+  if (config.fontWeight) {
+    appendSelectField(controls, id, 'fontWeight', config.fontWeight, state.fontWeight);
+  }
+
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'collage-editable__save';
+  saveBtn.dataset.collageSave = '';
+  saveBtn.textContent = 'Save';
+  controls.appendChild(saveBtn);
+
+  el.appendChild(controls);
+  return controls;
+}
+
 function bindItem(el: HTMLElement, collage: HTMLElement) {
   if (el.dataset.collageEditorBound === 'true') {
     return;
@@ -384,6 +502,7 @@ function bindItem(el: HTMLElement, collage: HTMLElement) {
 
   const state = getState(el);
   const { config } = state;
+  const controls = ensureCollageControls(el, state);
   const rotInput = el.querySelector<HTMLInputElement>('[data-collage-control="rotation"]');
   const scaleInput = el.querySelector<HTMLInputElement>('[data-collage-control="scale"]');
   const gapInput = el.querySelector<HTMLInputElement>('[data-collage-control="gap"]');
@@ -394,130 +513,185 @@ function bindItem(el: HTMLElement, collage: HTMLElement) {
   );
   const saveBtn = el.querySelector<HTMLButtonElement>('[data-collage-save]');
   const handle = el.querySelector<HTMLElement>('[data-collage-drag-handle]');
-  const controls = el.querySelector<HTMLElement>('[data-collage-controls]');
 
   applyVisual(el, state);
 
-  rotInput?.addEventListener('input', () => {
-    ensurePixelPosition(el, collage, state);
-    state.rotation = parseControlNumber(rotInput.value, state.rotation);
-    el.dataset.rotation = String(state.rotation);
-    applyVisual(el, state);
-  });
+  const ac = new AbortController();
+  const { signal } = ac;
 
-  scaleInput?.addEventListener('input', () => {
-    ensurePixelPosition(el, collage, state);
-    state.scale = parseControlNumber(scaleInput.value, state.scale);
-    el.dataset.scale = String(state.scale);
-    applyVisual(el, state);
-  });
+  rotInput?.addEventListener(
+    'input',
+    () => {
+      ensurePixelPosition(el, collage, state);
+      state.rotation = parseControlNumber(rotInput.value, state.rotation);
+      el.dataset.rotation = String(state.rotation);
+      applyVisual(el, state);
+    },
+    { signal }
+  );
 
-  gapInput?.addEventListener('input', () => {
-    ensurePixelPosition(el, collage, state);
-    state.gap = parseControlNumber(gapInput.value, state.gap);
-    el.dataset.gap = String(state.gap);
-    applyVisual(el, state);
-  });
+  scaleInput?.addEventListener(
+    'input',
+    () => {
+      ensurePixelPosition(el, collage, state);
+      state.scale = parseControlNumber(scaleInput.value, state.scale);
+      el.dataset.scale = String(state.scale);
+      applyVisual(el, state);
+    },
+    { signal }
+  );
 
-  sizeSelect?.addEventListener('change', () => {
-    ensurePixelPosition(el, collage, state);
-    state.size = parseTitleSize(sizeSelect.value, state.size);
-    el.dataset.size = state.size;
-    applyVisual(el, state);
-  });
+  gapInput?.addEventListener(
+    'input',
+    () => {
+      ensurePixelPosition(el, collage, state);
+      state.gap = parseControlNumber(gapInput.value, state.gap);
+      el.dataset.gap = String(state.gap);
+      applyVisual(el, state);
+    },
+    { signal }
+  );
 
-  textSizeSelect?.addEventListener('change', () => {
-    ensurePixelPosition(el, collage, state);
-    state.textSize = parseTextSize(textSizeSelect.value, state.textSize);
-    applyVisual(el, state);
-  });
+  sizeSelect?.addEventListener(
+    'change',
+    () => {
+      ensurePixelPosition(el, collage, state);
+      state.size = parseTitleSize(sizeSelect.value, state.size);
+      el.dataset.size = state.size;
+      applyVisual(el, state);
+    },
+    { signal }
+  );
 
-  fontWeightSelect?.addEventListener('change', () => {
-    ensurePixelPosition(el, collage, state);
-    state.fontWeight = parseFontWeight(fontWeightSelect.value, state.fontWeight);
-    applyVisual(el, state);
-  });
+  textSizeSelect?.addEventListener(
+    'change',
+    () => {
+      ensurePixelPosition(el, collage, state);
+      state.textSize = parseTextSize(textSizeSelect.value, state.textSize);
+      applyVisual(el, state);
+    },
+    { signal }
+  );
 
-  saveBtn?.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    ensurePixelPosition(el, collage, state);
-    console.log('[collage-item]', readCollageItemParams(el, collage));
-  });
+  fontWeightSelect?.addEventListener(
+    'change',
+    () => {
+      ensurePixelPosition(el, collage, state);
+      state.fontWeight = parseFontWeight(fontWeightSelect.value, state.fontWeight);
+      applyVisual(el, state);
+    },
+    { signal }
+  );
+
+  saveBtn?.addEventListener(
+    'click',
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      ensurePixelPosition(el, collage, state);
+      console.log('[collage-item]', readCollageItemParams(el, collage));
+    },
+    { signal }
+  );
 
   // Controles não devem iniciar drag nem acionar o Observer de scroll da Home.
-  controls?.addEventListener('pointerdown', (event) => {
-    event.stopPropagation();
-  });
+  controls.addEventListener(
+    'pointerdown',
+    (event) => {
+      event.stopPropagation();
+    },
+    { signal }
+  );
 
-  if (!handle || config.drag === false) {
-    return;
+  if (handle && config.drag !== false) {
+    let dragging = false;
+    let pointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let originX = 0;
+    let originY = 0;
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!dragging || event.pointerId !== pointerId) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      state.x = originX + (event.clientX - startX);
+      state.y = originY + (event.clientY - startY);
+      applyVisual(el, state);
+    };
+
+    const endDrag = (event: PointerEvent) => {
+      if (!dragging || event.pointerId !== pointerId) {
+        return;
+      }
+      dragging = false;
+      pointerId = null;
+      el.classList.remove('is-dragging');
+      try {
+        handle.releasePointerCapture(event.pointerId);
+      } catch {
+        // ignore
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    };
+
+    handle.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        // HomeNav (and any future controls) live inside `__visual` when it is the
+        // drag handle. preventDefault here would swallow the subsequent click and
+        // block <a href> navigation — only start a drag outside interactive targets.
+        const target = event.target;
+        if (
+          target instanceof Element &&
+          target.closest('a[href], button, input, select, textarea, label')
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+
+        ensurePixelPosition(el, collage, state);
+        dragging = true;
+        pointerId = event.pointerId;
+        startX = event.clientX;
+        startY = event.clientY;
+        originX = state.x;
+        originY = state.y;
+        el.classList.add('is-dragging');
+        handle.setPointerCapture(event.pointerId);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+      },
+      { signal }
+    );
+
+    signal.addEventListener('abort', () => {
+      if (!dragging) {
+        return;
+      }
+      dragging = false;
+      pointerId = null;
+      el.classList.remove('is-dragging');
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    });
   }
 
-  let dragging = false;
-  let pointerId: number | null = null;
-  let startX = 0;
-  let startY = 0;
-  let originX = 0;
-  let originY = 0;
-
-  const onPointerMove = (event: PointerEvent) => {
-    if (!dragging || event.pointerId !== pointerId) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    state.x = originX + (event.clientX - startX);
-    state.y = originY + (event.clientY - startY);
-    applyVisual(el, state);
-  };
-
-  const endDrag = (event: PointerEvent) => {
-    if (!dragging || event.pointerId !== pointerId) {
-      return;
-    }
-    dragging = false;
-    pointerId = null;
-    el.classList.remove('is-dragging');
-    try {
-      handle.releasePointerCapture(event.pointerId);
-    } catch {
-      // ignore
-    }
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', endDrag);
-    window.removeEventListener('pointercancel', endDrag);
-  };
-
-  handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
-      return;
-    }
-    // HomeNav (and any future controls) live inside `__visual` when it is the
-    // drag handle. preventDefault here would swallow the subsequent click and
-    // block <a href> navigation — only start a drag outside interactive targets.
-    const target = event.target;
-    if (
-      target instanceof Element &&
-      target.closest('a[href], button, input, select, textarea, label')
-    ) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-
-    ensurePixelPosition(el, collage, state);
-    dragging = true;
-    pointerId = event.pointerId;
-    startX = event.clientX;
-    startY = event.clientY;
-    originX = state.x;
-    originY = state.y;
-    el.classList.add('is-dragging');
-    handle.setPointerCapture(event.pointerId);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
+  boundCleanups.set(el, () => {
+    ac.abort();
+    delete el.dataset.collageEditorBound;
+    el.classList.remove('collage-editable--debug', 'is-dragging');
+    controls.remove();
   });
 }
 
@@ -534,7 +708,8 @@ export function initCollageEditable(root: ParentNode = document): () => void {
 
   return () => {
     for (const item of items) {
-      delete item.dataset.collageEditorBound;
+      boundCleanups.get(item)?.();
+      boundCleanups.delete(item);
     }
   };
 }

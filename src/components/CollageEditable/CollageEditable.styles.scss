@@ -1,4 +1,5 @@
-// CollageEditable — debug UI (drag + inputs) only with `--debug`.
+// CollageEditable — layout wrappers always; debug UI only with `--debug`.
+// Editor chrome is mounted at runtime (SSR bypass) — see collage-editable.ts.
 @use '../../styles/variables' as *;
 @use '../../styles/typography' as *;
 
@@ -45,7 +46,7 @@
     }
   }
 
-  // Hidden until `.collage-editable--debug` (runtime toggle / PUBLIC_DEBUG).
+  // Mounted only when debug turns on; hidden until `.collage-editable--debug`.
   &__controls {
     position: absolute;
     top: 0;
@@ -236,10 +237,12 @@
     font-weight: 700;
   }
 
+  // Open upward / left so the panel does not cover HomeNav links (esp. mobile).
   .collage-editable__controls {
-    top: calc(100% + 0.35rem);
-    left: 50%;
-    transform: translateX(-50%);
+    top: auto;
+    bottom: calc(100% + 0.35rem);
+    left: 0;
+    transform: none;
   }
 }
 

@@ -4,6 +4,19 @@ Astro-idiomatic “HOC”: a **wrapper component + default slot** plus a shared
 client TS module. There is no React HOC — capabilities come from a JSON
 `CollageEditorConfig` on each instance.
 
+## Render bypass (performance)
+
+With **debug off**, the Astro component is a **thin passthrough**:
+
+- Layout wrapper keeps `collage-editable` + positioning classes (`collage__*`)
+- Slot content + optional transform defaults (inline style on `__visual`)
+- `data-collage-config` JSON for lazy upgrade
+- **No** editor chrome (inputs / selects / Save) in the SSR HTML
+- **No** `initCollageEditable` until debug turns on
+
+Home **dynamic-imports** `collage-editable.ts` only when debug is active, so the
+editor module stays off the critical path in normal browsing.
+
 ## Pattern
 
 ```astro
@@ -40,11 +53,14 @@ import {
 </CollageEditable>
 ```
 
-Client init (Home script): `initCollageEditable` / `readAllCollageItemParams` from `collage-editable.ts`.
+Client (Home script, debug on only): dynamic `import('../CollageEditable/collage-editable')`
+then `initCollageEditable` / `readAllCollageItemParams`. Controls are mounted
+from `data-collage-config` via `ensureCollageControls` on first init; tear-down
+removes listeners and chrome when debug turns off.
 
 Debug gate: build default `PUBLIC_DEBUG`; runtime toggle persists in
 `localStorage` key `gabi-debug`. Home adds `.collage-editable--debug` and
-calls `initCollageEditable()`.
+lazy-inits the editor. Runtime toggle works **without** rebuild.
 
 ## Config shape
 

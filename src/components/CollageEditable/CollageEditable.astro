@@ -2,10 +2,13 @@
 /**
  * CollageEditable — Astro “HOC” (wrapper + default slot) for the Home collage editor.
  *
- * Pass a `CollageEditorConfig` JSON describing which controls apply. Markup
- * (drag handle + inputs + Save) is always in the DOM; `.collage-editable--debug`
- * (toggled at runtime via Home / `PUBLIC_DEBUG` + localStorage `gabi-debug`)
- * reveals the UI.
+ * **Render bypass (debug off):** only a thin layout wrapper + slot. No editor
+ * chrome (inputs / Save), no control-field layout math. Transform defaults are
+ * applied as inline style so collage positions stay correct.
+ *
+ * **Debug on (runtime):** Home lazy-imports `collage-editable.ts`, which mounts
+ * controls from `data-collage-config` and binds drag/HUD. Toggle via Debug
+ * button + `localStorage` `gabi-debug` (build default `PUBLIC_DEBUG`).
  *
  * @example
  * ```astro
@@ -35,15 +38,6 @@ interface Props {
   class?: string;
 }
 
-const CONTROL_LABELS: Record<string, string> = {
-  rotation: 'Ângulo',
-  scale: 'Escala',
-  gap: 'Espaço',
-  size: 'Tamanho',
-  textSize: 'Texto',
-  fontWeight: 'Peso',
-};
-
 const { id, config: configProp = COLLAGE_IMAGE_CONFIG, class: className } = Astro.props;
 
 const config: CollageEditorConfig = configProp;
@@ -63,74 +57,9 @@ const visualStyle = hasTransform
 
 const rootClass = ['collage-editable', className].filter(Boolean).join(' ');
 const configJson = JSON.stringify(config);
-
-type NumberField = {
-  key: 'rotation' | 'scale' | 'gap';
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-};
-
-type SelectField = {
-  key: 'size' | 'textSize' | 'fontWeight';
-  options: readonly string[];
-  value: string;
-};
-
-const numberFields: NumberField[] = [];
-if (config.rotation) {
-  numberFields.push({
-    key: 'rotation',
-    min: config.rotation.min,
-    max: config.rotation.max,
-    step: config.rotation.step,
-    value: rotationDefault,
-  });
-}
-if (config.scale) {
-  numberFields.push({
-    key: 'scale',
-    min: config.scale.min,
-    max: config.scale.max,
-    step: config.scale.step,
-    value: scaleDefault,
-  });
-}
-if (config.gap) {
-  numberFields.push({
-    key: 'gap',
-    min: config.gap.min,
-    max: config.gap.max,
-    step: config.gap.step,
-    value: gapDefault,
-  });
-}
-
-const selectFields: SelectField[] = [];
-if (config.size) {
-  selectFields.push({
-    key: 'size',
-    options: config.size.options,
-    value: sizeDefault,
-  });
-}
-if (config.textSize) {
-  selectFields.push({
-    key: 'textSize',
-    options: config.textSize.options,
-    value: textSizeDefault,
-  });
-}
-if (config.fontWeight) {
-  selectFields.push({
-    key: 'fontWeight',
-    options: config.fontWeight.options,
-    value: fontWeightDefault,
-  });
-}
 ---
 
+{/* Thin passthrough: layout class + slot. Editor chrome mounts only when debug turns on. */}
 <div
   class={rootClass}
   data-collage-editor-item={id}
@@ -148,40 +77,5 @@ if (config.fontWeight) {
     style={visualStyle}
   >
     <slot />
-  </div>
-  <div class="collage-editable__controls" data-collage-controls hidden>
-    {
-      numberFields.map((field) => (
-        <label class="collage-editable__field">
-          <span>{CONTROL_LABELS[field.key]}</span>
-          <input
-            type="number"
-            min={String(field.min)}
-            max={String(field.max)}
-            step={String(field.step)}
-            value={String(field.value)}
-            data-collage-control={field.key}
-            aria-label={`${CONTROL_LABELS[field.key]} — ${id}`}
-          />
-        </label>
-      ))
-    }
-    {
-      selectFields.map((field) => (
-        <label class="collage-editable__field">
-          <span>{CONTROL_LABELS[field.key]}</span>
-          <select data-collage-control={field.key} aria-label={`${CONTROL_LABELS[field.key]} — ${id}`}>
-            {field.options.map((opt) => (
-              <option value={opt} selected={opt === field.value}>
-                {opt}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))
-    }
-    <button type="button" class="collage-editable__save" data-collage-save>
-      Save
-    </button>
   </div>
 </div>

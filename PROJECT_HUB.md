@@ -17,11 +17,11 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 - **Trabalhos (Trabalhos Selecionados)**: Diretório dos demais projetos de destaque. Também é o valor `category: 'trabalhos'`.
 - **Floating Nav / NavMenu**: O menu de navegação flutuante global (ícone de flor). No código: `NavMenu`, `NavDrawer`. **O `NavDrawer` não é uma gaveta**: no mockup e no código ele é uma **barra horizontal** de cinco rótulos que se abre à direita da flor. O nome é histórico; o `description.md`, que descrevia um "modal/drawer", foi corrigido em 03/08/2026.
 - **Dynamic Title**: O padrão visual onde a primeira letra possui fonte pixelada e o restante possui a fonte base. No código: `DynamicTitle`.
-- **Background Player**: O gerenciador global da camada de mídia em tela cheia exibida no hover. No código: `GlobalBackgroundVideo`. **O nome diz "video", mas o meio atual é um GIF renderizado em `<img>`** — o termo designa o papel (camada de mídia de fundo), não o formato. Ver [ADR 007](repo/doc/architecture/007-background-media-format.md).
+- **Background Player**: O gerenciador global da camada de mídia em tela cheia exibida no hover. No código: `GlobalBackgroundVideo`. **O nome diz "video", mas o meio atual é um GIF renderizado em `<img>`** — o termo designa o papel (camada de mídia de fundo), não o formato. Ver [ADR 007](repo/docs/architecture/007-background-media-format.md).
 - **Hover Area / Trigger**: Os textos que o usuário passa o mouse por cima para ativar os vídeos de background. No código: `VideoHoverTrigger`.
   - *Termo histórico:* durante a PoC este componente se chamava `VideoHoverArea`. Esse nome aparece no histórico de rollback abaixo e não existe mais no código.
 - **Viewport travado**: A regra de layout `100vw` × `100dvh` com `overflow: hidden`, aplicada pelo `Layout.astro`. Usa `dvh` (dynamic viewport height) e não `vh`, para não ser cortado pela barra de endereço em navegadores móveis.
-- **Catalog (Catálogo)**: Manifesto versionado que descreve uma listagem de mídia (Acervo ou um Diretório). Contém metadados dos itens e a ordem de exibição. Não contém os bytes das imagens. Ver [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md).
+- **Catalog (Catálogo)**: Manifesto versionado que descreve uma listagem de mídia (Acervo ou um Diretório). Contém metadados dos itens e a ordem de exibição. Não contém os bytes das imagens. Ver [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md).
 - **Manifest (Manifesto)**: Arquivo JSON do catálogo (`*.manifest.json` em `src/data/catalogs/`). Inclui `version`, `order: string[]` (única fonte de ordem) e `items` (mapa por `id`).
 - **Storage key**: Identificador de objeto no storage (estilo path R2), ex. `archive/ph-cavalo-01.jpg` ou `hover/langart.jpg`. As páginas nunca hardcodam a URL final; o resolver (`key` + `PUBLIC_MEDIA_BASE_URL`) produz a URL pública.
 - **Media base URL**: Prefixo CDN/público (`PUBLIC_MEDIA_BASE_URL`). Vazio na simulação ⇒ URLs site-relative sob `/images/…`. Futuro: origem Cloudflare R2/Images/CDN.
@@ -36,33 +36,33 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] Definição oficial da Stack Tecnológica (Astro, Sass/SCSS, GSAP, Nano Stores)
 
 - [x] **Milestone 2: Construção da Fundação Frontend**
-  - [x] **[2.1 Init](repo/doc/specs/milestone-2/M2-01-astro-project-init.md)**: Inicializar projeto Astro em `repo/` com suporte a SCSS e GSAP.
-  - [x] **[2.2 Styles](repo/doc/specs/milestone-2/M2-02-global-styles-config.md)**: Configurar variáveis globais de estilo (`src/styles/_variables.scss` e `_typography.scss`): Cores, tipografia.
-  - [x] **[2.3 Layout](repo/doc/specs/milestone-2/M2-03-layout-viewport-lock.md)**: Criar o `Layout.astro` principal travando o Viewport (100vh/100vw, `overflow: hidden`).
-  - [x] **[2.4 DynamicTitle](repo/doc/specs/milestone-2/M2-04-dynamic-title-component.md)**: Desenvolver componente base `DynamicTitle.astro` (tipografia híbrida).
-  - [x] **[2.5 Pages](repo/doc/specs/milestone-2/M2-05-static-page-scaffolding.md)**: Criar as páginas estáticas vazias vinculadas ao `Layout.astro` (index, about, contato, archive, branding, trabalhos).
+  - [x] **[2.1 Init](repo/docs/specs/milestone-2/M2-01-astro-project-init.md)**: Inicializar projeto Astro em `repo/` com suporte a SCSS e GSAP.
+  - [x] **[2.2 Styles](repo/docs/specs/milestone-2/M2-02-global-styles-config.md)**: Configurar variáveis globais de estilo (`src/styles/_variables.scss` e `_typography.scss`): Cores, tipografia.
+  - [x] **[2.3 Layout](repo/docs/specs/milestone-2/M2-03-layout-viewport-lock.md)**: Criar o `Layout.astro` principal travando o Viewport (100vh/100vw, `overflow: hidden`).
+  - [x] **[2.4 DynamicTitle](repo/docs/specs/milestone-2/M2-04-dynamic-title-component.md)**: Desenvolver componente base `DynamicTitle.astro` (tipografia híbrida).
+  - [x] **[2.5 Pages](repo/docs/specs/milestone-2/M2-05-static-page-scaffolding.md)**: Criar as páginas estáticas vazias vinculadas ao `Layout.astro` (index, about, contato, archive, branding, trabalhos).
 
 - [x] **Milestone 3: Qualidade e Testes (TDD)**
-  - [x] **[3.0 Biome]**: Instalação e configuração do Biome (linter e formatador de código com scripts `lint`, `lint:fix` e `format`). Decisão registrada no [ADR 004](repo/doc/architecture/004-biome-as-toolchain.md).
-  - [x] **[3.1 Vitest](repo/doc/specs/milestone-3/M3-01-vitest-setup.md)**: Configurar o Vitest no projeto Astro para permitir testes unitários e de componentes DOM.
-  - [x] **[3.2 Playwright](repo/doc/specs/milestone-3/M3-02-playwright-setup.md)**: Configurar o Playwright para testes End-to-End e interações de interface.
-  - [x] **[3.3 TDD Core Mechanics](repo/doc/specs/milestone-3/M3-03-tdd-core-mechanics.md)**: Planejar os testes críticos de arquitetura (ADRs) contra regressões (GSAP, ViewTransitions).
-    - Detalhamento em **[TDD Playbook](repo/doc/specs/milestone-3/M3-03-tdd-playbook.md)** (cenários Red/Green).
+  - [x] **[3.0 Biome]**: Instalação e configuração do Biome (linter e formatador de código com scripts `lint`, `lint:fix` e `format`). Decisão registrada no [ADR 004](repo/docs/architecture/004-biome-as-toolchain.md).
+  - [x] **[3.1 Vitest](repo/docs/specs/milestone-3/M3-01-vitest-setup.md)**: Configurar o Vitest no projeto Astro para permitir testes unitários e de componentes DOM.
+  - [x] **[3.2 Playwright](repo/docs/specs/milestone-3/M3-02-playwright-setup.md)**: Configurar o Playwright para testes End-to-End e interações de interface.
+  - [x] **[3.3 TDD Core Mechanics](repo/docs/specs/milestone-3/M3-03-tdd-core-mechanics.md)**: Planejar os testes críticos de arquitetura (ADRs) contra regressões (GSAP, ViewTransitions).
+    - Detalhamento em **[TDD Playbook](repo/docs/specs/milestone-3/M3-03-tdd-playbook.md)** (cenários Red/Green).
     - ⚠️ **O planejamento foi entregue, os testes não.** Os três arquivos de teste previstos (`gsap-lifecycle.test.ts`, `video-hover-race.test.ts`, `home-navigation.spec.ts`) nunca foram escritos. Encaminhado para a Milestone 7.
 
 - [x] **Milestone 4: Desenvolvimento de Funcionalidades e Telas**
-  - [x] **[4.1 Global Components](repo/doc/specs/milestone-4/M4-01-global-components.md)**: Desenvolver `NavMenu.astro` (flor + drawer) e `ReturnButton.astro` com transições de estado.
-  - [x] **[4.2 Home](repo/doc/specs/milestone-4/M4-02-home-gsap-animations.md)**: Implementar animações GSAP Observer na Home (`Home.astro`, rota `index.astro`).
-  - [x] **[4.3 Rotas Base](repo/doc/specs/milestone-4/M4-03-about-contact-routes.md)**: Montar layouts fluidos de `about.astro` e `contato.astro`.
-  - [x] **[4.4 O Acervo (Archive)](repo/doc/specs/milestone-4/M4-04-archive-gallery.md)**: Codificar `ArchiveGallery.astro` e `ArchiveItem.astro` (scroll horizontal + tooltip).
-  - [x] **[4.5 Diretórios com Vídeo](repo/doc/specs/milestone-4/M4-05-video-hover-directories.md)**: Integrar `GlobalBackgroundVideo` e `VideoHoverTrigger` nas páginas `branding.astro` e `trabalhos.astro` utilizando a lógica Anti-Race Condition aprovada.
-  - [x] **[4.6 Showcase (Template)](repo/doc/specs/milestone-4/M4-06-showcase-template.md)**: Criar o layout `/showcase/[slug].astro` com seções de viewport + Observer (reduced-motion → scroll nativo). Estratégia de conteúdo no [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md).
-  - [x] **[4.7 Assets](repo/doc/specs/milestone-4/M4-07-media-assets-integration.md)**: Integrar mídias disponíveis e adicionar placeholders de carregamento.
+  - [x] **[4.1 Global Components](repo/docs/specs/milestone-4/M4-01-global-components.md)**: Desenvolver `NavMenu.astro` (flor + drawer) e `ReturnButton.astro` com transições de estado.
+  - [x] **[4.2 Home](repo/docs/specs/milestone-4/M4-02-home-gsap-animations.md)**: Implementar animações GSAP Observer na Home (`Home.astro`, rota `index.astro`).
+  - [x] **[4.3 Rotas Base](repo/docs/specs/milestone-4/M4-03-about-contact-routes.md)**: Montar layouts fluidos de `about.astro` e `contato.astro`.
+  - [x] **[4.4 O Acervo (Archive)](repo/docs/specs/milestone-4/M4-04-archive-gallery.md)**: Codificar `ArchiveGallery.astro` e `ArchiveItem.astro` (scroll horizontal + tooltip).
+  - [x] **[4.5 Diretórios com Vídeo](repo/docs/specs/milestone-4/M4-05-video-hover-directories.md)**: Integrar `GlobalBackgroundVideo` e `VideoHoverTrigger` nas páginas `branding.astro` e `trabalhos.astro` utilizando a lógica Anti-Race Condition aprovada.
+  - [x] **[4.6 Showcase (Template)](repo/docs/specs/milestone-4/M4-06-showcase-template.md)**: Criar o layout `/showcase/[slug].astro` com seções de viewport + Observer (reduced-motion → scroll nativo). Estratégia de conteúdo no [ADR 005](repo/docs/architecture/005-content-collections-content-layer.md).
+  - [x] **[4.7 Assets](repo/docs/specs/milestone-4/M4-07-media-assets-integration.md)**: Integrar mídias disponíveis e adicionar placeholders de carregamento.
 
 - [x] **Milestone 5: Otimização e Entrega**
-  - [x] **[5.1 SEO Estrutural](repo/doc/specs/milestone-5/M5-01-seo-structural.md)**: Implementar componente `<SeoHead.astro>` com tags dinâmicas.
-  - [x] **[5.2 Performance (Core Web Vitals)](repo/doc/specs/milestone-5/M5-02-performance-cwv.md)**: Pre-fetching de vídeos, lazy-loading (LCP).
-  - [x] **[5.3 Acessibilidade (a11y)](repo/doc/specs/milestone-5/M5-03-accessibility.md)**: Estados ARIA e foco no teclado.
+  - [x] **[5.1 SEO Estrutural](repo/docs/specs/milestone-5/M5-01-seo-structural.md)**: Implementar componente `<SeoHead.astro>` com tags dinâmicas.
+  - [x] **[5.2 Performance (Core Web Vitals)](repo/docs/specs/milestone-5/M5-02-performance-cwv.md)**: Pre-fetching de vídeos, lazy-loading (LCP).
+  - [x] **[5.3 Acessibilidade (a11y)](repo/docs/specs/milestone-5/M5-03-accessibility.md)**: Estados ARIA e foco no teclado.
 
 ---
 
@@ -70,7 +70,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
 > **Esta etapa não fazia parte do plano original.** Foi inserida entre as Milestones 5 e 6 como trabalho de higiene, a pedido do dono do projeto, depois que um levantamento preliminar apontou divergências acumuladas entre documentação, specs e código. **Não avança o roadmap** e não substitui a Milestone 6.
 
-- [x] **A.1 Leitura integral**: Varredura completa de `src/`, `doc/`, `tests/`, `scripts/` e configurações da raiz.
+- [x] **A.1 Leitura integral**: Varredura completa de `src/`, `docs/`, `tests/`, `scripts/` e configurações da raiz.
 - [x] **A.2 Correção de inconsistências**: Numeração das milestones nos títulos e referências cruzadas das 19 specs (arquivos em `milestone-4/` se intitulavam `M3-xx` e os de `milestone-5/`, `M4-xx`); versão do Node; comando do `webServer` do Playwright; notas técnicas deste hub.
 - [x] **A.3 Code review e correções de baixo risco**: Race condition entre triggers de hover, `Observer` sem destruição no Acervo, limpeza global demais na home, guard de reentrada do Background Player, listeners duplicados no `ResponsiveImage`, empilhamento de handlers no focus trap do menu e `aria-hidden` incompleto no `DynamicTitle`.
 - [x] **A.4 Ferramentas ausentes**: Scripts `test:e2e`, `test:e2e:ui` e `typecheck`; `sharp` declarado explicitamente; campo `name` do `package.json` preenchido.
@@ -87,12 +87,12 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   >
   > **Premissa adotada:** o mockup é a fonte da verdade. Onde a documentação o contradizia, a documentação foi corrigida (ver 6.2 e 6.6).
 
-  - [ ] **[6.1 Layouts & SEO](repo/doc/specs/milestone-6/M6-01-layout-e-seo.md)**: `Layout.astro`, `SeoHead.astro`. *Fundo rosa do About Me ausente; `ReturnButton` e `NavMenu` aparecem em rotas que o mockup não mostra.* **Atualização de 03/08/2026:** 6 dos 7 itens implementados e testados (ver [Estado Final](repo/doc/specs/milestone-6/M6-01-layout-e-seo.md#estado-final-03082026)); falta só a decisão do domínio de produção (item 7.5).
-  - [ ] **[6.2 Componentes de Navegação](repo/doc/specs/milestone-6/M6-02-componentes-navegacao.md)**: `NavMenu.astro`, `NavDrawer.astro`, `ReturnButton.astro`. *Rótulos do menu se sobrepõem; a flor não muda de estado com o fundo; o botão de retorno não é o do desenho.* **Atualização de 03/08/2026:** 7 dos 8 itens implementados e testados (ver [Estado Final](repo/doc/specs/milestone-6/M6-02-componentes-navegacao.md#estado-final-03082026)); falta só a arte das 3 variantes da flor, bloqueada por asset.
-  - [ ] **[6.3 Componentes Globais/Interativos](repo/doc/specs/milestone-6/M6-03-componentes-globais.md)**: `DynamicTitle.astro`, `ResponsiveImage.astro`, `GlobalBackgroundMedia.astro` (renomeado de `GlobalBackgroundVideo`), `VideoHoverTrigger.astro`. *O caixa-baixa forçado destrói nomes próprios; contorno branco permanente nos diretórios.* **Atualização de 03/08/2026:** 8 de 8 itens implementados e testados (ver [Estado Final](repo/doc/specs/milestone-6/M6-03-componentes-globais.md#estado-final-03082026)).
-  - [ ] **[6.4 Estruturas de Exibição](repo/doc/specs/milestone-6/M6-04-estruturas-exibicao.md)**: `ArchiveGallery.astro`, `ArchiveItem.astro`, `ProjectCard.astro`, `ShowcaseLayout.astro`. *Itens do Acervo com altura fixa; tooltip fora do desenho; sem carrossel infinito. Contém também o achado mais grave da auditoria — o Showcase não rolava —, já corrigido.* **Atualização de 03/08/2026:** 11 dos 12 itens implementados e testados (ver [Estado Final](repo/doc/specs/milestone-6/M6-04-estruturas-exibicao.md#estado-final-03082026)); falta só a troca dos placeholders do Acervo pelas peças reais da Gabi.
-  - [ ] **[6.5 Páginas Estáticas Core](repo/doc/specs/milestone-6/M6-05-paginas-estaticas.md)**: `index.astro`, `about.astro`, `contato.astro`. *About Me e Contato são esboços; a distância para o mockup é a maior do projeto.* **Atualização de 03/08/2026:** 20 dos 24 itens implementados e testados (ver [Estado Final](repo/doc/specs/milestone-6/M6-05-paginas-estaticas.md#estado-final-03082026)); restam assets da Home (7.29), conteúdo das seções 2/3 (7.2) e confirmação da anomalia da prancha do Contato (7.32).
-  - [ ] **[6.6 Páginas de Portfólio (Vitrine)](repo/doc/specs/milestone-6/M6-06-paginas-portfolio.md)**: `archive.astro`, `branding.astro`, `trabalhos.astro`, `showcase/[slug].astro`. *O alinhamento dos diretórios está invertido; falta a numeração dos projetos.* **Atualização de 03/08/2026:** 6 dos 9 itens implementados e testados (ver [Estado Final](repo/doc/specs/milestone-6/M6-06-paginas-portfolio.md#estado-final-03082026)); restam grafia oficial (7.26), mídia real de hover e formato definitivo da mídia de fundo (7.7).
+  - [ ] **[6.1 Layouts & SEO](repo/docs/specs/milestone-6/M6-01-layout-e-seo.md)**: `Layout.astro`, `SeoHead.astro`. *Fundo rosa do About Me ausente; `ReturnButton` e `NavMenu` aparecem em rotas que o mockup não mostra.* **Atualização de 03/08/2026:** 6 dos 7 itens implementados e testados (ver [Estado Final](repo/docs/specs/milestone-6/M6-01-layout-e-seo.md#estado-final-03082026)); falta só o domínio de produção (**7.5** — adiado para a [fila de fechamento](#fila-de-fechamento-última-hora)).
+  - [x] **[6.2 Componentes de Navegação](repo/docs/specs/milestone-6/M6-02-componentes-navegacao.md)**: `NavMenu.astro`, `NavDrawer.astro`, `ReturnButton.astro`. **Atualização de 11/08/2026:** 8/8 — flor = uma arte + filtro CSS (**7.16** fechado; não exigir 3 variantes).
+  - [ ] **[6.3 Componentes Globais/Interativos](repo/docs/specs/milestone-6/M6-03-componentes-globais.md)**: `DynamicTitle.astro`, `ResponsiveImage.astro`, `GlobalBackgroundMedia.astro` (renomeado de `GlobalBackgroundVideo`), `VideoHoverTrigger.astro`. *O caixa-baixa forçado destrói nomes próprios; contorno branco permanente nos diretórios.* **Atualização de 03/08/2026:** 8 de 8 itens implementados e testados (ver [Estado Final](repo/docs/specs/milestone-6/M6-03-componentes-globais.md#estado-final-03082026)).
+  - [ ] **[6.4 Estruturas de Exibição](repo/docs/specs/milestone-6/M6-04-estruturas-exibicao.md)**: `ArchiveGallery.astro`, `ArchiveItem.astro`, `ProjectCard.astro`, `ShowcaseLayout.astro`. **Atualização de 11/08/2026:** 11/12 — peças reais do Acervo **adiadas** até a Gabi exportar (placeholders AIC permanecem).
+  - [ ] **[6.5 Páginas Estáticas Core](repo/docs/specs/milestone-6/M6-05-paginas-estaticas.md)**: `index.astro`, `about.astro`, `contato.astro`. **Atualização de 11/08/2026:** 7.2 e 7.32 fechados; restam assets da Home (**7.29**) e Contato sem dados de contato (**7.27**, aberto).
+  - [ ] **[6.6 Páginas de Portfólio (Vitrine)](repo/docs/specs/milestone-6/M6-06-paginas-portfolio.md)**: `archive.astro`, `branding.astro`, `trabalhos.astro`, `showcase/[slug].astro`. **Atualização de 11/08/2026:** 7/9 — grafia (**7.26**) ok; mídia real de hover **adiada** até a Gabi; formato definitivo ligado a **7.7** (também adiado).
 
   **Corrigido durante a auditoria:**
 
@@ -106,23 +106,23 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   **Conteúdo e produto**
 
-  - [x] **7.1 Links de Showcase quebrados.** ~~Só existia `leticia-piercer.json`; os demais links davam 404.~~ **Resolvido em 03/08/2026** (M6-06, opção a): stubs JSON para `langart`, `catarine-camargo`, `fylhas-do-dragao`, `a-leste` e `djs-gostosas`, cada um com a prévia de hover como única mídia. **Continua aberto o conteúdo editorial** dos Cases — as rotas existem, o material do Showcase não.
-  - [ ] **7.2 Conteúdo placeholder.** *Atualização de 03/08/2026 (M6-05):* About Me e Contato deixaram de ser esboços — manifesto, 23 clientes, Branding, trajetória e rodapé foram transcritos da prancha 03 para `src/data/about.json`. Os e-mails/Instagram fictícios do Contato saíram. **Continua aberto:** o conteúdo editorial das seções 2 e 3 da Home ("em desenvolvimento") e a confirmação de que o Contato realmente não tem dado de contato (7.27).
+  - [x] **7.1 Links de Showcase quebrados.** ~~Só existia `leticia-piercer.json`; os demais links davam 404.~~ **Resolvido em 03/08/2026** (M6-06, opção a): stubs JSON para `langart`, `catarine-camargo`, `fylhas-do-dragao`, `a-leste` e `djs-gostosas`, cada um com a prévia de hover como única mídia. **Conteúdo editorial** dos Cases: *adiado em 11/08/2026* até a Gabi entregar o material (stubs permanecem).
+  - [x] **7.2 Conteúdo placeholder.** ~~About/Contato esboços; seções 2/3 da Home.~~ *About/Contato preenchidos em 03/08/2026 (M6-05).* **Home (11/08/2026):** seções 2 e 3 **não existem mais** — a Home é só colagem + rodapé (lógica de seções foi para o Showcase). Item fechado; Contato sem dados de contato continua em **7.27**.
   - [x] **7.3 Vídeo de hover duplicado.** ~~O Case da Catarine em `branding.astro` aponta para `/videos/hover/leticia.gif`.~~ **Resolvido em 03/08/2026:** os seis destinos de `/branding` e `/trabalhos` passaram a apontar para placeholders distintos em `public/images/hover/`. Volta a valer quando a mídia real da Gabi chegar.
   - [x] **7.4 Item repetido no Acervo.** ~~O item `chaveiro` aparece duas vezes na lista de `archive.astro`.~~ **Resolvido em 03/08/2026:** a lista passou a vir de `src/data/placeholders.json`, com dez obras distintas.
 
   **Domínio e publicação**
 
-  - [ ] **7.5 O domínio configurado não é válido.** `astro.config.mjs` declara `site: 'https://gabi.archive'`, mas `.archive` não é um TLD delegado na internet. Toda URL canônica, `og:url` e `og:image` absoluta gerada no build aponta para um endereço inexistente. Isso não quebra nada em desenvolvimento e quebra tudo em compartilhamento e indexação assim que o site for ao ar. *Provisório:* valor mantido, para não inventar um domínio. **Decisão necessária:** o domínio real de produção.
+  - [ ] **7.5 O domínio configurado não é válido.** ~~Resolver agora.~~ **Adiado em 11/08/2026** para a [fila de fechamento (última hora)](#fila-de-fechamento-última-hora) — última coisa do projeto; item permanece aberto até lá. `astro.config.mjs` segue com `site: 'https://gabi.archive'` (provisório).
 
   **Arquitetura e dependências**
 
-  - [ ] **7.6 Destino do Nano Stores.** `nanostores` e `@nanostores/persistent` são dependências de produção declaradas e **nunca importadas**; `src/stores/` está vazio e o alias `@stores/*` aponta para o nada. O motivo é que `transition:persist` absorveu o caso de uso previsto. Contexto completo no [ADR 006](repo/doc/architecture/006-nano-stores-status.md). Opções: (a) desinstalar, apagar `src/stores/` e remover o alias; (b) manter reservado. *Provisório:* mantido e documentado. **Decisão necessária:** remover ou manter.
-  - [ ] **7.7 Formato da mídia de fundo: GIF ou MP4.** A implementação usa GIF em `<img>`, divergindo do previsto nos ADRs 003 e na spec M4-05. Isso elimina por construção a race condition de `play()`/`pause()`, mas os GIFs de origem chegam a 21 MB. Contexto no [ADR 007](repo/doc/architecture/007-background-media-format.md). *Atualização de 03/08/2026:* os diretórios passaram a usar **JPEG** de placeholder, e a home segue em GIF. A decisão continua aberta e volta inteira assim que a mídia real entrar — a troca por JPEG é temporária e não constitui escolha de formato. **Decisão necessária:** aceitar o custo de banda do GIF ou investir na conversão para MP4 (o que reabre a necessidade do guard de Promise).
-  - [ ] **7.8 Assets órfãos em `public/`.** Não são referenciados por nenhum arquivo de `src/`: sete MP4 (`catarine`, `dummy`, `estudo3`, `langart`, `leticia`, `projeto2`, `trabalho1`), quatro PNG na raiz de `public/images/` (`coelho_full`, `coelho_head`, `panel`, `relogio`) e duas fontes não declaradas em `_typography.scss` (`aptosdisplayitalic.ttf`, `aptosdisplaybolditalic.ttf`). *Atualização de 03/08/2026:* a lista cresceu. Ficaram órfãos os dois GIFs de hover (`videos/hover/langart.gif`, `videos/hover/leticia.gif`, juntos ~26 MB) e os cinco PNG/WebP de `images/archive/` que a página não usa mais (`chaveiro`, `coelho_full`, `coelho_head`, `polaroid`, `relogio`). **Nenhum deles deve ser apagado**: são material original de design e voltam quando os placeholders saírem. *Provisório:* nada removido. **Decisão necessária:** autorizar a limpeza, item a item, depois que a arte definitiva entrar.
-  - [ ] **7.9 Fontes duplicadas fora do repositório.** `~/Projects/gabi.archive/fonts/` contém os mesmos 9 arquivos de `repo/public/fonts/`, byte a byte idênticos (verificado por checksum). A cópia do wrapper não é usada por nada. *Provisório:* mantida. **Decisão necessária:** apagar a cópia do wrapper.
-  - [ ] **7.10 Campos de schema sem uso.** `category` e `videoPreview` existem no schema da coleção de Showcase e não são lidos por nenhum componente. *Provisório:* mantidos. **Decisão necessária:** implementar o filtro por categoria que eles anteciparam, ou removê-los.
-  - [x] **7.33 Listagens de mídia sincronas / locais — preparar carga async (ex.: S3).** ~~Decisão em aberto entre mock vs origem remota real.~~ **Decisão em 11/08/2026** ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)): catálogos manifesto-based (Archive vs Directory), fetch **async no build** (SSG), simulação local sem API Cloudflare; designer edita `order`/`items` em JSON sem mudar páginas. **Implementação** rastreada na [Milestone 9](#milestone-9-media-catalog--storage-simulation) (código ainda não migrado — `placeholders.json` e literais permanecem até M9-01/M9-02).
+  - [x] **7.6 Destino do Nano Stores.** ~~Dependências ociosas.~~ **Removido em 11/08/2026:** desinstalados `nanostores` e `@nanostores/persistent`; apagado `src/stores/`; removido alias `@stores/*`. Motivo: nenhum caso de uso; `transition:persist` + CustomEvent bastam. Ver [ADR 006](repo/docs/architecture/006-nano-stores-status.md).
+  - [ ] **7.7 Formato da mídia de fundo: GIF ou MP4.** *Atualização de 11/08/2026:* **adiado até a mídia real da Gabi** — não escolher GIF/`<img>` vs MP4/`<video>` enquanto os diretórios usam JPEG placeholder e a Home segue em GIF. Ao chegar o material definitivo, reabrir A (manter `<img>`+GIF) vs B (`<video>`+MP4 + guard ADR 003). Contexto: [ADR 007](repo/docs/architecture/007-background-media-format.md).
+  - [ ] **7.8 Assets órfãos em `public/`.** *Atualização de 11/08/2026:* **adiado** — não apagar nada até a arte definitiva (MP4s, GIFs hover antigos ~26 MB, Acervo/PNG soltos, TTF itálico Display órfão). Quando a mídia real entrar, limpar grupo a grupo (A MP4 / B GIF hover / C Acervo antigo / D PNG raiz / E fontes). *Provisório:* tudo mantido.
+  - [x] **7.9 Fontes duplicadas fora do repositório.** ~~Cópia em `~/Projects/gabi.archive/fonts/` idêntica a `repo/public/fonts/`.~~ **Apagada em 11/08/2026:** pasta do wrapper removida; fonte de verdade permanece `repo/public/fonts/`.
+  - [x] **7.10 Campos de schema sem uso.** ~~`category` e `videoPreview` ociosos.~~ **Decisão em 11/08/2026:** **manter até a Milestone 9** — `category` pode alimentar os catálogos Directory; `videoPreview` pode alinhar hover ao manifesto. Não remover do schema/JSON agora; reavaliar na M9-01/M9-02 se ainda sobrar campo morto.
+  - [x] **7.33 Listagens de mídia sincronas / locais — preparar carga async (ex.: S3).** ~~Decisão em aberto entre mock vs origem remota real.~~ **Decisão em 11/08/2026** ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)): catálogos manifesto-based (Archive vs Directory), fetch **async no build** (SSG), simulação local sem API Cloudflare; designer edita `order`/`items` em JSON sem mudar páginas. **Implementação** rastreada na [Milestone 9](#milestone-9-media-catalog--storage-simulation) (código ainda não migrado — `placeholders.json` e literais permanecem até M9-01/M9-02).
 
   **Acessibilidade e UX** *(todos alteram comportamento percebido, por isso não foram aplicados)*
 
@@ -131,12 +131,12 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **7.13 `prefers-reduced-motion` não alcança o GSAP fora da home.** ~~O drawer do menu e o scroll horizontal do Acervo continuam animando com a preferência ativa.~~ **Resolvido em 03/08/2026:** drawer na M6-02 (`duration: 0`); Acervo na M6-04 (com a preferência ativa o `Observer` não é criado — rolagem nativa). *Atualização:* o Acervo deixou de ter loop/clone; o track acaba com os itens.
   - [x] **7.14 Hover e tooltip são exclusivos do mouse.** ~~A prévia de vídeo nos diretórios e o tooltip de metadados no Acervo não têm equivalente por foco de teclado.~~ **Resolvido em 03/08/2026:** prévia na M6-03 (`focus`/`blur` no `VideoHoverTrigger`); tooltip do Acervo na M6-04 (`tabindex="0"` + `:focus-visible` no `ArchiveItem`).
   - [x] **7.15 Hierarquia de headings.** ~~Home sem `<h1>`; `/branding` e `/trabalhos` com `<h2>` órfãos.~~ **Resolvido em 03/08/2026:** Home/About/Contato (M6-05) e Branding/Trabalhos/Showcase (M6-04/M6-06) usam `<h1 class="visually-hidden">` onde o mockup não mostra título visível.
-  - [ ] **7.16 A flor do menu não se adapta a fundos escuros.** Critério de aceite da M4-01 não cumprido: a classe `.nav-trigger--light` existe no CSS mas nunca é aplicada, porque o `data-bgColor` no `body` que a acionaria nunca foi implementado. Em `/contato` o ícone fica na versão clara. *Atualização de 03/08/2026:* o bloqueio de infraestrutura foi resolvido na execução da M6-01 — o `data-bg-color` existe no `body` e `NavMenu.astro` já alterna `.nav-trigger--light` sozinho, com teste E2E (`tests/e2e/nav-menu.spec.ts`). **O item continua aberto** porque essa classe só aplica um filtro binário sobre a mesma arte; as três variantes de flor que o mockup pede (preenchida, contorno preto, contorno rosa/claro — ver [M6-02](repo/doc/specs/milestone-6/M6-02-componentes-navegacao.md)) exigem arte nova, não só o sensor de fundo.
+  - [x] **7.16 A flor do menu não se adapta a fundos escuros.** ~~Três variantes de arte do mockup.~~ *Infra OK desde M6-01 (`data-bg-color` + `.nav-trigger--light`).* **Fechado em 11/08/2026:** produto definitivo = **uma arte + filtro CSS** (não exigir 3 SVGs). Aceito pelo dono do projeto.
 
   **Qualidade e verificação**
 
   - [x] **7.17 Escrever os três testes de TDD planejados na M3-03.** ~~`gsap-lifecycle.test.ts`, `video-hover-race.test.ts` e `home-navigation.spec.ts` nunca foram escritos.~~ **Resolvido em 04/08/2026:** os três arquivos existiam e passavam; debounce em `src/lib/video-hover.ts`; playbook alinhado ao código (`<img>`, sem `video-intent-leave`). *Atualização:* com a aposentadoria do registry `__gsapCleanups`, `gsap-lifecycle.ts` e seu unitário foram removidos; cleanup/re-init ficam cobertos por E2E (`home-navigation`, `m6-04-display-structures`).
-  - [x] **7.18 Medir Core Web Vitals.** ~~Nenhuma das metas numéricas da M5-02 foi medida; sem axe-core.~~ **Resolvido em 04/08/2026:** `npm run audit:lighthouse` grava baseline em [`doc/performance/`](repo/doc/performance/lighthouse-baseline.md); axe-core nas rotas principais via `tests/e2e/a11y.spec.ts`. Baseline desktop (04/08/2026): Home perf **67** (LCP ~32 s — GIF pesado da collage; meta M5-02 não atingida aí); About/Branding/Showcase perf **84–86**, a11y **100**, CLS ≤ 0,005. Metas numéricas da M5-02 na Home continuam abertas como dívida de performance (ligado a 7.7), não como ausência de medição.
+  - [x] **7.18 Medir Core Web Vitals.** ~~Nenhuma das metas numéricas da M5-02 foi medida; sem axe-core.~~ **Resolvido em 04/08/2026:** `npm run audit:lighthouse` grava baseline em [`docs/performance/`](repo/docs/performance/lighthouse-baseline.md); axe-core nas rotas principais via `tests/e2e/a11y.spec.ts`. Baseline desktop (04/08/2026): Home perf **67** (LCP ~32 s — GIF pesado da collage; meta M5-02 não atingida aí); About/Branding/Showcase perf **84–86**, a11y **100**, CLS ≤ 0,005. Metas numéricas da M5-02 na Home continuam abertas como dívida de performance (ligado a 7.7), não como ausência de medição.
   - [x] **7.19 Cobertura cross-browser.** ~~Playwright só em Chromium.~~ **Resolvido em 04/08/2026:** projetos Chromium, Firefox e Mobile Chrome habilitados (suíte verde). WebKit / Mobile Safari entram automaticamente quando o host tem as deps (`libavif16` via `sudo npx playwright install-deps`); sem elas o config omite esses projetos com aviso (ou force com `PLAYWRIGHT_WEBKIT=1`).
   - [x] **7.20 Otimizações de peso não aplicadas.** ~~Fontes em `.ttf`.~~ **Resolvido em 04/08/2026:** fontes em uso convertidas para `.woff2` (~44% do tamanho TTF; Pixel Script ~24%), `@font-face` e preloads atualizados; TTF órfãos de itálico Display permanecem (item 7.8). *Atualização prévia (03/08/2026):* `width`/`height` no ResponsiveImage já tinha sido fechado na M6-03.
   - [x] **7.21 Débitos de configuração.** ~~`linter.recommended`, `z` de `astro:content`, setup vazio, example.spec, deps órfãs.~~ **Resolvido em 04/08/2026:** `biome migrate` → `preset: "recommended"`; schema com `import { z } from 'zod'`; removidos `tests/setup.ts`, `tests/e2e/example.spec.ts`, `@testing-library/dom` e `@types/estree`.
@@ -145,21 +145,18 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   **Divergências do mockup** *(levantadas na auditoria visual de 03/08/2026; o detalhamento por tela está nas specs da Milestone 6)*
 
   - [x] **7.24 O Showcase não rolava.** ~~A única rota cujo propósito é o scroll vertical livre não rolava.~~ **Corrigido em 03/08/2026** (`height` + `overflow-y`). *Atualização:* o Showcase passou a usar seções de viewport + Observer (lógica que saiu da Home); com reduced-motion mantém rolagem nativa. Testes cobrem troca de `.showcase-section--active` via wheel.
-  - [ ] **7.25 Qual é a interação de hover dos diretórios.** A prancha `13-destaque-wireframe-variacao-imagens.jpg` mostra uma alternativa incompatível com a prancha `10`: em vez da mídia em tela cheia, **três miniaturas em linha** acima da lista de projetos. O código implementa só a primeira. **Decisão necessária:** qual das duas vale.
-  - [ ] **7.26 Grafia oficial dos Cases.** Circulam grafias distintas — `Leticila Piercer` (diretório + Showcase, M6-06), `Leticila Piercing` (About Me, prancha 03), e historicamente `Letícia Piercer`; `Langart` (diretório) vs `Lang'Art` (About). *Provisório:* cada tela segue a própria prancha. **Decisão necessária:** fixar uma grafia e propagar.
-  - [ ] **7.27 A tela de Contato não tem contato.** A prancha `14` é o About Me inteiro em fundo preto: mesmo manifesto, mesma lista de clientes, mesmo rodapé, **sem e-mail, Instagram ou CTA**. *Atualização de 03/08/2026 (M6-05):* o código agora espelha o About em fundo escuro e removeu os links fictícios. **Decisão necessária:** o desenho está certo e a tela é só um fecho visual, ou falta o dado de contato na prancha?
+  - [x] **7.25 Qual é a interação de hover dos diretórios.** ~~Prancha 13 (miniaturas) vs prancha 10 (tela cheia).~~ **Fechado em 11/08/2026:** mantém a interação atual — mídia em tela cheia via `GlobalBackgroundMedia` / `VideoHoverTrigger` (prancha 10). A variação de três miniaturas da prancha 13 fica descartada.
+  - [x] **7.26 Grafia oficial dos Cases.** ~~Circulavam grafias distintas.~~ **Fechado em 11/08/2026:** oficial = `Langart` e `Leticila Piercer` (já usadas no diretório / Showcase com DynamicTitle de duas fontes). Propagado para `src/data/about.json` (antes `Lang'Art` / `Leticila Piercing`).
+  - [ ] **7.27 A tela de Contato não tem contato.** A prancha `14` é o About Me inteiro em fundo preto: mesmo manifesto, mesma lista de clientes, mesmo rodapé, **sem e-mail, Instagram ou CTA**. *Atualização de 03/08/2026 (M6-05):* o código agora espelha o About em fundo escuro e removeu os links fictícios. *Atualização de 11/08/2026:* dono pediu **manter aberto** — mexer bem depois. **Decisão necessária:** o desenho está certo e a tela é só um fecho visual, ou falta o dado de contato na prancha?
   - [x] **7.28 A flor e o botão de retorno somem de telas onde hoje aparecem.** ~~O mockup não mostra a flor na Home nem o botão de retorno em nenhuma tela que não seja o Showcase.~~ **Implementado em 03/08/2026** (M6-01/M6-02): `NavMenu` some na Home, `ReturnButton` restrito a `/showcase/*`. **A pergunta de UX** — como sair de `/about` ou `/archive` sem o botão — segue sem resposta funcional: hoje só há o menu de navegação (que não vira link de "casa"), nenhum caminho leva de volta à Home a partir dessas rotas. Registrado, não é bloqueio de implementação.
-  - [ ] **7.29 Assets da Home que não existem.** Faltam o wordmark "Gabi" em pérolas (o `g.png` atual é outra coisa), o adesivo de estrela sobre a polaroid de flor e o ícone de cursor ao lado da legenda. **Decisão necessária:** a Gabi exporta os três.
-  - [ ] **7.30 As cinco cores do rodapé da Home.** Cada rótulo tem um halo de cor própria no mockup (rosa, azul, amarelo, verde, ciano). Amostrar por cima da prancha dá valor aproximado. *Atualização de 03/08/2026:* a M6-03 aplicou os valores amostrados (`#f795e6`, `#3795f0`, `#f8e68a`, `#92e8a9`, `#4bf0f6`) — o rodapé já reage por rótulo, deixou de ser rosa uniforme. **Decisão necessária:** extrair os valores exatos do arquivo do Illustrator, caso divirjam da amostragem.
-  - [ ] **7.31 `Estúdio Portra` aparece na lista de Branding do About Me mas não no diretório.** **Decisão necessária:** é um quarto Case que falta, ou apenas um cliente?
-  - [ ] **7.32 Anomalia da prancha do Contato.** Os títulos "Clientes" e "Branding" não aparecem na prancha `14`, provavelmente por terem ficado pretos sobre o fundo preto na troca de camada do Illustrator. **Decisão necessária:** confirmar que é artefato, e não intenção.
+  - [ ] **7.29 Assets da Home que não existem.** Faltam o wordmark "Gabi" em pérolas (o `g.png` atual é outra coisa), o adesivo de estrela sobre a polaroid de flor e o ícone de cursor ao lado da legenda. *Atualização de 11/08/2026:* **adiado** até a Gabi exportar os três; não aceitar o provisório como definitivo.
+  - [x] **7.30 As cinco cores do rodapé da Home.** ~~Extrair hex exatos do Illustrator.~~ **Fechado em 11/08/2026:** amostragem da prancha aceita como oficial — `#f795e6`, `#3795f0`, `#f8e68a`, `#92e8a9`, `#4bf0f6` (já aplicadas na M6-03).
+  - [x] **7.31 `Estúdio Portra` aparece na lista de Branding do About Me mas não no diretório.** ~~Case faltando ou só cliente?~~ **Fechado em 11/08/2026:** só cliente no About — não entra no diretório `/branding` nem no Showcase.
+  - [x] **7.32 Anomalia da prancha do Contato.** ~~Títulos "Clientes"/"Branding" invisíveis na prancha 14.~~ **Fechado em 11/08/2026:** artefato do Illustrator (preto sobre preto); **manter títulos visíveis** no Contato (como o About).
 
   **Estrutura de documentação**
 
-  - [ ] **7.23 Avaliar a migração de `doc/` para `docs/`.** O motivo é funcional, não estético: **`docs/` é a pasta que o GitHub serve nativamente**, tanto no GitHub Pages (opção "deploy from branch → /docs") quanto na renderização de documentação do repositório. Com `doc/`, publicar a documentação como site exigiria mover a pasta ou configurar uma GitHub Action.
-    - *Custo real da migração (medido em 02/08/2026):* um `git mv doc docs` mais **40 referências em 3 arquivos** — `README.md`, `AGENTS.md` e este `PROJECT_HUB.md`. Os 36 links relativos internos (`../architecture/…`) **sobrevivem intactos**, porque a árvore inteira se move junto. É trabalho de minutos.
-    - *Impacto no ecossistema:* o `ECOSYSTEM.md` acabou de ser alinhado para `doc/`. Migrar exigiria alinhá-lo de volta para `docs/` — mudança de uma linha no diagrama e uma na tabela de convenções, já que este é o único projeto real do workspace.
-    - *Provisório:* mantido `doc/`, com o `ECOSYSTEM.md` ajustado para descrever a prática atual. **Decisão necessária:** migrar para `docs/` visando publicação da documentação no GitHub, ou manter `doc/` e resolver a publicação por Action quando (e se) ela for necessária.
+  - [x] **7.23 Avaliar a migração de `doc/` para `docs/`.** ~~Pasta `doc/` vs GitHub Pages nativo.~~ **Migrado em 11/08/2026:** `git mv doc docs`; referências no hub/README/AGENTS/specs atualizadas; `ECOSYSTEM.md` do workspace alinhado a `repo/docs/`.
 
 - [ ] **Milestone 8: Walkthrough — Compreensão total do código**
 
@@ -225,12 +222,12 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **8.7.1** [`src/content.config.ts`](repo/src/content.config.ts) — schema Zod da coleção `showcase`.
   - [ ] **8.7.2** [`src/content/showcase/*.json`](repo/src/content/showcase/) — um case completo (`leticia-piercer`) + stubs; campos `category` / `videoPreview` (7.10).
   - [ ] **8.7.3** [`src/data/about.json`](repo/src/data/about.json) — conteúdo do About/Contato.
-  - [ ] **8.7.4** [`src/data/placeholders.json`](repo/src/data/placeholders.json) — legado do script de placeholders (Acervo + hover misturados). **Sucessor (M9):** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)). Créditos em `doc/placeholders-credits.md`.
+  - [ ] **8.7.4** [`src/data/placeholders.json`](repo/src/data/placeholders.json) — legado do script de placeholders (Acervo + hover misturados). **Sucessor (M9):** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)). Créditos em `docs/placeholders-credits.md`.
 
   ### 8.8 Tooling e configuração do repo
 
-  - [ ] **8.8.1** [`package.json`](repo/package.json) — scripts (`dev`, `build`, `test`, `assets:*`, `audit:lighthouse`), deps (incl. Nano Stores não usados — ADR 006 / 7.6).
-  - [ ] **8.8.2** [`tsconfig.json`](repo/tsconfig.json) — aliases `@components`, `@layouts`, `@stores`, `@styles`.
+  - [ ] **8.8.1** [`package.json`](repo/package.json) — scripts (`dev`, `build`, `test`, `assets:*`, `audit:lighthouse`); Nano Stores removidos (ADR 006 / 7.6).
+  - [ ] **8.8.2** [`tsconfig.json`](repo/tsconfig.json) — aliases `@components`, `@layouts`, `@styles` (`@stores` removido).
   - [ ] **8.8.3** [`biome.json`](repo/biome.json) — lint/format (ADR 004).
   - [ ] **8.8.4** [`vitest.config.ts`](repo/vitest.config.ts) / [`playwright.config.ts`](repo/playwright.config.ts) — unit vs E2E; browsers; `webServer` via preview.
   - [ ] **8.8.5** [`AGENTS.md`](repo/AGENTS.md) / [`README.md`](repo/README.md) — convenções obrigatórias e mapa do repo.
@@ -239,7 +236,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   - [ ] **8.9.1** [`scripts/optimize-assets.js`](repo/scripts/optimize-assets.js) — brutos → WebP/AVIF em `public/`.
   - [ ] **8.9.2** [`scripts/fetch-placeholders.js`](repo/scripts/fetch-placeholders.js) — AIC API, header `AIC-User-Agent`, manifesto.
-  - [ ] **8.9.3** [`scripts/lighthouse-baseline.js`](repo/scripts/lighthouse-baseline.js) + [`doc/performance/`](repo/doc/performance/) — CWV (7.18).
+  - [ ] **8.9.3** [`scripts/lighthouse-baseline.js`](repo/scripts/lighthouse-baseline.js) + [`docs/performance/`](repo/docs/performance/) — CWV (7.18).
 
   ### 8.10 Testes (o que cada suíte garante)
 
@@ -250,61 +247,66 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   ### 8.11 ADRs (por quê das decisões)
 
-  - [ ] **8.11.1** [ADR 001](repo/doc/architecture/001-frontend-tech-stack-and-ui-architecture.md) — stack e hierarquia de estado.
-  - [ ] **8.11.2** [ADR 002](repo/doc/architecture/002-component-architecture.md) — casca persistente.
-  - [ ] **8.11.3** [ADR 003](repo/doc/architecture/003-gsap-video-hover-race-conditions.md) — race no hover.
-  - [ ] **8.11.4** [ADR 004](repo/doc/architecture/004-biome-as-toolchain.md) — Biome.
-  - [ ] **8.11.5** [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md) — Content Layer.
-  - [ ] **8.11.6** [ADR 006](repo/doc/architecture/006-nano-stores-status.md) — Nano Stores ocioso.
-  - [ ] **8.11.7** [ADR 007](repo/doc/architecture/007-background-media-format.md) — GIF/`<img>` vs MP4.
-  - [ ] **8.11.8** [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md) — catálogos de mídia + simulação de storage (M9).
+  - [ ] **8.11.1** [ADR 001](repo/docs/architecture/001-frontend-tech-stack-and-ui-architecture.md) — stack e hierarquia de estado.
+  - [ ] **8.11.2** [ADR 002](repo/docs/architecture/002-component-architecture.md) — casca persistente.
+  - [ ] **8.11.3** [ADR 003](repo/docs/architecture/003-gsap-video-hover-race-conditions.md) — race no hover.
+  - [ ] **8.11.4** [ADR 004](repo/docs/architecture/004-biome-as-toolchain.md) — Biome.
+  - [ ] **8.11.5** [ADR 005](repo/docs/architecture/005-content-collections-content-layer.md) — Content Layer.
+  - [ ] **8.11.6** [ADR 006](repo/docs/architecture/006-nano-stores-status.md) — Nano Stores removido (7.6).
+  - [ ] **8.11.7** [ADR 007](repo/docs/architecture/007-background-media-format.md) — GIF/`<img>` vs MP4.
+  - [ ] **8.11.8** [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md) — catálogos de mídia + simulação de storage (M9).
 
 - [ ] **Milestone 9: Media Catalog & Storage Simulation**
 
-  > **Objetivo técnico (architect, 11/08/2026):** simular storage remoto (Cloudflare R2/CDN) com **manifestos JSON** e fetch **async no build**, sem integrar a API real. A designer insere/remove/reordena Acervo e Diretórios editando só catálogos. Decisão: [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md). Visão: [`doc/specs/milestone-9/`](repo/doc/specs/milestone-9/README.md).
+  > **Objetivo técnico (architect, 11/08/2026):** simular storage remoto (Cloudflare R2/CDN) com **manifestos JSON** e fetch **async no build**, sem integrar a API real. A designer insere/remove/reordena Acervo e Diretórios editando só catálogos. Decisão: [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md). Visão: [`docs/specs/milestone-9/`](repo/docs/specs/milestone-9/README.md).
   >
   > **Não-objetivos:** R2 SDK, CMS/auth/UI de upload, fetch de catálogo no browser, migrar o corpo do Showcase para o manifesto.
 
-  - [ ] **[9.1 Contratos + mock client](repo/doc/specs/milestone-9/M9-01-contracts-and-mock-client.md)**: Zod Archive / Directory; `src/lib/storage` (`fetchCatalog`, `resolveMediaUrl`, materialize); `src/data/catalogs/*.manifest.json` populados a partir do estado atual; testes unitários de invariantes; envs `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` no `.env.example`.
-  - [ ] **[9.2 Migração das páginas + ops](repo/doc/specs/milestone-9/M9-02-page-migration-and-designer-ops.md)**: `archive.astro` / `branding.astro` / `trabalhos.astro` só via `fetchCatalog`; preloads intactos; `npm run catalogs:check`; ajustar ou isolar `placeholders.json` / `fetch-placeholders.js`; atualizar Estado da Implementação da ADR 008.
+  - [ ] **[9.1 Contratos + mock client](repo/docs/specs/milestone-9/M9-01-contracts-and-mock-client.md)**: Zod Archive / Directory; `src/lib/storage` (`fetchCatalog`, `resolveMediaUrl`, materialize); `src/data/catalogs/*.manifest.json` populados a partir do estado atual; testes unitários de invariantes; envs `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` no `.env.example`.
+  - [ ] **[9.2 Migração das páginas + ops](repo/docs/specs/milestone-9/M9-02-page-migration-and-designer-ops.md)**: `archive.astro` / `branding.astro` / `trabalhos.astro` só via `fetchCatalog`; preloads intactos; `npm run catalogs:check`; ajustar ou isolar `placeholders.json` / `fetch-placeholders.js`; atualizar Estado da Implementação da ADR 008.
   - [ ] **9.3 Docs de agente**: README/AGENTS já apontam catálogos (architect); developer confirma paths reais após o código existir.
   - [ ] **9.4 Verificação**: `lint`, `typecheck`, `test`, `build`, `test:e2e` verdes com as mesmas listagens públicas de hoje.
+
+- [ ] **Fila de fechamento (última hora)**
+
+  > Itens **adiados de propósito** para o fim do projeto — não entram na ordem normal das milestones. Manter sempre como lista à parte.
+
+  - [ ] **7.5 Domínio de produção** — trocar `site` em `astro.config.mjs` (hoje `https://gabi.archive`) pelo domínio real; impacta canonical / OG / JSON-LD. Fecha o resto da M6-01.
 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada; M7 com 7.33 **decidido** (ADR 008); **M8 Walkthrough em andamento** — cursor em **8.6.8**; **M9** planejada (catálogos / storage simulation — docs prontas, código pendente).
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada (7.26 grafia fechada 11/08); M7 com 7.33 **decidido** (ADR 008); **7.5** na [fila de fechamento](#fila-de-fechamento-última-hora); **M8 Walkthrough em andamento** — cursor em **8.6.8**; **M9** planejada (docs prontas, código pendente).
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Organização de componentes (10/08/2026):** cada peça em `src/components/<Nome>/` com `.astro` + arquivos colocalizados (`.styles.scss`, `.stories.ts`, helpers). Imports públicos: `@components/Home/Home.astro`.
-- **Catálogos de mídia (11/08/2026):** após M9, listagens em `src/data/catalogs/` + `src/lib/storage/` ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)). Até lá, Acervo = `placeholders.json`; Diretórios = literais nas páginas.
-- **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `doc/performance/`.
+- **Catálogos de mídia (11/08/2026):** após M9, listagens em `src/data/catalogs/` + `src/lib/storage/` ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)). Até lá, Acervo = `placeholders.json`; Diretórios = literais nas páginas.
+- **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `docs/performance/`.
 
 ### Mapa da Documentação
 
 | Documento | Assunto |
 | :--- | :--- |
-| [ADR 001](repo/doc/architecture/001-frontend-tech-stack-and-ui-architecture.md) | Stack tecnológica e hierarquia de gerenciamento de estado |
-| [ADR 002](repo/doc/architecture/002-component-architecture.md) | Arquitetura de componentes, casca persistente e ciclo de vida |
-| [ADR 003](repo/doc/architecture/003-gsap-video-hover-race-conditions.md) | Race conditions entre GSAP e mídia no hover |
-| [ADR 004](repo/doc/architecture/004-biome-as-toolchain.md) | Biome no lugar de ESLint + Prettier |
-| [ADR 005](repo/doc/architecture/005-content-collections-content-layer.md) | Content Collections com a Content Layer API do Astro v5 |
-| [ADR 006](repo/doc/architecture/006-nano-stores-status.md) | Situação do Nano Stores (declarado, nunca usado) |
-| [ADR 007](repo/doc/architecture/007-background-media-format.md) | Mídia de fundo em GIF/`<img>` no lugar de MP4/`<video>` |
-| [ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md) | Catálogos de mídia (Archive / Directory) + simulação de storage remoto |
+| [ADR 001](repo/docs/architecture/001-frontend-tech-stack-and-ui-architecture.md) | Stack tecnológica e hierarquia de gerenciamento de estado |
+| [ADR 002](repo/docs/architecture/002-component-architecture.md) | Arquitetura de componentes, casca persistente e ciclo de vida |
+| [ADR 003](repo/docs/architecture/003-gsap-video-hover-race-conditions.md) | Race conditions entre GSAP e mídia no hover |
+| [ADR 004](repo/docs/architecture/004-biome-as-toolchain.md) | Biome no lugar de ESLint + Prettier |
+| [ADR 005](repo/docs/architecture/005-content-collections-content-layer.md) | Content Collections com a Content Layer API do Astro v5 |
+| [ADR 006](repo/docs/architecture/006-nano-stores-status.md) | Nano Stores removido (nunca usado; 7.6) |
+| [ADR 007](repo/docs/architecture/007-background-media-format.md) | Mídia de fundo em GIF/`<img>` no lugar de MP4/`<video>` |
+| [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md) | Catálogos de mídia (Archive / Directory) + simulação de storage remoto |
 | [README](repo/README.md) | Comandos, pré-requisitos e estrutura de diretórios |
 | [AGENTS.md](repo/AGENTS.md) | Convenções obrigatórias de trabalho no repositório |
-| [Specs da Milestone 6](repo/doc/specs/milestone-6/) | Auditoria visual: mockup contra o renderizado, tela a tela |
-| [Specs da Milestone 9](repo/doc/specs/milestone-9/) | Contratos de catálogo, mock client, migração das listagens |
-| [Créditos dos placeholders](repo/doc/placeholders-credits.md) | Procedência das imagens temporárias de domínio público |
-| [Lighthouse baseline](repo/doc/performance/lighthouse-baseline.md) | Medição CWV / Lighthouse (item 7.18) |
+| [Specs da Milestone 6](repo/docs/specs/milestone-6/) | Auditoria visual: mockup contra o renderizado, tela a tela |
+| [Specs da Milestone 9](repo/docs/specs/milestone-9/) | Contratos de catálogo, mock client, migração das listagens |
+| [Créditos dos placeholders](repo/docs/placeholders-credits.md) | Procedência das imagens temporárias de domínio público |
+| [Lighthouse baseline](repo/docs/performance/lighthouse-baseline.md) | Medição CWV / Lighthouse (item 7.18) |
 | [Milestone 8 — Walkthrough](#milestone-8-walkthrough--compreensão-total-do-código) | Fila de estudo arquivo a arquivo (páginas, componentes, libs, testes, ADRs) |
 | [Milestone 9 — Media Catalog](#milestone-9-media-catalog--storage-simulation) | Simulação de storage + CRUD de ordem via manifestos |
+| [Fila de fechamento](#fila-de-fechamento-última-hora) | Itens adiados para o fim (ex.: domínio 7.5) |
 | `description.md` | Dossiê funcional original (UX, rotas, comportamento) |
 
-> **Nota de convenção:** o `ECOSYSTEM.md` do workspace indicava `docs/` como pasta de documentação, enquanto este projeto usa **`doc/`** (singular). Em 02/08/2026 a convenção do ecossistema foi **alinhada ao que este projeto pratica**: o `ECOSYSTEM.md` passou a descrever `doc/` com a subdivisão `architecture/` e `specs/`, e ganhou uma seção de convenções de documentação (nomenclatura de ADR e de Tech Spec, regra do bloco Estado Final, imutabilidade de ADR). Os templates que faltavam foram criados em `~/Projects/_template/` (`ADR_TEMPLATE.md` e `TECH_SPEC_TEMPLATE.md`).
->
-> A migração para `docs/` **não** foi descartada — ela tem um argumento funcional próprio (integração nativa com GitHub Pages) e está registrada como pendência no item **7.23**.
+> **Nota de convenção:** em 02/08/2026 o `ECOSYSTEM.md` descrevia `doc/` (singular) alinhado a este projeto. Em **11/08/2026** a pasta foi migrada para **`docs/`** (item 7.23) e o ecossistema foi atualizado de novo — caminho canônico: `repo/docs/{architecture,specs}/`.
 
 ### Histórico de Rollback
 Em 27/07/2026, a estrutura Astro criada durante a PoC (scaffolding, layouts, componentes NavMenu, DynamicTitle, VideoHoverArea, páginas e estilos SCSS) foi **deliberadamente destruída** (commit `479701e`) para um recomeço limpo na branch `interactive-coding`. Os ADRs e a documentação de arquitetura foram preservados. O estado da PoC pode ser consultado na branch `poc-structure` para referência de implementações anteriores.
@@ -318,7 +320,7 @@ Em 28/07/2026, a fundação frontend foi reconstruída na branch `interactive-co
 - **Componente Core**: `DynamicTitle.astro` com tipografia híbrida (primeira letra em PF Pixel Script, restante em Aptos Display) e suporte a acessibilidade.
 - **Estruturação de Rotas**: Scaffolding de `index.astro`, `about.astro`, `branding.astro`, `contato.astro`, `trabalhos.astro`, `archive.astro`, e `showcase/[slug].astro`.
 
-*Atualização de 02/08/2026:* das quatro tecnologias listadas acima, **o Nano Stores nunca chegou a ser utilizado** — ver [ADR 006](repo/doc/architecture/006-nano-stores-status.md) e o item 7.6.
+*Atualização de 02/08/2026:* das quatro tecnologias listadas acima, **o Nano Stores nunca chegou a ser utilizado**. *Atualização de 11/08/2026:* pacotes e alias removidos — ver [ADR 006](repo/docs/architecture/006-nano-stores-status.md) e o item 7.6.
 
 ### Estratégia de Assets
 *Concluída na tarefa 4.7, em 30/07/2026.* Esta seção descrevia um pipeline pendente para uma "Milestone 3.7" que nunca existiu na numeração final do roadmap — a tarefa correspondente é a **M4-07**.
@@ -326,7 +328,7 @@ Em 28/07/2026, a fundação frontend foi reconstruída na branch `interactive-co
 Os assets brutos ficam em `~/Projects/gabi.archive/assets/` (cerca de 79 MB, incluindo GIFs de até 21 MB e um PSD de 34 MB) e **não são versionados**. O que foi efetivamente entregue em `repo/public/`:
 
 - **Imagens**: convertidas para WebP com fallback PNG, servidas pelo componente `ResponsiveImage` via `<picture>`. *Atualização de 03/08/2026:* AVIF entrou como primeira opção do `<picture>` (M6-03) — `optimize-assets.js` e `fetch-placeholders.js` passaram a gerar `.avif` junto do `.webp`, e os 12 arquivos hoje em uso já têm o par gerado retroativamente.
-- **GIFs**: **não** foram convertidos para WebM/MP4. As prévias de hover e a mídia da home continuam em GIF, decisão registrada no [ADR 007](repo/doc/architecture/007-background-media-format.md) e pendente de reavaliação no item 7.7.
+- **GIFs**: **não** foram convertidos para WebM/MP4. As prévias de hover e a mídia da home continuam em GIF, decisão registrada no [ADR 007](repo/docs/architecture/007-background-media-format.md) e pendente de reavaliação no item 7.7.
 - **Pipeline**: `repo/scripts/optimize-assets.js` (npm `assets:optimize`) copia/converte com `sharp`; a origem dos brutos é configurável (CLI / env / layout do wrapper).
 
 ### Placeholders de domínio público (03/08/2026)
@@ -335,5 +337,5 @@ O Acervo e os dois diretórios rodavam com o que havia à mão — coelhos, chav
 
 - **Script**: `repo/scripts/fetch-placeholders.js`, ligado a `npm run assets:placeholders`. Busca por temas próximos ao mockup (cavalo, flor, botânica, gravura, padrão têxtil), filtra por `is_public_domain: true` e por tipo de obra — objeto tridimensional é o que a busca textual mais devolve e o que mais destoa —, baixa o IIIF a 843 px e converte para WebP com `sharp`.
 - **Detalhe que custa tempo se não estiver escrito**: o IIIF do museu responde **403 sem o header `AIC-User-Agent`**, e limita a taxa de requisições. O script trata os dois casos com repetição espaçada e candidatos de reserva.
-- **Saídas**: `public/images/archive/ph-*` (dez+ peças), `public/images/hover/*` (seis mídias de hover), o manifesto legado `src/data/placeholders.json` (ainda alimenta `archive.astro` até M9), e os créditos em [`doc/placeholders-credits.md`](repo/doc/placeholders-credits.md). **Sucessor planejado:** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/doc/architecture/008-media-catalog-and-storage-simulation.md)).
+- **Saídas**: `public/images/archive/ph-*` (dez+ peças), `public/images/hover/*` (seis mídias de hover), o manifesto legado `src/data/placeholders.json` (ainda alimenta `archive.astro` até M9), e os créditos em [`docs/placeholders-credits.md`](repo/docs/placeholders-credits.md). **Sucessor planejado:** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)).
 - **São temporários.** Não são trabalho da Gabi e precisam sair do projeto quando a arte definitiva entrar. Os assets originais que saíram de cena continuam versionados em `public/` (item 7.8).

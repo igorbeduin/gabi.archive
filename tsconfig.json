@@ -16,8 +16,7 @@
       "@components/*": ["./src/components/*"],
       "@data/*": ["./src/data/*"],
       "@layouts/*": ["./src/layouts/*"],
-      "@styles/*": ["./src/styles/*"],
-      "@stores/*": ["./src/stores/*"]
+      "@styles/*": ["./src/styles/*"]
     }
   }
 }

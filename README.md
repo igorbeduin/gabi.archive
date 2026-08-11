@@ -14,9 +14,9 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. É um site 
 | Testes E2E | Playwright | `^1.62.1` |
 | Checagem de tipos | `astro check` + TypeScript | — |
 
-O porquê de cada escolha está nos ADRs, não aqui. Comece pelo [ADR 001](./doc/architecture/001-frontend-tech-stack-and-ui-architecture.md).
+O porquê de cada escolha está nos ADRs, não aqui. Comece pelo [ADR 001](./docs/architecture/001-frontend-tech-stack-and-ui-architecture.md).
 
-> **Nano Stores** aparece nas dependências mas **não é usado** em lugar nenhum do código. Ver [ADR 006](./doc/architecture/006-nano-stores-status.md) antes de assumir que existe uma camada de store.
+> **Nano Stores** foi removido em 11/08/2026 (item 7.6 / [ADR 006](./docs/architecture/006-nano-stores-status.md)): nunca houve caso de uso; o estado global ficou em `transition:persist` + CustomEvent.
 
 ## Pré-requisitos
 
@@ -68,7 +68,7 @@ npx playwright install
 | `npm run test:e2e:ui` | Playwright em modo interativo |
 | `npm run assets:placeholders` | Rebaixa as imagens temporárias de domínio público |
 | `npm run assets:optimize` | Copia/converte assets brutos → `public/` (WebP/AVIF); origem via argumento, `GABI_ASSETS_DIR` / `ASSETS_DIR`, ou `~/Projects/gabi.archive/assets` |
-| `npm run audit:lighthouse` | Mede Lighthouse (desktop) nas rotas principais e grava `doc/performance/` |
+| `npm run audit:lighthouse` | Mede Lighthouse (desktop) nas rotas principais e grava `docs/performance/` |
 | `npm run pages:dev` | Serve `dist/` via Wrangler Pages (porta 8788); exige `build` anterior |
 | `npm run pages:deploy` | Build + deploy no projeto Cloudflare Pages `gabi-archive` |
 | `npm run storybook` | Sobe o Storybook em `localhost:6006` |
@@ -78,7 +78,7 @@ npx playwright install
 
 **Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. Projetos: Chromium, Firefox, Mobile Chrome; WebKit / Mobile Safari entram se o host tiver as deps do Playwright (`sudo npx playwright install-deps`), senão são omitidos com aviso.
 
-**Sobre a captura de baseline:** `tests/e2e/capture-baseline.spec.ts` não afirma nada — ele fotografa cada rota em 1024x576 para comparação com o mockup do Illustrator. As imagens caem em `test-results/baseline/`, ou onde `BASELINE_DIR` apontar. É a ferramenta da auditoria visual da [Milestone 6](./doc/specs/milestone-6/M6-01-layout-e-seo.md).
+**Sobre a captura de baseline:** `tests/e2e/capture-baseline.spec.ts` não afirma nada — ele fotografa cada rota em 1024x576 para comparação com o mockup do Illustrator. As imagens caem em `test-results/baseline/`, ou onde `BASELINE_DIR` apontar. É a ferramenta da auditoria visual da [Milestone 6](./docs/specs/milestone-6/M6-01-layout-e-seo.md).
 
 Antes de considerar uma mudança pronta:
 
@@ -132,7 +132,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 
 **As variáveis SCSS são injetadas automaticamente.** O `astro.config.mjs` usa `additionalData` para injetar `_variables.scss` e `_typography.scss` em todo bloco `<style lang="scss">`. Ou seja, você usa `$color-accent` em qualquer componente **sem escrever `@use`**. Se adicionar um novo arquivo de tokens, ele precisa entrar nessa configuração.
 
-**Componentes não persistentes precisam limpar GSAP no `astro:before-swap`.** Showcase e Acervo usam listener colocalizado no próprio script (`removeEventListener` no teardown). Detalhes no [AGENTS.md](./AGENTS.md) e no [ADR 002](./doc/architecture/002-component-architecture.md).
+**Componentes não persistentes precisam limpar GSAP no `astro:before-swap`.** Showcase e Acervo usam listener colocalizado no próprio script (`removeEventListener` no teardown). Detalhes no [AGENTS.md](./AGENTS.md) e no [ADR 002](./docs/architecture/002-component-architecture.md).
 
 ## Linguagem Ubíqua
 
@@ -154,6 +154,6 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 ## Documentação
 
 - **[`PROJECT_HUB.md`](./PROJECT_HUB.md)** — estado atual, roadmap, glossário e pendências. É a fonte de verdade sobre o que está pronto.
-- **[`doc/architecture/`](./doc/architecture/)** — ADRs 001–008. Leia antes de mudar arquitetura. Catálogos de mídia: [ADR 008](./doc/architecture/008-media-catalog-and-storage-simulation.md).
-- **[`doc/specs/`](./doc/specs/)** — as Tech Specs, por milestone (incl. [milestone-9](./doc/specs/milestone-9/)). Cada uma tem (ou terá) um bloco **Estado Final** dizendo o que foi realmente implementado.
+- **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–008. Leia antes de mudar arquitetura. Catálogos de mídia: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md).
+- **[`docs/specs/`](./docs/specs/)** — as Tech Specs, por milestone (incl. [milestone-9](./docs/specs/milestone-9/)). Cada uma tem (ou terá) um bloco **Estado Final** dizendo o que foi realmente implementado.
 - **[`AGENTS.md`](./AGENTS.md)** — convenções obrigatórias para quem for trabalhar neste repositório (humano ou agente).

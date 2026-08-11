@@ -13,7 +13,7 @@ Targets from M5-02: Performance ≥ 90, LCP < 2.5s, CLS < 0.1, INP < 200ms.
 | `/branding` | 85 | 100 | 100 | 100 | 2.0 s | 0 | — |
 | `/showcase/leticia-piercer` | 84 | 100 | 100 | 100 | 2.1 s | 0 | — |
 
-Raw JSON: `doc/performance/lighthouse-baseline.json`.
+Raw JSON: `docs/performance/lighthouse-baseline.json`.
 
 Re-run: `npm run build && npm run audit:lighthouse`.
 

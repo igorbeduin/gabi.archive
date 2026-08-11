@@ -73,7 +73,7 @@ natural.
 
 A lista de `archive.astro` agora vem de `src/data/placeholders.json`, com dez
 obras de domínio público do Art Institute of Chicago (créditos em
-[`doc/placeholders-credits.md`](../../placeholders-credits.md)). Isso resolveu
+[`docs/placeholders-credits.md`](../../placeholders-credits.md)). Isso resolveu
 de passagem o item **7.4**, em que `chaveiro` aparecia duas vezes na lista.
 
 As peças reais do mockup — *Zine Soft and Gentle*, *Year of the Horse*, *Ano da

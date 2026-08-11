@@ -148,10 +148,7 @@ nunca vê a prévia.
 
 **Proveniência das cinco cores do rodapé:** amostradas por pixel da prancha
 `01-home-boas-vindas.jpg` com a mesma técnica usada para `$color-bg-pink` na
-M6-01 (região recortada, cor dominante saturada por rótulo, conferida
-visualmente antes de aplicar). São valores reais da prancha, não um palpite —
-mas a decisão abaixo continua aberta porque amostragem sobre JPEG comprimido
-não é o mesmo que os valores exatos do arquivo do Illustrator.
+M6-01. **11/08/2026 (7.30):** dono do projeto aceitou esses hex como oficiais.
 
 **Efeito colateral encontrado e corrigido:** dar `width`/`height` reais ao
 `<img>` do primeiro bloco do Showcase (proporção ~1:1) fez o navegador
@@ -166,10 +163,5 @@ o valor estabilizar — a forma correta de alcançar o fim de um contêiner
 
 ## Decisões que dependem da Gabi
 
-- **Qual hover vale**: mídia em tela cheia (prancha 10) ou três miniaturas
-  (prancha 13)? São desenhos incompatíveis e o código só implementa o primeiro.
-- **As cinco cores do rodapé da Home**: os valores atuais (`#f795e6`,
-  `#3795f0`, `#f8e68a`, `#92e8a9`, `#4bf0f6`) vêm de amostragem sobre a
-  prancha; os exatos do arquivo do Illustrator, se diferentes, substituem
-  essa aproximação sem mudar a arquitetura (é só trocar a prop `outlineColor`
-  em `Home.astro`).
+- ~~**Qual hover vale**~~ — fechado 7.25 (tela cheia).
+- ~~**As cinco cores do rodapé da Home**~~ — fechado 11/08/2026 (7.30): amostragem oficial.

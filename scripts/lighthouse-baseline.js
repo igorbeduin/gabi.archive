@@ -6,7 +6,7 @@
  * Then, in another terminal (or let this script spawn preview):
  *   npm run audit:lighthouse
  *
- * Writes JSON + a short markdown summary under doc/performance/.
+ * Writes JSON + a short markdown summary under docs/performance.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -139,7 +139,7 @@ function toMarkdown(rows, when) {
 
   lines.push(
     '',
-    'Raw JSON: `doc/performance/lighthouse-baseline.json`.',
+    'Raw JSON: `docs/performance/lighthouse-baseline.json`.',
     '',
     'Re-run: `npm run build && npm run audit:lighthouse`.',
     ''
@@ -175,7 +175,7 @@ async function main() {
   );
   await fs.writeFile(path.join(OUT_DIR, 'lighthouse-baseline.md'), toMarkdown(rows, when), 'utf8');
 
-  console.log('\nBaseline written to doc/performance/');
+  console.log('\nBaseline written to docs/performance');
   for (const row of rows) {
     console.log(
       `${row.route}  perf=${row.categories.performance}  a11y=${row.categories.accessibility}  LCP=${row.vitals.LCP?.display}  CLS=${row.vitals.CLS?.display}`

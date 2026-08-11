@@ -62,19 +62,19 @@ Mesma construção com deslocamento negativo descrita na
 [M6-02](./M6-02-componentes-navegacao.md), com o mesmo resultado: colide com
 "Branding" e "Contato".
 
-### As seções 2 e 3 são texto de obra
+### As seções 2 e 3 — removidas do produto
 
-A prancha `02` mostra a colagem esmaecida com um bloco de texto entrando à
-direita — mas o texto ali é anotação do mockup ("EVENTO SCROLL ANIMAÇÕES NA
-PÁGINA"), não conteúdo final. O código tem "Seção 2 em desenvolvimento…" e
-"Seção 3 em desenvolvimento…".
+A prancha `02` mostrava a colagem esmaecida com texto à direita (anotação do
+mockup). O código chegou a ter seções 2/3 + Observer na Home.
 
-**O mecanismo está certo, o conteúdo não existe.** A transição por `Observer`
-funciona; falta a Gabi dizer o que entra nas duas seções. Item 7.2.
+**Atualização 11/08/2026 (7.2):** essas seções **não existem mais** — a Home é
+só colagem + rodapé; a mecânica de seções/Observer foi para o Showcase.
+Item 7.2 fechado.
 
 ### Sem `<h1>`
 
-Item 7.15. A seção ativa da Home não tem cabeçalho de primeiro nível.
+Item 7.15. A Home não tinha cabeçalho de primeiro nível (corrigido com
+`visually-hidden` na colagem).
 
 ---
 
@@ -97,8 +97,8 @@ O mockup traz, e o código não tem:
   ("Atuo como designer e artista desde 2017").
 - **A lista de clientes com 23 entradas** no formato `Nome, País`, de ABDI a Vai
   Bem Gelados. Hoje há quatro nomes soltos, sem país.
-- **A coluna de Branding** com Lang'Art, Leticila Piercing, Catarine Camargo e
-  Estúdio Portra.
+- **A coluna de Branding** com Langart, Leticila Piercer, Catarine Camargo e
+  Estúdio Portra (grafia oficial 7.26 alinhada ao diretório desde 11/08/2026).
 - **O bloco "Estudos/Trabalhos"** com quatro experiências datadas: FSB
   Comunicação (2021–agora), Freelancer Designer (2017–agora), Monumenta
   Comunicação (2019–2021) e Universidade Católica de Brasília (2015–2019). A
@@ -158,8 +158,8 @@ Não parece intenção de desenho, mas convém confirmar antes de implementar.
 - [x] Pintar os cinco rótulos do rodapé com as cores do mockup — feito na M6-03
 - [x] Transformar os rótulos do rodapé em links (item 7.11)
 - [x] Corrigir a sobreposição de "Trabalhos Selecionados" — feito na M6-02 (sem `translateX`)
-- [x] Definir `<h1>` na seção ativa (item 7.15) — `visually-hidden` na seção 1
-- [ ] Substituir o conteúdo das seções 2 e 3 (item 7.2) — conteúdo editorial da Gabi
+- [x] Definir `<h1>` na seção ativa (item 7.15) — `visually-hidden` na Home
+- [x] Seções 2 e 3 da Home — **removidas do produto** (11/08/2026; item 7.2 fechado)
 
 **About Me**
 
@@ -178,18 +178,16 @@ Não parece intenção de desenho, mas convém confirmar antes de implementar.
 
 - [x] Reconstruir a tela como espelho escuro do About Me — `ContatoPanel` dedicado (antes era `AboutPanel variant="dark"`)
 - [x] Remover o e-mail e o Instagram fictícios
-- [ ] Confirmar se "Clientes" e "Branding" somem por decisão ou por artefato da prancha — *provisório:* títulos mantidos visíveis (item 7.32)
+- [x] Confirmar se "Clientes" e "Branding" somem por decisão ou por artefato da prancha — **artefato** (7.32 fechado 11/08/2026); títulos permanecem visíveis
 
-## Estado Final (03/08/2026)
+## Estado Final (03/08/2026; Home/Contato 11/08/2026)
 
-20 de 24 itens implementados e cobertos por E2E
-(`tests/e2e/m6-05-static-pages.spec.ts`). Os quatro restantes são asset
-(7.29), conteúdo editorial das seções 2/3 da Home (7.2) e a confirmação
-da anomalia da prancha 14 (7.32).
+Quase fechada. Restam assets da Home (7.29) e Contato sem dados de contato
+(7.27, aberto). **7.2** e **7.32** fechados em 11/08/2026.
 
-*Atualização posterior:* o miolo da Home (colagem, seções, Observer GSAP) foi
-extraído para `src/components/Home/Home.astro`; `index.astro` ficou só como rota
-fina (`Layout` + `<Home />`), alinhado a `about.astro` → `AboutPanel`.
+*Atualização posterior:* o miolo da Home (colagem) foi extraído para
+`src/components/Home/Home.astro`; `index.astro` ficou só como rota fina
+(`Layout` + `<Home />`). Observer/seções migraram para o Showcase.
 
 **Home.** Colagem reposicionada (chaveiro fora do texto, estrelas maiores
 ancoradas nos blocos, tipografia ampliada). Rodapé virou navegação real
@@ -205,9 +203,9 @@ escuro do About, como o dossiê descreve.
 
 ## Decisões que dependem da Gabi
 
-- **Conteúdo das seções 2 e 3 da Home.**
+- ~~**Conteúdo das seções 2 e 3 da Home.**~~ Fechado 11/08/2026 — seções removidas.
 - **A tela de Contato realmente não tem contato?** Se tiver, onde entra — o
   desenho não reserva espaço. *Provisório:* sem dados de contato.
 - **Os assets faltantes**: wordmark em pérolas, adesivo de estrela, ícone de cursor.
-- **Anomalia da prancha 14** (títulos Clientes/Branding): confirmar artefato.
+- ~~**Anomalia da prancha 14**~~ — fechado 11/08/2026 (7.32): artefato; títulos visíveis.
   *Provisório:* títulos visíveis.

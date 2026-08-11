@@ -9,7 +9,7 @@ Portfólio estático de uma designer, feito em Astro 7. Sem backend, sem autenti
 1. **A viewport é travada** (`100vw` × `100dvh`, `overflow: hidden`). A navegação por intenção de scroll usa o `Observer` do GSAP: no **Showcase**, entre seções de mídia; no **Acervo**, para scroll horizontal **finito** (sem loop). Com `prefers-reduced-motion`, Showcase e Acervo caem em rolagem nativa.
 2. **A navegação usa View Transitions** (`ClientRouter`). A página não recarrega, então **instâncias de GSAP e listeners sobrevivem à troca de rota se não forem destruídos**.
 
-Antes de mexer em qualquer coisa relacionada a animação, mídia ou navegação, leia o [ADR 002](./doc/architecture/002-component-architecture.md) e o [ADR 003](./doc/architecture/003-gsap-video-hover-race-conditions.md).
+Antes de mexer em qualquer coisa relacionada a animação, mídia ou navegação, leia o [ADR 002](./docs/architecture/002-component-architecture.md) e o [ADR 003](./docs/architecture/003-gsap-video-hover-race-conditions.md).
 
 ## Variáveis de ambiente (build)
 
@@ -81,11 +81,11 @@ Use os aliases `@components/*` e `@layouts/*` a partir de páginas e do layout. 
 
 **Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `src/components/CollageEditable/README.md`.
 
-Os aliases `@styles/*` e `@stores/*` estão declarados no `tsconfig.json` mas não são usados hoje.
+Os aliases `@styles/*` estão declarados no `tsconfig.json` mas não são usados hoje. O alias `@stores/*` e as deps Nano Stores foram **removidos** em 11/08/2026 (ADR 006 / 7.6).
 
 ### Conteúdo dos Cases
 
-As páginas de Showcase são geradas a partir de `src/content/showcase/*.json`, validados pelo schema em `src/content.config.ts`. **Criar um link para `/showcase/algum-slug` sem o JSON correspondente produz um 404**. Ver [ADR 005](./doc/architecture/005-content-collections-content-layer.md).
+As páginas de Showcase são geradas a partir de `src/content/showcase/*.json`, validados pelo schema em `src/content.config.ts`. **Criar um link para `/showcase/algum-slug` sem o JSON correspondente produz um 404**. Ver [ADR 005](./docs/architecture/005-content-collections-content-layer.md).
 
 ### Listagens Archive / Branding / Trabalhos (M9)
 
@@ -98,7 +98,7 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 | Trabalhos | `src/data/catalogs/trabalhos.manifest.json` | Directory (idem) |
 
 - **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`.
-- Binários ficam em `public/images/…` na simulação; a página resolve `key` → URL via `src/lib/storage` ([ADR 008](./doc/architecture/008-media-catalog-and-storage-simulation.md)).
+- Binários ficam em `public/images/…` na simulação; a página resolve `key` → URL via `src/lib/storage` ([ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md)).
 - Até M9 estar implementada, o código ainda pode usar `placeholders.json` / literais — o hub marca o progresso.
 
 ## Onde ficam as coisas
@@ -106,11 +106,11 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 | O que | Onde |
 | :--- | :--- |
 | Estado do projeto, roadmap, pendências | `PROJECT_HUB.md` |
-| Decisões de arquitetura e seus porquês | `doc/architecture/` (ADRs 001 a 008) |
-| Specs por milestone, com bloco "Estado Final" | `doc/specs/milestone-{2..6}/`, `milestone-9/` |
-| Auditoria visual: mockup contra o renderizado | `doc/specs/milestone-6/` |
-| Catálogos de mídia + mock storage (planejado M9) | `src/data/catalogs/`, `src/lib/storage/`, [ADR 008](./doc/architecture/008-media-catalog-and-storage-simulation.md) |
-| Procedência das imagens temporárias | `doc/placeholders-credits.md` (gerado; não editar à mão) |
+| Decisões de arquitetura e seus porquês | `docs/architecture/` (ADRs 001 a 008) |
+| Specs por milestone, com bloco "Estado Final" | `docs/specs/milestone-{2..6}/`, `milestone-9/` |
+| Auditoria visual: mockup contra o renderizado | `docs/specs/milestone-6/` |
+| Catálogos de mídia + mock storage (planejado M9) | `src/data/catalogs/`, `src/lib/storage/`, [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md) |
+| Procedência das imagens temporárias | `docs/placeholders-credits.md` (gerado; não editar à mão) |
 | Dossiê funcional original | `../gabi.archive/description.md` (fora do repositório, no wrapper do projeto) |
 
 ## O que não tocar
@@ -136,4 +136,4 @@ Prefixos em uso no repositório: `feat`, `fix`, `docs`, `style`, `test`, `perf`,
 
 O `PROJECT_HUB.md` é a fonte de verdade sobre o estado do projeto e **não pode mentir**. Qualquer mudança que altere a realidade do repositório — tarefa concluída, escopo alterado, decisão técnica tomada — precisa ser refletida nele no mesmo trabalho.
 
-Decisão de arquitetura tomada na prática vira ADR. Se você escolheu uma biblioteca, um formato de arquivo ou um padrão e a escolha tem alternativas defensáveis, ela merece um ADR novo em `doc/architecture/`, com Contexto, Opções Consideradas, Decisão e Consequências.
+Decisão de arquitetura tomada na prática vira ADR. Se você escolheu uma biblioteca, um formato de arquivo ou um padrão e a escolha tem alternativas defensáveis, ela merece um ADR novo em `docs/architecture/`, com Contexto, Opções Consideradas, Decisão e Consequências.

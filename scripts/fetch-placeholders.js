@@ -303,7 +303,7 @@ imagens estão em domínio público.
 ${rows}
 `;
 
-  await fs.writeFile(path.join(ROOT, 'doc/placeholders-credits.md'), body);
+  await fs.writeFile(path.join(ROOT, 'docs/placeholders-credits.md'), body);
 }
 
 run().catch((err) => {

@@ -107,7 +107,7 @@ confirmados nas capturas:
 ## Checklist de revisão
 
 - [x] Corrigir a sobreposição de "Trabalhos Selecionados" sobre os rótulos vizinhos, no menu e no rodapé da Home — removido o `transform: translateX(-25px)` (mantido só o `margin-top` de kerning vertical, que não escapa da caixa do flex); `align-items: center` já centraliza horizontalmente sem precisar do deslocamento
-- [ ] Produzir as variantes da flor (preenchida, contorno preto, contorno claro) e ligá-las ao fundo da rota — **bloqueado por asset**, ver nota abaixo
+- [x] Flor vs fundo — **uma arte + filtro CSS** (`.nav-trigger--light`); três variantes descartadas (7.16 fechado 11/08/2026)
 - [x] Tornar o tamanho da flor variável, com a versão reduzida no Showcase — classe `.nav-trigger--compact` (72px, contra 120px default), sincronizada por rota como as demais
 - [x] Fazer a cor do halo dos rótulos acompanhar o fundo da página — resolvido para o caso concreto descrito nesta spec (halo claro do menu sobre o About rosa); as cinco cores do rodapé da Home continuam na M6-03
 - [x] Trocar a seta pelo triângulo cheio e o texto para caixa alta no `ReturnButton` — triângulo via CSS border-trick, `text-transform: uppercase` (o HTML permanece em minúscula, é só apresentação)
@@ -115,26 +115,15 @@ confirmados nas capturas:
 - [x] Tirar a barra fechada do fluxo de foco — `inert` ou `visibility: hidden` (item 7.12) — atributo `inert` alternado em `openDrawer`/`closeDrawer`, presente por padrão no HTML estático
 - [x] Respeitar `prefers-reduced-motion` na animação GSAP da barra (item 7.13) — `duration: 0` quando `matchMedia('(prefers-reduced-motion: reduce)').matches`
 
-## Estado Final (03/08/2026)
+## Estado Final (03/08/2026; flor 11/08/2026)
 
-7 dos 8 itens implementados e cobertos por E2E
-(`tests/e2e/m6-02-navigation.spec.ts`). O item pendente — as três variantes
-de arte da flor — está bloqueado por asset, não por decisão ou esforço de
-código: `flor-menu.svg` é uma única exportação vetorizada (VTracer) com
-dezenas de `<path>` em gradiente de rosa mais uma camada de texto em preto,
-não uma forma simples redesenhável por `fill`/`stroke` via CSS. Produzir
-"contorno preto" e "contorno rosa/claro" fiéis ao mockup exige arte nova da
-Gabi, não uma variação de estilo sobre o arquivo atual.
-
-O que a M6-01 desbloqueou (o sensor `data-bg-color` + `.nav-trigger--light`)
-continua sendo só o interruptor binário claro/escuro que já existia no CSS —
-ver a atualização na seção "A flor não muda de estado com o fundo" acima.
+8 de 8 itens. As três variantes de arte da flor foram **descartadas** como
+requisito: o dono do projeto aceitou flor única + filtro CSS (7.16).
+`flor-menu.svg` permanece; `.nav-trigger--light` + `data-bg-color` bastam.
 
 ## Decisões que dependem da Gabi
 
 - **A flor some da Home?** Ver [M6-01](./M6-01-layout-e-seo.md).
 - **Qual o gesto de saída nas telas internas** se o botão de retorno for
   restrito ao Showcase.
-- **As três variantes de arte da flor** (preenchida, contorno preto, contorno
-  rosa/claro) — precisa de exportação nova do Illustrator; CSS sozinho não
-  produz isso a partir do SVG vetorizado atual.
+- ~~**As três variantes de arte da flor**~~ — descartadas 11/08/2026 (7.16).

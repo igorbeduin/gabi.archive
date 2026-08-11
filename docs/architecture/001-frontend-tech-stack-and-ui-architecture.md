@@ -49,7 +49,7 @@ O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requ
 | GSAP + Observer | **Implementada** | `src/components/ShowcaseLayout/ShowcaseLayout.astro` (seções de mídia em `/showcase/[slug]`), `src/components/ArchiveGallery/ArchiveGallery.astro` (scroll horizontal). |
 | Estado nível 1 — URL | **Implementada** | `Astro.url.pathname` no `Layout.astro`; `ReturnButton` e `VideoHoverTrigger` decidem comportamento pela rota. |
 | Estado nível 2 — CustomEvent | **Implementada** | Eventos `video-play` / `video-stop` entre `VideoHoverTrigger` e `GlobalBackgroundVideo`. |
-| Estado nível 3 — Nano Stores | **Não utilizada** | Não há nenhum import de `nanostores` em `src/`; `src/stores/` está vazio. As dependências seguem declaradas no `package.json`. Ver [ADR 006](./006-nano-stores-status.md). |
+| Estado nível 3 — Nano Stores | **Removido (11/08/2026)** | Pacotes e alias `@stores/*` desinstalados/removidos (item 7.6). Ver [ADR 006](./006-nano-stores-status.md). |
 | Ausência de tema global | **Implementada** | Cor de fundo é decidida por página via prop `bgColor` do `Layout.astro` (apenas `contato.astro` usa `dark`). Não existe toggle nem persistência de preferência. |
 
 A hierarquia de estado se provou correta na prática: os dois primeiros níveis atenderam a todos os casos reais, e o terceiro nunca foi necessário.

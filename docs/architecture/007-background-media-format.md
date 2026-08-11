@@ -24,7 +24,7 @@ Na implementação, porém, o `GlobalBackgroundVideo.astro` acabou renderizando 
 
 A decisão é conservadora e preserva o comportamento em produção. Ela reconhece um ganho real e não intencional: ao eliminar a API assíncrona de mídia, a implementação atual **elimina por construção** a exceção `"The play() request was interrupted by a call to pause()"`, que foi a motivação original do ADR 003.
 
-Isso **não** significa que a opção MP4 foi descartada em definitivo. A avaliação de custo de banda (os GIFs de origem chegam a 21 MB) permanece pendente e está registrada na Milestone 7 do `PROJECT_HUB.md`.
+Isso **não** significa que a opção MP4 foi descartada em definitivo. A avaliação de custo de banda (os GIFs de origem chegam a 21 MB) permanece pendente e está registrada na Milestone 7 do `PROJECT_HUB.md`. *Atualização 11/08/2026 (7.7):* dono do projeto **adiou** a escolha A/B até a mídia real chegar.
 
 ## Consequências
 

@@ -160,7 +160,7 @@ Não há UI drag-and-drop nesta fase. Ferramenta headless / script de validaçã
 2. Gerar/escrever manifestos a partir do estado atual (`placeholders.json` filtrado + literais de branding/trabalhos).
 3. Refatorar `archive.astro`, `branding.astro`, `trabalhos.astro` para consumir só a API de storage.
 4. Ajustar `fetch-placeholders.js` (ou sucessor) para atualizar o manifesto do Acervo, não um JSON monolítico misturado.
-5. Manter Showcase intacto; opcionalmente alinhar `videoPreview` do Content Layer ao `hover.key` do Directory num passo posterior (item 7.10).
+5. Manter Showcase intacto; alinhar `videoPreview` do Content Layer ao `hover.key` do Directory na M9 quando fizer sentido (item 7.10 — **mantido até M9**, 11/08/2026).
 
 ### 6. Não-objetivos desta fase
 

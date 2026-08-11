@@ -1,6 +1,8 @@
 # ADR 006: Situação do Nano Stores
 
 > Registrado na auditoria intermediária de 02/08/2026 para encerrar uma divergência de longa data entre a documentação e o código.
+>
+> **Atualização 11/08/2026:** o dono do projeto decidiu **remover** as dependências (item 7.6). A seção *Decisão* abaixo registra o estado provisório da auditoria; a remoção efetiva está em *Estado da Implementação*.
 
 ## Contexto
 
@@ -31,15 +33,21 @@ Ou seja: a diretiva `transition:persist` do Astro absorveu exatamente o caso de 
 
 ## Decisão
 
-**Manter as dependências declaradas e registrar formalmente que o Nano Stores não é utilizado**, encaminhando a remoção como decisão pendente para o dono do projeto (Milestone 7 do `PROJECT_HUB.md`).
+**Auditoria (02/08/2026):** manter as dependências declaradas e registrar formalmente que o Nano Stores não é utilizado, encaminhando a remoção como decisão pendente (Milestone 7).
 
-A escolha é deliberadamente conservadora: a auditoria que originou este ADR tinha mandato para corrigir divergências de baixo risco, e desinstalar dependências declaradas é uma mudança de escopo, não uma correção de inconsistência.
+**Dono do projeto (11/08/2026):** **remover** — não houve caso de uso; `transition:persist` + CustomEvent bastam. Operação: desinstalar os dois pacotes, apagar `src/stores/`, remover o alias `@stores/*` do `tsconfig.json` e atualizar README / AGENTS / hub.
 
-Fica valendo, desde já, a regra de uso: **não introduzir Nano Stores sem antes demonstrar que os níveis 1 e 2 da hierarquia do ADR 001 não resolvem o caso.**
+Fica valendo a regra: **não reintroduzir Nano Stores sem antes demonstrar que os níveis 1 e 2 da hierarquia do ADR 001 não resolvem o caso.**
 
 ## Consequências
 
-- O `package.json` mantém duas dependências de produção não utilizadas. Elas não entram no bundle final, porque o bundler só inclui o que é importado — o custo é de instalação e de clareza, não de payload servido ao usuário.
-- O alias `@stores/*` no `tsconfig.json` continua declarado e apontando para um diretório vazio. Foi mantido para não invalidar o ADR 001 caso a decisão futura seja usar stores.
-- O ADR 001 e o ADR 002 foram atualizados com notas de estado apontando para este documento, em vez de terem seus textos originais reescritos — o histórico da decisão original é preservado.
-- Se a decisão do dono do projeto for remover, a operação é: desinstalar os dois pacotes, apagar `src/stores/`, remover o alias `@stores/*` do `tsconfig.json` e atualizar o glossário do `PROJECT_HUB.md`.
+- Bundler nunca incluía Nano Stores no payload (não havia import); o ganho da remoção é clareza e menos deps de instalação.
+- O nível 3 da hierarquia do ADR 001 permanece como *último recurso documentado*, sem implementação no repositório.
+- README e AGENTS deixam de mencionar stores ociosas.
+
+## Estado da Implementação (11/08/2026)
+
+- [x] `npm uninstall nanostores @nanostores/persistent`
+- [x] Removido `src/stores/`
+- [x] Removido alias `@stores/*` do `tsconfig.json`
+- [x] README, AGENTS e item 7.6 do hub atualizados

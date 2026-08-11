@@ -1,4 +1,4 @@
-// Estilos do rodapé-menu da Home (hint + nav).
+// Estilos do rodapé-menu da Home (nav; hint em HomeNavHint).
 // @use explícito: o SSR do Storybook sobe Vite com `configFile: false`
 // e não herda o `additionalData` do astro.config.
 @use '../../styles/variables' as *;
@@ -21,23 +21,50 @@
   }
 }
 
-.collage__hint {
-  font-size: $text-xs;
-  font-family: $font-body;
-}
-
 .collage__nav {
   display: flex;
-  gap: clamp(1rem, 2vw, 2.5rem);
+  // Editor / prop `itemGap` → `--nav-gap` (rem). Fallback = clamp fluido.
+  gap: var(--nav-gap, clamp(1rem, 2vw, 2.5rem));
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
+
+  // Token tipográfico ativo (espelha DynamicTitle size) — usado no offset
+  // do stack Trabalhos/Selecionados. Default xl.
+  --nav-size-token: #{$text-xl};
+
+  &[data-nav-size='2xl'] {
+    --nav-size-token: #{$text-2xl};
+  }
+
+  &[data-nav-size='3xl'] {
+    --nav-size-token: #{$text-3xl};
+  }
+
+  &[data-nav-size='hero'] {
+    --nav-size-token: #{$text-hero};
+  }
 }
 
 .collage__nav-link {
   display: inline-flex;
   color: inherit;
   text-decoration: none;
+  // Mesmo grow do NavDrawer (`nav-drawer__link`): scale 1.05 / $transition-fast.
+  transition: transform $transition-fast;
+
+  // Fill do HaloTitle acompanha hover; halo permanece em `--halo-color`.
+  .halo-title__fill {
+    transition: color $transition-fast;
+  }
+
+  &:hover {
+    transform: scale(1.05);
+
+    .halo-title {
+      --fill-color: #fff;
+    }
+  }
 
   &:focus-visible {
     outline: 2px solid $color-accent;
@@ -50,9 +77,10 @@
   align-items: center;
   // Reserva o hang da 2ª linha (padding) para o translate não invadir Branding.
   // Fator unitless via `--nav-trabalhos-stacked-offset` (prop; default −0.67
-  // alinha o "l" de Selecionados sob o "T" de Trabalhos).
+  // alinha o "l" de Selecionados sob o "T" de Trabalhos). Escala com o token
+  // tipográfico ativo (`--nav-size-token` no `.collage__nav`).
   --nav-trabalhos-stack-shift: calc(
-    #{$text-xl} * var(--nav-trabalhos-stacked-offset, -0.67)
+    var(--nav-size-token) * var(--nav-trabalhos-stacked-offset, -0.67)
   );
   padding-left: calc(-1 * var(--nav-trabalhos-stack-shift));
 }

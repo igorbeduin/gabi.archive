@@ -202,7 +202,9 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   ### 8.6 Telas e estruturas de conteúdo
 
-  - [x] **8.6.1** [`src/components/Home/Home.astro`](repo/src/components/Home/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase).
+  - [x] **8.6.1** [`src/components/Home/Home.astro`](repo/src/components/Home/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase). Editor de debug: [`CollageEditable`](repo/src/components/CollageEditable/) (wrapper + `CollageEditorConfig` JSON; presets imagem/hint/nav).
+  - [x] **8.6.1b** [`src/components/CollageEditable/`](repo/src/components/CollageEditable/) — HOC Astro (slot) + runtime `initCollageEditable`; gate `PUBLIC_DEBUG` / `gabi-debug`. *(Entregue 11/08/2026.)*
+  - [x] **8.6.1c** [`src/components/HomeNavHint/HomeNavHint.astro`](repo/src/components/HomeNavHint/HomeNavHint.astro) — linha de convite do rodapé; na Home envolvida por `CollageEditable` id=`hint`.
   - [x] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`. *(Revisado: `/` exige `pages/index.*`; arquivo só compõe Layout + Home.)*
   - [x] **8.6.3** [`src/components/AboutPanel/AboutPanel.astro`](repo/src/components/AboutPanel/AboutPanel.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória. *(Revisado: JSON → grid; manifesto staggered; DynamicTitle; breakpoints; sem props/tema.)*
   - [x] **8.6.3b** [`src/components/ContatoPanel/ContatoPanel.astro`](repo/src/components/ContatoPanel/ContatoPanel.astro) — painel de `/contato` (escuro); mesmo conteúdo, tipografia clara. *(Revisado: espelho do About; outline `#FDC5F6`; sem mailto; duplicação intencional.)*

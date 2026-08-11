@@ -1,0 +1,106 @@
+/**
+ * Config JSON do CollageEditable — descreve quais controles existem e os
+ * defaults. Omita chaves que não se aplicam (ex.: nav sem rotation/scale).
+ *
+ * Dump fields alinhados: `scale`, `rotation`, `gap`, `size`, `textSize`,
+ * `fontWeight`, `x`, `y` (+ `id`).
+ */
+
+export type CollageTitleSize = 'xl' | '2xl' | '3xl' | 'hero';
+export type CollageTextSize = 'xs' | 'sm' | 'base' | 'lg' | 'xl';
+export type CollageFontWeight = 'regular' | 'bold';
+
+export const COLLAGE_TITLE_SIZES: readonly CollageTitleSize[] = ['xl', '2xl', '3xl', 'hero'];
+
+export const COLLAGE_TEXT_SIZES: readonly CollageTextSize[] = ['xs', 'sm', 'base', 'lg', 'xl'];
+
+export const COLLAGE_FONT_WEIGHTS: readonly CollageFontWeight[] = ['regular', 'bold'];
+
+/** Number input: min / max / step + optional default. */
+export type CollageNumberControl = {
+  min: number;
+  max: number;
+  step: number;
+  default?: number;
+};
+
+/** Select / enum: options + optional default. */
+export type CollageSelectControl = {
+  options: readonly string[];
+  default?: string;
+};
+
+/**
+ * Descriptor of editor capabilities for one collage item.
+ * Presence of a key enables that control + dump field.
+ */
+export type CollageEditorConfig = {
+  /** Enable pointer drag (position → `x` / `y` in dump). Default true when omitted only if other keys exist — prefer explicit `drag: true`. */
+  drag?: boolean;
+  scale?: CollageNumberControl;
+  rotation?: CollageNumberControl;
+  gap?: CollageNumberControl;
+  /** DynamicTitle / HaloTitle token (`size` in dump). */
+  size?: CollageSelectControl;
+  /** Body `$text-*` token (`textSize` in dump). */
+  textSize?: CollageSelectControl;
+  /** Aptos weight: regular | bold (`fontWeight` in dump). */
+  fontWeight?: CollageSelectControl;
+};
+
+/** Image / star / text-label items: drag + scale + rotation. */
+export const COLLAGE_IMAGE_CONFIG: CollageEditorConfig = {
+  drag: true,
+  scale: { min: 0.2, max: 2.5, step: 0.01, default: 1 },
+  rotation: { min: -180, max: 180, step: 1, default: 0 },
+};
+
+/** Hint line: image transforms + body typography. */
+export const COLLAGE_HINT_CONFIG: CollageEditorConfig = {
+  drag: true,
+  scale: { min: 0.2, max: 2.5, step: 0.01, default: 1 },
+  rotation: { min: -180, max: 180, step: 1, default: 0 },
+  textSize: { options: COLLAGE_TEXT_SIZES, default: 'xs' },
+  fontWeight: { options: COLLAGE_FONT_WEIGHTS, default: 'regular' },
+};
+
+/** Nav menu: drag + gap + title size (no scale/rotation). */
+export const COLLAGE_NAV_CONFIG: CollageEditorConfig = {
+  drag: true,
+  gap: { min: 0, max: 5, step: 0.05, default: 1.5 },
+  size: { options: COLLAGE_TITLE_SIZES, default: 'xl' },
+};
+
+/** Shallow-merge number/select defaults onto a preset (call-site overrides). */
+export function collageConfig(
+  base: CollageEditorConfig,
+  overrides: {
+    scaleDefault?: number;
+    rotationDefault?: number;
+    gapDefault?: number;
+    sizeDefault?: string;
+    textSizeDefault?: string;
+    fontWeightDefault?: string;
+  } = {}
+): CollageEditorConfig {
+  const next: CollageEditorConfig = { ...base };
+  if (overrides.scaleDefault !== undefined && base.scale) {
+    next.scale = { ...base.scale, default: overrides.scaleDefault };
+  }
+  if (overrides.rotationDefault !== undefined && base.rotation) {
+    next.rotation = { ...base.rotation, default: overrides.rotationDefault };
+  }
+  if (overrides.gapDefault !== undefined && base.gap) {
+    next.gap = { ...base.gap, default: overrides.gapDefault };
+  }
+  if (overrides.sizeDefault !== undefined && base.size) {
+    next.size = { ...base.size, default: overrides.sizeDefault };
+  }
+  if (overrides.textSizeDefault !== undefined && base.textSize) {
+    next.textSize = { ...base.textSize, default: overrides.textSizeDefault };
+  }
+  if (overrides.fontWeightDefault !== undefined && base.fontWeight) {
+    next.fontWeight = { ...base.fontWeight, default: overrides.fontWeightDefault };
+  }
+  return next;
+}

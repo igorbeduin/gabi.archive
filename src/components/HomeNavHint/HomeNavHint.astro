@@ -1,0 +1,26 @@
+---
+/**
+ * HomeNavHint — linha de convite acima da nav da Home.
+ *
+ * Na Home, `HomeNav` envolve este nó com `CollageEditable` id=`hint`
+ * (`COLLAGE_HINT_CONFIG`) e a classe de layout `collage__hint` fica no
+ * wrapper do editor (como `collage__text-label`). Aqui o `<p>` só carrega
+ * o texto; tipografia do editor vive em `CollageEditable.styles.scss`. Em
+ * Storybook isolado, passe `class="collage__hint"` (ou use os estilos
+ * deste ficheiro).
+ */
+import './HomeNavHint.styles.scss';
+
+interface Props {
+  /** Texto do hint. */
+  text?: string;
+  class?: string;
+}
+
+const { text = '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)', class: className } =
+  Astro.props;
+
+const rootClass = ['home-nav-hint', className].filter(Boolean).join(' ');
+---
+
+<p class={rootClass}>{text}</p>

@@ -9,8 +9,23 @@
  *
  * Defaults do HaloTitle (thickness 0.12em, softness 0.02, threshold 0) valem
  * sem override. Classes `collage__*` preservadas para e2e existentes.
+ *
+ * Collage editors (mesmo debug mode da Home) — config-driven via CollageEditable:
+ * - Hint: `COLLAGE_HINT_CONFIG` (drag + scale/rotation + textSize + fontWeight)
+ * - Menu: `COLLAGE_NAV_CONFIG` (drag + gap + size; sem scale/rotation).
+ *   Com debug off o wrapper fica no fluxo do footer; no drag o TS reparenta
+ *   para `.collage`.
  */
+import CollageEditable from '../CollageEditable/CollageEditable.astro';
+import type { CollageTitleSize } from '../CollageEditable/collage-editable-config';
+import {
+  COLLAGE_HINT_CONFIG,
+  COLLAGE_NAV_CONFIG,
+  COLLAGE_TITLE_SIZES,
+  collageConfig,
+} from '../CollageEditable/collage-editable-config';
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
+import HomeNavHint from '../HomeNavHint/HomeNavHint.astro';
 import { defaultHomeNavItems, type HomeNavItem } from './home-nav';
 import './HomeNav.styles.scss';
 
@@ -31,10 +46,21 @@ interface Props {
   /**
    * Offset horizontal unitless da 2ª linha (Selecionados) relativo a
    * Trabalhos (default `-0.67`). Vira `--nav-trabalhos-stacked-offset`
-   * → `translateX(calc($text-xl * factor))` + `padding-left` compensatório
-   * no link (evita colisão com Branding). −0.67 alinha o "l" sob o "T".
+   * → `translateX(calc(var(--nav-size-token) * factor))` + `padding-left`
+   * compensatório no link (evita colisão com Branding). −0.67 alinha o "l"
+   * sob o "T".
    */
   trabalhosStackedOffset?: number;
+  /**
+   * Token tipográfico dos HaloTitle (DynamicTitle size).
+   * Opções: `xl` | `2xl` | `3xl` | `hero`. Default `xl`.
+   */
+  itemSize?: CollageTitleSize;
+  /**
+   * Gap inicial entre itens do menu, em rem (editor collage / CSS `--nav-gap`).
+   * Default `1.5`. Sem override no editor, o CSS cai no clamp fluido.
+   */
+  itemGap?: number;
   class?: string;
 }
 
@@ -44,58 +70,82 @@ const {
   hint = '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
   trabalhosLineHeight = 0.9,
   trabalhosStackedOffset = -0.67,
+  itemSize = 'xl',
+  itemGap = 1.5,
   class: className,
 } = Astro.props;
 
 const rootClass = ['collage__footer', className].filter(Boolean).join(' ');
 const lh = Number.isFinite(trabalhosLineHeight) ? trabalhosLineHeight : 0.9;
 const stackOffset = Number.isFinite(trabalhosStackedOffset) ? trabalhosStackedOffset : -0.67;
+const size: CollageTitleSize = COLLAGE_TITLE_SIZES.includes(itemSize) ? itemSize : 'xl';
+const gap = Number.isFinite(itemGap) ? itemGap : 1.5;
 const rootStyle = [
   `--nav-trabalhos-line-height: ${lh}`,
   `--nav-trabalhos-stacked-offset: ${stackOffset}`,
 ].join('; ');
+const navStyle = `--nav-gap: ${gap}rem`;
+const navConfig = collageConfig(COLLAGE_NAV_CONFIG, {
+  gapDefault: gap,
+  sizeDefault: size,
+});
 ---
 
 <div class={rootClass} style={rootStyle}>
-  {showHint && <p class="collage__hint">{hint}</p>}
+  <slot name="hint">
+    {
+      showHint && (
+        <CollageEditable id="hint" class="collage__hint" config={COLLAGE_HINT_CONFIG}>
+          <HomeNavHint text={hint} />
+        </CollageEditable>
+      )
+    }
+  </slot>
   {/*
     M6-03: as cinco cores foram amostradas por pixel da prancha
     01-home-boas-vindas.jpg. Aproximadas — item 7.30.
     M6-05: agora são links reais (item 7.11).
   */}
-  <nav class="collage__nav" aria-label="Navegação principal">
-    {
-      items.map((item) =>
-        item.stackedLabel ? (
-          <a
-            href={item.href}
-            class="collage__nav-link collage__nav-trabalhos"
-          >
-            <HaloTitle
-              text={item.label}
-              tag="span"
-              size="xl"
-              haloColor={item.haloColor}
-            />
-            <HaloTitle
-              text={item.stackedLabel}
-              tag="span"
-              size="xl"
-              haloColor={item.haloColor}
-              class="collage__nav-trabalhos-stacked"
-            />
-          </a>
-        ) : (
-          <a href={item.href} class="collage__nav-link">
-            <HaloTitle
-              text={item.label}
-              tag="span"
-              size="xl"
-              haloColor={item.haloColor}
-            />
-          </a>
+  <CollageEditable id="nav" class="collage__nav-editor" config={navConfig}>
+    <nav
+      class="collage__nav"
+      aria-label="Navegação principal"
+      data-nav-size={size}
+      style={navStyle}
+    >
+      {
+        items.map((item) =>
+          item.stackedLabel ? (
+            <a
+              href={item.href}
+              class="collage__nav-link collage__nav-trabalhos"
+            >
+              <HaloTitle
+                text={item.label}
+                tag="span"
+                size={size}
+                haloColor={item.haloColor}
+              />
+              <HaloTitle
+                text={item.stackedLabel}
+                tag="span"
+                size={size}
+                haloColor={item.haloColor}
+                class="collage__nav-trabalhos-stacked"
+              />
+            </a>
+          ) : (
+            <a href={item.href} class="collage__nav-link">
+              <HaloTitle
+                text={item.label}
+                tag="span"
+                size={size}
+                haloColor={item.haloColor}
+              />
+            </a>
+          )
         )
-      )
-    }
-  </nav>
+      }
+    </nav>
+  </CollageEditable>
 </div>

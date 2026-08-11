@@ -65,17 +65,20 @@ test.describe('Showcase Navigation (Observer)', () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('/showcase/leticia-piercer');
+    await page.goto('/');
+    await page.locator('.collage__nav a[href="/branding"]').dispatchEvent('click');
+    await expect(page).toHaveURL(/\/branding/);
+
+    await page.locator('a[href="/showcase/leticia-piercer"]').first().dispatchEvent('click');
+    await expect(page).toHaveURL(/\/showcase\/leticia-piercer/);
 
     await wheelDown(page);
     await expect(page.locator('.showcase-section').nth(1)).toHaveClass(/showcase-section--active/, {
       timeout: 3000,
     });
 
-    await page.locator('#return-button').dispatchEvent('click');
-    await expect(page).toHaveURL(/\/$/);
-
-    await page.locator('.collage__nav a[href="/branding"]').dispatchEvent('click');
+    // history.back → Branding (origem da navegação)
+    await page.locator('#return-button').click();
     await expect(page).toHaveURL(/\/branding/);
 
     await page.locator('a[href="/showcase/leticia-piercer"]').first().dispatchEvent('click');

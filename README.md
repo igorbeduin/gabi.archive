@@ -27,6 +27,24 @@ O porquê de cada escolha está nos ADRs, não aqui. Comece pelo [ADR 001](./doc
 npm install
 ```
 
+### Debug da Home (`PUBLIC_DEBUG` + botão)
+
+O markup do editor (HUD de scroll, dump, controles da colagem) **sempre** vai no bundle. A UI fica oculta até o debug estar ativo.
+
+- **Build / launch:** `PUBLIC_DEBUG=true` define o default ao abrir a Home.
+- **Runtime:** botão **Debug** (canto inferior direito) liga/desliga sem reload e persiste em `localStorage` (`gabi-debug=1` ou `0`). Preferência no storage sobrescreve o default do env.
+
+```bash
+# Em .env (copie de .env.example) — ou use o launch "gabi.archive: Dev (debug)"
+PUBLIC_DEBUG=true
+```
+
+Com debug ativo: HUD (`isScrollingUp` / `isScrollingDown`), editor da colagem via **`CollageEditable`** (wrapper Astro + slot + `CollageEditorConfig` JSON — arraste, Save, dump; controles conforme a config de cada item). Com debug off: colagem estática, só o botão Debug permanece.
+
+Detalhes do padrão e presets: [`src/components/CollageEditable/README.md`](./src/components/CollageEditable/README.md).
+
+Após mudar `PUBLIC_DEBUG` no env/launch, **reinicie** `npm run dev` (ou faça `build` de novo). Em produção / Pages, deixe unset ou `false` (o botão ainda pode ativar o editor no cliente).
+
 Para rodar os testes E2E pela primeira vez, instale também os navegadores do Playwright:
 
 ```bash
@@ -53,6 +71,10 @@ npx playwright install
 | `npm run audit:lighthouse` | Mede Lighthouse (desktop) nas rotas principais e grava `doc/performance/` |
 | `npm run pages:dev` | Serve `dist/` via Wrangler Pages (porta 8788); exige `build` anterior |
 | `npm run pages:deploy` | Build + deploy no projeto Cloudflare Pages `gabi-archive` |
+| `npm run storybook` | Sobe o Storybook em `localhost:6006` |
+| `npm run build-storybook` | Gera o build estático do Storybook |
+
+**Storybook:** stories em `src/components/**/*.stories.ts`. Porta padrão `6006`. No VS Code/Cursor: Run and Debug → **Storybook**, **Storybook Browser**, ou o compound **Storybook: Server + Browser** (`.vscode/launch.json`).
 
 **Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. Projetos: Chromium, Firefox, Mobile Chrome; WebKit / Mobile Safari entram se o host tiver as deps do Playwright (`sudo npx playwright install-deps`), senão são omitidos com aviso.
 

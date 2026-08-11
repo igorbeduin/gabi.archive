@@ -29,6 +29,20 @@
       "request": "launch",
       "url": "http://localhost:8788",
       "webRoot": "${workspaceFolder}"
+    },
+    {
+      "name": "Storybook",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run storybook",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Storybook Browser",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:6006",
+      "webRoot": "${workspaceFolder}"
     }
   ],
   "compounds": [
@@ -40,6 +54,11 @@
     {
       "name": "Pages: dev com senha + Browser",
       "configurations": ["Pages: dev com senha", "Pages Browser"],
+      "stopAll": true
+    },
+    {
+      "name": "Storybook: Server + Browser",
+      "configurations": ["Storybook", "Storybook Browser"],
       "stopAll": true
     }
   ]

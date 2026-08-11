@@ -6,7 +6,7 @@
     href="/"
     class="return-button"
     id="return-button"
-    aria-label="Voltar para a Home"
+    aria-label="Voltar"
 >
     <span class="return-button__arrow" aria-hidden="true"></span>
     <span class="return-button__text">voltar</span>
@@ -56,13 +56,24 @@
         if (!btn) {
             return;
         }
+
         function updateVisibility() {
-            // O mockup só mostra o botão de retorno no Showcase (prancha 11).
-            // Nas demais rotas — inclusive Home — ele fica oculto.
-            const isShowcase = window.location.pathname.startsWith("/showcase");
-            btn?.classList.toggle("return-button--hidden", !isShowcase);
+            // Visível em qualquer rota que não seja a Home.
+            const isHome = window.location.pathname === "/";
+            btn?.classList.toggle("return-button--hidden", isHome);
         }
 
+        function handleClick(e: MouseEvent) {
+            // Preferir o histórico do browser; só cair na Home quando não
+            // houver entrada anterior útil (entrada direta / deep link).
+            if (window.history.length > 1) {
+                e.preventDefault();
+                window.history.back();
+            }
+            // Sem histórico suficiente: deixa o <a href="/"> seguir normalmente.
+        }
+
+        btn.addEventListener("click", handleClick);
         updateVisibility();
         document.addEventListener("astro:page-load", updateVisibility);
     }

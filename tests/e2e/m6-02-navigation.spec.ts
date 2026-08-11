@@ -5,7 +5,7 @@ test.describe('Nav Drawer label overlap', () => {
    * A falha mais visível da auditoria visual: "Selecionados" usava
    * `transform: translateX(-25px)`, que desloca visualmente sem alterar a
    * caixa reservada pelo flex, invadindo os rótulos vizinhos. O teste
-   * verifica a ausência de sobreposição horizontal entre os cinco itens.
+   * verifica a ausência de sobreposição horizontal entre os itens do menu.
    */
   test('menu labels should not overlap horizontally when open', async ({ page }) => {
     await page.goto('/about');
@@ -17,7 +17,7 @@ test.describe('Nav Drawer label overlap', () => {
       els.map((el) => el.getBoundingClientRect().toJSON())
     );
 
-    expect(boxes).toHaveLength(5);
+    expect(boxes).toHaveLength(6);
 
     for (let i = 0; i < boxes.length - 1; i++) {
       // Os itens estão em uma única linha (flex-direction: row): o próximo
@@ -57,14 +57,13 @@ test.describe('Nav Drawer focus trap (item 7.12)', () => {
   });
 });
 
-test.describe('Nav Menu compact size on Showcase (item 6.4 da M6-01)', () => {
-  test('flower icon should shrink on the Showcase route', async ({ page }) => {
+test.describe('Nav Menu flower size (unified across routes)', () => {
+  test('flower icon should keep the Archive size on Showcase', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'default flower size threshold is desktop-sized');
     await page.goto('/showcase/leticia-piercer');
 
-    // Espera a classe e o fim da transição de width (0.3s) — medir no
-    // mesmo tick da classe ainda pegava os 120px intermediários.
     const trigger = page.locator('#nav-trigger');
-    await expect(trigger).toHaveClass(/nav-trigger--compact/);
+    await expect(trigger).not.toHaveClass(/nav-trigger--compact/);
 
     const icon = page.locator('.nav-trigger__icon');
     await expect
@@ -72,12 +71,12 @@ test.describe('Nav Menu compact size on Showcase (item 6.4 da M6-01)', () => {
         const box = await icon.boundingBox();
         return box?.width ?? 0;
       })
-      .toBeLessThan(100);
+      .toBeGreaterThan(100);
   });
 
   test('flower icon should keep the default size elsewhere', async ({ page, isMobile }) => {
     test.skip(isMobile, 'default flower size threshold is desktop-sized');
-    await page.goto('/about');
+    await page.goto('/archive');
 
     const icon = page.locator('.nav-trigger__icon');
     const box = await icon.boundingBox();
@@ -100,6 +99,37 @@ test.describe('Return Button visual update (M6-02)', () => {
     const arrow = page.locator('#return-button .return-button__arrow');
     await expect(arrow).toHaveText('');
     await expect(arrow).toHaveCSS('border-right-style', 'solid');
+  });
+
+  test('should be hidden on Home and visible on other routes', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#return-button')).toHaveClass(/return-button--hidden/);
+
+    await page.goto('/about');
+    await expect(page.locator('#return-button')).not.toHaveClass(/return-button--hidden/);
+
+    await page.goto('/archive');
+    await expect(page.locator('#return-button')).not.toHaveClass(/return-button--hidden/);
+  });
+
+  test('should prefer browser history back over always linking Home', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.collage__nav a[href="/about"]').dispatchEvent('click');
+    await expect(page).toHaveURL(/\/about/);
+
+    await page.locator('#return-button').click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+test.describe('Nav Drawer includes Home as first item', () => {
+  test('Home should be the first drawer link and point to /', async ({ page }) => {
+    await page.goto('/about');
+    await page.locator('#nav-trigger').click();
+
+    const firstLink = page.locator('.nav-drawer__link').first();
+    await expect(firstLink).toHaveAttribute('href', '/');
+    await expect(firstLink).toContainText(/Home/i);
   });
 });
 

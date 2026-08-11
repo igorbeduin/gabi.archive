@@ -31,7 +31,6 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
 
         syncBgColorState();
         syncHomeVisibility();
-        syncCompactSize();
 
         function getFocusables(container: HTMLElement) {
             return Array.from(
@@ -111,7 +110,7 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
             isOpen = false;
             trigger?.setAttribute("aria-expanded", "false");
             drawer?.setAttribute("aria-modal", "false");
-            // Fechado, os cinco links não devem mais ser alcançáveis por
+            // Fechado, os links do drawer não devem mais ser alcançáveis por
             // Tab (item 7.12) — a classe `is-open` só controlava opacidade e
             // pointer-events, que não tiram elemento do fluxo de foco.
             if (drawer) {
@@ -147,13 +146,6 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
             wrapper?.classList.toggle('nav-menu-wrapper--hidden', isHome);
         }
 
-        function syncCompactSize() {
-            // A flor do Showcase é visivelmente menor no mockup (prancha 11),
-            // proporcional ao cabeçalho discreto daquela tela.
-            const isShowcase = window.location.pathname.startsWith('/showcase');
-            trigger?.classList.toggle('nav-trigger--compact', isShowcase);
-        }
-
         trigger.addEventListener("click", () => {
             isOpen ? closeDrawer() : openDrawer();
         });
@@ -181,7 +173,6 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
             }
             syncBgColorState();
             syncHomeVisibility();
-            syncCompactSize();
         });
     }
 
@@ -219,11 +210,6 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
 
         &--light &__icon {
             filter: brightness(2);
-        }
-
-        &--compact &__icon {
-            width: 72px;
-            height: 72px;
         }
     }
 </style>

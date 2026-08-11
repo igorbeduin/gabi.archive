@@ -11,6 +11,14 @@ Portfólio estático de uma designer, feito em Astro 7. Sem backend, sem autenti
 
 Antes de mexer em qualquer coisa relacionada a animação, mídia ou navegação, leia o [ADR 002](./doc/architecture/002-component-architecture.md) e o [ADR 003](./doc/architecture/003-gsap-video-hover-race-conditions.md).
 
+## Variáveis de ambiente (build)
+
+| Variável | Default | Efeito |
+| :--- | :--- | :--- |
+| `PUBLIC_DEBUG` | off (`false` / unset) | Default de build para o debug da Home (HUD + editor da colagem via `CollageEditable`). Em runtime o botão **Debug** (canto inferior direito) liga/desliga e persiste em `localStorage` (`gabi-debug`). Em produção deixe desligado. |
+
+Defina em `.env` (ver `.env.example`) ou nos launches `gabi.archive: Dev` / `gabi.archive: Dev (debug)`. Após mudar o env, **reinicie** `npm run dev` / novo `build`. Não use `.dev.vars` para isso — esse arquivo é só para o gate Wrangler (`CFP_PASSWORD`).
+
 ## Comandos
 
 Use os scripts do `package.json`. **Não invente comandos.**
@@ -19,12 +27,15 @@ Use os scripts do `package.json`. **Não invente comandos.**
 npm run dev         # servidor de desenvolvimento em localhost:4321
 npm run build       # build estático em dist/
 npm run preview     # serve dist/ (exige build anterior)
+npm run storybook   # Storybook em localhost:6006 (também via Run and Debug)
 npm run lint        # Biome (lint + formatação)
 npm run lint:fix    # aplica correções do Biome
 npm run typecheck   # astro check
 npm test            # Vitest (watch); use `npm test -- --run` em automação
 npm run test:e2e    # Playwright (sobe o preview sozinho)
 ```
+
+`npm run storybook` é um processo que não termina sozinho (como `dev`). Em automação, prefira `npm run build-storybook` se precisar validar o Storybook sem ficar com servidor aberto.
 
 Antes de dar qualquer trabalho por concluído:
 
@@ -67,6 +78,8 @@ Use os tokens existentes em vez de valores literais. Se precisar de um token nov
 ### Imports
 
 Use os aliases `@components/*` e `@layouts/*` a partir de páginas e do layout. Cada componente vive em `src/components/<Nome>/` com o `.astro` principal e arquivos colocalizados (`.styles.scss`, `.stories.ts`, helpers). Nas páginas/layout: `@components/Home/Home.astro`. Dentro de `src/components/`, imports relativos entre pastas irmãs (`../HomeNav/HomeNav.astro`) são a convenção vigente.
+
+**Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `src/components/CollageEditable/README.md`.
 
 Os aliases `@styles/*` e `@stores/*` estão declarados no `tsconfig.json` mas não são usados hoje.
 

@@ -1,0 +1,298 @@
+// CollageEditable — debug UI (drag + inputs) only with `--debug`.
+@use '../../styles/variables' as *;
+@use '../../styles/typography' as *;
+
+.collage-editable {
+  // Absolute positioning comes from `collage__*` classes on the wrapper.
+
+  &__visual {
+    transform-origin: center center;
+    user-select: none;
+    -webkit-user-drag: none;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: none;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+  }
+
+  &--debug {
+    touch-action: none;
+
+    .collage-editable__visual {
+      cursor: grab;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+
+    .collage-editable__controls {
+      display: flex;
+    }
+  }
+
+  &.is-dragging {
+    z-index: 200 !important;
+
+    .collage-editable__visual {
+      cursor: grabbing;
+    }
+  }
+
+  // Hidden until `.collage-editable--debug` (runtime toggle / PUBLIC_DEBUG).
+  &__controls {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 0.5rem);
+    z-index: 210;
+    display: none;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 9.5rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.95);
+    font-family: $font-body;
+    font-size: $text-xs;
+    line-height: 1.3;
+    pointer-events: auto;
+
+    &[hidden] {
+      display: none !important;
+    }
+  }
+
+  &__field {
+    display: grid;
+    grid-template-columns: 3.2rem 1fr;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+
+    input[type='number'],
+    select {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      padding: 0.15rem 0.35rem;
+      border: 1px solid $color-text-dark;
+      background: $color-bg-light;
+      font-family: $font-body;
+      font-size: $text-xs;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+
+      &:focus-visible {
+        outline: 2px solid $color-accent;
+        outline-offset: 1px;
+      }
+    }
+  }
+
+  &__save {
+    margin-top: 0.15rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid $color-text-dark;
+    background: $color-bg-light;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+}
+
+// Main image: wrapper inherits the img role (flex child + max-height).
+.collage__main-img.collage-editable {
+  z-index: 10;
+  max-height: 60vh;
+  width: auto;
+
+  .collage-editable__visual {
+    max-height: 60vh;
+
+    img {
+      width: auto;
+      max-height: 60vh;
+      object-fit: contain;
+    }
+  }
+}
+
+.collage__g-img.collage-editable {
+  position: absolute;
+  top: 8%;
+  right: 18%;
+  width: clamp(150px, 20vw, 250px);
+  z-index: 15;
+}
+
+.collage__polaroid.collage-editable {
+  position: absolute;
+  top: 22%;
+  right: 12%;
+  width: clamp(200px, 25vw, 350px);
+  z-index: 5;
+}
+
+.collage__chaveiro.collage-editable {
+  position: absolute;
+  bottom: 12%;
+  left: 2%;
+  width: clamp(120px, 13vw, 200px);
+  z-index: 12;
+
+  // Pivot on the ring (top-center). GSAP scroll rotates the img;
+  // debug editor rotates __visual — same origin on both nodes.
+  .collage-editable__visual {
+    transform-origin: top center;
+  }
+
+  img[data-home-chaveiro] {
+    transform-origin: top center;
+  }
+}
+
+.collage__star.collage-editable {
+  position: relative;
+  width: clamp(36px, 4.5vw, 64px);
+  z-index: 21;
+
+  .collage-editable__controls {
+    // Stars sit in text blocks — controls below so they do not cover art.
+    top: calc(100% + 0.35rem);
+    left: 0;
+  }
+}
+
+// Hint footer line (id=`hint`). Typography on the wrapper:
+// editor reparents into `.collage` on first drag — styles on the footer
+// would stop applying. With debug off: relative in the footer flow.
+// Body tokens via `data-text-size` / Aptos weight via `data-font-weight`.
+.collage__hint.collage-editable {
+  position: relative;
+  z-index: 31;
+
+  .collage-editable__visual {
+    display: block;
+  }
+
+  .home-nav-hint,
+  p {
+    margin: 0;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 400;
+  }
+
+  &[data-text-size='xs'] .home-nav-hint,
+  &[data-text-size='xs'] p {
+    font-size: $text-xs;
+  }
+
+  &[data-text-size='sm'] .home-nav-hint,
+  &[data-text-size='sm'] p {
+    font-size: $text-sm;
+  }
+
+  &[data-text-size='base'] .home-nav-hint,
+  &[data-text-size='base'] p {
+    font-size: $text-base;
+  }
+
+  &[data-text-size='lg'] .home-nav-hint,
+  &[data-text-size='lg'] p {
+    font-size: $text-lg;
+  }
+
+  &[data-text-size='xl'] .home-nav-hint,
+  &[data-text-size='xl'] p {
+    font-size: $text-xl;
+  }
+
+  &[data-font-weight='regular'] .home-nav-hint,
+  &[data-font-weight='regular'] p {
+    font-weight: 400;
+  }
+
+  &[data-font-weight='bold'] .home-nav-hint,
+  &[data-font-weight='bold'] p {
+    font-weight: 700;
+  }
+
+  .collage-editable__controls {
+    top: calc(100% + 0.35rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+// Footer menu (id=`nav`). With debug off: relative in footer flow;
+// on drag the TS reparents into `.collage`.
+.collage__nav-editor.collage-editable {
+  position: relative;
+  z-index: 30;
+  width: 100%;
+
+  .collage-editable__visual {
+    display: block;
+    width: 100%;
+  }
+
+  .collage-editable__controls {
+    top: calc(100% + 0.35rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+// Collage typographic labels (DESIGNER / ARTISTA).
+// Typography here (not on `.collage__text p`): the editor reparents these
+// items into `.collage`, so ancestor styles would stop applying.
+.collage__text-label.collage-editable {
+  position: relative;
+  z-index: 21;
+
+  .collage-editable__visual {
+    display: block;
+  }
+
+  p {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    font-family: $font-display;
+    font-size: clamp(1.6rem, 1.1rem + 2.2vw, 3rem);
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+    font-weight: 700;
+
+    // Stable two lines under scale/drag (no <br />: avoids empty extra line).
+    span {
+      display: block;
+      line-height: inherit;
+    }
+  }
+
+  .collage-editable__controls {
+    top: calc(100% + 0.35rem);
+    left: 0;
+  }
+}

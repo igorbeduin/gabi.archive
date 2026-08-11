@@ -1,0 +1,187 @@
+---
+/**
+ * CollageEditable — Astro “HOC” (wrapper + default slot) for the Home collage editor.
+ *
+ * Pass a `CollageEditorConfig` JSON describing which controls apply. Markup
+ * (drag handle + inputs + Save) is always in the DOM; `.collage-editable--debug`
+ * (toggled at runtime via Home / `PUBLIC_DEBUG` + localStorage `gabi-debug`)
+ * reveals the UI.
+ *
+ * @example
+ * ```astro
+ * import CollageEditable from '../CollageEditable/CollageEditable.astro';
+ * import { COLLAGE_IMAGE_CONFIG, collageConfig } from '../CollageEditable/collage-editable-config';
+ *
+ * <CollageEditable id="polaroid" class="collage__polaroid" config={collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 5 })}>
+ *   <img src="/images/flores.gif" alt="Flores" />
+ * </CollageEditable>
+ * ```
+ *
+ * See `README.md` in this folder for presets and dump field names.
+ */
+import type { CollageEditorConfig } from './collage-editable-config';
+import { COLLAGE_IMAGE_CONFIG } from './collage-editable-config';
+import './CollageEditable.styles.scss';
+
+interface Props {
+  /** Stable id in dump / console.log. */
+  id: string;
+  /**
+   * Capability descriptor. Omit keys that do not apply.
+   * Defaults to image preset (drag + scale + rotation).
+   */
+  config?: CollageEditorConfig;
+  /** Layout / positioning classes (e.g. `collage__polaroid`). */
+  class?: string;
+}
+
+const CONTROL_LABELS: Record<string, string> = {
+  rotation: 'Ângulo',
+  scale: 'Escala',
+  gap: 'Espaço',
+  size: 'Tamanho',
+  textSize: 'Texto',
+  fontWeight: 'Peso',
+};
+
+const { id, config: configProp = COLLAGE_IMAGE_CONFIG, class: className } = Astro.props;
+
+const config: CollageEditorConfig = configProp;
+const drag = config.drag !== false;
+
+const rotationDefault = config.rotation?.default ?? 0;
+const scaleDefault = config.scale?.default ?? 1;
+const gapDefault = config.gap?.default ?? 1.5;
+const sizeDefault = config.size?.default ?? 'xl';
+const textSizeDefault = config.textSize?.default ?? 'xs';
+const fontWeightDefault = config.fontWeight?.default ?? 'regular';
+
+const hasTransform = Boolean(config.scale || config.rotation);
+const visualStyle = hasTransform
+  ? `transform: rotate(${config.rotation ? rotationDefault : 0}deg) scale(${config.scale ? scaleDefault : 1})`
+  : undefined;
+
+const rootClass = ['collage-editable', className].filter(Boolean).join(' ');
+const configJson = JSON.stringify(config);
+
+type NumberField = {
+  key: 'rotation' | 'scale' | 'gap';
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+};
+
+type SelectField = {
+  key: 'size' | 'textSize' | 'fontWeight';
+  options: readonly string[];
+  value: string;
+};
+
+const numberFields: NumberField[] = [];
+if (config.rotation) {
+  numberFields.push({
+    key: 'rotation',
+    min: config.rotation.min,
+    max: config.rotation.max,
+    step: config.rotation.step,
+    value: rotationDefault,
+  });
+}
+if (config.scale) {
+  numberFields.push({
+    key: 'scale',
+    min: config.scale.min,
+    max: config.scale.max,
+    step: config.scale.step,
+    value: scaleDefault,
+  });
+}
+if (config.gap) {
+  numberFields.push({
+    key: 'gap',
+    min: config.gap.min,
+    max: config.gap.max,
+    step: config.gap.step,
+    value: gapDefault,
+  });
+}
+
+const selectFields: SelectField[] = [];
+if (config.size) {
+  selectFields.push({
+    key: 'size',
+    options: config.size.options,
+    value: sizeDefault,
+  });
+}
+if (config.textSize) {
+  selectFields.push({
+    key: 'textSize',
+    options: config.textSize.options,
+    value: textSizeDefault,
+  });
+}
+if (config.fontWeight) {
+  selectFields.push({
+    key: 'fontWeight',
+    options: config.fontWeight.options,
+    value: fontWeightDefault,
+  });
+}
+---
+
+<div
+  class={rootClass}
+  data-collage-editor-item={id}
+  data-collage-config={configJson}
+  data-rotation={config.rotation ? String(rotationDefault) : undefined}
+  data-scale={config.scale ? String(scaleDefault) : undefined}
+  data-gap={config.gap ? String(gapDefault) : undefined}
+  data-size={config.size ? sizeDefault : undefined}
+  data-text-size={config.textSize ? textSizeDefault : undefined}
+  data-font-weight={config.fontWeight ? fontWeightDefault : undefined}
+>
+  <div
+    class="collage-editable__visual"
+    data-collage-drag-handle={drag ? true : undefined}
+    style={visualStyle}
+  >
+    <slot />
+  </div>
+  <div class="collage-editable__controls" data-collage-controls hidden>
+    {
+      numberFields.map((field) => (
+        <label class="collage-editable__field">
+          <span>{CONTROL_LABELS[field.key]}</span>
+          <input
+            type="number"
+            min={String(field.min)}
+            max={String(field.max)}
+            step={String(field.step)}
+            value={String(field.value)}
+            data-collage-control={field.key}
+            aria-label={`${CONTROL_LABELS[field.key]} — ${id}`}
+          />
+        </label>
+      ))
+    }
+    {
+      selectFields.map((field) => (
+        <label class="collage-editable__field">
+          <span>{CONTROL_LABELS[field.key]}</span>
+          <select data-collage-control={field.key} aria-label={`${CONTROL_LABELS[field.key]} — ${id}`}>
+            {field.options.map((opt) => (
+              <option value={opt} selected={opt === field.value}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))
+    }
+    <button type="button" class="collage-editable__save" data-collage-save>
+      Save
+    </button>
+  </div>
+</div>

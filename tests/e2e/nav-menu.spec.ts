@@ -62,24 +62,22 @@ test.describe('Nav Menu visibility per route', () => {
    * derivado da rota, precisa resincronizar em toda navegação client-side —
    * inclusive fechando o drawer se ele estiver aberto ao chegar na Home.
    *
-   * Nenhum link visível do produto leva à Home hoje (item 7.11: o rodapé da
-   * Home não navega, e o próprio menu desaparece nela). O único `href="/"`
-   * que existe é o `ReturnButton`, escondido em `/about` por
-   * `pointer-events: none` — um clique real do mouse passaria direto por ele.
-   * `dispatchEvent` dispara o evento sintético diretamente no nó, sem
-   * hit-testing de coordenadas, o que ainda é capturado pelo listener de
-   * `click` que o `ClientRouter` do Astro registra no `document`.
+   * Monta histórico real (Home → About) e usa o ReturnButton (history.back)
+   * para voltar — o item Home do drawer também levaria a `/`, mas o back
+   * exercita o caminho que fecha o drawer no `astro:page-load`.
    */
   test('should sync visibility across client-side navigation and close an open drawer', async ({
     page,
   }) => {
-    await page.goto('/about');
+    await page.goto('/');
+    await page.locator('.collage__nav a[href="/about"]').dispatchEvent('click');
+    await expect(page).toHaveURL(/\/about/);
     await expect(page.locator('.nav-menu-wrapper')).not.toHaveClass(HIDDEN_WRAPPER);
 
     await page.locator('#nav-trigger').click();
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
 
-    await page.locator('#return-button').dispatchEvent('click');
+    await page.locator('#return-button').click();
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('.nav-menu-wrapper')).toHaveClass(HIDDEN_WRAPPER);

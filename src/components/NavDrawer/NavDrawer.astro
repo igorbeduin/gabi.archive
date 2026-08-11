@@ -3,12 +3,13 @@
  * NavDrawer.astro
  *
  * Overlay de navegação aberto pelo NavMenu.
- * Links: About Me, Archive, Branding, Trabalhos Selecionados, Contato
+ * Links: Home, About Me, Archive, Branding, Trabalhos Selecionados, Contato
  * Cada link usa HaloTitle (DynamicTitle + halo).
  */
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
 
 const navLinks = [
+  { href: '/', lines: [{ text: 'Home' }] },
   { href: '/about', lines: [{ text: 'About me' }] },
   { href: '/archive', lines: [{ text: 'Archive' }] },
   { href: '/branding', lines: [{ text: 'Branding' }] },

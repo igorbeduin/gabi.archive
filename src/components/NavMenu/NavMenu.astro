@@ -1,14 +1,40 @@
 ---
+/**
+ * NavMenu — flor-trigger + NavDrawer.
+ *
+ * `outlierColor` — cor do contorno/halo em volta da silhueta da flor
+ * (SVG/PNG com transparência). Usa stack de `drop-shadow` para outline limpo.
+ * Omitir, `""`, `"none"` ou `"transparent"` = sem outlier (default).
+ * Ex.: `outlierColor="#000"` na About me (via Layout `navOutlierColor`).
+ */
 import NavDrawer from '../NavDrawer/NavDrawer.astro';
+
+interface Props {
+  /** Outline color around the flower silhouette. Default: none. */
+  outlierColor?: string;
+}
+
+const { outlierColor } = Astro.props;
+
+function hasOutlierColor(color: string | undefined): color is string {
+  if (color == null) {
+    return false;
+  }
+  const v = color.trim().toLowerCase();
+  return v !== '' && v !== 'none' && v !== 'transparent';
+}
+
+const hasOutlier = hasOutlierColor(outlierColor);
 ---
 
 <div class="nav-menu-wrapper">
     <button
-        class="nav-trigger"
+        class:list={['nav-trigger', { 'nav-trigger--has-outlier': hasOutlier }]}
         id="nav-trigger"
         aria-label="Abrir menu de navegação"
         aria-expanded="false"
         aria-controls="nav-drawer"
+        style={hasOutlier ? `--nav-outlier-color: ${outlierColor}` : undefined}
     >
         <img src="/images/flor-menu.svg" alt="" class="nav-trigger__icon" />
     </button>
@@ -30,6 +56,7 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
         let isOpen = false;
 
         syncBgColorState();
+        syncOutlierColor();
         syncHomeVisibility();
 
         function getFocusables(container: HTMLElement) {
@@ -134,6 +161,24 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
             trigger?.classList.toggle('nav-trigger--light', isDark);
         }
 
+        // NavMenu é transition:persist — a prop SSR só vale no 1º paint.
+        // Layout espelha `navOutlierColor` em body[data-nav-outlier];
+        // relê a cada astro:page-load (mesmo padrão de syncBgColorState).
+        function syncOutlierColor() {
+            const raw = document.body.dataset.navOutlier?.trim() ?? '';
+            const v = raw.toLowerCase();
+            const has = raw !== '' && v !== 'none' && v !== 'transparent';
+
+            trigger?.classList.toggle('nav-trigger--has-outlier', has);
+            if (!trigger) return;
+
+            if (has) {
+                trigger.style.setProperty('--nav-outlier-color', raw);
+            } else {
+                trigger.style.removeProperty('--nav-outlier-color');
+            }
+        }
+
         function syncHomeVisibility() {
             // O mockup não mostra a flor na Home: a navegação ali é feita
             // pelos rótulos coloridos do rodapé (ver M6-05).
@@ -172,6 +217,7 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
                 closeDrawer();
             }
             syncBgColorState();
+            syncOutlierColor();
             syncHomeVisibility();
         });
     }
@@ -208,8 +254,34 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
             transition: width $transition-default $ease-default, height $transition-default $ease-default;
         }
 
+        // Contorno na silhueta (alpha do SVG/PNG) via drop-shadow stack.
+        &--has-outlier &__icon {
+            filter:
+                drop-shadow(1px 0 0 var(--nav-outlier-color))
+                drop-shadow(-1px 0 0 var(--nav-outlier-color))
+                drop-shadow(0 1px 0 var(--nav-outlier-color))
+                drop-shadow(0 -1px 0 var(--nav-outlier-color))
+                drop-shadow(1px 1px 0 var(--nav-outlier-color))
+                drop-shadow(-1px -1px 0 var(--nav-outlier-color))
+                drop-shadow(1px -1px 0 var(--nav-outlier-color))
+                drop-shadow(-1px 1px 0 var(--nav-outlier-color));
+        }
+
         &--light &__icon {
             filter: brightness(2);
+        }
+
+        &--light.nav-trigger--has-outlier &__icon {
+            filter:
+                brightness(2)
+                drop-shadow(1px 0 0 var(--nav-outlier-color))
+                drop-shadow(-1px 0 0 var(--nav-outlier-color))
+                drop-shadow(0 1px 0 var(--nav-outlier-color))
+                drop-shadow(0 -1px 0 var(--nav-outlier-color))
+                drop-shadow(1px 1px 0 var(--nav-outlier-color))
+                drop-shadow(-1px -1px 0 var(--nav-outlier-color))
+                drop-shadow(1px -1px 0 var(--nav-outlier-color))
+                drop-shadow(-1px 1px 0 var(--nav-outlier-color));
         }
     }
 </style>

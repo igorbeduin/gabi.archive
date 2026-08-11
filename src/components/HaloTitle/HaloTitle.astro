@@ -4,8 +4,12 @@
  * - Trás: tipografia sólida na cor do halo + dilatação SVG (silhueta/sticker).
  * - Frente: tipografia idêntica preenchida (sem scale — scale desalinha).
  *
- * Não usa -webkit-text-stroke: stroke grosso cria miter no “v” e buracos
- * even-odd no ponto do “i”. Ver HaloTitle.styles.scss.
+ * Com `popOnHover`: no hover o stack (halo+fill) sobe; no slot original fica
+ * um “ghost” — path SVG tracejado no perímetro da silhueta do halo
+ * (paint glifos → ctx.filter no mesmo SVG filter do halo → contorno → dash).
+ *
+ * Não usa -webkit-text-stroke no halo sólido: stroke grosso cria miter no “v”
+ * e buracos even-odd no ponto do “i”. Ver HaloTitle.styles.scss.
  */
 import DynamicTitle from '../DynamicTitle/DynamicTitle.astro';
 import './HaloTitle.styles.scss';
@@ -42,6 +46,33 @@ interface Props {
    * (halo + fill). Número = em. Default `-0.10em`.
    */
   letterSpacing?: string | number;
+  /**
+   * No hover, sobe o stack (halo+fill) e revela um ghost — contorno
+   * tracejado preto da silhueta do halo — no slot original.
+   * Default `false` — não interfere no hover dos consumidores
+   * (ex.: HomeNav `--fill-color: #fff`).
+   */
+  popOnHover?: boolean;
+  /**
+   * Quanto o stack sobe no hover (`translateY` negativo). Número = em.
+   * Default `0.15em`.
+   */
+  popOffset?: string | number;
+  /**
+   * Espessura do stroke do ghost (SVG path). Número = em.
+   * Default `0.04em`.
+   */
+  popDashThickness?: string | number;
+  /**
+   * Comprimento de cada traço (`stroke-dasharray`). Número = em.
+   * Default `0.12em`.
+   */
+  popDashLength?: string | number;
+  /**
+   * Espaço entre traços (`stroke-dasharray`). Número = em.
+   * Default `0.08em`.
+   */
+  popDashGap?: string | number;
 }
 
 function toEmVar(value: string | number, fallbackEm: string): string {
@@ -65,10 +96,16 @@ const {
   haloSoftness = 0.02,
   haloThreshold = 0,
   letterSpacing = '-0.10em',
+  popOnHover = false,
+  popOffset = '0.15em',
+  popDashThickness = '0.04em',
+  popDashLength = '0.12em',
+  popDashGap = '0.08em',
 } = Astro.props;
 
 // Avoid crypto.randomUUID — unavailable in Storybook Astro SSR renderer.
-const filterId = `halo-dilate-${Math.random().toString(36).slice(2, 11)}`;
+const uid = Math.random().toString(36).slice(2, 11);
+const filterId = `halo-dilate-${uid}`;
 
 // Só inline cores quando a prop veio do consumidor — defaults ficam no SCSS
 // (`--halo-color: #fdc5f6`) para `body[data-bg-color='pink'] .nav-drawer…`
@@ -79,18 +116,37 @@ const layerVars = [
   `--halo-thickness: ${toEmVar(haloThickness, '0.12em')}`,
   `--halo-softness: ${toEmVar(haloSoftness, '0.02em')}`,
   `--halo-threshold: ${haloThreshold}`,
+  popOnHover ? `--pop-offset-em: ${toEmVar(popOffset, '0.15em')}` : '',
+  popOnHover ? `--pop-dash-thickness: ${toEmVar(popDashThickness, '0.04em')}` : '',
+  popOnHover ? `--pop-dash-length: ${toEmVar(popDashLength, '0.12em')}` : '',
+  popOnHover ? `--pop-dash-gap: ${toEmVar(popDashGap, '0.08em')}` : '',
   style,
 ]
   .filter(Boolean)
   .join('; ');
+
+const titleProps = {
+  text,
+  size,
+  preserveCase,
+  letterSpacing,
+} as const;
 ---
 
-<div class:list={['halo-title', className]} style={layerVars} data-halo-title>
+<div
+  class:list={['halo-title', className, { 'halo-title--pop-on-hover': popOnHover }]}
+  style={layerVars}
+  data-halo-title
+  data-pop-on-hover={popOnHover ? '' : undefined}
+>
   {/*
     Filtro SVG por instância (sticker):
     SourceAlpha → dilate → (opcional) blur → threshold alpha → flood.
     O blur arredonda o kernel quadrado do dilate; o threshold devolve
     borda sólida. Radius/blur em px vêm do script (font-size × CSS vars).
+
+    Ghost (popOnHover): SVG <path> com stroke-dasharray no perímetro da
+    silhueta — halo-title.ts aplica o mesmo filter live via ctx.filter.
   */}
   <svg class="halo-title__filter" aria-hidden="true" focusable="false" width="0" height="0">
     <defs>
@@ -127,28 +183,37 @@ const layerVars = [
       </filter>
     </defs>
   </svg>
+
+  {/*
+    Ghost: path SVG no slot original. Contorno = perímetro da silhueta do
+    halo (mesmo filtro do rosa; não outline dos glifos). Só no hover/focus.
+  */}
+  {popOnHover && (
+    <div class="halo-title__ghost" aria-hidden="true" data-halo-ghost>
+      <svg
+        class="halo-title__ghost-svg"
+        focusable="false"
+        data-halo-ghost-svg
+        overflow="visible"
+      >
+        <path class="halo-title__ghost-path" data-halo-ghost-path fill="none"></path>
+      </svg>
+    </div>
+  )}
+
   {/*
     Halo decorativo em span (aria-hidden). Fill carrega a tag semântica.
     CSS força font-size base idêntico — senão letter-spacing em `em` do
     DynamicTitle diverge (span 16px vs h2 24px) e desalinha glifo a glifo.
+    Com popOnHover, o lift sobe no hover; o ghost fica no lugar.
   */}
-  <div class="halo-title__halo" aria-hidden="true" style={`filter: url(#${filterId})`}>
-    <DynamicTitle
-      text={text}
-      tag="span"
-      size={size}
-      preserveCase={preserveCase}
-      letterSpacing={letterSpacing}
-    />
-  </div>
-  <div class="halo-title__fill">
-    <DynamicTitle
-      text={text}
-      tag={tag}
-      size={size}
-      preserveCase={preserveCase}
-      letterSpacing={letterSpacing}
-    />
+  <div class="halo-title__lift">
+    <div class="halo-title__halo" aria-hidden="true" style={`filter: url(#${filterId})`}>
+      <DynamicTitle {...titleProps} tag="span" />
+    </div>
+    <div class="halo-title__fill">
+      <DynamicTitle {...titleProps} tag={tag} />
+    </div>
   </div>
 </div>
 

@@ -62,7 +62,7 @@ export function getPixelTrail(): PixelTrailHandle | null {
 }
 
 export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
-  const { container, colors = DEFAULT_COLORS, density = 2, minDistance = 10 } = options;
+  const { container, colors = DEFAULT_COLORS, density = 1, minDistance = 16 } = options;
 
   const canvas = document.createElement('canvas');
   canvas.className = 'pixel-trail-canvas';
@@ -159,7 +159,7 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
       return;
     }
     const now = performance.now();
-    if (now - lastSpawn < 16) {
+    if (now - lastSpawn < 28) {
       return;
     }
 

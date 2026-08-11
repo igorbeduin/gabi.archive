@@ -8,7 +8,8 @@
  * - `label` — texto principal (+ `stackedLabel` opcional, ex. Trabalhos/Selecionados)
  *
  * Defaults do HaloTitle (thickness 0.12em, softness 0.02, threshold 0) valem
- * sem override. Classes `collage__*` preservadas para e2e existentes.
+ * sem override. Todos os itens usam `popOnHover` (lift + ghost tracejado).
+ * Classes `collage__*` preservadas para e2e existentes.
  *
  * Collage editors (mesmo debug mode da Home) — config-driven via CollageEditable:
  * - Hint: `COLLAGE_HINT_CONFIG` (drag + scale/rotation + textSize + fontWeight)
@@ -36,19 +37,18 @@ interface Props {
   showHint?: boolean;
   hint?: string;
   /**
-   * Leading unitless do stack Trabalhos / Selecionados (default `0.9`).
+   * Leading unitless do stack Trabalhos / Selecionados (default `0.94`).
    * Vira `--nav-trabalhos-line-height` → `margin-top` na 2ª linha
-   * (`(lh - 1) * 150px`; 0.9 ≡ −15px do mockup). Não usa `line-height`
+   * (`(lh - 1) * 150px`; 0.94 ≡ −9px). Não usa `line-height`
    * no wrapper: HaloTitle/DynamicTitle forçam `line-height: 1` e o link
    * é flex column — `line-height` do pai não afeta o gap entre itens.
    */
   trabalhosLineHeight?: number;
   /**
    * Offset horizontal unitless da 2ª linha (Selecionados) relativo a
-   * Trabalhos (default `-0.67`). Vira `--nav-trabalhos-stacked-offset`
+   * Trabalhos (default `-1`). Vira `--nav-trabalhos-stacked-offset`
    * → `translateX(calc(var(--nav-size-token) * factor))` + `padding-left`
-   * compensatório no link (evita colisão com Branding). −0.67 alinha o "l"
-   * sob o "T".
+   * compensatório no link (evita colisão com Branding).
    */
   trabalhosStackedOffset?: number;
   /**
@@ -68,16 +68,16 @@ const {
   items = defaultHomeNavItems,
   showHint = true,
   hint = '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
-  trabalhosLineHeight = 0.9,
-  trabalhosStackedOffset = -0.67,
+  trabalhosLineHeight = 0.94,
+  trabalhosStackedOffset = -1,
   itemSize = 'xl',
   itemGap = 1.5,
   class: className,
 } = Astro.props;
 
 const rootClass = ['collage__footer', className].filter(Boolean).join(' ');
-const lh = Number.isFinite(trabalhosLineHeight) ? trabalhosLineHeight : 0.9;
-const stackOffset = Number.isFinite(trabalhosStackedOffset) ? trabalhosStackedOffset : -0.67;
+const lh = Number.isFinite(trabalhosLineHeight) ? trabalhosLineHeight : 0.94;
+const stackOffset = Number.isFinite(trabalhosStackedOffset) ? trabalhosStackedOffset : -1;
 const size: CollageTitleSize = COLLAGE_TITLE_SIZES.includes(itemSize) ? itemSize : 'xl';
 const gap = Number.isFinite(itemGap) ? itemGap : 1.5;
 const rootStyle = [
@@ -125,6 +125,7 @@ const navConfig = collageConfig(COLLAGE_NAV_CONFIG, {
                 tag="span"
                 size={size}
                 haloColor={item.haloColor}
+                popOnHover
               />
               <HaloTitle
                 text={item.stackedLabel}
@@ -132,6 +133,7 @@ const navConfig = collageConfig(COLLAGE_NAV_CONFIG, {
                 size={size}
                 haloColor={item.haloColor}
                 class="collage__nav-trabalhos-stacked"
+                popOnHover
               />
             </a>
           ) : (
@@ -141,6 +143,7 @@ const navConfig = collageConfig(COLLAGE_NAV_CONFIG, {
                 tag="span"
                 size={size}
                 haloColor={item.haloColor}
+                popOnHover
               />
             </a>
           )

@@ -50,19 +50,19 @@
   display: inline-flex;
   color: inherit;
   text-decoration: none;
-  // Mesmo grow do NavDrawer (`nav-drawer__link`): scale 1.05 / $transition-fast.
-  transition: transform $transition-fast;
 
-  // Fill do HaloTitle acompanha hover; halo permanece em `--halo-color`.
-  .halo-title__fill {
-    transition: color $transition-fast;
-  }
+  // Hover/focus do link: dispara popOnHover em todos os HaloTitle filhos
+  // (stack Trabalhos/Selecionados + focus no <a>, que não entra no
+  // :focus-within do HaloTitle). Sem fill branco nem scale — o efeito é
+  // só o lift + ghost tracejado do HaloTitle.
+  &:hover .halo-title--pop-on-hover,
+  &:focus-visible .halo-title--pop-on-hover {
+    .halo-title__lift {
+      transform: translateY(calc(-1 * var(--pop-offset)));
+    }
 
-  &:hover {
-    transform: scale(1.05);
-
-    .halo-title {
-      --fill-color: #fff;
+    .halo-title__ghost {
+      opacity: 1;
     }
   }
 
@@ -76,22 +76,29 @@
   flex-direction: column;
   align-items: center;
   // Reserva o hang da 2ª linha (padding) para o translate não invadir Branding.
-  // Fator unitless via `--nav-trabalhos-stacked-offset` (prop; default −0.67
-  // alinha o "l" de Selecionados sob o "T" de Trabalhos). Escala com o token
-  // tipográfico ativo (`--nav-size-token` no `.collage__nav`).
+  // Fator unitless via `--nav-trabalhos-stacked-offset` (prop; default −1).
+  // Escala com o token tipográfico ativo (`--nav-size-token` no `.collage__nav`).
   --nav-trabalhos-stack-shift: calc(
-    var(--nav-size-token) * var(--nav-trabalhos-stacked-offset, -0.67)
+    var(--nav-size-token) * var(--nav-trabalhos-stacked-offset, -1)
   );
   padding-left: calc(-1 * var(--nav-trabalhos-stack-shift));
+
+  // Linha de cima (Trabalhos) fica abaixo quando as linhas se sobrepõem.
+  > .halo-title {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 // Segunda linha: empilhamento vertical + offset horizontal.
 // `margin-top` (não `line-height` no pai): filhos HaloTitle são flex items
 // com `line-height: 1` próprio — o leading do wrapper era ignorado.
-// Escala: (lh - 1) * 150px → lh 0.9 ≡ −15px (M6-02 / mockup).
+// Escala: (lh - 1) * 150px → lh 0.94 ≡ −9px.
+// z-index > linha de cima para "Selecionados" cobrir "Trabalhos" no overlap.
 .collage__nav-trabalhos-stacked {
   margin-top: calc(
-    (var(--nav-trabalhos-line-height, 0.9) - 1) * 150px
+    (var(--nav-trabalhos-line-height, 0.94) - 1) * 150px
   );
   transform: translateX(var(--nav-trabalhos-stack-shift));
+  z-index: 2;
 }

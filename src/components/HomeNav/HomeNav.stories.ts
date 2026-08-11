@@ -17,7 +17,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Menu do rodapé da Home. Hint via `HomeNavHint` dentro de `CollageEditable` id=`hint` (`COLLAGE_HINT_CONFIG`: ângulo/escala + textSize + fontWeight). Links dentro de `CollageEditable` id=`nav` (`COLLAGE_NAV_CONFIG`: gap + size tipográfico; sem rotação). Cada item leva `href` e `haloColor`.',
+          'Menu do rodapé da Home. Hint via `HomeNavHint` dentro de `CollageEditable` id=`hint` (`COLLAGE_HINT_CONFIG`: ângulo/escala + textSize + fontWeight). Links dentro de `CollageEditable` id=`nav` (`COLLAGE_NAV_CONFIG`: gap + size tipográfico; sem rotação). Cada item leva `href` e `haloColor`. HaloTitles com `popOnHover` (lift + ghost tracejado no hover/focus do link).',
       },
     },
   },
@@ -37,12 +37,12 @@ const meta = {
     trabalhosLineHeight: {
       control: { type: 'range', min: 0.85, max: 1.05, step: 0.005 },
       description:
-        'Leading unitless do stack Trabalhos / Selecionados → margin-top da 2ª linha ((lh − 1) × 150px; 0.9 ≡ −15px)',
+        'Leading unitless do stack Trabalhos / Selecionados → margin-top da 2ª linha ((lh − 1) × 150px; 0.94 ≡ −9px)',
     },
     trabalhosStackedOffset: {
-      control: { type: 'range', min: -1.2, max: 0, step: 0.01 },
+      control: { type: 'range', min: -1.5, max: 0, step: 0.01 },
       description:
-        'Offset horizontal unitless da 2ª linha (× --nav-size-token) → translateX + padding-left; −0.67 alinha "l" sob "T"',
+        'Offset horizontal unitless da 2ª linha (× --nav-size-token) → translateX + padding-left; default −1',
     },
     itemSize: {
       control: 'select',
@@ -58,8 +58,8 @@ const meta = {
     items: [...defaultHomeNavItems],
     showHint: true,
     hint: '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
-    trabalhosLineHeight: 0.9,
-    trabalhosStackedOffset: -0.67,
+    trabalhosLineHeight: 0.94,
+    trabalhosStackedOffset: -1,
     itemSize: 'xl',
     itemGap: 1.5,
   },

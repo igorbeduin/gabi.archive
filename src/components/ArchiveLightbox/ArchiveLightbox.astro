@@ -1,0 +1,347 @@
+---
+/**
+ * Modal do Acervo: imagem grande com a mesma moldura rosa + legenda do card,
+ * mas a descrição quebra linha (sem truncar). Fecha no X, backdrop ou Escape.
+ * O `<dialog>` nativo cobre focus trap leve via showModal().
+ */
+---
+
+<dialog
+  class="archive-lightbox"
+  data-archive-lightbox
+  aria-label="Detalhe do item do acervo"
+>
+  <div class="archive-lightbox__shell">
+    <button
+      type="button"
+      class="archive-lightbox__close"
+      data-archive-lightbox-close
+      aria-label="Fechar"
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+
+    <figure class="archive-lightbox__figure" data-archive-lightbox-figure>
+      <div class="archive-lightbox__image-wrap">
+        <picture data-archive-lightbox-picture>
+          <source data-archive-lightbox-avif type="image/avif" />
+          <source data-archive-lightbox-webp type="image/webp" />
+          <img
+            class="archive-lightbox__img"
+            data-archive-lightbox-img
+            alt=""
+            decoding="async"
+          />
+        </picture>
+      </div>
+      <figcaption class="archive-lightbox__caption" data-archive-lightbox-caption>
+        <span class="archive-lightbox__date" data-archive-lightbox-date></span>
+        <span class="archive-lightbox__title" data-archive-lightbox-title></span>
+      </figcaption>
+    </figure>
+  </div>
+</dialog>
+
+<style lang="scss">
+  .archive-lightbox {
+    // Reset do dialog nativo — o “backdrop” é o próprio dialog (fullscreen).
+    margin: 0;
+    padding: $gutter;
+    border: none;
+    max-width: none;
+    max-height: none;
+    width: 100vw;
+    height: 100dvh;
+    background: rgb(10 10 10 / 0.55);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: $color-text-dark;
+    z-index: calc(#{$nav-z-index} + 50);
+
+    &[open] {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    &::backdrop {
+      // Cor/blur já estão no dialog; evita backdrop duplo.
+      background: transparent;
+    }
+
+    &__shell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: min(92vw, 1100px);
+      max-height: min(88dvh, 920px);
+      // Espaço para a legenda abaixo da moldura + botão X.
+      padding: 2.5rem calc(var(--archive-frame, 14px) + 0.5rem)
+        calc(var(--archive-frame, 14px) + 5rem);
+    }
+
+    &__close {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 2;
+      width: 2.25rem;
+      height: 2.25rem;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: $color-bg-pink;
+      color: $color-text-dark;
+      font-size: 1.5rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+
+      &:focus-visible {
+        outline: 2px solid $color-text-dark;
+        outline-offset: 2px;
+      }
+    }
+
+    &__figure {
+      position: relative;
+      // Mesma moldura rosa do card (ArchiveItem --archive-frame).
+      --archive-frame: 14px;
+      margin: 0;
+      max-width: 100%;
+      max-height: 100%;
+      box-shadow: 0 0 0 var(--archive-frame) $color-bg-pink;
+      background: transparent;
+    }
+
+    &__image-wrap {
+      max-width: min(80vw, 960px);
+      max-height: min(70dvh, 720px);
+      overflow: hidden;
+
+      picture,
+      img {
+        display: block;
+        max-width: min(80vw, 960px);
+        max-height: min(70dvh, 720px);
+        width: auto;
+        height: auto;
+        object-fit: contain;
+      }
+    }
+
+    &__caption {
+      position: absolute;
+      // Mesmo ancoramento do tip do card: canto inferior direito da moldura.
+      top: calc(100% + var(--archive-frame));
+      right: calc(-1 * var(--archive-frame));
+      left: auto;
+      bottom: auto;
+      max-width: min(70vw, 28rem);
+      width: max-content;
+      min-width: 0;
+      background: $color-bg-pink;
+      color: $color-text-dark;
+      padding: 0.4rem 0.7rem;
+      font-size: $text-xs;
+      font-family: $font-body;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      text-align: left;
+      line-height: 1.25;
+      z-index: 1;
+    }
+
+    &__date,
+    &__title {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      font-weight: 400;
+      color: $color-text-dark;
+      // Lightbox: quebra linha — sem ellipsis do card pequeno.
+      overflow: visible;
+      text-overflow: unset;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .archive-lightbox {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgb(10 10 10 / 0.72);
+    }
+  }
+</style>
+
+<script>
+  type ArchiveItemPayload = {
+    srcBase: string;
+    ext: string;
+    alt: string;
+    dateLine: string;
+    titleLine: string;
+    width?: number;
+    height?: number;
+  };
+
+  let disposeLightbox: (() => void) | undefined;
+  let lastActive: HTMLElement | null = null;
+  let dragStart: { x: number; y: number } | null = null;
+
+  const DRAG_THRESHOLD_PX = 8;
+
+  function parsePayload(el: HTMLElement): ArchiveItemPayload | null {
+    const srcBase = el.dataset.archiveSrc;
+    if (!srcBase) return null;
+    const widthRaw = el.dataset.archiveWidth;
+    const heightRaw = el.dataset.archiveHeight;
+    return {
+      srcBase,
+      ext: el.dataset.archiveExt || 'jpg',
+      alt: el.dataset.archiveAlt || '',
+      dateLine: el.dataset.archiveDate || '',
+      titleLine: el.dataset.archiveTitle || '',
+      width: widthRaw ? Number(widthRaw) : undefined,
+      height: heightRaw ? Number(heightRaw) : undefined,
+    };
+  }
+
+  function fillDialog(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
+    const avif = dialog.querySelector<HTMLSourceElement>('[data-archive-lightbox-avif]');
+    const webp = dialog.querySelector<HTMLSourceElement>('[data-archive-lightbox-webp]');
+    const img = dialog.querySelector<HTMLImageElement>('[data-archive-lightbox-img]');
+    const dateEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-date]');
+    const titleEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-title]');
+
+    if (avif) avif.srcset = `${payload.srcBase}.avif`;
+    if (webp) webp.srcset = `${payload.srcBase}.webp`;
+    if (img) {
+      img.src = `${payload.srcBase}.${payload.ext}`;
+      img.alt = payload.alt;
+      if (payload.width) img.width = payload.width;
+      else img.removeAttribute('width');
+      if (payload.height) img.height = payload.height;
+      else img.removeAttribute('height');
+    }
+    if (dateEl) dateEl.textContent = payload.dateLine;
+    if (titleEl) titleEl.textContent = payload.titleLine;
+  }
+
+  function openLightbox(dialog: HTMLDialogElement, item: HTMLElement) {
+    const payload = parsePayload(item);
+    if (!payload) return;
+
+    lastActive = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    fillDialog(dialog, payload);
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    document.body.dataset.archiveLightboxOpen = '';
+    dialog.querySelector<HTMLButtonElement>('[data-archive-lightbox-close]')?.focus();
+  }
+
+  function closeLightbox(dialog: HTMLDialogElement) {
+    if (dialog.open) {
+      dialog.close();
+    }
+    delete document.body.dataset.archiveLightboxOpen;
+    lastActive?.focus?.();
+    lastActive = null;
+  }
+
+  function initArchiveLightbox() {
+    disposeLightbox?.();
+
+    const dialog = document.querySelector<HTMLDialogElement>('[data-archive-lightbox]');
+    const gallery = document.getElementById('archive-gallery');
+    if (!dialog || !gallery) {
+      disposeLightbox = undefined;
+      return;
+    }
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest('[data-archive-item]')) return;
+      dragStart = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const start = dragStart;
+      dragStart = null;
+      if (!start) return;
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      const item = target.closest<HTMLElement>('[data-archive-item]');
+      if (!item || !gallery.contains(item)) return;
+
+      const dx = Math.abs(e.clientX - start.x);
+      const dy = Math.abs(e.clientY - start.y);
+      if (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX) return;
+
+      // Clique (não arrasto): abre o detalhe.
+      e.preventDefault();
+      openLightbox(dialog, item);
+    };
+
+    const onKeyDownItem = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.matches('[data-archive-item]')) return;
+      e.preventDefault();
+      openLightbox(dialog, target);
+    };
+
+    const onDialogClick = (e: MouseEvent) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[data-archive-lightbox-close]')) {
+        closeLightbox(dialog);
+        return;
+      }
+      // Clique no backdrop (área do dialog fora do shell/figure).
+      if (target === dialog) {
+        closeLightbox(dialog);
+      }
+    };
+
+    const onDialogCancel = (e: Event) => {
+      // Escape → evento cancel do <dialog>; fechamos e restauramos foco.
+      e.preventDefault();
+      closeLightbox(dialog);
+    };
+
+    gallery.addEventListener('pointerdown', onPointerDown);
+    gallery.addEventListener('pointerup', onPointerUp);
+    gallery.addEventListener('keydown', onKeyDownItem);
+    dialog.addEventListener('click', onDialogClick);
+    dialog.addEventListener('cancel', onDialogCancel);
+
+    const cleanup = () => {
+      gallery.removeEventListener('pointerdown', onPointerDown);
+      gallery.removeEventListener('pointerup', onPointerUp);
+      gallery.removeEventListener('keydown', onKeyDownItem);
+      dialog.removeEventListener('click', onDialogClick);
+      dialog.removeEventListener('cancel', onDialogCancel);
+      if (dialog.open) closeLightbox(dialog);
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeLightbox === cleanup) disposeLightbox = undefined;
+    };
+
+    disposeLightbox = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    if (document.querySelector('[data-archive-lightbox]')) {
+      initArchiveLightbox();
+    }
+  });
+</script>

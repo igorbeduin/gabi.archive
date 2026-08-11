@@ -46,16 +46,16 @@ test.describe('Directory numbering (M6-06)', () => {
   });
 });
 
-test.describe('Branding diagonal stagger (M6-06)', () => {
-  test('each Branding line should sit further left than the one above', async ({ page }) => {
+test.describe('Directory edge alignment (M6-06)', () => {
+  test('Branding lines should share the same right edge', async ({ page }) => {
     await page.goto('/branding');
 
     const rights = await page
       .locator('.directory--right .video-hover-trigger')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right));
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
 
-    expect(rights[1]).toBeLessThan(rights[0] - 8);
-    expect(rights[2]).toBeLessThan(rights[1] - 8);
+    expect(Math.abs(rights[0] - rights[1])).toBeLessThanOrEqual(1);
+    expect(Math.abs(rights[1] - rights[2])).toBeLessThanOrEqual(1);
   });
 
   test('Trabalhos lines should share the same left edge', async ({ page }) => {

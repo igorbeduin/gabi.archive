@@ -1,4 +1,8 @@
-/** Sync SVG feMorphology / blur / threshold for HaloTitle sticker layers. */
+/** Sync SVG feMorphology / blur / threshold for HaloTitle sticker layers.
+ *  For popOnHover, builds a dashed SVG path along the halo perimeter by
+ *  rasterizing the title glyphs, running them through the *same live*
+ *  SVG filter (`ctx.filter = url(#…)`), then tracing the outer contour.
+ */
 
 function cssNumber(root: HTMLElement, prop: string, fallback: number): number {
   const raw =
@@ -20,6 +24,383 @@ function haloSoftnessEm(root: HTMLElement): number {
 /** Alpha cutoff after blur (0–1). Higher → tighter silhouette. */
 function haloThreshold(root: HTMLElement): number {
   return Math.min(0.95, Math.max(0, cssNumber(root, '--halo-threshold', 0)));
+}
+
+function popDashThicknessEm(root: HTMLElement): number {
+  return Math.max(0.01, cssNumber(root, '--pop-dash-thickness', 0.04));
+}
+
+function popDashLengthEm(root: HTMLElement): number {
+  return Math.max(0.02, cssNumber(root, '--pop-dash-length', 0.12));
+}
+
+function popDashGapEm(root: HTMLElement): number {
+  return Math.max(0.01, cssNumber(root, '--pop-dash-gap', 0.08));
+}
+
+function setThresholdMatrix(el: SVGFEColorMatrixElement, t: number): void {
+  const slope = 40;
+  const intercept = -slope * t;
+  el.setAttribute('values', `1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${slope} ${intercept}`);
+}
+
+type Pt = { x: number; y: number };
+
+/**
+ * Moore-neighbor boundary trace on a binary alpha mask.
+ * Returns the longest closed contour (outer perimeter of the halo blob).
+ */
+function extractOuterContour(mask: Uint8Array, w: number, h: number): Pt[] {
+  const at = (x: number, y: number): boolean => {
+    if (x < 0 || y < 0 || x >= w || y >= h) {
+      return false;
+    }
+    return mask[y * w + x] > 0;
+  };
+
+  // Find leftmost solid pixel of the topmost row that has any solid.
+  let startX = -1;
+  let startY = -1;
+  outer: for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (at(x, y) && !at(x - 1, y)) {
+        startX = x;
+        startY = y;
+        break outer;
+      }
+    }
+  }
+  if (startX < 0) {
+    return [];
+  }
+
+  // 8-connected directions clockwise starting east.
+  const dx = [1, 1, 0, -1, -1, -1, 0, 1];
+  const dy = [0, 1, 1, 1, 0, -1, -1, -1];
+
+  const points: Pt[] = [];
+  let x = startX;
+  let y = startY;
+  let dir = 0; // came from west → look east-ish
+  const maxSteps = w * h * 2;
+
+  for (let step = 0; step < maxSteps; step++) {
+    points.push({ x, y });
+    // Start search from dir-2 (turn left bias) for outer contour.
+    let found = false;
+    for (let i = 0; i < 8; i++) {
+      const nd = (dir + 6 + i) % 8; // start two steps back (left)
+      const nx = x + dx[nd];
+      const ny = y + dy[nd];
+      if (at(nx, ny)) {
+        x = nx;
+        y = ny;
+        dir = nd;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      break;
+    }
+    if (x === startX && y === startY && points.length > 8) {
+      break;
+    }
+  }
+
+  return points;
+}
+
+/** Light polyline simplification (every nth + keep turns). */
+function simplifyContour(points: Pt[], step: number): Pt[] {
+  if (points.length <= 8) {
+    return points;
+  }
+  const s = Math.max(1, Math.round(step));
+  const out: Pt[] = [];
+  for (let i = 0; i < points.length; i += s) {
+    out.push(points[i]);
+  }
+  const first = points[0];
+  const last = out[out.length - 1];
+  if (!last || last.x !== first.x || last.y !== first.y) {
+    out.push(first);
+  }
+  return out;
+}
+
+function pointsToPath(points: Pt[], scale: number): string {
+  if (points.length < 3) {
+    return '';
+  }
+  // Canvas px → CSS px in the padded SVG viewBox (0,0 = wrap top-left = fill − pad).
+  // Do NOT subtract pad: that would shift the contour toward the top-left.
+  const to = (p: Pt) => {
+    const x = (p.x + 0.5) / scale;
+    const y = (p.y + 0.5) / scale;
+    return `${x.toFixed(2)} ${y.toFixed(2)}`;
+  };
+  let d = `M ${to(points[0])}`;
+  for (let i = 1; i < points.length; i++) {
+    d += ` L ${to(points[i])}`;
+  }
+  d += ' Z';
+  return d;
+}
+
+/** Chaikin corner-cutting for a closed polyline. */
+function smoothContour(points: Pt[], iterations: number): Pt[] {
+  if (points.length < 4) {
+    return points;
+  }
+  let pts = points[points.length - 1] === points[0] ? points.slice(0, -1) : points.slice();
+  for (let iter = 0; iter < iterations; iter++) {
+    const next: Pt[] = [];
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[i];
+      const p1 = pts[(i + 1) % n];
+      next.push({
+        x: 0.75 * p0.x + 0.25 * p1.x,
+        y: 0.75 * p0.y + 0.25 * p1.y,
+      });
+      next.push({
+        x: 0.25 * p0.x + 0.75 * p1.x,
+        y: 0.25 * p0.y + 0.75 * p1.y,
+      });
+    }
+    pts = next;
+  }
+  pts.push(pts[0]);
+  return pts;
+}
+
+/**
+ * Paint title glyphs into a canvas in CSS-px space (caller may ctx.scale).
+ * Uses layout boxes from the live fill layer so kerning/pixel offset match.
+ * Multi-glyph spans are drawn glyph-by-glyph via Range rects to honor CSS
+ * letter-spacing the same way the HTML halo does.
+ */
+function paintTitleSilhouette(
+  ctx: CanvasRenderingContext2D,
+  fillEl: HTMLElement,
+  origin: DOMRect,
+  pad: number
+): void {
+  const parts = fillEl.querySelectorAll<HTMLElement>(
+    '.dynamic-title__pixel, .dynamic-title__display'
+  );
+  ctx.fillStyle = '#000';
+
+  for (const el of parts) {
+    const text = el.textContent ?? '';
+    if (!text) {
+      continue;
+    }
+    const cs = getComputedStyle(el);
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    // Do not set ctx.letterSpacing when drawing per-glyph — Range rects
+    // already include CSS letter-spacing.
+    if ('letterSpacing' in ctx) {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+    }
+
+    if (text.length === 1) {
+      const r = el.getBoundingClientRect();
+      // alphabetic baseline ≈ bottom of content box minus descender slack;
+      // for display/pixel fonts with line-height:1, box bottom tracks well
+      // after a small ascent-based nudge from actualBoundingBox.
+      ctx.textBaseline = 'middle';
+      const x = r.left - origin.left + pad;
+      const y = r.top - origin.top + pad + r.height / 2;
+      ctx.fillText(text, x, y);
+      continue;
+    }
+
+    // Per-glyph Range boxes match CSS layout (letter-spacing, transforms).
+    const textNode = el.firstChild;
+    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
+      const r = el.getBoundingClientRect();
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, r.left - origin.left + pad, r.top - origin.top + pad + r.height / 2);
+      continue;
+    }
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (!ch || ch === '\n') {
+        continue;
+      }
+      const range = document.createRange();
+      range.setStart(textNode, i);
+      range.setEnd(textNode, i + 1);
+      const rects = range.getClientRects();
+      range.detach?.();
+      const r = rects[0];
+      if (!r || r.width < 0.1) {
+        continue;
+      }
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ch, r.left - origin.left + pad, r.top - origin.top + pad + r.height / 2);
+    }
+  }
+}
+
+/**
+ * Run painted glyphs through the live HaloTitle SVG filter (same morph / blur /
+ * threshold / flood instance as the pink sticker), then return a binary mask.
+ */
+function rasterizeHaloSilhouetteMask(
+  root: HTMLElement,
+  fillEl: HTMLElement,
+  origin: DOMRect,
+  pad: number,
+  scale: number,
+  radius: number,
+  std: number
+): { mask: Uint8Array; cw: number; ch: number } | null {
+  const filterEl = root.querySelector('filter');
+  const morph = root.querySelector('feMorphology[data-halo-morph]');
+  const blur = root.querySelector('feGaussianBlur[data-halo-blur]');
+  if (!(filterEl instanceof SVGFilterElement) || !filterEl.id) {
+    return null;
+  }
+  if (!(morph instanceof SVGFEMorphologyElement)) {
+    return null;
+  }
+
+  const vbW = origin.width + pad * 2;
+  const vbH = origin.height + pad * 2;
+  const cw = Math.ceil(vbW * scale);
+  const ch = Math.ceil(vbH * scale);
+  if (cw < 2 || ch < 2 || cw * ch > 6_000_000) {
+    return null;
+  }
+
+  const src = document.createElement('canvas');
+  src.width = cw;
+  src.height = ch;
+  const srcCtx = src.getContext('2d', { willReadFrequently: true });
+  if (!srcCtx) {
+    return null;
+  }
+  srcCtx.clearRect(0, 0, cw, ch);
+  srcCtx.save();
+  srcCtx.scale(scale, scale);
+  paintTitleSilhouette(srcCtx, fillEl, origin, pad);
+  srcCtx.restore();
+
+  const out = document.createElement('canvas');
+  out.width = cw;
+  out.height = ch;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (!ctx) {
+    return null;
+  }
+
+  // Scale filter kernel to the hi-res canvas so user-space radius matches CSS px
+  // when the source glyphs are painted at `scale`. Restore immediately after
+  // draw so the visible pink halo never keeps the scaled attrs.
+  const prevRadius = morph.getAttribute('radius');
+  const prevStd =
+    blur instanceof SVGFEGaussianBlurElement ? blur.getAttribute('stdDeviation') : null;
+  morph.setAttribute('radius', (radius * scale).toFixed(2));
+  if (blur instanceof SVGFEGaussianBlurElement) {
+    blur.setAttribute('stdDeviation', (std * scale).toFixed(2));
+  }
+
+  try {
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.filter = `url(#${filterEl.id})`;
+    ctx.drawImage(src, 0, 0);
+    ctx.filter = 'none';
+  } finally {
+    if (prevRadius != null) {
+      morph.setAttribute('radius', prevRadius);
+    }
+    if (blur instanceof SVGFEGaussianBlurElement && prevStd != null) {
+      blur.setAttribute('stdDeviation', prevStd);
+    }
+  }
+
+  const data = ctx.getImageData(0, 0, cw, ch).data;
+  const mask = new Uint8Array(cw * ch);
+  // Flood+composite sticker is opaque; tolerate slight AA on the perimeter.
+  for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
+    mask[i] = data[p + 3] >= 128 ? 255 : 0;
+  }
+  return { mask, cw, ch };
+}
+
+function syncGhostPerimeter(
+  root: HTMLElement,
+  fontSize: number,
+  radius: number,
+  std: number,
+  _t: number
+): void {
+  if (!root.hasAttribute('data-pop-on-hover')) {
+    return;
+  }
+
+  const wrap = root.querySelector<HTMLElement>('[data-halo-ghost]');
+  const svg = root.querySelector<SVGSVGElement>('[data-halo-ghost-svg]');
+  const path = root.querySelector<SVGPathElement>('[data-halo-ghost-path]');
+  const fillEl = root.querySelector<HTMLElement>('.halo-title__fill');
+  if (!wrap || !svg || !path || !fillEl) {
+    return;
+  }
+
+  const origin = fillEl.getBoundingClientRect();
+  if (origin.width < 1 || origin.height < 1) {
+    path.setAttribute('d', '');
+    return;
+  }
+
+  const pad = Math.ceil(radius + std * 4 + fontSize * popDashThicknessEm(root) + 8);
+  const scale = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 1) + 1));
+
+  const raster = rasterizeHaloSilhouetteMask(root, fillEl, origin, pad, scale, radius, std);
+  if (!raster) {
+    path.setAttribute('d', '');
+    return;
+  }
+
+  const { mask, cw, ch } = raster;
+  const contour = extractOuterContour(mask, cw, ch);
+  const simplified = smoothContour(
+    simplifyContour(contour, Math.max(2, Math.round(scale * 1.5))),
+    2
+  );
+  const d = pointsToPath(simplified, scale);
+
+  const strokeW = Math.max(1, fontSize * popDashThicknessEm(root));
+  const dash = Math.max(1, fontSize * popDashLengthEm(root));
+  const gap = Math.max(1, fontSize * popDashGapEm(root));
+  const color =
+    root.style.getPropertyValue('--pop-dash-color').trim() ||
+    getComputedStyle(root).getPropertyValue('--pop-dash-color').trim() ||
+    '#000000';
+
+  const vbW = origin.width + pad * 2;
+  const vbH = origin.height + pad * 2;
+  wrap.style.left = `${-pad}px`;
+  wrap.style.top = `${-pad}px`;
+  wrap.style.width = `${vbW}px`;
+  wrap.style.height = `${vbH}px`;
+  svg.setAttribute('viewBox', `0 0 ${vbW.toFixed(2)} ${vbH.toFixed(2)}`);
+  svg.setAttribute('width', String(vbW));
+  svg.setAttribute('height', String(vbH));
+
+  path.setAttribute('d', d);
+  path.setAttribute('stroke', color);
+  path.setAttribute('stroke-width', strokeW.toFixed(2));
+  path.setAttribute('stroke-dasharray', `${dash.toFixed(2)} ${gap.toFixed(2)}`);
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('fill', 'none');
 }
 
 export function syncHaloTitle(root: HTMLElement): void {
@@ -46,19 +427,14 @@ export function syncHaloTitle(root: HTMLElement): void {
 
   // Softness: blur after dilate rounds the square morphology kernel, then
   // threshold re-hardens alpha into a sticker silhouette.
+  const std = fontSize * haloSoftnessEm(root);
   if (blur instanceof SVGFEGaussianBlurElement) {
-    const std = fontSize * haloSoftnessEm(root);
     blur.setAttribute('stdDeviation', std.toFixed(2));
   }
 
+  const t = haloThreshold(root);
   if (threshold instanceof SVGFEColorMatrixElement) {
-    const t = haloThreshold(root);
-    const slope = 40;
-    const intercept = -slope * t;
-    threshold.setAttribute(
-      'values',
-      `1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${slope} ${intercept}`
-    );
+    setThresholdMatrix(threshold, t);
   }
 
   if (flood instanceof SVGFEFloodElement) {
@@ -68,6 +444,15 @@ export function syncHaloTitle(root: HTMLElement): void {
       '#FDC5F6';
     flood.setAttribute('flood-color', color);
   }
+
+  // --pop-offset-em is authored in em of the *title* size; resolve to px so
+  // translateY does not use the root's inherited 16px font-size.
+  if (root.hasAttribute('data-pop-on-hover')) {
+    const popEm = cssNumber(root, '--pop-offset-em', 0.15);
+    root.style.setProperty('--pop-offset', `${(fontSize * popEm).toFixed(2)}px`);
+  }
+
+  syncGhostPerimeter(root, fontSize, radius, std, t);
 }
 
 type HaloRo = ResizeObserver & { __haloObserved?: WeakSet<Element> };
@@ -102,6 +487,17 @@ function observeHaloTitles(): void {
 }
 
 export function initHaloTitles(): void {
-  syncAllHaloTitles();
-  observeHaloTitles();
+  const run = () => {
+    syncAllHaloTitles();
+    observeHaloTitles();
+  };
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(run).catch(run);
+  } else {
+    run();
+  }
+  // Passes after layout/fonts settle (Storybook / Astro hydration).
+  requestAnimationFrame(() => requestAnimationFrame(run));
+  window.setTimeout(run, 100);
+  window.setTimeout(run, 400);
 }

@@ -29,9 +29,18 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
 
 <figure
   class="archive-item"
-  role="group"
-  aria-label={interactive ? title : undefined}
+  role={interactive ? 'button' : 'group'}
+  tabindex={interactive ? 0 : undefined}
+  aria-label={interactive ? `Abrir ${title}` : undefined}
   aria-describedby={tooltipId}
+  data-archive-item={interactive ? '' : undefined}
+  data-archive-src={interactive ? src.replace(/\.[^/.]+$/, '') : undefined}
+  data-archive-ext={interactive ? (ext ?? 'jpg') : undefined}
+  data-archive-alt={interactive ? alt : undefined}
+  data-archive-date={interactive ? dateLine : undefined}
+  data-archive-title={interactive ? titleLine : undefined}
+  data-archive-width={interactive && width ? String(width) : undefined}
+  data-archive-height={interactive && height ? String(height) : undefined}
   style={`--item-height: ${heightVh}vh; --w: ${width ?? 1}; --h: ${height ?? 1};`}
 >
   <div class="archive-item__image-container">
@@ -64,6 +73,18 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
     --archive-frame: 14px;
     box-shadow: 0 0 0 0 $color-bg-pink;
     transition: box-shadow $transition-fast $ease-default;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $color-text-dark;
+      outline-offset: calc(var(--archive-frame) + 2px);
+      z-index: 5;
+      box-shadow: 0 0 0 var(--archive-frame) $color-bg-pink;
+
+      .archive-item__tooltip {
+        opacity: 1;
+      }
+    }
 
     &__image-container {
       height: 100%;

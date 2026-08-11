@@ -1,5 +1,6 @@
 ---
 import ArchiveItem from '../ArchiveItem/ArchiveItem.astro';
+import ArchiveLightbox from '../ArchiveLightbox/ArchiveLightbox.astro';
 
 interface ArchiveEntry {
   src: string;
@@ -64,6 +65,8 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
     </div>
   </div>
 </div>
+
+<ArchiveLightbox />
 
 <style lang="scss">
   .archive-gallery {
@@ -147,9 +150,12 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       preventDefault: true,
       tolerance: 0,
       onChangeY: (self) => {
+        // Lightbox aberto: não roubar o gesto do modal.
+        if (document.body.dataset.archiveLightboxOpen != null) return;
         gallery.scrollLeft += self.deltaY;
       },
       onChangeX: (self) => {
+        if (document.body.dataset.archiveLightboxOpen != null) return;
         // Arrastar para a esquerda revela o que está à direita.
         gallery.scrollLeft -= self.deltaX;
       },

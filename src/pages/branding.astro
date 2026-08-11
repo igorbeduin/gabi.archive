@@ -4,9 +4,9 @@ import Layout from '@layouts/Layout.astro';
 
 /**
  * Ordem e grafias da prancha 08. Sufixo `.01` / alinhamento à direita /
- * escalonamento em diagonal — M6-06. Grafia oficial ainda pendente (7.26):
- * o mockup do diretório usa "Langart" e "Leticila Piercer"; o About usa
- * "Lang'Art" e "Leticila Piercing".
+ * coluna alinhada pela borda direita (números com inset uniforme) — M6-06.
+ * Grafia oficial ainda pendente (7.26): o mockup do diretório usa "Langart"
+ * e "Leticila Piercer"; o About usa "Lang'Art" e "Leticila Piercing".
  *
  * As mídias de hover são placeholders de domínio público
  * (`npm run assets:placeholders`, créditos em `doc/placeholders-credits.md`).
@@ -38,15 +38,13 @@ const brandingProjects = [
 
   <section class="directory directory--right" aria-label="Cases de Branding">
     {brandingProjects.map((p, i) => (
-      <div class={`directory__item directory__item--${i + 1}`}>
-        <ProjectCard
-          title={p.title}
-          slug={p.slug}
-          videoSrc={p.videoSrc}
-          index={i + 1}
-          numberPosition="suffix"
-        />
-      </div>
+      <ProjectCard
+        title={p.title}
+        slug={p.slug}
+        videoSrc={p.videoSrc}
+        index={i + 1}
+        numberPosition="suffix"
+      />
     ))}
   </section>
 </Layout>
@@ -61,23 +59,10 @@ const brandingProjects = [
     width: 100%;
     height: 100%;
 
-    // Mockup: Branding à direita, texto alinhado à direita.
+    // Mockup: Branding à direita; títulos + sufixos alinhados pela borda direita.
     &--right {
       align-items: flex-end;
       text-align: right;
-    }
-
-    &__item {
-      // Escalonamento em diagonal: cada linha seguinte recua da borda direita.
-      &--1 {
-        transform: translateX(0);
-      }
-      &--2 {
-        transform: translateX(-4rem);
-      }
-      &--3 {
-        transform: translateX(-10rem);
-      }
     }
   }
 </style>

@@ -13,6 +13,11 @@ interface Props {
   image?: string;
   type?: 'website' | 'article';
   bgColor?: 'light' | 'dark' | 'pink';
+  /**
+   * Forwarded to NavMenu `outlierColor` (flower silhouette outline).
+   * Also mirrored on `body[data-nav-outlier]` so transition:persist can sync.
+   */
+  navOutlierColor?: string;
 }
 
 const {
@@ -21,6 +26,7 @@ const {
   image,
   type,
   bgColor = 'light',
+  navOutlierColor,
 } = Astro.props;
 
 const currentPath = Astro.url.pathname;
@@ -43,11 +49,16 @@ const currentPath = Astro.url.pathname;
         <slot name="head" />
     </head>
 
-    <body class:list={[`bg-${bgColor}`]} data-path={currentPath} data-bg-color={bgColor}>
+    <body
+        class:list={[`bg-${bgColor}`]}
+        data-path={currentPath}
+        data-bg-color={bgColor}
+        data-nav-outlier={navOutlierColor}
+    >
         <a href="#main-content" class="skip-link">Pular para o conteúdo</a>
         
         <nav transition:persist="nav-menu" class="global-nav">
-            <NavMenu />
+            <NavMenu outlierColor={navOutlierColor} />
         </nav>
 
         <div transition:persist="return-button" class="global-return">

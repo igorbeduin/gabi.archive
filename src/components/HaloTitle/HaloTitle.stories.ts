@@ -35,6 +35,27 @@ const meta = {
       control: { type: 'range', min: -1.0, max: 0.1, step: 0.01 },
       description: 'Letter-spacing (em) nas duas camadas. Número unitless → append em',
     },
+    popOnHover: {
+      control: 'boolean',
+      description:
+        'No hover, sobe o stack e revela ghost (anel tracejado preto da silhueta do halo). false = hover dos consumidores intacto',
+    },
+    popOffset: {
+      control: { type: 'range', min: 0.25, max: 1.5, step: 0.01 },
+      description: 'Lift vertical no hover (em). Número unitless → append em. Default 0.25em',
+    },
+    popDashThickness: {
+      control: { type: 'range', min: 0.01, max: 0.12, step: 0.005 },
+      description: 'Espessura do stroke do ghost / SVG path (em). Default 0.04em',
+    },
+    popDashLength: {
+      control: { type: 'range', min: 0.04, max: 0.4, step: 0.01 },
+      description: 'Comprimento de cada traço stroke-dasharray (em). Default 0.12em',
+    },
+    popDashGap: {
+      control: { type: 'range', min: 0.02, max: 0.3, step: 0.01 },
+      description: 'Espaço entre traços stroke-dasharray (em). Default 0.08em',
+    },
   },
   args: {
     text: 'About me',
@@ -47,6 +68,11 @@ const meta = {
     haloSoftness: 0.02,
     haloThreshold: 0,
     letterSpacing: -0.1,
+    popOnHover: false,
+    popOffset: 0.25,
+    popDashThickness: 0.04,
+    popDashLength: 0.12,
+    popDashGap: 0.08,
   },
 };
 
@@ -138,5 +164,25 @@ export const OnDark = {
   },
   globals: {
     backgrounds: { value: 'dark' },
+  },
+};
+
+/**
+ * Hover: stack sobe (`popOffset`); no slot original, ghost = path SVG
+ * tracejado no perímetro da silhueta do halo (não outline dos glifos).
+ */
+export const PopOnHover = {
+  args: {
+    text: 'About me',
+    size: '3xl',
+    haloColor: '#FDC5F6',
+    fillColor: '#1a1a1a',
+    haloThickness: 0.18,
+    haloSoftness: 0.04,
+    popOnHover: true,
+    popOffset: 0.35,
+    popDashThickness: 0.03,
+    popDashLength: 0.09,
+    popDashGap: 0.07,
   },
 };

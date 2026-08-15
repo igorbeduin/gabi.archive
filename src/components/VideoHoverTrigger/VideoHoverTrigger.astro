@@ -22,7 +22,91 @@ const { videoSrc, slug } = Astro.props;
   // ao mover o cursor de um card para o outro, o leave do primeiro não pode
   // derrubar a mídia que o enter do segundo acabou de pedir (ADR 003).
 
+  // Títulos irmãos só voltam quando o fundo terminou de sumir (`transitionend`
+  // de opacity no #global-bg-video). Re-hover no meio do fade cancela o restore.
+  let pendingSiblingRestore = false;
+  let fadeListenerBound = false;
+
+  function hoverBackground(): HTMLElement | null {
+    const el = document.getElementById('global-bg-video');
+    return el instanceof HTMLElement ? el : null;
+  }
+
+  function hoverBackgroundGone(bg: HTMLElement | null): boolean {
+    if (!bg) {
+      return true;
+    }
+    return parseFloat(getComputedStyle(bg).opacity) < 0.01;
+  }
+
+  function finishPendingSiblingRestore() {
+    if (!pendingSiblingRestore) {
+      return;
+    }
+    pendingSiblingRestore = false;
+    document.querySelectorAll('.directory--sibling-hover').forEach((directory) => {
+      if (directory.querySelector('.video-hover-trigger.is-hovered')) {
+        return;
+      }
+      directory.classList.remove('directory--sibling-hover');
+    });
+  }
+
+  function cancelPendingSiblingRestore() {
+    pendingSiblingRestore = false;
+  }
+
+  function scheduleSiblingRestore() {
+    pendingSiblingRestore = true;
+    bindHoverBackgroundFadeListener();
+    if (hoverBackgroundGone(hoverBackground())) {
+      finishPendingSiblingRestore();
+    }
+  }
+
+  function isOpacityFadeOutEvent(event: Event, bg: HTMLElement): boolean {
+    if (event.target && event.target !== bg) {
+      return false;
+    }
+    const propertyName = (event as TransitionEvent).propertyName;
+    if (
+      propertyName &&
+      propertyName !== 'opacity' &&
+      propertyName !== 'background' &&
+      propertyName !== 'background-color'
+    ) {
+      return false;
+    }
+    return hoverBackgroundGone(bg);
+  }
+
+  function bindHoverBackgroundFadeListener() {
+    if (fadeListenerBound) {
+      return;
+    }
+    fadeListenerBound = true;
+
+    window.addEventListener('video-fade-out-complete', () => {
+      if (!hoverBackgroundGone(hoverBackground())) {
+        return;
+      }
+      finishPendingSiblingRestore();
+    });
+
+    const bg = hoverBackground();
+    if (!bg) {
+      return;
+    }
+    bg.addEventListener('transitionend', (event) => {
+      if (!isOpacityFadeOutEvent(event, bg)) {
+        return;
+      }
+      finishPendingSiblingRestore();
+    });
+  }
+
   function initVideoHoverTriggers() {
+    bindHoverBackgroundFadeListener();
     const triggers = document.querySelectorAll('.video-hover-trigger');
 
     triggers.forEach((trigger) => {
@@ -49,6 +133,7 @@ const { videoSrc, slug } = Astro.props;
           return;
         }
         if (active) {
+          cancelPendingSiblingRestore();
           directory.querySelectorAll('.video-hover-trigger.is-hovered').forEach((node) => {
             if (node !== el) {
               node.classList.remove('is-hovered');
@@ -60,7 +145,7 @@ const { videoSrc, slug } = Astro.props;
         }
         el.classList.remove('is-hovered');
         if (!directory.querySelector('.video-hover-trigger.is-hovered')) {
-          directory.classList.remove('directory--sibling-hover');
+          scheduleSiblingRestore();
         }
       }
 
@@ -82,6 +167,7 @@ const { videoSrc, slug } = Astro.props;
   }
 
   document.addEventListener('astro:page-load', () => {
+    cancelPendingSiblingRestore();
     const path = window.location.pathname;
     if (path === '/branding' || path === '/trabalhos') {
       initVideoHoverTriggers();

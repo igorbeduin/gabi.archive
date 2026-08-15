@@ -22,6 +22,35 @@
 <script>
   import { gsap } from 'gsap';
 
+  const FADE_DURATION_S = 0.3;
+
+  function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function fadeDuration() {
+    return prefersReducedMotion() ? 0 : FADE_DURATION_S;
+  }
+
+  /**
+   * O fade é GSAP (ADR 003), não transition CSS — `transitionend` nativo
+   * não dispara. No fim do fade-out avisamos os títulos irmãos: evento
+   * sintético no elemento (propertyName opacity) + `video-fade-out-complete`.
+   */
+  function dispatchHoverBackgroundGone(el: HTMLElement) {
+    try {
+      el.dispatchEvent(
+        new TransitionEvent('transitionend', {
+          propertyName: 'opacity',
+          bubbles: false,
+        })
+      );
+    } catch {
+      // Alguns engines rejeitam TransitionEvent sintético; o CustomEvent abaixo cobre.
+    }
+    window.dispatchEvent(new CustomEvent('video-fade-out-complete'));
+  }
+
   function initGlobalBackgroundVideo() {
     const video = document.getElementById('global-bg-video') as HTMLImageElement;
     if (!video) return;
@@ -48,7 +77,7 @@
 
       gsap.to(video, {
         opacity: 1,
-        duration: 0.3,
+        duration: fadeDuration(),
         ease: 'power2.out',
         overwrite: true,
       });
@@ -58,15 +87,20 @@
       gsap.killTweensOf(video);
 
       isVisible = false;
+      currentSrc = '';
+
+      const currentOpacity = Number(gsap.getProperty(video, 'opacity'));
+      const duration = currentOpacity < 0.01 ? 0 : fadeDuration();
 
       gsap.to(video, {
         opacity: 0,
-        duration: 0.3,
+        duration,
         ease: 'power2.in',
         overwrite: true,
+        onComplete: () => {
+          dispatchHoverBackgroundGone(video);
+        },
       });
-
-      currentSrc = '';
     }
 
     window.addEventListener('video-play', handlePlay as EventListener);

@@ -97,10 +97,80 @@ test.describe('Directory sibling hide on hover', () => {
       await expect(page.locator('#global-bg-video')).not.toHaveCSS('opacity', '0');
 
       await page.mouse.move(2, 2);
+
+      await expect
+        .poll(async () => {
+          return page.evaluate(() => {
+            const sibling = document.querySelectorAll('.video-hover-trigger')[1];
+            const bg = document.getElementById('global-bg-video');
+            if (!(sibling instanceof HTMLElement) || !bg) {
+              return 'missing';
+            }
+            const fading = Number(getComputedStyle(bg).opacity) > 0.01;
+            const siblingVis = getComputedStyle(sibling).visibility;
+            if (fading && siblingVis !== 'hidden') {
+              return 'siblings-visible-during-fade';
+            }
+            if (!fading && siblingVis !== 'visible') {
+              return 'waiting';
+            }
+            return 'ok';
+          });
+        })
+        .toBe('ok');
+
       await expect(cards.nth(1)).toHaveCSS('visibility', 'visible');
       await expect(cards.nth(2)).toHaveCSS('visibility', 'visible');
+      await expect(page.locator('#global-bg-video')).toHaveCSS('opacity', '0');
     });
   }
+
+  test('re-hover mid-fade keeps siblings hidden for the new item', async ({ page }) => {
+    await page.goto('/branding');
+
+    const cards = page.locator('.video-hover-trigger');
+    await cards.nth(0).hover();
+    await expect(cards.nth(1)).toHaveCSS('visibility', 'hidden');
+
+    await page.mouse.move(2, 2);
+    await cards.nth(1).hover();
+
+    await expect(cards.nth(1)).toHaveCSS('visibility', 'visible');
+    await expect(cards.nth(0)).toHaveCSS('visibility', 'hidden');
+    await expect(cards.nth(2)).toHaveCSS('visibility', 'hidden');
+  });
+
+  test('reduced motion restores siblings once the background is gone', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/branding');
+
+    const cards = page.locator('.video-hover-trigger');
+    await cards.nth(0).hover();
+    await expect(cards.nth(1)).toHaveCSS('visibility', 'hidden');
+
+    await page.mouse.move(2, 2);
+
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const sibling = document.querySelectorAll('.video-hover-trigger')[1];
+          const bg = document.getElementById('global-bg-video');
+          if (!(sibling instanceof HTMLElement) || !bg) {
+            return 'missing';
+          }
+          const fading = Number(getComputedStyle(bg).opacity) > 0.01;
+          const siblingVis = getComputedStyle(sibling).visibility;
+          if (fading && siblingVis !== 'hidden') {
+            return 'siblings-visible-during-fade';
+          }
+          if (!fading && siblingVis !== 'visible') {
+            return 'waiting';
+          }
+          return 'ok';
+        });
+      })
+      .toBe('ok');
+  });
 
   test('keyboard focus should keep siblings visible so Tab still reaches them', async ({
     page,

@@ -140,6 +140,8 @@ body[data-bg-color='pink'] .nav-drawer__link .halo-title {
 // mantêm o espaço (`visibility`, não `display`/`opacity`). Só no
 // mouseenter do trigger — foco por teclado deixa a lista visível para
 // o Tab não pular itens `visibility: hidden`.
+// A classe `directory--sibling-hover` só sai no `transitionend` do
+// fundo (#global-bg-video), para os títulos não voltarem no meio do fade.
 .directory--sibling-hover .video-hover-trigger:not(.is-hovered) {
     visibility: hidden;
 }

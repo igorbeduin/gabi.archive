@@ -49,7 +49,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 
 ### Ciclo de vida do GSAP
 
-Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa limpar no `astro:before-swap`. O padrão vigente é **listener colocalizado** no próprio componente (`ShowcaseLayout.astro`, `ArchiveGallery.astro`):
+Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa limpar no `astro:before-swap`. O padrão vigente é **listener colocalizado** no próprio componente (`Showcase.astro`, `Archive.astro`):
 
 ```js
 const cleanup = () => {
@@ -77,9 +77,14 @@ Use os tokens existentes em vez de valores literais. Se precisar de um token nov
 
 ### Imports
 
-Use os aliases `@components/*` e `@layouts/*` a partir de páginas e do layout. Cada componente vive em `src/components/<Nome>/` com o `.astro` principal e arquivos colocalizados (`.styles.scss`, `.stories.ts`, helpers). Nas páginas/layout: `@components/Home/Home.astro`. Dentro de `src/components/`, imports relativos entre pastas irmãs (`../HomeNav/HomeNav.astro`) são a convenção vigente.
+Use os aliases `@ui/*`, `@pages-content/*`, `@lib/*` e `@layouts/*` a partir de páginas e do layout. Os componentes ficam em duas pastas:
 
-**Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `src/components/CollageEditable/README.md`.
+- **`src/components/ui/`** — kit compartilhado (vários parâmetros). Ex.: `@ui/HaloTitle/HaloTitle.astro`
+- **`src/components/pages-content/`** — miolo de cada rota (`Home/Home.astro` + `components/` locais). Ex.: `@pages-content/Home/Home.astro`
+
+Cada peça continua num diretório próprio com `.astro` + arquivos colocalizados. **`ui` não importa `pages-content`.** O alias `@components/*` ainda aponta para `src/components/` (caminho completo).
+
+**Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `src/components/ui/CollageEditable/README.md`.
 
 Os aliases `@styles/*` estão declarados no `tsconfig.json` mas não são usados hoje. O alias `@stores/*` e as deps Nano Stores foram **removidos** em 11/08/2026 (ADR 006 / 7.6).
 

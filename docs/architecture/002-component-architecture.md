@@ -21,8 +21,13 @@ Adotar a **casca persistente**: `Layout.astro` é o único ponto de montagem dos
 ## Consequências
 
 - Componentes persistentes inicializam **uma única vez**; seus listeners não podem ser registrados dentro de handlers de `astro:page-load`, sob pena de empilhar.
-- Componentes dentro do `<slot />` reinicializam a cada navegação e, por isso, precisam limpar GSAP/Observers no `astro:before-swap` com listener colocalizado (self-remove) — ver `ShowcaseLayout.astro` e `ArchiveGallery.astro`.
+- Componentes dentro do `<slot />` reinicializam a cada navegação e, por isso, precisam limpar GSAP/Observers no `astro:before-swap` com listener colocalizado (self-remove) — ver `Showcase.astro` e `ArchiveContent.astro`.
 - O `Layout.astro` concentra a casca de HTML e o SEO; a limpeza de GSAP ficou nos próprios componentes de miolo.
+
+No disco, a casca e o miolo se separam em duas pastas:
+
+- **`src/components/ui/`** — kit (vários parâmetros): `HaloTitle`, `CollageEditable`, `NavMenu`, `ProjectCard`, etc. Aliases `@ui/*`.
+- **`src/components/pages-content/`** — miolo de cada rota (`Home/Home.astro` + `components/` só daquela página). Alias `@pages-content/*`. Consome `ui`; **`ui` não importa `pages-content`**. `src/pages/` só monta `Layout` + esse miolo.
 
 ---
 

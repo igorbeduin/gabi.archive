@@ -41,7 +41,7 @@ PUBLIC_DEBUG=true
 
 Com debug ativo: HUD (`isScrollingUp` / `isScrollingDown`), editor da colagem via **`CollageEditable`** (wrapper Astro + slot + `CollageEditorConfig` JSON — arraste, Save, dump; controles conforme a config de cada item). Com debug off: colagem estática, só o botão Debug permanece.
 
-Detalhes do padrão e presets: [`src/components/CollageEditable/README.md`](./src/components/CollageEditable/README.md).
+Detalhes do padrão e presets: [`src/components/ui/CollageEditable/README.md`](./src/components/ui/CollageEditable/README.md).
 
 Após mudar `PUBLIC_DEBUG` no env/launch, **reinicie** `npm run dev` (ou faça `build` de novo). Em produção / Pages, deixe unset ou `false` (o botão ainda pode ativar o editor no cliente).
 
@@ -107,7 +107,9 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 │   └── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
 ├── .storybook/                # Storybook (stories em `src/components/**/*.stories.ts`)
 ├── src/
-│   ├── components/            # Um diretório por componente (Astro + estilos/stories colocalizados)
+│   ├── components/
+│   │   ├── ui/                # Kit compartilhado (vários parâmetros)
+│   │   └── pages-content/     # Miolo de cada rota: Home/Home.astro + components/ locais
 │   ├── content/showcase/      # Conteúdo dos Cases, em JSON (ADR 005)
 │   ├── content.config.ts      # Schema da coleção (Content Layer API)
 │   ├── data/
@@ -115,7 +117,7 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 │   │   └── catalogs/          # Manifestos Archive/Directory (ADR 008 / M9)
 │   ├── lib/storage/           # fetchCatalog + resolveMediaUrl (M9; planejado)
 │   ├── layouts/Layout.astro   # Casca única: viewport travado, ClientRouter, SEO
-│   ├── pages/                 # 7 rotas, incluindo a dinâmica showcase/[slug].astro
+│   ├── pages/                 # Cascas de rota: Layout + seção (`index` → `Home`, etc.)
 │   └── styles/                # _variables.scss, _typography.scss, global.scss
 ├── tests/
 │   ├── e2e/                   # Playwright

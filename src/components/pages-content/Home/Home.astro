@@ -50,10 +50,10 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       <CollageEditable id="main" class="collage__main-img" config={COLLAGE_IMAGE_CONFIG}>
         <CenterPortraitGif />
       </CollageEditable>
-      <CollageEditable id="g" class="collage__g-img" config={COLLAGE_IMAGE_CONFIG}>
+      <!-- <CollageEditable id="g" class="collage__g-img" config={COLLAGE_IMAGE_CONFIG}>
         <PearlWordmark />
-      </CollageEditable>
-      <CollageEditable
+      </CollageEditable> -->
+      <!-- <CollageEditable
         id="polaroid"
         class="collage__polaroid"
         config={collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 5 })}
@@ -83,17 +83,17 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
         config={COLLAGE_IMAGE_CONFIG}
       >
         <MultimediaArtist />
-      </CollageEditable>
+      </CollageEditable> -->
     </div>
 
-    <div class="collage__footer">
+    <!-- <div class="collage__footer">
       <CollageEditable id="hint" class="collage__hint" config={COLLAGE_HINT_CONFIG}>
         <HomeNavHint />
       </CollageEditable>
       <CollageEditable id="nav" class="collage__nav-editor" config={COLLAGE_NAV_CONFIG}>
         <HomeNav />
       </CollageEditable>
-    </div>
+    </div> -->
   </div>
 </div>
 
@@ -142,14 +142,12 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
 
 <script>
   import { gsap } from 'gsap';
-  import { Observer } from 'gsap/Observer';
   import { getPixelTrail } from '../../../lib/pixel-trail';
   import {
+    clearCollageEditingState,
     initCollageEditable,
-    readAllCollageItemParams,
+    loadHomeCollageLayout,
   } from '../../ui/CollageEditable/collage-editable';
-
-  gsap.registerPlugin(Observer);
 
   /** Build-time default (Vite). Overridden by localStorage `gabi-debug`. */
   const PUBLIC_DEBUG = import.meta.env.PUBLIC_DEBUG === 'true';
@@ -192,19 +190,9 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     }
 
     const unbindItems = initCollageEditable(stage, { mode: 'play' });
-    const dumpBtn = document.getElementById('home-collage-dump');
-
-    const onDump = (event: Event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const items = readAllCollageItemParams(stage);
-      console.log('[collage-all]', Object.fromEntries(items.map((item) => [item.id, item])));
-    };
-
-    dumpBtn?.addEventListener('click', onDump);
+    loadHomeCollageLayout(stage);
 
     const cleanup = () => {
-      dumpBtn?.removeEventListener('click', onDump);
       unbindItems();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeCollagePlay === cleanup) {
@@ -221,15 +209,18 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     if (home) home.dataset.debugActive = String(on);
 
     const hud = document.getElementById('home-scroll-debug');
-    const dumpBtn = document.getElementById('home-collage-dump');
     const toggle = document.getElementById('home-debug-toggle');
 
     if (hud) hud.hidden = !on;
-    if (dumpBtn) dumpBtn.hidden = !on;
 
     if (toggle) {
       toggle.setAttribute('aria-pressed', String(on));
       toggle.textContent = on ? 'Debug on' : 'Debug';
+    }
+
+    if (!on) {
+      const stage = document.getElementById('home-collage-stage');
+      if (stage) clearCollageEditingState(stage);
     }
   }
 
@@ -356,23 +347,11 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       scheduleIdle();
     };
 
-    // Wheel nativo em capture: a camada global do trail não pode engolir o gesto.
-    // Observer cobre touch/pointer (arraste) como no restante do site.
+    // Só wheel (roda / trackpad). GSAP Observer com touch/pointer tratava
+    // click-drag como scroll — flags de debug e chaveiro devem refletir scroll real.
     const onWheel = (event: WheelEvent) => {
       onIntent(event.deltaY);
     };
-
-    const observer = Observer.create({
-      target: home,
-      type: 'touch,pointer',
-      tolerance: 10,
-      // Never steal clicks from HomeNav links / debug controls.
-      preventDefault: false,
-      ignore: 'a, button, input, select, textarea, label, [data-collage-controls]',
-      onChangeY: (self) => {
-        onIntent(self.deltaY);
-      },
-    });
 
     window.addEventListener('wheel', onWheel, { capture: true, passive: true });
 
@@ -383,7 +362,6 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
         gsap.set(chaveiro, { clearProps: 'transform' });
       }
       window.removeEventListener('wheel', onWheel, { capture: true });
-      observer.kill();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeHomeScrollDirection === cleanup) {
         disposeHomeScrollDirection = undefined;

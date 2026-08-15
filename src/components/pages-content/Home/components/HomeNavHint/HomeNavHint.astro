@@ -1,0 +1,23 @@
+---
+/**
+ * HomeNavHint — linha de convite acima da nav da Home.
+ *
+ * Presentational (`<p>`). Home wraps with CollageEditable id=`hint`
+ * (`COLLAGE_HINT_CONFIG`, class `collage__hint`) as a sibling of `HomeNav`
+ * in `.collage__footer`. Editor typography lives in `CollageEditable.styles.scss`.
+ */
+import './HomeNavHint.styles.scss';
+
+interface Props {
+  /** Texto do hint. */
+  text?: string;
+  class?: string;
+}
+
+const { text = '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)', class: className } =
+  Astro.props;
+
+const rootClass = ['home-nav-hint', className].filter(Boolean).join(' ');
+---
+
+<p class={rootClass}>{text}</p>

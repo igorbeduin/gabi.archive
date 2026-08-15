@@ -1,0 +1,98 @@
+---
+/**
+ * HomeDebugChrome — botões de debug da Home: dump da colagem + toggle do HUD.
+ * Dump fica `hidden` com o mesmo gate de `publicDebug`; o toggle fica sempre visível.
+ * O script da Home liga `#home-collage-dump` e `#home-debug-toggle` por id.
+ */
+interface Props {
+  publicDebug: boolean;
+}
+
+const { publicDebug } = Astro.props;
+---
+
+<button
+  type="button"
+  class="home-collage-dump"
+  id="home-collage-dump"
+  data-temp-debug="collage-dump"
+  hidden={!publicDebug}
+>
+  Dump all collage params
+</button>
+
+<button
+  type="button"
+  class="home-debug-toggle"
+  id="home-debug-toggle"
+  aria-pressed={publicDebug ? 'true' : 'false'}
+  title="Liga/desliga o HUD de scroll"
+>
+  Debug
+</button>
+
+<style lang="scss">
+  // TEMP: abaixo do HUD de scroll — dump de todos os itens da colagem.
+  .home-collage-dump {
+    position: fixed;
+    top: calc(#{$gutter} + 6.5rem);
+    right: $gutter;
+    z-index: calc(#{$nav-z-index} + 1);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.95);
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &[hidden] {
+      display: none !important;
+    }
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  // Sempre visível: ativa/desativa debug em runtime (localStorage `gabi-debug`).
+  .home-debug-toggle {
+    position: fixed;
+    bottom: $gutter;
+    right: $gutter;
+    z-index: calc(#{$nav-z-index} + 1);
+    padding: 0.45rem 0.7rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.95);
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &[aria-pressed='true'] {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:hover {
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+</style>

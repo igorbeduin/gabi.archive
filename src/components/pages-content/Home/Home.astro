@@ -1,0 +1,410 @@
+---
+import CollageEditable from '../../ui/CollageEditable/CollageEditable.astro';
+import {
+  COLLAGE_HINT_CONFIG,
+  COLLAGE_IMAGE_CONFIG,
+  COLLAGE_NAV_CONFIG,
+  collageConfig,
+} from '../../ui/CollageEditable/collage-editable-config';
+import CenterPortraitGif from './components/CenterPortraitGif/CenterPortraitGif.astro';
+import GraphicDesigner from './components/GraphicDesigner/GraphicDesigner.astro';
+import HomeDebugChrome from './components/HomeDebugChrome/HomeDebugChrome.astro';
+import HomeNav from './components/HomeNav/HomeNav.astro';
+import HomeNavHint from './components/HomeNavHint/HomeNavHint.astro';
+import HomeScrollDebug from './components/HomeScrollDebug/HomeScrollDebug.astro';
+import MultimediaArtist from './components/MultimediaArtist/MultimediaArtist.astro';
+import PearlWordmark from './components/PearlWordmark/PearlWordmark.astro';
+import RightFlowerGif from './components/RightFlowerGif/RightFlowerGif.astro';
+import RightGifStar from './components/RightGifStar/RightGifStar.astro';
+import StarKeychain from './components/StarKeychain/StarKeychain.astro';
+
+/**
+ * Build-time default for debug UI (scroll HUD + dump).
+ * Runtime override: localStorage `gabi-debug` (`1` / `0`) via the Debug button.
+ * Collage pieces always run in play mode (drag/rotate/stack).
+ */
+const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
+---
+
+<div
+  class="home-container"
+  id="home-container"
+  data-scrolling-up="false"
+  data-scrolling-down="false"
+  data-public-debug={publicDebug ? 'true' : 'false'}
+  data-debug-active={publicDebug ? 'true' : 'false'}
+>
+  <h1 id="home-heading" class="visually-hidden">Gabi — Designer gráfico e artista multimídia</h1>
+
+  <HomeScrollDebug publicDebug={publicDebug} />
+  <HomeDebugChrome publicDebug={publicDebug} />
+
+  <div class="collage">
+    <div
+      class="collage collage__stage"
+      id="home-collage-stage"
+      data-home-collage-stage
+      role="region"
+      aria-label="Colagem da Home"
+    >
+      <CollageEditable id="main" class="collage__main-img" config={COLLAGE_IMAGE_CONFIG}>
+        <CenterPortraitGif />
+      </CollageEditable>
+      <CollageEditable id="g" class="collage__g-img" config={COLLAGE_IMAGE_CONFIG}>
+        <PearlWordmark />
+      </CollageEditable>
+      <CollageEditable
+        id="polaroid"
+        class="collage__polaroid"
+        config={collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 5 })}
+      >
+        <RightFlowerGif />
+      </CollageEditable>
+      <CollageEditable
+        id="star-right-gif"
+        class="collage__star collage__star--right-gif"
+        config={COLLAGE_IMAGE_CONFIG}
+      >
+        <RightGifStar />
+      </CollageEditable>
+      <CollageEditable id="chaveiro" class="collage__chaveiro" config={COLLAGE_IMAGE_CONFIG}>
+        <StarKeychain />
+      </CollageEditable>
+      <CollageEditable
+        id="text-designer"
+        class="collage__text collage__text--designer"
+        config={COLLAGE_IMAGE_CONFIG}
+      >
+        <GraphicDesigner />
+      </CollageEditable>
+      <CollageEditable
+        id="text-artista"
+        class="collage__text collage__text--artista"
+        config={COLLAGE_IMAGE_CONFIG}
+      >
+        <MultimediaArtist />
+      </CollageEditable>
+    </div>
+
+    <div class="collage__footer">
+      <CollageEditable id="hint" class="collage__hint" config={COLLAGE_HINT_CONFIG}>
+        <HomeNavHint />
+      </CollageEditable>
+      <CollageEditable id="nav" class="collage__nav-editor" config={COLLAGE_NAV_CONFIG}>
+        <HomeNav />
+      </CollageEditable>
+    </div>
+  </div>
+</div>
+
+<style lang="scss">
+  .home-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .collage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    // Play canvas: sticker pieces only (footer hint + HomeNav stay
+    // outside so they are not play items).
+    &__stage {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    // Image sticker positions live in CollageEditable.styles.scss
+    // (`collage__*` on each CollageEditable wrapper), including
+    // `.collage__text--designer` / `--artista` (e2e hooks).
+
+    &__footer {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      position: absolute;
+      bottom: clamp(1rem, 5vh, 3rem);
+      left: 0;
+      z-index: 30;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { Observer } from 'gsap/Observer';
+  import { getPixelTrail } from '../../../lib/pixel-trail';
+  import {
+    initCollageEditable,
+    readAllCollageItemParams,
+  } from '../../ui/CollageEditable/collage-editable';
+
+  gsap.registerPlugin(Observer);
+
+  /** Build-time default (Vite). Overridden by localStorage `gabi-debug`. */
+  const PUBLIC_DEBUG = import.meta.env.PUBLIC_DEBUG === 'true';
+  const DEBUG_STORAGE_KEY = 'gabi-debug';
+
+  // Teardown da última init (módulo persiste entre View Transitions).
+  let disposeHomeScrollDirection: (() => void) | undefined;
+  let disposeCollagePlay: (() => void) | undefined;
+  let disposeDebugToggle: (() => void) | undefined;
+
+  const IDLE_MS = 150;
+  const CHAVEIRO_ROTATION_DEG = 18;
+
+  function readDebugPreference(): boolean {
+    try {
+      const stored = localStorage.getItem(DEBUG_STORAGE_KEY);
+      if (stored === '1') return true;
+      if (stored === '0') return false;
+    } catch {
+      // private mode / blocked storage
+    }
+    return PUBLIC_DEBUG;
+  }
+
+  function writeDebugPreference(on: boolean) {
+    try {
+      localStorage.setItem(DEBUG_STORAGE_KEY, on ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }
+
+  function initHomeCollagePlay() {
+    disposeCollagePlay?.();
+
+    const stage = document.getElementById('home-collage-stage');
+    if (!(stage instanceof HTMLElement)) {
+      disposeCollagePlay = undefined;
+      return;
+    }
+
+    const unbindItems = initCollageEditable(stage, { mode: 'play' });
+    const dumpBtn = document.getElementById('home-collage-dump');
+
+    const onDump = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const items = readAllCollageItemParams(stage);
+      console.log('[collage-all]', Object.fromEntries(items.map((item) => [item.id, item])));
+    };
+
+    dumpBtn?.addEventListener('click', onDump);
+
+    const cleanup = () => {
+      dumpBtn?.removeEventListener('click', onDump);
+      unbindItems();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeCollagePlay === cleanup) {
+        disposeCollagePlay = undefined;
+      }
+    };
+
+    disposeCollagePlay = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  function applyDebugMode(on: boolean) {
+    const home = document.getElementById('home-container');
+    if (home) home.dataset.debugActive = String(on);
+
+    const hud = document.getElementById('home-scroll-debug');
+    const dumpBtn = document.getElementById('home-collage-dump');
+    const toggle = document.getElementById('home-debug-toggle');
+
+    if (hud) hud.hidden = !on;
+    if (dumpBtn) dumpBtn.hidden = !on;
+
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', String(on));
+      toggle.textContent = on ? 'Debug on' : 'Debug';
+    }
+  }
+
+  function initDebugToggle() {
+    disposeDebugToggle?.();
+
+    const toggle = document.getElementById('home-debug-toggle');
+    if (!(toggle instanceof HTMLButtonElement)) return;
+
+    const onClick = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const home = document.getElementById('home-container');
+      const currentlyOn = home?.dataset.debugActive === 'true';
+      const next = !currentlyOn;
+      writeDebugPreference(next);
+      applyDebugMode(next);
+    };
+
+    toggle.addEventListener('click', onClick);
+
+    const cleanup = () => {
+      toggle.removeEventListener('click', onClick);
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeDebugToggle === cleanup) {
+        disposeDebugToggle = undefined;
+      }
+    };
+
+    disposeDebugToggle = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  function initHomeScrollDirection() {
+    disposeHomeScrollDirection?.();
+
+    const home = document.getElementById('home-container');
+    if (!(home instanceof HTMLElement)) return;
+
+    const debugHud = document.getElementById('home-scroll-debug');
+    const chaveiro = document.querySelector<HTMLElement>('[data-home-chaveiro]');
+
+    let isScrollingUp = false;
+    let isScrollingDown = false;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const valueUp = debugHud?.querySelector<HTMLElement>('[data-value="up"]');
+    const valueDown = debugHud?.querySelector<HTMLElement>('[data-value="down"]');
+    const flagUp = debugHud?.querySelector<HTMLElement>('[data-flag="up"]');
+    const flagDown = debugHud?.querySelector<HTMLElement>('[data-flag="down"]');
+
+    const emitFromChaveiro = (up: boolean, down: boolean) => {
+      const trail = getPixelTrail();
+      if (!chaveiro || !trail) return;
+      const biasX = up ? 1 : down ? -1 : 0;
+      trail.emitFromElement(chaveiro, {
+        mode: 'pop',
+        count: 12,
+        biasX,
+      });
+    };
+
+    const syncChaveiro = (up: boolean, down: boolean, emit = true) => {
+      if (!chaveiro) return;
+      // Direita no scroll up; esquerda no scroll down; neutro quando idle.
+      // Origem: centro da borda superior (argola) — alinhado ao CSS top center.
+      const rotation = up ? CHAVEIRO_ROTATION_DEG : down ? -CHAVEIRO_ROTATION_DEG : 0;
+      const chaveiroTween = {
+        rotation,
+        transformOrigin: '50% 0%',
+      } as const;
+      gsap.killTweensOf(chaveiro);
+      if (prefersReduced) {
+        gsap.set(chaveiro, chaveiroTween);
+        return;
+      }
+      gsap.to(chaveiro, {
+        ...chaveiroTween,
+        duration: 0.3,
+        ease: 'power2.out',
+        overwrite: true,
+      });
+      // Partículas saem do chaveiro com pulinho (não só caem).
+      if (emit) emitFromChaveiro(up, down);
+    };
+
+    const paint = () => {
+      home.dataset.scrollingUp = String(isScrollingUp);
+      home.dataset.scrollingDown = String(isScrollingDown);
+
+      if (valueUp) {
+        valueUp.textContent = String(isScrollingUp);
+        valueUp.dataset.active = String(isScrollingUp);
+      }
+      if (valueDown) {
+        valueDown.textContent = String(isScrollingDown);
+        valueDown.dataset.active = String(isScrollingDown);
+      }
+      if (flagUp) flagUp.dataset.active = String(isScrollingUp);
+      if (flagDown) flagDown.dataset.active = String(isScrollingDown);
+    };
+
+    const setDirection = (up: boolean, down: boolean) => {
+      const directionChanged = up !== isScrollingUp || down !== isScrollingDown;
+      isScrollingUp = up;
+      isScrollingDown = down;
+      paint();
+      if (directionChanged) syncChaveiro(up, down);
+    };
+
+    const scheduleIdle = () => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        setDirection(false, false);
+        idleTimer = undefined;
+      }, IDLE_MS);
+    };
+
+    const onIntent = (deltaY: number) => {
+      if (deltaY === 0) return;
+      // deltaY > 0 = conteúdo "para baixo" (gesto de scroll down).
+      setDirection(deltaY < 0, deltaY > 0);
+      scheduleIdle();
+    };
+
+    // Wheel nativo em capture: a camada global do trail não pode engolir o gesto.
+    // Observer cobre touch/pointer (arraste) como no restante do site.
+    const onWheel = (event: WheelEvent) => {
+      onIntent(event.deltaY);
+    };
+
+    const observer = Observer.create({
+      target: home,
+      type: 'touch,pointer',
+      tolerance: 10,
+      // Never steal clicks from HomeNav links / debug controls.
+      preventDefault: false,
+      ignore: 'a, button, input, select, textarea, label, [data-collage-controls]',
+      onChangeY: (self) => {
+        onIntent(self.deltaY);
+      },
+    });
+
+    window.addEventListener('wheel', onWheel, { capture: true, passive: true });
+
+    const cleanup = () => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      if (chaveiro) {
+        gsap.killTweensOf(chaveiro);
+        gsap.set(chaveiro, { clearProps: 'transform' });
+      }
+      window.removeEventListener('wheel', onWheel, { capture: true });
+      observer.kill();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeHomeScrollDirection === cleanup) {
+        disposeHomeScrollDirection = undefined;
+      }
+    };
+
+    disposeHomeScrollDirection = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+    paint();
+    syncChaveiro(false, false, false);
+  }
+
+  const tryInitHome = () => {
+    if (!document.getElementById('home-container')) return;
+    initHomeScrollDirection();
+    initDebugToggle();
+    initHomeCollagePlay();
+    applyDebugMode(readDebugPreference());
+  };
+
+  document.addEventListener('astro:page-load', tryInitHome);
+  // Primeira pintura / HMR: não depender só do page-load.
+  tryInitHome();
+</script>

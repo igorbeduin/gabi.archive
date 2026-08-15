@@ -3,7 +3,7 @@ import {
   DEFAULT_NAV_HALO_COLOR,
   defaultHomeNavItems,
   haloColorForNavHref,
-} from '../../src/components/HomeNav/home-nav';
+} from '../../src/lib/home-nav';
 
 describe('haloColorForNavHref', () => {
   it('maps each HomeNav item to its haloColor', () => {

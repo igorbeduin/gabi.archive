@@ -1,19 +1,8 @@
 ---
-import ArchiveGallery from '@components/ArchiveGallery/ArchiveGallery.astro';
 import Layout from '@layouts/Layout.astro';
-import { fetchCatalog, listArchiveEntries } from '../lib/storage';
-
-/**
- * Acervo via catálogo async no build (ADR 008 / Milestone 9).
- * Designer edita `src/data/catalogs/archive.manifest.json` (order + items).
- * Arte real da Gabi ainda pendente — manifesto atual espelha placeholders AIC.
- */
-const archiveItems = listArchiveEntries(await fetchCatalog('archive')).map((item) => ({
-  ...item,
-  ext: item.ext === 'png' || item.ext === 'jpg' ? item.ext : ('jpg' as const),
-}));
+import Archive from '@pages-content/Archive/Archive.astro';
 ---
 
 <Layout title="Archive">
-  <ArchiveGallery items={archiveItems} />
+  <Archive />
 </Layout>

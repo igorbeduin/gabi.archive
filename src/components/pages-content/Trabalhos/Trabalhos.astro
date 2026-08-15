@@ -1,0 +1,51 @@
+---
+/**
+ * Trabalhos via catálogo async no build (ADR 008 / Milestone 9).
+ * Ordem: `src/data/catalogs/trabalhos.manifest.json`.
+ */
+import { fetchCatalog, listDirectoryEntries } from '@lib/storage';
+import ProjectCard from '@ui/ProjectCard/ProjectCard.astro';
+
+const projects = listDirectoryEntries(await fetchCatalog('trabalhos'));
+---
+
+<Fragment>
+  {
+    projects.map((p) => (
+      <link rel="preload" as="image" href={p.videoSrc} />
+    ))
+  }
+</Fragment>
+
+<h1 class="visually-hidden">Trabalhos Selecionados</h1>
+
+<section class="directory directory--left" aria-label="Trabalhos selecionados">
+  {
+    projects.map((p, i) => (
+      <ProjectCard
+        title={p.title}
+        slug={p.slug}
+        videoSrc={p.videoSrc}
+        index={i + 1}
+        numberPosition="prefix"
+      />
+    ))
+  }
+</section>
+
+<style lang="scss">
+  .directory {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2rem;
+    padding: calc(#{$gutter} + 120px) $gutter $gutter $gutter;
+    width: 100%;
+    height: 100%;
+
+    // Mockup: Trabalhos à esquerda, texto alinhado à esquerda, sem diagonal.
+    &--left {
+      align-items: flex-start;
+    }
+  }
+</style>

@@ -1,0 +1,14 @@
+// Hint do rodapé da Home (Storybook isolado).
+// Na Home a tipografia do item editável vive em
+// `.collage__hint.collage-editable` (CollageEditable.styles).
+// @use explícito: o SSR do Storybook sobe Vite com `configFile: false`
+// e não herda o `additionalData` do astro.config.
+@use '../../styles/variables' as *;
+@use '../../styles/typography' as *;
+
+.home-nav-hint,
+.collage__hint:not(.collage-editable) {
+  margin: 0;
+  font-size: $text-xs;
+  font-family: $font-body;
+}

@@ -1,0 +1,32 @@
+---
+/**
+ * StarredLabel — stacked display label with the large Home star above the copy.
+ *
+ * Always uses `/images/estrela.png` (not `estrelinha.png`, not colored stars).
+ * Layout is star-then-text (column). Home wraps instances with CollageEditable
+ * and positioning classes (`.collage__text--designer` / `--artista`).
+ * `collage__star` / `collage__text-label` stay on internals for e2e hooks.
+ */
+import './StarredLabel.styles.scss';
+
+interface Props {
+  /** Stacked lines (e.g. `['DESIGNER', 'GRÁFICO']`). */
+  lines: readonly string[];
+  class?: string;
+}
+
+const { lines, class: className } = Astro.props;
+const rootClass = ['starred-label', className].filter(Boolean).join(' ');
+---
+
+<div class={rootClass}>
+  <img
+    class="starred-label__star collage__star"
+    src="/images/estrela.png"
+    alt=""
+    draggable="false"
+  />
+  <p class="starred-label__text collage__text-label">
+    {lines.map((line) => <span>{line}</span>)}
+  </p>
+</div>

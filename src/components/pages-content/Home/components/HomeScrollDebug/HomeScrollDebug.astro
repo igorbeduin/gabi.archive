@@ -1,0 +1,86 @@
+---
+/**
+ * HomeScrollDebug — HUD temporário de direção de scroll (isScrollingUp / isScrollingDown).
+ * Visível quando `publicDebug` é true (SSR) ou via toggle runtime (`gabi-debug`).
+ * O script da Home atualiza `[data-flag]` / `[data-value]` por id `#home-scroll-debug`.
+ */
+interface Props {
+  publicDebug: boolean;
+}
+
+const { publicDebug } = Astro.props;
+---
+
+<aside
+  class="home-scroll-debug"
+  id="home-scroll-debug"
+  aria-live="polite"
+  data-temp-debug="scroll-direction"
+  hidden={!publicDebug}
+>
+  <p class="home-scroll-debug__title">scroll debug (temp)</p>
+  <p>
+    <span class="home-scroll-debug__flag" data-flag="up">isScrollingUp</span>
+    <span class="home-scroll-debug__value" data-value="up">false</span>
+  </p>
+  <p>
+    <span class="home-scroll-debug__flag" data-flag="down">isScrollingDown</span>
+    <span class="home-scroll-debug__value" data-value="down">false</span>
+  </p>
+</aside>
+
+<style lang="scss">
+  // TEMP: HUD de direção de scroll — visível com data-debug-active.
+  .home-scroll-debug {
+    position: fixed;
+    top: $gutter;
+    right: $gutter;
+    z-index: calc(#{$nav-z-index} + 1);
+    min-width: 12rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.92);
+    font-family: $font-body;
+    font-size: $text-xs;
+    line-height: 1.4;
+    pointer-events: none;
+
+    &[hidden] {
+      display: none !important;
+    }
+
+    &__title {
+      margin: 0 0 0.5rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    p {
+      margin: 0.25rem 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    &__flag {
+      opacity: 0.55;
+      transition: opacity $transition-fast;
+
+      &[data-active='true'] {
+        opacity: 1;
+        font-weight: 700;
+        color: $color-accent;
+      }
+    }
+
+    &__value {
+      font-variant-numeric: tabular-nums;
+
+      &[data-active='true'] {
+        color: $color-accent;
+        font-weight: 700;
+      }
+    }
+  }
+</style>

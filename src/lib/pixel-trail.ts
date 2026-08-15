@@ -45,7 +45,7 @@ type Particle = {
 };
 
 // Mesmas cores dos rótulos do menu na Home (About / Archive / Colagens /
-// Branding / Trabalhos / Contato) — ver `defaultHomeNavItems` em home-nav.ts.
+// Branding / Trabalhos / Contato) — ver `defaultHomeNavItems` em `src/lib/home-nav.ts`.
 const DEFAULT_COLORS = [
   '#f795e6', // About me
   '#3795f0', // Archive

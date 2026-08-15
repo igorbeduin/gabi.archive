@@ -38,7 +38,7 @@ test.describe('Home chrome first paint (no JS flash)', () => {
 
 /**
  * Bug B — cliques reais no HomeNav devem navegar.
- * Com collage debug on, o drag handle cobria os <a> e chamava preventDefault.
+ * Peças da colagem rodam em play mode no stage; o footer fica fora do stage.
  */
 test.describe('HomeNav link navigation', () => {
   test('clicking a footer nav link navigates (debug off)', async ({ page }) => {
@@ -47,22 +47,25 @@ test.describe('HomeNav link navigation', () => {
     });
     await page.goto('/');
 
-    // Render bypass: no editor chrome until debug turns on.
     await expect(page.locator('[data-collage-controls]')).toHaveCount(0);
+    await expect(page.locator('#home-collage-stage .collage-editable--interactive')).toHaveCount(7);
+    await expect(page.locator('.collage__nav-editor')).not.toHaveClass(
+      /collage-editable--interactive/
+    );
 
     await page.locator('.collage__nav a[href="/about"]').click();
     await expect(page).toHaveURL(/\/about\/?$/);
   });
 
-  test('clicking a footer nav link navigates even when collage debug is on', async ({ page }) => {
+  test('clicking a footer nav link navigates even when debug HUD is on', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('gabi-debug', '1');
     });
     await page.goto('/');
 
     await expect(page.locator('#home-container')).toHaveAttribute('data-debug-active', 'true');
-    await expect(page.locator('.collage__nav-editor')).toHaveClass(/collage-editable--debug/);
-    await expect(page.locator('.collage__nav-editor [data-collage-controls]')).toBeVisible();
+    await expect(page.locator('[data-collage-controls]')).toHaveCount(0);
+    await expect(page.locator('.collage__nav-editor')).not.toHaveClass(/collage-editable--debug/);
 
     await page.locator('.collage__nav a[href="/archive"]').click();
     await expect(page).toHaveURL(/\/archive\/?$/);

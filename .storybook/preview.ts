@@ -3,9 +3,9 @@ import type { Preview } from '@storybook-astro/framework';
 import './preview.scss';
 // CSS dos componentes Astro no iframe: o Container SSR não hoist as folhas
 // importadas no frontmatter do .astro.
-import '../src/components/DynamicTitle/DynamicTitle.styles.scss';
-import '../src/components/HaloTitle/HaloTitle.styles.scss';
-import '../src/components/HomeNav/HomeNav.styles.scss';
+import '../src/components/ui/DynamicTitle/DynamicTitle.styles.scss';
+import '../src/components/ui/HaloTitle/HaloTitle.styles.scss';
+import '../src/components/pages-content/Home/components/HomeNav/HomeNav.styles.scss';
 
 const preview: Preview = {
   parameters: {

@@ -1,0 +1,126 @@
+---
+import { defaultHomeNavItems, type HomeNavItem } from '@lib/home-nav';
+/**
+ * HomeNav — barra de menu da Home: links com HaloTitle.
+ *
+ * Presentational (`<nav>`). Home wraps with CollageEditable id=`nav`
+ * (`COLLAGE_NAV_CONFIG`, class `collage__nav-editor`) as a sibling of
+ * `HomeNavHint` in `.collage__footer`. Editor gap/size live in
+ * `CollageEditable.styles.scss`.
+ *
+ * Cada item declara explicitamente:
+ * - `href` — destino do click
+ * - `haloColor` — cor do outline/halo (passada ao HaloTitle)
+ * - `label` — texto principal (+ `stackedLabel` opcional, ex. Trabalhos/Selecionados)
+ *
+ * Defaults do HaloTitle (thickness 0.12em, softness 0.02, threshold 0) valem
+ * sem override. Todos os itens usam `popOnHover` (lift + ghost tracejado).
+ * Classes `collage__*` preservadas para e2e existentes.
+ */
+import {
+  COLLAGE_TITLE_SIZES,
+  type CollageTitleSize,
+} from '@ui/CollageEditable/collage-editable-config';
+import HaloTitle from '@ui/HaloTitle/HaloTitle.astro';
+import './HomeNav.styles.scss';
+
+interface Props {
+  /** Items do menu — cada um com `href` + `haloColor` + `label`. */
+  items?: readonly HomeNavItem[];
+  /**
+   * Leading unitless do stack Trabalhos / Selecionados (default `0.94`).
+   * Vira `--nav-trabalhos-line-height` → `margin-top` na 2ª linha
+   * (`(lh - 1) * 150px`; 0.94 ≡ −9px). Não usa `line-height`
+   * no wrapper: HaloTitle/DynamicTitle forçam `line-height: 1` e o link
+   * é flex column — `line-height` do pai não afeta o gap entre itens.
+   */
+  trabalhosLineHeight?: number;
+  /**
+   * Offset horizontal unitless da 2ª linha (Selecionados) relativo a
+   * Trabalhos (default `-1`). Vira `--nav-trabalhos-stacked-offset`
+   * → `translateX(calc(var(--nav-size-token) * factor))` + `padding-left`
+   * compensatório no link (evita colisão com Branding).
+   */
+  trabalhosStackedOffset?: number;
+  /**
+   * Token tipográfico dos HaloTitle (DynamicTitle size).
+   * Opções: `xl` | `2xl` | `3xl` | `hero`. Default `xl`.
+   */
+  itemSize?: CollageTitleSize;
+  /**
+   * Gap inicial entre itens do menu, em rem (editor collage / CSS `--nav-gap`).
+   * Default `1.5`. Sem override no editor, o CSS cai no clamp fluido.
+   */
+  itemGap?: number;
+  class?: string;
+}
+
+const {
+  items = defaultHomeNavItems,
+  trabalhosLineHeight = 0.94,
+  trabalhosStackedOffset = -1,
+  itemSize = 'xl',
+  itemGap = 1.5,
+  class: className,
+} = Astro.props;
+
+const lh = Number.isFinite(trabalhosLineHeight) ? trabalhosLineHeight : 0.94;
+const stackOffset = Number.isFinite(trabalhosStackedOffset) ? trabalhosStackedOffset : -1;
+const size: CollageTitleSize = COLLAGE_TITLE_SIZES.includes(itemSize) ? itemSize : 'xl';
+const gap = Number.isFinite(itemGap) ? itemGap : 1.5;
+const navClass = ['collage__nav', className].filter(Boolean).join(' ');
+const navStyle = [
+  `--nav-gap: ${gap}rem`,
+  `--nav-trabalhos-line-height: ${lh}`,
+  `--nav-trabalhos-stacked-offset: ${stackOffset}`,
+].join('; ');
+---
+
+{/*
+    M6-03: as cinco cores originais foram amostradas por pixel da prancha
+    01-home-boas-vindas.jpg. Aproximadas — item 7.30.
+    M6-05: agora são links reais (item 7.11).
+    Colagens entra depois de Archive (mesma ordem do flower drawer);
+    halo pêssego `#ffb07c` para não colidir com Trabalhos (verde) nem
+    com About / Archive / Branding / Contato.
+  */}
+<nav
+  class={navClass}
+  aria-label="Navegação principal"
+  data-nav-size={size}
+  style={navStyle}
+>
+  {
+    items.map((item) =>
+      item.stackedLabel ? (
+        <a href={item.href} class="collage__nav-link collage__nav-trabalhos">
+          <HaloTitle
+            text={item.label}
+            tag="span"
+            size={size}
+            haloColor={item.haloColor}
+            popOnHover
+          />
+          <HaloTitle
+            text={item.stackedLabel}
+            tag="span"
+            size={size}
+            haloColor={item.haloColor}
+            class="collage__nav-trabalhos-stacked"
+            popOnHover
+          />
+        </a>
+      ) : (
+        <a href={item.href} class="collage__nav-link">
+          <HaloTitle
+            text={item.label}
+            tag="span"
+            size={size}
+            haloColor={item.haloColor}
+            popOnHover
+          />
+        </a>
+      )
+    )
+  }
+</nav>

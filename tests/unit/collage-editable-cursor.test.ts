@@ -12,7 +12,7 @@ const collageStyles = readFileSync(
 describe('CollageEditable cursor CSS', () => {
   it('does not apply grab to all interactive pieces in global.scss', () => {
     expect(globalScss).not.toMatch(
-      /html\s+\.collage-editable--interactive\s+\.collage-editable__visual[\s\S]*?cursor:\s*grab/
+      /html\s+\.collage-editable--interactive\s+\.collage-editable__drag-handle[\s\S]*?cursor:\s*grab/
     );
     expect(globalScss).not.toMatch(
       /html\s+\.collage-editable--interactive\s+\.collage-editable__rotate[\s\S]*?cursor:\s*grab/
@@ -32,13 +32,16 @@ describe('CollageEditable cursor CSS', () => {
 
   it('gates play-mode grab on data-collage-editing in CollageEditable.styles.scss', () => {
     expect(collageStyles).toMatch(
-      /&--interactive\[data-collage-editing='true'\]\s+\.collage-editable__visual[\s\S]*cursor:\s*grab/
+      /&--interactive\[data-collage-editing='true'\]\s+\.collage-editable__drag-handle[\s\S]*cursor:\s*grab/
     );
     expect(collageStyles).toMatch(
       /&--interactive\[data-collage-editing='true'\]\s+\.collage-editable__rotate[\s\S]*cursor:\s*grab/
     );
     expect(collageStyles).not.toMatch(
-      /&--interactive\s+\.collage-editable__visual[\s\S]*cursor:\s*grab/
+      /&--interactive\s+\.collage-editable__drag-handle[\s\S]*cursor:\s*grab/
+    );
+    expect(collageStyles).not.toMatch(
+      /&--interactive\[data-collage-editing='true'\]\s+\.collage-editable__visual[\s\S]*cursor:\s*grab/
     );
 
     const rotateBlock = collageStyles.match(/&__rotate\s*\{[\s\S]*?\n\s*\}/)?.[0] ?? '';

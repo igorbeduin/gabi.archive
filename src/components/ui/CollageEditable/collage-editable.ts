@@ -133,6 +133,7 @@ const Z_INDEX_DEFAULT = 20;
 const POSITION_STEP = 1;
 
 const PLAY_HUD_LABELS = {
+  drag: 'Drag',
   positionX: 'X',
   positionY: 'Y',
   rotation: 'Rotação',
@@ -361,7 +362,7 @@ function captureItemOrigin(el: HTMLElement) {
     bottom: el.style.bottom,
     margin: el.style.margin,
     position: el.style.position,
-    zIndex: el.style.zIndex,
+    zIndex: getCollageStackLayer(el).style.zIndex,
     rotationAttr: el.getAttribute('data-rotation'),
     rotation: state.rotation,
   });
@@ -413,8 +414,17 @@ function applyHintTypography(el: HTMLElement, state: ItemState) {
   }
 }
 
+function getCollageVisual(el: HTMLElement): HTMLElement | null {
+  return el.querySelector<HTMLElement>('.collage-editable__visual');
+}
+
+/** Artwork layer — controlled z-index lives here so HUD can escape the piece stack. */
+function getCollageStackLayer(el: HTMLElement): HTMLElement {
+  return getCollageVisual(el) ?? el;
+}
+
 function applyVisual(el: HTMLElement, state: ItemState) {
-  const visual = el.querySelector<HTMLElement>('[data-collage-drag-handle]');
+  const visual = getCollageVisual(el);
   const { config } = state;
 
   if (hasTransform(config) && visual) {
@@ -476,12 +486,14 @@ function toParams(el: HTMLElement, state: ItemState, x: number, y: number): Coll
 
 /** Effective stack layer for an item (inline z-index, else computed, else default). */
 export function readCollageItemZ(el: HTMLElement): number {
-  const inline = Number.parseInt(el.style.zIndex || '', 10);
-  if (Number.isFinite(inline) && el.style.zIndex !== '') {
-    return inline;
+  const layer = getCollageStackLayer(el);
+  const inline = layer.style.zIndex || el.style.zIndex;
+  const parsedInline = Number.parseInt(inline || '', 10);
+  if (Number.isFinite(parsedInline) && inline !== '') {
+    return parsedInline;
   }
   if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-    const computed = window.getComputedStyle(el).zIndex;
+    const computed = window.getComputedStyle(layer).zIndex;
     if (computed !== 'auto') {
       const parsed = Number.parseInt(computed, 10);
       if (Number.isFinite(parsed)) {
@@ -494,7 +506,12 @@ export function readCollageItemZ(el: HTMLElement): number {
 
 function setCollageItemZIndex(el: HTMLElement, collage: HTMLElement, z: number): number {
   const clamped = clampNumber(Math.round(z), Z_INDEX_MIN, Z_INDEX_MAX);
-  el.style.zIndex = String(clamped);
+  const layer = getCollageStackLayer(el);
+  layer.style.zIndex = String(clamped);
+  // Keep the wrapper out of the stack so HUD z-index can sit above sibling pieces.
+  if (layer !== el) {
+    el.style.zIndex = '';
+  }
   const stackTop = Number.parseInt(collage.dataset.collageStackTop ?? String(Z_INDEX_DEFAULT), 10);
   if (clamped > stackTop) {
     collage.dataset.collageStackTop = String(clamped);
@@ -786,7 +803,7 @@ function wrapRotation(deg: number): number {
 }
 
 function pointerAngleDeg(el: HTMLElement, clientX: number, clientY: number): number {
-  const visual = el.querySelector<HTMLElement>('[data-collage-drag-handle]') ?? el;
+  const visual = getCollageVisual(el) ?? el;
   const rect = visual.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
@@ -797,7 +814,7 @@ function bringToFront(el: HTMLElement, collage: HTMLElement) {
   const current = Number.parseInt(collage.dataset.collageStackTop ?? '20', 10);
   const next = Number.isFinite(current) ? current + 1 : 21;
   collage.dataset.collageStackTop = String(next);
-  el.style.zIndex = String(next);
+  setCollageItemZIndex(el, collage, next);
   collage.appendChild(el);
   const zInput = el.querySelector<HTMLInputElement>('[data-collage-z-input]');
   if (zInput) {
@@ -968,9 +985,48 @@ function createPositionAxisChrome(axis: 'x' | 'y', id: string, label: string): P
   return { root, inc, input, dec };
 }
 
+function ensureDragHudGroup(el: HTMLElement, positionHudRoot: HTMLElement): void {
+  const state = getState(el);
+  if (state.config.drag === false) {
+    return;
+  }
+
+  const id = el.dataset.collageEditorItem ?? 'peça';
+  let group = positionHudRoot.querySelector<HTMLElement>('[data-collage-drag-hud]');
+
+  if (!group) {
+    group = document.createElement('div');
+    group.className = 'collage-editable__hud-group collage-editable__position-drag';
+    group.dataset.collageDragHud = '';
+    appendHudLabel(group, PLAY_HUD_LABELS.drag);
+
+    let handle = el.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    if (!handle) {
+      handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'collage-editable__drag-handle';
+      handle.dataset.collageDragHandle = '';
+      handle.setAttribute('aria-label', `Arrastar ${id}`);
+    }
+    group.appendChild(handle);
+    positionHudRoot.insertBefore(group, positionHudRoot.firstChild);
+    return;
+  }
+
+  appendHudLabel(group, PLAY_HUD_LABELS.drag);
+  const handle = el.querySelector<HTMLElement>('[data-collage-drag-handle]');
+  if (handle && handle.parentElement !== group) {
+    group.appendChild(handle);
+  }
+  if (group !== positionHudRoot.firstElementChild) {
+    positionHudRoot.insertBefore(group, positionHudRoot.firstChild);
+  }
+}
+
 function ensurePositionHud(el: HTMLElement, collage: HTMLElement): PositionHud {
   let root = el.querySelector<HTMLElement>('[data-collage-position-hud]');
   if (root) {
+    ensureDragHudGroup(el, root);
     const x = resolvePositionAxisChrome(root, 'x', PLAY_HUD_LABELS.positionX);
     const y = resolvePositionAxisChrome(root, 'y', PLAY_HUD_LABELS.positionY);
     syncPositionPlayInputs(x.input, y.input, el, collage);
@@ -987,6 +1043,7 @@ function ensurePositionHud(el: HTMLElement, collage: HTMLElement): PositionHud {
 
   root.append(x.root, y.root);
   el.appendChild(root);
+  ensureDragHudGroup(el, root);
   syncPositionPlayInputs(x.input, y.input, el, collage);
   return { root, x, y };
 }
@@ -1191,7 +1248,6 @@ function snapshotPlayLayout(collage: HTMLElement): CollagePlayPersistV1 {
     pieces: items.map((el) => {
       const state = getState(el);
       const params = readCollageItemParams(el, collage);
-      const zRaw = Number.parseInt(el.style.zIndex || '', 10);
       const record: CollagePlayPersistV1['pieces'][number] = {
         id: params.id,
         x: params.x,
@@ -1199,8 +1255,8 @@ function snapshotPlayLayout(collage: HTMLElement): CollagePlayPersistV1 {
         rotation: round(state.rotation, 1),
         moved: state.positioned,
       };
-      if (Number.isFinite(zRaw)) {
-        record.z = zRaw;
+      if (params.z != null) {
+        record.z = params.z;
       }
       return record;
     }),
@@ -1228,7 +1284,7 @@ function applyPlayLayout(collage: HTMLElement, data: CollagePlayPersistV1) {
     }
     applyRotation(el, state, piece.rotation);
     if (piece.z != null) {
-      el.style.zIndex = String(piece.z);
+      setCollageItemZIndex(el, collage, piece.z);
     }
     const xInput = el.querySelector<HTMLInputElement>('[data-collage-x-input]');
     const yInput = el.querySelector<HTMLInputElement>('[data-collage-y-input]');
@@ -1257,7 +1313,10 @@ function restoreItemOrigin(el: HTMLElement) {
     el.style.bottom = origin.bottom;
     el.style.margin = origin.margin;
     el.style.position = origin.position;
-    el.style.zIndex = origin.zIndex;
+    getCollageStackLayer(el).style.zIndex = origin.zIndex;
+    if (getCollageStackLayer(el) !== el) {
+      el.style.zIndex = '';
+    }
     if (origin.rotationAttr == null) {
       delete el.dataset.rotation;
     } else {
@@ -1990,16 +2049,6 @@ function bindItem(
       'pointerdown',
       (event) => {
         if (event.button !== 0) {
-          return;
-        }
-        // HomeNav (and any future controls) live inside `__visual` when it is the
-        // drag handle. preventDefault here would swallow the subsequent click and
-        // block <a href> navigation — only start a drag outside interactive targets.
-        const target = event.target;
-        if (
-          target instanceof Element &&
-          target.closest('a[href], button, input, select, textarea, label')
-        ) {
           return;
         }
 

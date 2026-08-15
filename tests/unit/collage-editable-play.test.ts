@@ -25,9 +25,18 @@ function makePassthroughItem(id: string, config = COLLAGE_IMAGE_CONFIG): HTMLEle
 
   const visual = document.createElement('div');
   visual.className = 'collage-editable__visual';
-  visual.dataset.collageDragHandle = 'true';
   visual.innerHTML = '<img alt="" />';
   el.appendChild(visual);
+
+  if (config.drag !== false) {
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'collage-editable__drag-handle';
+    handle.dataset.collageDragHandle = 'true';
+    handle.setAttribute('aria-label', `Arrastar ${id}`);
+    el.appendChild(handle);
+  }
+
   return el;
 }
 
@@ -186,7 +195,7 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(document, { mode: 'play' });
 
-    const visual = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const visual = item.querySelector<HTMLElement>('.collage-editable__visual');
     const input = item.querySelector<HTMLInputElement>('[data-collage-rotation-input]');
     if (!visual || !input) {
       throw new Error('missing rotation chrome');
@@ -211,7 +220,7 @@ describe('CollageEditable play mode', () => {
     const { collage, items } = mountPlayCollage(['flor']);
     const item = items[0];
     mockRect(item, { left: 80, top: 60, width: 120, height: 120 });
-    const visual = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const visual = item.querySelector<HTMLElement>('.collage-editable__visual');
     if (visual) {
       mockRect(visual, { left: 80, top: 60, width: 120, height: 120 });
     }
@@ -267,7 +276,7 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(document, { mode: 'play' });
 
-    const visual = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const visual = item.querySelector<HTMLElement>('.collage-editable__visual');
     const inc = item.querySelector<HTMLButtonElement>('[data-collage-scale-inc]');
     const input = item.querySelector<HTMLInputElement>('[data-collage-scale-input]');
     if (!visual || !inc || !input) {
@@ -297,7 +306,11 @@ describe('CollageEditable play mode', () => {
     pointerDown(backHandle);
 
     expect(collage.lastElementChild).toBe(back);
-    expect(Number(back.style.zIndex)).toBeGreaterThan(Number(front.style.zIndex || '0'));
+    const backZ = back.querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex ?? '';
+    const frontZ =
+      front.querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex ?? '';
+    expect(Number(backZ)).toBeGreaterThan(Number(frontZ || '0'));
+    expect(back.style.zIndex).toBe('');
   });
 
   it('does not rotate on wheel', () => {
@@ -367,7 +380,8 @@ describe('CollageEditable play mode', () => {
     pointerUp();
     const left = first.items[0].style.left;
     const top = first.items[0].style.top;
-    const z = first.items[0].style.zIndex;
+    const z =
+      first.items[0].querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex ?? '';
     dispose();
     document.body.innerHTML = '';
 
@@ -376,7 +390,9 @@ describe('CollageEditable play mode', () => {
 
     expect(second.items[0].style.left).toBe(left);
     expect(second.items[0].style.top).toBe(top);
-    expect(second.items[0].style.zIndex).toBe(z);
+    expect(
+      second.items[0].querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex
+    ).toBe(z);
     expect(second.collage.lastElementChild).toBe(second.items[0]);
   });
 
@@ -402,6 +418,7 @@ describe('CollageEditable play mode', () => {
     expect(flor.style.left).toBe('');
     expect(flor.style.top).toBe('');
     expect(flor.style.zIndex).toBe('');
+    expect(flor.querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex).toBe('');
     expect(collage.firstElementChild).toBe(flor);
   });
 
@@ -562,7 +579,25 @@ describe('CollageEditable play mode', () => {
     const labels = [...item.querySelectorAll('[data-collage-hud-label]')].map(
       (el) => el.textContent
     );
-    expect(labels).toEqual(['X', 'Y', 'Rotação', 'Escala', 'Z-index']);
+    expect(labels).toEqual(['Drag', 'X', 'Y', 'Rotação', 'Escala', 'Z-index']);
+  });
+
+  it('mounts drag handle as first group inside position HUD', () => {
+    const { collage, items } = mountPlayCollage(['main']);
+    const item = items[0];
+
+    initCollageEditable(collage, { mode: 'play' });
+
+    const positionHud = item.querySelector<HTMLElement>('[data-collage-position-hud]');
+    const dragGroup = item.querySelector<HTMLElement>('[data-collage-drag-hud]');
+    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+
+    expect(positionHud).toBeTruthy();
+    expect(dragGroup).toBeTruthy();
+    expect(handle).toBeTruthy();
+    expect(dragGroup?.parentElement).toBe(positionHud);
+    expect(positionHud?.firstElementChild).toBe(dragGroup);
+    expect(handle?.parentElement).toBe(dragGroup);
   });
 
   it('mounts position HUD and syncs x/y while dragging', () => {
@@ -656,6 +691,27 @@ describe('CollageEditable play mode', () => {
     expect(item.style.top).toBe('');
   });
 
+  it('does not drag when pointerdown is on the artwork visual', () => {
+    const { collage, items } = mountPlayCollage(['flor-suave']);
+    const item = items[0];
+
+    initCollageEditable(collage, { mode: 'play' });
+    pressEditToggle(item);
+
+    const visual = item.querySelector<HTMLElement>('.collage-editable__visual');
+    if (!visual) {
+      throw new Error('missing visual');
+    }
+
+    pointerDown(visual, { clientX: 40, clientY: 40 });
+    pointerMove({ clientX: 90, clientY: 100 });
+
+    expect(item.style.left).toBe('');
+    expect(item.style.top).toBe('');
+    expect(readCollageItemParams(item, collage).x).toBe(80);
+    expect(readCollageItemParams(item, collage).y).toBe(60);
+  });
+
   it('does not drag in global edit mode until Editar is pressed', () => {
     const { collage, items } = mountPlayCollage(['flor-suave']);
     const item = items[0];
@@ -680,7 +736,7 @@ describe('CollageEditable play mode', () => {
     const { collage, items } = mountPlayCollage(['flor']);
     const item = items[0];
     mockRect(item, { left: 80, top: 60, width: 120, height: 120 });
-    const visual = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const visual = item.querySelector<HTMLElement>('.collage-editable__visual');
     if (visual) {
       mockRect(visual, { left: 80, top: 60, width: 120, height: 120 });
     }
@@ -819,7 +875,9 @@ describe('CollageEditable play mode', () => {
     const startZ = readCollageItemZ(front);
     inc.click();
     expect(readCollageItemZ(front)).toBe(startZ + 1);
-    expect(front.style.zIndex).toBe(String(startZ + 1));
+    const frontVisual = front.querySelector<HTMLElement>('.collage-editable__visual');
+    expect(frontVisual?.style.zIndex).toBe(String(startZ + 1));
+    expect(front.style.zIndex).toBe('');
 
     const params = readCollageItemParams(front, collage);
     expect(params.z).toBe(startZ + 1);
@@ -867,9 +925,13 @@ describe('CollageEditable play mode', () => {
     expect(stored.items.g?.z).toBe(14);
     expect(stored.items.main?.z).toBe(30);
 
-    main.style.zIndex = '5';
+    const mainVisual = main.querySelector<HTMLElement>('.collage-editable__visual');
+    if (mainVisual) {
+      mainVisual.style.zIndex = '5';
+    }
     expect(loadHomeCollageLayout(stage)).toBe(true);
     expect(readCollageItemZ(main)).toBe(30);
+    expect(main.style.zIndex).toBe('');
 
     localStorage.removeItem(HOME_COLLAGE_STORAGE_KEY);
   });

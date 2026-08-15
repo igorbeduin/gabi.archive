@@ -3,10 +3,16 @@
 @use '../../../styles/variables' as *;
 @use '../../../styles/typography' as *;
 
+// HUD must sit above every sticker. Piece stack z-index lives on `__visual`
+// so this value is not trapped in the wrapper's stacking context.
+$collage-hud-z: 2147483647;
+
 .collage-editable {
   // Absolute positioning comes from `collage__*` classes on the wrapper.
+  // Do not set z-index on this wrapper — it would trap the HUD behind siblings.
 
   &__visual {
+    position: relative;
     transform-origin: center center;
     user-select: none;
     -webkit-user-drag: none;
@@ -30,7 +36,13 @@
   &--debug {
     touch-action: none;
 
-    .collage-editable__visual {
+    > .collage-editable__drag-handle {
+      display: block;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: $collage-hud-z;
       cursor: grab;
 
       &:active {
@@ -47,22 +59,33 @@
     touch-action: none;
   }
 
-  // Grab cursor only when global edit mode is on and the piece is being edited.
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__visual,
+  // Grab cursor only on drag/rotate handles when global edit is on and Editar is on.
+  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__drag-handle,
   #home-container[data-debug-active='true']
     [data-home-collage-stage]
     &--interactive[data-collage-editing='true']
-    .collage-editable__visual,
+    .collage-editable__drag-handle,
   [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__rotate,
   #home-container[data-debug-active='true']
     [data-home-collage-stage]
     &--interactive[data-collage-editing='true']
     .collage-editable__rotate {
     cursor: grab;
+    pointer-events: auto;
 
     &:active {
       cursor: grabbing;
     }
+  }
+
+  // Drag ball in left position HUD — visible only while editing (play HUD).
+  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__position-drag .collage-editable__drag-handle,
+  #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    &--interactive[data-collage-editing='true']
+    .collage-editable__position-drag
+    .collage-editable__drag-handle {
+    display: block;
   }
 
   // Per-item Edit toggle — visible only in global edit mode.
@@ -103,7 +126,7 @@
     top: calc(100% + 0.35rem);
     left: 50%;
     transform: translateX(-50%);
-    z-index: 6;
+    z-index: $collage-hud-z;
     margin: 0;
     padding: 0.2rem 0.55rem;
     border: 1px solid $color-text-dark;
@@ -143,7 +166,7 @@
     top: calc(100% + 2rem);
     left: 50%;
     transform: translateX(-50%);
-    z-index: 6;
+    z-index: $collage-hud-z;
     margin: 0;
     padding: 0.2rem 0.55rem;
     border: 1px solid $color-text-dark;
@@ -180,8 +203,9 @@
     top: 50%;
     right: -0.55rem;
     transform: translateY(-50%);
-    z-index: 5;
-    pointer-events: auto;
+    z-index: $collage-hud-z;
+    // Pass clicks through to the artwork; controls opt back in below.
+    pointer-events: none;
   }
 
   &__position-hud {
@@ -193,10 +217,11 @@
     top: 50%;
     left: -0.55rem;
     transform: translateY(-50%);
-    z-index: 5;
-    pointer-events: auto;
+    z-index: $collage-hud-z;
+    pointer-events: none;
   }
 
+  &__position-drag,
   &__position-x,
   &__position-y {
     display: flex;
@@ -205,7 +230,13 @@
     gap: 0.15rem;
     position: static;
     width: 1.6rem;
-    pointer-events: auto;
+    pointer-events: none;
+  }
+
+  &__position-drag .collage-editable__drag-handle {
+    position: static;
+    transform: none;
+    z-index: auto;
   }
 
   &__position-btn {
@@ -221,6 +252,7 @@
     font-size: 0.95rem;
     line-height: 1;
     cursor: pointer;
+    pointer-events: auto;
     touch-action: none;
 
     &:hover {
@@ -277,6 +309,7 @@
     align-items: center;
     gap: 0.15rem;
     width: 1.6rem;
+    pointer-events: none;
   }
 
   &__hud-label {
@@ -293,12 +326,38 @@
     user-select: none;
   }
 
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'].is-dragging .collage-editable__visual,
+  [data-collage-hud='on'] &--interactive[data-collage-editing='true'].is-dragging .collage-editable__drag-handle,
   #home-container[data-debug-active='true']
     [data-home-collage-stage]
     &--interactive[data-collage-editing='true'].is-dragging
-    .collage-editable__visual {
+    .collage-editable__drag-handle {
     cursor: grabbing;
+  }
+
+  &__drag-handle {
+    display: none;
+    box-sizing: border-box;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+    padding: 0;
+    border: 1px solid $color-text-dark;
+    border-radius: 50%;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    pointer-events: auto;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
   }
 
   // Home debug: keep the dragged piece above siblings. Play mode stacks
@@ -312,7 +371,7 @@
     position: absolute;
     top: 0;
     left: calc(100% + 0.5rem);
-    z-index: 210;
+    z-index: $collage-hud-z;
     display: none;
     flex-direction: column;
     gap: 0.35rem;
@@ -392,6 +451,7 @@
     color: $color-text-dark;
     font-size: 0.95rem;
     line-height: 1;
+    pointer-events: auto;
     touch-action: none;
 
     &:hover {
@@ -460,7 +520,7 @@
     gap: 0.15rem;
     position: static;
     width: 1.6rem;
-    pointer-events: auto;
+    pointer-events: none;
   }
 
   &__scale-btn,
@@ -477,6 +537,7 @@
     font-size: 0.95rem;
     line-height: 1;
     cursor: pointer;
+    pointer-events: auto;
     touch-action: none;
 
     &:hover {
@@ -508,6 +569,7 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
     text-align: center;
+    pointer-events: auto;
 
     &:focus-visible {
       outline: 2px solid $color-accent;
@@ -534,9 +596,12 @@
   position: absolute;
   top: 22%;
   left: 36%;
-  z-index: 10;
   width: clamp(104px, 15vw, 200px);
   max-height: none;
+
+  > .collage-editable__visual {
+    z-index: 10;
+  }
 
   .collage-editable__visual {
     max-height: none;
@@ -556,7 +621,10 @@
   top: 8%;
   right: 18%;
   width: clamp(88px, 12vw, 160px);
-  z-index: 15;
+
+  > .collage-editable__visual {
+    z-index: 15;
+  }
 }
 
 .collage__polaroid.collage-editable {
@@ -564,7 +632,10 @@
   top: 22%;
   right: 12%;
   width: clamp(88px, 12vw, 150px);
-  z-index: 5;
+
+  > .collage-editable__visual {
+    z-index: 5;
+  }
 }
 
 // Star above the right polaroid (`RightGifStar` / estrelinha.png).
@@ -576,7 +647,10 @@
   top: 17%;
   right: 12%;
   width: clamp(20px, 2.5vw, 32px);
-  z-index: 6;
+
+  > .collage-editable__visual {
+    z-index: 6;
+  }
 
   // estrelinha.png is a 1080×1080 artboard; the star is ~117×113 at (407, 320).
   // Crop so `width` is the visible star, not empty canvas.
@@ -601,7 +675,10 @@
   bottom: 12%;
   left: 2%;
   width: clamp(72px, 10vw, 120px);
-  z-index: 12;
+
+  > .collage-editable__visual {
+    z-index: 12;
+  }
 
   // Pivot on the ring (top-center). GSAP scroll rotates the img;
   // debug editor rotates __visual — same origin on both nodes.
@@ -620,7 +697,10 @@
 // Body tokens via `data-text-size` / Aptos weight via `data-font-weight`.
 .collage__hint.collage-editable {
   position: relative;
-  z-index: 31;
+
+  > .collage-editable__visual {
+    z-index: 31;
+  }
 
   .collage-editable__visual {
     display: block;
@@ -682,8 +762,11 @@
 // on drag the TS reparents into `.collage`.
 .collage__nav-editor.collage-editable {
   position: relative;
-  z-index: 30;
   width: 100%;
+
+  > .collage-editable__visual {
+    z-index: 30;
+  }
 
   .collage-editable__visual {
     display: block;
@@ -702,8 +785,11 @@
 // Star size + typography live on StarredLabel.
 .collage__text.collage-editable {
   position: absolute;
-  z-index: 20;
   text-align: left;
+
+  > .collage-editable__visual {
+    z-index: 20;
+  }
 
   .collage-editable__visual {
     display: block;

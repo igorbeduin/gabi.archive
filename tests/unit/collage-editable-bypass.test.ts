@@ -15,9 +15,18 @@ function makePassthroughItem(id: string, config = COLLAGE_IMAGE_CONFIG): HTMLEle
 
   const visual = document.createElement('div');
   visual.className = 'collage-editable__visual';
-  visual.dataset.collageDragHandle = 'true';
   visual.innerHTML = '<img alt="" />';
   el.appendChild(visual);
+
+  if (config.drag !== false) {
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'collage-editable__drag-handle';
+    handle.dataset.collageDragHandle = 'true';
+    handle.setAttribute('aria-label', `Arrastar ${id}`);
+    el.appendChild(handle);
+  }
+
   return el;
 }
 

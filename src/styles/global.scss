@@ -36,21 +36,21 @@ html *:not(input):not(textarea):not(select) {
     cursor: var(--cursor-gabi), auto !important;
 }
 
-html .collage-editable--debug .collage-editable__visual {
+html .collage-editable--debug .collage-editable__drag-handle {
     cursor: grab !important;
 }
 
-html .collage-editable--debug .collage-editable__visual:active,
-html .collage-editable--debug.is-dragging .collage-editable__visual {
+html .collage-editable--debug .collage-editable__drag-handle:active,
+html .collage-editable--debug.is-dragging .collage-editable__drag-handle {
     cursor: grabbing !important;
 }
 
 // Play mode: grab/grabbing only when global edit is on and the piece's Editar is on.
-html [data-collage-hud='on'] .collage-editable--interactive[data-collage-editing='true'] .collage-editable__visual,
+html [data-collage-hud='on'] .collage-editable--interactive[data-collage-editing='true'] .collage-editable__drag-handle,
 html #home-container[data-debug-active='true']
     [data-home-collage-stage]
     .collage-editable--interactive[data-collage-editing='true']
-    .collage-editable__visual,
+    .collage-editable__drag-handle,
 html [data-collage-hud='on'] .collage-editable--interactive[data-collage-editing='true'] .collage-editable__rotate,
 html #home-container[data-debug-active='true']
     [data-home-collage-stage]
@@ -61,11 +61,11 @@ html #home-container[data-debug-active='true']
 
 html [data-collage-hud='on']
     .collage-editable--interactive[data-collage-editing='true']
-    .collage-editable__visual:active,
+    .collage-editable__drag-handle:active,
 html #home-container[data-debug-active='true']
     [data-home-collage-stage]
     .collage-editable--interactive[data-collage-editing='true']
-    .collage-editable__visual:active,
+    .collage-editable__drag-handle:active,
 html [data-collage-hud='on']
     .collage-editable--interactive[data-collage-editing='true']
     .collage-editable__rotate:active,
@@ -75,11 +75,11 @@ html #home-container[data-debug-active='true']
     .collage-editable__rotate:active,
 html [data-collage-hud='on']
     .collage-editable--interactive[data-collage-editing='true'].is-dragging
-    .collage-editable__visual,
+    .collage-editable__drag-handle,
 html #home-container[data-debug-active='true']
     [data-home-collage-stage]
     .collage-editable--interactive[data-collage-editing='true'].is-dragging
-    .collage-editable__visual,
+    .collage-editable__drag-handle,
 html [data-collage-hud='on']
     .collage-editable--interactive[data-collage-editing='true'].is-rotating
     .collage-editable__rotate,

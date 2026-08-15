@@ -74,11 +74,17 @@ const configJson = JSON.stringify(config);
   data-text-size={config.textSize ? textSizeDefault : undefined}
   data-font-weight={config.fontWeight ? fontWeightDefault : undefined}
 >
-  <div
-    class="collage-editable__visual"
-    data-collage-drag-handle={drag ? true : undefined}
-    style={visualStyle}
-  >
+  <div class="collage-editable__visual" style={visualStyle}>
     <slot />
   </div>
+  {
+    drag && (
+      <button
+        type="button"
+        class="collage-editable__drag-handle"
+        data-collage-drag-handle
+        aria-label={`Arrastar ${id}`}
+      />
+    )
+  }
 </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clearHomeCollagePersist,
+  HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_COLLAGE_STORAGE_KEY,
   mergeHomeCollageItems,
   parseHomeCollagePersist,
@@ -12,6 +13,25 @@ describe('collage home persist', () => {
   it('uses a namespaced key separate from colagens', () => {
     expect(HOME_COLLAGE_STORAGE_KEY).toBe('gabi:home-collage');
     expect(HOME_COLLAGE_STORAGE_KEY).not.toBe('gabi:colagens');
+  });
+
+  it('ships build-time defaults for all Home sticker ids', () => {
+    expect(Object.keys(HOME_COLLAGE_DEFAULT_ITEMS).sort()).toEqual([
+      'chaveiro',
+      'g',
+      'main',
+      'polaroid',
+      'star-right-gif',
+      'text-artista',
+      'text-designer',
+    ]);
+    expect(HOME_COLLAGE_DEFAULT_ITEMS.main).toMatchObject({
+      x: 577.5,
+      y: 204.5,
+      scale: 2.35,
+      rotation: 7,
+      z: 50,
+    });
   });
 
   it('parses v1 items and rejects junk', () => {

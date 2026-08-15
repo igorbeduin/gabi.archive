@@ -25,6 +25,7 @@ import {
   COLLAGE_TITLE_SIZES,
 } from './collage-editable-config';
 import {
+  HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_COLLAGE_STORAGE_KEY,
   mergeAndWriteHomeCollagePersist,
   readHomeCollagePersist,
@@ -56,6 +57,7 @@ export {
 } from './collage-editable-config';
 export {
   clearHomeCollagePersist,
+  HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_COLLAGE_STORAGE_KEY,
   mergeHomeCollageItems,
   parseHomeCollagePersist,
@@ -626,7 +628,7 @@ export function applyAllCollageItemParams(
   reorderCollageStack(collage);
 }
 
-/** Restore Home collage layout from localStorage (merge-friendly store). */
+/** Restore Home collage layout from localStorage, or build-time defaults. */
 export function loadHomeCollageLayout(
   root: ParentNode = document,
   key: string = HOME_COLLAGE_STORAGE_KEY
@@ -636,10 +638,10 @@ export function loadHomeCollageLayout(
     return false;
   }
   const stored = readHomeCollagePersist(key);
-  if (!stored) {
-    return false;
-  }
-  applyAllCollageItemParams(collage, Object.values(stored.items));
+  const items = stored
+    ? Object.values(stored.items)
+    : Object.values(HOME_COLLAGE_DEFAULT_ITEMS);
+  applyAllCollageItemParams(collage, items);
   return true;
 }
 

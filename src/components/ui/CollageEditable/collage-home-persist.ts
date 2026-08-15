@@ -27,6 +27,66 @@ export type HomeCollageItemRecord = {
   fontWeight?: CollageFontWeight;
 };
 
+/** Build-time default layout for the Home sticker stage (no localStorage). */
+export const HOME_COLLAGE_DEFAULT_ITEMS: Record<string, HomeCollageItemRecord> = {
+  main: {
+    id: 'main',
+    x: 577.5,
+    y: 204.5,
+    scale: 2.35,
+    rotation: 7,
+    z: 50,
+  },
+  polaroid: {
+    id: 'polaroid',
+    x: 927.41,
+    y: 262.86,
+    scale: 1.5,
+    rotation: -15,
+    z: 60,
+  },
+  g: {
+    id: 'g',
+    x: 843.51,
+    y: 50.54,
+    scale: 1.23,
+    rotation: -25,
+    z: 191,
+  },
+  'star-right-gif': {
+    id: 'star-right-gif',
+    x: 1079.41,
+    y: 233.7,
+    scale: 1,
+    rotation: -0.4,
+    z: 183,
+  },
+  chaveiro: {
+    id: 'chaveiro',
+    x: 293.09,
+    y: 318.52,
+    scale: 2,
+    rotation: -15,
+    z: 194,
+  },
+  'text-artista': {
+    id: 'text-artista',
+    x: 35.4,
+    y: 299.44,
+    scale: 1,
+    rotation: 0,
+    z: 201,
+  },
+  'text-designer': {
+    id: 'text-designer',
+    x: 202.7,
+    y: 28.09,
+    scale: 1,
+    rotation: 0,
+    z: 202,
+  },
+};
+
 export type HomeCollagePersistV1 = {
   v: 1;
   /** Item params keyed by stable collage id (`main`, `g`, `polaroid`, …). */

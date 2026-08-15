@@ -4,7 +4,6 @@ import {
   COLLAGE_HINT_CONFIG,
   COLLAGE_IMAGE_CONFIG,
   COLLAGE_NAV_CONFIG,
-  collageConfig,
 } from '../../ui/CollageEditable/collage-editable-config';
 import CenterPortraitGif from './components/CenterPortraitGif/CenterPortraitGif.astro';
 import GraphicDesigner from './components/GraphicDesigner/GraphicDesigner.astro';
@@ -53,11 +52,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       <CollageEditable id="g" class="collage__g-img" config={COLLAGE_IMAGE_CONFIG}>
         <PearlWordmark />
       </CollageEditable>
-       <CollageEditable
-        id="polaroid"
-        class="collage__polaroid"
-        config={collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 5 })}
-      >
+      <CollageEditable id="polaroid" class="collage__polaroid" config={COLLAGE_IMAGE_CONFIG}>
         <RightFlowerGif />
       </CollageEditable>
       <CollageEditable

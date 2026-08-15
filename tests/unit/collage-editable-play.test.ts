@@ -1025,6 +1025,25 @@ describe('CollageEditable play mode', () => {
     localStorage.removeItem(HOME_COLLAGE_STORAGE_KEY);
   });
 
+  it('loads build-time Home defaults when localStorage is empty', () => {
+    localStorage.removeItem(HOME_COLLAGE_STORAGE_KEY);
+
+    const stage = document.createElement('div');
+    stage.className = 'collage';
+    stage.id = 'home-collage-stage';
+    const main = makePassthroughItem('main');
+    stage.appendChild(main);
+    document.body.appendChild(stage);
+
+    initCollageEditable(stage, { mode: 'play' });
+    expect(loadHomeCollageLayout(stage)).toBe(true);
+    expect(main.style.left).toBe('577.5px');
+    expect(main.style.top).toBe('204.5px');
+    expect(readCollageItemParams(main, stage).scale).toBe(2.35);
+    expect(readCollageItemParams(main, stage).rotation).toBe(7);
+    expect(readCollageItemZ(main)).toBe(50);
+  });
+
   it('does not mount play save button on colagens stage', () => {
     const { items } = mountPlayCollage(['flor-suave']);
     initCollageEditable(document, { mode: 'play', persistKey: COLAGENS_STORAGE_KEY });

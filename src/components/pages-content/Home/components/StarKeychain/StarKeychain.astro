@@ -1,12 +1,15 @@
 ---
 /**
  * StarKeychain — chaveiro-estrela da colagem da Home (`/images/chaveiro.png`).
- * Presentational. Home wraps with CollageEditable id=`chaveiro` (`.collage__chaveiro`)
- * and composes `<ScrollObserver>` around this img for wheel up/down rotation.
+ * Composes ScrollObserver internally (up/down → rotate + estrelinhas).
+ * Home wraps only with CollageEditable id=`chaveiro`.
  */
+import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 ---
 
-<img src="/images/chaveiro.png" alt="Chaveiro estrela" data-home-chaveiro draggable="false" />
+<ScrollObserver>
+  <img src="/images/chaveiro.png" alt="Chaveiro estrela" data-home-chaveiro draggable="false" />
+</ScrollObserver>
 
 <script>
   import { gsap } from 'gsap';

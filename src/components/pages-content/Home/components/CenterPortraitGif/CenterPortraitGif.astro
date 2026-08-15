@@ -1,8 +1,76 @@
 ---
 /**
  * CenterPortraitGif — GIF central da colagem da Home (`/images/gabi.gif`).
- * Presentational. Home wraps with CollageEditable id=`main` (`.collage__main-img`).
+ * Composes ScrollObserver + GifPlayback internally. Home wraps only with
+ * CollageEditable id=`main`.
  */
+import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
+import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 ---
 
-<img src="/images/gabi.gif" alt="Gabi" fetchpriority="high" loading="eager" draggable="false" />
+<ScrollObserver>
+  <GifPlayback playing={false}>
+    <img
+      src="/images/gabi.gif"
+      alt="Gabi"
+      fetchpriority="high"
+      loading="eager"
+      draggable="false"
+      data-home-center-portrait
+    />
+  </GifPlayback>
+</ScrollObserver>
+
+<script>
+  import { GIF_PLAYBACK_EVENTS } from '../../../../ui/GifPlayback/gif-playback';
+  import { SCROLL_OBSERVER_EVENTS } from '../../../../ui/ScrollObserver/scroll-observer';
+
+  let disposeCenterPortraitScroll: (() => void) | undefined;
+
+  function setGifPlaying(host: HTMLElement, playing: boolean) {
+    host.dispatchEvent(
+      new CustomEvent(GIF_PLAYBACK_EVENTS.set, {
+        detail: { playing },
+      })
+    );
+  }
+
+  function initCenterPortraitScroll() {
+    disposeCenterPortraitScroll?.();
+
+    const img = document.querySelector<HTMLElement>('[data-home-center-portrait]');
+    const observer = img?.closest<HTMLElement>('[data-scroll-observer]');
+    const playback = img?.closest<HTMLElement>('[data-gif-playback]');
+
+    if (!img || !observer || !playback) {
+      disposeCenterPortraitScroll = undefined;
+      return;
+    }
+
+    const onScroll = () => setGifPlaying(playback, true);
+    const onIdle = () => setGifPlaying(playback, false);
+
+    observer.addEventListener(SCROLL_OBSERVER_EVENTS.scroll, onScroll);
+    observer.addEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
+
+    const cleanup = () => {
+      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.scroll, onScroll);
+      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeCenterPortraitScroll === cleanup) {
+        disposeCenterPortraitScroll = undefined;
+      }
+    };
+
+    disposeCenterPortraitScroll = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  const tryInit = () => {
+    if (!document.getElementById('home-container')) return;
+    initCenterPortraitScroll();
+  };
+
+  document.addEventListener('astro:page-load', tryInit);
+  tryInit();
+</script>

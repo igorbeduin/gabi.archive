@@ -541,7 +541,8 @@
   .collage-editable__visual {
     max-height: none;
 
-    img {
+    img,
+    .gif-playback {
       width: 100%;
       height: auto;
       max-height: none;

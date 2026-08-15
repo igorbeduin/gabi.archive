@@ -68,7 +68,9 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
         <RightGifStar />
       </CollageEditable>
       <CollageEditable id="chaveiro" class="collage__chaveiro" config={COLLAGE_IMAGE_CONFIG}>
-        <StarKeychain />
+        <ScrollObserver>
+          <StarKeychain />
+        </ScrollObserver>
       </CollageEditable>
       <CollageEditable
         id="text-designer"
@@ -141,13 +143,12 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
 </style>
 
 <script>
-  import { gsap } from 'gsap';
-  import { getPixelTrail } from '../../../lib/pixel-trail';
   import {
     clearCollageEditingState,
     initCollageEditable,
     loadHomeCollageLayout,
   } from '../../ui/CollageEditable/collage-editable';
+  import { bindScrollObserver } from '../../ui/ScrollObserver/scroll-observer';
 
   /** Build-time default (Vite). Overridden by localStorage `gabi-debug`. */
   const PUBLIC_DEBUG = import.meta.env.PUBLIC_DEBUG === 'true';
@@ -159,7 +160,6 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   let disposeDebugToggle: (() => void) | undefined;
 
   const IDLE_MS = 150;
-  const CHAVEIRO_ROTATION_DEG = 18;
 
   function readDebugPreference(): boolean {
     try {
@@ -261,52 +261,14 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     if (!(home instanceof HTMLElement)) return;
 
     const debugHud = document.getElementById('home-scroll-debug');
-    const chaveiro = document.querySelector<HTMLElement>('[data-home-chaveiro]');
 
     let isScrollingUp = false;
     let isScrollingDown = false;
-    let idleTimer: ReturnType<typeof setTimeout> | undefined;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const valueUp = debugHud?.querySelector<HTMLElement>('[data-value="up"]');
     const valueDown = debugHud?.querySelector<HTMLElement>('[data-value="down"]');
     const flagUp = debugHud?.querySelector<HTMLElement>('[data-flag="up"]');
     const flagDown = debugHud?.querySelector<HTMLElement>('[data-flag="down"]');
-
-    const emitFromChaveiro = (up: boolean, down: boolean) => {
-      const trail = getPixelTrail();
-      if (!chaveiro || !trail) return;
-      const biasX = up ? 1 : down ? -1 : 0;
-      trail.emitFromElement(chaveiro, {
-        mode: 'pop',
-        count: 12,
-        biasX,
-      });
-    };
-
-    const syncChaveiro = (up: boolean, down: boolean, emit = true) => {
-      if (!chaveiro) return;
-      // Direita no scroll up; esquerda no scroll down; neutro quando idle.
-      // Origem: centro da borda superior (argola) — alinhado ao CSS top center.
-      const rotation = up ? CHAVEIRO_ROTATION_DEG : down ? -CHAVEIRO_ROTATION_DEG : 0;
-      const chaveiroTween = {
-        rotation,
-        transformOrigin: '50% 0%',
-      } as const;
-      gsap.killTweensOf(chaveiro);
-      if (prefersReduced) {
-        gsap.set(chaveiro, chaveiroTween);
-        return;
-      }
-      gsap.to(chaveiro, {
-        ...chaveiroTween,
-        duration: 0.3,
-        ease: 'power2.out',
-        overwrite: true,
-      });
-      // Partículas saem do chaveiro com pulinho (não só caem).
-      if (emit) emitFromChaveiro(up, down);
-    };
 
     const paint = () => {
       home.dataset.scrollingUp = String(isScrollingUp);
@@ -325,43 +287,22 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     };
 
     const setDirection = (up: boolean, down: boolean) => {
-      const directionChanged = up !== isScrollingUp || down !== isScrollingDown;
       isScrollingUp = up;
       isScrollingDown = down;
       paint();
-      if (directionChanged) syncChaveiro(up, down);
-    };
-
-    const scheduleIdle = () => {
-      if (idleTimer !== undefined) clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        setDirection(false, false);
-        idleTimer = undefined;
-      }, IDLE_MS);
-    };
-
-    const onIntent = (deltaY: number) => {
-      if (deltaY === 0) return;
-      // deltaY > 0 = conteúdo "para baixo" (gesto de scroll down).
-      setDirection(deltaY < 0, deltaY > 0);
-      scheduleIdle();
     };
 
     // Só wheel (roda / trackpad). GSAP Observer com touch/pointer tratava
-    // click-drag como scroll — flags de debug e chaveiro devem refletir scroll real.
-    const onWheel = (event: WheelEvent) => {
-      onIntent(event.deltaY);
-    };
-
-    window.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    // click-drag como scroll — flags de debug devem refletir scroll real.
+    const unbindWheel = bindScrollObserver(home, {
+      idleMs: IDLE_MS,
+      onScrollUp: () => setDirection(true, false),
+      onScrollDown: () => setDirection(false, true),
+      onIdle: () => setDirection(false, false),
+    });
 
     const cleanup = () => {
-      if (idleTimer !== undefined) clearTimeout(idleTimer);
-      if (chaveiro) {
-        gsap.killTweensOf(chaveiro);
-        gsap.set(chaveiro, { clearProps: 'transform' });
-      }
-      window.removeEventListener('wheel', onWheel, { capture: true });
+      unbindWheel();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeHomeScrollDirection === cleanup) {
         disposeHomeScrollDirection = undefined;
@@ -371,7 +312,6 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     disposeHomeScrollDirection = cleanup;
     document.addEventListener('astro:before-swap', cleanup);
     paint();
-    syncChaveiro(false, false, false);
   }
 
   const tryInitHome = () => {

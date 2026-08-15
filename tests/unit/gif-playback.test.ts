@@ -33,8 +33,9 @@ describe('GifFrameScheduler', () => {
 });
 
 describe('gifDelayToMs', () => {
-  it('converts centiseconds to ms with a minimum delay fallback', () => {
-    expect(gifDelayToMs(10)).toBe(100);
+  it('uses gifuct-js delay as ms with a minimum fallback', () => {
+    expect(gifDelayToMs(50)).toBe(50);
+    expect(gifDelayToMs(100)).toBe(100);
     expect(gifDelayToMs(0)).toBe(100);
   });
 });

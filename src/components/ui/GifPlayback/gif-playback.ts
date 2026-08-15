@@ -21,10 +21,9 @@ export type GifPlaybackController = {
   dispose: () => void;
 };
 
-/** Centiseconds (GIF spec) → milliseconds. */
+/** gifuct-js `delay` is already milliseconds (GIF centiseconds × 10). */
 export function gifDelayToMs(delay: number): number {
-  const ms = delay * 10;
-  return ms > 0 ? ms : 100;
+  return delay > 0 ? delay : 100;
 }
 
 /**

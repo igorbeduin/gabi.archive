@@ -36,17 +36,57 @@ html *:not(input):not(textarea):not(select) {
     cursor: var(--cursor-gabi), auto !important;
 }
 
-html .collage-editable--debug .collage-editable__visual,
-html .collage-editable--interactive .collage-editable__visual,
-html .collage-editable--interactive .collage-editable__rotate {
+html .collage-editable--debug .collage-editable__visual {
     cursor: grab !important;
 }
 
 html .collage-editable--debug .collage-editable__visual:active,
-html .collage-editable--interactive .collage-editable__visual:active,
-html .collage-editable--interactive .collage-editable__rotate:active,
-html .collage-editable.is-dragging .collage-editable__visual,
-html .collage-editable.is-rotating .collage-editable__rotate {
+html .collage-editable--debug.is-dragging .collage-editable__visual {
+    cursor: grabbing !important;
+}
+
+// Play mode: grab/grabbing only when global edit is on and the piece's Editar is on.
+html [data-collage-hud='on'] .collage-editable--interactive[data-collage-editing='true'] .collage-editable__visual,
+html #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    .collage-editable--interactive[data-collage-editing='true']
+    .collage-editable__visual,
+html [data-collage-hud='on'] .collage-editable--interactive[data-collage-editing='true'] .collage-editable__rotate,
+html #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    .collage-editable--interactive[data-collage-editing='true']
+    .collage-editable__rotate {
+    cursor: grab !important;
+}
+
+html [data-collage-hud='on']
+    .collage-editable--interactive[data-collage-editing='true']
+    .collage-editable__visual:active,
+html #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    .collage-editable--interactive[data-collage-editing='true']
+    .collage-editable__visual:active,
+html [data-collage-hud='on']
+    .collage-editable--interactive[data-collage-editing='true']
+    .collage-editable__rotate:active,
+html #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    .collage-editable--interactive[data-collage-editing='true']
+    .collage-editable__rotate:active,
+html [data-collage-hud='on']
+    .collage-editable--interactive[data-collage-editing='true'].is-dragging
+    .collage-editable__visual,
+html #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    .collage-editable--interactive[data-collage-editing='true'].is-dragging
+    .collage-editable__visual,
+html [data-collage-hud='on']
+    .collage-editable--interactive[data-collage-editing='true'].is-rotating
+    .collage-editable__rotate,
+html #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    .collage-editable--interactive[data-collage-editing='true'].is-rotating
+    .collage-editable__rotate {
     cursor: grabbing !important;
 }
 

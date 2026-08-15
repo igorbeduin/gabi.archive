@@ -23,7 +23,7 @@ import './Colagens.styles.scss';
     </button>
   </div>
   <div class="colagens__board">
-    <div class="collage" role="region" aria-label="Colagem interativa">
+    <div class="collage" data-collage-hud="on" role="region" aria-label="Colagem interativa">
       {
         COLAGENS_PIECES.map((piece) => (
           <CollageEditable

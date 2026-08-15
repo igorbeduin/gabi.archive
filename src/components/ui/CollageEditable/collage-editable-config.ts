@@ -16,10 +16,10 @@ export const COLLAGE_TEXT_SIZES: readonly CollageTextSize[] = ['xs', 'sm', 'base
 
 export const COLLAGE_FONT_WEIGHTS: readonly CollageFontWeight[] = ['regular', 'bold'];
 
-/** Number input: min / max / step + optional default. */
+/** Number input: min / optional max / step + optional default. Omit `max` for no upper clamp. */
 export type CollageNumberControl = {
   min: number;
-  max: number;
+  max?: number;
   step: number;
   default?: number;
 };
@@ -51,14 +51,14 @@ export type CollageEditorConfig = {
 /** Image / star / text-label items: drag + scale + rotation. */
 export const COLLAGE_IMAGE_CONFIG: CollageEditorConfig = {
   drag: true,
-  scale: { min: 0.2, max: 2.5, step: 0.01, default: 1 },
+  scale: { min: 0.2, step: 0.01, default: 1 },
   rotation: { min: -180, max: 180, step: 1, default: 0 },
 };
 
 /** Hint line: image transforms + body typography. */
 export const COLLAGE_HINT_CONFIG: CollageEditorConfig = {
   drag: true,
-  scale: { min: 0.2, max: 2.5, step: 0.01, default: 1 },
+  scale: { min: 0.2, step: 0.01, default: 1 },
   rotation: { min: -180, max: 180, step: 1, default: 0 },
   textSize: { options: COLLAGE_TEXT_SIZES, default: 'xs' },
   fontWeight: { options: COLLAGE_FONT_WEIGHTS, default: 'regular' },

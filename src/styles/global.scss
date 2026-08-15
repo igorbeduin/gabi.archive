@@ -26,7 +26,9 @@ html {
     width: $viewport-width;
 
     // Ponteiro pixelado da Gabi (hotspot na ponta da seta).
-    --cursor-gabi: url('/images/cursor.png') 2 0;
+    // `cursor.svg` é a origem (viewBox 240×400). O PNG 19×32 é derivado —
+    // `cursor: url()` com SVG falha em Safari/Firefox (tamanho/hotspot).
+    --cursor-gabi: url('/images/cursor.png') 2 0, url('/images/cursor.svg') 2 0;
     cursor: var(--cursor-gabi), auto;
 }
 

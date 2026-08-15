@@ -25,3 +25,18 @@
   @include stacked-nav-label-second-line;
   z-index: 1;
 }
+
+// Folha não-scoped: a classe também é ligada/desligada no persist (NavMenu JS).
+// Item atual: halo do HomeNav (`--nav-current-halo`), sem fade/grayscale.
+.nav-drawer__link--current {
+  pointer-events: none;
+  cursor: default;
+
+  &:hover {
+    transform: none;
+  }
+
+  .halo-title {
+    --halo-color: var(--nav-current-halo);
+  }
+}

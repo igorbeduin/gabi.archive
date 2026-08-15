@@ -33,7 +33,7 @@ test.describe('Nav Drawer label overlap', () => {
     await page.locator('#nav-trigger').click();
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
 
-    const link = page.locator('.nav-drawer__link[href="/trabalhos"]');
+    const link = page.locator('.nav-drawer__link[data-nav-href="/trabalhos"]');
     const top = link.locator('.halo-title').first();
     const bottom = link.locator('.halo-title').nth(1);
 
@@ -167,6 +167,7 @@ test.describe('Nav Drawer includes Home as first item', () => {
     await page.locator('#nav-trigger').click();
 
     const firstLink = page.locator('.nav-drawer__link').first();
+    await expect(firstLink).toHaveAttribute('data-nav-href', '/');
     await expect(firstLink).toHaveAttribute('href', '/');
     await expect(firstLink).toContainText(/Home/i);
   });
@@ -178,12 +179,13 @@ test.describe('Menu label halo follows the page background (M6-02)', () => {
    * (mockup 04). Em qualquer outra rota de fundo claro/escuro, o halo
    * permanece o rosa padrão do componente. HaloTitle expõe a cor em
    * `--halo-color` (SVG flood), não mais em `::before` do DynamicTitle.
+   * O item atual fica de fora: usa a cor outlier do HomeNav.
    */
   test('should use the light halo on the pink About background', async ({ page }) => {
     await page.goto('/about');
 
     const color = await page
-      .locator('.nav-drawer__link[href="/about"] .halo-title')
+      .locator('.nav-drawer__link[data-nav-href="/archive"] .halo-title')
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
 
     expect(color.toLowerCase()).toBe('#fdf1fb');
@@ -193,10 +195,160 @@ test.describe('Menu label halo follows the page background (M6-02)', () => {
     await page.goto('/archive');
 
     const color = await page
-      .locator('.nav-drawer__link[href="/archive"] .halo-title')
+      .locator('.nav-drawer__link[data-nav-href="/colagens"] .halo-title')
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
 
     // Default do HaloTitle / token de outline (`#FDC5F6`).
     expect(color.toLowerCase()).toBe('#fdc5f6');
+  });
+});
+
+test.describe('Nav Drawer disables the current-route item', () => {
+  async function openDrawer(page: import('@playwright/test').Page) {
+    await page.locator('#nav-trigger').click();
+    await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+  }
+
+  test('About item is not a link and uses the HomeNav halo when already on /about', async ({
+    page,
+  }) => {
+    await page.goto('/about');
+    await openDrawer(page);
+
+    const current = page.locator('.nav-drawer__link[data-nav-href="/about"]');
+    const other = page.locator('.nav-drawer__link[data-nav-href="/archive"]');
+
+    await expect(current).toHaveClass(/nav-drawer__link--current/);
+    await expect(current).toHaveAttribute('aria-disabled', 'true');
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await expect(current).toHaveAttribute('tabindex', '-1');
+    await expect(current).not.toHaveAttribute('href');
+    await expect(current).toHaveCSS('pointer-events', 'none');
+    await expect(current).toHaveCSS('opacity', '1');
+    await expect(current).toHaveCSS('filter', 'none');
+
+    const currentHalo = await current
+      .locator('.halo-title')
+      .first()
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
+    expect(currentHalo.toLowerCase()).toBe('#f795e6');
+
+    await expect(other).toHaveAttribute('href', '/archive');
+    await expect(other).not.toHaveClass(/nav-drawer__link--current/);
+
+    const hrefs = await page
+      .locator('#nav-drawer a[href]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+    expect(hrefs).not.toContain('/about');
+  });
+
+  test('current Colagens item uses the peach HomeNav halo, not grayscale', async ({ page }) => {
+    await page.goto('/colagens');
+    await openDrawer(page);
+
+    const current = page.locator('.nav-drawer__link[data-nav-href="/colagens"]');
+    const other = page.locator('.nav-drawer__link[data-nav-href="/archive"]');
+
+    await expect(current).toHaveClass(/nav-drawer__link--current/);
+    await expect(current).toHaveCSS('opacity', '1');
+    await expect(current).toHaveCSS('filter', 'none');
+
+    const [currentHalo, otherHalo] = await Promise.all([
+      current
+        .locator('.halo-title')
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
+      other
+        .locator('.halo-title')
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
+    ]);
+    expect(currentHalo.toLowerCase()).toBe('#ffb07c');
+    expect(otherHalo.toLowerCase()).toBe('#fdc5f6');
+  });
+
+  test('Archive, Colagens, Branding, Trabalhos and Contato disable their own item', async ({
+    page,
+  }) => {
+    const routes = ['/archive', '/colagens', '/branding', '/trabalhos', '/contato'] as const;
+
+    for (const path of routes) {
+      await page.goto(path);
+      await openDrawer(page);
+
+      const current = page.locator(`.nav-drawer__link[data-nav-href="${path}"]`);
+      await expect(current).toHaveClass(/nav-drawer__link--current/);
+      await expect(current).not.toHaveAttribute('href');
+      await expect(page.locator('.nav-drawer__link[data-nav-href="/"]')).toHaveAttribute(
+        'href',
+        '/'
+      );
+    }
+  });
+
+  test('showcase under Branding disables Branding, not Trabalhos', async ({ page }) => {
+    await page.goto('/showcase/langart');
+    await openDrawer(page);
+
+    const branding = page.locator('.nav-drawer__link[data-nav-href="/branding"]');
+    const trabalhos = page.locator('.nav-drawer__link[data-nav-href="/trabalhos"]');
+
+    await expect(page.locator('body')).toHaveAttribute('data-nav-current', '/branding');
+    await expect(branding).toHaveClass(/nav-drawer__link--current/);
+    await expect(branding).not.toHaveAttribute('href');
+    await expect(trabalhos).toHaveAttribute('href', '/trabalhos');
+  });
+
+  test('showcase under Trabalhos disables Trabalhos, not Branding', async ({ page }) => {
+    await page.goto('/showcase/djs-gostosas');
+    await openDrawer(page);
+
+    const branding = page.locator('.nav-drawer__link[data-nav-href="/branding"]');
+    const trabalhos = page.locator('.nav-drawer__link[data-nav-href="/trabalhos"]');
+
+    await expect(page.locator('body')).toHaveAttribute('data-nav-current', '/trabalhos');
+    await expect(trabalhos).toHaveClass(/nav-drawer__link--current/);
+    await expect(trabalhos).not.toHaveAttribute('href');
+    await expect(branding).toHaveAttribute('href', '/branding');
+  });
+
+  test('persisted drawer re-syncs the current item across client-side navigation', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
+    await page.goto('/about');
+    await openDrawer(page);
+    await expect(page.locator('.nav-drawer__link[data-nav-href="/about"]')).not.toHaveAttribute(
+      'href'
+    );
+
+    await page.locator('.nav-drawer__link[href="/archive"]').click();
+    await expect(page).toHaveURL(/\/archive/);
+
+    await openDrawer(page);
+    await expect(page.locator('.nav-drawer__link[data-nav-href="/archive"]')).toHaveClass(
+      /nav-drawer__link--current/
+    );
+    await expect(page.locator('.nav-drawer__link[data-nav-href="/archive"]')).not.toHaveAttribute(
+      'href'
+    );
+    await expect(page.locator('.nav-drawer__link[data-nav-href="/about"]')).toHaveAttribute(
+      'href',
+      '/about'
+    );
+
+    const [archiveHalo, aboutHalo] = await Promise.all([
+      page
+        .locator('.nav-drawer__link[data-nav-href="/archive"] .halo-title')
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
+      page
+        .locator('.nav-drawer__link[data-nav-href="/about"] .halo-title')
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
+    ]);
+    expect(archiveHalo.toLowerCase()).toBe('#3795f0');
+    expect(aboutHalo.toLowerCase()).toBe('#fdc5f6');
   });
 });

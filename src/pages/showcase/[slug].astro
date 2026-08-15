@@ -20,6 +20,7 @@ const { caseData } = Astro.props;
   description={caseData.description}
   image={caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src}
   type="article"
+  navSection={caseData.category}
 >
   <ShowcaseLayout title={caseData.title}>
     {caseData.media.map((item, index) => (

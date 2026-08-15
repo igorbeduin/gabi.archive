@@ -12,9 +12,11 @@ import NavDrawer from '../NavDrawer/NavDrawer.astro';
 interface Props {
   /** Outline color around the flower silhouette. Default: none. */
   outlierColor?: string;
+  /** Drawer href for the current route (SSR). Re-synced from body on persist. */
+  currentHref?: string;
 }
 
-const { outlierColor } = Astro.props;
+const { outlierColor, currentHref } = Astro.props;
 
 function hasOutlierColor(color: string | undefined): color is string {
   if (color == null) {
@@ -38,11 +40,12 @@ const hasOutlier = hasOutlierColor(outlierColor);
     >
         <img src="/images/flor-menu.png" alt="" class="nav-trigger__icon" />
     </button>
-    <NavDrawer />
+    <NavDrawer currentHref={currentHref} />
 </div>
 
 <script>
     import { gsap } from "gsap";
+    import { applyDrawerCurrentState } from "../../lib/nav-current";
 
     function initNavMenu() {
         const trigger = document.getElementById("nav-trigger");
@@ -58,11 +61,12 @@ const hasOutlier = hasOutlierColor(outlierColor);
         syncBgColorState();
         syncOutlierColor();
         syncHomeVisibility();
+        syncCurrentNavItem();
 
         function getFocusables(container: HTMLElement) {
             return Array.from(
                 container.querySelectorAll(
-                    'a[href], button, [tabindex]:not([tabindex="-1"])'
+                    'a[href]:not([aria-disabled="true"]), button:not([aria-disabled="true"]), [tabindex]:not([tabindex="-1"])'
                 )
             ) as HTMLElement[];
         }
@@ -191,6 +195,13 @@ const hasOutlier = hasOutlierColor(outlierColor);
             wrapper?.classList.toggle('nav-menu-wrapper--hidden', isHome);
         }
 
+        function syncCurrentNavItem() {
+            // NavMenu é transition:persist — o href "você está aqui" do SSR
+            // só vale no 1º paint. Layout espelha a rota em body[data-nav-current].
+            const current = document.body.dataset.navCurrent ?? '';
+            applyDrawerCurrentState(drawer as HTMLElement, current);
+        }
+
         trigger.addEventListener("click", () => {
             isOpen ? closeDrawer() : openDrawer();
         });
@@ -219,6 +230,7 @@ const hasOutlier = hasOutlierColor(outlierColor);
             syncBgColorState();
             syncOutlierColor();
             syncHomeVisibility();
+            syncCurrentNavItem();
         });
     }
 

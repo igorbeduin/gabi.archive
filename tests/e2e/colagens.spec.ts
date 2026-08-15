@@ -19,7 +19,7 @@ test.describe('Colagens playground', () => {
     await expect(page.getByRole('button', { name: 'recomeçar' })).toBeVisible();
 
     await page.locator('#nav-trigger').click();
-    await expect(page.locator('.nav-drawer__link[href="/colagens"]')).toBeVisible();
+    await expect(page.locator('.nav-drawer__link[data-nav-href="/colagens"]')).toBeVisible();
   });
 
   test('home menu includes Colagens after Archive', async ({ page }) => {

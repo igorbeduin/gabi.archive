@@ -8,10 +8,22 @@
  *
  * "Trabalhos / Selecionados" reusa o empilhamento da Home
  * (`stacked-nav-label` mixins): offset −1 × size token, leading 0.94 ≡ −9px,
- * linha de cima com z-index maior. Sem `haloColor` — outlier rosa padrão.
+ * linha de cima com z-index maior. Sem `haloColor` na HaloTitle — outlier
+ * rosa padrão nos itens inativos. O item atual (`--current`) pinta o halo
+ * com a cor do HomeNav (`--nav-current-halo` / `haloColorForNavHref`).
  */
+import { NAV_CURRENT_CLASS, resolveNavCurrent } from '../../lib/nav-current';
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
+import { haloColorForNavHref } from '../HomeNav/home-nav';
 import './NavDrawer.styles.scss';
+
+interface Props {
+  /** Drawer href that matches the current route (SSR). Persist syncs in NavMenu. */
+  currentHref?: string;
+}
+
+const { currentHref: currentHrefProp } = Astro.props;
+const currentHref = currentHrefProp ?? resolveNavCurrent(Astro.url.pathname);
 
 const navLinks: ReadonlyArray<{
   href: string;
@@ -38,27 +50,36 @@ const navLinks: ReadonlyArray<{
   <nav>
     <ul class="nav-drawer__list">
       {
-        navLinks.map((link) => (
-          <li class="nav-drawer__item">
-            <a
-              href={link.href}
-              class:list={[
-                'nav-drawer__link',
-                { 'nav-drawer__link--stacked': Boolean(link.stackedLabel) },
-              ]}
-            >
-              <HaloTitle text={link.label} tag="span" size="xl" />
-              {link.stackedLabel && (
-                <HaloTitle
-                  text={link.stackedLabel}
-                  tag="span"
-                  size="xl"
-                  class="nav-drawer__trabalhos-stacked"
-                />
-              )}
-            </a>
-          </li>
-        ))
+        navLinks.map((link) => {
+          const isCurrent = link.href === currentHref;
+          return (
+            <li class="nav-drawer__item">
+              <a
+                href={isCurrent ? undefined : link.href}
+                data-nav-href={link.href}
+                class:list={[
+                  'nav-drawer__link',
+                  { 'nav-drawer__link--stacked': Boolean(link.stackedLabel) },
+                  { [NAV_CURRENT_CLASS]: isCurrent },
+                ]}
+                style={`--nav-current-halo: ${haloColorForNavHref(link.href)}`}
+                aria-current={isCurrent ? 'page' : undefined}
+                aria-disabled={isCurrent ? 'true' : undefined}
+                tabindex={isCurrent ? -1 : undefined}
+              >
+                <HaloTitle text={link.label} tag="span" size="xl" />
+                {link.stackedLabel && (
+                  <HaloTitle
+                    text={link.stackedLabel}
+                    tag="span"
+                    size="xl"
+                    class="nav-drawer__trabalhos-stacked"
+                  />
+                )}
+              </a>
+            </li>
+          );
+        })
       }
     </ul>
   </nav>

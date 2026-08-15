@@ -10,10 +10,26 @@ test.describe('Nav Menu background awareness', () => {
     await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
   });
 
-  test('should not apply the light variant on a light background route', async ({ page }) => {
+  test('should apply the light variant on the pink About background', async ({ page }) => {
     await page.goto('/about');
 
+    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
+  });
+
+  test('should not apply the light variant on a light background route', async ({ page }) => {
+    await page.goto('/archive');
+
     await expect(page.locator('#nav-trigger')).not.toHaveClass(LIGHT_VARIANT);
+  });
+
+  test('flower trigger has no halo outline', async ({ page }) => {
+    await page.goto('/about');
+
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(/has-outlier/);
+    const filter = await page
+      .locator('.nav-trigger__icon')
+      .evaluate((el) => getComputedStyle(el).filter);
+    expect(filter).not.toMatch(/drop-shadow/i);
   });
 
   /**
@@ -28,7 +44,7 @@ test.describe('Nav Menu background awareness', () => {
   }) => {
     test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
     await page.goto('/about');
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
 
     await page.locator('#nav-trigger').click();
     await page.locator('.nav-drawer__link[href="/contato"]').click();
@@ -41,6 +57,12 @@ test.describe('Nav Menu background awareness', () => {
 
     await expect(page).toHaveURL(/\/archive/);
     await expect(page.locator('#nav-trigger')).not.toHaveClass(LIGHT_VARIANT);
+
+    await page.locator('#nav-trigger').click();
+    await page.locator('.nav-drawer__link[href="/about"]').click();
+
+    await expect(page).toHaveURL(/\/about/);
+    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
   });
 });
 

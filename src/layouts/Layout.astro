@@ -15,11 +15,6 @@ interface Props {
   type?: 'website' | 'article';
   bgColor?: 'light' | 'dark' | 'pink';
   /**
-   * Forwarded to NavMenu `outlierColor` (flower silhouette outline).
-   * Also mirrored on `body[data-nav-outlier]` so transition:persist can sync.
-   */
-  navOutlierColor?: string;
-  /**
    * Directory this page belongs to. Showcase cases pass `branding` or
    * `trabalhos` so the flower drawer disables the parent item.
    */
@@ -32,7 +27,6 @@ const {
   image,
   type,
   bgColor = 'light',
-  navOutlierColor,
   navSection,
 } = Astro.props;
 
@@ -66,12 +60,11 @@ const navCurrent = resolveNavCurrent(currentPath, navSection);
         data-path={currentPath}
         data-nav-current={navCurrent || undefined}
         data-bg-color={bgColor}
-        data-nav-outlier={navOutlierColor}
     >
         <a href="#main-content" class="skip-link">Pular para o conteúdo</a>
         
         <nav transition:persist="nav-menu" class="global-nav">
-            <NavMenu outlierColor={navOutlierColor} currentHref={navCurrent} />
+            <NavMenu bgColor={bgColor} currentHref={navCurrent} />
         </nav>
 
         <div transition:persist="return-button" class="global-return">

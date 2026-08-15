@@ -1,0 +1,76 @@
+---
+/**
+ * GifPlayback — composable GIF play/pause wrapper (slot composition, not HOC).
+ *
+ * GIFs render to `<canvas>` so playback can freeze on the current frame.
+ * Default: paused on frame 0. While `playing={true}`, frames advance; when
+ * `false`, the last drawn frame stays visible (no reset to frame 0).
+ *
+ * Runtime control (Astro props are build-time only after hydrate):
+ * - `data-gif-playing="true|false"` + MutationObserver
+ * - CustomEvents: `gif-playback:play`, `gif-playback:pause`, `gif-playback:set`
+ *   with `{ playing: boolean }`
+ * - `bindGifPlayback(el, { playing })` → `{ setPlaying, getPlaying, getFrameIndex, dispose }`
+ *
+ * @example
+ * ```astro
+ * <CollageEditable id="main" …>
+ *   <GifPlayback playing={false}>
+ *     <CenterPortraitGif />
+ *   </GifPlayback>
+ * </CollageEditable>
+ * ```
+ */
+interface Props {
+  class?: string;
+  /** When true, GIF animates; when false, freezes on the current frame. Default false. */
+  playing?: boolean;
+}
+
+const { class: className, playing = false } = Astro.props;
+---
+
+<div
+  class:list={['gif-playback', className]}
+  data-gif-playback
+  data-gif-playing={String(playing)}
+>
+  <slot />
+</div>
+
+<style lang="scss">
+  .gif-playback {
+    display: block;
+    width: 100%;
+    line-height: 0;
+    position: relative;
+
+    :global(img.gif-playback__source--ready) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    :global(.gif-playback__canvas) {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+    }
+  }
+</style>
+
+<script>
+  import { initGifPlaybacks } from './gif-playback';
+
+  const tryInit = () => initGifPlaybacks();
+  document.addEventListener('astro:page-load', tryInit);
+  tryInit();
+</script>

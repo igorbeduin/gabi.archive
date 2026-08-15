@@ -1,0 +1,52 @@
+---
+/**
+ * ScrollObserver — composable wheel direction wrapper (slot composition, not HOC).
+ *
+ * Listens to `wheel` on `window` (capture, passive) and dispatches CustomEvents
+ * on this element:
+ * - `scroll-observer:scroll` — any non-zero delta (optional consumer)
+ * - `scroll-observer:up` / `scroll-observer:down` — direction
+ * - `scroll-observer:idle` — no wheel for `idleMs`
+ *
+ * Programmatic use: `bindScrollObserver(el, { onScrollUp, onScrollDown, … })`.
+ *
+ * @example
+ * ```astro
+ * <CollageEditable id="chaveiro" …>
+ *   <ScrollObserver>
+ *     <StarKeychain />
+ *   </ScrollObserver>
+ * </CollageEditable>
+ * ```
+ */
+interface Props {
+  class?: string;
+  /** Ms without wheel before `scroll-observer:idle`. Default 150. */
+  idleMs?: number;
+}
+
+const { class: className, idleMs = 150 } = Astro.props;
+---
+
+<div
+  class:list={['scroll-observer', className]}
+  data-scroll-observer
+  data-idle-ms={String(idleMs)}
+>
+  <slot />
+</div>
+
+<style>
+  /* Passthrough layout — slot children stay positioned by CollageEditable. */
+  .scroll-observer {
+    display: contents;
+  }
+</style>
+
+<script>
+  import { initScrollObservers } from './scroll-observer';
+
+  const tryInit = () => initScrollObservers();
+  document.addEventListener('astro:page-load', tryInit);
+  tryInit();
+</script>

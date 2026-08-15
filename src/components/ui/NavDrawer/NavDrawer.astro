@@ -12,9 +12,9 @@
  * rosa padrão nos itens inativos. O item atual (`--current`) pinta o halo
  * com a cor do HomeNav (`--nav-current-halo` / `haloColorForNavHref`).
  */
-import { NAV_CURRENT_CLASS, resolveNavCurrent } from '../../lib/nav-current';
+import { haloColorForNavHref } from '@lib/home-nav';
+import { NAV_CURRENT_CLASS, resolveNavCurrent } from '../../../lib/nav-current';
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
-import { haloColorForNavHref } from '../HomeNav/home-nav';
 import './NavDrawer.styles.scss';
 
 interface Props {

@@ -12,13 +12,18 @@
     -webkit-user-drag: none;
 
     img {
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    // Image stickers fill the wrapper. Nested imgs (StarredLabel star)
+    // size themselves so they are not stretched to the label width.
+    > img {
       display: block;
       width: 100%;
       height: auto;
       max-height: none;
-      pointer-events: none;
-      user-select: none;
-      -webkit-user-drag: none;
     }
   }
 
@@ -174,18 +179,22 @@
   }
 }
 
-// Main image: wrapper inherits the img role (flex child + max-height).
+// Home landing stickers. Natural CSS size (no canvas zoom).
 .collage__main-img.collage-editable {
+  position: absolute;
+  top: 22%;
+  left: 36%;
   z-index: 10;
-  max-height: 60vh;
-  width: auto;
+  width: clamp(104px, 15vw, 200px);
+  max-height: none;
 
   .collage-editable__visual {
-    max-height: 60vh;
+    max-height: none;
 
     img {
-      width: auto;
-      max-height: 60vh;
+      width: 100%;
+      height: auto;
+      max-height: none;
       object-fit: contain;
     }
   }
@@ -195,7 +204,7 @@
   position: absolute;
   top: 8%;
   right: 18%;
-  width: clamp(200px, 28vw, 420px);
+  width: clamp(88px, 12vw, 160px);
   z-index: 15;
 }
 
@@ -203,15 +212,44 @@
   position: absolute;
   top: 22%;
   right: 12%;
-  width: clamp(200px, 25vw, 350px);
+  width: clamp(88px, 12vw, 150px);
   z-index: 5;
+}
+
+// Star above the right polaroid (`RightGifStar` / estrelinha.png).
+// Label stars live inside StarredLabel, not as sibling collage items.
+.collage__star.collage__star--right-gif.collage-editable {
+  position: absolute;
+  // Polaroid: top 22% / right 12%. Label stars are clamp(36px, 4.5vw, 64px);
+  // this estrelinha sits closer (17%) and is clearly smaller.
+  top: 17%;
+  right: 12%;
+  width: clamp(20px, 2.5vw, 32px);
+  z-index: 6;
+
+  // estrelinha.png is a 1080×1080 artboard; the star is ~117×113 at (407, 320).
+  // Crop so `width` is the visible star, not empty canvas.
+  .collage-editable__visual {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 117 / 113;
+  }
+
+  img {
+    position: absolute;
+    width: calc(1080 / 117 * 100%);
+    max-width: none;
+    height: auto;
+    left: calc(-407 / 117 * 100%);
+    top: calc(-320 / 113 * 100%);
+  }
 }
 
 .collage__chaveiro.collage-editable {
   position: absolute;
   bottom: 12%;
   left: 2%;
-  width: clamp(120px, 13vw, 200px);
+  width: clamp(72px, 10vw, 120px);
   z-index: 12;
 
   // Pivot on the ring (top-center). GSAP scroll rotates the img;
@@ -222,18 +260,6 @@
 
   img[data-home-chaveiro] {
     transform-origin: top center;
-  }
-}
-
-.collage__star.collage-editable {
-  position: relative;
-  width: clamp(36px, 4.5vw, 64px);
-  z-index: 21;
-
-  .collage-editable__controls {
-    // Stars sit in text blocks — controls below so they do not cover art.
-    top: calc(100% + 0.35rem);
-    left: 0;
   }
 }
 
@@ -320,37 +346,32 @@
   }
 }
 
-// Collage typographic labels (DESIGNER / ARTISTA).
-// Typography here (not on `.collage__text p`): the editor reparents these
-// items into `.collage`, so ancestor styles would stop applying.
-.collage__text-label.collage-editable {
-  position: relative;
-  z-index: 21;
+// StarredLabel blocks (DESIGNER / ARTISTA). Positioning on the wrapper:
+// play/debug reparents into `.collage`, so ancestor styles would stop applying.
+// Star size + typography live on StarredLabel.
+.collage__text.collage-editable {
+  position: absolute;
+  z-index: 20;
+  text-align: left;
 
   .collage-editable__visual {
     display: block;
-  }
-
-  p {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    margin: 0;
-    font-family: $font-display;
-    font-size: clamp(1.6rem, 1.1rem + 2.2vw, 3rem);
-    line-height: 0.85;
-    letter-spacing: -0.04em;
-    font-weight: 700;
-
-    // Stable two lines under scale/drag (no <br />: avoids empty extra line).
-    span {
-      display: block;
-      line-height: inherit;
-    }
   }
 
   .collage-editable__controls {
     top: calc(100% + 0.35rem);
     left: 0;
   }
+}
+
+.collage__text--designer.collage-editable {
+  top: 20%;
+  left: 14%;
+}
+
+.collage__text--artista.collage-editable {
+  // Above the keychain, further right — mockup keeps the keychain
+  // below/left without touching this text block.
+  top: 38%;
+  left: 18%;
 }

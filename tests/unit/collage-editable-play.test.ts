@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   COLAGENS_STORAGE_KEY,
   COLLAGE_IMAGE_CONFIG,
+  COLLAGE_NAV_CONFIG,
   initCollageEditable,
   PLAY_PERSIST_DEBOUNCE_MS,
   resetCollageEditable,
-} from '../../src/components/CollageEditable/collage-editable';
+} from '../../src/components/ui/CollageEditable/collage-editable';
 
 function makePassthroughItem(id: string, config = COLLAGE_IMAGE_CONFIG): HTMLElement {
   const el = document.createElement('div');
@@ -278,5 +279,27 @@ describe('CollageEditable play mode', () => {
     pointerMove();
     pointerUp();
     expect(localStorage.getItem(COLAGENS_STORAGE_KEY)).toBeNull();
+  });
+
+  it('play init on a nested stage does not bind items outside it', () => {
+    const outer = document.createElement('div');
+    outer.className = 'collage';
+    const stage = document.createElement('div');
+    stage.className = 'collage';
+    stage.id = 'home-collage-stage';
+    const piece = makePassthroughItem('main');
+    const nav = makePassthroughItem('nav', COLLAGE_NAV_CONFIG);
+    nav.className = 'collage-editable collage__nav-editor';
+    stage.appendChild(piece);
+    outer.append(stage, nav);
+    document.body.appendChild(outer);
+
+    initCollageEditable(stage, { mode: 'play' });
+
+    expect(piece.classList.contains('collage-editable--interactive')).toBe(true);
+    expect(piece.querySelector('[data-collage-rotate-handle]')).toBeTruthy();
+    expect(nav.classList.contains('collage-editable--interactive')).toBe(false);
+    expect(nav.dataset.collageEditorBound).toBeUndefined();
+    expect(nav.querySelector('[data-collage-controls]')).toBeNull();
   });
 });

@@ -6,11 +6,13 @@
  *
  * Editor chrome is **not** in the Astro SSR markup (render bypass). Controls
  * are mounted from config on first `initCollageEditable` (debug on).
- * Public playground (`mode: 'play'`, `/colagens`) binds drag/rotate/stack
- * without chrome. Optional `persistKey` writes the layout to localStorage.
+ * Public playground (`mode: 'play'`) binds drag/rotate/stack without chrome.
+ * Used on `/colagens` (with persistKey) and on the Home landing stage
+ * (no persist). Optional `persistKey` writes the
+ * layout to localStorage.
  */
 
-import { syncHaloTitle } from '../../lib/halo-title';
+import { syncHaloTitle } from '../../../lib/halo-title';
 import type {
   CollageEditorConfig,
   CollageFontWeight,
@@ -65,7 +67,7 @@ export type CollageItemParams = {
   fontWeight?: CollageFontWeight;
 };
 
-/** `debug` = Home editor chrome. `play` = public collages page (no Save/inputs). */
+/** `debug` = editor chrome (Save/inputs). `play` = public drag/rotate/stack (no Save/inputs). */
 export type CollageEditableMode = 'debug' | 'play';
 
 export type InitCollageEditableOptions = {
@@ -295,8 +297,8 @@ function getState(el: HTMLElement): ItemState {
 }
 
 function applyLockedPosition(el: HTMLElement, collage: HTMLElement, state: ItemState) {
-  // Estrelas / textos / hint / nav vivem em ancestrais (`.collage__text`, footer);
-  // ao editar, sobem para `.collage` para left/top no mesmo sistema do dump.
+  // Hint / nav vivem no footer; ao editar, sobem para `.collage` para
+  // left/top no mesmo sistema do dump.
   if (el.parentElement !== collage) {
     collage.appendChild(el);
   }
@@ -462,8 +464,9 @@ export function readCollageItemParams(
 }
 
 export function readAllCollageItemParams(root: ParentNode = document): CollageItemParams[] {
-  const collage = root.querySelector<HTMLElement>('.collage');
-  return [...root.querySelectorAll<HTMLElement>('[data-collage-editor-item]')].map((el) =>
+  const collage = findCollage(root);
+  const scope: ParentNode = collage ?? root;
+  return [...scope.querySelectorAll<HTMLElement>('[data-collage-editor-item]')].map((el) =>
     readCollageItemParams(el, collage)
   );
 }

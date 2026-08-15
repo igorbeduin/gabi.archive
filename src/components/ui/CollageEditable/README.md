@@ -6,27 +6,30 @@ client TS module. There is no React HOC — capabilities come from a JSON
 
 ## Render bypass (performance)
 
-With **debug off**, the Astro component is a **thin passthrough**:
+SSR ships a **thin passthrough**: layout wrapper + slot + transform defaults,
+`data-collage-config` JSON, **no** editor chrome (inputs / selects / Save).
 
-- Layout wrapper keeps `collage-editable` + positioning classes (`collage__*`)
-- Slot content + optional transform defaults (inline style on `__visual`)
-- `data-collage-config` JSON for lazy upgrade
-- **No** editor chrome (inputs / selects / Save) in the SSR HTML
-- **No** `initCollageEditable` until debug turns on
+**Play mode** (`initCollageEditable(root, { mode: 'play', persistKey? })`):
 
-Home **dynamic-imports** `collage-editable.ts` only when debug is active, so the
-editor module stays off the critical path in normal browsing.
+- Home landing: sticker stage (`#home-collage-stage`) — drag, rotate, stack.
+  No persist. Pieces keep CSS sizes.
+  Footer `HomeNavHint` / `HomeNav` stay **outside** the stage so they are not play pieces.
+- `/colagens`: same play bindings plus `persistKey` (`gabi:colagens`) and
+  `resetCollageEditable` (recomeçar). Pieces keep CSS sizes.
+
+**Debug mode** (`mode: 'debug'`, default): mounts Save / numeric inputs.
+Home’s Debug button no longer turns this on — it only toggles the scroll HUD.
 
 ## Pattern
 
 ```astro
-import CollageEditable from '../CollageEditable/CollageEditable.astro';
+import CollageEditable from '@ui/CollageEditable/CollageEditable.astro';
 import {
   COLLAGE_IMAGE_CONFIG,
   COLLAGE_HINT_CONFIG,
   COLLAGE_NAV_CONFIG,
   collageConfig,
-} from '../CollageEditable/collage-editable-config';
+} from '@ui/CollageEditable/collage-editable-config';
 
 <CollageEditable id="main" class="collage__main-img" config={COLLAGE_IMAGE_CONFIG}>
   <img src="…" alt="…" />
@@ -41,7 +44,7 @@ import {
 </CollageEditable>
 
 <CollageEditable id="hint" class="collage__hint" config={COLLAGE_HINT_CONFIG}>
-  <HomeNavHint />
+  <p class="home-nav-hint">…</p>
 </CollageEditable>
 
 <CollageEditable
@@ -53,23 +56,21 @@ import {
 </CollageEditable>
 ```
 
-Client (Home script, debug on only): dynamic `import('../CollageEditable/collage-editable')`
-then `initCollageEditable` / `readAllCollageItemParams`. Controls are mounted
-from `data-collage-config` via `ensureCollageControls` on first init; tear-down
-removes listeners and chrome when debug turns off.
+Client: `initCollageEditable(stage, { mode: 'play' })` on Home, or
+`initCollageEditable(root, { mode: 'play', persistKey })` on `/colagens`.
+Debug chrome (`ensureCollageControls`) mounts only in `mode: 'debug'`.
 
 **Play mode** (`initCollageEditable(root, { mode: 'play', persistKey })`, used
-by `/colagens`): drag to move, rotate handle / Shift+drag / wheel to rotate,
-pointer down brings the piece to the front. No Save/inputs. Adds
-`.collage-editable--interactive` (grab/grabbing cursors). With `persistKey`
-(e.g. `gabi:colagens`), positions, rotations, and stack order are restored from
-`localStorage` on init and saved on pointerup (wheel is debounced).
-`resetCollageEditable(root, persistKey)` restores the CSS layout and clears
-the saved snapshot.
+by `/colagens` and the Home sticker stage): drag to move, rotate handle /
+Shift+drag / wheel to rotate, pointer down brings the piece to the front. No
+Save/inputs. Adds `.collage-editable--interactive` (grab/grabbing cursors).
+With `persistKey` (e.g. `gabi:colagens`), positions, rotations, and stack
+order are restored from `localStorage` on init and saved on pointerup (wheel
+is debounced). `resetCollageEditable(root, persistKey)` restores the CSS
+layout and clears the saved snapshot.
 
-Debug gate: build default `PUBLIC_DEBUG`; runtime toggle persists in
-`localStorage` key `gabi-debug`. Home adds `.collage-editable--debug` and
-lazy-inits the editor. Runtime toggle works **without** rebuild.
+Home Debug button: scroll HUD + dump only (`gabi-debug`). It does **not**
+mount collage Save/inputs.
 
 ## Config shape
 

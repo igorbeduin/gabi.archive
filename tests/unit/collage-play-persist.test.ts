@@ -5,7 +5,7 @@ import {
   parseCollagePlayPersist,
   readCollagePlayPersist,
   writeCollagePlayPersist,
-} from '../../src/components/CollageEditable/collage-play-persist';
+} from '../../src/components/ui/CollageEditable/collage-play-persist';
 
 describe('collage play persist', () => {
   it('uses a namespaced key that does not collide with gabi-debug', () => {

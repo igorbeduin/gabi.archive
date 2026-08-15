@@ -16,7 +16,7 @@ const { videoSrc, slug } = Astro.props;
 </a>
 
 <script>
-  import { hideVideoHover, showVideoHover } from '../../lib/video-hover';
+  import { hideVideoHover, showVideoHover } from '../../../lib/video-hover';
 
   // O timer é compartilhado por todos os triggers (src/lib/video-hover.ts):
   // ao mover o cursor de um card para o outro, o leave do primeiro não pode

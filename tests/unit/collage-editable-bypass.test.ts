@@ -3,7 +3,7 @@ import {
   COLLAGE_IMAGE_CONFIG,
   ensureCollageControls,
   initCollageEditable,
-} from '../../src/components/CollageEditable/collage-editable';
+} from '../../src/components/ui/CollageEditable/collage-editable';
 
 function makePassthroughItem(id: string, config = COLLAGE_IMAGE_CONFIG): HTMLElement {
   const el = document.createElement('div');

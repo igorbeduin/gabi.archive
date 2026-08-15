@@ -136,6 +136,14 @@ body[data-bg-color='pink'] .nav-drawer__link .halo-title {
     }
 }
 
+// Branding / Trabalhos: no hover de um título, os irmãos somem mas
+// mantêm o espaço (`visibility`, não `display`/`opacity`). Só no
+// mouseenter do trigger — foco por teclado deixa a lista visível para
+// o Tab não pular itens `visibility: hidden`.
+.directory--sibling-hover .video-hover-trigger:not(.is-hovered) {
+    visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -41,8 +41,37 @@ const { videoSrc, slug } = Astro.props;
         hideVideoHover();
       }
 
-      el.addEventListener('mouseenter', showMedia);
-      el.addEventListener('mouseleave', hideMedia);
+      // visibilidade dos irmãos segue o mouseenter/leave (não o foco):
+      // `visibility: hidden` tira o item do Tab, então o teclado fica de fora.
+      function setSiblingHover(active: boolean) {
+        const directory = el.closest('.directory');
+        if (!(directory instanceof HTMLElement)) {
+          return;
+        }
+        if (active) {
+          directory.querySelectorAll('.video-hover-trigger.is-hovered').forEach((node) => {
+            if (node !== el) {
+              node.classList.remove('is-hovered');
+            }
+          });
+          el.classList.add('is-hovered');
+          directory.classList.add('directory--sibling-hover');
+          return;
+        }
+        el.classList.remove('is-hovered');
+        if (!directory.querySelector('.video-hover-trigger.is-hovered')) {
+          directory.classList.remove('directory--sibling-hover');
+        }
+      }
+
+      el.addEventListener('mouseenter', () => {
+        setSiblingHover(true);
+        showMedia();
+      });
+      el.addEventListener('mouseleave', () => {
+        setSiblingHover(false);
+        hideMedia();
+      });
 
       // Item 7.14: mouseenter/mouseleave não têm equivalente por teclado.
       // focus/blur no próprio link cobrem a navegação por Tab; o CSS de

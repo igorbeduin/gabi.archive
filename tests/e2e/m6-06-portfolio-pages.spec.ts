@@ -70,6 +70,91 @@ test.describe('Directory edge alignment (M6-06)', () => {
   });
 });
 
+test.describe('Directory sibling hide on hover', () => {
+  for (const path of ['/branding', '/trabalhos'] as const) {
+    test(`${path}: hovering one title hides siblings without collapsing layout`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+
+      const cards = page.locator('.video-hover-trigger');
+      await expect(cards).toHaveCount(3);
+
+      const restBox = await cards.nth(1).boundingBox();
+      expect(restBox?.height).toBeGreaterThan(0);
+
+      await cards.nth(0).hover();
+
+      await expect(cards.nth(0)).toHaveCSS('visibility', 'visible');
+      await expect(cards.nth(1)).toHaveCSS('visibility', 'hidden');
+      await expect(cards.nth(2)).toHaveCSS('visibility', 'hidden');
+
+      const hiddenBox = await cards.nth(1).boundingBox();
+      expect(hiddenBox?.height).toBeGreaterThan(0);
+      expect(Math.abs((hiddenBox?.y ?? 0) - (restBox?.y ?? 0))).toBeLessThan(2);
+
+      // Hover background still plays on the active item.
+      await expect(page.locator('#global-bg-video')).not.toHaveCSS('opacity', '0');
+
+      await page.mouse.move(2, 2);
+      await expect(cards.nth(1)).toHaveCSS('visibility', 'visible');
+      await expect(cards.nth(2)).toHaveCSS('visibility', 'visible');
+    });
+  }
+
+  test('keyboard focus should keep siblings visible so Tab still reaches them', async ({
+    page,
+  }) => {
+    await page.goto('/branding');
+
+    const cards = page.locator('.video-hover-trigger');
+    await cards.nth(0).focus();
+
+    await expect(cards.nth(1)).toHaveCSS('visibility', 'visible');
+    await expect(cards.nth(2)).toHaveCSS('visibility', 'visible');
+
+    await page.keyboard.press('Tab');
+    await expect(cards.nth(1)).toBeFocused();
+  });
+});
+
+test.describe('Return button contrast on directory hover', () => {
+  test('should switch voltar to light text on a dark hover (langart)', async ({ page }) => {
+    await page.goto('/branding');
+
+    const btn = page.locator('#return-button');
+    await expect(btn).not.toHaveAttribute('data-hover-bg');
+
+    await page.locator('.video-hover-trigger').first().hover();
+
+    await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
+    await expect(btn).toHaveClass(/return-button--on-dark/);
+    await expect(btn).toHaveCSS('color', 'rgb(245, 245, 240)');
+  });
+
+  test('should keep voltar dark on a light hover (leticia)', async ({ page }) => {
+    await page.goto('/branding');
+
+    const btn = page.locator('#return-button');
+    await page.locator('.video-hover-trigger').nth(1).hover();
+
+    await expect(btn).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
+    await expect(btn).not.toHaveClass(/return-button--on-dark/);
+  });
+
+  test('should restore voltar after leaving hover', async ({ page }) => {
+    await page.goto('/branding');
+
+    const btn = page.locator('#return-button');
+    await page.locator('.video-hover-trigger').first().hover();
+    await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
+
+    await page.mouse.move(2, 2);
+    await expect(btn).not.toHaveAttribute('data-hover-bg', { timeout: 2000 });
+    await expect(btn).not.toHaveClass(/return-button--on-dark/);
+  });
+});
+
 test.describe('Heading hierarchy on directories (item 7.15)', () => {
   test('Branding and Trabalhos should expose an h1', async ({ page }) => {
     await page.goto('/branding');

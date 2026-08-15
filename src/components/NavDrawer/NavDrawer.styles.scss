@@ -1,0 +1,27 @@
+// Empilhamento Trabalhos / Selecionados — mesmos números da Home.
+// Folha não-scoped: HaloTitle é child component (Astro não aplica hash).
+@use '../../styles/variables' as *;
+@use '../../styles/typography' as *;
+@use '../../styles/stacked-nav-label' as *;
+
+.nav-drawer__link--stacked {
+  @include stacked-nav-label-layout;
+  --nav-size-token: #{$text-xl};
+  --nav-trabalhos-line-height: 0.94;
+  --nav-trabalhos-stacked-offset: -1;
+
+  // Linha de cima (Trabalhos) acima da 2ª no overlap.
+  > .halo-title {
+    position: relative;
+    z-index: 1;
+  }
+
+  > .halo-title:first-child {
+    z-index: 2;
+  }
+}
+
+.nav-drawer__trabalhos-stacked {
+  @include stacked-nav-label-second-line;
+  z-index: 1;
+}

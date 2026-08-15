@@ -3,6 +3,7 @@
 // e não herda o `additionalData` do astro.config.
 @use '../../styles/variables' as *;
 @use '../../styles/typography' as *;
+@use '../../styles/stacked-nav-label' as *;
 
 .collage__footer {
   width: 100%;
@@ -73,32 +74,20 @@
 }
 
 .collage__nav-trabalhos {
-  flex-direction: column;
-  align-items: center;
-  // Reserva o hang da 2ª linha (padding) para o translate não invadir Branding.
-  // Fator unitless via `--nav-trabalhos-stacked-offset` (prop; default −1).
-  // Escala com o token tipográfico ativo (`--nav-size-token` no `.collage__nav`).
-  --nav-trabalhos-stack-shift: calc(
-    var(--nav-size-token) * var(--nav-trabalhos-stacked-offset, -1)
-  );
-  padding-left: calc(-1 * var(--nav-trabalhos-stack-shift));
+  @include stacked-nav-label-layout;
 
-  // Linha de cima (Trabalhos) fica abaixo quando as linhas se sobrepõem.
+  // Linha de cima (Trabalhos) acima da 2ª no overlap.
   > .halo-title {
     position: relative;
     z-index: 1;
   }
+
+  > .halo-title:first-child {
+    z-index: 2;
+  }
 }
 
-// Segunda linha: empilhamento vertical + offset horizontal.
-// `margin-top` (não `line-height` no pai): filhos HaloTitle são flex items
-// com `line-height: 1` próprio — o leading do wrapper era ignorado.
-// Escala: (lh - 1) * 150px → lh 0.94 ≡ −9px.
-// z-index > linha de cima para "Selecionados" cobrir "Trabalhos" no overlap.
 .collage__nav-trabalhos-stacked {
-  margin-top: calc(
-    (var(--nav-trabalhos-line-height, 0.94) - 1) * 150px
-  );
-  transform: translateX(var(--nav-trabalhos-stack-shift));
-  z-index: 2;
+  @include stacked-nav-label-second-line;
+  z-index: 1;
 }

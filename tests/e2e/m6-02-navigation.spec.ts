@@ -26,6 +26,45 @@ test.describe('Nav Drawer label overlap', () => {
     }
   });
 
+  test('trabalhos selecionados stack matches home (z-index, left offset, gap)', async ({
+    page,
+  }) => {
+    await page.goto('/archive');
+    await page.locator('#nav-trigger').click();
+    await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+
+    const link = page.locator('.nav-drawer__link[href="/trabalhos"]');
+    const top = link.locator('.halo-title').first();
+    const bottom = link.locator('.halo-title').nth(1);
+
+    const metrics = await Promise.all([
+      top.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { zIndex: Number(s.zIndex), halo: s.getPropertyValue('--halo-color').trim() };
+      }),
+      bottom.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return {
+          zIndex: Number(s.zIndex),
+          marginTop: parseFloat(s.marginTop),
+          transform: s.transform,
+        };
+      }),
+    ]);
+
+    const [topMetrics, bottomMetrics] = metrics;
+
+    expect(topMetrics.zIndex).toBeGreaterThan(bottomMetrics.zIndex);
+    // Home: (0.94 − 1) × 150px = −9px.
+    expect(bottomMetrics.marginTop).toBeCloseTo(-9, 0);
+    // Home: translateX(−1 × size token) — matrix e* deve ser negativo.
+    expect(bottomMetrics.transform).toMatch(/matrix\(/);
+    const tx = Number(bottomMetrics.transform.split(',')[4]);
+    expect(tx).toBeLessThan(0);
+    // Outlier do drawer permanece o rosa padrão (não o verde da Home).
+    expect(topMetrics.halo.toLowerCase()).toBe('#fdc5f6');
+  });
+
   /** Mesmo defeito, mesma construção, repetido no rodapé da Home (item 6.1 da M6-02). */
   test('home footer labels should not overlap horizontally', async ({ page, isMobile }) => {
     test.skip(isMobile, 'footer row layout is a desktop mockup assertion');

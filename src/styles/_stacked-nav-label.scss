@@ -1,0 +1,22 @@
+// Shared two-line nav label (Home "Trabalhos / Selecionados" + NavDrawer).
+// HomeNav props: `--nav-trabalhos-line-height` (default 0.94 ≡ −9px)
+// and `--nav-trabalhos-stacked-offset` (default −1 × `--nav-size-token`).
+
+@mixin stacked-nav-label-layout {
+  flex-direction: column;
+  align-items: center;
+  --nav-trabalhos-stack-shift: calc(
+    var(--nav-size-token) * var(--nav-trabalhos-stacked-offset, -1)
+  );
+  // Reserva o hang da 2ª linha para o translate não invadir o item à esquerda.
+  padding-left: calc(-1 * var(--nav-trabalhos-stack-shift));
+}
+
+// Segunda linha: empilhamento vertical + offset horizontal.
+// `margin-top` (não `line-height` no pai): filhos HaloTitle são flex items
+// com `line-height: 1` próprio — o leading do wrapper era ignorado.
+// Escala: (lh - 1) * 150px → lh 0.94 ≡ −9px.
+@mixin stacked-nav-label-second-line {
+  margin-top: calc((var(--nav-trabalhos-line-height, 0.94) - 1) * 150px);
+  transform: translateX(var(--nav-trabalhos-stack-shift));
+}

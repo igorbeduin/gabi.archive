@@ -5,19 +5,25 @@
  * Overlay de navegação aberto pelo NavMenu.
  * Links: Home, About Me, Archive, Branding, Trabalhos Selecionados, Contato
  * Cada link usa HaloTitle (DynamicTitle + halo).
+ *
+ * "Trabalhos / Selecionados" reusa o empilhamento da Home
+ * (`stacked-nav-label` mixins): offset −1 × size token, leading 0.94 ≡ −9px,
+ * linha de cima com z-index maior. Sem `haloColor` — outlier rosa padrão.
  */
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
+import './NavDrawer.styles.scss';
 
-const navLinks = [
-  { href: '/', lines: [{ text: 'Home' }] },
-  { href: '/about', lines: [{ text: 'About me' }] },
-  { href: '/archive', lines: [{ text: 'Archive' }] },
-  { href: '/branding', lines: [{ text: 'Branding' }] },
-  {
-    href: '/trabalhos',
-    lines: [{ text: 'Trabalhos' }, { text: 'Selecionados', offsetY: '-15px' }],
-  },
-  { href: '/contato', lines: [{ text: 'Contato' }] },
+const navLinks: ReadonlyArray<{
+  href: string;
+  label: string;
+  stackedLabel?: string;
+}> = [
+  { href: '/', label: 'Home' },
+  { href: '/about', label: 'About me' },
+  { href: '/archive', label: 'Archive' },
+  { href: '/branding', label: 'Branding' },
+  { href: '/trabalhos', label: 'Trabalhos', stackedLabel: 'Selecionados' },
+  { href: '/contato', label: 'Contato' },
 ];
 ---
 
@@ -33,15 +39,22 @@ const navLinks = [
       {
         navLinks.map((link) => (
           <li class="nav-drawer__item">
-            <a href={link.href} class="nav-drawer__link">
-              {link.lines.map((line) => (
+            <a
+              href={link.href}
+              class:list={[
+                'nav-drawer__link',
+                { 'nav-drawer__link--stacked': Boolean(link.stackedLabel) },
+              ]}
+            >
+              <HaloTitle text={link.label} tag="span" size="xl" />
+              {link.stackedLabel && (
                 <HaloTitle
-                  text={line.text}
+                  text={link.stackedLabel}
                   tag="span"
                   size="xl"
-                  style={line.offsetY ? `margin-top: ${line.offsetY}` : undefined}
+                  class="nav-drawer__trabalhos-stacked"
                 />
-              ))}
+              )}
             </a>
           </li>
         ))

@@ -102,9 +102,12 @@ const navConfig = collageConfig(COLLAGE_NAV_CONFIG, {
     }
   </slot>
   {/*
-    M6-03: as cinco cores foram amostradas por pixel da prancha
+    M6-03: as cinco cores originais foram amostradas por pixel da prancha
     01-home-boas-vindas.jpg. Aproximadas — item 7.30.
     M6-05: agora são links reais (item 7.11).
+    Colagens entra depois de Archive (mesma ordem do flower drawer);
+    halo pêssego `#ffb07c` para não colidir com Trabalhos (verde) nem
+    com About / Archive / Branding / Contato.
   */}
   <CollageEditable id="nav" class="collage__nav-editor" config={navConfig}>
     <nav

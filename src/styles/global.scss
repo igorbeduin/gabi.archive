@@ -36,12 +36,17 @@ html *:not(input):not(textarea):not(select) {
     cursor: var(--cursor-gabi), auto !important;
 }
 
-html .collage-editable--debug .collage-editable__visual {
+html .collage-editable--debug .collage-editable__visual,
+html .collage-editable--interactive .collage-editable__visual,
+html .collage-editable--interactive .collage-editable__rotate {
     cursor: grab !important;
 }
 
 html .collage-editable--debug .collage-editable__visual:active,
-html .collage-editable.is-dragging .collage-editable__visual {
+html .collage-editable--interactive .collage-editable__visual:active,
+html .collage-editable--interactive .collage-editable__rotate:active,
+html .collage-editable.is-dragging .collage-editable__visual,
+html .collage-editable.is-rotating .collage-editable__rotate {
     cursor: grabbing !important;
 }
 

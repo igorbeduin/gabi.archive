@@ -58,6 +58,15 @@ then `initCollageEditable` / `readAllCollageItemParams`. Controls are mounted
 from `data-collage-config` via `ensureCollageControls` on first init; tear-down
 removes listeners and chrome when debug turns off.
 
+**Play mode** (`initCollageEditable(root, { mode: 'play', persistKey })`, used
+by `/colagens`): drag to move, rotate handle / Shift+drag / wheel to rotate,
+pointer down brings the piece to the front. No Save/inputs. Adds
+`.collage-editable--interactive` (grab/grabbing cursors). With `persistKey`
+(e.g. `gabi:colagens`), positions, rotations, and stack order are restored from
+`localStorage` on init and saved on pointerup (wheel is debounced).
+`resetCollageEditable(root, persistKey)` restores the CSS layout and clears
+the saved snapshot.
+
 Debug gate: build default `PUBLIC_DEBUG`; runtime toggle persists in
 `localStorage` key `gabi-debug`. Home adds `.collage-editable--debug` and
 lazy-inits the editor. Runtime toggle works **without** rebuild.

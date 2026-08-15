@@ -7,7 +7,7 @@ export type TrailEmitMode = 'fall' | 'pop';
 
 export type PixelTrailOptions = {
   container: HTMLElement;
-  /** Cores das partículas (padrão: as 5 cores do menu/rodapé da Home). */
+  /** Cores das partículas (padrão: as cores do menu/rodapé da Home). */
   colors?: readonly string[];
   /** Partículas por evento de movimento do mouse (após throttle). */
   density?: number;
@@ -44,11 +44,12 @@ type Particle = {
   sparkle: boolean;
 };
 
-// Mesmas cores dos rótulos do menu na Home (About / Archive / Branding /
-// Trabalhos / Contato) — ver `defaultHomeNavItems` em home-nav.ts.
+// Mesmas cores dos rótulos do menu na Home (About / Archive / Colagens /
+// Branding / Trabalhos / Contato) — ver `defaultHomeNavItems` em home-nav.ts.
 const DEFAULT_COLORS = [
   '#f795e6', // About me
   '#3795f0', // Archive
+  '#ffb07c', // Colagens
   '#f8e68a', // Branding
   '#92e8a9', // Trabalhos
   '#4bf0f6', // Contato

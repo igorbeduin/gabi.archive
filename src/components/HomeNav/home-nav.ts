@@ -17,6 +17,7 @@ export type HomeNavItem = {
 export const defaultHomeNavItems: readonly HomeNavItem[] = [
   { href: '/about', label: 'About me', haloColor: '#f795e6' },
   { href: '/archive', label: 'Archive', haloColor: '#3795f0' },
+  { href: '/colagens', label: 'Colagens', haloColor: '#ffb07c' },
   { href: '/branding', label: 'Branding', haloColor: '#f8e68a' },
   {
     href: '/trabalhos',

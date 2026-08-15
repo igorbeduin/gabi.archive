@@ -38,12 +38,32 @@
     }
   }
 
-  &.is-dragging {
-    z-index: 200 !important;
+  &--interactive {
+    touch-action: none;
 
+    .collage-editable__visual {
+      cursor: grab;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+
+    .collage-editable__rotate {
+      display: grid;
+    }
+  }
+
+  &.is-dragging {
     .collage-editable__visual {
       cursor: grabbing;
     }
+  }
+
+  // Home debug: keep the dragged piece above siblings. Play mode stacks
+  // via inline z-index in `bringToFront` (this !important would fight it).
+  &--debug.is-dragging {
+    z-index: 200 !important;
   }
 
   // Mounted only when debug turns on; hidden until `.collage-editable--debug`.
@@ -116,6 +136,41 @@
       outline: 2px solid $color-accent;
       outline-offset: 2px;
     }
+  }
+
+  &__rotate {
+    display: none;
+    place-items: center;
+    position: absolute;
+    top: -0.55rem;
+    right: -0.55rem;
+    z-index: 5;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 1px solid $color-text-dark;
+    border-radius: 50%;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: grab;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  &.is-rotating .collage-editable__rotate {
+    cursor: grabbing;
   }
 }
 

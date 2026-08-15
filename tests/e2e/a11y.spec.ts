@@ -12,6 +12,7 @@ const ROUTES = [
   '/archive',
   '/branding',
   '/trabalhos',
+  '/colagens',
   '/showcase/leticia-piercer',
 ];
 

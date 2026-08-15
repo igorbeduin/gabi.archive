@@ -1,0 +1,93 @@
+---
+/**
+ * ColagensPlayground — public collage canvas on `/colagens`.
+ *
+ * Reuses CollageEditable (wrapper + slot + CollageEditorConfig) in `play`
+ * mode: drag to move, rotate handle / Shift+drag / wheel to rotate, pointer
+ * down brings the piece to the front. Pieces live on the rounded vertical
+ * board. Layout persists in localStorage (`gabi:colagens`). No debug Save/inputs.
+ */
+import CollageEditable from '../CollageEditable/CollageEditable.astro';
+import { COLAGENS_PIECES } from './colagens-pieces';
+import './ColagensPlayground.styles.scss';
+---
+
+<section class="colagens" id="colagens" aria-labelledby="colagens-heading">
+  <h1 id="colagens-heading" class="visually-hidden">Colagens</h1>
+  <div class="colagens__chrome">
+    <p class="colagens__hint">
+      (° ｡ * Arraste as peças, gire e coloque por cima * ｡ °)
+    </p>
+    <button type="button" class="colagens__reset" data-colagens-reset>
+      recomeçar
+    </button>
+  </div>
+  <div class="colagens__board">
+    <div class="collage" role="region" aria-label="Colagem interativa">
+      {
+        COLAGENS_PIECES.map((piece) => (
+          <CollageEditable
+            id={piece.id}
+            class={`colagens__piece ${piece.className}`}
+            config={piece.config}
+          >
+            <img
+              src={piece.src}
+              alt={piece.alt}
+              width={piece.width}
+              height={piece.height}
+              draggable="false"
+              loading={piece.id === 'flor-suave' ? 'eager' : 'lazy'}
+              fetchpriority={piece.id === 'flor-suave' ? 'high' : undefined}
+            />
+          </CollageEditable>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  import {
+    initCollageEditable,
+    resetCollageEditable,
+  } from '../CollageEditable/collage-editable';
+  import { COLAGENS_STORAGE_KEY } from '../CollageEditable/collage-play-persist';
+
+  let disposePlayground: (() => void) | undefined;
+
+  function initColagensPlayground() {
+    disposePlayground?.();
+
+    const root = document.getElementById('colagens');
+    if (!root) {
+      disposePlayground = undefined;
+      return;
+    }
+
+    const unbind = initCollageEditable(root, {
+      mode: 'play',
+      persistKey: COLAGENS_STORAGE_KEY,
+    });
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-colagens-reset]');
+    const onReset = () => {
+      resetCollageEditable(root, COLAGENS_STORAGE_KEY);
+    };
+    resetBtn?.addEventListener('click', onReset);
+
+    const cleanup = () => {
+      resetBtn?.removeEventListener('click', onReset);
+      unbind();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposePlayground === cleanup) {
+        disposePlayground = undefined;
+      }
+    };
+
+    disposePlayground = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  initColagensPlayground();
+  document.addEventListener('astro:page-load', initColagensPlayground);
+</script>

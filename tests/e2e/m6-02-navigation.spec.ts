@@ -17,7 +17,7 @@ test.describe('Nav Drawer label overlap', () => {
       els.map((el) => el.getBoundingClientRect().toJSON())
     );
 
-    expect(boxes).toHaveLength(6);
+    expect(boxes).toHaveLength(7);
 
     for (let i = 0; i < boxes.length - 1; i++) {
       // Os itens estão em uma única linha (flex-direction: row): o próximo

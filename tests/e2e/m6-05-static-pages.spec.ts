@@ -34,10 +34,11 @@ test.describe('Home collage adjustments (M6-05)', () => {
     await page.goto('/');
 
     const links = page.locator('.collage__nav a.collage__nav-link');
-    await expect(links).toHaveCount(5);
+    await expect(links).toHaveCount(6);
     await expect(links.nth(0)).toHaveAttribute('href', '/about');
     await expect(links.nth(1)).toHaveAttribute('href', '/archive');
-    await expect(links.nth(4)).toHaveAttribute('href', '/contato');
+    await expect(links.nth(2)).toHaveAttribute('href', '/colagens');
+    await expect(links.nth(5)).toHaveAttribute('href', '/contato');
 
     await links.nth(0).focus();
     await expect(links.nth(0)).toBeFocused();

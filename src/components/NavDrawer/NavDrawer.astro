@@ -3,7 +3,7 @@
  * NavDrawer.astro
  *
  * Overlay de navegação aberto pelo NavMenu.
- * Links: Home, About Me, Archive, Branding, Trabalhos Selecionados, Contato
+ * Links: Home, About Me, Archive, Colagens, Branding, Trabalhos Selecionados, Contato
  * Cada link usa HaloTitle (DynamicTitle + halo).
  *
  * "Trabalhos / Selecionados" reusa o empilhamento da Home
@@ -21,6 +21,7 @@ const navLinks: ReadonlyArray<{
   { href: '/', label: 'Home' },
   { href: '/about', label: 'About me' },
   { href: '/archive', label: 'Archive' },
+  { href: '/colagens', label: 'Colagens' },
   { href: '/branding', label: 'Branding' },
   { href: '/trabalhos', label: 'Trabalhos', stackedLabel: 'Selecionados' },
   { href: '/contato', label: 'Contato' },

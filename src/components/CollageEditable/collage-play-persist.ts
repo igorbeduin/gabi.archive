@@ -1,0 +1,103 @@
+/**
+ * Play-mode collage layout persistence (localStorage).
+ *
+ * Namespaced key for `/colagens` so Home `gabi-debug` (and any future Home
+ * collage dumps) never collide.
+ */
+
+export const COLAGENS_STORAGE_KEY = 'gabi:colagens';
+
+/** Debounce for high-frequency inputs (wheel). Pointerup saves immediately. */
+export const PLAY_PERSIST_DEBOUNCE_MS = 300;
+
+export type CollagePlayPieceRecord = {
+  id: string;
+  x: number;
+  y: number;
+  rotation: number;
+  /** Inline stack z-index, omitted when the piece still uses CSS z-index. */
+  z?: number;
+  /** True when left/top were baked to pixels (drag). CSS % layout otherwise. */
+  moved: boolean;
+};
+
+export type CollagePlayPersistV1 = {
+  v: 1;
+  w: number;
+  h: number;
+  stackTop: number;
+  pieces: CollagePlayPieceRecord[];
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function finiteNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function parsePiece(raw: unknown): CollagePlayPieceRecord | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id.length === 0) {
+    return null;
+  }
+  return {
+    id: raw.id,
+    x: finiteNumber(raw.x, 0),
+    y: finiteNumber(raw.y, 0),
+    rotation: finiteNumber(raw.rotation, 0),
+    z: typeof raw.z === 'number' && Number.isFinite(raw.z) ? raw.z : undefined,
+    moved: raw.moved === true,
+  };
+}
+
+export function parseCollagePlayPersist(raw: string | null): CollagePlayPersistV1 | null {
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || parsed.v !== 1 || !Array.isArray(parsed.pieces)) {
+      return null;
+    }
+    const pieces = parsed.pieces
+      .map(parsePiece)
+      .filter((piece): piece is CollagePlayPieceRecord => piece !== null);
+    if (pieces.length === 0) {
+      return null;
+    }
+    return {
+      v: 1,
+      w: finiteNumber(parsed.w, 0),
+      h: finiteNumber(parsed.h, 0),
+      stackTop: finiteNumber(parsed.stackTop, 20),
+      pieces,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function readCollagePlayPersist(key: string): CollagePlayPersistV1 | null {
+  try {
+    return parseCollagePlayPersist(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+export function writeCollagePlayPersist(key: string, data: CollagePlayPersistV1): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // QuotaExceededError / private mode — keep the session layout in memory.
+  }
+}
+
+export function clearCollagePlayPersist(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}

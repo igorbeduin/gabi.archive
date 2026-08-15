@@ -18,7 +18,7 @@
       data-archive-lightbox-close
       aria-label="Fechar"
     >
-      <span aria-hidden="true">×</span>
+      <img src="/images/icon-close.png" alt="" width="36" height="36" />
     </button>
 
     <figure class="archive-lightbox__figure" data-archive-lightbox-figure>
@@ -91,13 +91,19 @@
       padding: 0;
       border: none;
       border-radius: 0;
-      background: $color-bg-pink;
-      color: $color-text-dark;
-      font-size: 1.5rem;
-      line-height: 1;
+      background: transparent;
+      line-height: 0;
       cursor: pointer;
       display: grid;
       place-items: center;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
 
       &:focus-visible {
         outline: 2px solid $color-text-dark;

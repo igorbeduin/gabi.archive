@@ -3,7 +3,7 @@
  * NavMenu — flor-trigger + NavDrawer.
  *
  * `outlierColor` — cor do contorno/halo em volta da silhueta da flor
- * (SVG/PNG com transparência). Usa stack de `drop-shadow` para outline limpo.
+ * (PNG com transparência). Usa stack de `drop-shadow` para outline limpo.
  * Omitir, `""`, `"none"` ou `"transparent"` = sem outlier (default).
  * Ex.: `outlierColor="#000"` na About me (via Layout `navOutlierColor`).
  */
@@ -36,7 +36,7 @@ const hasOutlier = hasOutlierColor(outlierColor);
         aria-controls="nav-drawer"
         style={hasOutlier ? `--nav-outlier-color: ${outlierColor}` : undefined}
     >
-        <img src="/images/flor-menu.svg" alt="" class="nav-trigger__icon" />
+        <img src="/images/flor-menu.png" alt="" class="nav-trigger__icon" />
     </button>
     <NavDrawer />
 </div>

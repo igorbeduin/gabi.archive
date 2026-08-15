@@ -6,26 +6,36 @@
   "media": [
     {
       "type": "image",
-      "src": "/images/showcase/panel.png",
-      "alt": "Logo Leticila Piercer",
+      "src": "/images/showcase/leticia-piercer-01.png",
+      "alt": "Monograma LL sobre coração — Leticila Piercer",
       "fullWidth": true,
-      "width": 1448,
-      "height": 1343
-    },
-    {
-      "type": "gif",
-      "src": "/videos/showcase/gabi.gif",
-      "alt": "Processo criativo",
-      "fullWidth": true
+      "width": 1920,
+      "height": 1080
     },
     {
       "type": "image",
-      "src": "/images/archive/chaveiro.png",
-      "alt": "Aplicação em cartão",
-      "fullWidth": false,
-      "width": 1080,
-      "height": 1080
+      "src": "/images/showcase/leticia-piercer-02.png",
+      "alt": "Logo Leticila Piercer — variações de cor",
+      "fullWidth": true,
+      "width": 1920,
+      "height": 1098
+    },
+    {
+      "type": "image",
+      "src": "/images/showcase/leticia-piercer-03.png",
+      "alt": "Corações com nome e contato — Leticila Piercer",
+      "fullWidth": true,
+      "width": 1920,
+      "height": 1102
+    },
+    {
+      "type": "image",
+      "src": "/images/showcase/leticia-piercer-04.png",
+      "alt": "Cartão fidelidade e ícones — Leticila Piercer",
+      "fullWidth": true,
+      "width": 1920,
+      "height": 1102
     }
   ],
-  "videoPreview": "/videos/hover/leticia.gif"
+  "videoPreview": "/images/hover/leticia-piercer.jpg"
 }

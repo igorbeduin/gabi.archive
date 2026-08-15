@@ -24,6 +24,23 @@ html {
     overflow: hidden;
     height: $viewport-height;
     width: $viewport-width;
+
+    // Ponteiro pixelado da Gabi (hotspot na ponta da seta).
+    --cursor-gabi: url('/images/cursor.png') 2 0;
+    cursor: var(--cursor-gabi), auto;
+}
+
+html *:not(input):not(textarea):not(select) {
+    cursor: var(--cursor-gabi), auto !important;
+}
+
+html .collage-editable--debug .collage-editable__visual {
+    cursor: grab !important;
+}
+
+html .collage-editable--debug .collage-editable__visual:active,
+html .collage-editable.is-dragging .collage-editable__visual {
+    cursor: grabbing !important;
 }
 
 body {

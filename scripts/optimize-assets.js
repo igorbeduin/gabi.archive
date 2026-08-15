@@ -111,8 +111,6 @@ async function run() {
     { src: 'chaveiro.png', dest: 'images/archive/chaveiro.png' },
     { src: 'coelho_full.png', dest: 'images/archive/coelho_full.png' },
     { src: 'coelho_head.png', dest: 'images/archive/coelho_head.png' },
-    { src: 'estrelinha.png', dest: 'images/estrelinha.png' },
-    { src: 'g.png', dest: 'images/g.png' },
     { src: 'panel.png', dest: 'images/showcase/panel.png' },
     { src: 'polaroid.png', dest: 'images/archive/polaroid.png' },
     { src: 'relogio.png', dest: 'images/archive/relogio.png' },

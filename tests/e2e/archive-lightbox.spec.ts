@@ -49,8 +49,9 @@ test.describe('Archive lightbox', () => {
     expect(frameShadow).not.toBe('none');
 
     const close = dialog.locator('[data-archive-lightbox-close]');
-    const closeBg = await close.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(closeBg).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
+    const closeImg = close.locator('img');
+    await expect(closeImg).toBeVisible();
+    await expect(closeImg).toHaveAttribute('src', /icon-close/);
 
     await close.click();
     await expect(dialog).toHaveJSProperty('open', false);

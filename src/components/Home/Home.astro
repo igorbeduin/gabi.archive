@@ -67,12 +67,8 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
         loading="eager"
       />
     </CollageEditable>
-    {/*
-      Asset provisório: o mockup pede o wordmark "Gabi" em pérolas.
-      `g.png` atual é outro artefato (disco cinza). Item 7.29 / M6-05.
-    */}
     <CollageEditable id="g" class="collage__g-img" config={COLLAGE_IMAGE_CONFIG}>
-      <img src="/images/g.png" alt="" aria-hidden="true" />
+      <img src="/images/gabi-perolas.png" alt="" aria-hidden="true" />
     </CollageEditable>
     <CollageEditable
       id="polaroid"
@@ -81,17 +77,13 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     >
       <img src="/images/flores.gif" alt="Flores" />
     </CollageEditable>
-    {/*
-      Adesivo de estrela sobre a polaroid e ícone de cursor ao lado da
-      legenda: assets ainda não entregues (item 7.29).
-    */}
     <CollageEditable id="chaveiro" class="collage__chaveiro" config={COLLAGE_IMAGE_CONFIG}>
       <img src="/images/chaveiro.png" alt="Chaveiro estrela" data-home-chaveiro />
     </CollageEditable>
 
     <div class="collage__text collage__text--designer">
       <CollageEditable id="star-designer" class="collage__star" config={COLLAGE_IMAGE_CONFIG}>
-        <img src="/images/estrelinha.png" alt="" />
+        <img src="/images/estrela.png" alt="" />
       </CollageEditable>
       <CollageEditable id="text-designer" class="collage__text-label" config={COLLAGE_IMAGE_CONFIG}>
         <p>
@@ -103,7 +95,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
 
     <div class="collage__text collage__text--artista">
       <CollageEditable id="star-artista" class="collage__star" config={COLLAGE_IMAGE_CONFIG}>
-        <img src="/images/estrelinha.png" alt="" />
+        <img src="/images/estrela.png" alt="" />
       </CollageEditable>
       <CollageEditable id="text-artista" class="collage__text-label" config={COLLAGE_IMAGE_CONFIG}>
         <p>

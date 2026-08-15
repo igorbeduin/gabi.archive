@@ -6,11 +6,11 @@
   "media": [
     {
       "type": "image",
-      "src": "/images/hover/langart.jpg",
-      "alt": "Prévia placeholder — Langart",
+      "src": "/images/showcase/langart.png",
+      "alt": "Identidade Langart — variações de cor",
       "fullWidth": true,
-      "width": 843,
-      "height": 869
+      "width": 1920,
+      "height": 1080
     }
   ],
   "videoPreview": "/images/hover/langart.jpg"

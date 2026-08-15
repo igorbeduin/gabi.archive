@@ -44,6 +44,7 @@ const { caseData } = Astro.props;
               alt={item.alt}
               width={item.width}
               height={item.height}
+              ext={item.src.toLowerCase().endsWith('.jpg') || item.src.toLowerCase().endsWith('.jpeg') ? 'jpg' : 'png'}
               class="showcase-media__image"
             />
           )}

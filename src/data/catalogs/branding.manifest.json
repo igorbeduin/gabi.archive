@@ -10,7 +10,9 @@
       "title": "Langart",
       "category": "branding",
       "hover": {
-        "key": "hover/langart.jpg"
+        "key": "hover/langart.jpg",
+        "width": 1920,
+        "height": 1080
       }
     },
     "leticia-piercer": {
@@ -19,7 +21,9 @@
       "title": "Leticila Piercer",
       "category": "branding",
       "hover": {
-        "key": "hover/leticia-piercer.jpg"
+        "key": "hover/leticia-piercer.jpg",
+        "width": 1920,
+        "height": 1098
       }
     },
     "catarine-camargo": {

@@ -1,8 +1,8 @@
 // Estilos do DynamicTitle com @use explícito.
 // Necessário para o Storybook: o SSR interno do storybook-astro sobe Vite
 // com `configFile: false` e não herda o `additionalData` do astro.config.
-@use '../../styles/variables' as *;
-@use '../../styles/typography' as *;
+@use '../../../styles/variables' as *;
+@use '../../../styles/typography' as *;
 
 .dynamic-title {
   display: inline-flex;

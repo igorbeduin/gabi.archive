@@ -3,8 +3,8 @@
 // `.collage__hint.collage-editable` (CollageEditable.styles).
 // @use explícito: o SSR do Storybook sobe Vite com `configFile: false`
 // e não herda o `additionalData` do astro.config.
-@use '../../styles/variables' as *;
-@use '../../styles/typography' as *;
+@use '../../../../../styles/variables' as *;
+@use '../../../../../styles/typography' as *;
 
 .home-nav-hint,
 .collage__hint:not(.collage-editable) {

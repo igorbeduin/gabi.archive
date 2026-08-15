@@ -1,8 +1,8 @@
 // Empilhamento Trabalhos / Selecionados — mesmos números da Home.
 // Folha não-scoped: HaloTitle é child component (Astro não aplica hash).
-@use '../../styles/variables' as *;
-@use '../../styles/typography' as *;
-@use '../../styles/stacked-nav-label' as *;
+@use '../../../styles/variables' as *;
+@use '../../../styles/typography' as *;
+@use '../../../styles/stacked-nav-label' as *;
 
 .nav-drawer__link--stacked {
   @include stacked-nav-label-layout;

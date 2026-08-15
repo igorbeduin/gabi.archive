@@ -1,5 +1,5 @@
-@use '../../styles/variables' as *;
-@use '../../styles/typography' as *;
+@use '../../../styles/variables' as *;
+@use '../../../styles/typography' as *;
 
 // Inner board sampled from the reference PNG (center of the portrait panel):
 // 99% of inner pixels are #ffffff. Outer screenshot gray (#f3f3f3) is the

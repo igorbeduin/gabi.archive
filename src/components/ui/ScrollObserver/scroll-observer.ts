@@ -102,13 +102,13 @@ export function bindScrollObserver(
     scheduleIdle();
   };
 
-  target.addEventListener('wheel', onWheel, { capture, passive });
+  target.addEventListener('wheel', onWheel as EventListener, { capture, passive });
 
   return () => {
     if (idleTimer !== undefined) {
       clearTimeout(idleTimer);
     }
-    target.removeEventListener('wheel', onWheel, { capture });
+    target.removeEventListener('wheel', onWheel as EventListener, { capture });
   };
 }
 

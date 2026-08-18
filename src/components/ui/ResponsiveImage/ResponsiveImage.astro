@@ -5,12 +5,22 @@ interface Props {
   width?: number;
   height?: number;
   loading?: 'lazy' | 'eager';
+  fetchpriority?: 'high' | 'low' | 'auto';
   class?: string;
   /** Formato do fallback. Os assets originais são PNG; os placeholders, JPEG. */
   ext?: 'png' | 'jpg';
 }
 
-const { src, alt, width, height, loading = 'lazy', class: className, ext = 'png' } = Astro.props;
+const {
+  src,
+  alt,
+  width,
+  height,
+  loading = 'lazy',
+  fetchpriority,
+  class: className,
+  ext = 'png',
+} = Astro.props;
 ---
 
 <div class:list={['responsive-image-wrapper', className]}>
@@ -23,6 +33,7 @@ const { src, alt, width, height, loading = 'lazy', class: className, ext = 'png'
       width={width}
       height={height}
       loading={loading}
+      fetchpriority={fetchpriority}
       decoding="async"
       class="responsive-image__img"
     />

@@ -28,7 +28,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
   <div class="archive-gallery__track" data-archive-track>
     <div class="archive-gallery__set" data-archive-set>
       <div class="archive-gallery__row archive-gallery__row--top">
-        {topRow.map((item) => (
+        {topRow.map((item, index) => (
           <ArchiveItem
             src={item.src}
             ext={item.ext}
@@ -38,11 +38,13 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
             client={item.client}
             width={item.width}
             height={item.height}
+            loading={index < 2 ? 'eager' : 'lazy'}
+            fetchpriority={index < 2 ? 'high' : undefined}
           />
         ))}
       </div>
       <div class="archive-gallery__row archive-gallery__row--bottom">
-        {bottomRow.map((item) => (
+        {bottomRow.map((item, index) => (
           <ArchiveItem
             src={item.src}
             ext={item.ext}
@@ -52,6 +54,8 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
             client={item.client}
             width={item.width}
             height={item.height}
+            loading={index < 2 ? 'eager' : 'lazy'}
+            fetchpriority={index < 2 ? 'high' : undefined}
           />
         ))}
       </div>

@@ -50,6 +50,10 @@ const navCurrent = resolveNavCurrent(currentPath, navSection);
         <link rel="preload" href="/fonts/aptosdisplay.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="preload" href="/fonts/pfpixelscript.woff2" as="font" type="font/woff2" crossorigin />
 
+        {import.meta.env.PUBLIC_MEDIA_BASE_URL && (
+            <link rel="preconnect" href={import.meta.env.PUBLIC_MEDIA_BASE_URL} crossorigin />
+        )}
+
         <SeoHead title={title} description={description} image={image} type={type} />
         <ClientRouter />
         <slot name="head" />
@@ -134,6 +138,15 @@ const navCurrent = resolveNavCurrent(currentPath, navSection);
         :global(.return-button) {
             opacity: 0;
             pointer-events: none;
+        }
+    }
+
+    // Admin pages: custom dedicated header bar and controls
+    body[data-path^='/admin'] {
+        .global-nav,
+        .global-return,
+        .global-video {
+            display: none !important;
         }
     }
 

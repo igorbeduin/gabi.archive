@@ -104,7 +104,9 @@ npm run lint && npm run typecheck && npm test -- --run && npm run build && npm r
 ├── scripts/
 │   ├── optimize-assets.js     # npm run assets:optimize — brutos → public/
 │   ├── lighthouse-baseline.js # npm run audit:lighthouse — CWV baseline
-│   └── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
+│   ├── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
+│   ├── sync-r2.mjs            # npm run assets:r2:sync — upload de assets para Cloudflare R2
+│   └── prune-dist-assets.mjs  # npm run dist:prune — remove assets remotos de dist/ no build prod
 ├── .storybook/                # Storybook (stories em `src/components/**/*.stories.ts`)
 ├── src/
 │   ├── components/

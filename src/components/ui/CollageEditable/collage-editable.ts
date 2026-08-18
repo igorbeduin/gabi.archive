@@ -38,6 +38,8 @@ import {
   writeCollagePlayPersist,
 } from './collage-play-persist';
 
+const TITLE_SIZE_CLASS_RE = /\bdynamic-title--[a-z0-9-]+\b/g;
+
 export type {
   CollageEditorConfig,
   CollageFontWeight,
@@ -638,9 +640,7 @@ export function loadHomeCollageLayout(
     return false;
   }
   const stored = readHomeCollagePersist(key);
-  const items = stored
-    ? Object.values(stored.items)
-    : Object.values(HOME_COLLAGE_DEFAULT_ITEMS);
+  const items = stored ? Object.values(stored.items) : Object.values(HOME_COLLAGE_DEFAULT_ITEMS);
   applyAllCollageItemParams(collage, items);
   return true;
 }
@@ -1002,7 +1002,7 @@ function ensureDragHudGroup(el: HTMLElement, positionHudRoot: HTMLElement): void
     group.dataset.collageDragHud = '';
     appendHudLabel(group, PLAY_HUD_LABELS.drag);
 
-    let handle = el.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    let handle = el.querySelector<HTMLButtonElement>('[data-collage-drag-handle]');
     if (!handle) {
       handle = document.createElement('button');
       handle.type = 'button';

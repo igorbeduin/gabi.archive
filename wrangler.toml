@@ -3,9 +3,14 @@
 #
 # No dashboard (Connect Git), use o preset Astro ou estes valores (iguais ao package.json):
 #   Root directory:     /  (raiz do repositório gabi.archive)
-#   Build command:      npm run build    → script "build": "astro build"
+#   Build command:      npm run pages:build   → script "pages:build": "astro build && node scripts/prune-dist-assets.mjs"
 #   Build output:       dist
-#   Production branch:  main             (configure no dashboard; renomeie `master` → `main` no GitHub se ainda não existir)
+#   Production branch:  main                  (configure no dashboard; renomeie `master` → `main` no GitHub se ainda não existir)
+#
+# R2 Storage:
+#   Assets do Acervo são hospedados no Cloudflare R2 (bucket: gabi-archive-media)
+#   Configure a variável de ambiente PUBLIC_MEDIA_BASE_URL no Pages Settings com a URL pública do R2 (ex: https://pub-xxx.r2.dev)
+#   Upload dos assets: npm run assets:r2:sync
 #
 # Deploy manual (CLI): npm run pages:deploy
 # Senha no site (Pages Functions): CFP_PASSWORD — doc/deploy/cloudflare-pages-password.md

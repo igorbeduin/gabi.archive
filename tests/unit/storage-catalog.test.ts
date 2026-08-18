@@ -88,7 +88,7 @@ describe('storage catalog schemas', () => {
 
 describe('resolveMediaUrl', () => {
   it('prefixes /images/ when no base URL', () => {
-    expect(resolveMediaUrl('archive/a.jpg', undefined)).toBe('/images/archive/a.jpg');
+    expect(resolveMediaUrl('archive/a.jpg', '')).toBe('/images/archive/a.jpg');
   });
 
   it('joins PUBLIC_MEDIA_BASE_URL style base', () => {
@@ -106,13 +106,13 @@ describe('resolveMediaUrl', () => {
 
 describe('materialize lists', () => {
   it('listArchiveEntries follows order, not items insertion', () => {
-    const entries = listArchiveEntries(parseArchiveManifest(baseArchive));
+    const entries = listArchiveEntries(parseArchiveManifest(baseArchive), '');
     expect(entries.map((e) => e.title)).toEqual(['B', 'A']);
     expect(entries[0].src).toBe('/images/archive/b.jpg');
   });
 
   it('listDirectoryEntries follows order and resolves hover keys', () => {
-    const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory));
+    const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory), '');
     expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
     expect(entries[0].videoSrc).toBe('/images/hover/second.jpg');
   });

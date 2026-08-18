@@ -12,9 +12,22 @@ interface Props {
   height?: number;
   /** false desliga ids/aria do tooltip (ex.: peça decorativa). */
   interactive?: boolean;
+  loading?: 'lazy' | 'eager';
+  fetchpriority?: 'high' | 'low' | 'auto';
 }
 
-const { src, alt, title, date, ext, width, height, interactive = true } = Astro.props;
+const {
+  src,
+  alt,
+  title,
+  date,
+  ext,
+  width,
+  height,
+  interactive = true,
+  loading = 'lazy',
+  fetchpriority,
+} = Astro.props;
 
 const aspect = width && height && height > 0 ? width / height : 1;
 // Peças de proporções próprias: retratos ficam mais altos, paisagens mais
@@ -51,7 +64,8 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
       width={width}
       height={height}
       class="archive-item__image"
-      loading="lazy"
+      loading={loading}
+      fetchpriority={fetchpriority}
     />
   </div>
   <figcaption class="archive-item__tooltip" id={tooltipId} aria-hidden={interactive ? undefined : 'true'}>

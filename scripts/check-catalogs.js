@@ -27,7 +27,22 @@ async function loadJson(fileName) {
   return JSON.parse(raw);
 }
 
+async function getMediaBaseUrl() {
+  if (process.env.PUBLIC_MEDIA_BASE_URL) {
+    return process.env.PUBLIC_MEDIA_BASE_URL;
+  }
+  try {
+    const envContent = await readFile(path.join(root, '.env'), 'utf8');
+    const match = envContent.match(/^PUBLIC_MEDIA_BASE_URL\s*=\s*["']?([^"'\r\n]+)["']?/m);
+    if (match) {
+      return match[1].trim();
+    }
+  } catch {}
+  return '';
+}
+
 const warnings = [];
+const remoteBase = await getMediaBaseUrl();
 
 const archive = parseArchiveManifest(await loadJson('archive.manifest.json'));
 for (const id of archive.order) {
@@ -35,6 +50,7 @@ for (const id of archive.order) {
   const keyPath = path.join(imagesDir, item.key);
   const withExt = item.ext ? `${keyPath}.${item.ext}` : null;
   const ok =
+    Boolean(remoteBase) ||
     (await exists(keyPath)) ||
     (withExt ? await exists(withExt) : false) ||
     (await exists(`${keyPath}.jpg`)) ||
@@ -42,7 +58,7 @@ for (const id of archive.order) {
     (await exists(`${keyPath}.avif`)) ||
     (await exists(`${keyPath}.png`));
   if (!ok) {
-    warnings.push(`archive: missing public file for key "${item.key}" (id ${id})`);
+    warnings.push(`archive: missing local file for key "${item.key}" (id ${id})`);
   }
 }
 
@@ -62,7 +78,7 @@ for (const name of ['branding', 'trabalhos']) {
 }
 
 console.log(
-  `catalogs:check OK — archive ${archive.order.length} items; branding/trabalhos parsed.`
+  `catalogs:check OK — archive ${archive.order.length} items (${remoteBase ? `R2: ${remoteBase}` : 'local'}); branding/trabalhos parsed.`
 );
 if (warnings.length) {
   console.warn('Warnings:');

@@ -1,15 +1,12 @@
+const DEFAULT_R2_MEDIA_BASE = 'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev';
+
 /**
  * Resolve a storage key to a public URL.
  * - Absolute http(s) keys pass through.
  * - With `baseUrl` / `PUBLIC_MEDIA_BASE_URL`: `${base}/${key}`.
- * - Default simulation: `/images/${key}` (site-relative CDN mirror under public/images).
+ * - Default: Cloudflare R2 public bucket URL (fallback to `/images/${key}` if baseUrl is explicitly empty).
  */
-export function resolveMediaUrl(
-  key: string,
-  baseUrl: string | undefined = typeof import.meta !== 'undefined'
-    ? import.meta.env?.PUBLIC_MEDIA_BASE_URL
-    : undefined
-): string {
+export function resolveMediaUrl(key: string, baseUrl?: string): string {
   const trimmed = key.trim();
   if (!trimmed) {
     throw new Error('resolveMediaUrl: empty key');
@@ -18,7 +15,11 @@ export function resolveMediaUrl(
     return trimmed;
   }
   const normalized = trimmed.replace(/^\/+/, '');
-  const base = baseUrl?.replace(/\/+$/, '');
+  const envBase =
+    typeof import.meta !== 'undefined' ? import.meta.env?.PUBLIC_MEDIA_BASE_URL : undefined;
+  const effectiveBase = baseUrl !== undefined ? baseUrl : envBase || DEFAULT_R2_MEDIA_BASE;
+
+  const base = effectiveBase?.replace(/\/+$/, '');
   if (base) {
     return `${base}/${normalized}`;
   }

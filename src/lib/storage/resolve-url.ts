@@ -17,11 +17,17 @@ export function resolveMediaUrl(key: string, baseUrl?: string): string {
   const normalized = trimmed.replace(/^\/+/, '');
   const envBase =
     typeof import.meta !== 'undefined' ? import.meta.env?.PUBLIC_MEDIA_BASE_URL : undefined;
-  const effectiveBase = baseUrl !== undefined ? baseUrl : envBase || DEFAULT_R2_MEDIA_BASE;
 
-  const base = effectiveBase?.replace(/\/+$/, '');
-  if (base) {
+  if (baseUrl !== undefined) {
+    const base = baseUrl.replace(/\/+$/, '');
+    return base ? `${base}/${normalized}` : `/images/${normalized}`;
+  }
+
+  // Archive assets are hosted on Cloudflare R2 bucket; directory hover & showcase are local
+  if (normalized.startsWith('archive/')) {
+    const base = (envBase || DEFAULT_R2_MEDIA_BASE).replace(/\/+$/, '');
     return `${base}/${normalized}`;
   }
+
   return `/images/${normalized}`;
 }

@@ -153,7 +153,7 @@ test.describe('Return Button visual update (M6-02)', () => {
 
   test('should prefer browser history back over always linking Home', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.collage__nav a[href="/about"]').dispatchEvent('click');
+    await page.locator('.collage__nav a[href="/about"]').click();
     await expect(page).toHaveURL(/\/about/);
 
     await page.locator('#return-button').click();

@@ -188,8 +188,9 @@ test.describe('Archive tooltip (M6-04)', () => {
     const item = page.locator('[data-archive-set] .archive-item').first();
 
     const before = await item.evaluate((el) => getComputedStyle(el).boxShadow);
-    // force: a flor do menu pode interceptar o centro do primeiro item.
-    await item.hover({ force: true });
+    // Hover com cursor real no centro da imagem
+    await item.locator('img').hover({ force: true });
+    await page.waitForTimeout(100);
     const after = await item.evaluate((el) => getComputedStyle(el).boxShadow);
 
     expect(before).not.toEqual(after);

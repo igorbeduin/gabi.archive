@@ -26,7 +26,7 @@ imagens estão em domínio público.
 | `ph-cavalo-04` | [Study for The Horse Fair](https://www.artic.edu/artworks/93781) | Rosa Bonheur | c. 1850 |
 | `ph-flor-03` | [Panel (Furnishing Fabric)](https://www.artic.edu/artworks/6652) | Bannister Hall Print Works | c. 1815 |
 | `ph-flor-04` | [For Sunday's Dinner](https://www.artic.edu/artworks/111377) | William Michael Harnett | 1888 |
-| `ph-flor-05` | [Priest and Boy](https://www.artic.edu/artworks/4) | Lawrence Carmichael Earle | n.d. |
+| `ph-flor-05` | [Orchids](https://www.artic.edu/artworks/187050) | Kim Eung-won | Joseon dynasty(1392–1910) |
 | `ph-botanica-01` | [Two Plant Specimens](https://www.artic.edu/artworks/38930) | William Henry Fox Talbot | 1839 |
 | `ph-botanica-02` | [Bird's Nest and Ferns](https://www.artic.edu/artworks/69533) | Fidelia Bridges | 1863 |
 | `ph-botanica-03` | [Illuminated Initial "N" with Acanthus Leaves from a Choirbook](https://www.artic.edu/artworks/8205) | Autoria não identificada | 18th or 19th century |
@@ -62,7 +62,7 @@ imagens estão em domínio público.
 | `ph-tipografia-01` | [Title Page to Paul Gauguin: 10 Traesnit (Pola Gauguin Portfolio)](https://www.artic.edu/artworks/132679) | Pola Gauguin | 1921 |
 | `ph-tipografia-02` | [Page from a Copy of the Qur'an](https://www.artic.edu/artworks/108845) | Islamic | 13th/14th century |
 | `ph-misc-01` | [Plum Trees and Pheasants (Furnishing Fabric)](https://www.artic.edu/artworks/77816) | Bannister Hall Print Works | c. 1830/40 |
-| `langart` | [Composition (No. 1) Gray-Red](https://www.artic.edu/artworks/65821) | Piet Mondrian | 1935 |
+| `langart` | [Priest and Boy](https://www.artic.edu/artworks/4) | Lawrence Carmichael Earle | n.d. |
 | `leticia-piercer` | [The Festival](https://www.artic.edu/artworks/160032) | Sir John Edward Poynter | 1875 |
 | `catarine-camargo` | [Lozenge Composition with Yellow, Black, Blue, Red, and Gray](https://www.artic.edu/artworks/109819) | Piet Mondrian | 1921 |
 | `fylhas-do-dragao` | [Mitsuke: Ferries Crossing the Tenryu River (Mitsuke, Tenryugawa funawatashi), from the series "Fifty-three Stations of the Tokaido (Tokaido gojusan tsugi)," also known as the Tokaido with Poem (Kyoka iri Tokaido)](https://www.artic.edu/artworks/4368) | Utagawa Hiroshige | c. 1837/42 |

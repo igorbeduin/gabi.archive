@@ -26,11 +26,11 @@ test.describe('Showcase Route', () => {
     await expect(page.locator('h1.showcase-layout__title')).toHaveCount(0);
 
     const mediaItems = page.locator('.showcase-media');
-    await expect(mediaItems).toHaveCount(3);
+    await expect(mediaItems).toHaveCount(4);
     await expect(mediaItems.first()).toBeInViewport();
 
     const images = page.locator('.showcase-media__image');
-    await expect(images).toHaveCount(3);
+    await expect(images).toHaveCount(4);
 
     const video = page.locator('.showcase-media__video');
     await expect(video).toHaveCount(0);
@@ -45,7 +45,7 @@ test.describe('Showcase Route', () => {
     await page.goto('/showcase/leticia-piercer');
 
     const sections = page.locator('.showcase-section');
-    await expect(sections).toHaveCount(3);
+    await expect(sections).toHaveCount(4);
     await expect(sections.first()).toHaveClass(/showcase-section--active/);
 
     await wheelDown(page);
@@ -55,6 +55,10 @@ test.describe('Showcase Route', () => {
 
     await wheelDown(page);
     await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await page.waitForTimeout(1200);
+
+    await wheelDown(page);
+    await expect(sections.nth(3)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
     await expect(page.locator('.showcase-media').last()).toBeInViewport();
   });
 });

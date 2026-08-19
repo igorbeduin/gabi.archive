@@ -215,6 +215,7 @@ const useLightFlower = bgColor === 'dark' || bgColor === 'pink';
         display: flex;
         align-items: center;
         opacity: 1;
+        pointer-events: none;
         transition: opacity $transition-default $ease-default;
 
         &--hidden {
@@ -228,6 +229,7 @@ const useLightFlower = bgColor === 'dark' || bgColor === 'pink';
         border: none;
         cursor: pointer;
         padding: 8px;
+        pointer-events: auto;
         transition: transform $transition-fast $ease-default;
         &:hover {
             transform: scale(1.1);

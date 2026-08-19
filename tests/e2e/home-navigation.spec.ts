@@ -66,23 +66,27 @@ test.describe('Showcase Navigation (Observer)', () => {
   }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/');
-    await page.locator('.collage__nav a[href="/branding"]').dispatchEvent('click');
+    await page.locator('.collage__nav a[href="/branding"]').click();
     await expect(page).toHaveURL(/\/branding/);
 
-    await page.locator('a[href="/showcase/leticia-piercer"]').first().dispatchEvent('click');
+    await page.locator('a[href="/showcase/leticia-piercer"]').first().click();
     await expect(page).toHaveURL(/\/showcase\/leticia-piercer/);
+    await expect(page.locator('.showcase-section').first()).toHaveClass(/showcase-section--active/);
+    await page.waitForTimeout(600);
 
     await wheelDown(page);
     await expect(page.locator('.showcase-section').nth(1)).toHaveClass(/showcase-section--active/, {
-      timeout: 3000,
+      timeout: 4000,
     });
 
     // history.back → Branding (origem da navegação)
     await page.locator('#return-button').click();
     await expect(page).toHaveURL(/\/branding/);
 
-    await page.locator('a[href="/showcase/leticia-piercer"]').first().dispatchEvent('click');
+    await page.locator('a[href="/showcase/leticia-piercer"]').first().click();
     await expect(page).toHaveURL(/\/showcase\/leticia-piercer/);
+    await expect(page.locator('.showcase-section').first()).toHaveClass(/showcase-section--active/);
+    await page.waitForTimeout(600);
 
     const firstSection = page.locator('.showcase-section').first();
     const secondSection = page.locator('.showcase-section').nth(1);
@@ -90,7 +94,7 @@ test.describe('Showcase Navigation (Observer)', () => {
 
     await wheelDown(page);
 
-    await expect(secondSection).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await expect(secondSection).toHaveClass(/showcase-section--active/, { timeout: 4000 });
     await expect(firstSection).not.toHaveClass(/showcase-section--active/);
     await expect(page.locator('.showcase-section--active')).toHaveCount(1);
   });

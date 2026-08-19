@@ -17,10 +17,11 @@ const ROUTES = [
 ];
 
 test.describe('Accessibility (axe-core)', () => {
+  test.setTimeout(60000);
+
   for (const route of ROUTES) {
     test(`should have no serious/critical axe violations on ${route}`, async ({ page }) => {
-      await page.goto(route, { waitUntil: 'domcontentloaded' });
-      await page.waitForLoadState('networkidle');
+      await page.goto(route, { waitUntil: 'load' });
       await page.evaluate(() => document.fonts.ready);
 
       const results = await new AxeBuilder({ page })

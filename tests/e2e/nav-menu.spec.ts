@@ -92,8 +92,10 @@ test.describe('Nav Menu visibility per route', () => {
     page,
   }) => {
     await page.goto('/');
-    await page.locator('.collage__nav a[href="/about"]').dispatchEvent('click');
-    await expect(page).toHaveURL(/\/about/);
+    await expect(page.locator('.collage__nav')).toBeVisible();
+
+    await page.locator('.collage__nav a[href="/about"]').click();
+    await expect(page).toHaveURL(/\/about\/?$/);
     await expect(page.locator('.nav-menu-wrapper')).not.toHaveClass(HIDDEN_WRAPPER);
 
     await page.locator('#nav-trigger').click();

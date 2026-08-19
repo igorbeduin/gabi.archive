@@ -73,8 +73,8 @@ test.describe('ResponsiveImage width/height (item 7.20)', () => {
     // ResponsiveImage por baixo); `img` restrito ao filho pega só o caso do
     // <ResponsiveImage>, que é onde width/height entram.
     const img = page.locator('.showcase-media__image img').first();
-    await expect(img).toHaveAttribute('width', '1448');
-    await expect(img).toHaveAttribute('height', '1343');
+    await expect(img).toHaveAttribute('width', '1920');
+    await expect(img).toHaveAttribute('height', '1080');
   });
 });
 

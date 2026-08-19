@@ -1,0 +1,1359 @@
+---
+import {
+  fetchCatalog,
+  loadAllShowcaseCases,
+  resolveMediaUrl,
+  type ShowcaseCase,
+} from '@lib/storage';
+import DynamicTitle from '@ui/DynamicTitle/DynamicTitle.astro';
+import './AdminShowcase.styles.scss';
+
+const trabalhosManifest = await fetchCatalog('trabalhos');
+const brandingManifest = await fetchCatalog('branding');
+const showcaseCases = await loadAllShowcaseCases();
+const mediaBaseUrl = import.meta.env.PUBLIC_MEDIA_BASE_URL || '';
+const hasR2 = Boolean(mediaBaseUrl);
+
+// Constrói mapa inicial de cases
+const casesMap: Record<string, ShowcaseCase> = {};
+for (const c of showcaseCases) {
+  casesMap[c.slug] = c;
+}
+
+const initialCasesList: Array<{
+  id: string;
+  slug: string;
+  title: string;
+  category: 'trabalhos' | 'branding';
+  hover: {
+    key: string;
+    width?: number;
+    height?: number;
+    alt?: string;
+  };
+  caseData: ShowcaseCase;
+}> = [];
+
+trabalhosManifest.order.forEach((id) => {
+  const item = trabalhosManifest.items[id];
+  if (item) {
+    initialCasesList.push({
+      id: item.id,
+      slug: item.slug,
+      title: item.title,
+      category: 'trabalhos',
+      hover: item.hover,
+      caseData: casesMap[item.slug] || {
+        title: item.title,
+        slug: item.slug,
+        category: 'trabalhos',
+        description: '',
+        media: [],
+      },
+    });
+  }
+});
+
+brandingManifest.order.forEach((id) => {
+  const item = brandingManifest.items[id];
+  if (item) {
+    initialCasesList.push({
+      id: item.id,
+      slug: item.slug,
+      title: item.title,
+      category: 'branding',
+      hover: item.hover,
+      caseData: casesMap[item.slug] || {
+        title: item.title,
+        slug: item.slug,
+        category: 'branding',
+        description: '',
+        media: [],
+      },
+    });
+  }
+});
+---
+
+<div class="admin-showcase" data-admin-showcase>
+  <!-- Header & Toolbar -->
+  <header class="admin-showcase__header">
+    <div class="admin-showcase__brand">
+      <div class="admin-showcase__title-wrap">
+        <DynamicTitle text="Showcase Manager" tag="h1" size="xl" preserveCase />
+      </div>
+      <p class="admin-showcase__subtitle">
+        Gerenciador de Trabalhos Selecionados e Mídias dos Cases — Organize os cases, edite slides, vídeos, GIFs e exporte os dados.
+      </p>
+    </div>
+
+    <div class="admin-showcase__badges">
+      <span class="admin-showcase__badge admin-showcase__badge--count">
+        <strong data-total-cases-count>{initialCasesList.length}</strong> cases
+      </span>
+      <span class={`admin-showcase__badge admin-showcase__badge--r2 ${hasR2 ? 'is-connected' : ''}`}>
+        {hasR2 ? '☁️ R2 Conectado' : '💻 Armazenamento Local'}
+      </span>
+    </div>
+
+    <!-- Admin Navigation Tabs -->
+    <nav class="admin-showcase__nav-tabs" aria-label="Navegação Administrativa">
+      <a href="/admin" class="admin-showcase__tab-link">
+        🖼️ Acervo
+      </a>
+      <a href="/admin/branding" class="admin-showcase__tab-link">
+        ✨ Branding
+      </a>
+      <a href="/admin/showcase" class="admin-showcase__tab-link is-active">
+        📁 Trabalhos & Showcase
+      </a>
+    </nav>
+
+    <div class="admin-showcase__actions">
+      <a href="/trabalhos" class="admin-showcase__btn admin-showcase__btn--secondary" title="Ver galeria pública de Trabalhos">
+        ← Ver Trabalhos
+      </a>
+      <button type="button" class="admin-showcase__btn admin-showcase__btn--outline" data-action="copy-manifest-json">
+        📋 Copiar Manifesto
+      </button>
+      <button type="button" class="admin-showcase__btn admin-showcase__btn--secondary" data-action="download-manifest-json">
+        📥 Baixar Manifesto
+      </button>
+      <button type="button" class="admin-showcase__btn admin-showcase__btn--primary" data-action="open-add-case-modal">
+        + Adicionar Novo Case
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="admin-showcase__main">
+    <div class="admin-showcase__toolbar">
+      <div class="admin-showcase__search-box">
+        <span>🔍</span>
+        <input
+          type="text"
+          placeholder="Buscar por título, slug, tipo de mídia, descrição..."
+          data-search-input
+          aria-label="Buscar cases e trabalhos selecionados"
+        />
+      </div>
+
+      <div class="admin-showcase__category-filters">
+        <button type="button" class="admin-showcase__filter-btn is-active" data-filter-category="all">
+          Todos os Cases
+        </button>
+        <button type="button" class="admin-showcase__filter-btn" data-filter-category="trabalhos">
+          Trabalhos Selecionados
+        </button>
+        <button type="button" class="admin-showcase__filter-btn" data-filter-category="branding">
+          Branding
+        </button>
+      </div>
+    </div>
+
+    <!-- Cases Grid -->
+    <div class="admin-showcase__grid" data-showcase-grid>
+      {
+        initialCasesList.map((c, index) => {
+          const src = resolveMediaUrl(c.hover.key, mediaBaseUrl);
+          const mediaCount = c.caseData.media ? c.caseData.media.length : 0;
+          const paddedIndex = String(index + 1).padStart(2, '0');
+          const isTrabalhos = c.category === 'trabalhos';
+
+          return (
+            <article class="admin-showcase__card" data-case-id={c.id} data-case-slug={c.slug} data-category={c.category} data-index={index}>
+              <div class="admin-showcase__card__preview">
+                <div class="admin-showcase__card__badges-row">
+                  <span class="admin-showcase__card__order-badge">#{index + 1}</span>
+                  <span class:list={['admin-showcase__card__cat-badge', `admin-showcase__card__cat-badge--${c.category}`]}>
+                    {isTrabalhos ? 'Trabalhos' : 'Branding'}
+                  </span>
+                </div>
+                <span class="admin-showcase__card__media-count-badge">
+                  🎬 {mediaCount} {mediaCount === 1 ? 'mídia' : 'mídias'}
+                </span>
+                <img
+                  src={src}
+                  alt={c.hover.alt || c.title}
+                  loading="lazy"
+                  data-card-img
+                />
+              </div>
+
+              <div class="admin-showcase__card__info">
+                <div class="admin-showcase__card__title-row">
+                  <h3 class="admin-showcase__card__title" title={c.title}>{c.title}</h3>
+                  <span class="admin-showcase__card__slug">{paddedIndex}.</span>
+                </div>
+                <p class="admin-showcase__card__desc">
+                  {c.caseData.description || 'Sem descrição cadastrada.'}
+                </p>
+              </div>
+
+              <div class="admin-showcase__card__card-actions">
+                <button
+                  type="button"
+                  class="admin-showcase__card__icon-btn admin-showcase__card__icon-btn--manage"
+                  data-action="manage-media"
+                  title="Gerenciar mídias deste case"
+                >
+                  🎬 Gerenciar Mídias ({mediaCount})
+                </button>
+
+                <div class="admin-showcase__card__order-btns">
+                  <button
+                    type="button"
+                    class="admin-showcase__card__icon-btn"
+                    data-action="move-case-up"
+                    title="Mover para cima"
+                    disabled={index === 0}
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-showcase__card__icon-btn"
+                    data-action="move-case-down"
+                    title="Mover para baixo"
+                    disabled={index === initialCasesList.length - 1}
+                  >
+                    ▶
+                  </button>
+                </div>
+
+                <div style="display: flex; gap: 0.3rem;">
+                  <a
+                    href={`/showcase/${c.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    class="admin-showcase__card__icon-btn"
+                    title="Ver no site"
+                  >
+                    🔗
+                  </a>
+                  <button
+                    type="button"
+                    class="admin-showcase__card__icon-btn"
+                    data-action="edit-case"
+                    title="Editar metadados do case"
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-showcase__card__icon-btn admin-showcase__card__icon-btn--danger"
+                    data-action="delete-case"
+                    title="Excluir case"
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })
+      }
+    </div>
+  </main>
+
+  <!-- Case Media Manager Modal -->
+  <div class="admin-showcase__modal-backdrop" data-media-modal-backdrop>
+    <div class="admin-showcase__modal" role="dialog" aria-modal="true">
+      <div class="admin-showcase__modal__header">
+        <h2 data-media-modal-title>Gerenciar Mídias do Case</h2>
+        <button type="button" class="admin-showcase__modal__close" data-action="close-media-modal" aria-label="Fechar">
+          &times;
+        </button>
+      </div>
+
+      <div class="admin-showcase__modal__case-bar">
+        <div>
+          Slug: <strong data-current-case-slug>slug</strong> | Categoria: <strong data-current-case-cat>trabalhos</strong>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <button type="button" class="admin-showcase__btn admin-showcase__btn--outline" data-action="copy-case-json">
+            📋 Copiar JSON do Case
+          </button>
+          <button type="button" class="admin-showcase__btn admin-showcase__btn--secondary" data-action="download-case-json">
+            📥 Baixar JSON do Case
+          </button>
+          <button type="button" class="admin-showcase__btn admin-showcase__btn--primary" data-action="open-add-slide-modal">
+            + Adicionar Mídia ao Case
+          </button>
+        </div>
+      </div>
+
+      <div class="admin-showcase__modal__body">
+        <div class="admin-showcase__media-list" data-case-media-list>
+          <!-- Preenchido dinamicamente via JS -->
+        </div>
+      </div>
+
+      <div class="admin-showcase__modal__footer">
+        <button type="button" class="admin-showcase__btn admin-showcase__btn--secondary" data-action="close-media-modal">
+          Concluir / Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Slide Sub-Modal -->
+  <div class="admin-showcase__modal-backdrop" data-slide-modal-backdrop style="z-index: 220;">
+    <div class="admin-showcase__modal admin-showcase__modal--compact" role="dialog" aria-modal="true">
+      <div class="admin-showcase__modal__header">
+        <h2 data-slide-modal-title>Adicionar Mídia ao Case</h2>
+        <button type="button" class="admin-showcase__modal__close" data-action="close-slide-modal" aria-label="Fechar">
+          &times;
+        </button>
+      </div>
+
+      <div class="admin-showcase__modal__body">
+        <form class="admin-showcase__form" data-slide-form onsubmit="return false;">
+          <input type="hidden" name="is_editing_slide" value="false" />
+          <input type="hidden" name="slide_index" value="-1" />
+
+          <div class="admin-showcase__field-group">
+            <label for="slide-type">Tipo de Mídia <span>*</span></label>
+            <select id="slide-type" name="type" data-slide-field="type">
+              <option value="image" selected>Imagem (PNG / JPG / WEBP / AVIF)</option>
+              <option value="video">Vídeo MP4</option>
+              <option value="gif">GIF Animado</option>
+            </select>
+          </div>
+
+          <div class="admin-showcase__field-group">
+            <label>Arquivo / Dropzone (Opcional)</label>
+            <div class="admin-showcase__dropzone" data-slide-dropzone>
+              <input type="file" accept="image/*,video/mp4" data-slide-file-input />
+              <div class="admin-showcase__dropzone__icon">🖼️</div>
+              <p class="admin-showcase__dropzone__title">Arraste a imagem/vídeo ou clique</p>
+              <p class="admin-showcase__dropzone__help">Suporta PNG, JPG, WEBP, GIF e MP4</p>
+            </div>
+          </div>
+
+          <div class="admin-showcase__field-group">
+            <label for="slide-src">Caminho da Mídia (R2 ou Local) <span>*</span></label>
+            <input
+              id="slide-src"
+              name="src"
+              type="text"
+              placeholder="Ex: /images/showcase/leticia-piercer-01.png ou showcase/leticia-piercer-01.png"
+              required
+              data-slide-field="src"
+            />
+          </div>
+
+          <div class="admin-showcase__field-group">
+            <label for="slide-alt">Texto Alternativo (Acessibilidade) <span>*</span></label>
+            <input
+              id="slide-alt"
+              name="alt"
+              type="text"
+              placeholder="Ex: Monograma LL sobre coração"
+              required
+              data-slide-field="alt"
+            />
+          </div>
+
+          <div class="admin-showcase__row-fields">
+            <div class="admin-showcase__field-group">
+              <label for="slide-width">Largura (px)</label>
+              <input id="slide-width" name="width" type="number" value="1920" data-slide-field="width" />
+            </div>
+            <div class="admin-showcase__field-group">
+              <label for="slide-height">Altura (px)</label>
+              <input id="slide-height" name="height" type="number" value="1080" data-slide-field="height" />
+            </div>
+          </div>
+
+          <div class="admin-showcase__field-group">
+            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+              <input type="checkbox" name="fullWidth" checked data-slide-field="fullWidth" style="width: auto;" />
+              Ocupar largura total (Full Width)
+            </label>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-showcase__modal__footer">
+        <button type="button" class="admin-showcase__btn admin-showcase__btn--secondary" data-action="close-slide-modal">
+          Cancelar
+        </button>
+        <button type="button" class="admin-showcase__btn admin-showcase__btn--primary" data-action="save-slide">
+          Salvar Mídia
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Case Metadata Modal -->
+  <div class="admin-showcase__modal-backdrop" data-case-modal-backdrop style="z-index: 210;">
+    <div class="admin-showcase__modal admin-showcase__modal--compact" role="dialog" aria-modal="true">
+      <div class="admin-showcase__modal__header">
+        <h2 data-case-modal-title>Adicionar Novo Case</h2>
+        <button type="button" class="admin-showcase__modal__close" data-action="close-case-modal" aria-label="Fechar">
+          &times;
+        </button>
+      </div>
+
+      <div class="admin-showcase__modal__body">
+        <form class="admin-showcase__form" data-case-form onsubmit="return false;">
+          <input type="hidden" name="is_editing_case" value="false" />
+          <input type="hidden" name="original_case_slug" value="" />
+
+          <div class="admin-showcase__field-group">
+            <label for="case-category">Categoria do Case <span>*</span></label>
+            <select id="case-category" name="category" data-case-field="category">
+              <option value="trabalhos" selected>Trabalhos Selecionados</option>
+              <option value="branding">Branding</option>
+            </select>
+          </div>
+
+          <div class="admin-showcase__field-group">
+            <label for="case-title">Título do Case <span>*</span></label>
+            <input
+              id="case-title"
+              name="title"
+              type="text"
+              placeholder="Ex: Fylhas do Dragão"
+              required
+              data-case-field="title"
+            />
+          </div>
+
+          <div class="admin-showcase__row-fields">
+            <div class="admin-showcase__field-group">
+              <label for="case-slug">Slug (URL) <span>*</span></label>
+              <input
+                id="case-slug"
+                name="slug"
+                type="text"
+                placeholder="Ex: fylhas-do-dragao"
+                required
+                data-case-field="slug"
+              />
+            </div>
+            <div class="admin-showcase__field-group">
+              <label for="case-id">ID no Manifesto <span>*</span></label>
+              <input
+                id="case-id"
+                name="id"
+                type="text"
+                placeholder="Ex: fylhas-do-dragao"
+                required
+                data-case-field="id"
+              />
+            </div>
+          </div>
+
+          <div class="admin-showcase__field-group">
+            <label for="case-hover-key">Chave da Capa de Hover <span>*</span></label>
+            <input
+              id="case-hover-key"
+              name="hoverKey"
+              type="text"
+              placeholder="Ex: hover/fylhas-do-dragao.jpg"
+              required
+              data-case-field="hover-key"
+            />
+          </div>
+
+          <div class="admin-showcase__field-group">
+            <label for="case-description">Descrição Editorial do Case (Opcional)</label>
+            <textarea
+              id="case-description"
+              name="description"
+              placeholder="Breve resumo do case..."
+              data-case-field="description"
+            ></textarea>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-showcase__modal__footer">
+        <button type="button" class="admin-showcase__btn admin-showcase__btn--secondary" data-action="close-case-modal">
+          Cancelar
+        </button>
+        <button type="button" class="admin-showcase__btn admin-showcase__btn--primary" data-action="save-case">
+          Salvar Case
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="admin-showcase__toast" data-toast>
+    <span data-toast-icon>✓</span>
+    <span data-toast-msg>Ação concluída com sucesso!</span>
+  </div>
+
+  <!-- Scripts serializados com os dados iniciais -->
+  <script is:inline type="application/json" id="initial-trabalhos-manifest" set:html={JSON.stringify(trabalhosManifest)} />
+  <script is:inline type="application/json" id="initial-branding-manifest" set:html={JSON.stringify(brandingManifest)} />
+  <script is:inline type="application/json" id="initial-showcase-cases" set:html={JSON.stringify(casesMap)} />
+</div>
+
+<script>
+  interface ShowcaseMediaItemData {
+    type: 'image' | 'video' | 'gif';
+    src: string;
+    alt: string;
+    fullWidth: boolean;
+    width?: number;
+    height?: number;
+  }
+
+  interface ShowcaseCaseData {
+    title: string;
+    slug: string;
+    category: 'branding' | 'trabalhos';
+    description?: string;
+    media: ShowcaseMediaItemData[];
+    videoPreview?: string;
+  }
+
+  interface DirectoryItemData {
+    id: string;
+    slug: string;
+    title: string;
+    category: 'branding' | 'trabalhos';
+    hover: {
+      key: string;
+      width?: number;
+      height?: number;
+      alt?: string;
+    };
+  }
+
+  interface DirectoryManifestData {
+    version: 1;
+    catalog: 'directory';
+    category: 'branding' | 'trabalhos';
+    order: string[];
+    items: Record<string, DirectoryItemData>;
+  }
+
+  function initAdminShowcase() {
+    const root = document.querySelector<HTMLElement>('[data-admin-showcase]');
+    if (!root) return;
+    if (root.dataset.adminInitialized === 'true') return;
+    root.dataset.adminInitialized = 'true';
+
+    const trabalhosManifestEl = document.getElementById('initial-trabalhos-manifest');
+    const brandingManifestEl = document.getElementById('initial-branding-manifest');
+    const casesEl = document.getElementById('initial-showcase-cases');
+    if (!trabalhosManifestEl || !casesEl) return;
+
+    let trabalhosManifest: DirectoryManifestData;
+    let brandingManifest: DirectoryManifestData;
+    let casesMap: Record<string, ShowcaseCaseData>;
+
+    try {
+      const storedTrabalhos = localStorage.getItem('gabi-trabalhos-manifest-draft');
+      trabalhosManifest = storedTrabalhos
+        ? JSON.parse(storedTrabalhos)
+        : JSON.parse(trabalhosManifestEl.textContent || '{}');
+    } catch {
+      trabalhosManifest = JSON.parse(trabalhosManifestEl.textContent || '{}');
+    }
+
+    try {
+      const storedBranding = localStorage.getItem('gabi-branding-manifest-draft');
+      brandingManifest = storedBranding
+        ? JSON.parse(storedBranding)
+        : JSON.parse(brandingManifestEl?.textContent || '{}');
+    } catch {
+      brandingManifest = JSON.parse(brandingManifestEl?.textContent || '{}');
+    }
+
+    try {
+      const storedCases = localStorage.getItem('gabi-showcase-cases-draft');
+      casesMap = storedCases
+        ? JSON.parse(storedCases)
+        : JSON.parse(casesEl.textContent || '{}');
+    } catch {
+      casesMap = JSON.parse(casesEl.textContent || '{}');
+    }
+
+    const grid = root.querySelector<HTMLElement>('[data-showcase-grid]');
+    const totalCountEl = root.querySelector<HTMLElement>('[data-total-cases-count]');
+    const searchInput = root.querySelector<HTMLInputElement>('[data-search-input]');
+    const filterButtons = root.querySelectorAll<HTMLElement>('[data-filter-category]');
+    const toast = root.querySelector<HTMLElement>('[data-toast]');
+    const toastMsg = root.querySelector<HTMLElement>('[data-toast-msg]');
+
+    // Media Manager Modal Elements
+    const mediaModalBackdrop = root.querySelector<HTMLElement>('[data-media-modal-backdrop]');
+    const mediaModalTitle = root.querySelector<HTMLElement>('[data-media-modal-title]');
+    const currentCaseSlugEl = root.querySelector<HTMLElement>('[data-current-case-slug]');
+    const currentCaseCatEl = root.querySelector<HTMLElement>('[data-current-case-cat]');
+    const caseMediaList = root.querySelector<HTMLElement>('[data-case-media-list]');
+
+    // Slide Sub-Modal Elements
+    const slideModalBackdrop = root.querySelector<HTMLElement>('[data-slide-modal-backdrop]');
+    const slideModalTitle = root.querySelector<HTMLElement>('[data-slide-modal-title]');
+    const slideForm = root.querySelector<HTMLFormElement>('[data-slide-form]');
+    const slideFieldType = root.querySelector<HTMLSelectElement>('[data-slide-field="type"]');
+    const slideFieldSrc = root.querySelector<HTMLInputElement>('[data-slide-field="src"]');
+    const slideFieldAlt = root.querySelector<HTMLInputElement>('[data-slide-field="alt"]');
+    const slideFieldWidth = root.querySelector<HTMLInputElement>('[data-slide-field="width"]');
+    const slideFieldHeight = root.querySelector<HTMLInputElement>('[data-slide-field="height"]');
+    const slideFieldFullWidth = root.querySelector<HTMLInputElement>('[data-slide-field="fullWidth"]');
+    const slideFileInput = root.querySelector<HTMLInputElement>('[data-slide-file-input]');
+    const slideDropzone = root.querySelector<HTMLElement>('[data-slide-dropzone]');
+
+    // Case Metadata Modal Elements
+    const caseModalBackdrop = root.querySelector<HTMLElement>('[data-case-modal-backdrop]');
+    const caseModalTitle = root.querySelector<HTMLElement>('[data-case-modal-title]');
+    const caseForm = root.querySelector<HTMLFormElement>('[data-case-form]');
+    const caseFieldCategory = root.querySelector<HTMLSelectElement>('[data-case-field="category"]');
+    const caseFieldTitle = root.querySelector<HTMLInputElement>('[data-case-field="title"]');
+    const caseFieldSlug = root.querySelector<HTMLInputElement>('[data-case-field="slug"]');
+    const caseFieldId = root.querySelector<HTMLInputElement>('[data-case-field="id"]');
+    const caseFieldHoverKey = root.querySelector<HTMLInputElement>('[data-case-field="hover-key"]');
+    const caseFieldDesc = root.querySelector<HTMLTextAreaElement>('[data-case-field="description"]');
+
+    let currentActiveCategory: 'all' | 'trabalhos' | 'branding' = 'all';
+    let activeManagingSlug = '';
+    let toastTimeout: number | undefined;
+
+    function showToast(msg: string) {
+      if (!toast || !toastMsg) return;
+      toastMsg.textContent = msg;
+      toast.classList.add('is-visible');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = window.setTimeout(() => {
+        toast.classList.remove('is-visible');
+      }, 3000);
+    }
+
+    function saveDrafts() {
+      try {
+        localStorage.setItem('gabi-trabalhos-manifest-draft', JSON.stringify(trabalhosManifest));
+        localStorage.setItem('gabi-branding-manifest-draft', JSON.stringify(brandingManifest));
+        localStorage.setItem('gabi-showcase-cases-draft', JSON.stringify(casesMap));
+      } catch (e) {
+        console.warn('localStorage save error', e);
+      }
+    }
+
+    function updateCounters() {
+      if (totalCountEl) {
+        totalCountEl.textContent = String(getAllCasesList().length);
+      }
+    }
+
+    function getAllCasesList(): Array<{
+      id: string;
+      slug: string;
+      title: string;
+      category: 'trabalhos' | 'branding';
+      hover: { key: string; width?: number; height?: number; alt?: string };
+      caseData: ShowcaseCaseData;
+    }> {
+      const list: Array<{
+        id: string;
+        slug: string;
+        title: string;
+        category: 'trabalhos' | 'branding';
+        hover: { key: string; width?: number; height?: number; alt?: string };
+        caseData: ShowcaseCaseData;
+      }> = [];
+
+      trabalhosManifest.order.forEach((id) => {
+        const item = trabalhosManifest.items[id];
+        if (item) {
+          const caseData = casesMap[item.slug] || {
+            title: item.title,
+            slug: item.slug,
+            category: 'trabalhos',
+            description: '',
+            media: [],
+          };
+          list.push({
+            id: item.id,
+            slug: item.slug,
+            title: item.title,
+            category: 'trabalhos',
+            hover: item.hover,
+            caseData,
+          });
+        }
+      });
+
+      brandingManifest.order.forEach((id) => {
+        const item = brandingManifest.items[id];
+        if (item) {
+          const caseData = casesMap[item.slug] || {
+            title: item.title,
+            slug: item.slug,
+            category: 'branding',
+            description: '',
+            media: [],
+          };
+          list.push({
+            id: item.id,
+            slug: item.slug,
+            title: item.title,
+            category: 'branding',
+            hover: item.hover,
+            caseData,
+          });
+        }
+      });
+
+      return list;
+    }
+
+    function renderCasesGrid(searchTerm = '') {
+      if (!grid) return;
+      const term = searchTerm.toLowerCase();
+
+      let items = getAllCasesList();
+
+      if (currentActiveCategory !== 'all') {
+        items = items.filter((c) => c.category === currentActiveCategory);
+      }
+
+      if (term) {
+        items = items.filter((c) => {
+          return (
+            c.title.toLowerCase().includes(term) ||
+            c.slug.toLowerCase().includes(term) ||
+            (c.caseData.description && c.caseData.description.toLowerCase().includes(term)) ||
+            (c.hover.key && c.hover.key.toLowerCase().includes(term))
+          );
+        });
+      }
+
+      grid.innerHTML = '';
+
+      items.forEach((c, index) => {
+        const mediaCount = c.caseData.media ? c.caseData.media.length : 0;
+        const paddedIndex = String(index + 1).padStart(2, '0');
+        const src = `/images/${c.hover.key.replace(/^\/+/, '')}`;
+        const isTrabalhos = c.category === 'trabalhos';
+
+        const card = document.createElement('article');
+        card.className = 'admin-showcase__card';
+        card.dataset.caseId = c.id;
+        card.dataset.caseSlug = c.slug;
+        card.dataset.category = c.category;
+        card.dataset.index = String(index);
+
+        card.innerHTML = `
+          <div class="admin-showcase__card__preview">
+            <div class="admin-showcase__card__badges-row">
+              <span class="admin-showcase__card__order-badge">#${index + 1}</span>
+              <span class="admin-showcase__card__cat-badge admin-showcase__card__cat-badge--${c.category}">
+                ${isTrabalhos ? 'Trabalhos' : 'Branding'}
+              </span>
+            </div>
+            <span class="admin-showcase__card__media-count-badge">
+              🎬 ${mediaCount} ${mediaCount === 1 ? 'mídia' : 'mídias'}
+            </span>
+            <img src="${src}" alt="${c.hover.alt || c.title}" loading="lazy" />
+          </div>
+
+          <div class="admin-showcase__card__info">
+            <div class="admin-showcase__card__title-row">
+              <h3 class="admin-showcase__card__title" title="${c.title}">${c.title}</h3>
+              <span class="admin-showcase__card__slug">${paddedIndex}.</span>
+            </div>
+            <p class="admin-showcase__card__desc">
+              ${c.caseData.description || 'Sem descrição cadastrada.'}
+            </p>
+          </div>
+
+          <div class="admin-showcase__card__card-actions">
+            <button
+              type="button"
+              class="admin-showcase__card__icon-btn admin-showcase__card__icon-btn--manage"
+              data-action="manage-media"
+              title="Gerenciar mídias deste case"
+            >
+              🎬 Gerenciar Mídias (${mediaCount})
+            </button>
+
+            <div class="admin-showcase__card__order-btns">
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn"
+                data-action="move-case-up"
+                title="Mover para cima"
+                ${index === 0 ? 'disabled' : ''}
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn"
+                data-action="move-case-down"
+                title="Mover para baixo"
+                ${index === items.length - 1 ? 'disabled' : ''}
+              >
+                ▶
+              </button>
+            </div>
+
+            <div style="display: flex; gap: 0.3rem;">
+              <a
+                href="/showcase/${c.slug}"
+                target="_blank"
+                rel="noreferrer"
+                class="admin-showcase__card__icon-btn"
+                title="Ver no site"
+              >
+                🔗
+              </a>
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn"
+                data-action="edit-case"
+                title="Editar metadados do case"
+              >
+                ✏️
+              </button>
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn admin-showcase__card__icon-btn--danger"
+                data-action="delete-case"
+                title="Excluir case"
+              >
+                🗑️
+              </button>
+            </div>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+
+      updateCounters();
+    }
+
+    // Media Manager Modal Logic
+    function openMediaManager(slug: string) {
+      activeManagingSlug = slug;
+      let caseData = casesMap[slug];
+
+      if (!caseData) {
+        const trbItem = trabalhosManifest.items[slug];
+        const brnItem = brandingManifest.items[slug];
+        const item = trbItem || brnItem;
+        caseData = {
+          title: item?.title || slug,
+          slug,
+          category: trbItem ? 'trabalhos' : 'branding',
+          description: '',
+          media: [],
+        };
+        casesMap[slug] = caseData;
+      }
+
+      if (mediaModalTitle) mediaModalTitle.textContent = `Gerenciar Mídias: ${caseData.title}`;
+      if (currentCaseSlugEl) currentCaseSlugEl.textContent = caseData.slug;
+      if (currentCaseCatEl) currentCaseCatEl.textContent = caseData.category;
+
+      renderMediaList();
+      mediaModalBackdrop?.classList.add('is-open');
+    }
+
+    function closeMediaManager() {
+      mediaModalBackdrop?.classList.remove('is-open');
+      renderCasesGrid(searchInput?.value || '');
+    }
+
+    function renderMediaList() {
+      if (!caseMediaList || !activeManagingSlug) return;
+      const caseData = casesMap[activeManagingSlug];
+      if (!caseData || !caseData.media) return;
+
+      caseMediaList.innerHTML = '';
+
+      if (caseData.media.length === 0) {
+        caseMediaList.innerHTML = `
+          <div style="grid-column: 1 / -1; padding: 2.5rem; text-align: center; color: rgba(245, 245, 240, 0.5);">
+            <p>Nenhuma mídia adicionada a este case ainda.</p>
+            <button type="button" class="admin-showcase__btn admin-showcase__btn--primary" data-action="open-add-slide-modal">
+              + Adicionar Primeira Mídia
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      caseData.media.forEach((m, idx) => {
+        const src = `/images/${m.src.replace(/^\/+/, '')}`;
+        const card = document.createElement('div');
+        card.className = 'admin-showcase__media-card';
+        card.dataset.slideIndex = String(idx);
+
+        let previewMarkup = '';
+        if (m.type === 'video') {
+          previewMarkup = `<video src="${src}" autoplay muted loop playsinline></video>`;
+        } else {
+          previewMarkup = `<img src="${src}" alt="${m.alt}" loading="lazy" />`;
+        }
+
+        card.innerHTML = `
+          <div class="admin-showcase__media-card__preview">
+            <span class="admin-showcase__media-card__type-badge">${m.type.toUpperCase()} #${idx + 1}</span>
+            ${m.fullWidth ? '<span class="admin-showcase__media-card__full-badge">Full Width</span>' : ''}
+            ${previewMarkup}
+          </div>
+          <div class="admin-showcase__media-card__info">
+            <span class="admin-showcase__media-card__alt" title="${m.alt}">${m.alt}</span>
+            <span class="admin-showcase__media-card__src">${m.src}</span>
+            <span>Dimensões: ${m.width || 1920} × ${m.height || 1080}px</span>
+          </div>
+          <div class="admin-showcase__media-card__actions">
+            <div style="display: flex; gap: 0.25rem;">
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn"
+                data-action="move-slide-up"
+                title="Mover slide para cima"
+                ${idx === 0 ? 'disabled' : ''}
+              >
+                ▲
+              </button>
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn"
+                data-action="move-slide-down"
+                title="Mover slide para baixo"
+                ${idx === caseData.media.length - 1 ? 'disabled' : ''}
+              >
+                ▼
+              </button>
+            </div>
+            <div style="display: flex; gap: 0.25rem;">
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn"
+                data-action="edit-slide"
+                title="Editar este slide"
+              >
+                ✏️
+              </button>
+              <button
+                type="button"
+                class="admin-showcase__card__icon-btn admin-showcase__card__icon-btn--danger"
+                data-action="delete-slide"
+                title="Excluir este slide"
+              >
+                🗑️
+              </button>
+            </div>
+          </div>
+        `;
+
+        caseMediaList.appendChild(card);
+      });
+    }
+
+    // Slide Modal (Add / Edit)
+    function openAddSlideModal() {
+      if (!slideForm || !slideModalBackdrop || !slideModalTitle) return;
+      slideForm.reset();
+      slideForm.is_editing_slide.value = 'false';
+      slideForm.slide_index.value = '-1';
+      slideModalTitle.textContent = 'Adicionar Nova Mídia ao Case';
+      slideModalBackdrop.classList.add('is-open');
+    }
+
+    function openEditSlideModal(index: number) {
+      const caseData = casesMap[activeManagingSlug];
+      if (!caseData || !caseData.media || !caseData.media[index]) return;
+      const m = caseData.media[index];
+
+      if (!slideForm || !slideModalBackdrop || !slideModalTitle) return;
+      slideForm.is_editing_slide.value = 'true';
+      slideForm.slide_index.value = String(index);
+      slideModalTitle.textContent = `Editar Mídia #${index + 1}`;
+
+      if (slideFieldType) slideFieldType.value = m.type;
+      if (slideFieldSrc) slideFieldSrc.value = m.src;
+      if (slideFieldAlt) slideFieldAlt.value = m.alt;
+      if (slideFieldWidth) slideFieldWidth.value = String(m.width || 1920);
+      if (slideFieldHeight) slideFieldHeight.value = String(m.height || 1080);
+      if (slideFieldFullWidth) slideFieldFullWidth.checked = m.fullWidth !== false;
+
+      slideModalBackdrop.classList.add('is-open');
+    }
+
+    function closeSlideModal() {
+      slideModalBackdrop?.classList.remove('is-open');
+    }
+
+    function saveSlide() {
+      const caseData = casesMap[activeManagingSlug];
+      if (!caseData) return;
+
+      const type = (slideFieldType?.value || 'image') as 'image' | 'video' | 'gif';
+      const src = slideFieldSrc?.value.trim() || '';
+      const alt = slideFieldAlt?.value.trim() || '';
+      const width = Number(slideFieldWidth?.value) || 1920;
+      const height = Number(slideFieldHeight?.value) || 1080;
+      const fullWidth = slideFieldFullWidth ? slideFieldFullWidth.checked : true;
+      const isEditing = slideForm?.is_editing_slide.value === 'true';
+      const slideIndex = Number(slideForm?.slide_index.value ?? -1);
+
+      if (!src || !alt) {
+        alert('Por favor preencha os campos obrigatórios (Caminho da Mídia e Texto Alternativo).');
+        return;
+      }
+
+      const item: ShowcaseMediaItemData = {
+        type,
+        src,
+        alt,
+        fullWidth,
+        width,
+        height,
+      };
+
+      if (!caseData.media) caseData.media = [];
+
+      if (isEditing && slideIndex >= 0 && slideIndex < caseData.media.length) {
+        caseData.media[slideIndex] = item;
+        showToast(`Mídia #${slideIndex + 1} atualizada!`);
+      } else {
+        caseData.media.push(item);
+        showToast('Nova mídia adicionada ao case!');
+      }
+
+      saveDrafts();
+      closeSlideModal();
+      renderMediaList();
+    }
+
+    // Dropzone for Slide
+    slideDropzone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      slideDropzone.classList.add('is-dragover');
+    });
+
+    slideDropzone?.addEventListener('dragleave', () => {
+      slideDropzone.classList.remove('is-dragover');
+    });
+
+    slideDropzone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      slideDropzone.classList.remove('is-dragover');
+      if (e.dataTransfer?.files && e.dataTransfer.files[0]) {
+        handleSlideFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    function handleSlideFile(file: File) {
+      const isVideo = file.type.startsWith('video');
+      const isGif = file.type === 'image/gif';
+      if (slideFieldType) {
+        slideFieldType.value = isVideo ? 'video' : isGif ? 'gif' : 'image';
+      }
+      if (slideFieldSrc && !slideFieldSrc.value) {
+        slideFieldSrc.value = `showcase/${file.name}`;
+      }
+      if (slideFieldAlt && !slideFieldAlt.value) {
+        slideFieldAlt.value = `Mídia de ${caseDataTitle(activeManagingSlug)}`;
+      }
+
+      if (!isVideo) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            if (slideFieldWidth) slideFieldWidth.value = String(img.naturalWidth || 1920);
+            if (slideFieldHeight) slideFieldHeight.value = String(img.naturalHeight || 1080);
+          };
+          img.src = e.target?.result as string;
+        };
+        reader.readAsDataURL(file);
+      }
+      showToast(`Arquivo selecionado: ${file.name}`);
+    }
+
+    slideFileInput?.addEventListener('change', (e) => {
+      const files = (e.target as HTMLInputElement).files;
+      if (files && files[0]) {
+        handleSlideFile(files[0]);
+      }
+    });
+
+    function caseDataTitle(slug: string): string {
+      return casesMap[slug]?.title || slug;
+    }
+
+    // Case Metadata Modal
+    function openAddCaseModal() {
+      if (!caseForm || !caseModalBackdrop || !caseModalTitle) return;
+      caseForm.reset();
+      caseForm.is_editing_case.value = 'false';
+      caseForm.original_case_slug.value = '';
+      caseModalTitle.textContent = 'Adicionar Novo Case';
+      caseModalBackdrop.classList.add('is-open');
+    }
+
+    function openEditCaseModal(slug: string) {
+      const c = casesMap[slug] || {
+        title: slug,
+        slug,
+        category: 'trabalhos',
+        description: '',
+        media: [],
+      };
+      const trbItem = trabalhosManifest.items[slug];
+      const brnItem = brandingManifest.items[slug];
+      const hoverKey = trbItem?.hover?.key || brnItem?.hover?.key || `hover/${slug}.jpg`;
+
+      if (!caseForm || !caseModalBackdrop || !caseModalTitle) return;
+      caseForm.is_editing_case.value = 'true';
+      caseForm.original_case_slug.value = slug;
+      caseModalTitle.textContent = `Editar Case: ${c.title}`;
+
+      if (caseFieldCategory) caseFieldCategory.value = c.category;
+      if (caseFieldTitle) caseFieldTitle.value = c.title;
+      if (caseFieldSlug) caseFieldSlug.value = c.slug;
+      if (caseFieldId) caseFieldId.value = slug;
+      if (caseFieldHoverKey) caseFieldHoverKey.value = hoverKey;
+      if (caseFieldDesc) caseFieldDesc.value = c.description || '';
+
+      caseModalBackdrop.classList.add('is-open');
+    }
+
+    function closeCaseModal() {
+      caseModalBackdrop?.classList.remove('is-open');
+    }
+
+    function saveCaseMetadata() {
+      const category = (caseFieldCategory?.value || 'trabalhos') as 'trabalhos' | 'branding';
+      const title = caseFieldTitle?.value.trim() || '';
+      const slug = caseFieldSlug?.value.trim() || '';
+      const id = caseFieldId?.value.trim() || slug;
+      const hoverKey = caseFieldHoverKey?.value.trim() || `hover/${slug}.jpg`;
+      const description = caseFieldDesc?.value.trim() || '';
+      const isEditing = caseForm?.is_editing_case.value === 'true';
+      const origSlug = caseForm?.original_case_slug.value || '';
+
+      if (!title || !slug) {
+        alert('Por favor preencha os campos obrigatórios (Título e Slug).');
+        return;
+      }
+
+      let existingCase = isEditing && origSlug ? casesMap[origSlug] : null;
+      if (isEditing && origSlug && origSlug !== slug) {
+        delete casesMap[origSlug];
+      }
+
+      const updatedCase: ShowcaseCaseData = {
+        title,
+        slug,
+        category,
+        description,
+        media: existingCase?.media || [],
+        videoPreview: `/images/${hoverKey.replace(/^\/+/, '')}`,
+      };
+
+      casesMap[slug] = updatedCase;
+
+      // Atualiza manifesto correspondente
+      const targetManifest = category === 'trabalhos' ? trabalhosManifest : brandingManifest;
+      targetManifest.items[id] = {
+        id,
+        slug,
+        title,
+        category,
+        hover: {
+          key: hoverKey,
+          width: 1920,
+          height: 1080,
+          alt: `Prévia do case ${title}`,
+        },
+      };
+
+      if (!targetManifest.order.includes(id)) {
+        targetManifest.order.push(id);
+      }
+
+      saveDrafts();
+      closeCaseModal();
+      renderCasesGrid(searchInput?.value || '');
+      showToast(`Case "${title}" salvo com sucesso!`);
+    }
+
+    // Filter Buttons
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        filterButtons.forEach((b) => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        currentActiveCategory = (btn.dataset.filterCategory || 'all') as any;
+        renderCasesGrid(searchInput?.value || '');
+      });
+    });
+
+    searchInput?.addEventListener('input', (e) => {
+      renderCasesGrid((e.target as HTMLInputElement).value);
+    });
+
+    caseFieldTitle?.addEventListener('input', () => {
+      if (!caseForm?.is_editing_case || caseForm.is_editing_case.value !== 'true') {
+        const slugified = (caseFieldTitle.value || '')
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9_-]/g, '-')
+          .replace(/-+/g, '-');
+        if (caseFieldSlug) caseFieldSlug.value = slugified;
+        if (caseFieldId) caseFieldId.value = slugified;
+        if (caseFieldHoverKey && slugified) caseFieldHoverKey.value = `hover/${slugified}.jpg`;
+      }
+    });
+
+    // Delegated click events
+    root.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const actionBtn = target.closest<HTMLElement>('[data-action]');
+      if (!actionBtn) return;
+
+      const action = actionBtn.dataset.action;
+      const card = actionBtn.closest<HTMLElement>('[data-case-slug]');
+      const caseSlug = card?.dataset.caseSlug;
+      const caseId = card?.dataset.caseId;
+      const slideCard = actionBtn.closest<HTMLElement>('[data-slide-index]');
+      const slideIdx = slideCard ? Number(slideCard.dataset.slideIndex) : -1;
+
+      if (action === 'manage-media' && caseSlug) {
+        openMediaManager(caseSlug);
+      } else if (action === 'close-media-modal') {
+        closeMediaManager();
+      } else if (action === 'open-add-slide-modal') {
+        openAddSlideModal();
+      } else if (action === 'close-slide-modal') {
+        closeSlideModal();
+      } else if (action === 'save-slide') {
+        saveSlide();
+      } else if (action === 'edit-slide' && slideIdx >= 0) {
+        openEditSlideModal(slideIdx);
+      } else if (action === 'delete-slide' && slideIdx >= 0) {
+        const caseData = casesMap[activeManagingSlug];
+        if (caseData && caseData.media && confirm('Deseja realmente remover esta mídia?')) {
+          caseData.media.splice(slideIdx, 1);
+          saveDrafts();
+          renderMediaList();
+          showToast('Mídia removida do case.');
+        }
+      } else if (action === 'move-slide-up' && slideIdx > 0) {
+        const caseData = casesMap[activeManagingSlug];
+        if (caseData && caseData.media) {
+          const temp = caseData.media[slideIdx - 1];
+          caseData.media[slideIdx - 1] = caseData.media[slideIdx];
+          caseData.media[slideIdx] = temp;
+          saveDrafts();
+          renderMediaList();
+          showToast('Ordem dos slides atualizada!');
+        }
+      } else if (action === 'move-slide-down' && slideIdx >= 0) {
+        const caseData = casesMap[activeManagingSlug];
+        if (caseData && caseData.media && slideIdx < caseData.media.length - 1) {
+          const temp = caseData.media[slideIdx + 1];
+          caseData.media[slideIdx + 1] = caseData.media[slideIdx];
+          caseData.media[slideIdx] = temp;
+          saveDrafts();
+          renderMediaList();
+          showToast('Ordem dos slides atualizada!');
+        }
+      } else if (action === 'open-add-case-modal') {
+        openAddCaseModal();
+      } else if (action === 'close-case-modal') {
+        closeCaseModal();
+      } else if (action === 'save-case') {
+        saveCaseMetadata();
+      } else if (action === 'edit-case' && caseSlug) {
+        openEditCaseModal(caseSlug);
+      } else if (action === 'delete-case' && caseSlug && caseId) {
+        if (confirm(`Deseja realmente excluir o case "${casesMap[caseSlug]?.title || caseSlug}"?`)) {
+          delete casesMap[caseSlug];
+          delete trabalhosManifest.items[caseId];
+          trabalhosManifest.order = trabalhosManifest.order.filter((id) => id !== caseId);
+          delete brandingManifest.items[caseId];
+          brandingManifest.order = brandingManifest.order.filter((id) => id !== caseId);
+          saveDrafts();
+          renderCasesGrid(searchInput?.value || '');
+          showToast('Case excluído com sucesso.');
+        }
+      } else if (action === 'move-case-up' && caseId) {
+        const idx = trabalhosManifest.order.indexOf(caseId);
+        if (idx > 0) {
+          const temp = trabalhosManifest.order[idx - 1];
+          trabalhosManifest.order[idx - 1] = trabalhosManifest.order[idx];
+          trabalhosManifest.order[idx] = temp;
+          saveDrafts();
+          renderCasesGrid(searchInput?.value || '');
+          showToast('Ordem dos cases atualizada!');
+        }
+      } else if (action === 'move-case-down' && caseId) {
+        const idx = trabalhosManifest.order.indexOf(caseId);
+        if (idx < trabalhosManifest.order.length - 1) {
+          const temp = trabalhosManifest.order[idx + 1];
+          trabalhosManifest.order[idx + 1] = trabalhosManifest.order[idx];
+          trabalhosManifest.order[idx] = temp;
+          saveDrafts();
+          renderCasesGrid(searchInput?.value || '');
+          showToast('Ordem dos cases atualizada!');
+        }
+      } else if (action === 'copy-manifest-json') {
+        const formatted = JSON.stringify(trabalhosManifest, null, 2);
+        navigator.clipboard.writeText(formatted).then(() => {
+          showToast('Manifesto de Trabalhos copiado!');
+        });
+      } else if (action === 'download-manifest-json') {
+        const formatted = JSON.stringify(trabalhosManifest, null, 2);
+        const blob = new Blob([formatted], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'trabalhos.manifest.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Download de trabalhos.manifest.json iniciado!');
+      } else if (action === 'copy-case-json' && activeManagingSlug) {
+        const caseData = casesMap[activeManagingSlug];
+        const formatted = JSON.stringify(caseData, null, 2);
+        navigator.clipboard.writeText(formatted).then(() => {
+          showToast(`JSON de ${caseData.title} copiado!`);
+        });
+      } else if (action === 'download-case-json' && activeManagingSlug) {
+        const caseData = casesMap[activeManagingSlug];
+        const formatted = JSON.stringify(caseData, null, 2);
+        const blob = new Blob([formatted], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${activeManagingSlug}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Download de ${activeManagingSlug}.json iniciado!`);
+      }
+    });
+
+    mediaModalBackdrop?.addEventListener('click', (e) => {
+      if (e.target === mediaModalBackdrop) closeMediaManager();
+    });
+
+    slideModalBackdrop?.addEventListener('click', (e) => {
+      if (e.target === slideModalBackdrop) closeSlideModal();
+    });
+
+    caseModalBackdrop?.addEventListener('click', (e) => {
+      if (e.target === caseModalBackdrop) closeCaseModal();
+    });
+  }
+
+  document.addEventListener('astro:page-load', initAdminShowcase);
+  initAdminShowcase();
+</script>

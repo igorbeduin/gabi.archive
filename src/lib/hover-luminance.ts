@@ -162,7 +162,22 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`hover-luminance: failed to load ${src}`));
+    img.onerror = () => {
+      // If remote CDN returns error (e.g. 404), fallback to local /images/
+      if (/^https?:\/\//i.test(src)) {
+        try {
+          const url = new URL(src);
+          const pathOnly = url.pathname.replace(/^\/+/, '');
+          const fallbackSrc = `/images/${pathOnly}`;
+          const fallbackImg = new Image();
+          fallbackImg.onload = () => resolve(fallbackImg);
+          fallbackImg.onerror = () => reject(new Error(`hover-luminance: failed to load ${src}`));
+          fallbackImg.src = fallbackSrc;
+          return;
+        } catch {}
+      }
+      reject(new Error(`hover-luminance: failed to load ${src}`));
+    };
     img.src = src;
   });
 }

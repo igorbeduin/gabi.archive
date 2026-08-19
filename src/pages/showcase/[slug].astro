@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '@layouts/Layout.astro';
+import { resolveMediaUrl } from '@lib/storage';
 import Showcase from '@pages-content/Showcase/Showcase.astro';
 
 export async function getStaticPaths() {
@@ -12,12 +13,14 @@ export async function getStaticPaths() {
 }
 
 const { caseData } = Astro.props;
+const firstImage = caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src;
+const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
 ---
 
 <Layout
   title={caseData.title}
   description={caseData.description}
-  image={caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src}
+  image={ogImage}
   type="article"
   navSection={caseData.category}
 >

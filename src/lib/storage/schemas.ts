@@ -42,10 +42,30 @@ export const DirectoryManifestSchema = z.object({
   items: z.record(z.string(), DirectoryItemSchema),
 });
 
+export const ShowcaseMediaItemSchema = z.object({
+  type: z.enum(['image', 'video', 'gif']),
+  src: z.string().min(1),
+  alt: z.string(),
+  fullWidth: z.boolean().default(true),
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
+});
+
+export const ShowcaseCaseSchema = z.object({
+  title: z.string().min(1),
+  slug: z.string().min(1),
+  category: z.enum(['branding', 'trabalhos']),
+  description: z.string().optional(),
+  media: z.array(ShowcaseMediaItemSchema),
+  videoPreview: z.string().optional(),
+});
+
 export type ArchiveItem = z.infer<typeof ArchiveItemSchema>;
 export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
 export type DirectoryItem = z.infer<typeof DirectoryItemSchema>;
 export type DirectoryManifest = z.infer<typeof DirectoryManifestSchema>;
+export type ShowcaseMediaItem = z.infer<typeof ShowcaseMediaItemSchema>;
+export type ShowcaseCase = z.infer<typeof ShowcaseCaseSchema>;
 
 function assertOrderIdsExist(
   order: string[],
@@ -86,4 +106,8 @@ export function parseDirectoryManifest(data: unknown): DirectoryManifest {
     }
   }
   return manifest;
+}
+
+export function parseShowcaseCase(data: unknown): ShowcaseCase {
+  return ShowcaseCaseSchema.parse(data);
 }

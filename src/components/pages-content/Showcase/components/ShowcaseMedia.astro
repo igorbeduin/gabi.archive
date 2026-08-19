@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import { resolveMediaUrl } from '@lib/storage';
 import ResponsiveImage from '@ui/ResponsiveImage/ResponsiveImage.astro';
 
 type ShowcaseMedia = CollectionEntry<'showcase'>['data']['media'][number];
@@ -12,39 +13,42 @@ const { media } = Astro.props;
 ---
 
 {
-  media.map((item, index) => (
-    <section class:list={['showcase-section', { 'showcase-section--active': index === 0 }]}>
-      <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>
-        {item.type === 'video' && (
-          <video
-            src={item.src}
-            autoplay
-            muted
-            loop
-            playsinline
-            class="showcase-media__video"
-          />
-        )}
-        {item.type === 'gif' && (
-          <img src={item.src} alt={item.alt} loading="lazy" class="showcase-media__image" />
-        )}
-        {item.type === 'image' && (
-          <ResponsiveImage
-            src={item.src.replace(/\.[^/.]+$/, '')}
-            alt={item.alt}
-            width={item.width}
-            height={item.height}
-            ext={
-              item.src.toLowerCase().endsWith('.jpg') || item.src.toLowerCase().endsWith('.jpeg')
-                ? 'jpg'
-                : 'png'
-            }
-            class="showcase-media__image"
-          />
-        )}
-      </div>
-    </section>
-  ))
+  media.map((item, index) => {
+    const resolvedSrc = resolveMediaUrl(item.src);
+    return (
+      <section class:list={['showcase-section', { 'showcase-section--active': index === 0 }]}>
+        <div class:list={['showcase-media', { 'showcase-media--full': item.fullWidth }]}>
+          {item.type === 'video' && (
+            <video
+              src={resolvedSrc}
+              autoplay
+              muted
+              loop
+              playsinline
+              class="showcase-media__video"
+            />
+          )}
+          {item.type === 'gif' && (
+            <img src={resolvedSrc} alt={item.alt} loading="lazy" class="showcase-media__image" />
+          )}
+          {item.type === 'image' && (
+            <ResponsiveImage
+              src={resolvedSrc.replace(/\.[^/.]+$/, '')}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              ext={
+                item.src.toLowerCase().endsWith('.jpg') || item.src.toLowerCase().endsWith('.jpeg')
+                  ? 'jpg'
+                  : 'png'
+              }
+              class="showcase-media__image"
+            />
+          )}
+        </div>
+      </section>
+    );
+  })
 }
 
 <style lang="scss">

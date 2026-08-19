@@ -46,10 +46,18 @@ const {
     const images = document.querySelectorAll('.responsive-image__img');
     images.forEach((img) => {
       if (!(img instanceof HTMLImageElement)) return;
-      // O init roda no carregamento do módulo e a cada `astro:page-load`;
-      // a marca evita registrar o mesmo listener `load` mais de uma vez.
       if (img.dataset.loadBound === 'true') return;
       img.dataset.loadBound = 'true';
+
+      img.addEventListener('error', () => {
+        if (/^https?:\/\//i.test(img.src)) {
+          try {
+            const url = new URL(img.src);
+            const pathOnly = url.pathname.replace(/^\/+/, '');
+            img.src = `/images/${pathOnly}`;
+          } catch {}
+        }
+      });
 
       if (img.complete) {
         img.dataset.loaded = 'true';

@@ -5,6 +5,8 @@ export {
   fetchCatalog,
   listArchiveEntries,
   listDirectoryEntries,
+  loadAllShowcaseCases,
+  loadShowcaseCase,
 } from './fetch-catalog';
 
 export { resolveMediaUrl } from './resolve-url';
@@ -20,4 +22,9 @@ export {
   DirectoryManifestSchema,
   parseArchiveManifest,
   parseDirectoryManifest,
+  parseShowcaseCase,
+  type ShowcaseCase,
+  ShowcaseCaseSchema,
+  type ShowcaseMediaItem,
+  ShowcaseMediaItemSchema,
 } from './schemas';

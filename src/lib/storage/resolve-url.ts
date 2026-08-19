@@ -15,19 +15,32 @@ export function resolveMediaUrl(key: string, baseUrl?: string): string {
     return trimmed;
   }
   const normalized = trimmed.replace(/^\/+/, '');
+  const cleanKey = normalized.startsWith('images/') ? normalized.slice(7) : normalized;
   const envBase =
     typeof import.meta !== 'undefined' ? import.meta.env?.PUBLIC_MEDIA_BASE_URL : undefined;
 
   if (baseUrl !== undefined) {
     const base = baseUrl.replace(/\/+$/, '');
-    return base ? `${base}/${normalized}` : `/images/${normalized}`;
+    return base ? `${base}/${cleanKey}` : `/images/${cleanKey}`;
   }
 
-  // Archive assets are hosted on Cloudflare R2 bucket; directory hover & showcase are local
-  if (normalized.startsWith('archive/')) {
+  // Remote assets: archive, hover, showcase, branding, trabalhos, videos
+  if (
+    cleanKey.startsWith('archive/') ||
+    cleanKey.startsWith('hover/') ||
+    cleanKey.startsWith('showcase/') ||
+    cleanKey.startsWith('branding/') ||
+    cleanKey.startsWith('trabalhos/') ||
+    cleanKey.startsWith('videos/')
+  ) {
     const base = (envBase || DEFAULT_R2_MEDIA_BASE).replace(/\/+$/, '');
-    return `${base}/${normalized}`;
+    return `${base}/${cleanKey}`;
   }
 
-  return `/images/${normalized}`;
+  if (envBase) {
+    const base = envBase.replace(/\/+$/, '');
+    return `${base}/${cleanKey}`;
+  }
+
+  return `/images/${cleanKey}`;
 }

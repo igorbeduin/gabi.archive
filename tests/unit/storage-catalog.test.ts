@@ -4,6 +4,7 @@ import {
   listDirectoryEntries,
   parseArchiveManifest,
   parseDirectoryManifest,
+  parseShowcaseCase,
   resolveMediaUrl,
 } from '../../src/lib/storage';
 
@@ -58,6 +59,24 @@ const baseDirectory = {
   },
 };
 
+const baseShowcase = {
+  title: 'Leticila Piercer',
+  slug: 'leticia-piercer',
+  category: 'branding' as const,
+  description: 'Identidade visual completa',
+  media: [
+    {
+      type: 'image' as const,
+      src: '/images/showcase/leticia-piercer-01.png',
+      alt: 'Monograma LL',
+      fullWidth: true,
+      width: 1920,
+      height: 1080,
+    },
+  ],
+  videoPreview: '/images/hover/leticia-piercer.jpg',
+};
+
 describe('storage catalog schemas', () => {
   it('fails parse when order references a missing id', () => {
     expect(() =>
@@ -84,23 +103,64 @@ describe('storage catalog schemas', () => {
     expect(parseArchiveManifest(baseArchive).order).toEqual(['b', 'a']);
     expect(parseDirectoryManifest(baseDirectory).category).toBe('branding');
   });
+
+  it('parses valid showcase cases', () => {
+    const parsed = parseShowcaseCase(baseShowcase);
+    expect(parsed.title).toBe('Leticila Piercer');
+    expect(parsed.media).toHaveLength(1);
+    expect(parsed.media[0].type).toBe('image');
+  });
+
+  it('fails parse on invalid showcase case', () => {
+    expect(() =>
+      parseShowcaseCase({
+        ...baseShowcase,
+        category: 'invalid-category',
+      })
+    ).toThrow();
+  });
 });
 
 describe('resolveMediaUrl', () => {
-  it('prefixes /images/ when no base URL', () => {
+  it('prefixes /images/ when no base URL (empty string)', () => {
     expect(resolveMediaUrl('archive/a.jpg', '')).toBe('/images/archive/a.jpg');
+    expect(resolveMediaUrl('hover/langart.jpg', '')).toBe('/images/hover/langart.jpg');
+    expect(resolveMediaUrl('/images/showcase/case-01.png', '')).toBe(
+      '/images/showcase/case-01.png'
+    );
   });
 
   it('joins PUBLIC_MEDIA_BASE_URL style base', () => {
     expect(resolveMediaUrl('archive/a.jpg', 'https://cdn.example')).toBe(
       'https://cdn.example/archive/a.jpg'
     );
+    expect(resolveMediaUrl('hover/langart.jpg', 'https://cdn.example')).toBe(
+      'https://cdn.example/hover/langart.jpg'
+    );
+    expect(resolveMediaUrl('/images/showcase/case-01.png', 'https://cdn.example')).toBe(
+      'https://cdn.example/showcase/case-01.png'
+    );
+  });
+
+  it('resolves remote assets to R2 bucket by default', () => {
+    const archiveUrl = resolveMediaUrl('archive/ph-01.jpg');
+    expect(archiveUrl).toContain('r2.dev/archive/ph-01.jpg');
+
+    const hoverUrl = resolveMediaUrl('hover/langart.jpg');
+    expect(hoverUrl).toContain('r2.dev/hover/langart.jpg');
+
+    const showcaseUrl = resolveMediaUrl('/images/showcase/case-01.png');
+    expect(showcaseUrl).toContain('r2.dev/showcase/case-01.png');
   });
 
   it('passes through absolute https keys', () => {
     expect(resolveMediaUrl('https://cdn.example/x.jpg', 'https://ignored')).toBe(
       'https://cdn.example/x.jpg'
     );
+  });
+
+  it('throws on empty key', () => {
+    expect(() => resolveMediaUrl('')).toThrow(/empty key/);
   });
 });
 

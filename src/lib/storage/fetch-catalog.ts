@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveMediaUrl } from './resolve-url';
 import {
@@ -6,6 +6,8 @@ import {
   type DirectoryManifest,
   parseArchiveManifest,
   parseDirectoryManifest,
+  parseShowcaseCase,
+  type ShowcaseCase,
 } from './schemas';
 
 export type CatalogName = 'archive' | 'branding' | 'trabalhos';
@@ -19,6 +21,10 @@ const FILE_BY_NAME: Record<CatalogName, string> = {
 function catalogsDir(): string {
   // Astro prerender bundles this module under dist/; resolve from project root.
   return path.join(process.cwd(), 'src/data/catalogs');
+}
+
+function showcaseDir(): string {
+  return path.join(process.cwd(), 'src/content/showcase');
 }
 
 async function loadManifestJson(name: CatalogName): Promise<unknown> {
@@ -97,4 +103,30 @@ export function listDirectoryEntries(
       videoSrc: resolveMediaUrl(item.hover.key, baseUrl),
     };
   });
+}
+
+export async function loadAllShowcaseCases(): Promise<ShowcaseCase[]> {
+  try {
+    const dir = showcaseDir();
+    const files = await readdir(dir);
+    const jsonFiles = files.filter((f) => f.endsWith('.json') && !f.startsWith('_'));
+    const cases: ShowcaseCase[] = [];
+    for (const file of jsonFiles) {
+      const raw = await readFile(path.join(dir, file), 'utf8');
+      cases.push(parseShowcaseCase(JSON.parse(raw)));
+    }
+    return cases;
+  } catch {
+    return [];
+  }
+}
+
+export async function loadShowcaseCase(slug: string): Promise<ShowcaseCase | null> {
+  try {
+    const filePath = path.join(showcaseDir(), `${slug}.json`);
+    const raw = await readFile(filePath, 'utf8');
+    return parseShowcaseCase(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }

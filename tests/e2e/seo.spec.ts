@@ -29,6 +29,6 @@ test.describe('SEO Structural', () => {
 
     const ogImage = page.locator('meta[property="og:image"]');
     const imageContent = await ogImage.getAttribute('content');
-    expect(imageContent).toContain('/images/showcase/leticia-piercer-01.png');
+    expect(imageContent).toContain('leticia-piercer-01.png');
   });
 });

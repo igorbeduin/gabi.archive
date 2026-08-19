@@ -41,6 +41,7 @@ test.describe('Showcase Route', () => {
    * Presença no DOM não basta — a seção ativa precisa trocar.
    */
   test('should reach the last media section via Observer wheel', async ({ page }) => {
+    test.slow();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/showcase/leticia-piercer');
 

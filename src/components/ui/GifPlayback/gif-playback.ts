@@ -3,6 +3,7 @@
  */
 
 import { decompressFrames, type ParsedFrame, parseGIF } from 'gifuct-js';
+import { homePerfRecord, homePerfTimeAsync, isHomePerfEnabled } from '../../../lib/home-perf';
 
 export const GIF_PLAYBACK_EVENTS = {
   play: 'gif-playback:play',
@@ -164,19 +165,44 @@ function dispatchPlaybackEvent(
 async function loadGifFrames(
   src: string
 ): Promise<{ frames: ParsedFrame[]; width: number; height: number }> {
-  const response = await fetch(src);
-  if (!response.ok) {
-    throw new Error(`GifPlayback: failed to fetch ${src} (${response.status})`);
-  }
+  const label = src.split('/').pop() || src;
 
-  const buffer = await response.arrayBuffer();
-  const parsed = parseGIF(buffer);
-  const frames = decompressFrames(parsed, true);
-  return {
-    frames,
-    width: parsed.lsd.width,
-    height: parsed.lsd.height,
+  const run = async () => {
+    const fetchStart = performance.now();
+    const response = await fetch(src);
+    if (!response.ok) {
+      throw new Error(`GifPlayback: failed to fetch ${src} (${response.status})`);
+    }
+
+    const buffer = await response.arrayBuffer();
+    const fetchMs = performance.now() - fetchStart;
+
+    const decodeStart = performance.now();
+    const parsed = parseGIF(buffer);
+    const frames = decompressFrames(parsed, true);
+    const decodeMs = performance.now() - decodeStart;
+
+    if (isHomePerfEnabled()) {
+      homePerfRecord(`gif:fetch:${label}`, fetchMs, {
+        bytes: buffer.byteLength,
+        src: label,
+      });
+      homePerfRecord(`gif:decode:${label}`, decodeMs, {
+        frames: frames.length,
+        w: parsed.lsd.width,
+        h: parsed.lsd.height,
+        bytes: buffer.byteLength,
+      });
+    }
+
+    return {
+      frames,
+      width: parsed.lsd.width,
+      height: parsed.lsd.height,
+    };
   };
+
+  return homePerfTimeAsync(`gif:total:${label}`, run, { src: label });
 }
 
 export type BindGifPlaybackOptions = {

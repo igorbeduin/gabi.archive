@@ -4,6 +4,8 @@
  *  SVG filter (`ctx.filter = url(#…)`), then tracing the outer contour.
  */
 
+import { homePerfRecord, homePerfTimeSync, isHomePerfEnabled } from './home-perf';
+
 function cssNumber(root: HTMLElement, prop: string, fallback: number): number {
   const raw =
     root.style.getPropertyValue(prop).trim() ||
@@ -452,7 +454,12 @@ export function syncHaloTitle(root: HTMLElement): void {
     root.style.setProperty('--pop-offset', `${(fontSize * popEm).toFixed(2)}px`);
   }
 
+  const ghostStart = isHomePerfEnabled() ? performance.now() : 0;
   syncGhostPerimeter(root, fontSize, radius, std, t);
+  if (isHomePerfEnabled() && root.hasAttribute('data-pop-on-hover')) {
+    const text = root.querySelector('.halo-title__fill')?.textContent?.trim().slice(0, 24) || '?';
+    homePerfRecord('halo:ghost', performance.now() - ghostStart, { text });
+  }
 }
 
 type HaloRo = ResizeObserver & { __haloObserved?: WeakSet<Element> };
@@ -464,7 +471,16 @@ declare global {
 }
 
 export function syncAllHaloTitles(): void {
-  document.querySelectorAll<HTMLElement>('[data-halo-title]').forEach(syncHaloTitle);
+  const run = () => {
+    document.querySelectorAll<HTMLElement>('[data-halo-title]').forEach(syncHaloTitle);
+  };
+  if (isHomePerfEnabled()) {
+    homePerfTimeSync('halo:sync-all', run, {
+      count: document.querySelectorAll('[data-halo-title]').length,
+    });
+  } else {
+    run();
+  }
 }
 
 function observeHaloTitles(): void {

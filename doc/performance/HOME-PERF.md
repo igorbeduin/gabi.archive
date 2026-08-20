@@ -1,0 +1,54 @@
+# Home performance instrumentation
+
+Toggleable marks for diagnosing Home load / main-thread cost.
+
+## Enable
+
+Any of:
+
+- Visit `http://localhost:4321/?perf=1`
+- `localStorage.setItem('gabi-perf', '1')` then reload
+- Build/dev with `PUBLIC_PERF=true`
+
+Disable: `?perf=0` or `localStorage.setItem('gabi-perf', '0')`.
+
+## What you get
+
+1. Console banner `[gabi-home-perf] ON`
+2. ~2.5s after `load`, a ranked `console.table` of samples
+3. `window.__gabiHomePerf.report()` anytime
+4. Performance Timeline marks/measures prefixed with `gabi:` (Chrome DevTools → Performance)
+
+## Sample names
+
+| Name | Meaning |
+|------|---------|
+| `gif:fetch:*` / `gif:decode:*` / `gif:total:*` | Network + gifuct-js decompress per Home GIF |
+| `halo:sync-all` | Full HaloTitle sync pass (all instances) |
+| `halo:ghost` | popOnHover perimeter rasterize+trace (per title) |
+| `collage:init` / `home:collage-play` | CollageEditable play bind + layout |
+| `home:init` | Home scroll/debug/collage bootstrap |
+| `pixel-trail:avg-frame` | Mean canvas frame cost over first 120 rAFs |
+| `web-vital:lcp` | LCP entry (when PerformanceObserver available) |
+
+## Offline decode baseline (Node)
+
+Measured on this machine (CPU only, no network) during instrumentation:
+
+| File | Size | Frames | Decode |
+|------|------|--------|--------|
+| `public/images/gabi.gif` | 4.33 MB | 18 | ~1.4 s |
+| `public/images/flores.gif` | 20.66 MB | 77 | ~4.0 s |
+
+## Chrome DevTools MCP
+
+Not configured in this Cursor workspace. To add:
+
+```json
+"chrome-devtools": {
+  "type": "local",
+  "command": ["npx", "-y", "chrome-devtools-mcp@latest"]
+}
+```
+
+Existing script: `npm run audit:lighthouse` (requires `build` + `preview`).

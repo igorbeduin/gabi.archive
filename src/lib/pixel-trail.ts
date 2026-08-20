@@ -3,6 +3,8 @@
  * Retorna handle com `dispose` e `emitFromElement`.
  */
 
+import { homePerfMark, homePerfRecord, isHomePerfEnabled } from './home-perf';
+
 export type TrailEmitMode = 'fall' | 'pop';
 
 export type PixelTrailOptions = {
@@ -64,6 +66,10 @@ export function getPixelTrail(): PixelTrailHandle | null {
 
 export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   const { container, colors = DEFAULT_COLORS, density = 1, minDistance = 16 } = options;
+  const perfOn = isHomePerfEnabled();
+  if (perfOn) {
+    homePerfMark('pixel-trail:create:start');
+  }
 
   const canvas = document.createElement('canvas');
   canvas.className = 'pixel-trail-canvas';
@@ -91,6 +97,9 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   let lastY = Number.NaN;
   let lastSpawn = 0;
   let disposed = false;
+  let frameBudgetSamples = 0;
+  let frameBudgetTotalMs = 0;
+  let lastFrameTs = 0;
 
   const resize = () => {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -178,10 +187,11 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
     spawnAtClient(event.clientX, event.clientY);
   };
 
-  const tick = () => {
+  const tick = (ts: number) => {
     if (disposed) {
       return;
     }
+    const frameStart = perfOn ? performance.now() : 0;
     ctx.clearRect(0, 0, width, height);
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -217,6 +227,21 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
     }
 
     ctx.globalAlpha = 1;
+
+    if (perfOn && frameBudgetSamples < 120) {
+      frameBudgetTotalMs += performance.now() - frameStart;
+      frameBudgetSamples += 1;
+      if (frameBudgetSamples === 120) {
+        homePerfRecord('pixel-trail:avg-frame', frameBudgetTotalMs / frameBudgetSamples, {
+          samples: frameBudgetSamples,
+          idle: particles.length === 0,
+        });
+      }
+    } else if (perfOn && lastFrameTs > 0 && ts - lastFrameTs > 50) {
+      // Rare long gap — ignore; continuous rAF is expected.
+    }
+    lastFrameTs = ts;
+
     rafId = requestAnimationFrame(tick);
   };
 
@@ -242,5 +267,9 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   };
 
   activeTrail = handle;
+  if (perfOn) {
+    homePerfMark('pixel-trail:create:end');
+    homePerfRecord('pixel-trail:create', 0, { note: 'always-on rAF loop' });
+  }
   return handle;
 }

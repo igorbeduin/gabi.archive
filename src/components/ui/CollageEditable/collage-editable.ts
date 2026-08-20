@@ -13,6 +13,7 @@
  */
 
 import { syncHaloTitle } from '../../../lib/halo-title';
+import { homePerfTimeSync } from '../../../lib/home-perf';
 import type {
   CollageEditorConfig,
   CollageFontWeight,
@@ -2140,57 +2141,63 @@ export function initCollageEditable(
   root: ParentNode = document,
   options: InitCollageEditableOptions = {}
 ): () => void {
-  const collage = findCollage(root);
-  if (!collage) {
-    return () => undefined;
-  }
-
-  const mode: CollageEditableMode = options.mode ?? 'debug';
-  const persistKey = mode === 'play' ? options.persistKey : undefined;
-  const items = [...collage.querySelectorAll<HTMLElement>('[data-collage-editor-item]')];
-  captureCollageOrigin(collage, items);
-
-  let persistTimer = 0;
-  const persist: PersistHooks | undefined = persistKey
-    ? {
-        commit(when) {
-          const save = () => writeCollagePlayPersist(persistKey, snapshotPlayLayout(collage));
-          if (when === 'soon') {
-            window.clearTimeout(persistTimer);
-            persistTimer = window.setTimeout(save, PLAY_PERSIST_DEBOUNCE_MS);
-            return;
-          }
-          window.clearTimeout(persistTimer);
-          save();
-        },
+  return homePerfTimeSync(
+    'collage:init',
+    () => {
+      const collage = findCollage(root);
+      if (!collage) {
+        return () => undefined;
       }
-    : undefined;
 
-  const flushPersist = () => persist?.commit('now');
+      const mode: CollageEditableMode = options.mode ?? 'debug';
+      const persistKey = mode === 'play' ? options.persistKey : undefined;
+      const items = [...collage.querySelectorAll<HTMLElement>('[data-collage-editor-item]')];
+      captureCollageOrigin(collage, items);
 
-  for (const item of items) {
-    bindItem(item, collage, mode, persist);
-  }
+      let persistTimer = 0;
+      const persist: PersistHooks | undefined = persistKey
+        ? {
+            commit(when) {
+              const save = () => writeCollagePlayPersist(persistKey, snapshotPlayLayout(collage));
+              if (when === 'soon') {
+                window.clearTimeout(persistTimer);
+                persistTimer = window.setTimeout(save, PLAY_PERSIST_DEBOUNCE_MS);
+                return;
+              }
+              window.clearTimeout(persistTimer);
+              save();
+            },
+          }
+        : undefined;
 
-  const unwatchEditMode = mode === 'play' ? watchHomeCollageEditMode(collage) : () => undefined;
+      const flushPersist = () => persist?.commit('now');
 
-  if (persistKey) {
-    const stored = readCollagePlayPersist(persistKey);
-    if (stored) {
-      applyPlayLayout(collage, stored);
-    }
-    window.addEventListener('pagehide', flushPersist);
-  }
+      for (const item of items) {
+        bindItem(item, collage, mode, persist);
+      }
 
-  return () => {
-    unwatchEditMode();
-    window.clearTimeout(persistTimer);
-    if (persistKey) {
-      window.removeEventListener('pagehide', flushPersist);
-    }
-    for (const item of items) {
-      boundCleanups.get(item)?.();
-      boundCleanups.delete(item);
-    }
-  };
+      const unwatchEditMode = mode === 'play' ? watchHomeCollageEditMode(collage) : () => undefined;
+
+      if (persistKey) {
+        const stored = readCollagePlayPersist(persistKey);
+        if (stored) {
+          applyPlayLayout(collage, stored);
+        }
+        window.addEventListener('pagehide', flushPersist);
+      }
+
+      return () => {
+        unwatchEditMode();
+        window.clearTimeout(persistTimer);
+        if (persistKey) {
+          window.removeEventListener('pagehide', flushPersist);
+        }
+        for (const item of items) {
+          boundCleanups.get(item)?.();
+          boundCleanups.delete(item);
+        }
+      };
+    },
+    { mode: options.mode ?? 'debug' }
+  );
 }

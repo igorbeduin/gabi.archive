@@ -13,6 +13,8 @@ const catalogsDir = path.join(root, 'src/data/catalogs');
 const showcaseDir = path.join(root, 'src/content/showcase');
 const imagesDir = path.join(root, 'public/images');
 
+const DEFAULT_R2_MEDIA_BASE = 'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev';
+
 async function exists(filePath) {
   try {
     await access(filePath);
@@ -38,7 +40,7 @@ async function getMediaBaseUrl() {
       return match[1].trim();
     }
   } catch {}
-  return '';
+  return DEFAULT_R2_MEDIA_BASE;
 }
 
 const warnings = [];

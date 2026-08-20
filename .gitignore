@@ -24,6 +24,8 @@ pnpm-debug.log*
 
 # macOS-specific files
 .DS_Store
+__MACOSX/
+projetos/
 
 # jetbrains setting folder
 .idea/

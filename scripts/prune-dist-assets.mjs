@@ -2,10 +2,10 @@
 /**
  * Prunes remote-hosted assets from `dist/` after `astro build`.
  * This prevents bundling heavy images/videos into Cloudflare Pages output
- * when they are being served from Cloudflare R2 / CDN via `PUBLIC_MEDIA_BASE_URL`.
+ * when they are being served from Cloudflare R2 / CDN.
  *
  * Usage:
- *   node scripts/prune-dist-assets.mjs [--all] [--force]
+ *   node scripts/prune-dist-assets.mjs [--force]
  */
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,10 +15,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const DIST_IMAGES = path.join(ROOT, 'dist/images');
-
-const args = process.argv.slice(2);
-const pruneAll = args.includes('--all');
-const force = args.includes('--force');
+const DEFAULT_R2_MEDIA_BASE = 'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev';
 
 async function getMediaBaseUrl() {
   if (process.env.PUBLIC_MEDIA_BASE_URL) {
@@ -31,7 +28,7 @@ async function getMediaBaseUrl() {
       return match[1].trim();
     }
   } catch {}
-  return '';
+  return DEFAULT_R2_MEDIA_BASE;
 }
 
 async function removeIfPresent(targetPath, label) {
@@ -47,28 +44,18 @@ async function removeIfPresent(targetPath, label) {
 
 async function main() {
   const mediaBaseUrl = await getMediaBaseUrl();
-  const hasRemoteBase = Boolean(mediaBaseUrl);
-
-  if (!hasRemoteBase && !force) {
-    console.log(
-      'ℹ️ prune-dist-assets: PUBLIC_MEDIA_BASE_URL não está configurado e --force não foi passado. Mantendo assets em dist/.'
-    );
-    return;
-  }
 
   console.log(`\n📦 Otimizando bundle de produção (dist/)... [R2 Base: ${mediaBaseUrl}]`);
 
   const targets = [
     { path: path.join(DIST_IMAGES, 'archive'), label: 'images/archive (servido via R2)' },
+    { path: path.join(DIST_IMAGES, 'hover'), label: 'images/hover (servido via R2)' },
+    { path: path.join(DIST_IMAGES, 'showcase'), label: 'images/showcase (servido via R2)' },
+    { path: path.join(DIST_IMAGES, 'branding'), label: 'images/branding (servido via R2)' },
+    { path: path.join(DIST_IMAGES, 'trabalhos'), label: 'images/trabalhos (servido via R2)' },
+    { path: path.join(DIST_IMAGES, 'videos'), label: 'images/videos (servido via R2)' },
+    { path: path.join(ROOT, 'dist/videos'), label: 'videos/ (servido via R2)' },
   ];
-
-  if (pruneAll) {
-    targets.push(
-      { path: path.join(DIST_IMAGES, 'hover'), label: 'images/hover' },
-      { path: path.join(DIST_IMAGES, 'showcase'), label: 'images/showcase' },
-      { path: path.join(ROOT, 'dist/videos'), label: 'videos/' }
-    );
-  }
 
   let removedCount = 0;
   for (const target of targets) {

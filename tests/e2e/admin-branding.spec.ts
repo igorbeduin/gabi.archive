@@ -16,6 +16,8 @@ test.describe('Admin Branding Management System (/admin/branding)', () => {
 
     const r2Badge = page.locator('.admin-branding__badge--r2');
     await expect(r2Badge).toBeVisible();
+    await expect(r2Badge).toContainText('R2 Conectado');
+    await expect(r2Badge).toHaveClass(/is-connected/);
 
     // Abas de navegação administrativa
     const navTabs = page.locator('.admin-branding__nav-tabs');

@@ -9,7 +9,12 @@ export {
   loadShowcaseCase,
 } from './fetch-catalog';
 
-export { resolveMediaUrl } from './resolve-url';
+export {
+  DEFAULT_R2_MEDIA_BASE,
+  getMediaBaseUrl,
+  isR2Active,
+  resolveMediaUrl,
+} from './resolve-url';
 export {
   type ArchiveItem,
   ArchiveItemSchema,

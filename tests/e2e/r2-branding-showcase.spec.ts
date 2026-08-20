@@ -11,16 +11,12 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
     const count = await triggers.count();
     expect(count).toBeGreaterThanOrEqual(3);
 
-    // Verifica que cada card tem um data-video-src resolvido
+    // Verifica que cada card tem um data-video-src resolvido para o Cloudflare R2
     for (let i = 0; i < count; i++) {
       const trigger = triggers.nth(i);
       const videoSrc = await trigger.getAttribute('data-video-src');
       expect(videoSrc).toBeTruthy();
-      expect(
-        videoSrc?.includes('.r2.dev/hover/') ||
-          videoSrc?.startsWith('/images/hover/') ||
-          videoSrc?.includes('/hover/')
-      ).toBe(true);
+      expect(videoSrc).toContain('.r2.dev/hover/');
     }
   });
 
@@ -36,17 +32,11 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
       const trigger = triggers.nth(i);
       const videoSrc = await trigger.getAttribute('data-video-src');
       expect(videoSrc).toBeTruthy();
-      expect(
-        videoSrc?.includes('.r2.dev/hover/') ||
-          videoSrc?.startsWith('/images/hover/') ||
-          videoSrc?.includes('/hover/')
-      ).toBe(true);
+      expect(videoSrc).toContain('.r2.dev/hover/');
     }
   });
 
-  test('showcase case media should resolve with R2 bucket URL or local fallback without errors', async ({
-    page,
-  }) => {
+  test('showcase case media should resolve with R2 bucket URL without errors', async ({ page }) => {
     await page.goto('/showcase/leticia-piercer');
 
     const title = page.locator('h1.visually-hidden');
@@ -54,6 +44,13 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
 
     const mediaSections = page.locator('.showcase-section');
     await expect(mediaSections).toHaveCount(4);
+
+    const firstPicture = page.locator('.showcase-media__image picture').first();
+    await expect(firstPicture).toBeVisible();
+
+    const avifSource = firstPicture.locator('source[type="image/avif"]');
+    const avifSrcset = await avifSource.getAttribute('srcset');
+    expect(avifSrcset).toContain('.r2.dev/showcase/');
 
     const firstImage = page.locator('.showcase-media__image img').first();
     await expect(firstImage).toBeVisible();

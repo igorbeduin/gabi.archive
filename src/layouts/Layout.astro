@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
+import { getMediaBaseUrl } from '@lib/storage';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
 import NavMenu from '@ui/NavMenu/NavMenu.astro';
 import PixelTrailLayer from '@ui/PixelTrailLayer/PixelTrailLayer.astro';
@@ -32,6 +33,7 @@ const {
 
 const currentPath = Astro.url.pathname;
 const navCurrent = resolveNavCurrent(currentPath, navSection);
+const mediaBaseUrl = getMediaBaseUrl();
 ---
 
 <html lang="pt-BR">
@@ -50,8 +52,8 @@ const navCurrent = resolveNavCurrent(currentPath, navSection);
         <link rel="preload" href="/fonts/aptosdisplay.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="preload" href="/fonts/pfpixelscript.woff2" as="font" type="font/woff2" crossorigin />
 
-        {import.meta.env.PUBLIC_MEDIA_BASE_URL && (
-            <link rel="preconnect" href={import.meta.env.PUBLIC_MEDIA_BASE_URL} crossorigin />
+        {mediaBaseUrl && (
+            <link rel="preconnect" href={mediaBaseUrl} crossorigin />
         )}
 
         <SeoHead title={title} description={description} image={image} type={type} />

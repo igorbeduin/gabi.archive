@@ -1,11 +1,10 @@
 ---
-import { fetchCatalog, resolveMediaUrl } from '@lib/storage';
+import { fetchCatalog, isR2Active, resolveMediaUrl } from '@lib/storage';
 import DynamicTitle from '@ui/DynamicTitle/DynamicTitle.astro';
 import './AdminBranding.styles.scss';
 
 const manifest = await fetchCatalog('branding');
-const mediaBaseUrl = import.meta.env.PUBLIC_MEDIA_BASE_URL || '';
-const hasR2 = Boolean(mediaBaseUrl);
+const hasR2 = isR2Active();
 ---
 
 <div class="admin-branding" data-admin-branding>
@@ -81,7 +80,7 @@ const hasR2 = Boolean(mediaBaseUrl);
       {
         manifest.order.map((id, index) => {
           const item = manifest.items[id];
-          const src = resolveMediaUrl(item.hover.key, mediaBaseUrl);
+          const src = resolveMediaUrl(item.hover.key);
           const paddedIndex = String(index + 1).padStart(2, '0');
 
           return (
@@ -275,7 +274,7 @@ const hasR2 = Boolean(mediaBaseUrl);
 
           <div class="admin-branding__live-preview-box__stage" data-mock-stage>
             <img
-              src="/images/hover/langart.jpg"
+              src={resolveMediaUrl('hover/langart.jpg')}
               alt="Preview"
               class="admin-branding__live-preview-box__mock-bg"
               data-mock-bg
@@ -310,6 +309,8 @@ const hasR2 = Boolean(mediaBaseUrl);
 </div>
 
 <script>
+  import { resolveMediaUrl } from '@lib/storage/resolve-url';
+
   interface DirectoryHoverData {
     key: string;
     width?: number;
@@ -447,7 +448,7 @@ const hasR2 = Boolean(mediaBaseUrl);
     fieldHoverKey?.addEventListener('input', () => {
       fieldHoverKey.dataset.manualEdit = 'true';
       if (mockBg && fieldHoverKey.value) {
-        mockBg.src = `/images/${fieldHoverKey.value.replace(/^\/+/, '')}`;
+        mockBg.src = resolveMediaUrl(fieldHoverKey.value);
       }
     });
 
@@ -541,7 +542,7 @@ const hasR2 = Boolean(mediaBaseUrl);
       if (fieldHoverKey) delete fieldHoverKey.dataset.manualEdit;
       modalTitle.textContent = 'Adicionar Novo Case de Branding';
       currentImageDataUrl = '';
-      if (mockBg) mockBg.src = '/images/hover/langart.jpg';
+      if (mockBg) mockBg.src = resolveMediaUrl('hover/langart.jpg');
       updateLiveMockup();
       modalBackdrop.classList.add('is-open');
     }
@@ -561,7 +562,7 @@ const hasR2 = Boolean(mediaBaseUrl);
       if (fieldWidth) fieldWidth.value = String(item.hover.width || 1920);
       if (fieldHeight) fieldHeight.value = String(item.hover.height || 1080);
 
-      currentImageDataUrl = `/images/${item.hover.key.replace(/^\/+/, '')}`;
+      currentImageDataUrl = resolveMediaUrl(item.hover.key);
       if (mockBg) mockBg.src = currentImageDataUrl;
       updateLiveMockup();
 
@@ -594,7 +595,7 @@ const hasR2 = Boolean(mediaBaseUrl);
         const item = manifest.items[id];
         const realIndex = manifest.order.indexOf(id);
         const paddedIndex = String(realIndex + 1).padStart(2, '0');
-        const src = `/images/${item.hover.key.replace(/^\/+/, '')}`;
+        const src = resolveMediaUrl(item.hover.key);
 
         const card = document.createElement('article');
         card.className = 'admin-branding__card';

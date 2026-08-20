@@ -1,11 +1,10 @@
 ---
-import { fetchCatalog } from '@lib/storage';
+import { fetchCatalog, isR2Active, resolveMediaUrl } from '@lib/storage';
 import DynamicTitle from '@ui/DynamicTitle/DynamicTitle.astro';
 import './AdminArchive.styles.scss';
 
 const manifest = await fetchCatalog('archive');
-const mediaBaseUrl = import.meta.env.PUBLIC_MEDIA_BASE_URL || '';
-const hasR2 = Boolean(mediaBaseUrl);
+const hasR2 = isR2Active();
 ---
 
 <div class="admin-archive" data-admin-archive>
@@ -84,7 +83,7 @@ const hasR2 = Boolean(mediaBaseUrl);
           const item = manifest.items[id];
           const isTopRow = index % 2 === 0;
           const ext = item.ext || 'jpg';
-          const src = `${mediaBaseUrl ? `${mediaBaseUrl.replace(/\/+$/, '')}/` : '/images/'}${item.key}.${ext}`;
+          const src = resolveMediaUrl(`${item.key}.${ext}`);
 
           return (
             <article class="admin-archive__card" data-item-id={id} data-index={index}>
@@ -320,6 +319,8 @@ const hasR2 = Boolean(mediaBaseUrl);
 </div>
 
 <script>
+  import { resolveMediaUrl } from '@lib/storage/resolve-url';
+
   interface ArchiveItemData {
     id: string;
     key: string;
@@ -535,7 +536,7 @@ const hasR2 = Boolean(mediaBaseUrl);
       if (fieldHeight) fieldHeight.value = String(item.height);
 
       const ext = item.ext || 'jpg';
-      currentImageDataUrl = `/images/${item.key}.${ext}`;
+      currentImageDataUrl = resolveMediaUrl(`${item.key}.${ext}`);
       if (mockImg) mockImg.src = currentImageDataUrl;
       updateLiveMockup();
 
@@ -569,7 +570,7 @@ const hasR2 = Boolean(mediaBaseUrl);
         const realIndex = manifest.order.indexOf(id);
         const isTopRow = realIndex % 2 === 0;
         const ext = item.ext || 'jpg';
-        const src = `/images/${item.key}.${ext}`;
+        const src = resolveMediaUrl(`${item.key}.${ext}`);
 
         const card = document.createElement('article');
         card.className = 'admin-archive__card';

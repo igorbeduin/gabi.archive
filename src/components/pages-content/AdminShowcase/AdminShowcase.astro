@@ -1,6 +1,7 @@
 ---
 import {
   fetchCatalog,
+  isR2Active,
   loadAllShowcaseCases,
   resolveMediaUrl,
   type ShowcaseCase,
@@ -11,8 +12,7 @@ import './AdminShowcase.styles.scss';
 const trabalhosManifest = await fetchCatalog('trabalhos');
 const brandingManifest = await fetchCatalog('branding');
 const showcaseCases = await loadAllShowcaseCases();
-const mediaBaseUrl = import.meta.env.PUBLIC_MEDIA_BASE_URL || '';
-const hasR2 = Boolean(mediaBaseUrl);
+const hasR2 = isR2Active();
 
 // Constrói mapa inicial de cases
 const casesMap: Record<string, ShowcaseCase> = {};
@@ -155,7 +155,7 @@ brandingManifest.order.forEach((id) => {
     <div class="admin-showcase__grid" data-showcase-grid>
       {
         initialCasesList.map((c, index) => {
-          const src = resolveMediaUrl(c.hover.key, mediaBaseUrl);
+          const src = resolveMediaUrl(c.hover.key);
           const mediaCount = c.caseData.media ? c.caseData.media.length : 0;
           const paddedIndex = String(index + 1).padStart(2, '0');
           const isTrabalhos = c.category === 'trabalhos';
@@ -494,6 +494,8 @@ brandingManifest.order.forEach((id) => {
 </div>
 
 <script>
+  import { resolveMediaUrl } from '@lib/storage/resolve-url';
+
   interface ShowcaseMediaItemData {
     type: 'image' | 'video' | 'gif';
     src: string;
@@ -731,7 +733,7 @@ brandingManifest.order.forEach((id) => {
       items.forEach((c, index) => {
         const mediaCount = c.caseData.media ? c.caseData.media.length : 0;
         const paddedIndex = String(index + 1).padStart(2, '0');
-        const src = `/images/${c.hover.key.replace(/^\/+/, '')}`;
+        const src = resolveMediaUrl(c.hover.key);
         const isTrabalhos = c.category === 'trabalhos';
 
         const card = document.createElement('article');
@@ -884,7 +886,7 @@ brandingManifest.order.forEach((id) => {
       }
 
       caseData.media.forEach((m, idx) => {
-        const src = `/images/${m.src.replace(/^\/+/, '')}`;
+        const src = resolveMediaUrl(m.src);
         const card = document.createElement('div');
         card.className = 'admin-showcase__media-card';
         card.dataset.slideIndex = String(idx);
@@ -1153,7 +1155,7 @@ brandingManifest.order.forEach((id) => {
         category,
         description,
         media: existingCase?.media || [],
-        videoPreview: `/images/${hoverKey.replace(/^\/+/, '')}`,
+        videoPreview: resolveMediaUrl(hoverKey),
       };
 
       casesMap[slug] = updatedCase;

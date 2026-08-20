@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_R2_MEDIA_BASE,
+  getMediaBaseUrl,
+  isR2Active,
   listArchiveEntries,
   listDirectoryEntries,
   parseArchiveManifest,
@@ -121,8 +124,16 @@ describe('storage catalog schemas', () => {
   });
 });
 
+describe('R2 base and status helpers', () => {
+  it('returns DEFAULT_R2_MEDIA_BASE when no env override', () => {
+    expect(DEFAULT_R2_MEDIA_BASE).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
+    expect(getMediaBaseUrl()).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
+    expect(isR2Active()).toBe(true);
+  });
+});
+
 describe('resolveMediaUrl', () => {
-  it('prefixes /images/ when no base URL (empty string)', () => {
+  it('prefixes /images/ when explicitly passed empty string as base URL', () => {
     expect(resolveMediaUrl('archive/a.jpg', '')).toBe('/images/archive/a.jpg');
     expect(resolveMediaUrl('hover/langart.jpg', '')).toBe('/images/hover/langart.jpg');
     expect(resolveMediaUrl('/images/showcase/case-01.png', '')).toBe(
@@ -130,11 +141,11 @@ describe('resolveMediaUrl', () => {
     );
   });
 
-  it('joins PUBLIC_MEDIA_BASE_URL style base', () => {
+  it('joins custom base URL when passed', () => {
     expect(resolveMediaUrl('archive/a.jpg', 'https://cdn.example')).toBe(
       'https://cdn.example/archive/a.jpg'
     );
-    expect(resolveMediaUrl('hover/langart.jpg', 'https://cdn.example')).toBe(
+    expect(resolveMediaUrl('hover/langart.jpg', 'https://cdn.example/')).toBe(
       'https://cdn.example/hover/langart.jpg'
     );
     expect(resolveMediaUrl('/images/showcase/case-01.png', 'https://cdn.example')).toBe(
@@ -144,13 +155,17 @@ describe('resolveMediaUrl', () => {
 
   it('resolves remote assets to R2 bucket by default', () => {
     const archiveUrl = resolveMediaUrl('archive/ph-01.jpg');
-    expect(archiveUrl).toContain('r2.dev/archive/ph-01.jpg');
+    expect(archiveUrl).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/ph-01.jpg'
+    );
 
     const hoverUrl = resolveMediaUrl('hover/langart.jpg');
-    expect(hoverUrl).toContain('r2.dev/hover/langart.jpg');
+    expect(hoverUrl).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg');
 
     const showcaseUrl = resolveMediaUrl('/images/showcase/case-01.png');
-    expect(showcaseUrl).toContain('r2.dev/showcase/case-01.png');
+    expect(showcaseUrl).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/showcase/case-01.png'
+    );
   });
 
   it('passes through absolute https keys', () => {
@@ -161,17 +176,34 @@ describe('resolveMediaUrl', () => {
 
   it('throws on empty key', () => {
     expect(() => resolveMediaUrl('')).toThrow(/empty key/);
+    expect(() => resolveMediaUrl('   ')).toThrow(/empty key/);
   });
 });
 
 describe('materialize lists', () => {
-  it('listArchiveEntries follows order, not items insertion', () => {
+  it('listArchiveEntries follows order and defaults to R2 URLs', () => {
+    const entries = listArchiveEntries(parseArchiveManifest(baseArchive));
+    expect(entries.map((e) => e.title)).toEqual(['B', 'A']);
+    expect(entries[0].src).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/b.jpg'
+    );
+  });
+
+  it('listArchiveEntries supports custom base or empty string fallback', () => {
     const entries = listArchiveEntries(parseArchiveManifest(baseArchive), '');
     expect(entries.map((e) => e.title)).toEqual(['B', 'A']);
     expect(entries[0].src).toBe('/images/archive/b.jpg');
   });
 
-  it('listDirectoryEntries follows order and resolves hover keys', () => {
+  it('listDirectoryEntries follows order and resolves hover keys to R2 by default', () => {
+    const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory));
+    expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
+    expect(entries[0].videoSrc).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/second.jpg'
+    );
+  });
+
+  it('listDirectoryEntries supports custom base or empty string fallback', () => {
     const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory), '');
     expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
     expect(entries[0].videoSrc).toBe('/images/hover/second.jpg');

@@ -16,6 +16,8 @@ test.describe('Admin Archive Management System (/admin)', () => {
 
     const r2Badge = page.locator('.admin-archive__badge--r2');
     await expect(r2Badge).toBeVisible();
+    await expect(r2Badge).toContainText('R2 Conectado');
+    await expect(r2Badge).toHaveClass(/is-connected/);
 
     // Botões de ação do topo
     await expect(page.locator('[data-action="open-add-modal"]')).toBeVisible();

@@ -33,12 +33,23 @@ Disable: `?perf=0` or `localStorage.setItem('gabi-perf', '0')`.
 
 ## Offline decode baseline (Node)
 
-Measured on this machine (CPU only, no network) during instrumentation:
+Measured on this machine (CPU only, no network) during instrumentation (pre-opt):
 
 | File | Size | Frames | Decode |
 |------|------|--------|--------|
 | `public/images/gabi.gif` | 4.33 MB | 18 | ~1.4 s |
 | `public/images/flores.gif` | 20.66 MB | 77 | ~4.0 s |
+
+After `perf/home-page-optimizations` (recompressed GIF + posters + lazy decode):
+
+| File | Size | Notes |
+|------|------|--------|
+| `gabi.gif` | ~413 KB | 480×480, palette/lossy |
+| `flores.gif` | ~743 KB | 420×525 @ 10 fps |
+| `gabi-poster.webp` / `flores-poster.webp` | ~20–45 KB | boot `<img>` only |
+
+Boot no longer fetches/decodes the animated GIFs until first scroll/play. HaloTitle
+ghost builds on first hover; PixelTrail pauses rAF while `particles.length === 0`.
 
 ## Chrome DevTools MCP
 

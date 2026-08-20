@@ -1,0 +1,132 @@
+---
+import { fetchCatalog, isR2Active, resolveMediaUrl } from '@lib/storage';
+import DynamicTitle from '@ui/DynamicTitle/DynamicTitle.astro';
+import HaloTitle from '@ui/HaloTitle/HaloTitle.astro';
+import VariantSwitcher from '../VariantSwitcher.astro';
+import { ADMIN_DESIGN_VARIANTS } from '../shared';
+import './Editorial.styles.scss';
+
+const manifest = await fetchCatalog('archive');
+const hasR2 = isR2Active();
+const items = manifest.order.map((id, index) => {
+  const item = manifest.items[id];
+  const ext = item.ext || 'jpg';
+  return {
+    ...item,
+    id,
+    index,
+    isTopRow: index % 2 === 0,
+    src: resolveMediaUrl(`${item.key}.${ext}`),
+  };
+});
+---
+
+<div class="admin-editorial" data-admin-variant="editorial">
+  <header class="admin-editorial__chrome">
+    <VariantSwitcher current="editorial" tone="light" />
+    <div class="admin-editorial__hero">
+      <p class="admin-editorial__eyebrow">Variante 01 · Acervo</p>
+      <HaloTitle
+        text="Archive Manager"
+        tag="h1"
+        size="2xl"
+        preserveCase
+        haloColor="#3795f0"
+        fillColor="#1a1a1a"
+        popOnHover
+      />
+      <p class="admin-editorial__lede">
+        Mesma lógica do admin — visual da galeria pública: fileiras, moldura rosa e tooltip.
+      </p>
+    </div>
+    <div class="admin-editorial__meta">
+      <span><strong>{items.length}</strong> peças</span>
+      <span>{hasR2 ? 'R2 conectado' : 'Local'}</span>
+      <a href="/archive">Ver acervo público</a>
+    </div>
+    <div class="admin-editorial__tools">
+      <label class="admin-editorial__search">
+        <span class="visually-hidden">Buscar</span>
+        <input type="search" placeholder="Buscar título, artista, data…" data-variant-search />
+      </label>
+      <a class="admin-editorial__cta" href="/admin">Abrir CRUD atual</a>
+    </div>
+  </header>
+
+  <main class="admin-editorial__main" id="main-content">
+    <div class="admin-editorial__row admin-editorial__row--top" data-variant-list>
+      {
+        items
+          .filter((item) => item.isTopRow)
+          .map((item) => (
+            <article class="admin-editorial__piece" data-search-text={`${item.title} ${item.client || ''} ${item.date} ${item.id}`}>
+              <div class="admin-editorial__frame">
+                <img src={item.src} alt={item.alt || item.title} loading="lazy" />
+                <div class="admin-editorial__tooltip">
+                  <span>{item.client || '—'}</span>
+                  <strong>{item.title}.</strong>
+                  <em>{item.date}</em>
+                </div>
+              </div>
+              <div class="admin-editorial__caption">
+                <span class="admin-editorial__num">#{String(item.index + 1).padStart(2, '0')}</span>
+                <span>{item.isTopRow ? 'Fileira superior' : 'Fileira inferior'}</span>
+              </div>
+            </article>
+          ))
+      }
+    </div>
+    <div class="admin-editorial__row admin-editorial__row--bottom" data-variant-list>
+      {
+        items
+          .filter((item) => !item.isTopRow)
+          .map((item) => (
+            <article class="admin-editorial__piece" data-search-text={`${item.title} ${item.client || ''} ${item.date} ${item.id}`}>
+              <div class="admin-editorial__frame">
+                <img src={item.src} alt={item.alt || item.title} loading="lazy" />
+                <div class="admin-editorial__tooltip">
+                  <span>{item.client || '—'}</span>
+                  <strong>{item.title}.</strong>
+                  <em>{item.date}</em>
+                </div>
+              </div>
+              <div class="admin-editorial__caption">
+                <span class="admin-editorial__num">#{String(item.index + 1).padStart(2, '0')}</span>
+                <span>Fileira inferior</span>
+              </div>
+            </article>
+          ))
+      }
+    </div>
+  </main>
+
+  <footer class="admin-editorial__footer">
+    <DynamicTitle text="Outras versões" tag="p" size="xl" preserveCase />
+    <ul>
+      {
+        ADMIN_DESIGN_VARIANTS.filter((v) => v.id !== 'editorial').map((v) => (
+          <li>
+            <a href={v.href}>
+              <strong>{v.name}</strong>
+              <span>{v.blurb}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </footer>
+</div>
+
+<script>
+  const root = document.querySelector('[data-admin-variant="editorial"]');
+  const input = root?.querySelector('[data-variant-search]') as HTMLInputElement | null;
+  const pieces = () => Array.from(root?.querySelectorAll<HTMLElement>('[data-search-text]') ?? []);
+
+  input?.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    for (const el of pieces()) {
+      const hay = el.dataset.searchText?.toLowerCase() ?? '';
+      el.hidden = Boolean(q) && !hay.includes(q);
+    }
+  });
+</script>

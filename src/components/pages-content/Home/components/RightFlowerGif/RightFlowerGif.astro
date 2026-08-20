@@ -11,10 +11,14 @@ import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 <ScrollObserver>
   <GifPlayback playing={false}>
     <img
-      src="/images/flores.gif"
+      src="/images/flores-poster.webp"
+      data-gif-src="/images/flores.gif"
       alt="Flores"
+      loading="lazy"
       draggable="false"
       data-home-right-flower
+      width="420"
+      height="525"
     />
   </GifPlayback>
 </ScrollObserver>

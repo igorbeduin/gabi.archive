@@ -336,6 +336,36 @@ function rasterizeHaloSilhouetteMask(
   return { mask, cw, ch };
 }
 
+type HaloLayoutParams = {
+  fontSize: number;
+  radius: number;
+  std: number;
+  t: number;
+};
+
+function readHaloLayoutParams(root: HTMLElement): HaloLayoutParams | null {
+  const sample =
+    root.querySelector<HTMLElement>('.halo-title__halo .dynamic-title__display') ||
+    root.querySelector<HTMLElement>('.halo-title__halo .dynamic-title__pixel') ||
+    root.querySelector<HTMLElement>('.halo-title__halo .dynamic-title');
+  if (!sample) {
+    return null;
+  }
+
+  const fontSize = Number.parseFloat(getComputedStyle(sample).fontSize);
+  if (!Number.isFinite(fontSize) || fontSize <= 0) {
+    return null;
+  }
+
+  return {
+    fontSize,
+    // 0.92: dilate grows roughly like a centered stroke.
+    radius: Math.max(1, fontSize * haloThicknessEm(root) * 0.92),
+    std: fontSize * haloSoftnessEm(root),
+    t: haloThreshold(root),
+  };
+}
+
 function syncGhostPerimeter(
   root: HTMLElement,
   fontSize: number,
@@ -405,36 +435,71 @@ function syncGhostPerimeter(
   path.setAttribute('fill', 'none');
 }
 
+function buildPopGhost(root: HTMLElement): void {
+  const params = readHaloLayoutParams(root);
+  if (!params) {
+    return;
+  }
+
+  const ghostStart = isHomePerfEnabled() ? performance.now() : 0;
+  syncGhostPerimeter(root, params.fontSize, params.radius, params.std, params.t);
+  root.dataset.haloGhostReady = 'true';
+
+  if (isHomePerfEnabled()) {
+    const text = root.querySelector('.halo-title__fill')?.textContent?.trim().slice(0, 24) || '?';
+    homePerfRecord('halo:ghost', performance.now() - ghostStart, { text, lazy: true });
+  }
+}
+
+/**
+ * Defer expensive canvas/contour ghost work until first hover/focus.
+ * Parent `<a>` / `button` hosts (HomeNav) also arm so CSS parent:hover still works.
+ */
+function armPopGhostLazy(root: HTMLElement): void {
+  if (!root.hasAttribute('data-pop-on-hover')) {
+    return;
+  }
+  if (root.dataset.haloGhostArmed === 'true') {
+    return;
+  }
+  root.dataset.haloGhostArmed = 'true';
+
+  const onDemand = () => {
+    if (root.dataset.haloGhostReady === 'true') {
+      return;
+    }
+    buildPopGhost(root);
+  };
+
+  root.addEventListener('pointerenter', onDemand);
+  root.addEventListener('focusin', onDemand);
+
+  const host = root.closest('a, button, [data-halo-pop-host]');
+  if (host instanceof HTMLElement && host !== root) {
+    host.addEventListener('pointerenter', onDemand);
+    host.addEventListener('focusin', onDemand);
+  }
+}
+
 export function syncHaloTitle(root: HTMLElement): void {
   const morph = root.querySelector('feMorphology[data-halo-morph]');
   const blur = root.querySelector('feGaussianBlur[data-halo-blur]');
   const threshold = root.querySelector('feColorMatrix[data-halo-threshold]');
   const flood = root.querySelector('feFlood[data-halo-flood]');
-  const sample =
-    root.querySelector<HTMLElement>('.halo-title__halo .dynamic-title__display') ||
-    root.querySelector<HTMLElement>('.halo-title__halo .dynamic-title__pixel') ||
-    root.querySelector<HTMLElement>('.halo-title__halo .dynamic-title');
-  if (!(morph instanceof SVGFEMorphologyElement) || !sample) {
+  const params = readHaloLayoutParams(root);
+  if (!(morph instanceof SVGFEMorphologyElement) || !params) {
     return;
   }
 
-  const fontSize = Number.parseFloat(getComputedStyle(sample).fontSize);
-  if (!Number.isFinite(fontSize) || fontSize <= 0) {
-    return;
-  }
-
-  // 0.92: dilate cresce de forma ~uniforme vs stroke centrado.
-  const radius = Math.max(1, fontSize * haloThicknessEm(root) * 0.92);
+  const { fontSize, radius, std, t } = params;
   morph.setAttribute('radius', radius.toFixed(2));
 
   // Softness: blur after dilate rounds the square morphology kernel, then
   // threshold re-hardens alpha into a sticker silhouette.
-  const std = fontSize * haloSoftnessEm(root);
   if (blur instanceof SVGFEGaussianBlurElement) {
     blur.setAttribute('stdDeviation', std.toFixed(2));
   }
 
-  const t = haloThreshold(root);
   if (threshold instanceof SVGFEColorMatrixElement) {
     setThresholdMatrix(threshold, t);
   }
@@ -454,11 +519,16 @@ export function syncHaloTitle(root: HTMLElement): void {
     root.style.setProperty('--pop-offset', `${(fontSize * popEm).toFixed(2)}px`);
   }
 
-  const ghostStart = isHomePerfEnabled() ? performance.now() : 0;
-  syncGhostPerimeter(root, fontSize, radius, std, t);
-  if (isHomePerfEnabled() && root.hasAttribute('data-pop-on-hover')) {
-    const text = root.querySelector('.halo-title__fill')?.textContent?.trim().slice(0, 24) || '?';
-    homePerfRecord('halo:ghost', performance.now() - ghostStart, { text });
+  armPopGhostLazy(root);
+
+  // Rebuild ghost only after the first hover (or after it was already built).
+  if (root.dataset.haloGhostReady === 'true') {
+    const ghostStart = isHomePerfEnabled() ? performance.now() : 0;
+    syncGhostPerimeter(root, fontSize, radius, std, t);
+    if (isHomePerfEnabled()) {
+      const text = root.querySelector('.halo-title__fill')?.textContent?.trim().slice(0, 24) || '?';
+      homePerfRecord('halo:ghost', performance.now() - ghostStart, { text, resize: true });
+    }
   }
 }
 

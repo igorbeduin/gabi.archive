@@ -41,18 +41,25 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(home).toHaveAttribute('data-scrolling-up', 'true', { timeout: 2000 });
   });
 
-  test('home gif playback wrappers initialize canvas frame rendering', async ({ page }) => {
+  test('home gif playback uses posters until scroll triggers decode', async ({ page }) => {
     await page.goto('/');
 
-    // Verifica que os componentes GifPlayback montaram na Home
     const gifPlaybacks = page.locator('[data-gif-playback]');
     const count = await gifPlaybacks.count();
     expect(count).toBeGreaterThan(0);
 
-    // Verifica se os canvas de renderização foram inicializados
-    const firstPlayback = gifPlaybacks.first();
-    await expect(firstPlayback).toBeVisible();
-    const sourceImg = firstPlayback.locator('img');
-    await expect(sourceImg).toBeAttached();
+    const center = page.locator('[data-home-center-portrait]');
+    await expect(center).toBeVisible();
+    await expect(center).toHaveAttribute('data-gif-src', '/images/gabi.gif');
+    await expect(center).toHaveAttribute('src', /gabi-poster\.webp/);
+
+    const centerPlayback = center.locator('xpath=ancestor::*[@data-gif-playback][1]');
+    await expect(centerPlayback.locator('canvas.gif-playback__canvas')).toHaveCount(0);
+
+    await wheelEvent(page, 120);
+
+    await expect(centerPlayback.locator('canvas.gif-playback__canvas')).toBeVisible({
+      timeout: 8000,
+    });
   });
 });

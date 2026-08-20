@@ -4,6 +4,7 @@ import {
   GIF_PLAYBACK_EVENTS,
   GifFrameScheduler,
   gifDelayToMs,
+  resolveGifSrc,
 } from '../../src/components/ui/GifPlayback/gif-playback';
 
 describe('GifFrameScheduler', () => {
@@ -40,6 +41,23 @@ describe('gifDelayToMs', () => {
   });
 });
 
+describe('resolveGifSrc', () => {
+  it('prefers data-gif-src on the wrapper, then the img', () => {
+    const host = document.createElement('div');
+    const img = document.createElement('img');
+    img.src = '/images/poster.webp';
+    host.appendChild(img);
+
+    expect(resolveGifSrc(host, img)).toContain('/images/poster.webp');
+
+    img.dataset.gifSrc = '/images/anim.gif';
+    expect(resolveGifSrc(host, img)).toBe('/images/anim.gif');
+
+    host.dataset.gifSrc = '/images/from-wrapper.gif';
+    expect(resolveGifSrc(host, img)).toBe('/images/from-wrapper.gif');
+  });
+});
+
 describe('bindGifPlayback', () => {
   let host: HTMLElement;
 
@@ -56,6 +74,48 @@ describe('bindGifPlayback', () => {
 
   it('throws when the wrapper has no img child', () => {
     expect(() => bindGifPlayback(host)).toThrow(/must contain an <img>/);
+  });
+
+  it('does not fetch while paused with lazy decode', () => {
+    const img = document.createElement('img');
+    img.src = '/images/poster.webp';
+    img.dataset.gifSrc = '/images/anim.gif';
+    host.appendChild(img);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(0),
+    } as Response);
+
+    const controller = bindGifPlayback(host, { playing: false, lazy: true });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  it('fetches on first play when lazy', async () => {
+    const img = document.createElement('img');
+    img.src = '/images/poster.webp';
+    img.dataset.gifSrc = '/images/anim.gif';
+    host.appendChild(img);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(0),
+    } as Response);
+
+    const controller = bindGifPlayback(host, { playing: false, lazy: true });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    host.dataset.gifPlaying = 'true';
+    await vi.waitFor(() => {
+      expect(controller.getPlaying()).toBe(true);
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+
+    const requested = String(fetchSpy.mock.calls[0]?.[0] ?? '');
+    expect(requested).toContain('/images/anim.gif');
+
+    controller.dispose();
   });
 
   it('reacts to data-gif-playing attribute changes via MutationObserver', async () => {

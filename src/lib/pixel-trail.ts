@@ -3,6 +3,8 @@
  * Retorna handle com `dispose` e `emitFromElement`.
  */
 
+import { homePerfMark, homePerfRecord, isHomePerfEnabled } from './home-perf';
+
 export type TrailEmitMode = 'fall' | 'pop';
 
 export type PixelTrailOptions = {
@@ -64,6 +66,10 @@ export function getPixelTrail(): PixelTrailHandle | null {
 
 export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   const { container, colors = DEFAULT_COLORS, density = 1, minDistance = 16 } = options;
+  const perfOn = isHomePerfEnabled();
+  if (perfOn) {
+    homePerfMark('pixel-trail:create:start');
+  }
 
   const canvas = document.createElement('canvas');
   canvas.className = 'pixel-trail-canvas';
@@ -87,10 +93,14 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   let height = 0;
   let dpr = 1;
   let rafId = 0;
+  let loopRunning = false;
   let lastX = Number.NaN;
   let lastY = Number.NaN;
   let lastSpawn = 0;
   let disposed = false;
+  let frameBudgetSamples = 0;
+  let frameBudgetTotalMs = 0;
+  let lastFrameTs = 0;
 
   const resize = () => {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -105,6 +115,22 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   };
 
   const pickColor = () => colors[Math.floor(Math.random() * colors.length)] ?? '#ffffff';
+
+  const stopLoop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    loopRunning = false;
+  };
+
+  const startLoop = () => {
+    if (disposed || loopRunning) {
+      return;
+    }
+    loopRunning = true;
+    rafId = requestAnimationFrame(tick);
+  };
 
   const spawnLocal = (x: number, y: number, count: number, mode: TrailEmitMode, biasX: number) => {
     for (let i = 0; i < count; i++) {
@@ -135,6 +161,9 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
         maxLife,
         sparkle,
       });
+    }
+    if (particles.length > 0) {
+      startLoop();
     }
   };
 
@@ -178,10 +207,13 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
     spawnAtClient(event.clientX, event.clientY);
   };
 
-  const tick = () => {
+  const tick = (ts: number) => {
     if (disposed) {
+      loopRunning = false;
+      rafId = 0;
       return;
     }
+    const frameStart = perfOn ? performance.now() : 0;
     ctx.clearRect(0, 0, width, height);
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -217,6 +249,28 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
     }
 
     ctx.globalAlpha = 1;
+
+    if (perfOn && frameBudgetSamples < 120) {
+      frameBudgetTotalMs += performance.now() - frameStart;
+      frameBudgetSamples += 1;
+      if (frameBudgetSamples === 120) {
+        homePerfRecord('pixel-trail:avg-frame', frameBudgetTotalMs / frameBudgetSamples, {
+          samples: frameBudgetSamples,
+          idle: particles.length === 0,
+        });
+      }
+    } else if (perfOn && lastFrameTs > 0 && ts - lastFrameTs > 50) {
+      // Idle pauses leave gaps — expected with on-demand rAF.
+    }
+    lastFrameTs = ts;
+
+    if (particles.length === 0) {
+      // Final clear already done; stop until the next spawn.
+      loopRunning = false;
+      rafId = 0;
+      return;
+    }
+
     rafId = requestAnimationFrame(tick);
   };
 
@@ -224,13 +278,13 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   window.addEventListener('resize', resize);
   // Camada tem pointer-events: none — ouve o documento inteiro.
   window.addEventListener('pointermove', onPointerMove, { passive: true });
-  rafId = requestAnimationFrame(tick);
+  // No boot rAF — loop starts on first spawn (pointermove / emitFromElement).
 
   const handle: PixelTrailHandle = {
     emitFromElement,
     dispose: () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      stopLoop();
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
       particles.length = 0;
@@ -242,5 +296,9 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
   };
 
   activeTrail = handle;
+  if (perfOn) {
+    homePerfMark('pixel-trail:create:end');
+    homePerfRecord('pixel-trail:create', 0, { note: 'idle-paused rAF loop' });
+  }
   return handle;
 }

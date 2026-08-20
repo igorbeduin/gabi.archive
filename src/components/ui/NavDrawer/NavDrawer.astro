@@ -8,9 +8,10 @@
  *
  * "Trabalhos / Selecionados" reusa o empilhamento da Home
  * (`stacked-nav-label` mixins): offset −1 × size token, leading 0.94 ≡ −9px,
- * linha de cima com z-index maior. Sem `haloColor` na HaloTitle — outlier
- * rosa padrão nos itens inativos. O item atual (`--current`) pinta o halo
- * com a cor do HomeNav (`--nav-current-halo` / `haloColorForNavHref`).
+ * linha de baixo (Selecionados) com z-index maior. Sem `haloColor` na
+ * HaloTitle — outlier rosa padrão nos itens inativos. O item atual
+ * (`--current`) pinta o halo com a cor do HomeNav (`--nav-current-halo` /
+ * `haloColorForNavHref`).
  */
 import { haloColorForNavHref } from '@lib/home-nav';
 import { NAV_CURRENT_CLASS, resolveNavCurrent } from '../../../lib/nav-current';

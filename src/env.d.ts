@@ -7,6 +7,12 @@ interface ImportMetaEnv {
    * Set `PUBLIC_DEBUG=true` in `.env` / launch env. Default: unset/false.
    */
   readonly PUBLIC_DEBUG?: string;
+  /**
+   * Build-time default for Home performance marks / console report.
+   * Runtime override: `?perf=1` or localStorage `gabi-perf` (`1`/`0`).
+   * Set `PUBLIC_PERF=true` in `.env` / launch env. Default: unset/false.
+   */
+  readonly PUBLIC_PERF?: string;
   /** Optional CDN/base for media keys (`key` → `${base}/${key}`). Empty ⇒ `/images/${key}`. */
   readonly PUBLIC_MEDIA_BASE_URL?: string;
   /** Optional remote base for catalog manifests (`${base}/archive.manifest.json`, …). */

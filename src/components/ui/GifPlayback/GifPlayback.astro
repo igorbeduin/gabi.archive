@@ -6,6 +6,11 @@
  * Default: paused on frame 0. While `playing={true}`, frames advance; when
  * `false`, the last drawn frame stays visible (no reset to frame 0).
  *
+ * Lazy decode (default when initially paused): fetch + gifuct-js run only on
+ * the first play. Keep a static poster / frame-0 `<img>` visible until then.
+ * Optional `data-gif-src` on the wrapper or `<img>` points at the animated GIF
+ * while `src` stays on the lightweight poster.
+ *
  * Runtime control (Astro props are build-time only after hydrate):
  * - `data-gif-playing="true|false"` + MutationObserver
  * - CustomEvents: `gif-playback:play`, `gif-playback:pause`, `gif-playback:set`

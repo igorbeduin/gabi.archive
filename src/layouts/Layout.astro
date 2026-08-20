@@ -59,6 +59,11 @@ const mediaBaseUrl = getMediaBaseUrl();
         <SeoHead title={title} description={description} image={image} type={type} />
         <ClientRouter />
         <slot name="head" />
+        {/* Early perf install so marks cover GIF/Halo/PixelTrail islands. */}
+        <script>
+          import { installHomePerf } from '../lib/home-perf';
+          installHomePerf();
+        </script>
     </head>
 
     <body

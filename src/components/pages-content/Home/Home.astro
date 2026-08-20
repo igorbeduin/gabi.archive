@@ -142,6 +142,9 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     loadHomeCollageLayout,
   } from '../../ui/CollageEditable/collage-editable';
   import { bindScrollObserver } from '../../ui/ScrollObserver/scroll-observer';
+  import { homePerfMark, homePerfTimeSync, installHomePerf } from '../../../lib/home-perf';
+
+  installHomePerf();
 
   /** Build-time default (Vite). Overridden by localStorage `gabi-debug`. */
   const PUBLIC_DEBUG = import.meta.env.PUBLIC_DEBUG === 'true';
@@ -182,19 +185,21 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       return;
     }
 
-    const unbindItems = initCollageEditable(stage, { mode: 'play' });
-    loadHomeCollageLayout(stage);
+    homePerfTimeSync('home:collage-play', () => {
+      const unbindItems = initCollageEditable(stage, { mode: 'play' });
+      loadHomeCollageLayout(stage);
 
-    const cleanup = () => {
-      unbindItems();
-      document.removeEventListener('astro:before-swap', cleanup);
-      if (disposeCollagePlay === cleanup) {
-        disposeCollagePlay = undefined;
-      }
-    };
+      const cleanup = () => {
+        unbindItems();
+        document.removeEventListener('astro:before-swap', cleanup);
+        if (disposeCollagePlay === cleanup) {
+          disposeCollagePlay = undefined;
+        }
+      };
 
-    disposeCollagePlay = cleanup;
-    document.addEventListener('astro:before-swap', cleanup);
+      disposeCollagePlay = cleanup;
+      document.addEventListener('astro:before-swap', cleanup);
+    });
   }
 
   function applyDebugMode(on: boolean) {
@@ -309,10 +314,14 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
 
   const tryInitHome = () => {
     if (!document.getElementById('home-container')) return;
-    initHomeScrollDirection();
-    initDebugToggle();
-    initHomeCollagePlay();
-    applyDebugMode(readDebugPreference());
+    homePerfMark('home:init:start');
+    homePerfTimeSync('home:init', () => {
+      initHomeScrollDirection();
+      initDebugToggle();
+      initHomeCollagePlay();
+      applyDebugMode(readDebugPreference());
+    });
+    homePerfMark('home:init:end');
   };
 
   document.addEventListener('astro:page-load', tryInitHome);

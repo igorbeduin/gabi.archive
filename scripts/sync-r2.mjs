@@ -4,13 +4,17 @@
  * Fast direct API upload using Wrangler credentials or CLI fallback.
  *
  * Usage:
- *   node scripts/sync-r2.mjs [bucket-name] [--all]
+ *   node scripts/sync-r2.mjs [bucket-name] [--all] [--archive-only]
  *   npm run assets:r2:sync
  *   npm run assets:r2:sync:all
+ *
+ * Default mode uploads catalog media used in production:
+ *   public/images/archive, public/images/hover, public/images/showcase
+ * `--all` uploads every file under public/images.
+ * `--archive-only` limits sync to public/images/archive.
  */
 import { spawn } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,22 +39,23 @@ const DEFAULT_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 const args = process.argv.slice(2);
 const syncAll = args.includes('--all');
+const archiveOnly = args.includes('--archive-only');
 const bucketArg = args.find((a) => !a.startsWith('--'));
 const BUCKET_NAME = bucketArg || process.env.R2_BUCKET_NAME || 'gabi-archive-media';
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || '370d5c101aea1e534bbffe2ef0c7850c';
 
+/** Catalog media prefixes required by admin + public pages when R2 is the source of truth. */
+const DEFAULT_MEDIA_PREFIXES = ['archive', 'hover', 'showcase'];
+
+/**
+ * Direct R2 REST uploads require an API Token with R2 write scope.
+ * Wrangler OAuth tokens often lack that scope (HTTP 401), so only use
+ * CLOUDFLARE_API_TOKEN when explicitly set; otherwise fall back to CLI.
+ */
 async function getAuthToken() {
-  if (process.env.CLOUDFLARE_API_TOKEN) {
-    return process.env.CLOUDFLARE_API_TOKEN;
+  if (process.env.CLOUDFLARE_API_TOKEN?.trim()) {
+    return process.env.CLOUDFLARE_API_TOKEN.trim();
   }
-  try {
-    const configPath = path.join(os.homedir(), '.config/.wrangler/config/default.toml');
-    const content = await readFile(configPath, 'utf8');
-    const match = content.match(/oauth_token\s*=\s*"([^"]+)"/);
-    if (match) {
-      return match[1];
-    }
-  } catch {}
   return null;
 }
 
@@ -151,24 +156,58 @@ async function runQueue(items, concurrency, fn, onProgress) {
   await Promise.all(workers);
 }
 
+async function collectDefaultMediaFiles() {
+  const files = [];
+  for (const prefix of DEFAULT_MEDIA_PREFIXES) {
+    const dir = path.join(PUBLIC_IMAGES_DIR, prefix);
+    try {
+      await stat(dir);
+    } catch {
+      console.warn(`⚠️ Diretório ausente, pulando: public/images/${prefix}`);
+      continue;
+    }
+    files.push(...(await collectFiles(dir, PUBLIC_IMAGES_DIR)));
+  }
+  return files;
+}
+
 async function main() {
-  const targetDir = syncAll ? PUBLIC_IMAGES_DIR : path.join(PUBLIC_IMAGES_DIR, 'archive');
+  let files;
+  let originLabel;
+  let modeLabel;
+
+  if (syncAll) {
+    originLabel = path.relative(ROOT, PUBLIC_IMAGES_DIR);
+    modeLabel = 'Todos os assets de public/images';
+    try {
+      await stat(PUBLIC_IMAGES_DIR);
+    } catch {
+      console.error(`❌ Diretório não encontrado: ${PUBLIC_IMAGES_DIR}`);
+      process.exit(1);
+    }
+    files = await collectFiles(PUBLIC_IMAGES_DIR, PUBLIC_IMAGES_DIR);
+  } else if (archiveOnly) {
+    const targetDir = path.join(PUBLIC_IMAGES_DIR, 'archive');
+    originLabel = path.relative(ROOT, targetDir);
+    modeLabel = 'Apenas assets do Acervo (public/images/archive)';
+    try {
+      await stat(targetDir);
+    } catch {
+      console.error(`❌ Diretório não encontrado: ${targetDir}`);
+      process.exit(1);
+    }
+    files = await collectFiles(targetDir, PUBLIC_IMAGES_DIR);
+  } else {
+    originLabel = DEFAULT_MEDIA_PREFIXES.map((p) => `public/images/${p}`).join(', ');
+    modeLabel = 'Mídias de catálogo (archive + hover + showcase)';
+    files = await collectDefaultMediaFiles();
+  }
 
   console.log(`\n🚀 Sincronização Cloudflare R2`);
   console.log(`📦 Bucket: ${BUCKET_NAME}`);
-  console.log(`📂 Origem: ${path.relative(ROOT, targetDir)}`);
-  console.log(
-    `🎯 Modo: ${syncAll ? 'Todos os assets de public/images' : 'Apenas assets do Acervo (public/images/archive)'}\n`
-  );
+  console.log(`📂 Origem: ${originLabel}`);
+  console.log(`🎯 Modo: ${modeLabel}\n`);
 
-  try {
-    await stat(targetDir);
-  } catch {
-    console.error(`❌ Diretório não encontrado: ${targetDir}`);
-    process.exit(1);
-  }
-
-  const files = await collectFiles(targetDir, PUBLIC_IMAGES_DIR);
   if (files.length === 0) {
     console.log('ℹ️ Nenhum arquivo encontrado para sincronizar.');
     return;

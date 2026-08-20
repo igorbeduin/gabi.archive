@@ -10,20 +10,19 @@
   --nav-trabalhos-line-height: 0.94;
   --nav-trabalhos-stacked-offset: -1;
 
-  // Linha de cima (Trabalhos) acima da 2ª no overlap.
+  // Selecionados (2ª linha) acima de Trabalhos no overlap.
   > .halo-title {
     position: relative;
     z-index: 1;
   }
 
-  > .halo-title:first-child {
+  > .nav-drawer__trabalhos-stacked {
     z-index: 2;
   }
 }
 
 .nav-drawer__trabalhos-stacked {
   @include stacked-nav-label-second-line;
-  z-index: 1;
 }
 
 // Folha não-scoped: a classe também é ligada/desligada no persist (NavMenu JS).

@@ -1,0 +1,109 @@
+---
+/**
+ * RotateOnScroll — composable continuous scroll-spin wrapper (slot composition).
+ *
+ * While the user scrolls (any wheel direction), accumulates rotation on the
+ * wrapped element. When scroll goes idle, spinning stops and the element keeps
+ * its last angle (does not reset to 0°). Contrast with TiltOnScroll, which
+ * temporarily tilts and returns to rest on idle.
+ *
+ * @example
+ * ```astro
+ * <RotateOnScroll direction="counterclockwise" speed={0.2}>
+ *   <img src="…" alt="…" />
+ * </RotateOnScroll>
+ * ```
+ */
+import ScrollObserver from '../ScrollObserver/ScrollObserver.astro';
+import './RotateOnScroll.styles.scss';
+import {
+  ROTATE_ON_SCROLL_DEFAULTS,
+  type RotateDirection,
+  resolveRotatePivot,
+} from './rotate-on-scroll-params';
+
+interface Props {
+  class?: string;
+  /**
+   * Enable scroll-driven rotation (ScrollObserver + GSAP). Default `true`.
+   * Set `false` for Storybook / static embeds without wheel reaction.
+   */
+  enable?: boolean;
+  /**
+   * Spin sense while scrolling. Default `clockwise`.
+   */
+  direction?: RotateDirection;
+  /**
+   * Degrees accumulated per unit of |deltaY|. Default `0.15`.
+   */
+  speed?: number;
+  /**
+   * Rotation pivot: preset (`center` | `top` | `bottom` | `left` | `right` |
+   * `top-left` | …) or any CSS `transform-origin` (e.g. `20% 40%`).
+   * Default `center`.
+   */
+  pivot?: string;
+}
+
+const {
+  class: className,
+  enable = true,
+  direction = ROTATE_ON_SCROLL_DEFAULTS.direction,
+  speed = ROTATE_ON_SCROLL_DEFAULTS.speed,
+  pivot = ROTATE_ON_SCROLL_DEFAULTS.pivot,
+} = Astro.props;
+
+const rootClass = ['rotate-on-scroll', className].filter(Boolean).join(' ');
+const transformOrigin = resolveRotatePivot(pivot);
+const directionNormalized: RotateDirection =
+  direction === 'counterclockwise' ? 'counterclockwise' : 'clockwise';
+---
+
+{
+  enable ? (
+    <ScrollObserver>
+      <div
+        class={rootClass}
+        data-rotate-on-scroll
+        data-rotate-direction={directionNormalized}
+        data-rotate-speed={String(speed)}
+        data-rotate-pivot={pivot}
+        style={`--rotate-on-scroll-pivot: ${transformOrigin};`}
+      >
+        <slot />
+      </div>
+    </ScrollObserver>
+  ) : (
+    <slot />
+  )
+}
+
+<script>
+  import { initRotateOnScroll } from './rotate-on-scroll';
+
+  let disposeRotateOnScroll: (() => void) | undefined;
+
+  function init() {
+    disposeRotateOnScroll?.();
+    disposeRotateOnScroll = undefined;
+
+    if (!document.querySelector('[data-rotate-on-scroll]')) {
+      return;
+    }
+
+    const dispose = initRotateOnScroll();
+    const cleanup = () => {
+      dispose();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeRotateOnScroll === cleanup) {
+        disposeRotateOnScroll = undefined;
+      }
+    };
+
+    disposeRotateOnScroll = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  document.addEventListener('astro:page-load', init);
+  init();
+</script>

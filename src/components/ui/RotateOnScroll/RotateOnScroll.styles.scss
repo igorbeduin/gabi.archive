@@ -1,0 +1,22 @@
+// Continuous scroll-rotation wrapper — transform on the composition root.
+.rotate-on-scroll {
+  // Fit children (StarredLabel / stickers). `inline-block` + max-width keeps a
+  // transform target that can still shrink to the CollageEditable width.
+  // Do not use `display: contents` — GSAP rotation needs a real box.
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  height: fit-content;
+  // Scroll GSAP sets transform-origin too; CSS var keeps editor/static in sync.
+  transform-origin: var(--rotate-on-scroll-pivot, 50% 50%);
+
+  // Direct img stickers: HTML width/height + global `max-width: 100%` would
+  // otherwise lock a tall attr height inside a narrow collage piece. Size to
+  // wrapper. `display: block` removes baseline gap.
+  > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: none;
+  }
+}

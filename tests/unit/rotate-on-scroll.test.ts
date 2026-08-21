@@ -43,21 +43,27 @@ describe('resolveRotatePivot', () => {
   });
 });
 
+describe('ROTATE_ON_SCROLL_DEFAULTS', () => {
+  it('keeps halved default speed (degrees per |deltaY|)', () => {
+    expect(ROTATE_ON_SCROLL_DEFAULTS.speed).toBe(0.075);
+  });
+});
+
 describe('rotationDeltaFromScroll', () => {
   it('uses absolute delta so up and down spin the same way for a direction', () => {
-    expect(rotationDeltaFromScroll(100, 0.15, 'clockwise')).toBe(15);
-    expect(rotationDeltaFromScroll(-100, 0.15, 'clockwise')).toBe(15);
+    expect(rotationDeltaFromScroll(100, 0.075, 'clockwise')).toBe(7.5);
+    expect(rotationDeltaFromScroll(-100, 0.075, 'clockwise')).toBe(7.5);
   });
 
   it('negates for counterclockwise', () => {
-    expect(rotationDeltaFromScroll(100, 0.15, 'counterclockwise')).toBe(-15);
+    expect(rotationDeltaFromScroll(100, 0.075, 'counterclockwise')).toBe(-7.5);
     expect(rotationDeltaFromScroll(-50, 0.2, 'counterclockwise')).toBe(-10);
   });
 
   it('returns 0 for zero/invalid inputs', () => {
-    expect(rotationDeltaFromScroll(0, 0.15, 'clockwise')).toBe(0);
+    expect(rotationDeltaFromScroll(0, 0.075, 'clockwise')).toBe(0);
     expect(rotationDeltaFromScroll(100, 0, 'clockwise')).toBe(0);
-    expect(rotationDeltaFromScroll(Number.NaN, 0.15, 'clockwise')).toBe(0);
+    expect(rotationDeltaFromScroll(Number.NaN, 0.075, 'clockwise')).toBe(0);
   });
 });
 
@@ -126,7 +132,7 @@ describe('bindRotateOnScroll', () => {
     observer.setAttribute('data-scroll-observer', '');
     target = document.createElement('div');
     target.setAttribute('data-rotate-on-scroll', '');
-    target.dataset.rotateSpeed = '0.15';
+    target.dataset.rotateSpeed = '0.075';
     target.dataset.rotatePivot = 'center';
     target.dataset.rotateDirection = 'clockwise';
     observer.appendChild(target);
@@ -149,7 +155,7 @@ describe('bindRotateOnScroll', () => {
     expect(gsap.to).toHaveBeenCalledWith(
       target,
       expect.objectContaining({
-        rotation: 15,
+        rotation: 7.5,
         transformOrigin: '50% 50%',
       })
     );
@@ -158,7 +164,7 @@ describe('bindRotateOnScroll', () => {
     expect(gsap.to).toHaveBeenCalledWith(
       target,
       expect.objectContaining({
-        rotation: 30,
+        rotation: 15,
       })
     );
 
@@ -174,7 +180,7 @@ describe('bindRotateOnScroll', () => {
     expect(gsap.set).toHaveBeenCalledWith(
       target,
       expect.objectContaining({
-        rotation: -15,
+        rotation: -7.5,
       })
     );
 
@@ -182,7 +188,7 @@ describe('bindRotateOnScroll', () => {
     expect(gsap.set).toHaveBeenCalledWith(
       target,
       expect.objectContaining({
-        rotation: -22.5,
+        rotation: -11.25,
       })
     );
   });
@@ -192,7 +198,7 @@ describe('bindRotateOnScroll', () => {
     vi.clearAllMocks();
 
     dispatchScroll(observer, 100);
-    expect(gsap.set).toHaveBeenCalledWith(target, expect.objectContaining({ rotation: 15 }));
+    expect(gsap.set).toHaveBeenCalledWith(target, expect.objectContaining({ rotation: 7.5 }));
 
     vi.clearAllMocks();
     observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.idle));
@@ -212,7 +218,7 @@ describe('bindRotateOnScroll', () => {
 
     dispatchScroll(home, 100);
     expect(target.dataset.scrollRotate).toBe('spinning');
-    expect(gsap.set).toHaveBeenCalledWith(target, expect.objectContaining({ rotation: 15 }));
+    expect(gsap.set).toHaveBeenCalledWith(target, expect.objectContaining({ rotation: 7.5 }));
 
     vi.clearAllMocks();
     dispatchScroll(observer, 100);
@@ -227,7 +233,7 @@ describe('bindRotateOnScroll', () => {
     expect(gsap.set).toHaveBeenCalledWith(
       target,
       expect.objectContaining({
-        rotation: 12,
+        rotation: 6,
         transformOrigin: '50% 50%',
       })
     );

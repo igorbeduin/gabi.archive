@@ -26,7 +26,7 @@ const meta = {
     },
     speed: {
       control: 'number',
-      description: 'Graus acumulados por unidade de |deltaY|. Default 0.15.',
+      description: 'Graus acumulados por unidade de |deltaY|. Default 0.075.',
     },
     pivot: {
       control: 'text',
@@ -37,7 +37,7 @@ const meta = {
     // Storybook: static — avoid wheel listeners fighting docs iframe.
     enable: false,
     direction: 'clockwise',
-    speed: 0.15,
+    speed: 0.075,
     pivot: 'center',
   },
 };
@@ -59,7 +59,7 @@ export const ScrollSpin = {
   args: {
     enable: true,
     direction: 'clockwise',
-    speed: 0.15,
+    speed: 0.075,
     pivot: 'center',
   },
 };

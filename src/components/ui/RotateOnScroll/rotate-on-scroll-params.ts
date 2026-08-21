@@ -10,9 +10,9 @@ export type RotateDirection = 'clockwise' | 'counterclockwise';
 export const ROTATE_ON_SCROLL_DEFAULTS = {
   /**
    * Degrees accumulated per unit of |deltaY|.
-   * Mouse notch (~100) → ~15°; light trackpad deltas stay subtle.
+   * Mouse notch (~100) → ~7.5°; light trackpad deltas stay subtle.
    */
-  speed: 0.15,
+  speed: 0.075,
   /** Pivot preset or any CSS transform-origin. */
   pivot: 'center',
   /** Spin sense while scrolling (CSS/GSAP: positive = clockwise). */

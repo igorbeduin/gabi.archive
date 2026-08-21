@@ -8,6 +8,7 @@ import {
   readScrollSpeed,
   readScrollTiltDesaturate,
   resolveScrollPivot,
+  resolveStarredLabelScrollHost,
   STARRED_LABEL_SCROLL_DEFAULTS,
 } from '../../src/components/ui/StarredLabel/starred-label-scroll';
 
@@ -32,6 +33,37 @@ describe('resolveScrollPivot', () => {
   it('passes through raw CSS transform-origin values', () => {
     expect(resolveScrollPivot('20% 40%')).toBe('20% 40%');
     expect(resolveScrollPivot('top center')).toBe('top center');
+  });
+});
+
+describe('resolveStarredLabelScrollHost', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('prefers #home-container when the label is on Home', () => {
+    const home = document.createElement('div');
+    home.id = 'home-container';
+    const nestedObserver = document.createElement('div');
+    nestedObserver.setAttribute('data-scroll-observer', '');
+    const label = document.createElement('div');
+    label.setAttribute('data-starred-label', '');
+    nestedObserver.appendChild(label);
+    home.appendChild(nestedObserver);
+    document.body.appendChild(home);
+
+    expect(resolveStarredLabelScrollHost(label)).toBe(home);
+  });
+
+  it('falls back to nearest data-scroll-observer outside Home', () => {
+    const observer = document.createElement('div');
+    observer.setAttribute('data-scroll-observer', '');
+    const label = document.createElement('div');
+    label.setAttribute('data-starred-label', '');
+    observer.appendChild(label);
+    document.body.appendChild(observer);
+
+    expect(resolveStarredLabelScrollHost(label)).toBe(observer);
   });
 });
 
@@ -82,6 +114,7 @@ describe('bindStarredLabelScrollRotation', () => {
 
   afterEach(() => {
     observer.remove();
+    document.getElementById('home-container')?.remove();
   });
 
   it('tweens to +angle on scroll-up and -angle on scroll-down from center', () => {
@@ -127,6 +160,32 @@ describe('bindStarredLabelScrollRotation', () => {
     dispose();
   });
 
+  it('attaches to #home-container when present and applies tilt on its events', () => {
+    const home = document.createElement('div');
+    home.id = 'home-container';
+    home.appendChild(observer);
+    document.body.appendChild(home);
+
+    bindStarredLabelScrollRotation(label, { prefersReducedMotion: true });
+    vi.clearAllMocks();
+
+    home.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.down));
+    expect(label.dataset.scrollTilt).toBe('down');
+    expect(gsap.set).toHaveBeenCalledWith(
+      label,
+      expect.objectContaining({
+        rotation: -8,
+        '--starred-label-tilt': 1,
+      })
+    );
+
+    // Nested observer must not be the host — events there should not fire handlers.
+    vi.clearAllMocks();
+    observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.up));
+    expect(gsap.set).not.toHaveBeenCalled();
+    expect(label.dataset.scrollTilt).toBe('down');
+  });
+
   it('uses set instead of to when prefers-reduced-motion', () => {
     bindStarredLabelScrollRotation(label, { prefersReducedMotion: true });
     vi.clearAllMocks();
@@ -168,5 +227,23 @@ describe('initStarredLabelScrollRotations', () => {
 
     dispose();
     expect(wrap.querySelectorAll('[data-scroll-rotation-bound]')).toHaveLength(0);
+  });
+
+  it('binds Home labels via #home-container even with nested observers', () => {
+    const home = document.createElement('div');
+    home.id = 'home-container';
+    home.innerHTML = `
+      <div data-scroll-observer>
+        <div data-starred-label></div>
+      </div>
+      <div data-scroll-observer>
+        <div data-starred-label></div>
+      </div>
+    `;
+    document.body.appendChild(home);
+
+    const dispose = initStarredLabelScrollRotations();
+    expect(home.querySelectorAll('[data-scroll-rotation-bound="true"]')).toHaveLength(2);
+    dispose();
   });
 });

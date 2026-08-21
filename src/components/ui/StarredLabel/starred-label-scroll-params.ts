@@ -12,8 +12,9 @@ export const STARRED_LABEL_SCROLL_DEFAULTS = {
   /** Pivot preset or any CSS transform-origin (chaveiro: top / `50% 0%`). */
   pivot: 'center',
   /**
-   * Peak desaturation while tilted (0 = none, 1 = full grayscale mix).
-   * Applied via `--starred-label-tilt` (0 idle → 1 tilted) in CSS filters.
+   * Peak desaturation while tilted (0 = none, 1 = strongest gray mix).
+   * Drives brightness/contrast lift + color-mix (grayscale alone is a no-op
+   * on near-black type / PNG star).
    */
   desaturate: 0.72,
 } as const;

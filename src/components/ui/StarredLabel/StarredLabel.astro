@@ -11,7 +11,8 @@
  * to a **center** pivot and a **smaller** angle/speed. Override via props
  * (`scrollPivot`, `scrollRotationAngle`, `scrollRotationSpeed`,
  * `scrollTiltDesaturate`). While tilted, the label fades toward gray via
- * CSS filters driven by the same GSAP tween as rotation.
+ * brightness/contrast (+ color-mix) driven by the same GSAP tween as rotation
+ * — grayscale alone is a no-op on near-black type/star.
  */
 import ScrollObserver from '../ScrollObserver/ScrollObserver.astro';
 import './StarredLabel.styles.scss';

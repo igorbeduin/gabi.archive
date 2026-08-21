@@ -29,14 +29,28 @@ export type BindStarredLabelScrollOptions = {
 };
 
 /**
- * Bind one `[data-starred-label]` root to its nearest `[data-scroll-observer]`.
+ * Prefer `#home-container` (Home already binds wheel → ScrollObserver events)
+ * so tilt shares the same gesture as the chaveiro / debug HUD and does not
+ * depend on a nested `display: contents` observer host. Fall back to the
+ * nearest `[data-scroll-observer]` for Storybook / embeds.
+ */
+export function resolveStarredLabelScrollHost(label: HTMLElement): HTMLElement | null {
+  const home = document.getElementById('home-container');
+  if (home instanceof HTMLElement && home.contains(label)) {
+    return home;
+  }
+  return label.closest<HTMLElement>('[data-scroll-observer]');
+}
+
+/**
+ * Bind one `[data-starred-label]` root to its scroll event host.
  * Returns dispose for View Transitions / re-init.
  */
 export function bindStarredLabelScrollRotation(
   label: HTMLElement,
   options: BindStarredLabelScrollOptions = {}
 ): () => void {
-  const observer = label.closest<HTMLElement>('[data-scroll-observer]');
+  const observer = resolveStarredLabelScrollHost(label);
   if (!observer) {
     return () => undefined;
   }
@@ -111,7 +125,7 @@ export function bindStarredLabelScrollRotation(
 }
 
 /**
- * Bind every `[data-starred-label]` under `root` that sits inside a scroll observer.
+ * Bind every `[data-starred-label]` under `root` that has a resolvable scroll host.
  */
 export function initStarredLabelScrollRotations(root: ParentNode = document): () => void {
   const labels = root.querySelectorAll<HTMLElement>('[data-starred-label]');
@@ -121,7 +135,7 @@ export function initStarredLabelScrollRotations(root: ParentNode = document): ()
     if (label.dataset.scrollRotationBound === 'true') {
       continue;
     }
-    if (!label.closest('[data-scroll-observer]')) {
+    if (!resolveStarredLabelScrollHost(label)) {
       continue;
     }
     label.dataset.scrollRotationBound = 'true';

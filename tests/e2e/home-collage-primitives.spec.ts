@@ -52,6 +52,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     const label = page.locator('.collage__text--artista [data-starred-label]');
     await expect(label).toBeVisible();
     await expect(label).toHaveAttribute('data-scroll-tilt', 'idle');
+    await expect(label).toHaveAttribute('data-scroll-rotation-bound', 'true');
 
     // Keep wheeling while asserting — ScrollObserver idle (~150ms) resets tilt.
     await expect
@@ -66,12 +67,38 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
               getComputedStyle(el).getPropertyValue('--starred-label-tilt').trim() ||
               '0';
             const tiltAmt = Number.parseFloat(raw);
+            const filter = getComputedStyle(el).filter;
+            const brightnessMatch = filter.match(/brightness\(([\d.]+)\)/);
+            const brightness = brightnessMatch ? Number.parseFloat(brightnessMatch[1]) : 1;
+            const color = getComputedStyle(el).color;
+            // Chromium may report rgb() or color(srgb …).
+            const rgb = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            const srgb = color.match(/color\(srgb\s+([\d.]+)/);
+            const channel = rgb
+              ? Number.parseInt(rgb[1], 10)
+              : srgb
+                ? Math.round(Number.parseFloat(srgb[1]) * 255)
+                : 0;
             return {
               tiltAttr,
               tiltAmt: Number.isFinite(tiltAmt) ? tiltAmt : 0,
+              brightness,
+              channel,
+              transform: getComputedStyle(el).transform,
             };
           });
-          return state.tiltAttr === 'down' && state.tiltAmt > 0.2 ? 'tilted' : 'idle';
+          const rotated =
+            state.transform !== 'none' &&
+            state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+          // Near-black artwork: gray must lift brightness (>1). Old grayscale-only
+          // filter kept brightness ≤1. color-mix is progressive enhancement.
+          const grayed = state.brightness > 1.2;
+          // Require a settled tilt sample (attr or mid-tween amount).
+          return (state.tiltAttr === 'down' || state.tiltAmt > 0.5) &&
+            rotated &&
+            grayed
+            ? 'tilted'
+            : 'idle';
         },
         { timeout: 3000 }
       )

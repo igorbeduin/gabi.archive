@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bindRotateOnScroll,
+  hasRotatePixelTrail,
   initRotateOnScroll,
   ROTATE_ON_SCROLL_DEFAULTS,
   readRotateDirection,
@@ -9,8 +10,15 @@ import {
   resolveRotateOnScrollHost,
   resolveRotatePivot,
   rotationDeltaFromScroll,
+  scrollBiasXFromDeltaY,
 } from '../../src/components/ui/RotateOnScroll/rotate-on-scroll';
 import { SCROLL_OBSERVER_EVENTS } from '../../src/components/ui/ScrollObserver/scroll-observer';
+import {
+  PIXEL_TRAIL_SCROLL_BURST,
+  ROTATE_PIXEL_TRAIL_EVERY_DEG,
+} from '../../src/lib/pixel-trail';
+
+const emitFromElement = vi.fn();
 
 vi.mock('gsap', () => {
   const gsap = {
@@ -19,6 +27,17 @@ vi.mock('gsap', () => {
     to: vi.fn(),
   };
   return { gsap };
+});
+
+vi.mock('../../src/lib/pixel-trail', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/lib/pixel-trail')>();
+  return {
+    ...actual,
+    getPixelTrail: () => ({
+      dispose: () => undefined,
+      emitFromElement,
+    }),
+  };
 });
 
 import { gsap } from 'gsap';
@@ -122,12 +141,28 @@ describe('readRotate* data attributes', () => {
   });
 });
 
+describe('hasRotatePixelTrail / scrollBiasXFromDeltaY', () => {
+  it('detects data-rotate-pixel-trail presence', () => {
+    const el = document.createElement('div');
+    expect(hasRotatePixelTrail(el)).toBe(false);
+    el.setAttribute('data-rotate-pixel-trail', '');
+    expect(hasRotatePixelTrail(el)).toBe(true);
+  });
+
+  it('matches chaveiro bias (up → +1, down → -1)', () => {
+    expect(scrollBiasXFromDeltaY(-100)).toBe(1);
+    expect(scrollBiasXFromDeltaY(100)).toBe(-1);
+    expect(scrollBiasXFromDeltaY(0)).toBe(0);
+  });
+});
+
 describe('bindRotateOnScroll', () => {
   let observer: HTMLElement;
   let target: HTMLElement;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    emitFromElement.mockClear();
     observer = document.createElement('div');
     observer.setAttribute('data-scroll-observer', '');
     target = document.createElement('div');
@@ -238,6 +273,38 @@ describe('bindRotateOnScroll', () => {
       })
     );
     expect(gsap.to).not.toHaveBeenCalled();
+  });
+
+  it('does not emit PixelTrail without data-rotate-pixel-trail', () => {
+    bindRotateOnScroll(target, { prefersReducedMotion: false });
+    dispatchScroll(observer, 200);
+    expect(emitFromElement).not.toHaveBeenCalled();
+  });
+
+  it('emits chaveiro-style PixelTrail bursts after enough rotation delta', () => {
+    target.setAttribute('data-rotate-pixel-trail', '');
+    // speed 0.075 → deltaY 100 = 7.5° (>= ROTATE_PIXEL_TRAIL_EVERY_DEG)
+    expect(7.5).toBeGreaterThanOrEqual(ROTATE_PIXEL_TRAIL_EVERY_DEG);
+
+    bindRotateOnScroll(target, { prefersReducedMotion: false });
+    dispatchScroll(observer, -100);
+
+    expect(emitFromElement).toHaveBeenCalledTimes(1);
+    expect(emitFromElement).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({
+        mode: PIXEL_TRAIL_SCROLL_BURST.mode,
+        count: PIXEL_TRAIL_SCROLL_BURST.count,
+        biasX: 1,
+      })
+    );
+  });
+
+  it('skips PixelTrail emit when prefers-reduced-motion', () => {
+    target.setAttribute('data-rotate-pixel-trail', '');
+    bindRotateOnScroll(target, { prefersReducedMotion: true });
+    dispatchScroll(observer, 200);
+    expect(emitFromElement).not.toHaveBeenCalled();
   });
 });
 

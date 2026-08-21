@@ -13,7 +13,10 @@ import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 
 <script>
   import { gsap } from 'gsap';
-  import { getPixelTrail } from '../../../../../lib/pixel-trail';
+  import {
+    getPixelTrail,
+    PIXEL_TRAIL_SCROLL_BURST,
+  } from '../../../../../lib/pixel-trail';
   import { SCROLL_OBSERVER_EVENTS } from '../../../../ui/ScrollObserver/scroll-observer';
 
   const ROTATION_DEG = 18;
@@ -39,8 +42,8 @@ import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
       if (!trail) return;
       const biasX = up ? 1 : down ? -1 : 0;
       trail.emitFromElement(chaveiro, {
-        mode: 'pop',
-        count: 12,
+        mode: PIXEL_TRAIL_SCROLL_BURST.mode,
+        count: PIXEL_TRAIL_SCROLL_BURST.count,
         biasX,
       });
     };

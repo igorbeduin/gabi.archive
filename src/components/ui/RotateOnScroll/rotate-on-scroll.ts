@@ -4,6 +4,11 @@
  */
 import { gsap } from 'gsap';
 import {
+  getPixelTrail,
+  PIXEL_TRAIL_SCROLL_BURST,
+  ROTATE_PIXEL_TRAIL_EVERY_DEG,
+} from '../../../lib/pixel-trail';
+import {
   SCROLL_OBSERVER_EVENTS,
   type ScrollObserverWheelDetail,
 } from '../ScrollObserver/scroll-observer';
@@ -44,6 +49,20 @@ export function resolveRotateOnScrollHost(target: HTMLElement): HTMLElement | nu
   return target.closest<HTMLElement>('[data-scroll-observer]');
 }
 
+/** Opt-in PixelTrail bursts while spinning (`data-rotate-pixel-trail`). */
+export function hasRotatePixelTrail(target: HTMLElement): boolean {
+  return target.hasAttribute('data-rotate-pixel-trail');
+}
+
+/**
+ * Bias matches chaveiro: scroll up → rightward pop, scroll down → leftward.
+ */
+export function scrollBiasXFromDeltaY(deltaY: number): number {
+  if (deltaY < 0) return 1;
+  if (deltaY > 0) return -1;
+  return 0;
+}
+
 /**
  * Bind one `[data-rotate-on-scroll]` root to its scroll event host.
  * Returns dispose for View Transitions / re-init.
@@ -63,7 +82,9 @@ export function bindRotateOnScroll(
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false);
 
+  const emitPixelTrail = hasRotatePixelTrail(target);
   let currentRotation = 0;
+  let absDegreesSinceEmit = 0;
 
   const applyRotation = (spinning: boolean) => {
     const transformOrigin = readRotatePivot(target);
@@ -87,6 +108,26 @@ export function bindRotateOnScroll(
     });
   };
 
+  const maybeEmitTrail = (deltaY: number, rotationAbsDelta: number) => {
+    if (!emitPixelTrail || prefersReduced || rotationAbsDelta === 0) {
+      return;
+    }
+    absDegreesSinceEmit += rotationAbsDelta;
+    if (absDegreesSinceEmit < ROTATE_PIXEL_TRAIL_EVERY_DEG) {
+      return;
+    }
+    absDegreesSinceEmit = 0;
+    const trail = getPixelTrail();
+    if (!trail) {
+      return;
+    }
+    trail.emitFromElement(target, {
+      mode: PIXEL_TRAIL_SCROLL_BURST.mode,
+      count: PIXEL_TRAIL_SCROLL_BURST.count,
+      biasX: scrollBiasXFromDeltaY(deltaY),
+    });
+  };
+
   const onScroll = (event: Event) => {
     const detail = (event as CustomEvent<ScrollObserverWheelDetail>).detail;
     const deltaY = detail?.deltaY ?? 0;
@@ -100,11 +141,13 @@ export function bindRotateOnScroll(
     }
     currentRotation += delta;
     applyRotation(true);
+    maybeEmitTrail(deltaY, Math.abs(delta));
   };
 
   const onIdle = () => {
     // Stop accumulating; keep the current angle (do not reset to 0°).
     target.dataset.scrollRotate = 'idle';
+    absDegreesSinceEmit = 0;
   };
 
   observer.addEventListener(SCROLL_OBSERVER_EVENTS.scroll, onScroll);

@@ -50,6 +50,18 @@ const { class: className, playing = false } = Astro.props;
     line-height: 0;
     position: relative;
 
+    // Poster / frame-0 <img> must fill the collage wrapper. HTML width/height
+    // only reserve aspect ratio — without width:100% the attr pixel size
+    // (e.g. 420×525) becomes the layout box until canvas mounts on first play,
+    // stretching the polaroid tall/thin until scroll triggers decode.
+    :global(img) {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+    }
+
     :global(img.gif-playback__source--ready) {
       position: absolute;
       width: 1px;

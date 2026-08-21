@@ -632,9 +632,24 @@ $collage-hud-z: 2147483647;
   top: 22%;
   right: 12%;
   width: clamp(88px, 12vw, 150px);
+  max-height: none;
 
   > .collage-editable__visual {
     z-index: 5;
+  }
+
+  // Same as `.collage__main-img`: poster/canvas must size to wrapper width
+  // (GifPlayback also enforces this; keep here for non-GifPlayback slots).
+  .collage-editable__visual {
+    max-height: none;
+
+    img,
+    .gif-playback {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+    }
   }
 }
 

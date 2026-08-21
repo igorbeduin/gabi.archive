@@ -62,4 +62,31 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       timeout: 8000,
     });
   });
+
+  test('polaroid poster keeps GIF aspect ratio before scroll decode', async ({ page }) => {
+    await page.goto('/');
+
+    const polaroid = page.locator('.collage__polaroid');
+    const flower = page.locator('[data-home-right-flower]');
+    await expect(flower).toBeVisible();
+    await expect(flower).toHaveAttribute('src', /flores-poster\.webp/);
+
+    // No canvas yet — layout must already match 420×525 (ratio 0.8), not the
+    // HTML attr box height (525px tall inside a ~150px-wide wrapper).
+    await expect(polaroid.locator('canvas.gif-playback__canvas')).toHaveCount(0);
+
+    const box = await polaroid.boundingBox();
+    expect(box).toBeTruthy();
+    if (!box) return;
+
+    const ratio = box.width / box.height;
+    expect(ratio).toBeGreaterThan(0.7);
+    expect(ratio).toBeLessThan(0.9);
+    expect(box.height).toBeLessThan(280);
+
+    const contato = page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', {
+      name: /Contato/i,
+    });
+    await expect(contato).toBeVisible();
+  });
 });

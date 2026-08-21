@@ -4,11 +4,13 @@
  * Presentational. Home wraps with CollageEditable id=`text-artista`
  * (`.collage__text--artista`). Star + copy live in `StarredLabel`.
  *
- * Scroll tilt uses StarredLabel defaults (center pivot, 8°, 0.45s) — smaller
- * and centered vs the chaveiro (top pivot, 18°, 0.3s). `scrollTiltInvert`
+ * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s). `invert`
  * flips rotation vs the keychain / GraphicDesigner so the labels counter-tilt.
  */
 import StarredLabel from '@ui/StarredLabel/StarredLabel.astro';
+import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
 ---
 
-<StarredLabel lines={['ARTISTA', 'MULTIMÍDIA']} scrollTiltInvert />
+<TiltOnScroll invert>
+  <StarredLabel lines={['ARTISTA', 'MULTIMÍDIA']} />
+</TiltOnScroll>

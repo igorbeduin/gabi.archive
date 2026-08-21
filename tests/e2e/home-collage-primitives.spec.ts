@@ -23,52 +23,54 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(observer).toBeVisible();
   });
 
-  test('should render StarredLabel blocks inside scroll observers with center pivot defaults', async ({
+  test('should render TiltOnScroll wrappers around StarredLabel with center pivot defaults', async ({
     page,
   }) => {
     await page.goto('/');
 
-    const labels = page.locator('[data-starred-label]');
-    await expect(labels).toHaveCount(2);
+    const tilts = page.locator('[data-tilt-on-scroll]');
+    await expect(tilts).toHaveCount(2);
+    await expect(page.locator('[data-starred-label]')).toHaveCount(2);
 
-    for (const label of await labels.all()) {
-      await expect(label).toBeVisible();
-      await expect(label).toHaveAttribute('data-scroll-pivot', 'center');
-      await expect(label).toHaveAttribute('data-scroll-rotation-angle', '8');
-      await expect(label).toHaveAttribute('data-scroll-rotation-speed', '0.45');
-      await expect(label).toHaveAttribute('data-scroll-tilt-fade', '0.55');
-      await expect(label.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
+    for (const tilt of await tilts.all()) {
+      await expect(tilt).toBeVisible();
+      await expect(tilt).toHaveAttribute('data-tilt-pivot', 'center');
+      await expect(tilt).toHaveAttribute('data-tilt-angle', '8');
+      await expect(tilt).toHaveAttribute('data-tilt-speed', '0.45');
+      await expect(tilt).toHaveAttribute('data-tilt-fade', '0.55');
+      await expect(tilt.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
+      await expect(tilt.locator('[data-starred-label]')).toHaveCount(1);
     }
 
-    const designer = page.locator('.collage__text--designer [data-starred-label]');
-    const artista = page.locator('.collage__text--artista [data-starred-label]');
+    const designer = page.locator('.collage__text--designer [data-tilt-on-scroll]');
+    const artista = page.locator('.collage__text--artista [data-tilt-on-scroll]');
     await expect(designer).toBeVisible();
     await expect(artista).toBeVisible();
-    await expect(designer).toHaveAttribute('data-scroll-tilt-invert', 'false');
-    await expect(artista).toHaveAttribute('data-scroll-tilt-invert', 'true');
+    await expect(designer).toHaveAttribute('data-tilt-invert', 'false');
+    await expect(artista).toHaveAttribute('data-tilt-invert', 'true');
   });
 
-  test('wheel scrolling on home tilts StarredLabel from center (smaller than chaveiro)', async ({
+  test('wheel scrolling on home tilts TiltOnScroll from center (smaller than chaveiro)', async ({
     page,
   }) => {
     await page.goto('/');
 
-    const label = page.locator('.collage__text--artista [data-starred-label]');
-    await expect(label).toBeVisible();
-    await expect(label).toHaveAttribute('data-scroll-tilt', 'idle');
-    await expect(label).toHaveAttribute('data-scroll-rotation-bound', 'true');
+    const tilt = page.locator('.collage__text--artista [data-tilt-on-scroll]');
+    await expect(tilt).toBeVisible();
+    await expect(tilt).toHaveAttribute('data-scroll-tilt', 'idle');
+    await expect(tilt).toHaveAttribute('data-tilt-bound', 'true');
 
     // Keep wheeling while asserting — ScrollObserver idle (~150ms) resets tilt.
     await expect
       .poll(
         async () => {
           await wheelEvent(page, 120);
-          const state = await label.evaluate((el) => {
+          const state = await tilt.evaluate((el) => {
             const tiltAttr = el.getAttribute('data-scroll-tilt');
             // GSAP writes the var on the inline style; fall back to computed.
             const raw =
-              el.style.getPropertyValue('--starred-label-tilt').trim() ||
-              getComputedStyle(el).getPropertyValue('--starred-label-tilt').trim() ||
+              el.style.getPropertyValue('--tilt-on-scroll-tilt').trim() ||
+              getComputedStyle(el).getPropertyValue('--tilt-on-scroll-tilt').trim() ||
               '0';
             const tiltAmt = Number.parseFloat(raw);
             const opacity = Number.parseFloat(getComputedStyle(el).opacity);
@@ -80,14 +82,11 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
             };
           });
           const rotated =
-            state.transform !== 'none' &&
-            state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+            state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
           // Default fade 0.55 → at tilt≈1 opacity ≈ 0.45; require a clear drop.
           const faded = state.opacity < 0.7;
           // Require a settled tilt sample (attr or mid-tween amount).
-          return (state.tiltAttr === 'down' || state.tiltAmt > 0.5) &&
-            rotated &&
-            faded
+          return (state.tiltAttr === 'down' || state.tiltAmt > 0.5) && rotated && faded
             ? 'tilted'
             : 'idle';
         },
@@ -95,9 +94,9 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       )
       .toBe('tilted');
 
-    const origin = await label.evaluate((el) => getComputedStyle(el).transformOrigin);
+    const origin = await tilt.evaluate((el) => getComputedStyle(el).transformOrigin);
     // Center of the box — both axes near 50% of the element size (px values).
-    const box = await label.boundingBox();
+    const box = await tilt.boundingBox();
     expect(box).toBeTruthy();
     if (!box) {
       return;

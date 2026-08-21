@@ -1,0 +1,12 @@
+// Scroll-tilt wrapper — transform + opacity on the composition root.
+.tilt-on-scroll {
+  // Fit children (e.g. StarredLabel); CollageEditable positions the outer piece.
+  width: fit-content;
+  height: fit-content;
+  // Scroll GSAP sets transform-origin too; CSS var keeps editor/static in sync.
+  transform-origin: var(--tilt-on-scroll-pivot, 50% 50%);
+  // GSAP tweens `--tilt-on-scroll-tilt` 0→1 with rotation; fade intensity from prop.
+  --tilt-on-scroll-tilt: 0;
+  --tilt-on-scroll-fade: 0.55;
+  opacity: calc(1 - var(--tilt-on-scroll-tilt) * var(--tilt-on-scroll-fade));
+}

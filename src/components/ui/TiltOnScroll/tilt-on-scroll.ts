@@ -1,32 +1,32 @@
 /**
- * Scroll-driven rotation for StarredLabel (Home DESIGNER / ARTISTA).
+ * Scroll-driven rotation for TiltOnScroll (slot composition).
  * Same ScrollObserver plumbing as StarKeychain, with smaller defaults
  * and a center pivot instead of top-ring hang.
  */
 import { gsap } from 'gsap';
 import { SCROLL_OBSERVER_EVENTS } from '../ScrollObserver/scroll-observer';
 import {
-  readScrollAngle,
-  readScrollPivot,
-  readScrollSpeed,
-  readScrollTiltFade,
-  readScrollTiltInvert,
-} from './starred-label-scroll-params';
+  readTiltAngle,
+  readTiltFade,
+  readTiltInvert,
+  readTiltPivot,
+  readTiltSpeed,
+} from './tilt-on-scroll-params';
 
 export {
-  readScrollAngle,
-  readScrollPivot,
-  readScrollSpeed,
-  readScrollTiltFade,
-  readScrollTiltInvert,
-  resolveScrollPivot,
-  STARRED_LABEL_SCROLL_DEFAULTS,
-} from './starred-label-scroll-params';
+  readTiltAngle,
+  readTiltFade,
+  readTiltInvert,
+  readTiltPivot,
+  readTiltSpeed,
+  resolveTiltPivot,
+  TILT_ON_SCROLL_DEFAULTS,
+} from './tilt-on-scroll-params';
 
 /** GSAP / CSS custom property: 0 at rest, 1 while tilted (drives opacity fade). */
-const TILT_AMOUNT_VAR = '--starred-label-tilt';
+const TILT_AMOUNT_VAR = '--tilt-on-scroll-tilt';
 
-export type BindStarredLabelScrollOptions = {
+export type BindTiltOnScrollOptions = {
   prefersReducedMotion?: boolean;
 };
 
@@ -36,23 +36,23 @@ export type BindStarredLabelScrollOptions = {
  * depend on a nested `display: contents` observer host. Fall back to the
  * nearest `[data-scroll-observer]` for Storybook / embeds.
  */
-export function resolveStarredLabelScrollHost(label: HTMLElement): HTMLElement | null {
+export function resolveTiltOnScrollHost(target: HTMLElement): HTMLElement | null {
   const home = document.getElementById('home-container');
-  if (home instanceof HTMLElement && home.contains(label)) {
+  if (home instanceof HTMLElement && home.contains(target)) {
     return home;
   }
-  return label.closest<HTMLElement>('[data-scroll-observer]');
+  return target.closest<HTMLElement>('[data-scroll-observer]');
 }
 
 /**
- * Bind one `[data-starred-label]` root to its scroll event host.
+ * Bind one `[data-tilt-on-scroll]` root to its scroll event host.
  * Returns dispose for View Transitions / re-init.
  */
-export function bindStarredLabelScrollRotation(
-  label: HTMLElement,
-  options: BindStarredLabelScrollOptions = {}
+export function bindTiltOnScroll(
+  target: HTMLElement,
+  options: BindTiltOnScrollOptions = {}
 ): () => void {
-  const observer = resolveStarredLabelScrollHost(label);
+  const observer = resolveTiltOnScrollHost(target);
   if (!observer) {
     return () => undefined;
   }
@@ -67,30 +67,30 @@ export function bindStarredLabelScrollRotation(
   let isDown = false;
 
   const syncRotation = (up: boolean, down: boolean) => {
-    const angle = readScrollAngle(label);
-    const speed = readScrollSpeed(label);
-    const transformOrigin = readScrollPivot(label);
-    const fade = readScrollTiltFade(label);
-    const invert = readScrollTiltInvert(label);
+    const angle = readTiltAngle(target);
+    const speed = readTiltSpeed(target);
+    const transformOrigin = readTiltPivot(target);
+    const fade = readTiltFade(target);
+    const invert = readTiltInvert(target);
     const signed = up ? angle : down ? -angle : 0;
     const rotation = invert ? -signed : signed;
     const tiltAmount = up || down ? 1 : 0;
     // Keep intensity on the element so CSS can scale opacity.
-    label.style.setProperty('--starred-label-fade', String(fade));
+    target.style.setProperty('--tilt-on-scroll-fade', String(fade));
     const tween = {
       rotation,
       transformOrigin,
       [TILT_AMOUNT_VAR]: tiltAmount,
     } as const;
 
-    label.dataset.scrollTilt = up ? 'up' : down ? 'down' : 'idle';
+    target.dataset.scrollTilt = up ? 'up' : down ? 'down' : 'idle';
 
-    gsap.killTweensOf(label);
+    gsap.killTweensOf(target);
     if (prefersReduced || speed === 0) {
-      gsap.set(label, tween);
+      gsap.set(target, tween);
       return;
     }
-    gsap.to(label, {
+    gsap.to(target, {
       ...tween,
       duration: speed,
       ease: 'power2.out',
@@ -121,32 +121,32 @@ export function bindStarredLabelScrollRotation(
     observer.removeEventListener(SCROLL_OBSERVER_EVENTS.up, onScrollUp);
     observer.removeEventListener(SCROLL_OBSERVER_EVENTS.down, onScrollDown);
     observer.removeEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
-    gsap.killTweensOf(label);
-    gsap.set(label, { clearProps: 'transform', [TILT_AMOUNT_VAR]: 0 });
-    label.style.removeProperty('--starred-label-fade');
-    label.removeAttribute('data-scroll-tilt');
+    gsap.killTweensOf(target);
+    gsap.set(target, { clearProps: 'transform', [TILT_AMOUNT_VAR]: 0 });
+    target.style.removeProperty('--tilt-on-scroll-fade');
+    target.removeAttribute('data-scroll-tilt');
   };
 }
 
 /**
- * Bind every `[data-starred-label]` under `root` that has a resolvable scroll host.
+ * Bind every `[data-tilt-on-scroll]` under `root` that has a resolvable scroll host.
  */
-export function initStarredLabelScrollRotations(root: ParentNode = document): () => void {
-  const labels = root.querySelectorAll<HTMLElement>('[data-starred-label]');
+export function initTiltOnScroll(root: ParentNode = document): () => void {
+  const targets = root.querySelectorAll<HTMLElement>('[data-tilt-on-scroll]');
   const disposers: Array<() => void> = [];
 
-  for (const label of labels) {
-    if (label.dataset.scrollRotationBound === 'true') {
+  for (const target of targets) {
+    if (target.dataset.tiltBound === 'true') {
       continue;
     }
-    if (!resolveStarredLabelScrollHost(label)) {
+    if (!resolveTiltOnScrollHost(target)) {
       continue;
     }
-    label.dataset.scrollRotationBound = 'true';
-    const dispose = bindStarredLabelScrollRotation(label);
+    target.dataset.tiltBound = 'true';
+    const dispose = bindTiltOnScroll(target);
     disposers.push(() => {
       dispose();
-      label.removeAttribute('data-scroll-rotation-bound');
+      target.removeAttribute('data-tilt-bound');
     });
   }
 

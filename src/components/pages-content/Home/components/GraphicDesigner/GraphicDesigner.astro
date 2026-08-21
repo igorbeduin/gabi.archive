@@ -4,10 +4,13 @@
  * Presentational. Home wraps with CollageEditable id=`text-designer`
  * (`.collage__text--designer`). Star + copy live in `StarredLabel`.
  *
- * Scroll tilt uses StarredLabel defaults (center pivot, 8°, 0.45s) — smaller
+ * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s) — smaller
  * and centered vs the chaveiro (top pivot, 18°, 0.3s).
  */
 import StarredLabel from '@ui/StarredLabel/StarredLabel.astro';
+import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
 ---
 
-<StarredLabel lines={['DESIGNER', 'GRÁFICO']} />
+<TiltOnScroll>
+  <StarredLabel lines={['DESIGNER', 'GRÁFICO']} />
+</TiltOnScroll>

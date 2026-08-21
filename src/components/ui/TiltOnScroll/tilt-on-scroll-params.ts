@@ -1,10 +1,10 @@
 /**
- * Pure helpers for StarredLabel scroll-rotation props / data attributes.
+ * Pure helpers for TiltOnScroll props / data attributes.
  * Kept free of GSAP so Astro frontmatter can import safely during SSR.
  */
 
-/** Chaveiro reference: angle 18°, duration 0.3s, origin top-center. */
-export const STARRED_LABEL_SCROLL_DEFAULTS = {
+/** Defaults tuned for Home labels (chaveiro: angle 18°, duration 0.3s, top pivot). */
+export const TILT_ON_SCROLL_DEFAULTS = {
   /** Max tilt in degrees (chaveiro: 18). */
   angle: 8,
   /** GSAP tween duration in seconds — higher = slower (chaveiro: 0.3). */
@@ -34,8 +34,8 @@ const PIVOT_PRESETS: Record<string, string> = {
  * Resolve a pivot keyword or pass through a raw CSS transform-origin
  * (e.g. `20% 40%`, `top center`).
  */
-export function resolveScrollPivot(pivot: string | null | undefined): string {
-  const raw = (pivot ?? STARRED_LABEL_SCROLL_DEFAULTS.pivot).trim();
+export function resolveTiltPivot(pivot: string | null | undefined): string {
+  const raw = (pivot ?? TILT_ON_SCROLL_DEFAULTS.pivot).trim();
   if (!raw) {
     return PIVOT_PRESETS.center;
   }
@@ -43,39 +43,39 @@ export function resolveScrollPivot(pivot: string | null | undefined): string {
   return PIVOT_PRESETS[key] ?? raw;
 }
 
-export function readScrollAngle(el: HTMLElement): number {
-  const raw = el.dataset.scrollRotationAngle;
+export function readTiltAngle(el: HTMLElement): number {
+  const raw = el.dataset.tiltAngle;
   const n = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isFinite(n) ? n : STARRED_LABEL_SCROLL_DEFAULTS.angle;
+  return Number.isFinite(n) ? n : TILT_ON_SCROLL_DEFAULTS.angle;
 }
 
-/** Duration in seconds (prop name `scrollRotationSpeed`). */
-export function readScrollSpeed(el: HTMLElement): number {
-  const raw = el.dataset.scrollRotationSpeed;
+/** Duration in seconds (prop name `speed`). */
+export function readTiltSpeed(el: HTMLElement): number {
+  const raw = el.dataset.tiltSpeed;
   const n = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isFinite(n) && n >= 0 ? n : STARRED_LABEL_SCROLL_DEFAULTS.speed;
+  return Number.isFinite(n) && n >= 0 ? n : TILT_ON_SCROLL_DEFAULTS.speed;
 }
 
-export function readScrollPivot(el: HTMLElement): string {
-  return resolveScrollPivot(el.dataset.scrollPivot);
+export function readTiltPivot(el: HTMLElement): string {
+  return resolveTiltPivot(el.dataset.tiltPivot);
 }
 
 /**
  * Peak opacity-drop intensity while tilted (0–1). Clamped; invalid → default.
  */
-export function readScrollTiltFade(el: HTMLElement): number {
-  const raw = el.dataset.scrollTiltFade;
+export function readTiltFade(el: HTMLElement): number {
+  const raw = el.dataset.tiltFade;
   const n = raw === undefined ? Number.NaN : Number(raw);
   if (!Number.isFinite(n)) {
-    return STARRED_LABEL_SCROLL_DEFAULTS.fade;
+    return TILT_ON_SCROLL_DEFAULTS.fade;
   }
   return Math.min(1, Math.max(0, n));
 }
 
 /**
  * When true, flip scroll-tilt rotation sign (up ↔ down vs default / keychain).
- * Reads `data-scroll-tilt-invert="true"`; anything else → false.
+ * Reads `data-tilt-invert="true"`; anything else → false.
  */
-export function readScrollTiltInvert(el: HTMLElement): boolean {
-  return el.dataset.scrollTiltInvert === 'true';
+export function readTiltInvert(el: HTMLElement): boolean {
+  return el.dataset.tiltInvert === 'true';
 }

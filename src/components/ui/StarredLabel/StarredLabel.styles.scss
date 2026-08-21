@@ -10,13 +10,6 @@
   align-items: flex-end;
   gap: 0.35rem;
   text-align: right;
-  // Scroll GSAP sets transform-origin too; CSS var keeps editor/static in sync.
-  transform-origin: var(--starred-label-pivot, 50% 50%);
-  // GSAP tweens `--starred-label-tilt` 0→1 with rotation; fade intensity from prop.
-  // Opacity on the root covers both text and the star <img>.
-  --starred-label-tilt: 0;
-  --starred-label-fade: 0.55;
-  opacity: calc(1 - var(--starred-label-tilt) * var(--starred-label-fade));
   color: $color-text-dark;
 
   &__star {

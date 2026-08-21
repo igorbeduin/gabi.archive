@@ -23,13 +23,11 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(observer).toBeVisible();
   });
 
-  test('should render TiltOnScroll wrappers around StarredLabel with center pivot defaults', async ({
-    page,
-  }) => {
+  test('should render TiltOnScroll wrappers with center pivot defaults', async ({ page }) => {
     await page.goto('/');
 
     const tilts = page.locator('[data-tilt-on-scroll]');
-    await expect(tilts).toHaveCount(2);
+    await expect(tilts).toHaveCount(3);
     await expect(page.locator('[data-starred-label]')).toHaveCount(2);
 
     for (const tilt of await tilts.all()) {
@@ -39,15 +37,20 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       await expect(tilt).toHaveAttribute('data-tilt-speed', '0.45');
       await expect(tilt).toHaveAttribute('data-tilt-fade', '0.55');
       await expect(tilt.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
-      await expect(tilt.locator('[data-starred-label]')).toHaveCount(1);
     }
 
     const designer = page.locator('.collage__text--designer [data-tilt-on-scroll]');
     const artista = page.locator('.collage__text--artista [data-tilt-on-scroll]');
+    const pearls = page.locator('.collage__g-img [data-tilt-on-scroll]');
     await expect(designer).toBeVisible();
     await expect(artista).toBeVisible();
+    await expect(pearls).toBeVisible();
     await expect(designer).toHaveAttribute('data-tilt-invert', 'false');
     await expect(artista).toHaveAttribute('data-tilt-invert', 'true');
+    await expect(pearls).toHaveAttribute('data-tilt-invert', 'false');
+    await expect(designer.locator('[data-starred-label]')).toHaveCount(1);
+    await expect(artista.locator('[data-starred-label]')).toHaveCount(1);
+    await expect(pearls.locator('img[src="/images/gabi-perolas.png"]')).toHaveCount(1);
   });
 
   test('wheel scrolling on home tilts TiltOnScroll from center (smaller than chaveiro)', async ({

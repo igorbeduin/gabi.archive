@@ -25,11 +25,23 @@ $collage-hud-z: 2147483647;
 
     // Image stickers fill the wrapper. Nested imgs (StarredLabel star)
     // size themselves so they are not stretched to the label width.
-    > img {
+    // `.tilt-on-scroll > img` covers PearlWordmark (TiltOnScroll between
+    // __visual and the sticker); ScrollObserver uses `display: contents`.
+    > img,
+    > .tilt-on-scroll > img {
       display: block;
       width: 100%;
       height: auto;
       max-height: none;
+    }
+
+    // Only image-slot tilts fill the collage piece width. StarredLabel tilts
+    // stay fit-content so text blocks are not stretched.
+    > .tilt-on-scroll:has(> img) {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      height: fit-content;
     }
   }
 
@@ -624,6 +636,17 @@ $collage-hud-z: 2147483647;
 
   > .collage-editable__visual {
     z-index: 15;
+  }
+
+  // Pearl wordmark (TiltOnScroll > img): keep width-driven aspect like polaroid.
+  .collage-editable__visual {
+    img,
+    .tilt-on-scroll {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+    }
   }
 }
 

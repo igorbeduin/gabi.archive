@@ -181,4 +181,37 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       });
     await expect(contato).toBeVisible();
   });
+
+  test('pearl wordmark keeps aspect ratio inside TiltOnScroll', async ({ page }) => {
+    await page.goto('/');
+
+    const pearls = page.locator('.collage__g-img');
+    const img = pearls.locator('img[src="/images/gabi-perolas.png"]');
+    await expect(img).toBeVisible();
+    await expect(pearls.locator('[data-tilt-on-scroll]')).toBeVisible();
+
+    // HTML attrs are 900×834 (~1.08). Without width:100%/height:auto on the
+    // nested img, global max-width:100% + attr height stretches to ~154×834.
+    const box = await pearls.boundingBox();
+    expect(box).toBeTruthy();
+    if (!box) {
+      return;
+    }
+
+    const ratio = box.width / box.height;
+    expect(ratio).toBeGreaterThan(0.95);
+    expect(ratio).toBeLessThan(1.25);
+    expect(box.height).toBeLessThan(220);
+
+    const contato = page
+      .getByRole('navigation', { name: 'Navegação principal' })
+      .getByRole('link', { name: /Contato/i });
+    const contatoBox = await contato.boundingBox();
+    expect(contatoBox).toBeTruthy();
+    if (!contatoBox) {
+      return;
+    }
+    // Distorted pearl strip used to overlap the nav Contato link.
+    expect(box.y + box.height).toBeLessThan(contatoBox.y);
+  });
 });

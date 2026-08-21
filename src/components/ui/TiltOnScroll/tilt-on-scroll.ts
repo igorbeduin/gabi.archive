@@ -20,6 +20,7 @@ export {
   readTiltPivot,
   readTiltSpeed,
   resolveTiltPivot,
+  normalizeTiltFade,
   TILT_ON_SCROLL_DEFAULTS,
 } from './tilt-on-scroll-params';
 

@@ -3,13 +3,14 @@
  * PearlWordmark — wordmark “Gabi” em pérolas (`/images/gabi-perolas.png`).
  * Presentational. Home wraps with CollageEditable id=`g` (`.collage__g-img`).
  *
- * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s) — same
- * direction as GraphicDesigner / chaveiro (`invert` left false).
+ * Scroll tilt via `TiltOnScroll` (center pivot, 8°, 0.45s) — same direction as
+ * GraphicDesigner / chaveiro (`invert` left false). `fade={0}` keeps full
+ * opacity (StarredLabels keep default fade 0.55).
  */
 import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
 ---
 
-<TiltOnScroll>
+<TiltOnScroll fade={0}>
   <img
     src="/images/gabi-perolas.png"
     alt=""

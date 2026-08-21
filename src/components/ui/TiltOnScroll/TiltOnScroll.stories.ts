@@ -10,7 +10,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Composition de tilt por scroll (ScrollObserver + GSAP). Envolve qualquer slot — na Home envolve `StarredLabel` em GraphicDesigner / MultimediaArtist. Defaults: pivô center, 8°, 0.45s, fade 0.55. Uso: `<TiltOnScroll invert><StarredLabel … /></TiltOnScroll>`.',
+          'Composition de tilt por scroll (ScrollObserver + GSAP). Envolve qualquer slot — na Home envolve `StarredLabel` em GraphicDesigner / MultimediaArtist e o PearlWordmark. Defaults: pivô center, 8°, 0.45s, fade 0.55. Use `fade={0}` / `false` para tilt sem fade de opacidade.',
       },
     },
   },
@@ -33,7 +33,8 @@ const meta = {
     },
     fade: {
       control: { type: 'range', min: 0, max: 1, step: 0.05 },
-      description: 'Queda de opacidade no tilt (0–1). Default 0.55 (tilt=1 → opacity 0.45).',
+      description:
+        'Queda de opacidade no tilt (0–1). Default 0.55 (tilt=1 → opacity 0.45). Use 0 ou false para tilt sem fade (PearlWordmark).',
     },
     invert: {
       control: 'boolean',
@@ -73,5 +74,13 @@ export const ScrollTilt = {
     speed: 0.45,
     fade: 0.55,
     invert: false,
+  },
+};
+
+/** Tilt sem queda de opacidade (PearlWordmark). */
+export const NoFade = {
+  args: {
+    enable: true,
+    fade: 0,
   },
 };

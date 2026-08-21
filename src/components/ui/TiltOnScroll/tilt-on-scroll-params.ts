@@ -61,11 +61,38 @@ export function readTiltPivot(el: HTMLElement): string {
 }
 
 /**
+ * Normalize Astro/Storybook `fade` prop: `false` → 0 (tilt without opacity drop),
+ * `true` / omitted → default, numbers clamped to 0–1.
+ */
+export function normalizeTiltFade(fade: number | boolean | undefined): number {
+  if (fade === false) {
+    return 0;
+  }
+  if (fade === true || fade === undefined) {
+    return TILT_ON_SCROLL_DEFAULTS.fade;
+  }
+  if (!Number.isFinite(fade)) {
+    return TILT_ON_SCROLL_DEFAULTS.fade;
+  }
+  return Math.min(1, Math.max(0, fade));
+}
+
+/**
  * Peak opacity-drop intensity while tilted (0–1). Clamped; invalid → default.
+ * `data-tilt-fade="false"` is treated as 0 (no opacity change).
  */
 export function readTiltFade(el: HTMLElement): number {
   const raw = el.dataset.tiltFade;
-  const n = raw === undefined ? Number.NaN : Number(raw);
+  if (raw === undefined) {
+    return TILT_ON_SCROLL_DEFAULTS.fade;
+  }
+  if (raw === 'false') {
+    return 0;
+  }
+  if (raw === 'true') {
+    return TILT_ON_SCROLL_DEFAULTS.fade;
+  }
+  const n = Number(raw);
   if (!Number.isFinite(n)) {
     return TILT_ON_SCROLL_DEFAULTS.fade;
   }

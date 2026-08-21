@@ -35,7 +35,6 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       await expect(tilt).toHaveAttribute('data-tilt-pivot', 'center');
       await expect(tilt).toHaveAttribute('data-tilt-angle', '8');
       await expect(tilt).toHaveAttribute('data-tilt-speed', '0.45');
-      await expect(tilt).toHaveAttribute('data-tilt-fade', '0.55');
       await expect(tilt.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
     }
 
@@ -48,6 +47,10 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(designer).toHaveAttribute('data-tilt-invert', 'false');
     await expect(artista).toHaveAttribute('data-tilt-invert', 'true');
     await expect(pearls).toHaveAttribute('data-tilt-invert', 'false');
+    // StarredLabels keep opacity fade; PearlWordmark tilts without fade.
+    await expect(designer).toHaveAttribute('data-tilt-fade', '0.55');
+    await expect(artista).toHaveAttribute('data-tilt-fade', '0.55');
+    await expect(pearls).toHaveAttribute('data-tilt-fade', '0');
     await expect(designer.locator('[data-starred-label]')).toHaveCount(1);
     await expect(artista.locator('[data-starred-label]')).toHaveCount(1);
     await expect(pearls.locator('img[src="/images/gabi-perolas.png"]')).toHaveCount(1);
@@ -109,6 +112,51 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     expect(ox).toBeLessThan(box.width * 0.6);
     expect(oy).toBeGreaterThan(box.height * 0.4);
     expect(oy).toBeLessThan(box.height * 0.6);
+  });
+
+  test('PearlWordmark tilts on wheel without opacity fade', async ({ page }) => {
+    await page.goto('/');
+
+    const pearls = page.locator('.collage__g-img [data-tilt-on-scroll]');
+    await expect(pearls).toBeVisible();
+    await expect(pearls).toHaveAttribute('data-tilt-fade', '0');
+    await expect(pearls).toHaveAttribute('data-tilt-bound', 'true');
+
+    await expect
+      .poll(
+        async () => {
+          await wheelEvent(page, 120);
+          const state = await pearls.evaluate((el) => {
+            const tiltAttr = el.getAttribute('data-scroll-tilt');
+            const raw =
+              el.style.getPropertyValue('--tilt-on-scroll-tilt').trim() ||
+              getComputedStyle(el).getPropertyValue('--tilt-on-scroll-tilt').trim() ||
+              '0';
+            const tiltAmt = Number.parseFloat(raw);
+            const fadeRaw =
+              el.style.getPropertyValue('--tilt-on-scroll-fade').trim() ||
+              getComputedStyle(el).getPropertyValue('--tilt-on-scroll-fade').trim() ||
+              '0';
+            const fade = Number.parseFloat(fadeRaw);
+            const opacity = Number.parseFloat(getComputedStyle(el).opacity);
+            return {
+              tiltAttr,
+              tiltAmt: Number.isFinite(tiltAmt) ? tiltAmt : 0,
+              fade: Number.isFinite(fade) ? fade : 0,
+              opacity: Number.isFinite(opacity) ? opacity : 1,
+              transform: getComputedStyle(el).transform,
+            };
+          });
+          const rotated =
+            state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+          const noFade = state.fade === 0 && state.opacity > 0.95;
+          return (state.tiltAttr === 'down' || state.tiltAmt > 0.5) && rotated && noFade
+            ? 'tilted-opaque'
+            : 'idle';
+        },
+        { timeout: 3000 }
+      )
+      .toBe('tilted-opaque');
   });
 
   test('wheel scrolling on home triggers direction flags and keychain reaction', async ({

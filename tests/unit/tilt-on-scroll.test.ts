@@ -12,6 +12,7 @@ import {
   resolveTiltPivot,
   TILT_ON_SCROLL_DEFAULTS,
 } from '../../src/components/ui/TiltOnScroll/tilt-on-scroll';
+import { normalizeTiltFade } from '../../src/components/ui/TiltOnScroll/tilt-on-scroll-params';
 
 vi.mock('gsap', () => {
   const gsap = {
@@ -95,6 +96,23 @@ describe('readTilt* data attributes', () => {
     expect(readTiltFade(el)).toBe(1);
     el.dataset.tiltFade = '-0.5';
     expect(readTiltFade(el)).toBe(0);
+  });
+
+  it('treats data-tilt-fade="false" as 0 and "true" as default', () => {
+    const el = document.createElement('div');
+    el.dataset.tiltFade = 'false';
+    expect(readTiltFade(el)).toBe(0);
+    el.dataset.tiltFade = 'true';
+    expect(readTiltFade(el)).toBe(TILT_ON_SCROLL_DEFAULTS.fade);
+  });
+
+  it('normalizeTiltFade maps false/0 to no opacity drop', () => {
+    expect(normalizeTiltFade(false)).toBe(0);
+    expect(normalizeTiltFade(0)).toBe(0);
+    expect(normalizeTiltFade(true)).toBe(TILT_ON_SCROLL_DEFAULTS.fade);
+    expect(normalizeTiltFade(undefined)).toBe(TILT_ON_SCROLL_DEFAULTS.fade);
+    expect(normalizeTiltFade(0.4)).toBe(0.4);
+    expect(normalizeTiltFade(2)).toBe(1);
   });
 
   it('treats only data-tilt-invert="true" as inverted', () => {
@@ -241,6 +259,28 @@ describe('bindTiltOnScroll', () => {
       expect.objectContaining({
         rotation: 8,
         transformOrigin: '50% 50%',
+        '--tilt-on-scroll-tilt': 1,
+      })
+    );
+
+    dispose();
+  });
+
+  it('keeps tilt rotation when fade is 0 (no opacity drop)', () => {
+    target.dataset.tiltFade = '0';
+    const dispose = bindTiltOnScroll(target, {
+      prefersReducedMotion: false,
+    });
+
+    observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.up));
+    expect(target.dataset.scrollTilt).toBe('up');
+    expect(target.style.getPropertyValue('--tilt-on-scroll-fade')).toBe('0');
+    expect(gsap.to).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({
+        rotation: 8,
+        transformOrigin: '50% 50%',
+        duration: 0.45,
         '--tilt-on-scroll-tilt': 1,
       })
     );

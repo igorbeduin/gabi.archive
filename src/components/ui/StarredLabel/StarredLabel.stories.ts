@@ -35,6 +35,10 @@ const meta = {
       control: 'number',
       description: 'Duração do tween em segundos (maior = mais lento). Default 0.45.',
     },
+    scrollTiltDesaturate: {
+      control: { type: 'range', min: 0, max: 1, step: 0.05 },
+      description: 'Intensidade da dessaturação no tilt (0–1). Default 0.72.',
+    },
   },
   args: {
     lines: ['DESIGNER', 'GRÁFICO'],
@@ -63,5 +67,6 @@ export const ScrollTilt = {
     scrollPivot: 'center',
     scrollRotationAngle: 8,
     scrollRotationSpeed: 0.45,
+    scrollTiltDesaturate: 0.72,
   },
 };

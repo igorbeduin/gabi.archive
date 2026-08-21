@@ -6,6 +6,7 @@ import {
   readScrollAngle,
   readScrollPivot,
   readScrollSpeed,
+  readScrollTiltDesaturate,
   resolveScrollPivot,
   STARRED_LABEL_SCROLL_DEFAULTS,
 } from '../../src/components/ui/StarredLabel/starred-label-scroll';
@@ -35,18 +36,29 @@ describe('resolveScrollPivot', () => {
 });
 
 describe('readScroll* data attributes', () => {
-  it('reads angle, speed, and pivot with defaults', () => {
+  it('reads angle, speed, pivot, and desaturate with defaults', () => {
     const el = document.createElement('div');
     expect(readScrollAngle(el)).toBe(STARRED_LABEL_SCROLL_DEFAULTS.angle);
     expect(readScrollSpeed(el)).toBe(STARRED_LABEL_SCROLL_DEFAULTS.speed);
     expect(readScrollPivot(el)).toBe('50% 50%');
+    expect(readScrollTiltDesaturate(el)).toBe(STARRED_LABEL_SCROLL_DEFAULTS.desaturate);
 
     el.dataset.scrollRotationAngle = '12';
     el.dataset.scrollRotationSpeed = '0.6';
     el.dataset.scrollPivot = 'top';
+    el.dataset.scrollTiltDesaturate = '0.4';
     expect(readScrollAngle(el)).toBe(12);
     expect(readScrollSpeed(el)).toBe(0.6);
     expect(readScrollPivot(el)).toBe('50% 0%');
+    expect(readScrollTiltDesaturate(el)).toBe(0.4);
+  });
+
+  it('clamps desaturate to 0–1', () => {
+    const el = document.createElement('div');
+    el.dataset.scrollTiltDesaturate = '2';
+    expect(readScrollTiltDesaturate(el)).toBe(1);
+    el.dataset.scrollTiltDesaturate = '-0.5';
+    expect(readScrollTiltDesaturate(el)).toBe(0);
   });
 });
 
@@ -63,6 +75,7 @@ describe('bindStarredLabelScrollRotation', () => {
     label.dataset.scrollRotationAngle = '8';
     label.dataset.scrollRotationSpeed = '0.45';
     label.dataset.scrollPivot = 'center';
+    label.dataset.scrollTiltDesaturate = '0.72';
     observer.appendChild(label);
     document.body.appendChild(observer);
   });
@@ -78,12 +91,14 @@ describe('bindStarredLabelScrollRotation', () => {
 
     observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.up));
     expect(label.dataset.scrollTilt).toBe('up');
+    expect(label.style.getPropertyValue('--starred-label-desaturate')).toBe('0.72');
     expect(gsap.to).toHaveBeenCalledWith(
       label,
       expect.objectContaining({
         rotation: 8,
         transformOrigin: '50% 50%',
         duration: 0.45,
+        '--starred-label-tilt': 1,
       })
     );
 
@@ -95,6 +110,17 @@ describe('bindStarredLabelScrollRotation', () => {
         rotation: -8,
         transformOrigin: '50% 50%',
         duration: 0.45,
+        '--starred-label-tilt': 1,
+      })
+    );
+
+    observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.idle));
+    expect(label.dataset.scrollTilt).toBe('idle');
+    expect(gsap.to).toHaveBeenCalledWith(
+      label,
+      expect.objectContaining({
+        rotation: 0,
+        '--starred-label-tilt': 0,
       })
     );
 
@@ -108,7 +134,11 @@ describe('bindStarredLabelScrollRotation', () => {
     observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.up));
     expect(gsap.set).toHaveBeenCalledWith(
       label,
-      expect.objectContaining({ rotation: 8, transformOrigin: '50% 50%' })
+      expect.objectContaining({
+        rotation: 8,
+        transformOrigin: '50% 50%',
+        '--starred-label-tilt': 1,
+      })
     );
     expect(gsap.to).not.toHaveBeenCalled();
   });

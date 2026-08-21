@@ -9,7 +9,9 @@
  *
  * Scroll rotation (ScrollObserver + GSAP) mirrors StarKeychain, but defaults
  * to a **center** pivot and a **smaller** angle/speed. Override via props
- * (`scrollPivot`, `scrollRotationAngle`, `scrollRotationSpeed`).
+ * (`scrollPivot`, `scrollRotationAngle`, `scrollRotationSpeed`,
+ * `scrollTiltDesaturate`). While tilted, the label fades toward gray via
+ * CSS filters driven by the same GSAP tween as rotation.
  */
 import ScrollObserver from '../ScrollObserver/ScrollObserver.astro';
 import './StarredLabel.styles.scss';
@@ -38,6 +40,11 @@ interface Props {
    * Tween duration in seconds (higher = slower). Default `0.45` (chaveiro: `0.3`).
    */
   scrollRotationSpeed?: number;
+  /**
+   * Peak desaturation while tilted (0–1). Default `0.72`.
+   * Fades with the tilt tween (`--starred-label-tilt` 0→1).
+   */
+  scrollTiltDesaturate?: number;
 }
 
 const {
@@ -47,10 +54,12 @@ const {
   scrollPivot = STARRED_LABEL_SCROLL_DEFAULTS.pivot,
   scrollRotationAngle = STARRED_LABEL_SCROLL_DEFAULTS.angle,
   scrollRotationSpeed = STARRED_LABEL_SCROLL_DEFAULTS.speed,
+  scrollTiltDesaturate = STARRED_LABEL_SCROLL_DEFAULTS.desaturate,
 } = Astro.props;
 
 const rootClass = ['starred-label', className].filter(Boolean).join(' ');
 const transformOrigin = resolveScrollPivot(scrollPivot);
+const desaturateClamped = Math.min(1, Math.max(0, scrollTiltDesaturate));
 ---
 
 {
@@ -62,7 +71,8 @@ const transformOrigin = resolveScrollPivot(scrollPivot);
         data-scroll-pivot={scrollPivot}
         data-scroll-rotation-angle={String(scrollRotationAngle)}
         data-scroll-rotation-speed={String(scrollRotationSpeed)}
-        style={`--starred-label-pivot: ${transformOrigin};`}
+        data-scroll-tilt-desaturate={String(desaturateClamped)}
+        style={`--starred-label-pivot: ${transformOrigin}; --starred-label-desaturate: ${desaturateClamped};`}
       >
         <img
           class="starred-label__star collage__star"

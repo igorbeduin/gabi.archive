@@ -11,6 +11,11 @@ export const STARRED_LABEL_SCROLL_DEFAULTS = {
   speed: 0.45,
   /** Pivot preset or any CSS transform-origin (chaveiro: top / `50% 0%`). */
   pivot: 'center',
+  /**
+   * Peak desaturation while tilted (0 = none, 1 = full grayscale mix).
+   * Applied via `--starred-label-tilt` (0 idle → 1 tilted) in CSS filters.
+   */
+  desaturate: 0.72,
 } as const;
 
 const PIVOT_PRESETS: Record<string, string> = {
@@ -53,4 +58,16 @@ export function readScrollSpeed(el: HTMLElement): number {
 
 export function readScrollPivot(el: HTMLElement): string {
   return resolveScrollPivot(el.dataset.scrollPivot);
+}
+
+/**
+ * Peak desaturation intensity while tilted (0–1). Clamped; invalid → default.
+ */
+export function readScrollTiltDesaturate(el: HTMLElement): number {
+  const raw = el.dataset.scrollTiltDesaturate;
+  const n = raw === undefined ? Number.NaN : Number(raw);
+  if (!Number.isFinite(n)) {
+    return STARRED_LABEL_SCROLL_DEFAULTS.desaturate;
+  }
+  return Math.min(1, Math.max(0, n));
 }

@@ -36,6 +36,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       await expect(label).toHaveAttribute('data-scroll-pivot', 'center');
       await expect(label).toHaveAttribute('data-scroll-rotation-angle', '8');
       await expect(label).toHaveAttribute('data-scroll-rotation-speed', '0.45');
+      await expect(label).toHaveAttribute('data-scroll-tilt-desaturate', '0.72');
       await expect(label.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
     }
 
@@ -57,11 +58,24 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       .poll(
         async () => {
           await wheelEvent(page, 120);
-          return label.getAttribute('data-scroll-tilt');
+          const state = await label.evaluate((el) => {
+            const tiltAttr = el.getAttribute('data-scroll-tilt');
+            // GSAP writes the var on the inline style; fall back to computed.
+            const raw =
+              el.style.getPropertyValue('--starred-label-tilt').trim() ||
+              getComputedStyle(el).getPropertyValue('--starred-label-tilt').trim() ||
+              '0';
+            const tiltAmt = Number.parseFloat(raw);
+            return {
+              tiltAttr,
+              tiltAmt: Number.isFinite(tiltAmt) ? tiltAmt : 0,
+            };
+          });
+          return state.tiltAttr === 'down' && state.tiltAmt > 0.2 ? 'tilted' : 'idle';
         },
         { timeout: 3000 }
       )
-      .toBe('down');
+      .toBe('tilted');
 
     const origin = await label.evaluate((el) => getComputedStyle(el).transformOrigin);
     // Center of the box — both axes near 50% of the element size (px values).

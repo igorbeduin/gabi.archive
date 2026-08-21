@@ -5,15 +5,24 @@
  */
 import { gsap } from 'gsap';
 import { SCROLL_OBSERVER_EVENTS } from '../ScrollObserver/scroll-observer';
-import { readScrollAngle, readScrollPivot, readScrollSpeed } from './starred-label-scroll-params';
+import {
+  readScrollAngle,
+  readScrollPivot,
+  readScrollSpeed,
+  readScrollTiltDesaturate,
+} from './starred-label-scroll-params';
 
 export {
   readScrollAngle,
   readScrollPivot,
   readScrollSpeed,
+  readScrollTiltDesaturate,
   resolveScrollPivot,
   STARRED_LABEL_SCROLL_DEFAULTS,
 } from './starred-label-scroll-params';
+
+/** GSAP / CSS custom property: 0 at rest, 1 while tilted (drives desaturation). */
+const TILT_AMOUNT_VAR = '--starred-label-tilt';
 
 export type BindStarredLabelScrollOptions = {
   prefersReducedMotion?: boolean;
@@ -45,8 +54,16 @@ export function bindStarredLabelScrollRotation(
     const angle = readScrollAngle(label);
     const speed = readScrollSpeed(label);
     const transformOrigin = readScrollPivot(label);
+    const desaturate = readScrollTiltDesaturate(label);
     const rotation = up ? angle : down ? -angle : 0;
-    const tween = { rotation, transformOrigin } as const;
+    const tiltAmount = up || down ? 1 : 0;
+    // Keep intensity on the element so CSS can scale grayscale/saturate.
+    label.style.setProperty('--starred-label-desaturate', String(desaturate));
+    const tween = {
+      rotation,
+      transformOrigin,
+      [TILT_AMOUNT_VAR]: tiltAmount,
+    } as const;
 
     label.dataset.scrollTilt = up ? 'up' : down ? 'down' : 'idle';
 
@@ -87,7 +104,8 @@ export function bindStarredLabelScrollRotation(
     observer.removeEventListener(SCROLL_OBSERVER_EVENTS.down, onScrollDown);
     observer.removeEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
     gsap.killTweensOf(label);
-    gsap.set(label, { clearProps: 'transform' });
+    gsap.set(label, { clearProps: 'transform', [TILT_AMOUNT_VAR]: 0 });
+    label.style.removeProperty('--starred-label-desaturate');
     label.removeAttribute('data-scroll-tilt');
   };
 }

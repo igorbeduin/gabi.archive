@@ -71,3 +71,11 @@ export function readScrollTiltFade(el: HTMLElement): number {
   }
   return Math.min(1, Math.max(0, n));
 }
+
+/**
+ * When true, flip scroll-tilt rotation sign (up ↔ down vs default / keychain).
+ * Reads `data-scroll-tilt-invert="true"`; anything else → false.
+ */
+export function readScrollTiltInvert(el: HTMLElement): boolean {
+  return el.dataset.scrollTiltInvert === 'true';
+}

@@ -40,8 +40,12 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       await expect(label.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
     }
 
-    await expect(page.locator('.collage__text--designer [data-starred-label]')).toBeVisible();
-    await expect(page.locator('.collage__text--artista [data-starred-label]')).toBeVisible();
+    const designer = page.locator('.collage__text--designer [data-starred-label]');
+    const artista = page.locator('.collage__text--artista [data-starred-label]');
+    await expect(designer).toBeVisible();
+    await expect(artista).toBeVisible();
+    await expect(designer).toHaveAttribute('data-scroll-tilt-invert', 'false');
+    await expect(artista).toHaveAttribute('data-scroll-tilt-invert', 'true');
   });
 
   test('wheel scrolling on home tilts StarredLabel from center (smaller than chaveiro)', async ({

@@ -5,9 +5,10 @@
  * (`.collage__text--artista`). Star + copy live in `StarredLabel`.
  *
  * Scroll tilt uses StarredLabel defaults (center pivot, 8°, 0.45s) — smaller
- * and centered vs the chaveiro (top pivot, 18°, 0.3s).
+ * and centered vs the chaveiro (top pivot, 18°, 0.3s). `scrollTiltInvert`
+ * flips rotation vs the keychain / GraphicDesigner so the labels counter-tilt.
  */
 import StarredLabel from '@ui/StarredLabel/StarredLabel.astro';
 ---
 
-<StarredLabel lines={['ARTISTA', 'MULTIMÍDIA']} />
+<StarredLabel lines={['ARTISTA', 'MULTIMÍDIA']} scrollTiltInvert />

@@ -7,6 +7,7 @@ import {
   readScrollPivot,
   readScrollSpeed,
   readScrollTiltFade,
+  readScrollTiltInvert,
   resolveScrollPivot,
   resolveStarredLabelScrollHost,
   STARRED_LABEL_SCROLL_DEFAULTS,
@@ -74,15 +75,18 @@ describe('readScroll* data attributes', () => {
     expect(readScrollSpeed(el)).toBe(STARRED_LABEL_SCROLL_DEFAULTS.speed);
     expect(readScrollPivot(el)).toBe('50% 50%');
     expect(readScrollTiltFade(el)).toBe(STARRED_LABEL_SCROLL_DEFAULTS.fade);
+    expect(readScrollTiltInvert(el)).toBe(false);
 
     el.dataset.scrollRotationAngle = '12';
     el.dataset.scrollRotationSpeed = '0.6';
     el.dataset.scrollPivot = 'top';
     el.dataset.scrollTiltFade = '0.4';
+    el.dataset.scrollTiltInvert = 'true';
     expect(readScrollAngle(el)).toBe(12);
     expect(readScrollSpeed(el)).toBe(0.6);
     expect(readScrollPivot(el)).toBe('50% 0%');
     expect(readScrollTiltFade(el)).toBe(0.4);
+    expect(readScrollTiltInvert(el)).toBe(true);
   });
 
   it('clamps fade to 0–1', () => {
@@ -91,6 +95,17 @@ describe('readScroll* data attributes', () => {
     expect(readScrollTiltFade(el)).toBe(1);
     el.dataset.scrollTiltFade = '-0.5';
     expect(readScrollTiltFade(el)).toBe(0);
+  });
+
+  it('treats only data-scroll-tilt-invert="true" as inverted', () => {
+    const el = document.createElement('div');
+    expect(readScrollTiltInvert(el)).toBe(false);
+    el.dataset.scrollTiltInvert = 'false';
+    expect(readScrollTiltInvert(el)).toBe(false);
+    el.dataset.scrollTiltInvert = '1';
+    expect(readScrollTiltInvert(el)).toBe(false);
+    el.dataset.scrollTiltInvert = 'true';
+    expect(readScrollTiltInvert(el)).toBe(true);
   });
 });
 
@@ -200,6 +215,55 @@ describe('bindStarredLabelScrollRotation', () => {
       })
     );
     expect(gsap.to).not.toHaveBeenCalled();
+  });
+
+  it('negates rotation when data-scroll-tilt-invert is true', () => {
+    label.dataset.scrollTiltInvert = 'true';
+    const dispose = bindStarredLabelScrollRotation(label, {
+      prefersReducedMotion: false,
+    });
+
+    observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.up));
+    expect(label.dataset.scrollTilt).toBe('up');
+    expect(gsap.to).toHaveBeenCalledWith(
+      label,
+      expect.objectContaining({
+        rotation: -8,
+        transformOrigin: '50% 50%',
+        '--starred-label-tilt': 1,
+      })
+    );
+
+    observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.down));
+    expect(label.dataset.scrollTilt).toBe('down');
+    expect(gsap.to).toHaveBeenCalledWith(
+      label,
+      expect.objectContaining({
+        rotation: 8,
+        transformOrigin: '50% 50%',
+        '--starred-label-tilt': 1,
+      })
+    );
+
+    dispose();
+  });
+
+  it('keeps default signs when data-scroll-tilt-invert is false', () => {
+    label.dataset.scrollTiltInvert = 'false';
+    bindStarredLabelScrollRotation(label, { prefersReducedMotion: true });
+    vi.clearAllMocks();
+
+    observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.up));
+    expect(gsap.set).toHaveBeenCalledWith(
+      label,
+      expect.objectContaining({ rotation: 8 })
+    );
+
+    observer.dispatchEvent(new CustomEvent(SCROLL_OBSERVER_EVENTS.down));
+    expect(gsap.set).toHaveBeenCalledWith(
+      label,
+      expect.objectContaining({ rotation: -8 })
+    );
   });
 });
 

@@ -10,6 +10,7 @@ import {
   readScrollPivot,
   readScrollSpeed,
   readScrollTiltFade,
+  readScrollTiltInvert,
 } from './starred-label-scroll-params';
 
 export {
@@ -17,6 +18,7 @@ export {
   readScrollPivot,
   readScrollSpeed,
   readScrollTiltFade,
+  readScrollTiltInvert,
   resolveScrollPivot,
   STARRED_LABEL_SCROLL_DEFAULTS,
 } from './starred-label-scroll-params';
@@ -69,7 +71,9 @@ export function bindStarredLabelScrollRotation(
     const speed = readScrollSpeed(label);
     const transformOrigin = readScrollPivot(label);
     const fade = readScrollTiltFade(label);
-    const rotation = up ? angle : down ? -angle : 0;
+    const invert = readScrollTiltInvert(label);
+    const signed = up ? angle : down ? -angle : 0;
+    const rotation = invert ? -signed : signed;
     const tiltAmount = up || down ? 1 : 0;
     // Keep intensity on the element so CSS can scale opacity.
     label.style.setProperty('--starred-label-fade', String(fade));

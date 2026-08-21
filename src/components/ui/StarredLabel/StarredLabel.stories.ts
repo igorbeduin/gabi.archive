@@ -39,6 +39,11 @@ const meta = {
       control: { type: 'range', min: 0, max: 1, step: 0.05 },
       description: 'Queda de opacidade no tilt (0–1). Default 0.55 (tilt=1 → opacity 0.45).',
     },
+    scrollTiltInvert: {
+      control: 'boolean',
+      description:
+        'Inverte o sentido do tilt no scroll (oposto ao default / chaveiro). Default false.',
+    },
   },
   args: {
     lines: ['DESIGNER', 'GRÁFICO'],
@@ -52,10 +57,11 @@ export default meta;
 /** Cópia do bloco DESIGNER / GRÁFICO na Home. */
 export const GraphicDesigner = {};
 
-/** Cópia do bloco ARTISTA / MULTIMÍDIA na Home. */
+/** Cópia do bloco ARTISTA / MULTIMÍDIA na Home (tilt invertido). */
 export const MultimediaArtist = {
   args: {
     lines: ['ARTISTA', 'MULTIMÍDIA'],
+    scrollTiltInvert: true,
   },
 };
 
@@ -68,5 +74,6 @@ export const ScrollTilt = {
     scrollRotationAngle: 8,
     scrollRotationSpeed: 0.45,
     scrollTiltFade: 0.55,
+    scrollTiltInvert: false,
   },
 };

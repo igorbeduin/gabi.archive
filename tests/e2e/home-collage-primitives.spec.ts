@@ -215,7 +215,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     expect(box.y + box.height).toBeLessThan(contatoBox.y);
   });
 
-  test('should render RightGifStar RotateOnScroll with clockwise defaults', async ({
+  test('should render RightGifStar RotateOnScroll with clockwise star speed', async ({
     page,
   }) => {
     await page.goto('/');
@@ -224,7 +224,8 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     const rotate = star.locator('[data-rotate-on-scroll]');
     await expect(rotate).toBeVisible();
     await expect(rotate).toHaveAttribute('data-rotate-direction', 'clockwise');
-    await expect(rotate).toHaveAttribute('data-rotate-speed', '0.075');
+    // Explicit star speed (half of RotateOnScroll default 0.075).
+    await expect(rotate).toHaveAttribute('data-rotate-speed', '0.0375');
     await expect(rotate).toHaveAttribute('data-rotate-pivot', 'center');
     await expect(rotate.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
     await expect(star.locator('img[src="/images/estrelinha.png"]')).toHaveCount(1);

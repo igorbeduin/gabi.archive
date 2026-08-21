@@ -35,9 +35,9 @@ const meta = {
       control: 'number',
       description: 'Duração do tween em segundos (maior = mais lento). Default 0.45.',
     },
-    scrollTiltDesaturate: {
+    scrollTiltFade: {
       control: { type: 'range', min: 0, max: 1, step: 0.05 },
-      description: 'Intensidade da dessaturação no tilt (0–1). Default 0.72.',
+      description: 'Queda de opacidade no tilt (0–1). Default 0.55 (tilt=1 → opacity 0.45).',
     },
   },
   args: {
@@ -67,6 +67,6 @@ export const ScrollTilt = {
     scrollPivot: 'center',
     scrollRotationAngle: 8,
     scrollRotationSpeed: 0.45,
-    scrollTiltDesaturate: 0.72,
+    scrollTiltFade: 0.55,
   },
 };

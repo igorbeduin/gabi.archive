@@ -12,11 +12,10 @@ export const STARRED_LABEL_SCROLL_DEFAULTS = {
   /** Pivot preset or any CSS transform-origin (chaveiro: top / `50% 0%`). */
   pivot: 'center',
   /**
-   * Peak desaturation while tilted (0 = none, 1 = strongest gray mix).
-   * Drives brightness/contrast lift + color-mix (grayscale alone is a no-op
-   * on near-black type / PNG star).
+   * Peak opacity drop while tilted (0 = none, 1 = fully transparent).
+   * At tilt=1 → opacity = 1 − fade (default 0.55 → opacity 0.45).
    */
-  desaturate: 0.72,
+  fade: 0.55,
 } as const;
 
 const PIVOT_PRESETS: Record<string, string> = {
@@ -62,13 +61,13 @@ export function readScrollPivot(el: HTMLElement): string {
 }
 
 /**
- * Peak desaturation intensity while tilted (0–1). Clamped; invalid → default.
+ * Peak opacity-drop intensity while tilted (0–1). Clamped; invalid → default.
  */
-export function readScrollTiltDesaturate(el: HTMLElement): number {
-  const raw = el.dataset.scrollTiltDesaturate;
+export function readScrollTiltFade(el: HTMLElement): number {
+  const raw = el.dataset.scrollTiltFade;
   const n = raw === undefined ? Number.NaN : Number(raw);
   if (!Number.isFinite(n)) {
-    return STARRED_LABEL_SCROLL_DEFAULTS.desaturate;
+    return STARRED_LABEL_SCROLL_DEFAULTS.fade;
   }
   return Math.min(1, Math.max(0, n));
 }

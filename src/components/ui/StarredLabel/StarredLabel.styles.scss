@@ -12,22 +12,12 @@
   text-align: right;
   // Scroll GSAP sets transform-origin too; CSS var keeps editor/static in sync.
   transform-origin: var(--starred-label-pivot, 50% 50%);
-  // GSAP tweens `--starred-label-tilt` 0→1 with rotation; intensity from prop.
-  // Near-black type + PNG star: grayscale/saturate are visual no-ops — lift
-  // brightness toward mid-gray and ease contrast so the fade reads as gray.
+  // GSAP tweens `--starred-label-tilt` 0→1 with rotation; fade intensity from prop.
+  // Opacity on the root covers both text and the star <img>.
   --starred-label-tilt: 0;
-  --starred-label-desaturate: 0.72;
-  filter: brightness(
-      calc(1 + var(--starred-label-tilt) * var(--starred-label-desaturate) * 1.75)
-    )
-    contrast(calc(1 - var(--starred-label-tilt) * var(--starred-label-desaturate) * 0.32))
-    grayscale(calc(var(--starred-label-tilt) * var(--starred-label-desaturate)));
-  color: color-mix(
-    in srgb,
-    #{$color-text-dark}
-      calc((1 - var(--starred-label-tilt) * var(--starred-label-desaturate)) * 100%),
-    #8e8e8e calc(var(--starred-label-tilt) * var(--starred-label-desaturate) * 100%)
-  );
+  --starred-label-fade: 0.55;
+  opacity: calc(1 - var(--starred-label-tilt) * var(--starred-label-fade));
+  color: $color-text-dark;
 
   &__star {
     display: block;

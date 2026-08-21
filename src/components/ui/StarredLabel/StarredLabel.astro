@@ -10,9 +10,8 @@
  * Scroll rotation (ScrollObserver + GSAP) mirrors StarKeychain, but defaults
  * to a **center** pivot and a **smaller** angle/speed. Override via props
  * (`scrollPivot`, `scrollRotationAngle`, `scrollRotationSpeed`,
- * `scrollTiltDesaturate`). While tilted, the label fades toward gray via
- * brightness/contrast (+ color-mix) driven by the same GSAP tween as rotation
- * — grayscale alone is a no-op on near-black type/star.
+ * `scrollTiltFade`). While tilted, the whole label (text + star) fades via
+ * opacity driven by the same GSAP tween as rotation.
  */
 import ScrollObserver from '../ScrollObserver/ScrollObserver.astro';
 import './StarredLabel.styles.scss';
@@ -42,10 +41,10 @@ interface Props {
    */
   scrollRotationSpeed?: number;
   /**
-   * Peak desaturation while tilted (0–1). Default `0.72`.
-   * Fades with the tilt tween (`--starred-label-tilt` 0→1).
+   * Peak opacity drop while tilted (0–1). Default `0.55`
+   * (tilt=1 → opacity ≈ 0.45). Fades with the tilt tween.
    */
-  scrollTiltDesaturate?: number;
+  scrollTiltFade?: number;
 }
 
 const {
@@ -55,12 +54,12 @@ const {
   scrollPivot = STARRED_LABEL_SCROLL_DEFAULTS.pivot,
   scrollRotationAngle = STARRED_LABEL_SCROLL_DEFAULTS.angle,
   scrollRotationSpeed = STARRED_LABEL_SCROLL_DEFAULTS.speed,
-  scrollTiltDesaturate = STARRED_LABEL_SCROLL_DEFAULTS.desaturate,
+  scrollTiltFade = STARRED_LABEL_SCROLL_DEFAULTS.fade,
 } = Astro.props;
 
 const rootClass = ['starred-label', className].filter(Boolean).join(' ');
 const transformOrigin = resolveScrollPivot(scrollPivot);
-const desaturateClamped = Math.min(1, Math.max(0, scrollTiltDesaturate));
+const fadeClamped = Math.min(1, Math.max(0, scrollTiltFade));
 ---
 
 {
@@ -72,8 +71,8 @@ const desaturateClamped = Math.min(1, Math.max(0, scrollTiltDesaturate));
         data-scroll-pivot={scrollPivot}
         data-scroll-rotation-angle={String(scrollRotationAngle)}
         data-scroll-rotation-speed={String(scrollRotationSpeed)}
-        data-scroll-tilt-desaturate={String(desaturateClamped)}
-        style={`--starred-label-pivot: ${transformOrigin}; --starred-label-desaturate: ${desaturateClamped};`}
+        data-scroll-tilt-fade={String(fadeClamped)}
+        style={`--starred-label-pivot: ${transformOrigin}; --starred-label-fade: ${fadeClamped};`}
       >
         <img
           class="starred-label__star collage__star"

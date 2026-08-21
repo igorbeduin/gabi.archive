@@ -9,19 +9,19 @@ import {
   readScrollAngle,
   readScrollPivot,
   readScrollSpeed,
-  readScrollTiltDesaturate,
+  readScrollTiltFade,
 } from './starred-label-scroll-params';
 
 export {
   readScrollAngle,
   readScrollPivot,
   readScrollSpeed,
-  readScrollTiltDesaturate,
+  readScrollTiltFade,
   resolveScrollPivot,
   STARRED_LABEL_SCROLL_DEFAULTS,
 } from './starred-label-scroll-params';
 
-/** GSAP / CSS custom property: 0 at rest, 1 while tilted (drives desaturation). */
+/** GSAP / CSS custom property: 0 at rest, 1 while tilted (drives opacity fade). */
 const TILT_AMOUNT_VAR = '--starred-label-tilt';
 
 export type BindStarredLabelScrollOptions = {
@@ -68,11 +68,11 @@ export function bindStarredLabelScrollRotation(
     const angle = readScrollAngle(label);
     const speed = readScrollSpeed(label);
     const transformOrigin = readScrollPivot(label);
-    const desaturate = readScrollTiltDesaturate(label);
+    const fade = readScrollTiltFade(label);
     const rotation = up ? angle : down ? -angle : 0;
     const tiltAmount = up || down ? 1 : 0;
-    // Keep intensity on the element so CSS can scale grayscale/saturate.
-    label.style.setProperty('--starred-label-desaturate', String(desaturate));
+    // Keep intensity on the element so CSS can scale opacity.
+    label.style.setProperty('--starred-label-fade', String(fade));
     const tween = {
       rotation,
       transformOrigin,
@@ -119,7 +119,7 @@ export function bindStarredLabelScrollRotation(
     observer.removeEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
     gsap.killTweensOf(label);
     gsap.set(label, { clearProps: 'transform', [TILT_AMOUNT_VAR]: 0 });
-    label.style.removeProperty('--starred-label-desaturate');
+    label.style.removeProperty('--starred-label-fade');
     label.removeAttribute('data-scroll-tilt');
   };
 }

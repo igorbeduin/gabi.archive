@@ -7,6 +7,36 @@ import { homePerfMark, homePerfRecord, isHomePerfEnabled } from './home-perf';
 
 export type TrailEmitMode = 'fall' | 'pop';
 
+/**
+ * Default mouse-trail density knobs (PixelTrailLayer uses these as-is).
+ * Tuned denser than the original 1 / 16px / 28ms so trails read thicker.
+ */
+export const PIXEL_TRAIL_DEFAULTS = {
+  /** Particles per pointermove spawn (after distance + time throttle). */
+  density: 3,
+  /** Min pointer travel (px) between mouse spawns. */
+  minDistance: 8,
+  /** Min ms between mouse spawns. */
+  pointerThrottleMs: 18,
+  /** Default burst size for `emitFromElement` when `count` is omitted. */
+  emitCount: 16,
+} as const;
+
+/**
+ * Shared scroll-gesture burst (chaveiro swing + RotateOnScroll spin).
+ * Same look/colors via the global trail palette.
+ */
+export const PIXEL_TRAIL_SCROLL_BURST = {
+  mode: 'pop' as const,
+  count: 16,
+} as const;
+
+/**
+ * Degrees of accumulated |rotation| between PixelTrail bursts on
+ * RotateOnScroll targets with `data-rotate-pixel-trail`.
+ */
+export const ROTATE_PIXEL_TRAIL_EVERY_DEG = 6;
+
 export type PixelTrailOptions = {
   container: HTMLElement;
   /** Cores das partículas (padrão: as cores do menu/rodapé da Home). */
@@ -15,6 +45,8 @@ export type PixelTrailOptions = {
   density?: number;
   /** Distância mínima do ponteiro (px) entre spawns. */
   minDistance?: number;
+  /** Min ms between mouse spawns. */
+  pointerThrottleMs?: number;
 };
 
 export type EmitFromElementOptions = {
@@ -65,7 +97,13 @@ export function getPixelTrail(): PixelTrailHandle | null {
 }
 
 export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
-  const { container, colors = DEFAULT_COLORS, density = 1, minDistance = 16 } = options;
+  const {
+    container,
+    colors = DEFAULT_COLORS,
+    density = PIXEL_TRAIL_DEFAULTS.density,
+    minDistance = PIXEL_TRAIL_DEFAULTS.minDistance,
+    pointerThrottleMs = PIXEL_TRAIL_DEFAULTS.pointerThrottleMs,
+  } = options;
   const perfOn = isHomePerfEnabled();
   if (perfOn) {
     homePerfMark('pixel-trail:create:start');
@@ -181,7 +219,13 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
     const x = elRect.left - containerRect.left + elRect.width * 0.5;
     // Emite perto do topo do chaveiro (onde a argola “pende”).
     const y = elRect.top - containerRect.top + elRect.height * 0.2;
-    spawnLocal(x, y, emitOptions.count ?? 10, emitOptions.mode ?? 'pop', emitOptions.biasX ?? 0);
+    spawnLocal(
+      x,
+      y,
+      emitOptions.count ?? PIXEL_TRAIL_DEFAULTS.emitCount,
+      emitOptions.mode ?? 'pop',
+      emitOptions.biasX ?? 0
+    );
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -189,7 +233,7 @@ export function createPixelTrail(options: PixelTrailOptions): PixelTrailHandle {
       return;
     }
     const now = performance.now();
-    if (now - lastSpawn < 28) {
+    if (now - lastSpawn < pointerThrottleMs) {
       return;
     }
 

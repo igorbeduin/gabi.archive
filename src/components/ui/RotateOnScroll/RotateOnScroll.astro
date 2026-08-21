@@ -43,6 +43,11 @@ interface Props {
    * Default `center`.
    */
   pivot?: string;
+  /**
+   * Emit PixelTrail bursts while spinning (same scroll-burst look as chaveiro).
+   * Default `false`.
+   */
+  pixelTrail?: boolean;
 }
 
 const {
@@ -51,6 +56,7 @@ const {
   direction = ROTATE_ON_SCROLL_DEFAULTS.direction,
   speed = ROTATE_ON_SCROLL_DEFAULTS.speed,
   pivot = ROTATE_ON_SCROLL_DEFAULTS.pivot,
+  pixelTrail = false,
 } = Astro.props;
 
 const rootClass = ['rotate-on-scroll', className].filter(Boolean).join(' ');
@@ -68,6 +74,7 @@ const directionNormalized: RotateDirection =
         data-rotate-direction={directionNormalized}
         data-rotate-speed={String(speed)}
         data-rotate-pivot={pivot}
+        data-rotate-pixel-trail={pixelTrail ? '' : undefined}
         style={`--rotate-on-scroll-pivot: ${transformOrigin};`}
       >
         <slot />

@@ -1,5 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPixelTrail } from '../../src/lib/pixel-trail';
+import {
+  createPixelTrail,
+  PIXEL_TRAIL_DEFAULTS,
+  PIXEL_TRAIL_SCROLL_BURST,
+  ROTATE_PIXEL_TRAIL_EVERY_DEG,
+} from '../../src/lib/pixel-trail';
+
+describe('PIXEL_TRAIL_DEFAULTS density', () => {
+  it('keeps denser mouse-trail knobs than the original 1 / 16 / 28', () => {
+    expect(PIXEL_TRAIL_DEFAULTS.density).toBe(3);
+    expect(PIXEL_TRAIL_DEFAULTS.minDistance).toBe(8);
+    expect(PIXEL_TRAIL_DEFAULTS.pointerThrottleMs).toBe(18);
+    expect(PIXEL_TRAIL_DEFAULTS.emitCount).toBe(16);
+  });
+
+  it('shares scroll-burst config for chaveiro and RotateOnScroll', () => {
+    expect(PIXEL_TRAIL_SCROLL_BURST.mode).toBe('pop');
+    expect(PIXEL_TRAIL_SCROLL_BURST.count).toBe(16);
+    expect(ROTATE_PIXEL_TRAIL_EVERY_DEG).toBe(6);
+  });
+});
 
 describe('createPixelTrail idle rAF', () => {
   afterEach(() => {

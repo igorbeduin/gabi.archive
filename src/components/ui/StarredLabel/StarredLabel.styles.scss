@@ -7,9 +7,11 @@
 .starred-label {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 0.35rem;
-  text-align: left;
+  text-align: right;
+  // Scroll GSAP sets transform-origin too; CSS var keeps editor/static in sync.
+  transform-origin: var(--starred-label-pivot, 50% 50%);
 
   &__star {
     display: block;

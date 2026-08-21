@@ -10,7 +10,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Rótulo empilhado com a estrela grande (`/images/estrela.png`) acima do texto. Na Home, GraphicDesigner e MultimediaArtist passam as linhas; o `CollageEditable` e o posicionamento (`.collage__text--designer` / `--artista`) ficam no wrapper da página.',
+          'Rótulo empilhado com a estrela grande (`/images/estrela.png`) acima do texto. Na Home, GraphicDesigner e MultimediaArtist passam as linhas; o `CollageEditable` e o posicionamento (`.collage__text--designer` / `--artista`) ficam no wrapper da página. Scroll tilt (opcional) reusa ScrollObserver como o chaveiro, com pivô no centro e ângulo/velocidade menores por padrão.',
       },
     },
   },
@@ -19,9 +19,27 @@ const meta = {
       control: 'object',
       description: 'Linhas do rótulo, de cima para baixo.',
     },
+    scrollRotate: {
+      control: 'boolean',
+      description: 'Liga o tilt por scroll (ScrollObserver + GSAP).',
+    },
+    scrollPivot: {
+      control: 'text',
+      description: 'Pivô: preset (center, top, …) ou transform-origin CSS. Default center.',
+    },
+    scrollRotationAngle: {
+      control: 'number',
+      description: 'Amplitude máxima em graus. Default 8 (chaveiro: 18).',
+    },
+    scrollRotationSpeed: {
+      control: 'number',
+      description: 'Duração do tween em segundos (maior = mais lento). Default 0.45.',
+    },
   },
   args: {
     lines: ['DESIGNER', 'GRÁFICO'],
+    // Storybook: static — avoid wheel listeners fighting docs iframe.
+    scrollRotate: false,
   },
 };
 
@@ -34,5 +52,16 @@ export const GraphicDesigner = {};
 export const MultimediaArtist = {
   args: {
     lines: ['ARTISTA', 'MULTIMÍDIA'],
+  },
+};
+
+/** Demo com tilt ativo (útil para testar pivô / ângulo / velocidade no canvas). */
+export const ScrollTilt = {
+  args: {
+    lines: ['DESIGNER', 'GRÁFICO'],
+    scrollRotate: true,
+    scrollPivot: 'center',
+    scrollRotationAngle: 8,
+    scrollRotationSpeed: 0.45,
   },
 };

@@ -6,27 +6,117 @@
  * Layout is star-then-text (column). Home wraps instances with CollageEditable
  * and positioning classes (`.collage__text--designer` / `--artista`).
  * `collage__star` / `collage__text-label` stay on internals for e2e hooks.
+ *
+ * Scroll rotation (ScrollObserver + GSAP) mirrors StarKeychain, but defaults
+ * to a **center** pivot and a **smaller** angle/speed. Override via props
+ * (`scrollPivot`, `scrollRotationAngle`, `scrollRotationSpeed`).
  */
+import ScrollObserver from '../ScrollObserver/ScrollObserver.astro';
 import './StarredLabel.styles.scss';
+import { resolveScrollPivot, STARRED_LABEL_SCROLL_DEFAULTS } from './starred-label-scroll-params';
 
 interface Props {
   /** Stacked lines (e.g. `['DESIGNER', 'GRÁFICO']`). */
   lines: readonly string[];
   class?: string;
+  /**
+   * Enable scroll-driven tilt (ScrollObserver + GSAP). Default `true`.
+   * Set `false` for Storybook / static embeds without wheel reaction.
+   */
+  scrollRotate?: boolean;
+  /**
+   * Rotation pivot: preset (`center` | `top` | `bottom` | `left` | `right` |
+   * `top-left` | …) or any CSS `transform-origin` (e.g. `20% 40%`).
+   * Default `center` (chaveiro uses top / `50% 0%`).
+   */
+  scrollPivot?: string;
+  /**
+   * Max rotation amplitude in degrees. Default `8` (chaveiro: `18`).
+   */
+  scrollRotationAngle?: number;
+  /**
+   * Tween duration in seconds (higher = slower). Default `0.45` (chaveiro: `0.3`).
+   */
+  scrollRotationSpeed?: number;
 }
 
-const { lines, class: className } = Astro.props;
+const {
+  lines,
+  class: className,
+  scrollRotate = true,
+  scrollPivot = STARRED_LABEL_SCROLL_DEFAULTS.pivot,
+  scrollRotationAngle = STARRED_LABEL_SCROLL_DEFAULTS.angle,
+  scrollRotationSpeed = STARRED_LABEL_SCROLL_DEFAULTS.speed,
+} = Astro.props;
+
 const rootClass = ['starred-label', className].filter(Boolean).join(' ');
+const transformOrigin = resolveScrollPivot(scrollPivot);
 ---
 
-<div class={rootClass}>
-  <img
-    class="starred-label__star collage__star"
-    src="/images/estrela.png"
-    alt=""
-    draggable="false"
-  />
-  <p class="starred-label__text collage__text-label">
-    {lines.map((line) => <span>{line}</span>)}
-  </p>
-</div>
+{
+  scrollRotate ? (
+    <ScrollObserver>
+      <div
+        class={rootClass}
+        data-starred-label
+        data-scroll-pivot={scrollPivot}
+        data-scroll-rotation-angle={String(scrollRotationAngle)}
+        data-scroll-rotation-speed={String(scrollRotationSpeed)}
+        style={`--starred-label-pivot: ${transformOrigin};`}
+      >
+        <img
+          class="starred-label__star collage__star"
+          src="/images/estrela.png"
+          alt=""
+          draggable="false"
+        />
+        <p class="starred-label__text collage__text-label">
+          {lines.map((line) => <span>{line}</span>)}
+        </p>
+      </div>
+    </ScrollObserver>
+  ) : (
+    <div class={rootClass}>
+      <img
+        class="starred-label__star collage__star"
+        src="/images/estrela.png"
+        alt=""
+        draggable="false"
+      />
+      <p class="starred-label__text collage__text-label">
+        {lines.map((line) => <span>{line}</span>)}
+      </p>
+    </div>
+  )
+}
+
+<script>
+  import { initStarredLabelScrollRotations } from './starred-label-scroll';
+
+  let disposeStarredLabelScroll: (() => void) | undefined;
+
+  function init() {
+    disposeStarredLabelScroll?.();
+    disposeStarredLabelScroll = undefined;
+
+    // Home hosts the labels; skip empty pages / Storybook static stories.
+    if (!document.querySelector('[data-starred-label]')) {
+      return;
+    }
+
+    const dispose = initStarredLabelScrollRotations();
+    const cleanup = () => {
+      dispose();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeStarredLabelScroll === cleanup) {
+        disposeStarredLabelScroll = undefined;
+      }
+    };
+
+    disposeStarredLabelScroll = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  document.addEventListener('astro:page-load', init);
+  init();
+</script>

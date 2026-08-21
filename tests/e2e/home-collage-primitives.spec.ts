@@ -23,6 +23,60 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(observer).toBeVisible();
   });
 
+  test('should render StarredLabel blocks inside scroll observers with center pivot defaults', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const labels = page.locator('[data-starred-label]');
+    await expect(labels).toHaveCount(2);
+
+    for (const label of await labels.all()) {
+      await expect(label).toBeVisible();
+      await expect(label).toHaveAttribute('data-scroll-pivot', 'center');
+      await expect(label).toHaveAttribute('data-scroll-rotation-angle', '8');
+      await expect(label).toHaveAttribute('data-scroll-rotation-speed', '0.45');
+      await expect(label.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
+    }
+
+    await expect(page.locator('.collage__text--designer [data-starred-label]')).toBeVisible();
+    await expect(page.locator('.collage__text--artista [data-starred-label]')).toBeVisible();
+  });
+
+  test('wheel scrolling on home tilts StarredLabel from center (smaller than chaveiro)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const label = page.locator('.collage__text--artista [data-starred-label]');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-scroll-tilt', 'idle');
+
+    // Keep wheeling while asserting — ScrollObserver idle (~150ms) resets tilt.
+    await expect
+      .poll(
+        async () => {
+          await wheelEvent(page, 120);
+          return label.getAttribute('data-scroll-tilt');
+        },
+        { timeout: 3000 }
+      )
+      .toBe('down');
+
+    const origin = await label.evaluate((el) => getComputedStyle(el).transformOrigin);
+    // Center of the box — both axes near 50% of the element size (px values).
+    const box = await label.boundingBox();
+    expect(box).toBeTruthy();
+    if (!box) {
+      return;
+    }
+    const [ox, oy] = origin.split(' ').map((v) => Number.parseFloat(v));
+    expect(ox).toBeGreaterThan(box.width * 0.4);
+    expect(ox).toBeLessThan(box.width * 0.6);
+    expect(oy).toBeGreaterThan(box.height * 0.4);
+    expect(oy).toBeLessThan(box.height * 0.6);
+  });
+
   test('wheel scrolling on home triggers direction flags and keychain reaction', async ({
     page,
   }) => {
@@ -77,16 +131,20 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
 
     const box = await polaroid.boundingBox();
     expect(box).toBeTruthy();
-    if (!box) return;
+    if (!box) {
+      return;
+    }
 
     const ratio = box.width / box.height;
     expect(ratio).toBeGreaterThan(0.7);
     expect(ratio).toBeLessThan(0.9);
     expect(box.height).toBeLessThan(280);
 
-    const contato = page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', {
-      name: /Contato/i,
-    });
+    const contato = page
+      .getByRole('navigation', { name: 'Navegação principal' })
+      .getByRole('link', {
+        name: /Contato/i,
+      });
     await expect(contato).toBeVisible();
   });
 });

@@ -5,12 +5,14 @@
  * id=`star-right-gif` (`.collage__star--right-gif`).
  * Distinct from `StarredLabel` (`estrela.png` above DESIGNER / ARTISTA copy).
  *
- * Continuous scroll spin via `RotateOnScroll` defaults (clockwise, speed 0.075,
- * center pivot). Collage CSS crops the 1080 artboard; rotate fills that box.
+ * Continuous scroll spin via `RotateOnScroll` (clockwise, speed 0.0375 —
+ * half the composition default 0.075 so the star stays slower for reuse of
+ * the shared default elsewhere; center pivot). Collage CSS crops the 1080
+ * artboard; rotate fills that box.
  */
 import RotateOnScroll from '@ui/RotateOnScroll/RotateOnScroll.astro';
 ---
 
-<RotateOnScroll>
+<RotateOnScroll speed={0.0375}>
   <img src="/images/estrelinha.png" alt="" draggable="false" />
 </RotateOnScroll>

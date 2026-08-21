@@ -214,4 +214,72 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     // Distorted pearl strip used to overlap the nav Contato link.
     expect(box.y + box.height).toBeLessThan(contatoBox.y);
   });
+
+  test('should render RightGifStar RotateOnScroll with clockwise defaults', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const star = page.locator('.collage__star--right-gif');
+    const rotate = star.locator('[data-rotate-on-scroll]');
+    await expect(rotate).toBeVisible();
+    await expect(rotate).toHaveAttribute('data-rotate-direction', 'clockwise');
+    await expect(rotate).toHaveAttribute('data-rotate-speed', '0.15');
+    await expect(rotate).toHaveAttribute('data-rotate-pivot', 'center');
+    await expect(rotate.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
+    await expect(star.locator('img[src="/images/estrelinha.png"]')).toHaveCount(1);
+  });
+
+  test('right gif star keeps crop aspect inside RotateOnScroll', async ({ page }) => {
+    await page.goto('/');
+
+    const star = page.locator('.collage__star--right-gif');
+    const rotate = star.locator('[data-rotate-on-scroll]');
+    await expect(rotate).toBeVisible();
+
+    // Crop viewport is aspect-ratio 117/113 (~1.035). Wrapper must fill that
+    // box (not collapse to 0×0 around the absolute-positioned artboard img).
+    const box = await star.boundingBox();
+    const rotateBox = await rotate.boundingBox();
+    expect(box).toBeTruthy();
+    expect(rotateBox).toBeTruthy();
+    if (!box || !rotateBox) {
+      return;
+    }
+
+    const ratio = box.width / box.height;
+    expect(ratio).toBeGreaterThan(0.9);
+    expect(ratio).toBeLessThan(1.2);
+    expect(box.height).toBeLessThan(50);
+    expect(rotateBox.width).toBeGreaterThan(box.width * 0.9);
+    expect(rotateBox.height).toBeGreaterThan(box.height * 0.9);
+  });
+
+  test('wheel scrolling on home spins RightGifStar RotateOnScroll', async ({ page }) => {
+    await page.goto('/');
+
+    const rotate = page.locator('.collage__star--right-gif [data-rotate-on-scroll]');
+    await expect(rotate).toBeVisible();
+    await expect(rotate).toHaveAttribute('data-rotate-bound', 'true');
+
+    await expect
+      .poll(
+        async () => {
+          await wheelEvent(page, 120);
+          const state = await rotate.evaluate((el) => {
+            const rotateAttr = el.getAttribute('data-scroll-rotate');
+            const transform = getComputedStyle(el).transform;
+            return {
+              rotateAttr,
+              transform,
+            };
+          });
+          const spun =
+            state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+          return state.rotateAttr === 'spinning' && spun ? 'spinning' : 'idle';
+        },
+        { timeout: 3000 }
+      )
+      .toBe('spinning');
+  });
 });

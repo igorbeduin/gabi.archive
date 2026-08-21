@@ -26,8 +26,8 @@ describe('TiltOnScroll image sticker sizing CSS', () => {
   });
 
   it('keeps collage image tilts width-driven like direct sticker imgs', () => {
-    expect(collageStyles).toMatch(/> \.tilt-on-scroll > img/);
-    expect(collageStyles).toMatch(/> \.tilt-on-scroll:has\(> img\)/);
+    expect(collageStyles).toMatch(/\.tilt-on-scroll > img/);
+    expect(collageStyles).toMatch(/\.tilt-on-scroll:has\(> img\)/);
     expect(collageStyles).toMatch(
       /\.collage__g-img\.collage-editable\s*\{[\s\S]*?\.tilt-on-scroll\s*,?[\s\S]*?width:\s*100%/
     );

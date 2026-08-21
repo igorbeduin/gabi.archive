@@ -4,7 +4,13 @@
  * (`RightFlowerGif`). Presentational. Home wraps with CollageEditable
  * id=`star-right-gif` (`.collage__star--right-gif`).
  * Distinct from `StarredLabel` (`estrela.png` above DESIGNER / ARTISTA copy).
+ *
+ * Continuous scroll spin via `RotateOnScroll` defaults (clockwise, speed 0.15,
+ * center pivot). Collage CSS crops the 1080 artboard; rotate fills that box.
  */
+import RotateOnScroll from '@ui/RotateOnScroll/RotateOnScroll.astro';
 ---
 
-<img src="/images/estrelinha.png" alt="" draggable="false" />
+<RotateOnScroll>
+  <img src="/images/estrelinha.png" alt="" draggable="false" />
+</RotateOnScroll>

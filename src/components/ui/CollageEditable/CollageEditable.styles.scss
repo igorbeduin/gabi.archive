@@ -25,19 +25,22 @@ $collage-hud-z: 2147483647;
 
     // Image stickers fill the wrapper. Nested imgs (StarredLabel star)
     // size themselves so they are not stretched to the label width.
-    // `.tilt-on-scroll > img` covers PearlWordmark (TiltOnScroll between
-    // __visual and the sticker); ScrollObserver uses `display: contents`.
+    // ScrollObserver uses `display: contents` but remains in the DOM tree, so
+    // child combinators (`> .tilt-on-scroll`) miss the composition — match
+    // descendants. Direct `> img` still covers unwrapped stickers.
     > img,
-    > .tilt-on-scroll > img {
+    .tilt-on-scroll > img,
+    .rotate-on-scroll > img {
       display: block;
       width: 100%;
       height: auto;
       max-height: none;
     }
 
-    // Only image-slot tilts fill the collage piece width. StarredLabel tilts
-    // stay fit-content so text blocks are not stretched.
-    > .tilt-on-scroll:has(> img) {
+    // Only image-slot compositions fill the collage piece width. StarredLabel
+    // tilts stay fit-content so text blocks are not stretched.
+    .tilt-on-scroll:has(> img),
+    .rotate-on-scroll:has(> img) {
       display: block;
       width: 100%;
       max-width: 100%;
@@ -692,10 +695,19 @@ $collage-hud-z: 2147483647;
 
   // estrelinha.png is a 1080×1080 artboard; the star is ~117×113 at (407, 320).
   // Crop so `width` is the visible star, not empty canvas.
+  // RotateOnScroll owns the crop box (aspect-ratio + overflow) so GSAP pivots
+  // around the visible star. ScrollObserver sits between __visual and rotate
+  // (display:contents) — match `.rotate-on-scroll` as a descendant, not `>`.
   .collage-editable__visual {
-    position: relative;
-    overflow: hidden;
-    aspect-ratio: 117 / 113;
+    .rotate-on-scroll {
+      display: block;
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      overflow: hidden;
+      aspect-ratio: 117 / 113;
+    }
   }
 
   img {

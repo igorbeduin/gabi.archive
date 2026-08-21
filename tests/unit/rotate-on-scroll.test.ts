@@ -6,6 +6,8 @@ import {
   ROTATE_ON_SCROLL_DEFAULTS,
   readRotateDirection,
   readRotatePivot,
+  readRotatePixelTrailCount,
+  readRotatePixelTrailEveryDegrees,
   readRotateSpeed,
   resolveRotateOnScrollHost,
   resolveRotatePivot,
@@ -138,6 +140,24 @@ describe('readRotate* data attributes', () => {
     expect(readRotateDirection(el)).toBe('counterclockwise');
     el.dataset.rotateDirection = 'spinny';
     expect(readRotateDirection(el)).toBe('clockwise');
+  });
+
+  it('reads PixelTrail every-degrees and count with shared defaults', () => {
+    const el = document.createElement('div');
+    expect(readRotatePixelTrailEveryDegrees(el)).toBe(ROTATE_PIXEL_TRAIL_EVERY_DEG);
+    expect(readRotatePixelTrailCount(el)).toBe(PIXEL_TRAIL_SCROLL_BURST.count);
+    expect(ROTATE_ON_SCROLL_DEFAULTS.pixelTrailEveryDegrees).toBe(ROTATE_PIXEL_TRAIL_EVERY_DEG);
+    expect(ROTATE_ON_SCROLL_DEFAULTS.pixelTrailCount).toBe(PIXEL_TRAIL_SCROLL_BURST.count);
+
+    el.dataset.rotatePixelTrailEveryDeg = '30';
+    el.dataset.rotatePixelTrailCount = '3';
+    expect(readRotatePixelTrailEveryDegrees(el)).toBe(30);
+    expect(readRotatePixelTrailCount(el)).toBe(3);
+
+    el.dataset.rotatePixelTrailEveryDeg = '0';
+    el.dataset.rotatePixelTrailCount = '-1';
+    expect(readRotatePixelTrailEveryDegrees(el)).toBe(ROTATE_PIXEL_TRAIL_EVERY_DEG);
+    expect(readRotatePixelTrailCount(el)).toBe(PIXEL_TRAIL_SCROLL_BURST.count);
   });
 });
 
@@ -295,6 +315,30 @@ describe('bindRotateOnScroll', () => {
       expect.objectContaining({
         mode: PIXEL_TRAIL_SCROLL_BURST.mode,
         count: PIXEL_TRAIL_SCROLL_BURST.count,
+        biasX: 1,
+      })
+    );
+  });
+
+  it('honors per-target PixelTrail every-degrees and count', () => {
+    target.setAttribute('data-rotate-pixel-trail', '');
+    target.dataset.rotatePixelTrailEveryDeg = '30';
+    target.dataset.rotatePixelTrailCount = '3';
+    // speed 0.075 → deltaY 100 = 7.5° (< 30°): no emit yet
+    bindRotateOnScroll(target, { prefersReducedMotion: false });
+    dispatchScroll(observer, -100);
+    expect(emitFromElement).not.toHaveBeenCalled();
+
+    // Accumulate past 30°: 7.5 × 4 = 30°
+    dispatchScroll(observer, -100);
+    dispatchScroll(observer, -100);
+    dispatchScroll(observer, -100);
+    expect(emitFromElement).toHaveBeenCalledTimes(1);
+    expect(emitFromElement).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({
+        mode: PIXEL_TRAIL_SCROLL_BURST.mode,
+        count: 3,
         biasX: 1,
       })
     );

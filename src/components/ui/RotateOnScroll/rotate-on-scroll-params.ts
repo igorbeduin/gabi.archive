@@ -1,6 +1,6 @@
 /**
  * Pure helpers for RotateOnScroll props / data attributes.
- * Kept free of GSAP so Astro frontmatter can import safely during SSR.
+ * Kept free of GSAP / PixelTrail runtime so Astro frontmatter can import safely during SSR.
  */
 import { resolveTiltPivot } from '../TiltOnScroll/tilt-on-scroll-params';
 
@@ -17,6 +17,16 @@ export const ROTATE_ON_SCROLL_DEFAULTS = {
   pivot: 'center',
   /** Spin sense while scrolling (CSS/GSAP: positive = clockwise). */
   direction: 'clockwise' as RotateDirection,
+  /**
+   * Degrees of |rotation| between PixelTrail bursts when `pixelTrail` is on.
+   * Keep in sync with `ROTATE_PIXEL_TRAIL_EVERY_DEG` in `lib/pixel-trail`.
+   */
+  pixelTrailEveryDegrees: 6,
+  /**
+   * Particles per PixelTrail burst when `pixelTrail` is on.
+   * Keep in sync with `PIXEL_TRAIL_SCROLL_BURST.count` in `lib/pixel-trail`.
+   */
+  pixelTrailCount: 16,
 } as const;
 
 /**
@@ -48,6 +58,30 @@ export function readRotateDirection(el: HTMLElement): RotateDirection {
     return 'counterclockwise';
   }
   return 'clockwise';
+}
+
+/**
+ * Degrees of |rotation| between PixelTrail bursts (`data-rotate-pixel-trail-every-deg`).
+ * Invalid / missing → default shared rotate interval.
+ */
+export function readRotatePixelTrailEveryDegrees(el: HTMLElement): number {
+  const raw = el.dataset.rotatePixelTrailEveryDeg;
+  const n = raw === undefined ? Number.NaN : Number(raw);
+  return Number.isFinite(n) && n > 0
+    ? n
+    : ROTATE_ON_SCROLL_DEFAULTS.pixelTrailEveryDegrees;
+}
+
+/**
+ * Particles per PixelTrail burst (`data-rotate-pixel-trail-count`).
+ * Invalid / missing → shared scroll-burst count.
+ */
+export function readRotatePixelTrailCount(el: HTMLElement): number {
+  const raw = el.dataset.rotatePixelTrailCount;
+  const n = raw === undefined ? Number.NaN : Number(raw);
+  return Number.isFinite(n) && n > 0
+    ? Math.floor(n)
+    : ROTATE_ON_SCROLL_DEFAULTS.pixelTrailCount;
 }
 
 /**

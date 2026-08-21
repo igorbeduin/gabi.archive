@@ -9,12 +9,19 @@
  * half the composition default 0.075 so the star stays slower for reuse of
  * the shared default elsewhere; center pivot). Collage CSS crops the 1080
  * artboard; rotate fills that box.
- * `pixelTrail` — emit the same PixelTrail scroll bursts as the chaveiro
- * while the star accumulates rotation on scroll.
+ *
+ * `pixelTrail` — scroll bursts while spinning. Star knobs are sparser than the
+ * shared RotateOnScroll defaults (every 6° × count 16): every 30° × count 3
+ * → ~(6/30)×(3/16) ≈ 3.75% of baseline particles (~96% fewer).
  */
 import RotateOnScroll from '@ui/RotateOnScroll/RotateOnScroll.astro';
 ---
 
-<RotateOnScroll speed={0.0375} pixelTrail>
+<RotateOnScroll
+  speed={0.0375}
+  pixelTrail
+  pixelTrailEveryDegrees={30}
+  pixelTrailCount={3}
+>
   <img src="/images/estrelinha.png" alt="" draggable="false" />
 </RotateOnScroll>

@@ -275,8 +275,10 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     // Explicit star speed (half of RotateOnScroll default 0.075).
     await expect(rotate).toHaveAttribute('data-rotate-speed', '0.0375');
     await expect(rotate).toHaveAttribute('data-rotate-pivot', 'center');
-    // Opt-in PixelTrail bursts while spinning (same scroll burst as chaveiro).
+    // Opt-in PixelTrail bursts while spinning (sparser than shared defaults).
     await expect(rotate).toHaveAttribute('data-rotate-pixel-trail', '');
+    await expect(rotate).toHaveAttribute('data-rotate-pixel-trail-every-deg', '30');
+    await expect(rotate).toHaveAttribute('data-rotate-pixel-trail-count', '3');
     await expect(rotate.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
     await expect(star.locator('img[src="/images/estrelinha.png"]')).toHaveCount(1);
   });

@@ -14,7 +14,7 @@ describe('PIXEL_TRAIL_DEFAULTS density', () => {
     expect(PIXEL_TRAIL_DEFAULTS.emitCount).toBe(16);
   });
 
-  it('shares scroll-burst config for chaveiro and RotateOnScroll', () => {
+  it('shares scroll-burst defaults for chaveiro and RotateOnScroll', () => {
     expect(PIXEL_TRAIL_SCROLL_BURST.mode).toBe('pop');
     expect(PIXEL_TRAIL_SCROLL_BURST.count).toBe(16);
     expect(ROTATE_PIXEL_TRAIL_EVERY_DEG).toBe(6);

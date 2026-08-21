@@ -3,11 +3,7 @@
  * Accumulates angle from |deltaY| while scrolling; idle leaves the last angle.
  */
 import { gsap } from 'gsap';
-import {
-  getPixelTrail,
-  PIXEL_TRAIL_SCROLL_BURST,
-  ROTATE_PIXEL_TRAIL_EVERY_DEG,
-} from '../../../lib/pixel-trail';
+import { getPixelTrail, PIXEL_TRAIL_SCROLL_BURST } from '../../../lib/pixel-trail';
 import {
   SCROLL_OBSERVER_EVENTS,
   type ScrollObserverWheelDetail,
@@ -15,6 +11,8 @@ import {
 import {
   readRotateDirection,
   readRotatePivot,
+  readRotatePixelTrailCount,
+  readRotatePixelTrailEveryDegrees,
   readRotateSpeed,
   rotationDeltaFromScroll,
 } from './rotate-on-scroll-params';
@@ -24,6 +22,8 @@ export {
   type RotateDirection,
   readRotateDirection,
   readRotatePivot,
+  readRotatePixelTrailCount,
+  readRotatePixelTrailEveryDegrees,
   readRotateSpeed,
   resolveRotatePivot,
   rotationDeltaFromScroll,
@@ -113,7 +113,8 @@ export function bindRotateOnScroll(
       return;
     }
     absDegreesSinceEmit += rotationAbsDelta;
-    if (absDegreesSinceEmit < ROTATE_PIXEL_TRAIL_EVERY_DEG) {
+    const everyDeg = readRotatePixelTrailEveryDegrees(target);
+    if (absDegreesSinceEmit < everyDeg) {
       return;
     }
     absDegreesSinceEmit = 0;
@@ -123,7 +124,7 @@ export function bindRotateOnScroll(
     }
     trail.emitFromElement(target, {
       mode: PIXEL_TRAIL_SCROLL_BURST.mode,
-      count: PIXEL_TRAIL_SCROLL_BURST.count,
+      count: readRotatePixelTrailCount(target),
       biasX: scrollBiasXFromDeltaY(deltaY),
     });
   };

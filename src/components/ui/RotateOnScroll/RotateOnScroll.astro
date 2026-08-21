@@ -48,6 +48,16 @@ interface Props {
    * Default `false`.
    */
   pixelTrail?: boolean;
+  /**
+   * Degrees of |rotation| between PixelTrail bursts when `pixelTrail` is on.
+   * Default `ROTATE_ON_SCROLL_DEFAULTS.pixelTrailEveryDegrees` (6).
+   */
+  pixelTrailEveryDegrees?: number;
+  /**
+   * Particles per PixelTrail burst when `pixelTrail` is on.
+   * Default `ROTATE_ON_SCROLL_DEFAULTS.pixelTrailCount` (16).
+   */
+  pixelTrailCount?: number;
 }
 
 const {
@@ -57,6 +67,8 @@ const {
   speed = ROTATE_ON_SCROLL_DEFAULTS.speed,
   pivot = ROTATE_ON_SCROLL_DEFAULTS.pivot,
   pixelTrail = false,
+  pixelTrailEveryDegrees = ROTATE_ON_SCROLL_DEFAULTS.pixelTrailEveryDegrees,
+  pixelTrailCount = ROTATE_ON_SCROLL_DEFAULTS.pixelTrailCount,
 } = Astro.props;
 
 const rootClass = ['rotate-on-scroll', className].filter(Boolean).join(' ');
@@ -75,6 +87,10 @@ const directionNormalized: RotateDirection =
         data-rotate-speed={String(speed)}
         data-rotate-pivot={pivot}
         data-rotate-pixel-trail={pixelTrail ? '' : undefined}
+        data-rotate-pixel-trail-every-deg={
+          pixelTrail ? String(pixelTrailEveryDegrees) : undefined
+        }
+        data-rotate-pixel-trail-count={pixelTrail ? String(pixelTrailCount) : undefined}
         style={`--rotate-on-scroll-pivot: ${transformOrigin};`}
       >
         <slot />

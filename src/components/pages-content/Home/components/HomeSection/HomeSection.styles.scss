@@ -20,6 +20,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    overflow: visible;
   }
 
   &__body {
@@ -58,6 +59,12 @@
   .home-section__resize,
   .home-section__hud {
     display: flex;
+  }
+
+  // translateY creates a stacking context; later sections (nav) would paint over
+  // the hint's overflowing TextComposition HUD without this bump.
+  &.home-section--hint {
+    z-index: 2;
   }
 }
 

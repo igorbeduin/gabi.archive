@@ -4,6 +4,7 @@ import {
   HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_COLLAGE_STORAGE_KEY,
   mergeHomeCollageItems,
+  mergeHomeTexts,
   parseHomeCollagePersist,
   readHomeCollagePersist,
   writeHomeCollagePersist,
@@ -127,6 +128,110 @@ describe('collage home persist', () => {
     ]);
     expect(merged.sections?.stage?.width).toBe(1100);
     expect(merged.items.main?.x).toBe(1);
+  });
+
+  it('parses texts by id, clamps copy, and validates enums', () => {
+    const parsed = parseHomeCollagePersist(
+      JSON.stringify({
+        v: 1,
+        items: {},
+        texts: {
+          hint: {
+            id: 'ignored',
+            text: 'a'.repeat(600),
+            textSize: 'lg',
+            fontWeight: 'bold',
+            fontFamily: 'pixel',
+            italic: true,
+          },
+          navLabel: {
+            id: 'navLabel',
+            text: 'Arquivo',
+            textSize: 'nope',
+            fontWeight: 'heavy',
+            fontFamily: 'comic',
+            italic: 'yes',
+          },
+        },
+      })
+    );
+    expect(parsed?.texts?.hint).toMatchObject({
+      id: 'hint',
+      text: 'a'.repeat(500),
+      textSize: 'lg',
+      fontWeight: 'bold',
+      fontFamily: 'pixel',
+      italic: true,
+    });
+    expect(parsed?.texts?.navLabel).toMatchObject({
+      id: 'navLabel',
+      text: 'Arquivo',
+      textSize: 'xs',
+      fontWeight: 'regular',
+      fontFamily: 'body',
+      italic: false,
+    });
+  });
+
+  it('merges one text id without overwriting another', () => {
+    const existing = parseHomeCollagePersist(
+      JSON.stringify({
+        v: 1,
+        items: { main: { id: 'main', x: 1, y: 2 } },
+        sections: {
+          hint: { id: 'hint', y: 0, height: 56, background: '#c6e4ff' },
+        },
+        texts: {
+          hint: {
+            id: 'hint',
+            text: 'hint copy',
+            textSize: 'xs',
+            fontWeight: 'regular',
+            fontFamily: 'body',
+            italic: false,
+          },
+          navLabel: {
+            id: 'navLabel',
+            text: 'keep me',
+            textSize: 'sm',
+            fontWeight: 'bold',
+            fontFamily: 'display',
+            italic: true,
+          },
+        },
+      })
+    );
+
+    const merged = mergeHomeTexts(existing, [
+      {
+        id: 'hint',
+        text: 'updated hint',
+        textSize: 'xl',
+        fontWeight: 'bold',
+        fontFamily: 'pixel',
+        italic: true,
+      },
+    ]);
+
+    expect(merged.items.main?.x).toBe(1);
+    expect(merged.sections?.hint?.height).toBe(56);
+    expect(merged.texts?.hint).toMatchObject({
+      id: 'hint',
+      text: 'updated hint',
+      textSize: 'xl',
+      fontFamily: 'pixel',
+    });
+    expect(merged.texts?.navLabel).toMatchObject({
+      id: 'navLabel',
+      text: 'keep me',
+      fontFamily: 'display',
+    });
+
+    const itemsMerged = mergeHomeCollageItems(merged, [
+      { id: 'main', x: 9, y: 8, scale: 1, rotation: 0, z: 1 },
+    ]);
+    expect(itemsMerged.texts?.navLabel?.text).toBe('keep me');
+    expect(itemsMerged.items.main?.x).toBe(9);
   });
 
   it('reads and clears localStorage', () => {

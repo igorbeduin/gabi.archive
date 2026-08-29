@@ -1,0 +1,125 @@
+// TextComposition — reusable copy + typography HUD (debug chrome).
+@use '../../../styles/variables' as *;
+@use '../../../styles/typography' as *;
+
+.text-composition {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  color: inherit;
+  font-family: $font-body;
+  font-size: $text-xs;
+  font-weight: 400;
+  font-style: normal;
+  text-align: center;
+
+  &[data-font-family='body'] {
+    font-family: $font-body;
+  }
+
+  &[data-font-family='display'] {
+    font-family: $font-display;
+  }
+
+  &[data-font-family='pixel'] {
+    font-family: $font-pixel;
+  }
+
+  &[data-text-size='xs'] {
+    font-size: $text-xs;
+  }
+
+  &[data-text-size='sm'] {
+    font-size: $text-sm;
+  }
+
+  &[data-text-size='base'] {
+    font-size: $text-base;
+  }
+
+  &[data-text-size='lg'] {
+    font-size: $text-lg;
+  }
+
+  &[data-text-size='xl'] {
+    font-size: $text-xl;
+  }
+
+  &[data-font-weight='regular'] {
+    font-weight: 400;
+  }
+
+  &[data-font-weight='bold'] {
+    font-weight: 700;
+  }
+
+  &[data-italic='true'] {
+    font-style: italic;
+  }
+
+  &__body {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+  }
+
+  &__hud {
+    display: none;
+    position: absolute;
+    // Sit above the line so HomeNav (next stacking context) cannot cover it.
+    // Offset left of the section drag (0.35 + 1.6 + 0.2).
+    bottom: calc(100% + 0.35rem);
+    left: 2.15rem;
+    z-index: 2147483646;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 11rem;
+    max-width: min(18rem, calc(100% - 2.5rem));
+    padding: 0.35rem 0.4rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.95);
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.2;
+    text-align: left;
+    pointer-events: auto;
+
+    label {
+      display: grid;
+      grid-template-columns: 2.4rem 1fr;
+      align-items: start;
+      gap: 0.25rem;
+      margin: 0;
+    }
+
+    textarea,
+    select {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      padding: 0.15rem 0.25rem;
+      border: 1px solid $color-text-dark;
+      background: $color-bg-light;
+      font-family: $font-body;
+      font-size: $text-xs;
+    }
+
+    textarea {
+      min-height: 2.6rem;
+      resize: vertical;
+    }
+
+    input[type='checkbox'] {
+      margin: 0.15rem 0 0;
+      justify-self: start;
+    }
+  }
+}
+
+#home-container[data-debug-active='true'] .text-composition__hud,
+[data-text-composition-hud='on'] .text-composition__hud {
+  display: flex;
+}

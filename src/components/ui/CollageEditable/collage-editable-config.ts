@@ -54,6 +54,11 @@ export type CollageEditorConfig = {
   textSize?: CollageSelectControl;
   /** Aptos weight: regular | bold (`fontWeight` in dump). */
   fontWeight?: CollageSelectControl;
+  /**
+   * Body / display / pixel (`fontFamily` in dump).
+   * Documents the TextComposition contract; Home hint is not a CollageEditable.
+   */
+  fontFamily?: CollageSelectControl;
 };
 
 /** Image / star / text-label items: drag + scale + rotation. */
@@ -63,13 +68,14 @@ export const COLLAGE_IMAGE_CONFIG: CollageEditorConfig = {
   rotation: { min: -180, max: 180, step: 1, default: 0 },
 };
 
-/** Hint line: image transforms + body typography. */
+/** Hint line: image transforms + body typography (contract; Home uses TextComposition). */
 export const COLLAGE_HINT_CONFIG: CollageEditorConfig = {
   drag: true,
   scale: { min: 0.2, step: 0.01, default: 1 },
   rotation: { min: -180, max: 180, step: 1, default: 0 },
   textSize: { options: COLLAGE_TEXT_SIZES, default: 'xs' },
   fontWeight: { options: COLLAGE_FONT_WEIGHTS, default: 'regular' },
+  fontFamily: { options: ['body', 'display', 'pixel'], default: 'body' },
 };
 
 /** Nav menu: drag + gap + title size (no scale/rotation). */

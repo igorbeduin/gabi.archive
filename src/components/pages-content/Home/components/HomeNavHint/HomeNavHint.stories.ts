@@ -1,5 +1,5 @@
 import HomeNavHint from './HomeNavHint.astro';
-import '@ui/CollageEditable/CollageEditable.styles.scss';
+import '@ui/TextComposition/TextComposition.styles.scss';
 import './HomeNavHint.styles.scss';
 
 const meta = {
@@ -11,7 +11,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Linha de convite acima da navegação da Home (`<p class="home-nav-hint">`). Na Home a peça é envolvida com `CollageEditable` id=`hint` e `COLLAGE_HINT_CONFIG` (`collage__hint` no wrapper; controles de textSize + fontWeight no debug), irmã de `HomeNav` dentro de `.collage__footer`.',
+          'Primeiro consumidor de `TextComposition` (`id="hint"`). Na Home a peça fica centrada na seção Y-only `collage__hint`; cópia e tipografia persistem em `gabi:home-collage` → `texts.hint`.',
       },
     },
   },

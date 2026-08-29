@@ -127,6 +127,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   import { bindScrollObserver } from '../../ui/ScrollObserver/scroll-observer';
   import { homePerfMark, homePerfTimeSync, installHomePerf } from '../../../lib/home-perf';
   import { initHomeSections } from './components/HomeSection/home-section';
+  import { initTextCompositions } from '../../ui/TextComposition/text-composition';
 
   installHomePerf();
 
@@ -168,9 +169,11 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       disposeHomeSections = undefined;
       return;
     }
-    const unbind = initHomeSections(home);
+    const unbindSections = initHomeSections(home);
+    const unbindTexts = initTextCompositions(home);
     const cleanup = () => {
-      unbind();
+      unbindSections();
+      unbindTexts();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeHomeSections === cleanup) {
         disposeHomeSections = undefined;

@@ -1,0 +1,123 @@
+---
+/**
+ * TextComposition — reusable copy + typography composition item.
+ * Persist keyed by `id` under `gabi:home-collage` → `texts`.
+ * HUD is visible when Home Debug is on (`data-debug-active`).
+ */
+import {
+  COLLAGE_FONT_WEIGHTS,
+  COLLAGE_TEXT_SIZES,
+  type CollageFontWeight,
+  type CollageTextSize,
+} from '@ui/CollageEditable/collage-editable-config';
+import {
+  TEXT_COMPOSITION_FONT_FAMILIES,
+  TEXT_COMPOSITION_HINT_DEFAULT,
+  type TextCompositionFontFamily,
+} from '@ui/CollageEditable/collage-home-persist';
+import './TextComposition.styles.scss';
+
+interface Props {
+  /** Stable persist id (`hint`, …). */
+  id: string;
+  /** SSR default copy. */
+  text?: string;
+  textSize?: CollageTextSize;
+  fontWeight?: CollageFontWeight;
+  fontFamily?: TextCompositionFontFamily;
+  italic?: boolean;
+  class?: string;
+}
+
+const {
+  id,
+  text = TEXT_COMPOSITION_HINT_DEFAULT.text,
+  textSize = TEXT_COMPOSITION_HINT_DEFAULT.textSize,
+  fontWeight = TEXT_COMPOSITION_HINT_DEFAULT.fontWeight,
+  fontFamily = TEXT_COMPOSITION_HINT_DEFAULT.fontFamily,
+  italic = false,
+  class: className,
+} = Astro.props;
+
+const size: CollageTextSize = COLLAGE_TEXT_SIZES.includes(textSize) ? textSize : 'xs';
+const weight: CollageFontWeight = COLLAGE_FONT_WEIGHTS.includes(fontWeight)
+  ? fontWeight
+  : 'regular';
+const family: TextCompositionFontFamily = TEXT_COMPOSITION_FONT_FAMILIES.includes(fontFamily)
+  ? fontFamily
+  : 'body';
+
+const rootClass = ['text-composition', className].filter(Boolean).join(' ');
+const familyLabels: Record<TextCompositionFontFamily, string> = {
+  body: 'Aptos',
+  display: 'Display',
+  pixel: 'Pixel',
+};
+---
+
+<div
+  class={rootClass}
+  data-text-composition={id}
+  data-text-size={size}
+  data-font-weight={weight}
+  data-font-family={family}
+  data-italic={String(italic)}
+>
+  <p class="text-composition__body" data-text-composition-body>{text}</p>
+
+  <div class="text-composition__hud" data-text-composition-hud>
+    <label>
+      <span>Txt</span>
+      <textarea
+        data-text-composition-text
+        maxlength="500"
+        rows="2"
+        aria-label={`Texto — ${id}`}>{text}</textarea>
+    </label>
+    <label>
+      <span>Fam</span>
+      <select data-text-composition-family aria-label={`Família — ${id}`}>
+        {
+          TEXT_COMPOSITION_FONT_FAMILIES.map((option) => (
+            <option value={option} selected={option === family}>
+              {familyLabels[option]}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <label>
+      <span>Tam</span>
+      <select data-text-composition-size aria-label={`Tamanho — ${id}`}>
+        {
+          COLLAGE_TEXT_SIZES.map((option) => (
+            <option value={option} selected={option === size}>
+              {option}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <label>
+      <span>Peso</span>
+      <select data-text-composition-weight aria-label={`Peso — ${id}`}>
+        {
+          COLLAGE_FONT_WEIGHTS.map((option) => (
+            <option value={option} selected={option === weight}>
+              {option}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <label>
+      <span>Itá</span>
+      <input
+        type="checkbox"
+        data-text-composition-italic
+        checked={italic}
+        aria-label={`Itálico — ${id}`}
+      />
+    </label>
+  </div>
+</div>

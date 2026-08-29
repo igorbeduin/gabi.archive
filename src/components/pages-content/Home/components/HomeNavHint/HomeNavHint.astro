@@ -1,10 +1,12 @@
 ---
+import { TEXT_COMPOSITION_DEFAULT_HINT_TEXT } from '@ui/CollageEditable/collage-home-persist';
 /**
- * HomeNavHint — linha de convite acima da nav da Home.
+ * HomeNavHint — first TextComposition consumer (`id="hint"`).
  *
- * Presentational (`<p>`). Home wraps the line in a Y-only `HomeSection`
- * (`collage__hint`); the inner text is centered and is not a sticker.
+ * Thin wrapper: copy + typography live on TextComposition (HUD + persist).
+ * Home still wraps this line in a Y-only `HomeSection` (`collage__hint`).
  */
+import TextComposition from '@ui/TextComposition/TextComposition.astro';
 import './HomeNavHint.styles.scss';
 
 interface Props {
@@ -13,10 +15,9 @@ interface Props {
   class?: string;
 }
 
-const { text = '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)', class: className } =
-  Astro.props;
+const { text = TEXT_COMPOSITION_DEFAULT_HINT_TEXT, class: className } = Astro.props;
 
 const rootClass = ['home-nav-hint', className].filter(Boolean).join(' ');
 ---
 
-<p class={rootClass}>{text}</p>
+<TextComposition id="hint" text={text} class={rootClass} />

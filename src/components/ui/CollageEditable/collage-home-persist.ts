@@ -5,10 +5,12 @@
  * (position, scale, rotation, typography) keyed by item id with merge-on-save.
  */
 
-import type {
-  CollageFontWeight,
-  CollageTextSize,
-  CollageTitleSize,
+import {
+  COLLAGE_FONT_WEIGHTS,
+  COLLAGE_TEXT_SIZES,
+  type CollageFontWeight,
+  type CollageTextSize,
+  type CollageTitleSize,
 } from './collage-editable-config';
 
 export const HOME_COLLAGE_STORAGE_KEY = 'gabi:home-collage';
@@ -123,12 +125,46 @@ export const HOME_SECTION_DEFAULTS: Record<HomeSectionId, HomeSectionRecord> = {
 
 export const HOME_SECTION_IDS: readonly HomeSectionId[] = ['stage', 'hint', 'nav'];
 
+export type TextCompositionFontFamily = 'body' | 'display' | 'pixel';
+
+export const TEXT_COMPOSITION_FONT_FAMILIES: readonly TextCompositionFontFamily[] = [
+  'body',
+  'display',
+  'pixel',
+];
+
+export const TEXT_COMPOSITION_MAX_CHARS = 500;
+
+export const TEXT_COMPOSITION_DEFAULT_HINT_TEXT =
+  '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)';
+
+/** Copy + typography for a TextComposition instance, keyed by stable id. */
+export type TextCompositionRecord = {
+  id: string;
+  text: string;
+  textSize: CollageTextSize;
+  fontWeight: CollageFontWeight;
+  fontFamily: TextCompositionFontFamily;
+  italic: boolean;
+};
+
+export const TEXT_COMPOSITION_HINT_DEFAULT: TextCompositionRecord = {
+  id: 'hint',
+  text: TEXT_COMPOSITION_DEFAULT_HINT_TEXT,
+  textSize: 'xs',
+  fontWeight: 'regular',
+  fontFamily: 'body',
+  italic: false,
+};
+
 export type HomeCollagePersistV1 = {
   v: 1;
   /** Item params keyed by stable collage id (`main`, `g`, `polaroid`, …). */
   items: Record<string, HomeCollageItemRecord>;
   /** Home flex sections (`stage`, `hint`, `nav`). */
   sections?: Record<string, HomeSectionRecord>;
+  /** TextComposition instances keyed by id (`hint`, …). */
+  texts?: Record<string, TextCompositionRecord>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -204,6 +240,43 @@ function parseSection(raw: unknown): HomeSectionRecord | null {
   return section;
 }
 
+function isTextSize(value: string): value is CollageTextSize {
+  return (COLLAGE_TEXT_SIZES as readonly string[]).includes(value);
+}
+
+function isFontWeight(value: string): value is CollageFontWeight {
+  return (COLLAGE_FONT_WEIGHTS as readonly string[]).includes(value);
+}
+
+function isFontFamily(value: string): value is TextCompositionFontFamily {
+  return (TEXT_COMPOSITION_FONT_FAMILIES as readonly string[]).includes(value);
+}
+
+function clampText(value: string): string {
+  return value.slice(0, TEXT_COMPOSITION_MAX_CHARS);
+}
+
+function parseTextComposition(raw: unknown): TextCompositionRecord | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id.length === 0) {
+    return null;
+  }
+  const text = typeof raw.text === 'string' ? clampText(raw.text) : '';
+  const textSize =
+    typeof raw.textSize === 'string' && isTextSize(raw.textSize) ? raw.textSize : 'xs';
+  const fontWeight =
+    typeof raw.fontWeight === 'string' && isFontWeight(raw.fontWeight) ? raw.fontWeight : 'regular';
+  const fontFamily =
+    typeof raw.fontFamily === 'string' && isFontFamily(raw.fontFamily) ? raw.fontFamily : 'body';
+  return {
+    id: raw.id,
+    text,
+    textSize,
+    fontWeight,
+    fontFamily,
+    italic: raw.italic === true,
+  };
+}
+
 export function parseHomeCollagePersist(raw: string | null): HomeCollagePersistV1 | null {
   if (!raw) {
     return null;
@@ -231,12 +304,28 @@ export function parseHomeCollagePersist(raw: string | null): HomeCollagePersistV
         }
       }
     }
-    if (Object.keys(items).length === 0 && Object.keys(sections).length === 0) {
+    const texts: Record<string, TextCompositionRecord> = {};
+    if (isRecord(parsed.texts)) {
+      for (const [key, value] of Object.entries(parsed.texts)) {
+        const text = parseTextComposition(value);
+        if (text) {
+          texts[key] = { ...text, id: key };
+        }
+      }
+    }
+    if (
+      Object.keys(items).length === 0 &&
+      Object.keys(sections).length === 0 &&
+      Object.keys(texts).length === 0
+    ) {
       return null;
     }
     const result: HomeCollagePersistV1 = { v: 1, items };
     if (Object.keys(sections).length > 0) {
       result.sections = sections;
+    }
+    if (Object.keys(texts).length > 0) {
+      result.texts = texts;
     }
     return result;
   } catch {
@@ -277,7 +366,7 @@ export function mergeHomeCollageItems(
   for (const item of current) {
     items[item.id] = item;
   }
-  return { v: 1, items, sections: existing?.sections };
+  return { v: 1, items, sections: existing?.sections, texts: existing?.texts };
 }
 
 export function mergeHomeSections(
@@ -288,7 +377,18 @@ export function mergeHomeSections(
   for (const section of current) {
     sections[section.id] = section;
   }
-  return { v: 1, items: existing?.items ?? {}, sections };
+  return { v: 1, items: existing?.items ?? {}, sections, texts: existing?.texts };
+}
+
+export function mergeHomeTexts(
+  existing: HomeCollagePersistV1 | null,
+  current: TextCompositionRecord[]
+): HomeCollagePersistV1 {
+  const texts = { ...(existing?.texts ?? {}) };
+  for (const text of current) {
+    texts[text.id] = text;
+  }
+  return { v: 1, items: existing?.items ?? {}, sections: existing?.sections, texts };
 }
 
 export function mergeAndWriteHomeCollagePersist(
@@ -302,4 +402,9 @@ export function mergeAndWriteHomeCollagePersist(
 export function mergeAndWriteHomeSections(key: string, current: HomeSectionRecord[]): void {
   const existing = readHomeCollagePersist(key);
   writeHomeCollagePersist(key, mergeHomeSections(existing, current));
+}
+
+export function mergeAndWriteHomeTexts(key: string, current: TextCompositionRecord[]): void {
+  const existing = readHomeCollagePersist(key);
+  writeHomeCollagePersist(key, mergeHomeTexts(existing, current));
 }

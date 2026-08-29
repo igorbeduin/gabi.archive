@@ -68,7 +68,12 @@ export {
   HOME_SECTION_IDS,
   mergeHomeCollageItems,
   mergeHomeSections,
+  mergeHomeTexts,
   parseHomeCollagePersist,
+  TEXT_COMPOSITION_DEFAULT_HINT_TEXT,
+  TEXT_COMPOSITION_FONT_FAMILIES,
+  TEXT_COMPOSITION_HINT_DEFAULT,
+  TEXT_COMPOSITION_MAX_CHARS,
 } from './collage-home-persist';
 export {
   COLAGENS_STORAGE_KEY,

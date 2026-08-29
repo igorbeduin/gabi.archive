@@ -24,6 +24,25 @@ export function isR2Active(): boolean {
 }
 
 /**
+ * Public JSON prefix for catalog manifests (`archive.manifest.json`, etc.).
+ * Override with PUBLIC_MEDIA_MANIFEST_BASE; otherwise `{mediaBase}/catalogs`.
+ */
+export function getManifestBaseUrl(): string {
+  const envBase =
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.PUBLIC_MEDIA_MANIFEST_BASE
+      : typeof process !== 'undefined' && process.env
+        ? process.env.PUBLIC_MEDIA_MANIFEST_BASE
+        : undefined;
+
+  if (envBase?.trim()) {
+    return envBase.replace(/\/+$/, '');
+  }
+
+  return `${getMediaBaseUrl()}/catalogs`;
+}
+
+/**
  * Resolve a storage key to a public URL.
  * - Absolute http(s) keys pass through.
  * - With `baseUrl`: `${base}/${key}` (falls back to `/images/${key}` if baseUrl is explicitly empty string).

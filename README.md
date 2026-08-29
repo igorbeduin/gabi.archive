@@ -96,7 +96,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 │   ├── tests/
 │   └── wrangler.toml          # Pages gabi-archive (sem R2 write)
 ├── apps/admin/                # @gabi/admin — painel
-│   ├── functions/             # POST /api/archive/upload + manifest
+│   ├── functions/             # upload/delete media + PUT catalogs/showcase
 │   ├── src/pages/admin/       # rotas permanecem /admin/...
 │   └── wrangler.toml          # Pages gabi-archive-admin + R2_BUCKET
 ├── packages/catalog/          # Zod, fetchCatalog, manifests JSON

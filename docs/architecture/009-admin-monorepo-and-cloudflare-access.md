@@ -81,8 +81,10 @@ Admin uses `AdminLayout.astro` (noindex, no NavMenu / GSAP / locked viewport). L
 - Public e2e asserts `GET /admin` → 404.
 - Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`.
 - Admin can stay CLI-only until a second Git Pages project is desired.
-- Out of scope: custom domain, Gabi’s email on the policy, CRUD rewrite, complete Access JWT JWKS validation.
+- Out of scope: custom domain, Gabi’s email on the policy, complete Access JWT JWKS validation.
 
 ## Status of implementation
 
 Delivered on `feat/admin-monorepo`: workspace split, two Wrangler projects, Access docs, write Functions only on admin.
+
+CRUD against R2 (Acervo, Branding, Trabalhos) lives on the admin dashboard: sidebar shell, Zod-validated `PUT /api/catalogs/:name`, versioned object keys, runtime catalog fetch from `PUBLIC_MEDIA_MANIFEST_BASE` (or `{mediaBase}/catalogs`). The public site still needs that env + a rebuild to pick up new manifests.

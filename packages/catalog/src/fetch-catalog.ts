@@ -39,7 +39,17 @@ function catalogsDir(): string {
 }
 
 function showcaseDir(): string {
-  return path.join(process.cwd(), 'src/content/showcase');
+  const candidates = [
+    path.join(process.cwd(), 'src/content/showcase'),
+    path.join(process.cwd(), '../web/src/content/showcase'),
+    path.join(process.cwd(), 'apps/web/src/content/showcase'),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(dir)) {
+      return dir;
+    }
+  }
+  return candidates[0];
 }
 
 async function loadManifestJson(name: CatalogName): Promise<unknown> {

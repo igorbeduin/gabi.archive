@@ -1,0 +1,65 @@
+---
+import { isR2Active } from '@gabi/catalog';
+import { fetchCatalog, loadAllShowcaseCases } from '@gabi/catalog/fetch';
+
+interface Props {
+  category: 'branding' | 'trabalhos';
+}
+
+const { category } = Astro.props;
+const manifest = await fetchCatalog(category);
+const cases = await loadAllShowcaseCases();
+const bySlug = Object.fromEntries(
+  cases.filter((entry) => entry.category === category).map((entry) => [entry.slug, entry])
+);
+const hasR2 = isR2Active();
+const title = category === 'branding' ? 'Branding' : 'Trabalhos';
+const subtitle =
+  category === 'branding'
+    ? 'Projetos da listagem — o hover é o visual principal.'
+    : 'Projetos da listagem — hover na seleção, anexos opcionais na página.';
+---
+
+<div class="board" data-directory-board data-category={category}>
+  <header class="board__toolbar">
+    <div class="board__heading">
+      <h1>{title}</h1>
+      <p>{subtitle}</p>
+    </div>
+    <div class="board__status">
+      <span class="board__badge" data-total-count>{manifest.order.length}</span>
+      <span class={`board__badge board__badge--r2 ${hasR2 ? 'is-connected' : ''}`} data-r2-status>
+        {hasR2 ? 'R2 Conectado' : 'R2 off'}
+      </span>
+      <span class="board__badge" data-catalog-source>Catálogo local</span>
+    </div>
+    <div class="board__tools">
+      <input
+        type="search"
+        data-search-input
+        placeholder="Buscar título ou slug…"
+        aria-label={`Buscar ${title.toLowerCase()}`}
+      />
+      <button type="button" class="board__btn" data-action="new">Novo</button>
+      <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
+    </div>
+  </header>
+
+  <div class="board__body">
+    <div class="board__list board__list--hover" data-list></div>
+    <aside class="board__inspector" data-inspector></aside>
+  </div>
+
+  <div class="board__toast" data-toast role="status"></div>
+  <script type="application/json" data-ssg-manifest is:inline set:html={JSON.stringify(manifest)} />
+  <script type="application/json" data-ssg-cases is:inline set:html={JSON.stringify(bySlug)} />
+</div>
+
+<script>
+  import { mountDirectoryBoard } from '@lib/directory-board';
+
+  const root = document.querySelector('[data-directory-board]');
+  if (root instanceof HTMLElement) {
+    void mountDirectoryBoard(root);
+  }
+</script>

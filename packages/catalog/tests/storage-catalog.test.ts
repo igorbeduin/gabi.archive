@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_R2_MEDIA_BASE,
+  getManifestBaseUrl,
   getMediaBaseUrl,
   isR2Active,
   listArchiveEntries,
@@ -129,6 +130,12 @@ describe('R2 base and status helpers', () => {
     expect(DEFAULT_R2_MEDIA_BASE).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
     expect(getMediaBaseUrl()).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
     expect(isR2Active()).toBe(true);
+  });
+
+  it('derives manifest base from the media CDN when PUBLIC_MEDIA_MANIFEST_BASE is unset', () => {
+    expect(getManifestBaseUrl()).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/catalogs'
+    );
   });
 });
 

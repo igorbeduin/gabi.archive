@@ -30,6 +30,10 @@ Admin production env (set on the Pages project, both Production and Preview):
 | `REQUIRE_CF_ACCESS` | `1` |
 | Binding `R2_BUCKET` | bucket `gabi-archive-media` |
 
+On the **public** Pages project (`gabi-archive`), set `PUBLIC_MEDIA_MANIFEST_BASE` to `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/catalogs` and **rebuild** so listing pages read the JSON the admin saved (`archive.manifest.json`, `branding.manifest.json`, `trabalhos.manifest.json`). Bytes of media already use the public R2 URL; new keys appear on the next web build. Automatic rebuild (deploy hook) is out of this round.
+
+The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`. All sit behind Access.
+
 Do **not** set `CFP_PASSWORD` on the admin project.
 
 ## 1. Pages project and deploy
@@ -106,8 +110,8 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 | Incognito `https://gabi-archive.pages.dev/admin` | After the pre-launch password (if `CFP_PASSWORD` is set), **404** — not the Home fallback. Without the cookie, the courtesy password form is shown first. |
 | Incognito `https://gabi-archive-admin.pages.dev/admin` | Redirect to Google |
 | Google account **not** in the allowlist | Blocked |
-| Logged in as `Beduinigor@gmail.com` | Archive Manager UI |
-| `POST /api/archive/upload` without Access cookie | Access login or **401** from `REQUIRE_CF_ACCESS` — never an anonymous R2 `put` |
+| Logged in as `Beduinigor@gmail.com` | Admin dashboard (Acervo / Branding / Trabalhos) |
+| `POST /api/media/upload` without Access cookie | Access login or **401** from `REQUIRE_CF_ACCESS` — never an anonymous R2 `put` |
 
 Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploads with `npm run pages:dev -w @gabi/admin` (Wrangler) when you need Functions.
 

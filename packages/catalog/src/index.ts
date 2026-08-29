@@ -6,6 +6,7 @@ export {
 } from './entries';
 export {
   DEFAULT_R2_MEDIA_BASE,
+  getManifestBaseUrl,
   getMediaBaseUrl,
   isR2Active,
   resolveMediaUrl,

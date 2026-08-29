@@ -1,7 +1,9 @@
 ---
 import { getMediaBaseUrl } from '@gabi/catalog';
 import SeoHead from '@ui/SeoHead/SeoHead.astro';
+import AdminNav from '../components/AdminNav.astro';
 import '../styles/admin-global.scss';
+import '../styles/dashboard.scss';
 
 interface Props {
   title: string;
@@ -28,20 +30,11 @@ const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+
     <SeoHead title={title} description={description} noindex />
   </head>
   <body class="bg-dark" data-path={Astro.url.pathname} data-public-origin={publicSiteOrigin || undefined}>
-    <main id="main-content" class="admin-shell">
-      <slot />
-    </main>
+    <div class="admin-app">
+      <AdminNav />
+      <main id="main-content" class="admin-shell">
+        <slot />
+      </main>
+    </div>
   </body>
 </html>
-
-<style lang="scss">
-  body {
-    min-height: 100dvh;
-    background-color: $color-bg-dark;
-    color: $color-text-light;
-  }
-
-  .admin-shell {
-    min-height: 100dvh;
-  }
-</style>

@@ -3,10 +3,8 @@ import { defaultHomeNavItems, type HomeNavItem } from '@lib/home-nav';
 /**
  * HomeNav — barra de menu da Home: links com HaloTitle.
  *
- * Presentational (`<nav>`). Home wraps with CollageEditable id=`nav`
- * (`COLLAGE_NAV_CONFIG`, class `collage__nav-editor`) as a sibling of
- * `HomeNavHint` in `.collage__footer`. Editor gap/size live in
- * `CollageEditable.styles.scss`.
+ * Presentational (`<nav>`). Home wraps the menu in a Y-only `HomeSection`
+ * (`collage__nav-editor`); the inner nav is centered and is not a sticker.
  *
  * Cada item declara explicitamente:
  * - `href` — destino do click

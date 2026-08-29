@@ -1,0 +1,126 @@
+---
+/**
+ * HomeSection — flex-column layout item (Y-only drag, height, contrast bg).
+ * Collage stage also exposes width. Inner stickers stay in CollageEditable.
+ */
+import {
+  COLLAGE_SECTION_CONFIG,
+  COLLAGE_STAGE_SECTION_CONFIG,
+} from '@ui/CollageEditable/collage-editable-config';
+import {
+  HOME_SECTION_DEFAULTS,
+  type HomeSectionId,
+} from '@ui/CollageEditable/collage-home-persist';
+import './HomeSection.styles.scss';
+
+interface Props {
+  id: HomeSectionId;
+  class?: string;
+}
+
+const { id, class: className } = Astro.props;
+const defaults = HOME_SECTION_DEFAULTS[id];
+const config = id === 'stage' ? COLLAGE_STAGE_SECTION_CONFIG : COLLAGE_SECTION_CONFIG;
+const configJson = JSON.stringify(config);
+
+const labels: Record<HomeSectionId, string> = {
+  stage: 'colagem',
+  hint: 'hint',
+  nav: 'navegação',
+};
+
+const extraClass = id === 'stage' ? '' : id === 'hint' ? 'collage__hint' : 'collage__nav-editor';
+const rootClass = ['home-section', `home-section--${id}`, extraClass, className]
+  .filter(Boolean)
+  .join(' ');
+
+const styleParts = [
+  `--home-section-y: ${defaults.y}px`,
+  `--home-section-bg: ${defaults.background}`,
+  `height: ${defaults.height}px`,
+];
+if (defaults.width != null) {
+  styleParts.push(`width: ${defaults.width}px`);
+}
+---
+
+<section
+  class={rootClass}
+  data-home-section={id}
+  data-collage-config={configJson}
+  style={styleParts.join('; ')}
+  aria-label={`Seção ${labels[id]}`}
+>
+  <button
+    type="button"
+    class="home-section__drag"
+    data-home-section-drag
+    aria-label={`Mover seção ${labels[id]}`}
+  >
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M8 1.2 4.8 5h2.1v6H4.8L8 14.8 11.2 11H9.1V5h2.1z"></path>
+    </svg>
+  </button>
+
+  <div class="home-section__hud" data-home-section-hud>
+    <label>
+      <span>Y</span>
+      <input
+        type="number"
+        data-home-section-y
+        step="1"
+        value={defaults.y}
+        aria-label={`Y da seção ${labels[id]}`}
+      />
+    </label>
+    <label>
+      <span>H</span>
+      <input
+        type="number"
+        data-home-section-height
+        min="24"
+        step="1"
+        value={defaults.height}
+        aria-label={`Altura da seção ${labels[id]}`}
+      />
+    </label>
+    {
+      id === 'stage' && (
+        <label>
+          <span>W</span>
+          <input
+            type="number"
+            data-home-section-width
+            min="200"
+            step="1"
+            value={defaults.width}
+            aria-label="Largura da seção colagem"
+          />
+        </label>
+      )
+    }
+    <label>
+      <span>Bg</span>
+      <input
+        type="color"
+        data-home-section-bg
+        value={defaults.background}
+        aria-label={`Contraste da seção ${labels[id]}`}
+      />
+    </label>
+  </div>
+
+  <div class="home-section__body">
+    <slot />
+  </div>
+
+  <button
+    type="button"
+    class="home-section__resize"
+    data-home-section-resize
+    aria-label={`Redimensionar altura da seção ${labels[id]}`}
+  >
+  </button>
+</section>

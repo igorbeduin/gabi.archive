@@ -54,6 +54,8 @@ export {
   COLLAGE_HINT_CONFIG,
   COLLAGE_IMAGE_CONFIG,
   COLLAGE_NAV_CONFIG,
+  COLLAGE_SECTION_CONFIG,
+  COLLAGE_STAGE_SECTION_CONFIG,
   COLLAGE_TEXT_SIZES,
   COLLAGE_TITLE_SIZES,
   collageConfig,
@@ -62,7 +64,10 @@ export {
   clearHomeCollagePersist,
   HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_COLLAGE_STORAGE_KEY,
+  HOME_SECTION_DEFAULTS,
+  HOME_SECTION_IDS,
   mergeHomeCollageItems,
+  mergeHomeSections,
   parseHomeCollagePersist,
 } from './collage-home-persist';
 export {
@@ -641,7 +646,10 @@ export function loadHomeCollageLayout(
     return false;
   }
   const stored = readHomeCollagePersist(key);
-  const items = stored ? Object.values(stored.items) : Object.values(HOME_COLLAGE_DEFAULT_ITEMS);
+  const items =
+    stored && Object.keys(stored.items).length > 0
+      ? Object.values(stored.items)
+      : Object.values(HOME_COLLAGE_DEFAULT_ITEMS);
   applyAllCollageItemParams(collage, items);
   return true;
 }

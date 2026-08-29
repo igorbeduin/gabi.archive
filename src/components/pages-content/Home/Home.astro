@@ -1,16 +1,13 @@
 ---
 import CollageEditable from '../../ui/CollageEditable/CollageEditable.astro';
-import {
-  COLLAGE_HINT_CONFIG,
-  COLLAGE_IMAGE_CONFIG,
-  COLLAGE_NAV_CONFIG,
-} from '../../ui/CollageEditable/collage-editable-config';
+import { COLLAGE_IMAGE_CONFIG } from '../../ui/CollageEditable/collage-editable-config';
 import CenterPortraitGif from './components/CenterPortraitGif/CenterPortraitGif.astro';
 import GraphicDesigner from './components/GraphicDesigner/GraphicDesigner.astro';
 import HomeDebugChrome from './components/HomeDebugChrome/HomeDebugChrome.astro';
 import HomeNav from './components/HomeNav/HomeNav.astro';
 import HomeNavHint from './components/HomeNavHint/HomeNavHint.astro';
 import HomeScrollDebug from './components/HomeScrollDebug/HomeScrollDebug.astro';
+import HomeSection from './components/HomeSection/HomeSection.astro';
 import MultimediaArtist from './components/MultimediaArtist/MultimediaArtist.astro';
 import PearlWordmark from './components/PearlWordmark/PearlWordmark.astro';
 import RightFlowerGif from './components/RightFlowerGif/RightFlowerGif.astro';
@@ -20,7 +17,7 @@ import StarKeychain from './components/StarKeychain/StarKeychain.astro';
 /**
  * Build-time default for debug UI (scroll HUD + dump).
  * Runtime override: localStorage `gabi-debug` (`1` / `0`) via the Debug button.
- * Collage pieces always run in play mode (drag/rotate/stack).
+ * Stickers run in play mode (drag/rotate/stack) inside the collage section.
  */
 const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
 ---
@@ -38,100 +35,86 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   <HomeScrollDebug publicDebug={publicDebug} />
   <HomeDebugChrome publicDebug={publicDebug} />
 
-  <div class="collage">
-    <div
-      class="collage collage__stage"
-      id="home-collage-stage"
-      data-home-collage-stage
-      role="region"
-      aria-label="Colagem da Home"
-    >
-      <CollageEditable id="main" class="collage__main-img" config={COLLAGE_IMAGE_CONFIG}>
-        <CenterPortraitGif />
-      </CollageEditable>
-      <CollageEditable id="g" class="collage__g-img" config={COLLAGE_IMAGE_CONFIG}>
-        <PearlWordmark />
-      </CollageEditable>
-      <CollageEditable id="polaroid" class="collage__polaroid" config={COLLAGE_IMAGE_CONFIG}>
-        <RightFlowerGif />
-      </CollageEditable>
-      <CollageEditable
-        id="star-right-gif"
-        class="collage__star collage__star--right-gif"
-        config={COLLAGE_IMAGE_CONFIG}
+  <div class="home-shell" data-home-sections>
+    <HomeSection id="stage">
+      <div
+        class="collage collage__stage"
+        id="home-collage-stage"
+        data-home-collage-stage
+        role="region"
+        aria-label="Colagem da Home"
       >
-        <RightGifStar />
-      </CollageEditable>
-      <CollageEditable id="chaveiro" class="collage__chaveiro" config={COLLAGE_IMAGE_CONFIG}>
+        <CollageEditable id="main" class="collage__main-img" config={COLLAGE_IMAGE_CONFIG}>
+          <CenterPortraitGif />
+        </CollageEditable>
+        <CollageEditable id="g" class="collage__g-img" config={COLLAGE_IMAGE_CONFIG}>
+          <PearlWordmark />
+        </CollageEditable>
+        <CollageEditable id="polaroid" class="collage__polaroid" config={COLLAGE_IMAGE_CONFIG}>
+          <RightFlowerGif />
+        </CollageEditable>
+        <CollageEditable
+          id="star-right-gif"
+          class="collage__star collage__star--right-gif"
+          config={COLLAGE_IMAGE_CONFIG}
+        >
+          <RightGifStar />
+        </CollageEditable>
+        <CollageEditable id="chaveiro" class="collage__chaveiro" config={COLLAGE_IMAGE_CONFIG}>
           <StarKeychain />
-      </CollageEditable>
-      <CollageEditable
-        id="text-designer"
-        class="collage__text collage__text--designer"
-        config={COLLAGE_IMAGE_CONFIG}
-      >
-        <GraphicDesigner />
-      </CollageEditable>
-      <CollageEditable
-        id="text-artista"
-        class="collage__text collage__text--artista"
-        config={COLLAGE_IMAGE_CONFIG}
-      >
-        <MultimediaArtist />
-      </CollageEditable>
-    </div> 
+        </CollageEditable>
+        <CollageEditable
+          id="text-designer"
+          class="collage__text collage__text--designer"
+          config={COLLAGE_IMAGE_CONFIG}
+        >
+          <GraphicDesigner />
+        </CollageEditable>
+        <CollageEditable
+          id="text-artista"
+          class="collage__text collage__text--artista"
+          config={COLLAGE_IMAGE_CONFIG}
+        >
+          <MultimediaArtist />
+        </CollageEditable>
+      </div>
+    </HomeSection>
 
-    <div class="collage__footer">
-      <CollageEditable id="hint" class="collage__hint" config={COLLAGE_HINT_CONFIG}>
-        <HomeNavHint />
-      </CollageEditable>
-      <CollageEditable id="nav" class="collage__nav-editor" config={COLLAGE_NAV_CONFIG}>
-        <HomeNav />
-      </CollageEditable>
-    </div> 
+    <HomeSection id="hint">
+      <HomeNavHint />
+    </HomeSection>
+
+    <HomeSection id="nav">
+      <HomeNav />
+    </HomeSection>
   </div>
 </div>
 
 <style lang="scss">
   .home-container {
     position: relative;
+    display: flex;
+    flex-direction: column;
     width: 100%;
     height: 100%;
   }
 
-  .collage {
-    position: relative;
-    width: 100%;
-    height: 100%;
+  .home-shell {
     display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    width: 100%;
+    min-height: 0;
+    gap: 0.75rem;
+  }
 
-    // Play canvas: sticker pieces only (footer hint + HomeNav stay
-    // outside so they are not play items).
-    &__stage {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-
-    // Image sticker positions live in CollageEditable.styles.scss
-    // (`collage__*` on each CollageEditable wrapper), including
-    // `.collage__text--designer` / `--artista` (e2e hooks).
-
-    &__footer {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1.5rem;
-      position: absolute;
-      bottom: clamp(1rem, 5vh, 3rem);
-      left: 0;
-      z-index: 30;
-    }
+  .collage__stage {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 </style>
 
@@ -143,6 +126,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   } from '../../ui/CollageEditable/collage-editable';
   import { bindScrollObserver } from '../../ui/ScrollObserver/scroll-observer';
   import { homePerfMark, homePerfTimeSync, installHomePerf } from '../../../lib/home-perf';
+  import { initHomeSections } from './components/HomeSection/home-section';
 
   installHomePerf();
 
@@ -153,6 +137,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   // Teardown da última init (módulo persiste entre View Transitions).
   let disposeHomeScrollDirection: (() => void) | undefined;
   let disposeCollagePlay: (() => void) | undefined;
+  let disposeHomeSections: (() => void) | undefined;
   let disposeDebugToggle: (() => void) | undefined;
 
   const IDLE_MS = 150;
@@ -174,6 +159,25 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     } catch {
       // ignore
     }
+  }
+
+  function initHomeLayout() {
+    disposeHomeSections?.();
+    const home = document.getElementById('home-container');
+    if (!(home instanceof HTMLElement)) {
+      disposeHomeSections = undefined;
+      return;
+    }
+    const unbind = initHomeSections(home);
+    const cleanup = () => {
+      unbind();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeHomeSections === cleanup) {
+        disposeHomeSections = undefined;
+      }
+    };
+    disposeHomeSections = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
   }
 
   function initHomeCollagePlay() {
@@ -318,6 +322,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     homePerfTimeSync('home:init', () => {
       initHomeScrollDirection();
       initDebugToggle();
+      initHomeLayout();
       initHomeCollagePlay();
       applyDebugMode(readDebugPreference());
     });

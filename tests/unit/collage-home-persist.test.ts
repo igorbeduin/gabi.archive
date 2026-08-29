@@ -98,6 +98,37 @@ describe('collage home persist', () => {
     });
   });
 
+  it('parses layout sections and keeps them when merging sticker items', () => {
+    const parsed = parseHomeCollagePersist(
+      JSON.stringify({
+        v: 1,
+        items: {},
+        sections: {
+          stage: {
+            id: 'stage',
+            y: 12,
+            height: 500,
+            width: 1100,
+            background: '#ff00aa',
+          },
+        },
+      })
+    );
+    expect(parsed?.sections?.stage).toMatchObject({
+      id: 'stage',
+      y: 12,
+      height: 500,
+      width: 1100,
+      background: '#ff00aa',
+    });
+
+    const merged = mergeHomeCollageItems(parsed, [
+      { id: 'main', x: 1, y: 2, scale: 1, rotation: 0, z: 10 },
+    ]);
+    expect(merged.sections?.stage?.width).toBe(1100);
+    expect(merged.items.main?.x).toBe(1);
+  });
+
   it('reads and clears localStorage', () => {
     writeHomeCollagePersist(HOME_COLLAGE_STORAGE_KEY, {
       v: 1,

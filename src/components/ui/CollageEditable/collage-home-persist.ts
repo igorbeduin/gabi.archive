@@ -87,10 +87,48 @@ export const HOME_COLLAGE_DEFAULT_ITEMS: Record<string, HomeCollageItemRecord> =
   },
 };
 
+export type HomeSectionId = 'stage' | 'hint' | 'nav';
+
+/** Layout shell for the three Home flex sections (Y offset + box + contrast bg). */
+export type HomeSectionRecord = {
+  id: HomeSectionId;
+  y: number;
+  height: number;
+  background: string;
+  width?: number;
+};
+
+/** Build-time defaults for the Home flex column (no localStorage). */
+export const HOME_SECTION_DEFAULTS: Record<HomeSectionId, HomeSectionRecord> = {
+  stage: {
+    id: 'stage',
+    y: 0,
+    width: 1280,
+    height: 640,
+    background: '#ffc6f8',
+  },
+  hint: {
+    id: 'hint',
+    y: 0,
+    height: 56,
+    background: '#c6e4ff',
+  },
+  nav: {
+    id: 'nav',
+    y: 0,
+    height: 140,
+    background: '#d4f5c6',
+  },
+};
+
+export const HOME_SECTION_IDS: readonly HomeSectionId[] = ['stage', 'hint', 'nav'];
+
 export type HomeCollagePersistV1 = {
   v: 1;
   /** Item params keyed by stable collage id (`main`, `g`, `polaroid`, …). */
   items: Record<string, HomeCollageItemRecord>;
+  /** Home flex sections (`stage`, `hint`, `nav`). */
+  sections?: Record<string, HomeSectionRecord>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -134,26 +172,73 @@ function parseItem(raw: unknown): HomeCollageItemRecord | null {
   return item;
 }
 
+function isHomeSectionId(value: string): value is HomeSectionId {
+  return value === 'stage' || value === 'hint' || value === 'nav';
+}
+
+function parseHexColor(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+  const trimmed = value.trim();
+  if (/^#([\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+function parseSection(raw: unknown): HomeSectionRecord | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !isHomeSectionId(raw.id)) {
+    return null;
+  }
+  const fallback = HOME_SECTION_DEFAULTS[raw.id];
+  const section: HomeSectionRecord = {
+    id: raw.id,
+    y: finiteNumber(raw.y, fallback.y),
+    height: finiteNumber(raw.height, fallback.height),
+    background: parseHexColor(raw.background, fallback.background),
+  };
+  if (raw.id === 'stage') {
+    section.width = finiteNumber(raw.width, fallback.width ?? 1280);
+  }
+  return section;
+}
+
 export function parseHomeCollagePersist(raw: string | null): HomeCollagePersistV1 | null {
   if (!raw) {
     return null;
   }
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || parsed.v !== 1 || !isRecord(parsed.items)) {
+    if (!isRecord(parsed) || parsed.v !== 1) {
       return null;
     }
     const items: Record<string, HomeCollageItemRecord> = {};
-    for (const [key, value] of Object.entries(parsed.items)) {
-      const item = parseItem(value);
-      if (item) {
-        items[key] = item;
+    if (isRecord(parsed.items)) {
+      for (const [key, value] of Object.entries(parsed.items)) {
+        const item = parseItem(value);
+        if (item) {
+          items[key] = item;
+        }
       }
     }
-    if (Object.keys(items).length === 0) {
+    const sections: Record<string, HomeSectionRecord> = {};
+    if (isRecord(parsed.sections)) {
+      for (const [key, value] of Object.entries(parsed.sections)) {
+        const section = parseSection(value);
+        if (section) {
+          sections[key] = section;
+        }
+      }
+    }
+    if (Object.keys(items).length === 0 && Object.keys(sections).length === 0) {
       return null;
     }
-    return { v: 1, items };
+    const result: HomeCollagePersistV1 = { v: 1, items };
+    if (Object.keys(sections).length > 0) {
+      result.sections = sections;
+    }
+    return result;
   } catch {
     return null;
   }
@@ -192,7 +277,18 @@ export function mergeHomeCollageItems(
   for (const item of current) {
     items[item.id] = item;
   }
-  return { v: 1, items };
+  return { v: 1, items, sections: existing?.sections };
+}
+
+export function mergeHomeSections(
+  existing: HomeCollagePersistV1 | null,
+  current: HomeSectionRecord[]
+): HomeCollagePersistV1 {
+  const sections = { ...(existing?.sections ?? {}) };
+  for (const section of current) {
+    sections[section.id] = section;
+  }
+  return { v: 1, items: existing?.items ?? {}, sections };
 }
 
 export function mergeAndWriteHomeCollagePersist(
@@ -201,4 +297,9 @@ export function mergeAndWriteHomeCollagePersist(
 ): void {
   const existing = readHomeCollagePersist(key);
   writeHomeCollagePersist(key, mergeHomeCollageItems(existing, current));
+}
+
+export function mergeAndWriteHomeSections(key: string, current: HomeSectionRecord[]): void {
+  const existing = readHomeCollagePersist(key);
+  writeHomeCollagePersist(key, mergeHomeSections(existing, current));
 }

@@ -37,9 +37,17 @@ export type CollageSelectControl = {
 export type CollageEditorConfig = {
   /** Enable pointer drag (position → `x` / `y` in dump). Default true when omitted only if other keys exist — prefer explicit `drag: true`. */
   drag?: boolean;
+  /** Home layout sections: pointer drag locked to the Y axis. */
+  dragY?: boolean;
   scale?: CollageNumberControl;
   rotation?: CollageNumberControl;
   gap?: CollageNumberControl;
+  /** Home section box width in px (collage stage only). */
+  width?: CollageNumberControl;
+  /** Home section box height in px. */
+  height?: CollageNumberControl;
+  /** Persist a contrast background color on Home layout sections. */
+  background?: boolean;
   /** DynamicTitle / HaloTitle token (`size` in dump). */
   size?: CollageSelectControl;
   /** Body `$text-*` token (`textSize` in dump). */
@@ -71,6 +79,23 @@ export const COLLAGE_NAV_CONFIG: CollageEditorConfig = {
   size: { options: COLLAGE_TITLE_SIZES, default: 'xl' },
 };
 
+/** Home flex sections (hint / nav): Y-only drag + height + contrast background. */
+export const COLLAGE_SECTION_CONFIG: CollageEditorConfig = {
+  drag: false,
+  dragY: true,
+  height: { min: 24, step: 1, default: 56 },
+  background: true,
+};
+
+/** Home collage section: Y-only + framed width/height + contrast background. */
+export const COLLAGE_STAGE_SECTION_CONFIG: CollageEditorConfig = {
+  drag: false,
+  dragY: true,
+  width: { min: 200, step: 1, default: 1280 },
+  height: { min: 120, step: 1, default: 640 },
+  background: true,
+};
+
 /** Shallow-merge number/select defaults onto a preset (call-site overrides). */
 export function collageConfig(
   base: CollageEditorConfig,
@@ -78,6 +103,8 @@ export function collageConfig(
     scaleDefault?: number;
     rotationDefault?: number;
     gapDefault?: number;
+    widthDefault?: number;
+    heightDefault?: number;
     sizeDefault?: string;
     textSizeDefault?: string;
     fontWeightDefault?: string;
@@ -92,6 +119,12 @@ export function collageConfig(
   }
   if (overrides.gapDefault !== undefined && base.gap) {
     next.gap = { ...base.gap, default: overrides.gapDefault };
+  }
+  if (overrides.widthDefault !== undefined && base.width) {
+    next.width = { ...base.width, default: overrides.widthDefault };
+  }
+  if (overrides.heightDefault !== undefined && base.height) {
+    next.height = { ...base.height, default: overrides.heightDefault };
   }
   if (overrides.sizeDefault !== undefined && base.size) {
     next.size = { ...base.size, default: overrides.sizeDefault };

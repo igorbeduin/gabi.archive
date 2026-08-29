@@ -1,0 +1,90 @@
+# ADR 009: Two Apps, Two Origins, Access on Admin
+
+> Architecture decision (29/08/2026). Splits the public portfolio from the media admin into two Astro apps in the same git repo, published to two Cloudflare Pages projects. Supercedes treating `/admin` as a route of the public SSG.
+
+## Context
+
+The Archive / Branding / Showcase managers lived as `src/pages/admin/**` on the same Astro SSG as the portfolio. Anyone who could load the public hostname could request those routes (and any write Functions colocated with them). Pre-launch `CFP_PASSWORD` is a shared courtesy gate, not an identity system, and must not be the admin lock.
+
+Requirements for this round:
+
+- The public site must not generate or serve `/admin`.
+- Writes to R2 (`gabi-archive-media`) happen only on a second origin, after Cloudflare Access.
+- Login is Google (allowlist), not an OAuth implementation inside Astro.
+- One git repository. Isolation is **app + origin**, not a `BUILD_TARGET` flag.
+
+## Options considered
+
+| Option | Pros | Cons | Verdict |
+| :--- | :--- | :--- | :--- |
+| **A. npm workspaces: `apps/web` + `apps/admin` + `packages/catalog`** | Two deploys, shared Zod/manifests, no flag soup, Access sits in front of one hostname | Two `package.json` / two `astro.config`; some UI copied into admin | **Chosen** |
+| B. Same app, `BUILD_TARGET=admin` | One codebase | Easy to leak admin into the public build; Functions still share the origin | Rejected (more complex than a small monorepo) |
+| C. Two git repositories | Hard isolation | Duplicate catalog contract, two histories | Rejected |
+| D. Admin as a CMS / Workers app | Stronger product | Out of scope; CRUD rewrite not this round | Rejected |
+
+## Decision
+
+### 1. Workspace layout
+
+```text
+apps/web          @gabi/web     — public SSG (no /admin, no R2 write binding)
+apps/admin        @gabi/admin   — Admin* pages + write Functions
+packages/catalog  @gabi/catalog — Zod, fetchCatalog, resolveMediaUrl, manifests
+packages/styles                 — _variables.scss / _typography.scss
+```
+
+Root scripts: `dev:web`, `dev:admin`, `pages:deploy:web`, `pages:deploy:admin`.
+
+### 2. Two Pages projects
+
+```mermaid
+flowchart LR
+  subgraph repo [Same git]
+    web["apps/web Astro SSG"]
+    admin["apps/admin Astro + Functions"]
+    catalog["packages/catalog"]
+    web --> catalog
+    admin --> catalog
+  end
+  subgraph cf [Cloudflare]
+    pagesWeb["Pages gabi-archive"]
+    pagesAdmin["Pages gabi-archive-admin"]
+    access["Access + Google"]
+    r2["R2 gabi-archive-media"]
+  end
+  web --> pagesWeb
+  admin --> pagesAdmin
+  pagesAdmin --> access
+  pagesWeb -->|"GET public"| r2
+  pagesAdmin -->|"PUT after Access"| r2
+```
+
+- **`gabi-archive`**: artifact `apps/web/dist`. Keep `CFP_PASSWORD` (pre-launch only). No `[[r2_buckets]]`. Pages Functions here are only the password gate.
+- **`gabi-archive-admin`**: artifact `apps/admin/dist` + `apps/admin/functions/`. Binding `R2_BUCKET` → `gabi-archive-media`. Env `REQUIRE_CF_ACCESS=1`. No `CFP_PASSWORD`.
+
+Admin routes stay `/admin/...`. Bookmark: `https://gabi-archive-admin.pages.dev/admin`.
+
+### 3. Auth is not in Astro
+
+Cloudflare Access runs **before** `dist/` and Functions. Google is the IdP; the Allow policy lists emails (this round: the operator Gmail). Instant authentication skips the extra Cloudflare picker.
+
+Functions additionally refuse requests when `REQUIRE_CF_ACCESS=1` and `Cf-Access-Jwt-Assertion` is missing (defense if the `pages.dev` host ever leaves the policy). Full JWKS verification is out of scope.
+
+### 4. Shared contract, split UI
+
+`packages/catalog` owns manifests and `fetchCatalog` (Node-only subpath `@gabi/catalog/fetch`). Browser code imports `@gabi/catalog` (URLs, Zod, keys). Showcase JSON stays in `apps/web/src/content/showcase`.
+
+Admin uses `AdminLayout.astro` (noindex, no NavMenu / GSAP / locked viewport). Links such as “Ver Acervo” use `PUBLIC_SITE_ORIGIN`.
+
+## Consequences
+
+- Public e2e asserts `GET /admin` → 404.
+- Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`.
+- Admin can stay CLI-only until a second Git Pages project is desired.
+- Out of scope: custom domain, Gabi’s email on the policy, complete Access JWT JWKS validation.
+
+## Status of implementation
+
+Delivered on `feat/admin-monorepo`: workspace split, two Wrangler projects, Access docs, write Functions only on admin.
+
+CRUD against R2 (Acervo, Branding, Trabalhos) lives on the admin dashboard: sidebar shell, Zod-validated `PUT /api/catalogs/:name`, versioned object keys, runtime catalog fetch from `PUBLIC_MEDIA_MANIFEST_BASE` (or `{mediaBase}/catalogs`). The public site still needs that env + a rebuild to pick up new manifests.

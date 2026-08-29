@@ -1,6 +1,6 @@
 # gabi.archive — Portfólio Digital
 
-Portfólio digital da Gabi, designer gráfica e artista multimídia. É um site estático (SSG no Cloudflare Pages), cujo diferencial está na experiência de navegação: **a viewport é travada em quase todas as telas**, e o avanço entre seções / mídias acontece por captura da intenção de scroll (roda, toque, ponteiro) em vez de rolagem nativa — com exceção do **Acervo** (scroll horizontal finito) e do **Showcase** sob `prefers-reduced-motion` (rolagem nativa vertical).
+Portfólio digital da Gabi, designer gráfica e artista multimídia. **npm workspaces**: o site público (`apps/web`) é SSG no Cloudflare Pages; o painel (`apps/admin`) é outro app Astro, outro projeto Pages, atrás de Cloudflare Access. O diferencial do portfólio continua sendo a experiência de navegação: **a viewport é travada em quase todas as telas**, e o avanço entre seções / mídias acontece por captura da intenção de scroll (roda, toque, ponteiro) em vez de rolagem nativa — com exceção do **Acervo** (scroll horizontal finito) e do **Showcase** sob `prefers-reduced-motion` (rolagem nativa vertical).
 
 ## Stack
 
@@ -14,7 +14,7 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. É um site 
 | Testes E2E | Playwright | `^1.62.1` |
 | Checagem de tipos | `astro check` + TypeScript | — |
 
-O porquê de cada escolha está nos ADRs, não aqui. Comece pelo [ADR 001](./docs/architecture/001-frontend-tech-stack-and-ui-architecture.md).
+O porquê de cada escolha está nos ADRs, não aqui. Comece pelo [ADR 001](./docs/architecture/001-frontend-tech-stack-and-ui-architecture.md). Isolamento público/admin: [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
 
 > **Nano Stores** foi removido em 11/08/2026 (item 7.6 / [ADR 006](./docs/architecture/006-nano-stores-status.md)): nunca houve caso de uso; o estado global ficou em `transition:persist` + CustomEvent.
 
@@ -41,7 +41,7 @@ PUBLIC_DEBUG=true
 
 Com debug ativo: HUD (`isScrollingUp` / `isScrollingDown`), editor da colagem via **`CollageEditable`** (wrapper Astro + slot + `CollageEditorConfig` JSON — arraste, Save, dump; controles conforme a config de cada item). Com debug off: colagem estática, só o botão Debug permanece.
 
-Detalhes do padrão e presets: [`src/components/ui/CollageEditable/README.md`](./src/components/ui/CollageEditable/README.md).
+Detalhes do padrão e presets: [`apps/web/src/components/ui/CollageEditable/README.md`](./apps/web/src/components/ui/CollageEditable/README.md).
 
 Após mudar `PUBLIC_DEBUG` no env/launch, **reinicie** `npm run dev` (ou faça `build` de novo). Em produção / Pages, deixe unset ou `false` (o botão ainda pode ativar o editor no cliente).
 
@@ -53,89 +53,67 @@ npx playwright install
 
 ## Comandos
 
+Na **raiz** do repositório (workspaces). `npm run dev` sobe o portfólio.
+
 | Comando | O que faz |
 | :--- | :--- |
-| `npm run dev` | Sobe o servidor de desenvolvimento em `localhost:4321` |
-| `npm run build` | Compila o site estático em `dist/` |
-| `npm run preview` | Serve o conteúdo de `dist/` — exige um `build` anterior |
+| `npm run dev:web` | Portfólio em `localhost:4321` |
+| `npm run dev:admin` | Painel em `localhost:4322` (sem Access) |
+| `npm run build:web` / `build:admin` | Compila `apps/web/dist` ou `apps/admin/dist` |
+| `npm run preview` | Serve o dist do web — exige `build:web` anterior |
 | `npm run lint` | Verifica lint e formatação com Biome |
 | `npm run lint:fix` | Aplica as correções automáticas do Biome |
 | `npm run format` | Só formata, sem checar regras de lint |
-| `npm run typecheck` | Roda `astro check` (tipos em `.astro` e `.ts`) |
-| `npm test` | Testes unitários com Vitest, em modo watch |
-| `npm run test:ui` | Vitest com a interface gráfica |
-| `npm run test:e2e` | Testes E2E com Playwright |
-| `npm run test:e2e:ui` | Playwright em modo interativo |
-| `npm run catalogs:check` | Valida manifestos Archive/Directory (Zod + arquivos / Showcase) |
-| `npm run assets:placeholders` | Rebaixa as imagens temporárias de domínio público |
-| `npm run assets:optimize` | Copia/converte assets brutos → `public/` (WebP/AVIF); origem via argumento, `GABI_ASSETS_DIR` / `ASSETS_DIR`, ou `~/Projects/gabi.archive/assets` |
-| `npm run audit:lighthouse` | Mede Lighthouse (desktop) nas rotas principais e grava `docs/performance/` |
-| `npm run pages:dev` | Serve `dist/` via Wrangler Pages (porta 8788); exige `build` anterior |
-| `npm run pages:deploy` | Build + deploy no projeto Cloudflare Pages `gabi-archive` |
-| `npm run storybook` | Sobe o Storybook em `localhost:6006` |
-| `npm run build-storybook` | Gera o build estático do Storybook |
+| `npm run typecheck` | `astro check` / `tsc` em cada workspace |
+| `npm test` | Vitest em todos os workspaces que tiverem o script |
+| `npm run test:e2e` | Playwright do portfólio (`apps/web`) |
+| `npm run test:e2e:admin` | Playwright do painel (`apps/admin`) |
+| `npm run catalogs:check` | Valida manifestos Archive/Directory |
+| `npm run storybook` | Storybook do web em `localhost:6006` |
+| `npm run pages:deploy:web` | Build + deploy no Pages `gabi-archive` |
+| `npm run pages:deploy:admin` | Build + deploy no Pages `gabi-archive-admin` |
 
-**Storybook:** stories em `src/components/**/*.stories.ts`. Porta padrão `6006`. No VS Code/Cursor: Run and Debug → **Storybook**, **Storybook Browser**, ou o compound **Storybook: Server + Browser** (`.vscode/launch.json`).
+Scripts de assets (`assets:placeholders`, `assets:optimize`, `audit:lighthouse`, `pages:dev`) ficam em `@gabi/web`: `npm run assets:optimize -w @gabi/web`, etc.
 
-**Sobre o E2E:** o Playwright sobe o servidor sozinho, mas via `npm run preview`, que serve o build de produção. Numa máquina limpa, rode `npm run build` antes — sem `dist/`, o servidor não sobe. Projetos: Chromium, Firefox, Mobile Chrome; WebKit / Mobile Safari entram se o host tiver as deps do Playwright (`sudo npx playwright install-deps`), senão são omitidos com aviso.
+**Storybook:** stories em `apps/web/src/components/**/*.stories.ts`. Porta padrão `6006`.
 
-**Sobre a captura de baseline:** `tests/e2e/capture-baseline.spec.ts` não afirma nada — ele fotografa cada rota em 1024x576 para comparação com o mockup do Illustrator. As imagens caem em `test-results/baseline/`, ou onde `BASELINE_DIR` apontar. É a ferramenta da auditoria visual da [Milestone 6](./docs/specs/milestone-6/M6-01-layout-e-seo.md).
+**Sobre o E2E público:** o Playwright sobe o servidor via `npm run preview` no web. Numa máquina limpa, rode `npm run build:web` antes. Há um spec que afirma `GET /admin` → **404**.
 
 Antes de considerar uma mudança pronta:
 
 ```bash
-npm run lint && npm run typecheck && npm test -- --run && npm run build && npm run test:e2e
+npm run lint && npm run typecheck && npm test && npm run build:web && npm run build:admin && npm run test:e2e
 ```
 
 ## Estrutura de diretórios
 
 ```text
 /
-├── doc/
-│   ├── architecture/          # ADRs — decisões de arquitetura e seus porquês
-│   ├── deploy/                # Notas Cloudflare Pages (senha / Functions)
-│   ├── specs/                 # Tech Specs por milestone (milestone-2 a milestone-6, milestone-9)
-│   └── placeholders-credits.md  # Gerado; procedência das imagens temporárias
-├── public/                    # Servido como está: fontes, imagens, vídeos, favicons
-│   ├── fonts/                 # Aptos, Aptos Display, PF Pixel Script (.woff2)
-│   ├── images/                # Imagens do Acervo, da home e de compartilhamento
-│   │   └── hover/             # Mídia de fundo dos diretórios (placeholders)
-│   └── videos/                # Mídia de fundo em GIF; prévias antigas em videos/hover/
-├── scripts/
-│   ├── optimize-assets.js     # npm run assets:optimize — brutos → public/
-│   ├── lighthouse-baseline.js # npm run audit:lighthouse — CWV baseline
-│   ├── fetch-placeholders.js  # npm run assets:placeholders — imagens de domínio público
-│   ├── sync-r2.mjs            # npm run assets:r2:sync — upload de assets para Cloudflare R2
-│   └── prune-dist-assets.mjs  # npm run dist:prune — remove assets remotos de dist/ no build prod
-├── .storybook/                # Storybook (stories em `src/components/**/*.stories.ts`)
-├── src/
-│   ├── components/
-│   │   ├── ui/                # Kit compartilhado (vários parâmetros)
-│   │   └── pages-content/     # Miolo de cada rota: Home/Home.astro + components/ locais
-│   ├── content/showcase/      # Conteúdo dos Cases, em JSON (ADR 005)
-│   ├── content.config.ts      # Schema da coleção (Content Layer API)
-│   ├── data/
-│   │   ├── placeholders.json  # Legado do script de placeholders (pré-M9)
-│   │   └── catalogs/          # Manifestos Archive/Directory (ADR 008 / M9)
-│   ├── lib/storage/           # fetchCatalog + resolveMediaUrl (M9; planejado)
-│   ├── layouts/Layout.astro   # Casca única: viewport travado, ClientRouter, SEO
-│   ├── pages/                 # Cascas de rota: Layout + seção (`index` → `Home`, etc.)
-│   └── styles/                # _variables.scss, _typography.scss, global.scss
-├── tests/
-│   ├── e2e/                   # Playwright
-│   └── unit/                  # Vitest
-├── functions/                 # Cloudflare Pages Functions (gate de senha)
-├── astro.config.mjs
-├── biome.json
-├── playwright.config.ts
-├── vitest.config.ts
-├── wrangler.toml              # Projeto Pages `gabi-archive`
-└── PROJECT_HUB.md             # Estado do projeto e roadmap por milestone
+├── apps/web/                  # @gabi/web — portfólio público
+│   ├── public/
+│   ├── functions/             # Gate CFP_PASSWORD (pré-lançamento)
+│   ├── src/                   # páginas, kit GSAP, Showcase
+│   ├── tests/
+│   └── wrangler.toml          # Pages gabi-archive (sem R2 write)
+├── apps/admin/                # @gabi/admin — painel
+│   ├── functions/             # upload/delete media + PUT catalogs/showcase
+│   ├── src/pages/admin/       # rotas permanecem /admin/...
+│   └── wrangler.toml          # Pages gabi-archive-admin + R2_BUCKET
+├── packages/catalog/          # Zod, fetchCatalog, manifests JSON
+├── packages/styles/           # _variables.scss, _typography.scss
+├── docs/
+│   ├── architecture/          # ADRs 001–009
+│   ├── deploy/                # CFP_PASSWORD (só web) + Access/Google (admin)
+│   └── specs/
+├── package.json               # workspaces apps/* packages/*
+└── PROJECT_HUB.md
 ```
+
+Apps: [`apps/web/README.md`](./apps/web/README.md), [`apps/admin/README.md`](./apps/admin/README.md). Deploy Access: [`docs/deploy/cloudflare-access-admin.md`](./docs/deploy/cloudflare-access-admin.md).
 
 ### Dois pontos não óbvios da estrutura
 
-**As variáveis SCSS são injetadas automaticamente.** O `astro.config.mjs` usa `additionalData` para injetar `_variables.scss` e `_typography.scss` em todo bloco `<style lang="scss">`. Ou seja, você usa `$color-accent` em qualquer componente **sem escrever `@use`**. Se adicionar um novo arquivo de tokens, ele precisa entrar nessa configuração.
+**As variáveis SCSS são injetadas automaticamente.** Os `astro.config.mjs` de web e admin usam `additionalData` para injetar `packages/styles/_variables.scss` e `_typography.scss`. Ou seja, você usa `$color-accent` em qualquer componente **sem escrever `@use`**. Se adicionar um novo arquivo de tokens, ele precisa entrar nessa configuração.
 
 **Componentes não persistentes precisam limpar GSAP no `astro:before-swap`.** Showcase e Acervo usam listener colocalizado no próprio script (`removeEventListener` no teardown). Detalhes no [AGENTS.md](./AGENTS.md) e no [ADR 002](./docs/architecture/002-component-architecture.md).
 
@@ -159,6 +137,6 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 ## Documentação
 
 - **[`PROJECT_HUB.md`](./PROJECT_HUB.md)** — estado atual, roadmap, glossário e pendências. É a fonte de verdade sobre o que está pronto.
-- **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–008. Leia antes de mudar arquitetura. Catálogos de mídia: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md).
+- **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–009. Leia antes de mudar arquitetura. Catálogos: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md). Dois apps / Access: [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
 - **[`docs/specs/`](./docs/specs/)** — as Tech Specs, por milestone (incl. [milestone-9](./docs/specs/milestone-9/)). Cada uma tem (ou terá) um bloco **Estado Final** dizendo o que foi realmente implementado.
 - **[`AGENTS.md`](./AGENTS.md)** — convenções obrigatórias para quem for trabalhar neste repositório (humano ou agente).

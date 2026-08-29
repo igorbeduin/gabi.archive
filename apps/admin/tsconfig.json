@@ -1,0 +1,16 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist", "node_modules", "playwright-report", "test-results"],
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@gabi/catalog/fetch": ["../../packages/catalog/src/fetch-catalog.ts"],
+      "@gabi/catalog": ["../../packages/catalog/src/index.ts"],
+      "@ui/*": ["./src/components/ui/*"],
+      "@pages-content/*": ["./src/components/pages-content/*"],
+      "@layouts/*": ["./src/layouts/*"],
+      "@lib/*": ["./src/lib/*"]
+    }
+  }
+}

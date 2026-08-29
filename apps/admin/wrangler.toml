@@ -1,0 +1,14 @@
+# Cloudflare Pages — painel admin (Access + Google no hostname pages.dev)
+# Deploy: npm run pages:deploy -w @gabi/admin
+name = "gabi-archive-admin"
+compatibility_date = "2025-08-08"
+pages_build_output_dir = "./dist"
+
+[vars]
+REQUIRE_CF_ACCESS = "1"
+PUBLIC_MEDIA_BASE_URL = "https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev"
+PUBLIC_SITE_ORIGIN = "https://gabi-archive.pages.dev"
+
+[[r2_buckets]]
+binding = "R2_BUCKET"
+bucket_name = "gabi-archive-media"

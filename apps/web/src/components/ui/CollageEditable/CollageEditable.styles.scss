@@ -1,0 +1,850 @@
+// CollageEditable — layout wrappers always; debug UI only with `--debug`.
+// Editor chrome is mounted at runtime (SSR bypass) — see collage-editable.ts.
+
+// HUD is a sibling of pieces on the stage so z-index is not trapped in a
+// piece stacking context. Expanded cards sit above collapsed Editar chips.
+$collage-hud-z: 2147483647;
+$collage-hud-z-collapsed: 10000;
+
+.collage-editable {
+  // Absolute positioning comes from `collage__*` classes on the wrapper.
+  // Do not set z-index on this wrapper — it would trap the HUD behind siblings.
+
+  &__visual {
+    position: relative;
+    transform-origin: center center;
+    user-select: none;
+    -webkit-user-drag: none;
+
+    img {
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    // Image stickers fill the wrapper. Nested imgs (StarredLabel star)
+    // size themselves so they are not stretched to the label width.
+    // ScrollObserver uses `display: contents` but remains in the DOM tree, so
+    // child combinators (`> .tilt-on-scroll`) miss the composition — match
+    // descendants. Direct `> img` still covers unwrapped stickers.
+    > img,
+    .tilt-on-scroll > img,
+    .rotate-on-scroll > img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: none;
+    }
+
+    // Only image-slot compositions fill the collage piece width. StarredLabel
+    // tilts stay fit-content so text blocks are not stretched.
+    .tilt-on-scroll:has(> img),
+    .rotate-on-scroll:has(> img) {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      height: fit-content;
+    }
+  }
+
+  &--debug {
+    touch-action: none;
+
+    > .collage-editable__drag-handle {
+      display: block;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: $collage-hud-z;
+      cursor: grab;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+
+    .collage-editable__controls {
+      display: flex;
+    }
+  }
+
+  &--interactive {
+    touch-action: none;
+  }
+
+  // Inspector lives on the stage (sibling of pieces) so its z-index is not
+  // trapped in a piece stacking context. `data-collage-editing` is mirrored
+  // onto the card from the item in collage-editable.ts.
+  @at-root {
+    [data-collage-hud='on'] .collage-editable__inspector[data-collage-editing='true'] .collage-editable__drag-handle,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__drag-handle,
+    [data-collage-hud='on'] .collage-editable__inspector[data-collage-editing='true'] .collage-editable__rotate,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__rotate {
+      cursor: grab;
+      pointer-events: auto;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__position-drag
+      .collage-editable__drag-handle,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__position-drag
+      .collage-editable__drag-handle {
+      display: block;
+    }
+
+    [data-collage-hud='on'] .collage-editable__inspector,
+    #home-container[data-debug-active='true'] [data-home-collage-stage] .collage-editable__inspector {
+      display: flex;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector:not([data-collage-editing='true'])
+      .collage-editable__inspector-group:not([data-collage-inspector-group='actions']),
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector:not([data-collage-editing='true'])
+      .collage-editable__inspector-group:not([data-collage-inspector-group='actions']) {
+      display: none;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__inspector-group,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__inspector-group {
+      display: flex;
+    }
+
+    [data-collage-hud='on'] .collage-editable__inspector[data-collage-editing='true'],
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true'] {
+      min-width: 11rem;
+      pointer-events: auto;
+      z-index: $collage-hud-z;
+    }
+
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__play-save {
+      display: block;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true'].is-dragging
+      .collage-editable__drag-handle,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true'].is-dragging
+      .collage-editable__drag-handle {
+      cursor: grabbing;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true'].is-rotating
+      .collage-editable__rotate,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true'].is-rotating
+      .collage-editable__rotate {
+      cursor: grabbing;
+    }
+  }
+
+  [data-collage-hud='on'] &--interactive[data-collage-editing='true'],
+  #home-container[data-debug-active='true']
+    [data-home-collage-stage]
+    &--interactive[data-collage-editing='true'] {
+    outline: 1px dashed rgba($color-text-dark, 0.55);
+    outline-offset: 2px;
+  }
+
+  &__inspector {
+    display: none;
+    position: absolute;
+    z-index: $collage-hud-z-collapsed;
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+    max-width: 18rem;
+    padding: 0.35rem 0.4rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.95);
+    font-family: $font-body;
+    font-size: $text-xs;
+    line-height: 1.2;
+    pointer-events: none;
+  }
+
+  &__inspector-heading {
+    display: block;
+    margin: 0;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    line-height: 1.2;
+    color: $color-text-dark;
+    user-select: none;
+  }
+
+  &__inspector-group {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  &__inspector-actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  &__edit-toggle {
+    display: block;
+    position: static;
+    transform: none;
+    z-index: auto;
+    margin: 0;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid $color-text-dark;
+    border-radius: 0.25rem;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+
+    &[aria-pressed='true'] {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+  }
+
+  &__play-save {
+    display: none;
+    position: static;
+    transform: none;
+    z-index: auto;
+    margin: 0;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid $color-text-dark;
+    border-radius: 0.25rem;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  &__play-hud,
+  &__position-hud {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.35rem;
+    position: static;
+    top: auto;
+    right: auto;
+    left: auto;
+    transform: none;
+    z-index: auto;
+    pointer-events: none;
+  }
+
+  &__position-drag,
+  &__position-x,
+  &__position-y {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    position: static;
+    width: 1.6rem;
+    pointer-events: none;
+  }
+
+  &__position-drag .collage-editable__drag-handle {
+    position: static;
+    transform: none;
+    z-index: auto;
+  }
+
+  &__position-btn {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 1px solid $color-text-dark;
+    border-radius: 50%;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  &__position-input {
+    box-sizing: border-box;
+    width: 2.4rem;
+    min-width: 0;
+    height: 1.4rem;
+    margin: 0;
+    padding: 0 0.1rem;
+    border: 1px solid $color-text-dark;
+    border-radius: 0.2rem;
+    background: rgba(242, 242, 242, 0.95);
+    color: $color-text-dark;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-align: center;
+    pointer-events: auto;
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 1px;
+    }
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      margin: 0;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    &[type='number'] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+  }
+
+  &__hud-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    width: 1.6rem;
+    pointer-events: none;
+  }
+
+  &__hud-label {
+    display: block;
+    width: 2.4rem;
+    margin: 0;
+    font-family: $font-body;
+    font-size: 0.58rem;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    color: $color-text-dark;
+    pointer-events: auto;
+    user-select: none;
+  }
+
+  &__drag-handle {
+    display: none;
+    box-sizing: border-box;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+    padding: 0;
+    border: 1px solid $color-text-dark;
+    border-radius: 50%;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    pointer-events: auto;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  // Home debug: keep the dragged piece above siblings. Play mode stacks
+  // via inline z-index in `bringToFront` (this !important would fight it).
+  &--debug.is-dragging {
+    z-index: 200 !important;
+  }
+
+  // Mounted only when debug turns on; hidden until `.collage-editable--debug`.
+  &__controls {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 0.5rem);
+    z-index: $collage-hud-z;
+    display: none;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 9.5rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.95);
+    font-family: $font-body;
+    font-size: $text-xs;
+    line-height: 1.3;
+    pointer-events: auto;
+
+    &[hidden] {
+      display: none !important;
+    }
+  }
+
+  &__field {
+    display: grid;
+    grid-template-columns: 3.2rem 1fr;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+
+    input[type='number'],
+    select {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      padding: 0.15rem 0.35rem;
+      border: 1px solid $color-text-dark;
+      background: $color-bg-light;
+      font-family: $font-body;
+      font-size: $text-xs;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+
+      &:focus-visible {
+        outline: 2px solid $color-accent;
+        outline-offset: 1px;
+      }
+    }
+  }
+
+  &__save {
+    margin-top: 0.15rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid $color-text-dark;
+    background: $color-bg-light;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  &__rotate {
+    display: grid;
+    place-items: center;
+    position: static;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 1px solid $color-text-dark;
+    border-radius: 50%;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    font-size: 0.95rem;
+    line-height: 1;
+    pointer-events: auto;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  &__rotation-input {
+    display: block;
+    position: static;
+    box-sizing: border-box;
+    width: 2.4rem;
+    min-width: 0;
+    height: 1.4rem;
+    margin: 0;
+    padding: 0 0.1rem;
+    border: 1px solid $color-text-dark;
+    border-radius: 0.2rem;
+    background: rgba(242, 242, 242, 0.95);
+    color: $color-text-dark;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-align: center;
+    pointer-events: auto;
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 1px;
+    }
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      margin: 0;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    &[type='number'] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+  }
+
+  &__scale,
+  &__z-index {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    position: static;
+    width: 1.6rem;
+    pointer-events: none;
+  }
+
+  &__scale-btn,
+  &__z-btn {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 1px solid $color-text-dark;
+    border-radius: 50%;
+    background: rgba(255, 198, 248, 0.95);
+    color: $color-text-dark;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: none;
+
+    &:hover {
+      background: $color-accent;
+      color: $color-text-light;
+      border-color: $color-accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 2px;
+    }
+  }
+
+  &__scale-input,
+  &__z-input {
+    box-sizing: border-box;
+    width: 2.4rem;
+    min-width: 0;
+    height: 1.4rem;
+    margin: 0;
+    padding: 0 0.1rem;
+    border: 1px solid $color-text-dark;
+    border-radius: 0.2rem;
+    background: rgba(242, 242, 242, 0.95);
+    color: $color-text-dark;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-align: center;
+    pointer-events: auto;
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 1px;
+    }
+
+    // Hide spinners — +/- buttons step explicitly.
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      margin: 0;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    &[type='number'] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+  }
+}
+
+// Home landing stickers. Natural CSS size (no canvas zoom).
+.collage__main-img.collage-editable {
+  position: absolute;
+  top: 22%;
+  left: 36%;
+  width: clamp(104px, 15vw, 200px);
+  max-height: none;
+
+  > .collage-editable__visual {
+    z-index: 10;
+  }
+
+  .collage-editable__visual {
+    max-height: none;
+
+    img,
+    .gif-playback {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+    }
+  }
+}
+
+.collage__g-img.collage-editable {
+  position: absolute;
+  top: 8%;
+  right: 18%;
+  width: clamp(88px, 12vw, 160px);
+
+  > .collage-editable__visual {
+    z-index: 15;
+  }
+
+  // Pearl wordmark (TiltOnScroll > img): keep width-driven aspect like polaroid.
+  .collage-editable__visual {
+    img,
+    .tilt-on-scroll {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+    }
+  }
+}
+
+.collage__polaroid.collage-editable {
+  position: absolute;
+  top: 22%;
+  right: 12%;
+  width: clamp(88px, 12vw, 150px);
+  max-height: none;
+
+  > .collage-editable__visual {
+    z-index: 5;
+  }
+
+  // Same as `.collage__main-img`: poster/canvas must size to wrapper width
+  // (GifPlayback also enforces this; keep here for non-GifPlayback slots).
+  .collage-editable__visual {
+    max-height: none;
+
+    img,
+    .gif-playback {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+    }
+  }
+}
+
+// Star above the right polaroid (`RightGifStar` / estrelinha.png).
+// Label stars live inside StarredLabel, not as sibling collage items.
+.collage__star.collage__star--right-gif.collage-editable {
+  position: absolute;
+  // Polaroid: top 22% / right 12%. Label stars are clamp(36px, 4.5vw, 64px);
+  // this estrelinha sits closer (17%) and is clearly smaller.
+  top: 17%;
+  right: 12%;
+  width: clamp(20px, 2.5vw, 32px);
+
+  > .collage-editable__visual {
+    z-index: 6;
+  }
+
+  // estrelinha.png is a 1080×1080 artboard; the star is ~117×113 at (407, 320).
+  // Crop so `width` is the visible star, not empty canvas.
+  // RotateOnScroll owns the crop box (aspect-ratio + overflow) so GSAP pivots
+  // around the visible star. ScrollObserver sits between __visual and rotate
+  // (display:contents) — match `.rotate-on-scroll` as a descendant, not `>`.
+  .collage-editable__visual {
+    .rotate-on-scroll {
+      display: block;
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      overflow: hidden;
+      aspect-ratio: 117 / 113;
+    }
+  }
+
+  img {
+    position: absolute;
+    width: calc(1080 / 117 * 100%);
+    max-width: none;
+    height: auto;
+    left: calc(-407 / 117 * 100%);
+    top: calc(-320 / 113 * 100%);
+  }
+}
+
+.collage__chaveiro.collage-editable {
+  position: absolute;
+  bottom: 12%;
+  left: 2%;
+  width: clamp(72px, 10vw, 120px);
+
+  > .collage-editable__visual {
+    z-index: 12;
+  }
+
+  // Pivot on the ring (top-center). GSAP scroll rotates the img;
+  // debug editor rotates __visual — same origin on both nodes.
+  .collage-editable__visual {
+    transform-origin: top center;
+  }
+
+  img[data-home-chaveiro] {
+    transform-origin: top center;
+  }
+}
+
+// Footer menu (id=`nav`). With debug off: relative in footer flow;
+// on drag the TS reparents into `.collage`.
+.collage__nav-editor.collage-editable {
+  position: relative;
+  width: 100%;
+
+  > .collage-editable__visual {
+    z-index: 30;
+  }
+
+  .collage-editable__visual {
+    display: block;
+    width: 100%;
+  }
+
+  .collage-editable__controls {
+    top: calc(100% + 0.35rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+// StarredLabel blocks (DESIGNER / ARTISTA). Positioning on the wrapper:
+// play/debug reparents into `.collage`, so ancestor styles would stop applying.
+// Star size + typography live on StarredLabel.
+.collage__text.collage-editable {
+  position: absolute;
+  text-align: left;
+
+  > .collage-editable__visual {
+    z-index: 20;
+  }
+
+  .collage-editable__visual {
+    display: block;
+  }
+
+  .collage-editable__controls {
+    top: calc(100% + 0.35rem);
+    left: 0;
+  }
+}
+
+.collage__text--designer.collage-editable {
+  top: 20%;
+  left: 14%;
+}
+
+.collage__text--artista.collage-editable {
+  // Above the keychain, further right — mockup keeps the keychain
+  // below/left without touching this text block.
+  top: 38%;
+  left: 18%;
+}

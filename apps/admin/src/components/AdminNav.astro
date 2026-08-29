@@ -1,0 +1,34 @@
+---
+import { publicHref } from '@lib/public-site';
+
+const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const siteHref = publicHref('/');
+---
+
+<aside class="admin-nav" data-admin-nav>
+  <a class="admin-nav__brand" href="/admin">gabi.archive</a>
+  <nav class="admin-nav__links" aria-label="Painel">
+    <a
+      href="/admin"
+      data-nav="archive"
+      class:list={['admin-nav__link', path === '/admin' && 'is-active']}
+    >
+      Acervo
+    </a>
+    <a
+      href="/admin/branding"
+      data-nav="branding"
+      class:list={['admin-nav__link', path === '/admin/branding' && 'is-active']}
+    >
+      Branding
+    </a>
+    <a
+      href="/admin/trabalhos"
+      data-nav="trabalhos"
+      class:list={['admin-nav__link', (path === '/admin/trabalhos' || path === '/admin/showcase') && 'is-active']}
+    >
+      Trabalhos
+    </a>
+  </nav>
+  <a class="admin-nav__site" href={siteHref} data-nav="public">Ver site</a>
+</aside>

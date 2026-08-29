@@ -1,0 +1,57 @@
+{
+  "name": "@gabi/web",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build",
+    "preview": "astro preview --port 4321",
+    "astro": "astro",
+    "assets:placeholders": "node scripts/fetch-placeholders.js",
+    "assets:optimize": "node scripts/optimize-assets.js",
+    "assets:r2:create": "wrangler r2 bucket create gabi-archive-media",
+    "assets:r2:sync": "node scripts/sync-r2.mjs",
+    "assets:r2:sync:all": "node scripts/sync-r2.mjs --all",
+    "catalogs:check": "node --experimental-strip-types scripts/check-catalogs.js",
+    "dist:prune": "node scripts/prune-dist-assets.mjs",
+    "audit:lighthouse": "node scripts/lighthouse-baseline.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "typecheck": "astro check",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build",
+    "pages:build": "npm run build && node scripts/prune-dist-assets.mjs",
+    "pages:deploy": "npm run pages:build && wrangler pages deploy dist --project-name=gabi-archive --branch=main",
+    "pages:dev": "wrangler pages dev dist --port 8788"
+  },
+  "dependencies": {
+    "@gabi/catalog": "*",
+    "astro": "^7.1.5",
+    "gifuct-js": "^2.1.2",
+    "gsap": "^3.15.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@axe-core/playwright": "^4.12.1",
+    "@playwright/test": "^1.62.1",
+    "@storybook-astro/framework": "^1.10.0",
+    "@storybook/builder-vite": "^10.5.7",
+    "@types/node": "^26.1.2",
+    "@vitest/ui": "^4.1.10",
+    "jsdom": "^30.0.1",
+    "lighthouse": "^13.4.1",
+    "sass": "^1.102.0",
+    "sharp": "^0.35.3",
+    "storybook": "^10.5.7",
+    "ttf2woff2": "^8.0.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10",
+    "wrangler": "^4.120.0"
+  }
+}

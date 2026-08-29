@@ -2,7 +2,7 @@
 
 ## 1. Visão Geral
 Site portfólio focado em exibição de conteúdo estático para uma designer.
-Alta performance, sem sistema de login, estruturado a partir de um PDF de mockup criado no Illustrator e um sitemap fornecido.
+Alta performance no **hostname público**; o CRUD de mídia vive num **segundo app** (`apps/admin`) atrás de Cloudflare Access ([ADR 009](repo/docs/architecture/009-admin-monorepo-and-cloudflare-access.md)). O site público não serve `/admin`.
 
 O traço definidor do produto é a **viewport travada**: em quase todas as telas não há rolagem nativa. O **Showcase** avança entre blocos de mídia com o `Observer` do GSAP (seções de viewport); o **Archive** rola na horizontal. Com `prefers-reduced-motion`, o Showcase cai em rolagem nativa vertical.
 
@@ -22,7 +22,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - *Termo histórico:* durante a PoC este componente se chamava `VideoHoverArea`. Esse nome aparece no histórico de rollback abaixo e não existe mais no código.
 - **Viewport travado**: A regra de layout `100vw` × `100dvh` com `overflow: hidden`, aplicada pelo `Layout.astro`. Usa `dvh` (dynamic viewport height) e não `vh`, para não ser cortado pela barra de endereço em navegadores móveis.
 - **Catalog (Catálogo)**: Manifesto versionado que descreve uma listagem de mídia (Acervo ou um Diretório). Contém metadados dos itens e a ordem de exibição. Não contém os bytes das imagens. Ver [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md).
-- **Manifest (Manifesto)**: Arquivo JSON do catálogo (`*.manifest.json` em `src/data/catalogs/`). Inclui `version`, `order: string[]` (única fonte de ordem) e `items` (mapa por `id`).
+- **Manifest (Manifesto)**: Arquivo JSON do catálogo (`packages/catalog/manifests/*.manifest.json`). Inclui `version`, `order: string[]` (única fonte de ordem) e `items` (mapa por `id`).
 - **Storage key**: Identificador de objeto no storage (estilo path R2), ex. `archive/ph-cavalo-01.jpg` ou `hover/langart.jpg`. As páginas nunca hardcodam a URL final; o resolver (`key` + `PUBLIC_MEDIA_BASE_URL`) produz a URL pública.
 - **Media base URL**: Prefixo CDN/público (`PUBLIC_MEDIA_BASE_URL`). Vazio na simulação ⇒ URLs site-relative sob `/images/…`. Futuro: origem Cloudflare R2/Images/CDN.
 

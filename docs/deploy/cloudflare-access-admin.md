@@ -1,0 +1,128 @@
+# Cloudflare Access + Google on the admin Pages project
+
+Protects `gabi-archive-admin.pages.dev` (and preview `*.gabi-archive-admin.pages.dev`). The Astro admin app does **not** implement OAuth. Access runs in front of `dist/` and Pages Functions.
+
+Google as IdP (official): [Google as an identity provider](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/).
+
+Self-hosted public app (official): [Publish a self-hosted application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/).
+
+This round: **no custom domain**. Allowlist starts with the operator Gmail (`Beduinigor@gmail.com`). Gabi’s address is added later on the same Access policy.
+
+## What already exists in Cloudflare
+
+| Resource | Name |
+| :--- | :--- |
+| Pages (public) | `gabi-archive` → `https://gabi-archive.pages.dev` |
+| Pages (admin) | `gabi-archive-admin` → `https://gabi-archive-admin.pages.dev` |
+| R2 bucket | `gabi-archive-media` (public read via `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`) |
+| Zero Trust team | `gabi-archive` — login host `https://gabi-archive.cloudflareaccess.com` |
+| Access app | `gabi-archive-admin` covering `gabi-archive-admin.pages.dev` and `*.gabi-archive-admin.pages.dev` |
+| Allow policy | Email `beduinigor@gmail.com` (session 24h) |
+
+Google OAuth **still needs the Cloud Console client** (section 2). Until that Client ID/Secret is pasted under Identity providers → Google, Access authenticates with the **Cloudflare** login method (restricted to this account’s members) and the same email allowlist. After Google is saved: set the Access app to **Google only** + Instant authentication (section 3–4).
+
+Admin production env (set on the Pages project, both Production and Preview):
+
+| Name | Value |
+| :--- | :--- |
+| `PUBLIC_MEDIA_BASE_URL` | `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` |
+| `PUBLIC_SITE_ORIGIN` | `https://gabi-archive.pages.dev` |
+| `REQUIRE_CF_ACCESS` | `1` |
+| Binding `R2_BUCKET` | bucket `gabi-archive-media` |
+
+On the **public** Pages project (`gabi-archive`), set `PUBLIC_MEDIA_MANIFEST_BASE` to `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/catalogs` and **rebuild** so listing pages read the JSON the admin saved (`archive.manifest.json`, `branding.manifest.json`, `trabalhos.manifest.json`). Bytes of media already use the public R2 URL; new keys appear on the next web build. Automatic rebuild (deploy hook) is out of this round.
+
+The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`. All sit behind Access.
+
+Do **not** set `CFP_PASSWORD` on the admin project.
+
+## 1. Pages project and deploy
+
+From the repo root (npm workspaces):
+
+```bash
+npm run pages:project:create:admin   # once
+npm run pages:deploy:admin           # CLI deploy, like the web app
+```
+
+`wrangler.toml` in `apps/admin` already declares `name = "gabi-archive-admin"` and the R2 binding. Wrangler applies the binding on deploy.
+
+## 2. Google Cloud OAuth client (manual — cannot be done from this repo)
+
+Access’s Google connector needs a **Web application** OAuth client. Any Gmail can authenticate at Google; only emails in the Access Allow policy enter the panel.
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/), create a project (or reuse one).
+2. **APIs & Services → OAuth consent screen**: Audience **External**. App name e.g. `gabi.archive admin`.
+3. **Credentials → Create credentials → OAuth client ID → Web application**.
+4. Authorized JavaScript origins:
+
+   ```text
+   https://gabi-archive.cloudflareaccess.com
+   ```
+
+5. Authorized redirect URIs:
+
+   ```text
+   https://gabi-archive.cloudflareaccess.com/cdn-cgi/access/callback
+   ```
+
+   Team name is already `gabi-archive` (Zero Trust → Settings → Team name and domain).
+
+6. Copy **Client ID** and **Client secret**.
+
+## 3. Google as identity provider in Zero Trust
+
+1. Zero Trust → **Integrations → Identity providers → Add → Google**.
+2. Paste Client ID and Client secret. Save.
+3. Click **Test** next to Google.
+
+API shape (after you have the secret):
+
+```json
+{
+  "name": "Google",
+  "type": "google",
+  "config": {
+    "client_id": "<client id>",
+    "client_secret": "<client secret>"
+  }
+}
+```
+
+Until Google is saved, a newly created Zero Trust org may still show the default **Cloudflare** login method. Replace it with Google on the Access application (`allowed_idps` + **Instant authentication**).
+
+## 4. Access application on the Pages hostname
+
+1. Zero Trust → **Access controls → Applications → Add → Self-hosted**.
+2. Destinations (public hostnames):
+   - `gabi-archive-admin.pages.dev`
+   - `*.gabi-archive-admin.pages.dev` (previews; an uncovered preview would bypass isolation)
+3. Identity providers: **Google only**. Turn on **Instant authentication**.
+4. Policy **Allow**:
+   - Include → **Email** → `Beduinigor@gmail.com`
+   - Default deny (Access already denies unmatched requests)
+5. Session duration: **24 hours**.
+
+## 5. Verify
+
+| Check | Expected |
+| :--- | :--- |
+| Incognito `https://gabi-archive.pages.dev/admin` | After the pre-launch password (if `CFP_PASSWORD` is set), **404** — not the Home fallback. Without the cookie, the courtesy password form is shown first. |
+| Incognito `https://gabi-archive-admin.pages.dev/admin` | Redirect to Google |
+| Google account **not** in the allowlist | Blocked |
+| Logged in as `Beduinigor@gmail.com` | Admin dashboard (Acervo / Branding / Trabalhos) |
+| `POST /api/media/upload` without Access cookie | Access login or **401** from `REQUIRE_CF_ACCESS` — never an anonymous R2 `put` |
+
+Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploads with `npm run pages:dev -w @gabi/admin` (Wrangler) when you need Functions.
+
+## Git connect (public project only)
+
+`gabi-archive` is connected to GitHub. After this monorepo, production Git builds must run at the **repository root** (workspaces) and publish `apps/web/dist`:
+
+| Field | Value |
+| :--- | :--- |
+| Root directory | *(empty / repo root)* |
+| Build command | `npm run pages:build` |
+| Build output directory | `apps/web/dist` |
+
+The admin app stays **CLI deploy** until you add a second Pages Git project.

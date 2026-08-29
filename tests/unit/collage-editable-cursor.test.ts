@@ -32,10 +32,10 @@ describe('CollageEditable cursor CSS', () => {
 
   it('gates play-mode grab on data-collage-editing in CollageEditable.styles.scss', () => {
     expect(collageStyles).toMatch(
-      /&--interactive\[data-collage-editing='true'\]\s+\.collage-editable__drag-handle[\s\S]*cursor:\s*grab/
+      /collage-editable__inspector\[data-collage-editing='true'\][\s\S]*collage-editable__drag-handle[\s\S]*cursor:\s*grab/
     );
     expect(collageStyles).toMatch(
-      /&--interactive\[data-collage-editing='true'\]\s+\.collage-editable__rotate[\s\S]*cursor:\s*grab/
+      /collage-editable__inspector\[data-collage-editing='true'\][\s\S]*collage-editable__rotate[\s\S]*cursor:\s*grab/
     );
     expect(collageStyles).not.toMatch(
       /&--interactive\s+\.collage-editable__drag-handle[\s\S]*cursor:\s*grab/

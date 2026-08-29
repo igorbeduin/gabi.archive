@@ -8,6 +8,7 @@ import {
   HOME_COLLAGE_STORAGE_KEY,
   initCollageEditable,
   loadHomeCollageLayout,
+  placeCollageInspector,
   readCollageItemParams,
   readCollageItemZ,
   resetCollageEditable,
@@ -40,8 +41,29 @@ function makePassthroughItem(id: string, config = COLLAGE_IMAGE_CONFIG): HTMLEle
   return el;
 }
 
+function itemInspector(item: HTMLElement): HTMLElement | null {
+  const id = item.dataset.collageEditorItem ?? '';
+  const collage = item.closest('.collage');
+  if (id && collage) {
+    const onStage = collage.querySelector<HTMLElement>(`[data-collage-inspector="${id}"]`);
+    if (onStage) {
+      return onStage;
+    }
+  }
+  return item.querySelector<HTMLElement>('[data-collage-inspector]');
+}
+
+function itemChrome<T extends Element>(item: HTMLElement, selector: string): T | null {
+  return (itemInspector(item)?.querySelector<T>(selector) ??
+    item.querySelector<T>(selector)) as T | null;
+}
+
+function collageItems(collage: HTMLElement): HTMLElement[] {
+  return [...collage.querySelectorAll<HTMLElement>('[data-collage-editor-item]')];
+}
+
 function pressEditToggle(item: HTMLElement): void {
-  const toggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+  const toggle = itemChrome<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
   if (!toggle) {
     throw new Error('missing edit toggle');
   }
@@ -141,15 +163,15 @@ describe('CollageEditable play mode', () => {
 
     expect(item.querySelector('[data-collage-controls]')).toBeNull();
     expect(item.classList.contains('collage-editable--interactive')).toBe(true);
-    expect(item.querySelector('[data-collage-rotate-handle]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-rotation-input]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-scale-chrome]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-rotate-handle]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-rotation-input]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-scale-chrome]')).toBeTruthy();
 
     dispose();
     expect(item.classList.contains('collage-editable--interactive')).toBe(false);
-    expect(item.querySelector('[data-collage-rotate-handle]')).toBeNull();
-    expect(item.querySelector('[data-collage-rotation-input]')).toBeNull();
-    expect(item.querySelector('[data-collage-scale-chrome]')).toBeNull();
+    expect(itemChrome(item, '[data-collage-rotate-handle]')).toBeNull();
+    expect(itemChrome(item, '[data-collage-rotation-input]')).toBeNull();
+    expect(itemChrome(item, '[data-collage-scale-chrome]')).toBeNull();
   });
 
   it('mounts scale chrome only when config.scale exists', () => {
@@ -162,8 +184,8 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(document, { mode: 'play' });
 
-    expect(withScale.querySelector('[data-collage-scale-chrome]')).toBeTruthy();
-    expect(navOnly.querySelector('[data-collage-scale-chrome]')).toBeNull();
+    expect(itemChrome(withScale, '[data-collage-scale-chrome]')).toBeTruthy();
+    expect(itemChrome(navOnly, '[data-collage-scale-chrome]')).toBeNull();
   });
 
   it('mounts rotation input only when config.rotation exists', () => {
@@ -176,8 +198,8 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(document, { mode: 'play' });
 
-    expect(withRotation.querySelector('[data-collage-rotation-input]')).toBeTruthy();
-    expect(navOnly.querySelector('[data-collage-rotation-input]')).toBeNull();
+    expect(itemChrome(withRotation, '[data-collage-rotation-input]')).toBeTruthy();
+    expect(itemChrome(navOnly, '[data-collage-rotation-input]')).toBeNull();
   });
 
   it('commits rotation via play input on blur and clamps to config bounds', () => {
@@ -196,7 +218,7 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(document, { mode: 'play' });
 
     const visual = item.querySelector<HTMLElement>('.collage-editable__visual');
-    const input = item.querySelector<HTMLInputElement>('[data-collage-rotation-input]');
+    const input = itemChrome<HTMLInputElement>(item, '[data-collage-rotation-input]');
     if (!visual || !input) {
       throw new Error('missing rotation chrome');
     }
@@ -228,8 +250,8 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(collage, { mode: 'play' });
     pressEditToggle(item);
 
-    const handle = item.querySelector<HTMLButtonElement>('[data-collage-rotate-handle]');
-    const input = item.querySelector<HTMLInputElement>('[data-collage-rotation-input]');
+    const handle = itemChrome<HTMLButtonElement>(item, '[data-collage-rotate-handle]');
+    const input = itemChrome<HTMLInputElement>(item, '[data-collage-rotation-input]');
     if (!handle || !input) {
       throw new Error('missing rotation chrome');
     }
@@ -254,8 +276,8 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(document, { mode: 'play' });
 
-    const inc = item.querySelector<HTMLButtonElement>('[data-collage-scale-inc]');
-    const input = item.querySelector<HTMLInputElement>('[data-collage-scale-input]');
+    const inc = itemChrome<HTMLButtonElement>(item, '[data-collage-scale-inc]');
+    const input = itemChrome<HTMLInputElement>(item, '[data-collage-scale-input]');
     if (!inc || !input) {
       throw new Error('missing scale chrome');
     }
@@ -277,8 +299,8 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(document, { mode: 'play' });
 
     const visual = item.querySelector<HTMLElement>('.collage-editable__visual');
-    const inc = item.querySelector<HTMLButtonElement>('[data-collage-scale-inc]');
-    const input = item.querySelector<HTMLInputElement>('[data-collage-scale-input]');
+    const inc = itemChrome<HTMLButtonElement>(item, '[data-collage-scale-inc]');
+    const input = itemChrome<HTMLInputElement>(item, '[data-collage-scale-input]');
     if (!visual || !inc || !input) {
       throw new Error('missing scale chrome');
     }
@@ -299,13 +321,13 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(collage, { mode: 'play' });
     pressEditToggle(back);
 
-    const backHandle = back.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const backHandle = itemChrome<HTMLElement>(back, '[data-collage-drag-handle]');
     if (!backHandle) {
       throw new Error('missing drag handle');
     }
     pointerDown(backHandle);
 
-    expect(collage.lastElementChild).toBe(back);
+    expect(collageItems(collage).at(-1)).toBe(back);
     const backZ = back.querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex ?? '';
     const frontZ =
       front.querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex ?? '';
@@ -331,7 +353,7 @@ describe('CollageEditable play mode', () => {
   it('saves layout on pointerup, not on every pointermove', () => {
     const { items } = mountPlayCollage();
     const item = items[0];
-    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(item, '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -365,7 +387,7 @@ describe('CollageEditable play mode', () => {
 
   it('restores position, rotation, and stack order from localStorage', () => {
     const first = mountPlayCollage(['flor-suave', 'polaroid']);
-    const handle = first.items[0].querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(first.items[0], '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -393,13 +415,13 @@ describe('CollageEditable play mode', () => {
     expect(
       second.items[0].querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex
     ).toBe(z);
-    expect(second.collage.lastElementChild).toBe(second.items[0]);
+    expect(collageItems(second.collage).at(-1)).toBe(second.items[0]);
   });
 
   it('reset restores the CSS layout and clears saved state', () => {
     const { collage, items } = mountPlayCollage(['flor-suave', 'polaroid']);
     const flor = items[0];
-    const handle = flor.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(flor, '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -419,12 +441,12 @@ describe('CollageEditable play mode', () => {
     expect(flor.style.top).toBe('');
     expect(flor.style.zIndex).toBe('');
     expect(flor.querySelector<HTMLElement>('.collage-editable__visual')?.style.zIndex).toBe('');
-    expect(collage.firstElementChild).toBe(flor);
+    expect(collageItems(collage)[0]).toBe(flor);
   });
 
   it('does not write gabi:colagens without persistKey', () => {
     const { items } = mountPlayCollage();
-    const handle = items[0].querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(items[0], '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -452,23 +474,56 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(stage, { mode: 'play' });
 
-    const editToggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+    const editToggle = itemChrome<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
     expect(editToggle).toBeTruthy();
     expect(editToggle?.textContent).toBe('Editar');
     expect(editToggle?.getAttribute('aria-pressed')).toBe('false');
     expect(item.dataset.collageEditing).toBeUndefined();
-    expect(item.querySelector('[data-collage-play-hud]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-position-hud]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-play-save]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-play-save]')?.textContent).toBe('Salvar');
+    expect(itemChrome(item, '[data-collage-play-hud]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-position-hud]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-play-save]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-play-save]')?.textContent).toBe('Salvar');
+    const inspector = itemInspector(item);
+    expect(inspector).toBeTruthy();
+    expect(inspector?.parentElement).toBe(stage);
+    expect(inspector ? item.contains(inspector) : true).toBe(false);
+    expect(inspector?.querySelector('[data-collage-inspector-group="position"]')).toBeTruthy();
+    expect(inspector?.querySelector('[data-collage-inspector-group="transform"]')).toBeTruthy();
+    expect(inspector?.querySelector('[data-collage-inspector-group="stack"]')).toBeTruthy();
+    expect(inspector?.contains(editToggle)).toBe(true);
 
     editToggle?.click();
     expect(editToggle?.getAttribute('aria-pressed')).toBe('true');
     expect(item.dataset.collageEditing).toBe('true');
+    expect(inspector?.dataset.collageEditing).toBe('true');
 
     editToggle?.click();
     expect(editToggle?.getAttribute('aria-pressed')).toBe('false');
     expect(item.dataset.collageEditing).toBeUndefined();
+    expect(inspector?.dataset.collageEditing).toBeUndefined();
+  });
+
+  it('parks the inspector to the left when the piece sits on the right edge of the stage', () => {
+    const collage = document.createElement('div');
+    collage.className = 'collage';
+    const item = makePassthroughItem('star-right-gif');
+    collage.appendChild(item);
+    document.body.appendChild(collage);
+
+    initCollageEditable(collage, { mode: 'play' });
+    const inspector = itemInspector(item);
+    if (!inspector) {
+      throw new Error('missing inspector');
+    }
+
+    mockRect(item, { left: 360, top: 40, width: 32, height: 32 });
+    mockRect(collage, { left: 0, top: 0, width: 400, height: 400 });
+    mockRect(inspector, { left: 0, top: 0, width: 176, height: 200 });
+
+    placeCollageInspector(item, collage);
+    expect(inspector.parentElement).toBe(collage);
+    expect(Number.parseFloat(inspector.style.left)).toBe(176);
+    expect(Number.parseFloat(inspector.style.top)).toBe(40);
   });
 
   it('keeps play HUD inactive until Edit toggle is pressed in edit mode', () => {
@@ -479,7 +534,7 @@ describe('CollageEditable play mode', () => {
 
     expect(item.dataset.collageEditing).toBeUndefined();
 
-    const editToggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+    const editToggle = itemChrome<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
     if (!editToggle) {
       throw new Error('missing edit toggle');
     }
@@ -494,7 +549,7 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(collage, { mode: 'play' });
 
     for (const item of items) {
-      const toggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+      const toggle = itemChrome<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
       toggle?.click();
       expect(item.dataset.collageEditing).toBe('true');
     }
@@ -503,7 +558,7 @@ describe('CollageEditable play mode', () => {
 
     for (const item of items) {
       expect(item.dataset.collageEditing).toBeUndefined();
-      const toggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+      const toggle = itemChrome<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
       expect(toggle?.getAttribute('aria-pressed')).toBe('false');
     }
   });
@@ -523,7 +578,7 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(stage, { mode: 'play' });
 
-    const editToggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+    const editToggle = itemChrome<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
     editToggle?.click();
     expect(item.dataset.collageEditing).toBe('true');
 
@@ -540,12 +595,12 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const editToggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+    const editToggle = itemChrome<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
     if (!editToggle) {
       throw new Error('missing edit toggle');
     }
 
-    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(item, '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -576,9 +631,9 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const labels = [...item.querySelectorAll('[data-collage-hud-label]')].map(
-      (el) => el.textContent
-    );
+    const labels = [
+      ...(itemInspector(item)?.querySelectorAll('[data-collage-hud-label]') ?? []),
+    ].map((el) => el.textContent);
     expect(labels).toEqual(['Drag', 'X', 'Y', 'Rotação', 'Escala', 'Z-index']);
   });
 
@@ -588,9 +643,9 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const positionHud = item.querySelector<HTMLElement>('[data-collage-position-hud]');
-    const dragGroup = item.querySelector<HTMLElement>('[data-collage-drag-hud]');
-    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const positionHud = itemChrome<HTMLElement>(item, '[data-collage-position-hud]');
+    const dragGroup = itemChrome<HTMLElement>(item, '[data-collage-drag-hud]');
+    const handle = itemChrome<HTMLElement>(item, '[data-collage-drag-handle]');
 
     expect(positionHud).toBeTruthy();
     expect(dragGroup).toBeTruthy();
@@ -607,13 +662,13 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(collage, { mode: 'play' });
     pressEditToggle(item);
 
-    expect(item.querySelector('[data-collage-position-hud]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-x-chrome]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-y-chrome]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-x-inc]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-y-inc]')).toBeTruthy();
-    const xInput = item.querySelector<HTMLInputElement>('[data-collage-x-input]');
-    const yInput = item.querySelector<HTMLInputElement>('[data-collage-y-input]');
+    expect(itemChrome(item, '[data-collage-position-hud]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-x-chrome]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-y-chrome]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-x-inc]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-y-inc]')).toBeTruthy();
+    const xInput = itemChrome<HTMLInputElement>(item, '[data-collage-x-input]');
+    const yInput = itemChrome<HTMLInputElement>(item, '[data-collage-y-input]');
     if (!xInput || !yInput) {
       throw new Error('missing position inputs');
     }
@@ -621,7 +676,7 @@ describe('CollageEditable play mode', () => {
     expect(xInput.value).toBe('80');
     expect(yInput.value).toBe('60');
 
-    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(item, '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -647,7 +702,7 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(collage, { mode: 'play' });
     pressEditToggle(item);
 
-    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(item, '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -679,7 +734,7 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(stage, { mode: 'play' });
     item.dataset.collageEditing = 'true';
 
-    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(item, '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -718,7 +773,7 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const handle = item.querySelector<HTMLElement>('[data-collage-drag-handle]');
+    const handle = itemChrome<HTMLElement>(item, '[data-collage-drag-handle]');
     if (!handle) {
       throw new Error('missing drag handle');
     }
@@ -743,7 +798,7 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const handle = item.querySelector<HTMLButtonElement>('[data-collage-rotate-handle]');
+    const handle = itemChrome<HTMLButtonElement>(item, '[data-collage-rotate-handle]');
     if (!handle) {
       throw new Error('missing rotation handle');
     }
@@ -766,8 +821,8 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const xInput = item.querySelector<HTMLInputElement>('[data-collage-x-input]');
-    const yInput = item.querySelector<HTMLInputElement>('[data-collage-y-input]');
+    const xInput = itemChrome<HTMLInputElement>(item, '[data-collage-x-input]');
+    const yInput = itemChrome<HTMLInputElement>(item, '[data-collage-y-input]');
     if (!xInput || !yInput) {
       throw new Error('missing position inputs');
     }
@@ -793,12 +848,12 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const xInput = item.querySelector<HTMLInputElement>('[data-collage-x-input]');
-    const yInput = item.querySelector<HTMLInputElement>('[data-collage-y-input]');
-    const xInc = item.querySelector<HTMLButtonElement>('[data-collage-x-inc]');
-    const xDec = item.querySelector<HTMLButtonElement>('[data-collage-x-dec]');
-    const yInc = item.querySelector<HTMLButtonElement>('[data-collage-y-inc]');
-    const yDec = item.querySelector<HTMLButtonElement>('[data-collage-y-dec]');
+    const xInput = itemChrome<HTMLInputElement>(item, '[data-collage-x-input]');
+    const yInput = itemChrome<HTMLInputElement>(item, '[data-collage-y-input]');
+    const xInc = itemChrome<HTMLButtonElement>(item, '[data-collage-x-inc]');
+    const xDec = itemChrome<HTMLButtonElement>(item, '[data-collage-x-dec]');
+    const yInc = itemChrome<HTMLButtonElement>(item, '[data-collage-y-inc]');
+    const yDec = itemChrome<HTMLButtonElement>(item, '[data-collage-y-dec]');
     if (!xInput || !yInput || !xInc || !xDec || !yInc || !yDec) {
       throw new Error('missing position chrome');
     }
@@ -838,7 +893,7 @@ describe('CollageEditable play mode', () => {
     initCollageEditable(stage, { mode: 'play' });
 
     expect(piece.classList.contains('collage-editable--interactive')).toBe(true);
-    expect(piece.querySelector('[data-collage-rotate-handle]')).toBeTruthy();
+    expect(itemChrome(piece, '[data-collage-rotate-handle]')).toBeTruthy();
     expect(nav.classList.contains('collage-editable--interactive')).toBe(false);
     expect(nav.dataset.collageEditorBound).toBeUndefined();
     expect(nav.querySelector('[data-collage-controls]')).toBeNull();
@@ -853,8 +908,8 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    expect(item.querySelector('[data-collage-z-chrome]')).toBeTruthy();
-    expect(item.querySelector('[data-collage-z-input]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-z-chrome]')).toBeTruthy();
+    expect(itemChrome(item, '[data-collage-z-input]')).toBeTruthy();
   });
 
   it('changes z-index via HUD inc and includes it in dump params', () => {
@@ -867,7 +922,7 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(collage, { mode: 'play' });
 
-    const inc = front.querySelector<HTMLButtonElement>('[data-collage-z-inc]');
+    const inc = itemChrome<HTMLButtonElement>(front, '[data-collage-z-inc]');
     if (!inc) {
       throw new Error('missing z-index inc');
     }
@@ -1010,7 +1065,7 @@ describe('CollageEditable play mode', () => {
     applyCollageItemZIndex(main, stage, 25);
     pressEditToggle(main);
 
-    const saveBtn = main.querySelector<HTMLButtonElement>('[data-collage-play-save]');
+    const saveBtn = itemChrome<HTMLButtonElement>(main, '[data-collage-play-save]');
     if (!saveBtn) {
       throw new Error('missing play save button');
     }
@@ -1047,6 +1102,6 @@ describe('CollageEditable play mode', () => {
   it('does not mount play save button on colagens stage', () => {
     const { items } = mountPlayCollage(['flor-suave']);
     initCollageEditable(document, { mode: 'play', persistKey: COLAGENS_STORAGE_KEY });
-    expect(items[0].querySelector('[data-collage-play-save]')).toBeNull();
+    expect(itemChrome(items[0], '[data-collage-play-save]')).toBeNull();
   });
 });

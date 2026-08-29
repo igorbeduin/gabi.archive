@@ -146,6 +146,13 @@ const Z_INDEX_MAX = 999;
 const Z_INDEX_STEP = 1;
 const Z_INDEX_DEFAULT = 20;
 const POSITION_STEP = 1;
+const INSPECTOR_GAP_PX = 8;
+
+const INSPECTOR_GROUP_LABELS = {
+  position: 'Posição',
+  transform: 'Transform',
+  stack: 'Stack',
+} as const;
 
 const PLAY_HUD_LABELS = {
   drag: 'Drag',
@@ -538,7 +545,7 @@ function setCollageItemZIndex(el: HTMLElement, collage: HTMLElement, z: number):
 export function applyCollageItemZIndex(el: HTMLElement, collage: HTMLElement, z: number): void {
   const clamped = setCollageItemZIndex(el, collage, z);
   reorderCollageStack(collage);
-  const zInput = el.querySelector<HTMLInputElement>('[data-collage-z-input]');
+  const zInput = chromeQuery<HTMLInputElement>(el, '[data-collage-z-input]');
   if (zInput) {
     syncZIndexPlayInput(zInput, clamped);
   }
@@ -618,13 +625,13 @@ export function applyCollageItemParams(collage: HTMLElement, params: CollageItem
   }
   if (params.z !== undefined) {
     setCollageItemZIndex(el, collage, params.z);
-    const zInput = el.querySelector<HTMLInputElement>('[data-collage-z-input]');
+    const zInput = chromeQuery<HTMLInputElement>(el, '[data-collage-z-input]');
     if (zInput) {
       syncZIndexPlayInput(zInput, readCollageItemZ(el));
     }
   }
-  const xInput = el.querySelector<HTMLInputElement>('[data-collage-x-input]');
-  const yInput = el.querySelector<HTMLInputElement>('[data-collage-y-input]');
+  const xInput = chromeQuery<HTMLInputElement>(el, '[data-collage-x-input]');
+  const yInput = chromeQuery<HTMLInputElement>(el, '[data-collage-y-input]');
   if (xInput && yInput) {
     syncPositionPlayInputs(xInput, yInput, el, collage);
   }
@@ -656,6 +663,7 @@ export function loadHomeCollageLayout(
       ? Object.values(stored.items)
       : Object.values(HOME_COLLAGE_DEFAULT_ITEMS);
   applyAllCollageItemParams(collage, items);
+  placeAllCollageInspectors(collage);
   return true;
 }
 
@@ -832,7 +840,7 @@ function bringToFront(el: HTMLElement, collage: HTMLElement) {
   collage.dataset.collageStackTop = String(next);
   setCollageItemZIndex(el, collage, next);
   collage.appendChild(el);
-  const zInput = el.querySelector<HTMLInputElement>('[data-collage-z-input]');
+  const zInput = chromeQuery<HTMLInputElement>(el, '[data-collage-z-input]');
   if (zInput) {
     syncZIndexPlayInput(zInput, next);
   }
@@ -850,7 +858,7 @@ function applyRotation(el: HTMLElement, state: ItemState, next: number) {
   state.rotation = clampNumber(wrapRotation(next), rotation.min, rotation.max);
   el.dataset.rotation = String(state.rotation);
   applyVisual(el, state);
-  const rotPlayInput = el.querySelector<HTMLInputElement>('[data-collage-rotation-input]');
+  const rotPlayInput = chromeQuery<HTMLInputElement>(el, '[data-collage-rotation-input]');
   if (rotPlayInput) {
     syncRotationPlayInput(rotPlayInput, state);
   }
@@ -877,13 +885,142 @@ function syncScalePlayInput(input: HTMLInputElement, state: ItemState) {
   input.value = String(round(state.scale));
 }
 
+function findInspector(el: HTMLElement): HTMLElement | null {
+  const id = el.dataset.collageEditorItem;
+  const collage = el.closest<HTMLElement>('.collage');
+  if (id && collage) {
+    const onStage = collage.querySelector<HTMLElement>(`[data-collage-inspector="${id}"]`);
+    if (onStage) {
+      return onStage;
+    }
+  }
+  return el.querySelector<HTMLElement>('[data-collage-inspector]');
+}
+
+function chromeQuery<T extends HTMLElement>(el: HTMLElement, selector: string): T | null {
+  return findInspector(el)?.querySelector<T>(selector) ?? el.querySelector<T>(selector);
+}
+
+function syncInspectorEditing(el: HTMLElement): void {
+  const inspector = findInspector(el);
+  if (!inspector) {
+    return;
+  }
+  if (el.dataset.collageEditing === 'true') {
+    inspector.dataset.collageEditing = 'true';
+  } else {
+    delete inspector.dataset.collageEditing;
+  }
+}
+
+function syncInspectorMotion(el: HTMLElement): void {
+  const inspector = findInspector(el);
+  if (!inspector) {
+    return;
+  }
+  inspector.classList.toggle('is-dragging', el.classList.contains('is-dragging'));
+  inspector.classList.toggle('is-rotating', el.classList.contains('is-rotating'));
+}
+
+function inspectorGroup(
+  el: HTMLElement,
+  key: 'position' | 'transform' | 'stack' | 'actions'
+): HTMLElement {
+  const inspector = ensureInspector(el);
+  const existing = inspector.querySelector<HTMLElement>(`[data-collage-inspector-group="${key}"]`);
+  if (existing) {
+    return existing;
+  }
+  throw new Error(`missing inspector group ${key}`);
+}
+
+function ensureInspector(el: HTMLElement): HTMLElement {
+  let inspector = findInspector(el);
+  if (!inspector) {
+    inspector = document.createElement('div');
+    inspector.className = 'collage-editable__inspector';
+
+    for (const key of ['position', 'transform', 'stack'] as const) {
+      const group = document.createElement('div');
+      group.className = 'collage-editable__inspector-group';
+      group.dataset.collageInspectorGroup = key;
+      const heading = document.createElement('span');
+      heading.className = 'collage-editable__inspector-heading';
+      heading.textContent = INSPECTOR_GROUP_LABELS[key];
+      group.appendChild(heading);
+      inspector.appendChild(group);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'collage-editable__inspector-group collage-editable__inspector-actions';
+    actions.dataset.collageInspectorGroup = 'actions';
+    inspector.appendChild(actions);
+  }
+
+  inspector.dataset.collageInspector = el.dataset.collageEditorItem ?? '';
+  syncInspectorEditing(el);
+  const host = el.closest<HTMLElement>('.collage') ?? el;
+  if (inspector.parentElement !== host) {
+    host.appendChild(inspector);
+  }
+  return inspector;
+}
+
+/** Park the inspector card beside the piece, flipping if it would leave the stage. */
+export function placeCollageInspector(el: HTMLElement, collage?: HTMLElement | null): void {
+  const inspector = findInspector(el);
+  const stage = collage ?? el.closest<HTMLElement>('[data-home-collage-stage], .collage');
+  if (!inspector || !stage) {
+    return;
+  }
+
+  const item = el.getBoundingClientRect();
+  const stageBox = stage.getBoundingClientRect();
+  const card = inspector.getBoundingClientRect();
+  const width = card.width > 0 ? card.width : 176;
+  const height = card.height > 0 ? card.height : 48;
+
+  const candidates = [
+    { left: item.right + INSPECTOR_GAP_PX, top: item.top },
+    { left: item.left - INSPECTOR_GAP_PX - width, top: item.top },
+    { left: item.left, top: item.bottom + INSPECTOR_GAP_PX },
+    { left: item.left, top: item.top - INSPECTOR_GAP_PX - height },
+  ];
+
+  const fits = (point: { left: number; top: number }) =>
+    point.left >= stageBox.left &&
+    point.left + width <= stageBox.right &&
+    point.top >= stageBox.top &&
+    point.top + height <= stageBox.bottom;
+
+  const chosen = candidates.find(fits) ?? {
+    left: Math.min(
+      Math.max(candidates[0].left, stageBox.left),
+      Math.max(stageBox.left, stageBox.right - width)
+    ),
+    top: Math.min(
+      Math.max(candidates[0].top, stageBox.top),
+      Math.max(stageBox.top, stageBox.bottom - height)
+    ),
+  };
+
+  inspector.style.left = `${chosen.left - stageBox.left}px`;
+  inspector.style.top = `${chosen.top - stageBox.top}px`;
+}
+
+function placeAllCollageInspectors(collage: HTMLElement): void {
+  for (const item of collage.querySelectorAll<HTMLElement>('[data-collage-editor-item]')) {
+    placeCollageInspector(item, collage);
+  }
+}
+
 function ensurePlayHudRoot(el: HTMLElement): HTMLElement {
-  let root = el.querySelector<HTMLElement>('[data-collage-play-hud]');
+  let root = chromeQuery<HTMLElement>(el, '[data-collage-play-hud]');
   if (!root) {
     root = document.createElement('div');
     root.className = 'collage-editable__play-hud';
     root.dataset.collagePlayHud = '';
-    el.appendChild(root);
+    inspectorGroup(el, 'transform').appendChild(root);
   }
   return root;
 }
@@ -928,6 +1065,7 @@ function applyPosition(
   if (positionHud) {
     syncPositionPlayInputs(positionHud.x.input, positionHud.y.input, el, collage);
   }
+  placeCollageInspector(el, collage);
 }
 
 function resolvePositionAxisChrome(
@@ -1016,7 +1154,7 @@ function ensureDragHudGroup(el: HTMLElement, positionHudRoot: HTMLElement): void
     group.dataset.collageDragHud = '';
     appendHudLabel(group, PLAY_HUD_LABELS.drag);
 
-    let handle = el.querySelector<HTMLButtonElement>('[data-collage-drag-handle]');
+    let handle = chromeQuery<HTMLButtonElement>(el, '[data-collage-drag-handle]');
     if (!handle) {
       handle = document.createElement('button');
       handle.type = 'button';
@@ -1030,7 +1168,7 @@ function ensureDragHudGroup(el: HTMLElement, positionHudRoot: HTMLElement): void
   }
 
   appendHudLabel(group, PLAY_HUD_LABELS.drag);
-  const handle = el.querySelector<HTMLElement>('[data-collage-drag-handle]');
+  const handle = chromeQuery<HTMLElement>(el, '[data-collage-drag-handle]');
   if (handle && handle.parentElement !== group) {
     group.appendChild(handle);
   }
@@ -1040,7 +1178,7 @@ function ensureDragHudGroup(el: HTMLElement, positionHudRoot: HTMLElement): void
 }
 
 function ensurePositionHud(el: HTMLElement, collage: HTMLElement): PositionHud {
-  let root = el.querySelector<HTMLElement>('[data-collage-position-hud]');
+  let root = chromeQuery<HTMLElement>(el, '[data-collage-position-hud]');
   if (root) {
     ensureDragHudGroup(el, root);
     const x = resolvePositionAxisChrome(root, 'x', PLAY_HUD_LABELS.positionX);
@@ -1058,7 +1196,7 @@ function ensurePositionHud(el: HTMLElement, collage: HTMLElement): PositionHud {
   const y = createPositionAxisChrome('y', id, PLAY_HUD_LABELS.positionY);
 
   root.append(x.root, y.root);
-  el.appendChild(root);
+  inspectorGroup(el, 'position').appendChild(root);
   ensureDragHudGroup(el, root);
   syncPositionPlayInputs(x.input, y.input, el, collage);
   return { root, x, y };
@@ -1139,7 +1277,7 @@ function ensureScaleChrome(el: HTMLElement): ScaleChrome | null {
     return null;
   }
 
-  const existingRoot = el.querySelector<HTMLElement>('[data-collage-scale-chrome]');
+  const existingRoot = chromeQuery<HTMLElement>(el, '[data-collage-scale-chrome]');
   if (existingRoot) {
     const inc = existingRoot.querySelector<HTMLButtonElement>('[data-collage-scale-inc]');
     const input = existingRoot.querySelector<HTMLInputElement>('[data-collage-scale-input]');
@@ -1202,7 +1340,7 @@ function syncZIndexPlayInput(input: HTMLInputElement, z: number) {
 }
 
 function ensureZIndexChrome(el: HTMLElement): ZIndexChrome {
-  const existingRoot = el.querySelector<HTMLElement>('[data-collage-z-chrome]');
+  const existingRoot = chromeQuery<HTMLElement>(el, '[data-collage-z-chrome]');
   if (existingRoot) {
     const inc = existingRoot.querySelector<HTMLButtonElement>('[data-collage-z-inc]');
     const input = existingRoot.querySelector<HTMLInputElement>('[data-collage-z-input]');
@@ -1216,7 +1354,6 @@ function ensureZIndexChrome(el: HTMLElement): ZIndexChrome {
   }
 
   const id = el.dataset.collageEditorItem ?? 'peça';
-  const hud = ensurePlayHudRoot(el);
   const root = document.createElement('div');
   root.className = 'collage-editable__hud-group collage-editable__z-index';
   root.dataset.collageZChrome = '';
@@ -1247,7 +1384,7 @@ function ensureZIndexChrome(el: HTMLElement): ZIndexChrome {
   dec.textContent = '−';
 
   root.append(inc, input, dec);
-  hud.appendChild(root);
+  inspectorGroup(el, 'stack').appendChild(root);
   return { root, inc, input, dec };
 }
 
@@ -1302,8 +1439,8 @@ function applyPlayLayout(collage: HTMLElement, data: CollagePlayPersistV1) {
     if (piece.z != null) {
       setCollageItemZIndex(el, collage, piece.z);
     }
-    const xInput = el.querySelector<HTMLInputElement>('[data-collage-x-input]');
-    const yInput = el.querySelector<HTMLInputElement>('[data-collage-y-input]');
+    const xInput = chromeQuery<HTMLInputElement>(el, '[data-collage-x-input]');
+    const yInput = chromeQuery<HTMLInputElement>(el, '[data-collage-y-input]');
     if (xInput && yInput) {
       syncPositionPlayInputs(xInput, yInput, el, collage);
     }
@@ -1344,8 +1481,8 @@ function restoreItemOrigin(el: HTMLElement) {
   state.x = 0;
   state.y = 0;
   applyVisual(el, state);
-  const xInput = el.querySelector<HTMLInputElement>('[data-collage-x-input]');
-  const yInput = el.querySelector<HTMLInputElement>('[data-collage-y-input]');
+  const xInput = chromeQuery<HTMLInputElement>(el, '[data-collage-x-input]');
+  const yInput = chromeQuery<HTMLInputElement>(el, '[data-collage-y-input]');
   const collage = findCollage(el);
   if (xInput && yInput && collage) {
     syncPositionPlayInputs(xInput, yInput, el, collage);
@@ -1353,7 +1490,7 @@ function restoreItemOrigin(el: HTMLElement) {
 }
 
 function ensureEditToggle(el: HTMLElement): HTMLButtonElement {
-  let toggle = el.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+  let toggle = chromeQuery<HTMLButtonElement>(el, '[data-collage-edit-toggle]');
   if (!toggle) {
     toggle = document.createElement('button');
     toggle.type = 'button';
@@ -1361,7 +1498,11 @@ function ensureEditToggle(el: HTMLElement): HTMLButtonElement {
     toggle.dataset.collageEditToggle = '';
     toggle.setAttribute('aria-pressed', 'false');
     toggle.textContent = 'Editar';
-    el.appendChild(toggle);
+    inspectorGroup(el, 'actions').appendChild(toggle);
+  }
+  const actions = inspectorGroup(el, 'actions');
+  if (toggle.parentElement !== actions) {
+    actions.appendChild(toggle);
   }
   return toggle;
 }
@@ -1371,14 +1512,18 @@ function isHomeCollageStage(collage: HTMLElement): boolean {
 }
 
 function ensurePlaySaveButton(el: HTMLElement): HTMLButtonElement {
-  let saveBtn = el.querySelector<HTMLButtonElement>('[data-collage-play-save]');
+  let saveBtn = chromeQuery<HTMLButtonElement>(el, '[data-collage-play-save]');
   if (!saveBtn) {
     saveBtn = document.createElement('button');
     saveBtn.type = 'button';
     saveBtn.className = 'collage-editable__play-save';
     saveBtn.dataset.collagePlaySave = '';
     saveBtn.textContent = 'Salvar';
-    el.appendChild(saveBtn);
+    inspectorGroup(el, 'actions').appendChild(saveBtn);
+  }
+  const actions = inspectorGroup(el, 'actions');
+  if (saveBtn.parentElement !== actions) {
+    actions.appendChild(saveBtn);
   }
   return saveBtn;
 }
@@ -1407,7 +1552,8 @@ export function canCollageItemManipulate(el: HTMLElement, collage: HTMLElement):
 export function clearCollageEditingState(root: ParentNode = document): void {
   for (const item of root.querySelectorAll<HTMLElement>('[data-collage-editor-item]')) {
     delete item.dataset.collageEditing;
-    const toggle = item.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
+    syncInspectorEditing(item);
+    const toggle = chromeQuery<HTMLButtonElement>(item, '[data-collage-edit-toggle]');
     toggle?.setAttribute('aria-pressed', 'false');
   }
 }
@@ -1483,12 +1629,9 @@ function bindItem(
   const rotationPlayInput = rotationHud?.input ?? null;
   const scaleChrome = play ? ensureScaleChrome(el) : null;
   const zIndexChrome = play ? ensureZIndexChrome(el) : null;
-  const playHud = play ? el.querySelector<HTMLElement>('[data-collage-play-hud]') : null;
+  const inspector = play ? ensureInspector(el) : null;
   const editToggle = play ? ensureEditToggle(el) : null;
   const playSaveBtn = play && isHomeCollageStage(collage) ? ensurePlaySaveButton(el) : null;
-  if (editToggle) {
-    el.appendChild(editToggle);
-  }
   const rotInput = el.querySelector<HTMLInputElement>('[data-collage-control="rotation"]');
   const scaleInput = el.querySelector<HTMLInputElement>('[data-collage-control="scale"]');
   const scalePlayInput = scaleChrome?.input ?? null;
@@ -1500,10 +1643,11 @@ function bindItem(
     '[data-collage-control="fontWeight"]'
   );
   const saveBtn = el.querySelector<HTMLButtonElement>('[data-collage-save]');
-  const handle = el.querySelector<HTMLElement>('[data-collage-drag-handle]');
+  const handle = chromeQuery<HTMLElement>(el, '[data-collage-drag-handle]');
 
   if (play) {
     el.classList.add('collage-editable--interactive');
+    placeCollageInspector(el, collage);
   }
 
   applyVisual(el, state);
@@ -1603,31 +1747,7 @@ function bindItem(
     { signal }
   );
 
-  playHud?.addEventListener(
-    'pointerdown',
-    (event) => {
-      event.stopPropagation();
-    },
-    { signal }
-  );
-
-  positionHud?.root.addEventListener(
-    'pointerdown',
-    (event) => {
-      event.stopPropagation();
-    },
-    { signal }
-  );
-
-  positionHud?.x.root.addEventListener(
-    'pointerdown',
-    (event) => {
-      event.stopPropagation();
-    },
-    { signal }
-  );
-
-  positionHud?.y.root.addEventListener(
+  inspector?.addEventListener(
     'pointerdown',
     (event) => {
       event.stopPropagation();
@@ -1648,6 +1768,8 @@ function bindItem(
       } else {
         delete el.dataset.collageEditing;
       }
+      syncInspectorEditing(el);
+      requestAnimationFrame(() => placeCollageInspector(el, collage));
     },
     { signal }
   );
@@ -1682,7 +1804,7 @@ function bindItem(
     { signal }
   );
 
-  for (const label of playHud?.querySelectorAll<HTMLElement>('[data-collage-hud-label]') ?? []) {
+  for (const label of inspector?.querySelectorAll<HTMLElement>('[data-collage-hud-label]') ?? []) {
     label.addEventListener(
       'pointerdown',
       (event) => {
@@ -1953,6 +2075,7 @@ function bindItem(
     const originRotation = state.rotation;
     const originAngle = pointerAngleDeg(el, event.clientX, event.clientY);
     el.classList.add('is-dragging', 'is-rotating');
+    syncInspectorMotion(el);
 
     const onPointerMove = (move: PointerEvent) => {
       if (!rotating || move.pointerId !== pointerId) {
@@ -1973,6 +2096,7 @@ function bindItem(
       }
       rotating = false;
       el.classList.remove('is-dragging', 'is-rotating');
+      syncInspectorMotion(el);
       try {
         captureTarget.releasePointerCapture(end.pointerId);
       } catch {
@@ -2001,6 +2125,7 @@ function bindItem(
         }
         rotating = false;
         el.classList.remove('is-dragging', 'is-rotating');
+        syncInspectorMotion(el);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', endRotate);
         window.removeEventListener('pointercancel', endRotate);
@@ -2041,6 +2166,7 @@ function bindItem(
         positionXInput.value = String(round(state.x));
         positionYInput.value = String(round(state.y));
       }
+      placeCollageInspector(el, collage);
     };
 
     const endDrag = (event: PointerEvent) => {
@@ -2050,6 +2176,7 @@ function bindItem(
       dragging = false;
       pointerId = null;
       el.classList.remove('is-dragging');
+      syncInspectorMotion(el);
       try {
         handle.releasePointerCapture(event.pointerId);
       } catch {
@@ -2094,6 +2221,7 @@ function bindItem(
         originX = state.x;
         originY = state.y;
         el.classList.add('is-dragging');
+        syncInspectorMotion(el);
         try {
           handle.setPointerCapture(event.pointerId);
         } catch {
@@ -2113,6 +2241,7 @@ function bindItem(
       dragging = false;
       pointerId = null;
       el.classList.remove('is-dragging');
+      syncInspectorMotion(el);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('pointercancel', endDrag);
@@ -2144,9 +2273,7 @@ function bindItem(
       'is-rotating'
     );
     controls?.remove();
-    positionHud?.root.remove();
-    playHud?.remove();
-    editToggle?.remove();
+    inspector?.remove();
   });
 }
 
@@ -2191,6 +2318,26 @@ export function initCollageEditable(
 
       const unwatchEditMode = mode === 'play' ? watchHomeCollageEditMode(collage) : () => undefined;
 
+      let placeFrame = 0;
+      const placeInspectors = () => {
+        if (placeFrame !== 0) {
+          return;
+        }
+        placeFrame = window.requestAnimationFrame(() => {
+          placeFrame = 0;
+          placeAllCollageInspectors(collage);
+        });
+      };
+      if (mode === 'play') {
+        placeInspectors();
+        window.addEventListener('resize', placeInspectors);
+      }
+      const resizeObserver =
+        mode === 'play' && typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(placeInspectors)
+          : null;
+      resizeObserver?.observe(collage);
+
       if (persistKey) {
         const stored = readCollagePlayPersist(persistKey);
         if (stored) {
@@ -2202,6 +2349,11 @@ export function initCollageEditable(
       return () => {
         unwatchEditMode();
         window.clearTimeout(persistTimer);
+        if (mode === 'play') {
+          window.removeEventListener('resize', placeInspectors);
+          window.cancelAnimationFrame(placeFrame);
+        }
+        resizeObserver?.disconnect();
         if (persistKey) {
           window.removeEventListener('pagehide', flushPersist);
         }

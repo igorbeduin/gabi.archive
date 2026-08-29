@@ -3,9 +3,10 @@
 @use '../../../styles/variables' as *;
 @use '../../../styles/typography' as *;
 
-// HUD must sit above every sticker. Piece stack z-index lives on `__visual`
-// so this value is not trapped in the wrapper's stacking context.
+// HUD is a sibling of pieces on the stage so z-index is not trapped in a
+// piece stacking context. Expanded cards sit above collapsed Editar chips.
 $collage-hud-z: 2147483647;
+$collage-hud-z-collapsed: 10000;
 
 .collage-editable {
   // Absolute positioning comes from `collage__*` classes on the wrapper.
@@ -74,74 +75,157 @@ $collage-hud-z: 2147483647;
     touch-action: none;
   }
 
-  // Grab cursor only on drag/rotate handles when global edit is on and Editar is on.
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__drag-handle,
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive[data-collage-editing='true']
-    .collage-editable__drag-handle,
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__rotate,
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive[data-collage-editing='true']
-    .collage-editable__rotate {
-    cursor: grab;
-    pointer-events: auto;
+  // Inspector lives on the stage (sibling of pieces) so its z-index is not
+  // trapped in a piece stacking context. `data-collage-editing` is mirrored
+  // onto the card from the item in collage-editable.ts.
+  @at-root {
+    [data-collage-hud='on'] .collage-editable__inspector[data-collage-editing='true'] .collage-editable__drag-handle,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__drag-handle,
+    [data-collage-hud='on'] .collage-editable__inspector[data-collage-editing='true'] .collage-editable__rotate,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__rotate {
+      cursor: grab;
+      pointer-events: auto;
 
-    &:active {
+      &:active {
+        cursor: grabbing;
+      }
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__position-drag
+      .collage-editable__drag-handle,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__position-drag
+      .collage-editable__drag-handle {
+      display: block;
+    }
+
+    [data-collage-hud='on'] .collage-editable__inspector,
+    #home-container[data-debug-active='true'] [data-home-collage-stage] .collage-editable__inspector {
+      display: flex;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector:not([data-collage-editing='true'])
+      .collage-editable__inspector-group:not([data-collage-inspector-group='actions']),
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector:not([data-collage-editing='true'])
+      .collage-editable__inspector-group:not([data-collage-inspector-group='actions']) {
+      display: none;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__inspector-group,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__inspector-group {
+      display: flex;
+    }
+
+    [data-collage-hud='on'] .collage-editable__inspector[data-collage-editing='true'],
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true'] {
+      min-width: 11rem;
+      pointer-events: auto;
+      z-index: $collage-hud-z;
+    }
+
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true']
+      .collage-editable__play-save {
+      display: block;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true'].is-dragging
+      .collage-editable__drag-handle,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true'].is-dragging
+      .collage-editable__drag-handle {
+      cursor: grabbing;
+    }
+
+    [data-collage-hud='on']
+      .collage-editable__inspector[data-collage-editing='true'].is-rotating
+      .collage-editable__rotate,
+    #home-container[data-debug-active='true']
+      [data-home-collage-stage]
+      .collage-editable__inspector[data-collage-editing='true'].is-rotating
+      .collage-editable__rotate {
       cursor: grabbing;
     }
   }
 
-  // Drag ball in left position HUD — visible only while editing (play HUD).
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__position-drag .collage-editable__drag-handle,
+  [data-collage-hud='on'] &--interactive[data-collage-editing='true'],
   #home-container[data-debug-active='true']
     [data-home-collage-stage]
-    &--interactive[data-collage-editing='true']
-    .collage-editable__position-drag
-    .collage-editable__drag-handle {
-    display: block;
+    &--interactive[data-collage-editing='true'] {
+    outline: 1px dashed rgba($color-text-dark, 0.55);
+    outline-offset: 2px;
   }
 
-  // Per-item Edit toggle — visible only in global edit mode.
-  // Colagens: `[data-collage-hud="on"]`. Home: `#home-container[data-debug-active="true"]`.
-  [data-collage-hud='on'] &--interactive .collage-editable__edit-toggle,
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive
-    .collage-editable__edit-toggle {
-    display: block;
+  &__inspector {
+    display: none;
+    position: absolute;
+    z-index: $collage-hud-z-collapsed;
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+    max-width: 18rem;
+    padding: 0.35rem 0.4rem;
+    border: 1px solid $color-text-dark;
+    background: rgba(242, 242, 242, 0.95);
+    font-family: $font-body;
+    font-size: $text-xs;
+    line-height: 1.2;
+    pointer-events: none;
   }
 
-  // Play HUD — requires global edit mode AND per-item `data-collage-editing="true"`.
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__play-hud,
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'] .collage-editable__position-hud,
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive[data-collage-editing='true']
-    .collage-editable__play-hud,
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive[data-collage-editing='true']
-    .collage-editable__position-hud {
+  &__inspector-heading {
+    display: block;
+    margin: 0;
+    font-family: $font-body;
+    font-size: $text-xs;
+    font-weight: 700;
+    line-height: 1.2;
+    color: $color-text-dark;
+    user-select: none;
+  }
+
+  &__inspector-group {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  &__inspector-actions {
     display: flex;
-  }
-
-  // Per-item Save — Home play HUD only, visible while editing.
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive[data-collage-editing='true']
-    .collage-editable__play-save {
-    display: block;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   &__edit-toggle {
-    display: none;
-    position: absolute;
-    top: calc(100% + 0.35rem);
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: $collage-hud-z;
+    display: block;
+    position: static;
+    transform: none;
+    z-index: auto;
     margin: 0;
     padding: 0.2rem 0.55rem;
     border: 1px solid $color-text-dark;
@@ -177,11 +261,9 @@ $collage-hud-z: 2147483647;
 
   &__play-save {
     display: none;
-    position: absolute;
-    top: calc(100% + 2rem);
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: $collage-hud-z;
+    position: static;
+    transform: none;
+    z-index: auto;
     margin: 0;
     padding: 0.2rem 0.55rem;
     border: 1px solid $color-text-dark;
@@ -209,30 +291,19 @@ $collage-hud-z: 2147483647;
     }
   }
 
-  &__play-hud {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.35rem;
-    position: absolute;
-    top: 50%;
-    right: -0.55rem;
-    transform: translateY(-50%);
-    z-index: $collage-hud-z;
-    // Pass clicks through to the artwork; controls opt back in below.
-    pointer-events: none;
-  }
-
+  &__play-hud,
   &__position-hud {
-    display: none;
-    flex-direction: column;
-    align-items: center;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: 0.35rem;
-    position: absolute;
-    top: 50%;
-    left: -0.55rem;
-    transform: translateY(-50%);
-    z-index: $collage-hud-z;
+    position: static;
+    top: auto;
+    right: auto;
+    left: auto;
+    transform: none;
+    z-index: auto;
     pointer-events: none;
   }
 
@@ -339,14 +410,6 @@ $collage-hud-z: 2147483647;
     color: $color-text-dark;
     pointer-events: auto;
     user-select: none;
-  }
-
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'].is-dragging .collage-editable__drag-handle,
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive[data-collage-editing='true'].is-dragging
-    .collage-editable__drag-handle {
-    cursor: grabbing;
   }
 
   &__drag-handle {
@@ -479,14 +542,6 @@ $collage-hud-z: 2147483647;
       outline: 2px solid $color-accent;
       outline-offset: 2px;
     }
-  }
-
-  [data-collage-hud='on'] &--interactive[data-collage-editing='true'].is-rotating .collage-editable__rotate,
-  #home-container[data-debug-active='true']
-    [data-home-collage-stage]
-    &--interactive[data-collage-editing='true'].is-rotating
-    .collage-editable__rotate {
-    cursor: grabbing;
   }
 
   &__rotation-input {

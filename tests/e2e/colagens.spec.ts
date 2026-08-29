@@ -35,10 +35,12 @@ test.describe('Colagens playground', () => {
 
     const flor = page.locator('[data-collage-editor-item="flor-suave"]');
     const polaroid = page.locator('[data-collage-editor-item="polaroid"]');
+    const florInspector = page.locator('[data-collage-inspector="flor-suave"]');
+    const polaroidInspector = page.locator('[data-collage-inspector="polaroid"]');
 
     // Ativa edição na peça para exibir o HUD e o handle de arraste
-    await flor.locator('[data-collage-edit-toggle]').click();
-    const florHandle = flor.locator('[data-collage-drag-handle]');
+    await florInspector.locator('[data-collage-edit-toggle]').click();
+    const florHandle = florInspector.locator('[data-collage-drag-handle]');
     await expect(florHandle).toBeVisible();
 
     const before = await flor.evaluate((el) => {
@@ -58,12 +60,13 @@ test.describe('Colagens playground', () => {
 
     expect(Math.abs(after.x - before.x) + Math.abs(after.y - before.y)).toBeGreaterThan(20);
 
+    // Fecha a HUD da flor para o chip Editar da polaroid não ficar atrás do card.
+    await florInspector.locator('[data-collage-edit-toggle]').click();
+    await expect(flor).not.toHaveAttribute('data-collage-editing', 'true');
+
     // Ativa edição na polaroid para manipular z-index
-    await polaroid.evaluate((el) => {
-      const toggle = el.querySelector<HTMLButtonElement>('[data-collage-edit-toggle]');
-      toggle?.click();
-    });
-    const polaroidHandle = polaroid.locator('[data-collage-drag-handle]');
+    await polaroidInspector.locator('[data-collage-edit-toggle]').click();
+    const polaroidHandle = polaroidInspector.locator('[data-collage-drag-handle]');
     await expect(polaroidHandle).toBeVisible();
 
     const parseZ = (el: HTMLElement) => {
@@ -73,7 +76,7 @@ test.describe('Colagens playground', () => {
     };
 
     const polaroidZ = await polaroid.locator('.collage-editable__visual').evaluate(parseZ);
-    await polaroid.locator('[data-collage-z-inc]').click({ force: true });
+    await polaroidInspector.locator('[data-collage-z-inc]').click();
     const polaroidZAfter = await polaroid.locator('.collage-editable__visual').evaluate(parseZ);
 
     expect(polaroidZAfter).toBeGreaterThan(polaroidZ);
@@ -87,8 +90,9 @@ test.describe('Colagens playground', () => {
     await page.reload();
 
     const flor = page.locator('[data-collage-editor-item="flor-suave"]');
-    await flor.locator('[data-collage-edit-toggle]').click();
-    const florHandle = flor.locator('[data-collage-drag-handle]');
+    const florInspector = page.locator('[data-collage-inspector="flor-suave"]');
+    await florInspector.locator('[data-collage-edit-toggle]').click();
+    const florHandle = florInspector.locator('[data-collage-drag-handle]');
     await expect(florHandle).toBeVisible();
 
     const initial = await flor.evaluate((el) => {
@@ -121,7 +125,7 @@ test.describe('Colagens playground', () => {
     expect(Math.abs(restored.y - moved.y)).toBeLessThan(8);
     expect(restored.z).toBe(moved.z);
 
-    await page.getByRole('button', { name: 'recomeçar' }).click();
+    await page.getByRole('button', { name: 'recomeçar' }).click({ force: true });
 
     const afterReset = await flor.evaluate((el) => {
       const r = el.getBoundingClientRect();

@@ -1,0 +1,47 @@
+---
+import { getMediaBaseUrl } from '@gabi/catalog';
+import SeoHead from '@ui/SeoHead/SeoHead.astro';
+import '../styles/admin-global.scss';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Ignored — kept so existing pages can pass the old Layout API. */
+  bgColor?: string;
+}
+
+const { title, description = 'Painel de mídia — gabi.archive' } = Astro.props;
+
+const mediaBaseUrl = getMediaBaseUrl();
+const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+$/, '');
+---
+
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/aptosregular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/aptosdisplay.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/pfpixelscript.woff2" as="font" type="font/woff2" crossorigin />
+    {mediaBaseUrl && <link rel="preconnect" href={mediaBaseUrl} crossorigin />}
+    <SeoHead title={title} description={description} noindex />
+  </head>
+  <body class="bg-dark" data-path={Astro.url.pathname} data-public-origin={publicSiteOrigin || undefined}>
+    <main id="main-content" class="admin-shell">
+      <slot />
+    </main>
+  </body>
+</html>
+
+<style lang="scss">
+  body {
+    min-height: 100dvh;
+    background-color: $color-bg-dark;
+    color: $color-text-light;
+  }
+
+  .admin-shell {
+    min-height: 100dvh;
+  }
+</style>

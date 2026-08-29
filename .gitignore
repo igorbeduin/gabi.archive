@@ -36,6 +36,11 @@ projetos/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+apps/*/test-results/
+apps/*/playwright-report/
+
+# Admin brand assets copied from apps/web at predev/prebuild
+apps/admin/public/
 
 # Capturas / artefatos locais de agentes
 /tmp/

@@ -1,0 +1,821 @@
+---
+import { isR2Active, resolveMediaUrl } from '@gabi/catalog';
+import { fetchCatalog } from '@gabi/catalog/fetch';
+import { publicHref } from '@lib/public-site';
+import DynamicTitle from '@ui/DynamicTitle/DynamicTitle.astro';
+import './AdminBranding.styles.scss';
+
+const manifest = await fetchCatalog('branding');
+const hasR2 = isR2Active();
+const brandingHref = publicHref('/branding');
+---
+
+<div class="admin-branding" data-admin-branding>
+  <!-- Header & Toolbar -->
+  <header class="admin-branding__header">
+    <div class="admin-branding__brand">
+      <div class="admin-branding__title-wrap">
+        <DynamicTitle text="Branding Manager" tag="h1" size="xl" preserveCase />
+      </div>
+      <p class="admin-branding__subtitle">
+        Gerenciador de Cases de Branding da Gabi — Adicione marcas, ajuste capas e organize a ordem de exibição.
+      </p>
+    </div>
+
+    <div class="admin-branding__badges">
+      <span class="admin-branding__badge admin-branding__badge--count">
+        <strong data-total-count>{manifest.order.length}</strong> cases
+      </span>
+      <span class={`admin-branding__badge admin-branding__badge--r2 ${hasR2 ? 'is-connected' : ''}`}>
+        {hasR2 ? '☁️ R2 Conectado' : '💻 Armazenamento Local'}
+      </span>
+    </div>
+
+    <!-- Admin Navigation Tabs -->
+    <nav class="admin-branding__nav-tabs" aria-label="Navegação Administrativa">
+      <a href="/admin" class="admin-branding__tab-link">
+        🖼️ Acervo
+      </a>
+      <a href="/admin/branding" class="admin-branding__tab-link is-active">
+        ✨ Branding
+      </a>
+      <a href="/admin/showcase" class="admin-branding__tab-link">
+        📁 Trabalhos & Showcase
+      </a>
+    </nav>
+
+    <div class="admin-branding__actions">
+      <a href="/admin/designs" class="admin-branding__btn admin-branding__btn--outline" title="Explorar variantes de design">
+        ✦ Designs
+      </a>
+      <a href={brandingHref} class="admin-branding__btn admin-branding__btn--secondary" title="Ver galeria pública de Branding">
+        ← Ver Branding
+      </a>
+      <button type="button" class="admin-branding__btn admin-branding__btn--outline" data-action="copy-json">
+        📋 Copiar JSON
+      </button>
+      <button type="button" class="admin-branding__btn admin-branding__btn--secondary" data-action="download-json">
+        📥 Baixar JSON
+      </button>
+      <button type="button" class="admin-branding__btn admin-branding__btn--primary" data-action="open-add-modal">
+        + Adicionar Novo Case
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="admin-branding__main">
+    <div class="admin-branding__toolbar">
+      <div class="admin-branding__search-box">
+        <span>🔍</span>
+        <input
+          type="text"
+          placeholder="Buscar por título, slug, id ou chave de hover..."
+          data-search-input
+          aria-label="Buscar cases de branding"
+        />
+      </div>
+
+      <div class="admin-branding__view-modes">
+        <span>Dica: A ordem define a numeração (<strong>.01</strong>, <strong>.02</strong>) na página pública de Branding.</span>
+      </div>
+    </div>
+
+    <!-- Branding Cards Grid -->
+    <div class="admin-branding__grid" data-branding-grid>
+      {
+        manifest.order.map((id, index) => {
+          const item = manifest.items[id];
+          const src = resolveMediaUrl(item.hover.key);
+          const paddedIndex = String(index + 1).padStart(2, '0');
+
+          return (
+            <article class="admin-branding__card" data-item-id={id} data-index={index}>
+              <div class="admin-branding__card__preview">
+                <span class="admin-branding__card__order-badge">#{index + 1}</span>
+                <a
+                  href={`/showcase/${item.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  class="admin-branding__card__case-link"
+                  title="Abrir página do case"
+                >
+                  🔗 Ver Case
+                </a>
+                <img
+                  src={src}
+                  alt={item.hover.alt || item.title}
+                  loading="lazy"
+                  data-card-img
+                />
+              </div>
+
+              <div class="admin-branding__card__info">
+                <div class="admin-branding__card__title-row">
+                  <h3 class="admin-branding__card__title" title={item.title}>{item.title}</h3>
+                  <span class="admin-branding__card__slug">.{paddedIndex}</span>
+                </div>
+                <div class="admin-branding__card__meta">
+                  <span>Slug: <code>{item.slug}</code></span>
+                  <span>
+                    Dimensões: {item.hover.width || 1920} × {item.hover.height || 1080}px
+                  </span>
+                  <span class="admin-branding__card__meta-key">{item.hover.key}</span>
+                </div>
+              </div>
+
+              <div class="admin-branding__card__card-actions">
+                <div class="admin-branding__card__order-btns">
+                  <button
+                    type="button"
+                    class="admin-branding__card__icon-btn"
+                    data-action="move-up"
+                    title="Mover para cima/início"
+                    disabled={index === 0}
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-branding__card__icon-btn"
+                    data-action="move-down"
+                    title="Mover para baixo/fim"
+                    disabled={index === manifest.order.length - 1}
+                  >
+                    ▶
+                  </button>
+                </div>
+                <div style="display: flex; gap: 0.3rem;">
+                  <button
+                    type="button"
+                    class="admin-branding__card__icon-btn"
+                    data-action="edit-item"
+                    title="Editar informações do case"
+                  >
+                    ✏️ Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-branding__card__icon-btn admin-branding__card__icon-btn--danger"
+                    data-action="delete-item"
+                    title="Excluir case de branding"
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })
+      }
+    </div>
+  </main>
+
+  <!-- Add / Edit Modal -->
+  <div class="admin-branding__modal-backdrop" data-modal-backdrop>
+    <div class="admin-branding__modal" role="dialog" aria-modal="true">
+      <div class="admin-branding__modal__header">
+        <h2 data-modal-title>Adicionar Novo Case de Branding</h2>
+        <button type="button" class="admin-branding__modal__close" data-action="close-modal" aria-label="Fechar">
+          &times;
+        </button>
+      </div>
+
+      <div class="admin-branding__modal__body">
+        <!-- Coluna Esquerda: Formulário -->
+        <form class="admin-branding__form" data-modal-form onsubmit="return false;">
+          <input type="hidden" name="is_editing" value="false" />
+          <input type="hidden" name="original_id" value="" />
+
+          <!-- Dropzone para hover media -->
+          <div class="admin-branding__field-group">
+            <label>Mídia de Fundo do Hover (JPG/PNG/WEBP) <span>*</span></label>
+            <div class="admin-branding__dropzone" data-dropzone>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-file-input />
+              <div class="admin-branding__dropzone__icon">🖼️</div>
+              <p class="admin-branding__dropzone__title">Arraste a capa de hover ou clique</p>
+              <p class="admin-branding__dropzone__help">Suporta JPG, PNG, WEBP e AVIF</p>
+            </div>
+          </div>
+
+          <div class="admin-branding__field-group">
+            <label for="field-title">Título da Marca / Case <span>*</span></label>
+            <input
+              id="field-title"
+              name="title"
+              type="text"
+              placeholder="Ex: Langart"
+              required
+              data-field="title"
+            />
+          </div>
+
+          <div class="admin-branding__row-fields">
+            <div class="admin-branding__field-group">
+              <label for="field-slug">Slug do Case (URL) <span>*</span></label>
+              <input
+                id="field-slug"
+                name="slug"
+                type="text"
+                placeholder="Ex: langart"
+                required
+                data-field="slug"
+              />
+              <small>Aparecerá em: <em>/showcase/[slug]</em></small>
+            </div>
+
+            <div class="admin-branding__field-group">
+              <label for="field-id">ID no Manifesto <span>*</span></label>
+              <input
+                id="field-id"
+                name="id"
+                type="text"
+                placeholder="Ex: langart"
+                required
+                data-field="id"
+              />
+            </div>
+          </div>
+
+          <div class="admin-branding__field-group">
+            <label for="field-hover-key">Chave da Mídia de Hover (R2 / Storage) <span>*</span></label>
+            <input
+              id="field-hover-key"
+              name="hoverKey"
+              type="text"
+              placeholder="Ex: hover/langart.jpg"
+              required
+              data-field="hover-key"
+            />
+          </div>
+
+          <div class="admin-branding__row-fields">
+            <div class="admin-branding__field-group">
+              <label for="field-width">Largura (px)</label>
+              <input id="field-width" name="width" type="number" value="1920" required data-field="width" />
+            </div>
+            <div class="admin-branding__field-group">
+              <label for="field-height">Altura (px)</label>
+              <input id="field-height" name="height" type="number" value="1080" required data-field="height" />
+            </div>
+          </div>
+
+          <div class="admin-branding__field-group">
+            <label for="field-position">Posição na Lista</label>
+            <select id="field-position" name="position" data-field="position">
+              <option value="start">No início (primeiro item)</option>
+              <option value="end" selected>No final (último item)</option>
+            </select>
+          </div>
+        </form>
+
+        <!-- Coluna Direita: Live Preview Box -->
+        <div class="admin-branding__live-preview-box">
+          <div class="admin-branding__live-preview-box__header">
+            <h3>Prévia Interativa do Case (Hover)</h3>
+          </div>
+          <p style="font-size: 0.75rem; color: rgba(245, 245, 240, 0.6); margin: 0;">
+            Passe o mouse sobre a prévia para simular o efeito de revelação de imagem no site:
+          </p>
+
+          <div class="admin-branding__live-preview-box__stage" data-mock-stage>
+            <img
+              src={resolveMediaUrl('hover/langart.jpg')}
+              alt="Preview"
+              class="admin-branding__live-preview-box__mock-bg"
+              data-mock-bg
+            />
+            <div class="admin-branding__live-preview-box__mock-card" data-mock-card>
+              <span data-mock-title>Langart</span>
+              <span style="font-family: monospace; font-size: 1.2rem; color: #fff;">.01</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-branding__modal__footer">
+        <button type="button" class="admin-branding__btn admin-branding__btn--secondary" data-action="close-modal">
+          Cancelar
+        </button>
+        <button type="button" class="admin-branding__btn admin-branding__btn--primary" data-action="save-item">
+          Salvar Case
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="admin-branding__toast" data-toast>
+    <span data-toast-icon>✓</span>
+    <span data-toast-msg>Ação concluída com sucesso!</span>
+  </div>
+
+  <!-- Script serializado com o manifesto inicial -->
+  <script is:inline type="application/json" id="initial-branding-manifest" set:html={JSON.stringify(manifest)} />
+</div>
+
+<script>
+  import { resolveMediaUrl } from '@gabi/catalog';
+
+  interface DirectoryHoverData {
+    key: string;
+    width?: number;
+    height?: number;
+    alt?: string;
+  }
+
+  interface DirectoryItemData {
+    id: string;
+    slug: string;
+    title: string;
+    category: 'branding' | 'trabalhos';
+    hover: DirectoryHoverData;
+  }
+
+  interface DirectoryManifestData {
+    version: 1;
+    catalog: 'directory';
+    category: 'branding';
+    order: string[];
+    items: Record<string, DirectoryItemData>;
+  }
+
+  function initAdminBranding() {
+    const root = document.querySelector<HTMLElement>('[data-admin-branding]');
+    if (!root) return;
+    if (root.dataset.adminInitialized === 'true') return;
+    root.dataset.adminInitialized = 'true';
+
+    const manifestEl = document.getElementById('initial-branding-manifest');
+    if (!manifestEl) return;
+
+    let manifest: DirectoryManifestData;
+    try {
+      const stored = localStorage.getItem('gabi-branding-manifest-draft');
+      manifest = stored ? JSON.parse(stored) : JSON.parse(manifestEl.textContent || '{}');
+    } catch {
+      manifest = JSON.parse(manifestEl.textContent || '{}');
+    }
+
+    const grid = root.querySelector<HTMLElement>('[data-branding-grid]');
+    const totalCountEl = root.querySelector<HTMLElement>('[data-total-count]');
+    const searchInput = root.querySelector<HTMLInputElement>('[data-search-input]');
+    const modalBackdrop = root.querySelector<HTMLElement>('[data-modal-backdrop]');
+    const modalTitle = root.querySelector<HTMLElement>('[data-modal-title]');
+    const toast = root.querySelector<HTMLElement>('[data-toast]');
+    const toastMsg = root.querySelector<HTMLElement>('[data-toast-msg]');
+
+    // Mockup elements
+    const mockBg = root.querySelector<HTMLImageElement>('[data-mock-bg]');
+    const mockTitle = root.querySelector<HTMLElement>('[data-mock-title]');
+    const mockStage = root.querySelector<HTMLElement>('[data-mock-stage]');
+
+    // Form inputs
+    const form = root.querySelector<HTMLFormElement>('[data-modal-form]');
+    const fileInput = root.querySelector<HTMLInputElement>('[data-file-input]');
+    const dropzone = root.querySelector<HTMLElement>('[data-dropzone]');
+    const fieldTitle = root.querySelector<HTMLInputElement>('[data-field="title"]');
+    const fieldSlug = root.querySelector<HTMLInputElement>('[data-field="slug"]');
+    const fieldId = root.querySelector<HTMLInputElement>('[data-field="id"]');
+    const fieldHoverKey = root.querySelector<HTMLInputElement>('[data-field="hover-key"]');
+    const fieldWidth = root.querySelector<HTMLInputElement>('[data-field="width"]');
+    const fieldHeight = root.querySelector<HTMLInputElement>('[data-field="height"]');
+    const fieldPosition = root.querySelector<HTMLSelectElement>('[data-field="position"]');
+
+    let currentImageDataUrl = '';
+    let toastTimeout: number | undefined;
+
+    function showToast(msg: string) {
+      if (!toast || !toastMsg) return;
+      toastMsg.textContent = msg;
+      toast.classList.add('is-visible');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = window.setTimeout(() => {
+        toast.classList.remove('is-visible');
+      }, 3000);
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem('gabi-branding-manifest-draft', JSON.stringify(manifest));
+      } catch (e) {
+        console.warn('localStorage error', e);
+      }
+    }
+
+    function updateCounters() {
+      if (totalCountEl) {
+        totalCountEl.textContent = String(manifest.order.length);
+      }
+    }
+
+    function updateLiveMockup() {
+      const titleVal = fieldTitle?.value.trim() || 'Langart';
+      if (mockTitle) {
+        mockTitle.textContent = titleVal;
+      }
+      if (mockBg && currentImageDataUrl) {
+        mockBg.src = currentImageDataUrl;
+      }
+    }
+
+    // Hover stage effect
+    mockStage?.addEventListener('mouseenter', () => {
+      if (mockBg) mockBg.style.opacity = '0.9';
+    });
+    mockStage?.addEventListener('mouseleave', () => {
+      if (mockBg) mockBg.style.opacity = '0.4';
+    });
+
+    fieldTitle?.addEventListener('input', () => {
+      if (!form?.is_editing || form.is_editing.value !== 'true') {
+        const slugified = (fieldTitle.value || '')
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9_-]/g, '-')
+          .replace(/-+/g, '-');
+        if (fieldSlug && !fieldSlug.dataset.manualEdit) fieldSlug.value = slugified;
+        if (fieldId && !fieldId.dataset.manualEdit) fieldId.value = slugified;
+        if (fieldHoverKey && !fieldHoverKey.dataset.manualEdit && slugified) {
+          fieldHoverKey.value = `hover/${slugified}.jpg`;
+        }
+      }
+      updateLiveMockup();
+    });
+
+    fieldSlug?.addEventListener('input', () => {
+      fieldSlug.dataset.manualEdit = 'true';
+    });
+
+    fieldId?.addEventListener('input', () => {
+      fieldId.dataset.manualEdit = 'true';
+    });
+
+    fieldHoverKey?.addEventListener('input', () => {
+      fieldHoverKey.dataset.manualEdit = 'true';
+      if (mockBg && fieldHoverKey.value) {
+        mockBg.src = resolveMediaUrl(fieldHoverKey.value);
+      }
+    });
+
+    function handleFile(file: File) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        currentImageDataUrl = dataUrl;
+
+        const img = new Image();
+        img.onload = () => {
+          if (fieldWidth) fieldWidth.value = String(img.naturalWidth || 1920);
+          if (fieldHeight) fieldHeight.value = String(img.naturalHeight || 1080);
+          if (mockBg) mockBg.src = dataUrl;
+
+          const baseName = file.name
+            .replace(/\.[^/.]+$/, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]/g, '-');
+
+          if (fieldHoverKey && !fieldHoverKey.value) {
+            fieldHoverKey.value = `hover/${baseName}.${file.name.split('.').pop() || 'jpg'}`;
+          }
+          if (fieldId && !fieldId.value) {
+            fieldId.value = baseName;
+          }
+          if (fieldSlug && !fieldSlug.value) {
+            fieldSlug.value = baseName;
+          }
+          if (fieldTitle && !fieldTitle.value) {
+            fieldTitle.value = baseName
+              .replace(/[-_]+/g, ' ')
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+          }
+
+          updateLiveMockup();
+          showToast(`Imagem de capa carregada (${img.naturalWidth} × ${img.naturalHeight}px)`);
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    fileInput?.addEventListener('change', (e) => {
+      const files = (e.target as HTMLInputElement).files;
+      if (files && files[0]) {
+        handleFile(files[0]);
+      }
+    });
+
+    dropzone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('is-dragover');
+    });
+
+    dropzone?.addEventListener('dragleave', () => {
+      dropzone.classList.remove('is-dragover');
+    });
+
+    dropzone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragover');
+      if (e.dataTransfer?.files && e.dataTransfer.files[0]) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    window.addEventListener('paste', (e) => {
+      if (!modalBackdrop?.classList.contains('is-open')) return;
+      const items = e.clipboardData?.items;
+      if (items) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf('image') !== -1) {
+            const file = items[i].getAsFile();
+            if (file) {
+              handleFile(file);
+              break;
+            }
+          }
+        }
+      }
+    });
+
+    function openAddModal() {
+      if (!form || !modalBackdrop || !modalTitle) return;
+      form.reset();
+      form.is_editing.value = 'false';
+      form.original_id.value = '';
+      if (fieldSlug) delete fieldSlug.dataset.manualEdit;
+      if (fieldId) delete fieldId.dataset.manualEdit;
+      if (fieldHoverKey) delete fieldHoverKey.dataset.manualEdit;
+      modalTitle.textContent = 'Adicionar Novo Case de Branding';
+      currentImageDataUrl = '';
+      if (mockBg) mockBg.src = resolveMediaUrl('hover/langart.jpg');
+      updateLiveMockup();
+      modalBackdrop.classList.add('is-open');
+    }
+
+    function openEditModal(id: string) {
+      const item = manifest.items[id];
+      if (!item || !form || !modalBackdrop || !modalTitle) return;
+
+      form.is_editing.value = 'true';
+      form.original_id.value = id;
+      modalTitle.textContent = `Editar Case: ${item.title}`;
+
+      if (fieldId) fieldId.value = item.id;
+      if (fieldSlug) fieldSlug.value = item.slug;
+      if (fieldTitle) fieldTitle.value = item.title;
+      if (fieldHoverKey) fieldHoverKey.value = item.hover.key;
+      if (fieldWidth) fieldWidth.value = String(item.hover.width || 1920);
+      if (fieldHeight) fieldHeight.value = String(item.hover.height || 1080);
+
+      currentImageDataUrl = resolveMediaUrl(item.hover.key);
+      if (mockBg) mockBg.src = currentImageDataUrl;
+      updateLiveMockup();
+
+      modalBackdrop.classList.add('is-open');
+    }
+
+    function closeModal() {
+      modalBackdrop?.classList.remove('is-open');
+    }
+
+    function renderGrid(searchTerm = '') {
+      if (!grid) return;
+      const term = searchTerm.toLowerCase();
+
+      const filteredIds = manifest.order.filter((id) => {
+        const item = manifest.items[id];
+        if (!item) return false;
+        if (!term) return true;
+        return (
+          item.title.toLowerCase().includes(term) ||
+          item.slug.toLowerCase().includes(term) ||
+          item.id.toLowerCase().includes(term) ||
+          item.hover.key.toLowerCase().includes(term)
+        );
+      });
+
+      grid.innerHTML = '';
+
+      filteredIds.forEach((id) => {
+        const item = manifest.items[id];
+        const realIndex = manifest.order.indexOf(id);
+        const paddedIndex = String(realIndex + 1).padStart(2, '0');
+        const src = resolveMediaUrl(item.hover.key);
+
+        const card = document.createElement('article');
+        card.className = 'admin-branding__card';
+        card.dataset.itemId = id;
+        card.dataset.index = String(realIndex);
+
+        card.innerHTML = `
+          <div class="admin-branding__card__preview">
+            <span class="admin-branding__card__order-badge">#${realIndex + 1}</span>
+            <a href="/showcase/${item.slug}" target="_blank" rel="noreferrer" class="admin-branding__card__case-link">
+              🔗 Ver Case
+            </a>
+            <img src="${src}" alt="${item.hover.alt || item.title}" loading="lazy" />
+          </div>
+          <div class="admin-branding__card__info">
+            <div class="admin-branding__card__title-row">
+              <h3 class="admin-branding__card__title" title="${item.title}">${item.title}</h3>
+              <span class="admin-branding__card__slug">.${paddedIndex}</span>
+            </div>
+            <div class="admin-branding__card__meta">
+              <span>Slug: <code>${item.slug}</code></span>
+              <span>Dimensões: ${item.hover.width || 1920} × ${item.hover.height || 1080}px</span>
+              <span class="admin-branding__card__meta-key">${item.hover.key}</span>
+            </div>
+          </div>
+          <div class="admin-branding__card__card-actions">
+            <div class="admin-branding__card__order-btns">
+              <button
+                type="button"
+                class="admin-branding__card__icon-btn"
+                data-action="move-up"
+                title="Mover para cima/início"
+                ${realIndex === 0 ? 'disabled' : ''}
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                class="admin-branding__card__icon-btn"
+                data-action="move-down"
+                title="Mover para baixo/fim"
+                ${realIndex === manifest.order.length - 1 ? 'disabled' : ''}
+              >
+                ▶
+              </button>
+            </div>
+            <div style="display: flex; gap: 0.3rem;">
+              <button
+                type="button"
+                class="admin-branding__card__icon-btn"
+                data-action="edit-item"
+                title="Editar informações do case"
+              >
+                ✏️ Editar
+              </button>
+              <button
+                type="button"
+                class="admin-branding__card__icon-btn admin-branding__card__icon-btn--danger"
+                data-action="delete-item"
+                title="Excluir case de branding"
+              >
+                🗑️
+              </button>
+            </div>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+
+      updateCounters();
+    }
+
+    function saveItem() {
+      const id = fieldId?.value.trim() || '';
+      const slug = fieldSlug?.value.trim() || '';
+      const title = fieldTitle?.value.trim() || '';
+      const hoverKey = fieldHoverKey?.value.trim() || `hover/${slug}.jpg`;
+      const width = Number(fieldWidth?.value) || 1920;
+      const height = Number(fieldHeight?.value) || 1080;
+      const position = fieldPosition?.value || 'end';
+      const isEditing = form?.is_editing.value === 'true';
+      const originalId = form?.original_id.value || '';
+
+      if (!id || !title || !slug || !hoverKey) {
+        alert('Por favor preencha todos os campos obrigatórios (Título, Slug, ID e Chave de Hover).');
+        return;
+      }
+
+      const newItem: DirectoryItemData = {
+        id,
+        slug,
+        title,
+        category: 'branding',
+        hover: {
+          key: hoverKey,
+          width,
+          height,
+          alt: `Prévia do case ${title}`,
+        },
+      };
+
+      if (isEditing) {
+        if (originalId !== id) {
+          delete manifest.items[originalId];
+          const orderIdx = manifest.order.indexOf(originalId);
+          if (orderIdx !== -1) {
+            manifest.order[orderIdx] = id;
+          }
+        }
+        manifest.items[id] = newItem;
+        showToast(`Case "${title}" atualizado!`);
+      } else {
+        if (manifest.items[id]) {
+          alert(`Já existe um case com o ID "${id}". Escolha outro ID.`);
+          return;
+        }
+        manifest.items[id] = newItem;
+        if (position === 'start') {
+          manifest.order.unshift(id);
+        } else {
+          manifest.order.push(id);
+        }
+        showToast(`Case "${title}" adicionado ao Branding!`);
+      }
+
+      saveDraft();
+      closeModal();
+      renderGrid(searchInput?.value || '');
+    }
+
+    searchInput?.addEventListener('input', (e) => {
+      renderGrid((e.target as HTMLInputElement).value);
+    });
+
+    root.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const actionBtn = target.closest<HTMLElement>('[data-action]');
+      if (!actionBtn) return;
+
+      const action = actionBtn.dataset.action;
+      const card = actionBtn.closest<HTMLElement>('[data-item-id]');
+      const itemId = card?.dataset.itemId;
+
+      if (action === 'open-add-modal') {
+        openAddModal();
+      } else if (action === 'close-modal') {
+        closeModal();
+      } else if (action === 'save-item') {
+        saveItem();
+      } else if (action === 'edit-item' && itemId) {
+        openEditModal(itemId);
+      } else if (action === 'delete-item' && itemId) {
+        const item = manifest.items[itemId];
+        if (confirm(`Deseja realmente excluir o case "${item?.title || itemId}" de Branding?`)) {
+          delete manifest.items[itemId];
+          manifest.order = manifest.order.filter((id) => id !== itemId);
+          saveDraft();
+          renderGrid(searchInput?.value || '');
+          showToast('Case removido de Branding.');
+        }
+      } else if (action === 'move-up' && itemId) {
+        const idx = manifest.order.indexOf(itemId);
+        if (idx > 0) {
+          const temp = manifest.order[idx - 1];
+          manifest.order[idx - 1] = manifest.order[idx];
+          manifest.order[idx] = temp;
+          saveDraft();
+          renderGrid(searchInput?.value || '');
+          showToast('Ordem atualizada!');
+        }
+      } else if (action === 'move-down' && itemId) {
+        const idx = manifest.order.indexOf(itemId);
+        if (idx < manifest.order.length - 1) {
+          const temp = manifest.order[idx + 1];
+          manifest.order[idx + 1] = manifest.order[idx];
+          manifest.order[idx] = temp;
+          saveDraft();
+          renderGrid(searchInput?.value || '');
+          showToast('Ordem atualizada!');
+        }
+      } else if (action === 'copy-json') {
+        const formatted = JSON.stringify(manifest, null, 2);
+        navigator.clipboard.writeText(formatted).then(() => {
+          showToast('JSON copiado para a área de transferência!');
+        });
+      } else if (action === 'download-json') {
+        const formatted = JSON.stringify(manifest, null, 2);
+        const blob = new Blob([formatted], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'branding.manifest.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Download de branding.manifest.json iniciado!');
+      }
+    });
+
+    modalBackdrop?.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) {
+        closeModal();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modalBackdrop?.classList.contains('is-open')) {
+        closeModal();
+      }
+    });
+  }
+
+  document.addEventListener('astro:page-load', initAdminBranding);
+  initAdminBranding();
+</script>

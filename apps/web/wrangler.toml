@@ -1,0 +1,7 @@
+# Cloudflare Pages — portfólio público (SSG)
+# Root directory no Git connect: apps/web
+# Build command: npm run pages:build
+# Build output: dist
+name = "gabi-archive"
+compatibility_date = "2025-08-08"
+pages_build_output_dir = "./dist"

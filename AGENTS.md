@@ -4,7 +4,7 @@ Este arquivo vale para qualquer agente ou pessoa que edite este repositório. `C
 
 ## O que é este projeto
 
-Portfólio estático de uma designer, feito em Astro 7. Sem backend, sem autenticação, sem banco. A experiência depende de duas coisas frágeis e fáceis de quebrar sem perceber:
+Portfólio estático de uma designer (`apps/web`) e um painel de mídia separado (`apps/admin`), no mesmo git. Sem backend próprio: o login do painel é **Cloudflare Access + Google** na origem `gabi-archive-admin.pages.dev`, não código Astro. A experiência do site público depende de duas coisas frágeis e fáceis de quebrar sem perceber:
 
 1. **A viewport é travada** (`100vw` × `100dvh`, `overflow: hidden`). A navegação por intenção de scroll usa o `Observer` do GSAP: no **Showcase**, entre seções de mídia; no **Acervo**, para scroll horizontal **finito** (sem loop). Com `prefers-reduced-motion`, Showcase e Acervo caem em rolagem nativa.
 2. **A navegação usa View Transitions** (`ClientRouter`). A página não recarrega, então **instâncias de GSAP e listeners sobrevivem à troca de rota se não forem destruídos**.
@@ -21,29 +21,32 @@ Defina em `.env` (ver `.env.example`) ou nos launches `gabi.archive: Dev` / `gab
 
 ## Comandos
 
-Use os scripts do `package.json`. **Não invente comandos.**
+Use os scripts do `package.json` **na raiz**. **Não invente comandos.**
 
 ```bash
-npm run dev         # servidor de desenvolvimento em localhost:4321
-npm run build       # build estático em dist/
-npm run preview     # serve dist/ (exige build anterior)
-npm run storybook   # Storybook em localhost:6006 (também via Run and Debug)
-npm run lint        # Biome (lint + formatação)
-npm run lint:fix    # aplica correções do Biome
-npm run typecheck   # astro check
-npm test            # Vitest (watch); use `npm test -- --run` em automação
-npm run test:e2e    # Playwright (sobe o preview sozinho)
+npm run dev:web     # portfólio em localhost:4321
+npm run dev:admin   # painel em localhost:4322 (sem Access)
+npm run build:web
+npm run build:admin
+npm run preview     # serve dist do web (exige build:web)
+npm run storybook   # Storybook do web em localhost:6006
+npm run lint
+npm run lint:fix
+npm run typecheck
+npm test            # Vitest em todos os workspaces
+npm run test:e2e        # Playwright do portfólio
+npm run test:e2e:admin  # Playwright do painel
+npm run pages:deploy:web
+npm run pages:deploy:admin
 ```
 
-`npm run storybook` é um processo que não termina sozinho (como `dev`). Em automação, prefira `npm run build-storybook` se precisar validar o Storybook sem ficar com servidor aberto.
+`npm run storybook` e `dev:*` não terminam sozinhos. Em automação, prefira `npm run build:web` / `build:admin`.
 
 Antes de dar qualquer trabalho por concluído:
 
 ```bash
-npm run lint && npm run typecheck && npm test -- --run && npm run build && npm run test:e2e
+npm run lint && npm run typecheck && npm test && npm run build:web && npm run build:admin && npm run test:e2e
 ```
-
-`npm run dev` é um processo que não termina sozinho. Em automação, prefira `npm run build` para validar; se precisar do servidor, rode-o em background e derrube-o ao final.
 
 ## Regras obrigatórias
 
@@ -71,26 +74,28 @@ Componentes com `transition:persist` (`NavMenu`, `ReturnButton`, `GlobalBackgrou
 
 ### Estilo
 
-Não escreva `@use` para variáveis ou tipografia nos componentes: o `astro.config.mjs` já injeta `_variables.scss` e `_typography.scss` em todo bloco `<style lang="scss">` via `additionalData`. Basta usar `$color-accent`, `$gutter`, `$viewport-height` etc.
+Não escreva `@use` para variáveis ou tipografia nos componentes: os `astro.config.mjs` já injetam `packages/styles/_variables.scss` e `_typography.scss` em todo bloco `<style lang="scss">` via `additionalData`. Basta usar `$color-accent`, `$gutter`, `$viewport-height` etc.
 
-Use os tokens existentes em vez de valores literais. Se precisar de um token novo, adicione em `src/styles/_variables.scss`.
+Use os tokens existentes em vez de valores literais. Se precisar de um token novo, adicione em `packages/styles/_variables.scss`.
 
 ### Imports
 
-Use os aliases `@ui/*`, `@pages-content/*`, `@lib/*` e `@layouts/*` a partir de páginas e do layout. Os componentes ficam em duas pastas:
+Use os aliases `@ui/*`, `@pages-content/*`, `@lib/*` e `@layouts/*` a partir de páginas e do layout **dentro de cada app**. Os componentes do web ficam em duas pastas:
 
-- **`src/components/ui/`** — kit compartilhado (vários parâmetros). Ex.: `@ui/HaloTitle/HaloTitle.astro`
-- **`src/components/pages-content/`** — miolo de cada rota (`Home/Home.astro` + `components/` locais). Ex.: `@pages-content/Home/Home.astro`
+- **`apps/web/src/components/ui/`** — kit compartilhado (vários parâmetros). Ex.: `@ui/HaloTitle/HaloTitle.astro`
+- **`apps/web/src/components/pages-content/`** — miolo de cada rota (`Home/Home.astro` + `components/` locais). Ex.: `@pages-content/Home/Home.astro`
 
 Cada peça continua num diretório próprio com `.astro` + arquivos colocalizados. **`ui` não importa `pages-content`.** O alias `@components/*` ainda aponta para `src/components/` (caminho completo).
 
-**Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `src/components/ui/CollageEditable/README.md`.
+**Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `apps/web/src/components/ui/CollageEditable/README.md`.
 
-Os aliases `@styles/*` estão declarados no `tsconfig.json` mas não são usados hoje. O alias `@stores/*` e as deps Nano Stores foram **removidos** em 11/08/2026 (ADR 006 / 7.6).
+Os aliases `@styles/*` estão declarados no `tsconfig.json` do web mas não são usados hoje. O alias `@stores/*` e as deps Nano Stores foram **removidos** em 11/08/2026 (ADR 006 / 7.6).
+
+Código Node que lê manifestos: `import { fetchCatalog } from '@gabi/catalog/fetch'`. Código de browser: `import { resolveMediaUrl } from '@gabi/catalog'` (o barrel principal não puxa `node:fs`).
 
 ### Conteúdo dos Cases
 
-As páginas de Showcase são geradas a partir de `src/content/showcase/*.json`, validados pelo schema em `src/content.config.ts`. **Criar um link para `/showcase/algum-slug` sem o JSON correspondente produz um 404**. Ver [ADR 005](./docs/architecture/005-content-collections-content-layer.md).
+As páginas de Showcase são geradas a partir de `apps/web/src/content/showcase/*.json`, validados pelo schema em `apps/web/src/content.config.ts`. **Criar um link para `/showcase/algum-slug` sem o JSON correspondente produz um 404**. Ver [ADR 005](./docs/architecture/005-content-collections-content-layer.md).
 
 ### Listagens Archive / Branding / Trabalhos (M9)
 
@@ -98,24 +103,27 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 
 | Listagem | Manifesto | Contrato |
 | :--- | :--- | :--- |
-| Acervo | `src/data/catalogs/archive.manifest.json` | Archive (`order` + `items` com `key`, tooltip, dimensões) |
-| Branding | `src/data/catalogs/branding.manifest.json` | Directory (`slug`, `title`, `hover.key`) |
-| Trabalhos | `src/data/catalogs/trabalhos.manifest.json` | Directory (idem) |
+| Acervo | `packages/catalog/manifests/archive.manifest.json` | Archive (`order` + `items` com `key`, tooltip, dimensões) |
+| Branding | `packages/catalog/manifests/branding.manifest.json` | Directory (`slug`, `title`, `hover.key`) |
+| Trabalhos | `packages/catalog/manifests/trabalhos.manifest.json` | Directory (idem) |
 
 - **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`.
-- Binários ficam em `public/images/…` na simulação; a página resolve `key` → URL via `src/lib/storage` ([ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md)).
-- Após M9-02, as páginas **só** leem catálogos via `fetchCatalog` (`src/lib/storage`). `placeholders.json` é legado do script `assets:placeholders`.
+- Binários públicos resolvem `key` → URL via `@gabi/catalog` ([ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md), [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md)).
+- As páginas **só** leem catálogos via `fetchCatalog` (`@gabi/catalog/fetch`). `placeholders.json` é legado do script `assets:placeholders`.
 - Validar: `npm run catalogs:check`.
+- O portfólio **não** deve voltar a servir `/admin`. Painel: `apps/admin`, origem `gabi-archive-admin.pages.dev`.
 
 ## Onde ficam as coisas
 
 | O que | Onde |
 | :--- | :--- |
 | Estado do projeto, roadmap, pendências | `PROJECT_HUB.md` |
-| Decisões de arquitetura e seus porquês | `docs/architecture/` (ADRs 001 a 008) |
+| Decisões de arquitetura e seus porquês | `docs/architecture/` (ADRs 001 a 009) |
 | Specs por milestone, com bloco "Estado Final" | `docs/specs/milestone-{2..6}/`, `milestone-9/` |
 | Auditoria visual: mockup contra o renderizado | `docs/specs/milestone-6/` |
-| Catálogos de mídia + mock storage (M9) | `src/data/catalogs/`, `src/lib/storage/`, [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md) |
+| Catálogos de mídia | `packages/catalog/`, [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md), [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md) |
+| Deploy Access / Google (admin) | `docs/deploy/cloudflare-access-admin.md` |
+| Senha pré-lançamento (só o portfólio) | `docs/deploy/cloudflare-pages-password.md` |
 | Procedência das imagens temporárias | `docs/placeholders-credits.md` (gerado; não editar à mão) |
 | Dossiê funcional original | `../gabi.archive/description.md` (fora do repositório, no wrapper do projeto) |
 
@@ -124,7 +132,7 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 - **`node_modules/`, `dist/`, `.astro/`, `playwright-report/`, `test-results/`** — gerados; nunca edite nem versione.
 - **Marcações `[x]` já concluídas no `PROJECT_HUB.md`** — não apague histórico de conclusão. Se algo foi de fato removido do código, desmarque e registre o motivo, mas não delete a linha.
 - **As branches `master` e `poc-structure`** — a segunda guarda o snapshot da PoC anterior, preservado para consulta. O trabalho corrente acontece em `interactive-coding`.
-- **Assets em `public/`** — não apague mídia sem confirmação: parte dela é original de design e não tem outra cópia versionada.
+- **Assets em `apps/web/public/`** — não apague mídia sem confirmação: parte dela é original de design e não tem outra cópia versionada.
 
 ## Convenção de commits
 

@@ -1,0 +1,67 @@
+---
+// SCSS como import de módulo (não `<style lang="scss">`): o Storybook Astro
+// em dev pula blocos pré-processados no hybrid client, e o SSR interno não
+// aplica o `additionalData` do astro.config. O partial traz os @use dos tokens.
+import './DynamicTitle.styles.scss';
+
+interface Props {
+  text: string;
+  tag?: 'h1' | 'h2' | 'h3' | 'span' | 'p';
+  size?: 'xl' | '2xl' | '3xl' | 'hero';
+  class?: string;
+  style?: string | Record<string, string>;
+  /**
+   * Preserva a capitalização original do restante do texto. O padrão
+   * (`false`) força minúsculas — correto para os rótulos de uma palavra do
+   * menu ("Archive", "Branding"), onde o efeito estilístico não perde
+   * informação. Nomes próprios compostos ("Fylhas do Dragão", "Djs
+   * Gostosas") perdem a capitalização interna sem isso — item M6-03.
+   */
+  preserveCase?: boolean;
+  /**
+   * Letter-spacing em em (ex.: `-0.10em` ou `-0.10`). Número = em.
+   * Default preserva o kerning atual do título.
+   */
+  letterSpacing?: string | number;
+}
+
+function toEmVar(value: string | number, fallbackEm: string): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? `${value}em` : fallbackEm;
+  }
+  const trimmed = value.trim();
+  return trimmed || fallbackEm;
+}
+
+const {
+  text,
+  tag: Tag = 'h2',
+  size = '2xl',
+  class: className = '',
+  style,
+  preserveCase = false,
+  letterSpacing = '-0.10em',
+} = Astro.props;
+
+const firstLetter = text.charAt(0);
+const restOfText = text.slice(1);
+const letterSpacingVar = `--letter-spacing: ${toEmVar(letterSpacing, '-0.10em')}`;
+const resolvedStyle =
+  typeof style === 'object' && style !== null
+    ? { '--letter-spacing': toEmVar(letterSpacing, '-0.10em'), ...style }
+    : [letterSpacingVar, style].filter(Boolean).join('; ');
+---
+
+<Tag
+  class:list={[
+    'dynamic-title',
+    `dynamic-title--${size}`,
+    className,
+    { 'dynamic-title--preserve-case': preserveCase },
+  ]}
+  style={resolvedStyle}
+>
+  <span class="dynamic-title__pixel" aria-hidden="true">{firstLetter}</span>
+  <span class="dynamic-title__display" aria-hidden="true">{restOfText}</span>
+  <span class="visually-hidden">{text}</span>
+</Tag>

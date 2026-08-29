@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_R2_MEDIA_BASE,
+  getMediaBaseUrl,
+  isR2Active,
+  listArchiveEntries,
+  listDirectoryEntries,
+  parseArchiveManifest,
+  parseDirectoryManifest,
+  parseShowcaseCase,
+  resolveMediaUrl,
+} from '../src/index';
+
+const baseArchive = {
+  version: 1 as const,
+  catalog: 'archive' as const,
+  order: ['b', 'a'],
+  items: {
+    a: {
+      id: 'a',
+      key: 'archive/a.jpg',
+      alt: 'A',
+      title: 'A',
+      date: '2020',
+      width: 10,
+      height: 10,
+      ext: 'jpg' as const,
+    },
+    b: {
+      id: 'b',
+      key: 'archive/b.jpg',
+      alt: 'B',
+      title: 'B',
+      date: '2021',
+      width: 20,
+      height: 20,
+      ext: 'jpg' as const,
+    },
+  },
+};
+
+const baseDirectory = {
+  version: 1 as const,
+  catalog: 'directory' as const,
+  category: 'branding' as const,
+  order: ['second', 'first'],
+  items: {
+    first: {
+      id: 'first',
+      slug: 'first',
+      title: 'First',
+      category: 'branding' as const,
+      hover: { key: 'hover/first.jpg' },
+    },
+    second: {
+      id: 'second',
+      slug: 'second',
+      title: 'Second',
+      category: 'branding' as const,
+      hover: { key: 'hover/second.jpg' },
+    },
+  },
+};
+
+const baseShowcase = {
+  title: 'Leticila Piercer',
+  slug: 'leticia-piercer',
+  category: 'branding' as const,
+  description: 'Identidade visual completa',
+  media: [
+    {
+      type: 'image' as const,
+      src: '/images/showcase/leticia-piercer-01.png',
+      alt: 'Monograma LL',
+      fullWidth: true,
+      width: 1920,
+      height: 1080,
+    },
+  ],
+  videoPreview: '/images/hover/leticia-piercer.jpg',
+};
+
+describe('storage catalog schemas', () => {
+  it('fails parse when order references a missing id', () => {
+    expect(() =>
+      parseArchiveManifest({
+        ...baseArchive,
+        order: ['a', 'missing'],
+      })
+    ).toThrow(/missing id "missing"/);
+  });
+
+  it('fails parse when directory item category mismatches manifest', () => {
+    expect(() =>
+      parseDirectoryManifest({
+        ...baseDirectory,
+        items: {
+          ...baseDirectory.items,
+          first: { ...baseDirectory.items.first, category: 'trabalhos' },
+        },
+      })
+    ).toThrow(/category "trabalhos"/);
+  });
+
+  it('parses valid manifests', () => {
+    expect(parseArchiveManifest(baseArchive).order).toEqual(['b', 'a']);
+    expect(parseDirectoryManifest(baseDirectory).category).toBe('branding');
+  });
+
+  it('parses valid showcase cases', () => {
+    const parsed = parseShowcaseCase(baseShowcase);
+    expect(parsed.title).toBe('Leticila Piercer');
+    expect(parsed.media).toHaveLength(1);
+    expect(parsed.media[0].type).toBe('image');
+  });
+
+  it('fails parse on invalid showcase case', () => {
+    expect(() =>
+      parseShowcaseCase({
+        ...baseShowcase,
+        category: 'invalid-category',
+      })
+    ).toThrow();
+  });
+});
+
+describe('R2 base and status helpers', () => {
+  it('returns DEFAULT_R2_MEDIA_BASE when no env override', () => {
+    expect(DEFAULT_R2_MEDIA_BASE).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
+    expect(getMediaBaseUrl()).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
+    expect(isR2Active()).toBe(true);
+  });
+});
+
+describe('resolveMediaUrl', () => {
+  it('prefixes /images/ when explicitly passed empty string as base URL', () => {
+    expect(resolveMediaUrl('archive/a.jpg', '')).toBe('/images/archive/a.jpg');
+    expect(resolveMediaUrl('hover/langart.jpg', '')).toBe('/images/hover/langart.jpg');
+    expect(resolveMediaUrl('/images/showcase/case-01.png', '')).toBe(
+      '/images/showcase/case-01.png'
+    );
+  });
+
+  it('joins custom base URL when passed', () => {
+    expect(resolveMediaUrl('archive/a.jpg', 'https://cdn.example')).toBe(
+      'https://cdn.example/archive/a.jpg'
+    );
+    expect(resolveMediaUrl('hover/langart.jpg', 'https://cdn.example/')).toBe(
+      'https://cdn.example/hover/langart.jpg'
+    );
+    expect(resolveMediaUrl('/images/showcase/case-01.png', 'https://cdn.example')).toBe(
+      'https://cdn.example/showcase/case-01.png'
+    );
+  });
+
+  it('resolves remote assets to R2 bucket by default', () => {
+    const archiveUrl = resolveMediaUrl('archive/ph-01.jpg');
+    expect(archiveUrl).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/ph-01.jpg'
+    );
+
+    const hoverUrl = resolveMediaUrl('hover/langart.jpg');
+    expect(hoverUrl).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg');
+
+    const showcaseUrl = resolveMediaUrl('/images/showcase/case-01.png');
+    expect(showcaseUrl).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/showcase/case-01.png'
+    );
+  });
+
+  it('passes through absolute https keys', () => {
+    expect(resolveMediaUrl('https://cdn.example/x.jpg', 'https://ignored')).toBe(
+      'https://cdn.example/x.jpg'
+    );
+  });
+
+  it('throws on empty key', () => {
+    expect(() => resolveMediaUrl('')).toThrow(/empty key/);
+    expect(() => resolveMediaUrl('   ')).toThrow(/empty key/);
+  });
+});
+
+describe('materialize lists', () => {
+  it('listArchiveEntries follows order and defaults to R2 URLs', () => {
+    const entries = listArchiveEntries(parseArchiveManifest(baseArchive));
+    expect(entries.map((e) => e.title)).toEqual(['B', 'A']);
+    expect(entries[0].src).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/b.jpg'
+    );
+  });
+
+  it('listArchiveEntries supports custom base or empty string fallback', () => {
+    const entries = listArchiveEntries(parseArchiveManifest(baseArchive), '');
+    expect(entries.map((e) => e.title)).toEqual(['B', 'A']);
+    expect(entries[0].src).toBe('/images/archive/b.jpg');
+  });
+
+  it('listDirectoryEntries follows order and resolves hover keys to R2 by default', () => {
+    const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory));
+    expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
+    expect(entries[0].videoSrc).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/second.jpg'
+    );
+  });
+
+  it('listDirectoryEntries supports custom base or empty string fallback', () => {
+    const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory), '');
+    expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
+    expect(entries[0].videoSrc).toBe('/images/hover/second.jpg');
+  });
+});

@@ -1,6 +1,5 @@
 // TextComposition — reusable copy + typography HUD (debug chrome).
-@use '../../../styles/variables' as *;
-@use '../../../styles/typography' as *;
+// Tokens ($font-*, $text-*, $color-*) vêm do additionalData do astro.config.
 
 .text-composition {
   position: relative;

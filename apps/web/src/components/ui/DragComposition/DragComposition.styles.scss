@@ -1,0 +1,32 @@
+// DragComposition — piece shell. Chrome is a sibling of __visual so rotate/scale
+// never move the icon or slider.
+
+.drag-composition {
+  touch-action: none;
+
+  &__chrome {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  &__visual {
+    position: relative;
+    z-index: 1;
+    transform-origin: center center;
+    user-select: none;
+    -webkit-user-drag: none;
+    touch-action: none;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: none;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+  }
+}

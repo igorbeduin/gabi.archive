@@ -1,0 +1,43 @@
+---
+/**
+ * DragComposition — Colagens piece shell (position + grab-to-drag surface).
+ * Rotate / Resize chrome arrive via the `chrome` slot so they are not transformed
+ * with the artwork. Always active on `/colagens` (no debug / Editar gate).
+ *
+ * @example
+ * ```astro
+ * <DragComposition id="polaroid" class="colagens__piece colagens__piece--polaroid" rotation={8}>
+ *   <RotateComposition slot="chrome" id="polaroid" />
+ *   <ResizeComposition slot="chrome" id="polaroid" />
+ *   <img src="…" alt="…" />
+ * </DragComposition>
+ * ```
+ */
+import './DragComposition.styles.scss';
+
+interface Props {
+  /** Stable persist id. */
+  id: string;
+  class?: string;
+  rotation?: number;
+  scale?: number;
+}
+
+const { id, class: className, rotation = 0, scale = 1 } = Astro.props;
+const rootClass = ['drag-composition', className].filter(Boolean).join(' ');
+const visualStyle = `transform: rotate(${rotation}deg) scale(${scale})`;
+---
+
+<div
+  class={rootClass}
+  data-colagens-piece={id}
+  data-rotation={String(rotation)}
+  data-scale={String(scale)}
+>
+  <div class="drag-composition__chrome">
+    <slot name="chrome" />
+  </div>
+  <div class="drag-composition__visual" data-colagens-visual style={visualStyle}>
+    <slot />
+  </div>
+</div>

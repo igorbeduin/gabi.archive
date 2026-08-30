@@ -89,6 +89,8 @@ Cada peça continua num diretório próprio com `.astro` + arquivos colocalizado
 
 **Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `apps/web/src/components/ui/CollageEditable/README.md`.
 
+**Colagens playground (`/colagens`):** use `DragComposition` + `RotateComposition` + `ResizeComposition`. Sempre ativos (sem chip Editar / debug). Não use `CollageEditable` nesta rota.
+
 Os aliases `@styles/*` estão declarados no `tsconfig.json` do web mas não são usados hoje. O alias `@stores/*` e as deps Nano Stores foram **removidos** em 11/08/2026 (ADR 006 / 7.6).
 
 Código Node que lê manifestos: `import { fetchCatalog } from '@gabi/catalog/fetch'`. Código de browser: `import { resolveMediaUrl } from '@gabi/catalog'` (o barrel principal não puxa `node:fs`).

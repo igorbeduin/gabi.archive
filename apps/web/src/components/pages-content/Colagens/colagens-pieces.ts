@@ -1,9 +1,3 @@
-import type { CollageEditorConfig } from '../../ui/CollageEditable/collage-editable-config';
-import {
-  COLLAGE_IMAGE_CONFIG,
-  collageConfig,
-} from '../../ui/CollageEditable/collage-editable-config';
-
 export type ColagensPiece = {
   id: string;
   src: string;
@@ -11,7 +5,8 @@ export type ColagensPiece = {
   height: number;
   alt: string;
   className: string;
-  config: CollageEditorConfig;
+  rotation: number;
+  scale: number;
 };
 
 /** Sticker set already in `public/images` — flor-suave was stored for this page. */
@@ -23,7 +18,8 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 1400,
     alt: 'Flor suave',
     className: 'colagens__piece--flor',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: -12, scaleDefault: 1 }),
+    rotation: -12,
+    scale: 1,
   },
   {
     id: 'polaroid',
@@ -32,7 +28,8 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 1080,
     alt: 'Polaroid',
     className: 'colagens__piece--polaroid',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 8 }),
+    rotation: 8,
+    scale: 1,
   },
   {
     id: 'chaveiro',
@@ -41,7 +38,8 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 650,
     alt: 'Chaveiro estrela',
     className: 'colagens__piece--chaveiro',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: -22 }),
+    rotation: -22,
+    scale: 1,
   },
   {
     id: 'estrela',
@@ -50,7 +48,8 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 243,
     alt: 'Estrela',
     className: 'colagens__piece--estrela',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 18 }),
+    rotation: 18,
+    scale: 1,
   },
   {
     id: 'coelho-head',
@@ -59,7 +58,8 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 1080,
     alt: 'Cabeça de coelho',
     className: 'colagens__piece--coelho-head',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: -6 }),
+    rotation: -6,
+    scale: 1,
   },
   {
     id: 'coelho-full',
@@ -68,7 +68,8 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 1080,
     alt: 'Coelho',
     className: 'colagens__piece--coelho-full',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 10 }),
+    rotation: 10,
+    scale: 1,
   },
   {
     id: 'relogio',
@@ -77,7 +78,8 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 1080,
     alt: 'Relógio',
     className: 'colagens__piece--relogio',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: -16 }),
+    rotation: -16,
+    scale: 1,
   },
   {
     id: 'gabi-perolas',
@@ -86,6 +88,7 @@ export const COLAGENS_PIECES: readonly ColagensPiece[] = [
     height: 834,
     alt: 'Gabi em pérolas',
     className: 'colagens__piece--perolas',
-    config: collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 4 }),
+    rotation: 4,
+    scale: 1,
   },
 ];

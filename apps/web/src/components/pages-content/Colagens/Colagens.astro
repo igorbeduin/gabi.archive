@@ -2,12 +2,13 @@
 /**
  * ColagensPlayground — public collage canvas on `/colagens`.
  *
- * Reuses CollageEditable (wrapper + slot + CollageEditorConfig) in `play`
- * mode: drag to move, rotate handle / Shift+drag / wheel to rotate, pointer
- * down brings the piece to the front. Pieces live on the rounded vertical
- * board. Layout persists in localStorage (`gabi:colagens`). No debug Save/inputs.
+ * Each piece is DragComposition (grab-to-move) + RotateComposition (icon above)
+ * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
+ * Layout persists in localStorage (`gabi:colagens`).
  */
-import CollageEditable from '../../ui/CollageEditable/CollageEditable.astro';
+import DragComposition from '../../ui/DragComposition/DragComposition.astro';
+import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
+import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
 import { COLAGENS_PIECES } from './colagens-pieces';
 import './Colagens.styles.scss';
 ---
@@ -23,14 +24,17 @@ import './Colagens.styles.scss';
     </button>
   </div>
   <div class="colagens__board">
-    <div class="collage" data-collage-hud="on" role="region" aria-label="Colagem interativa">
+    <div class="collage" role="region" aria-label="Colagem interativa">
       {
         COLAGENS_PIECES.map((piece) => (
-          <CollageEditable
+          <DragComposition
             id={piece.id}
             class={`colagens__piece ${piece.className}`}
-            config={piece.config}
+            rotation={piece.rotation}
+            scale={piece.scale}
           >
+            <RotateComposition slot="chrome" id={piece.id} />
+            <ResizeComposition slot="chrome" id={piece.id} scale={piece.scale} />
             <img
               src={piece.src}
               alt={piece.alt}
@@ -40,7 +44,7 @@ import './Colagens.styles.scss';
               loading={piece.id === 'flor-suave' ? 'eager' : 'lazy'}
               fetchpriority={piece.id === 'flor-suave' ? 'high' : undefined}
             />
-          </CollageEditable>
+          </DragComposition>
         ))
       }
     </div>
@@ -48,11 +52,11 @@ import './Colagens.styles.scss';
 </section>
 
 <script>
-  import {
-    initCollageEditable,
-    resetCollageEditable,
-  } from '../../ui/CollageEditable/collage-editable';
   import { COLAGENS_STORAGE_KEY } from '../../ui/CollageEditable/collage-play-persist';
+  import {
+    initColagensCompositions,
+    resetColagensCompositions,
+  } from '../../ui/DragComposition/colagens-compositions';
 
   let disposePlayground: (() => void) | undefined;
 
@@ -65,13 +69,10 @@ import './Colagens.styles.scss';
       return;
     }
 
-    const unbind = initCollageEditable(root, {
-      mode: 'play',
-      persistKey: COLAGENS_STORAGE_KEY,
-    });
+    const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY);
     const resetBtn = root.querySelector<HTMLButtonElement>('[data-colagens-reset]');
     const onReset = () => {
-      resetCollageEditable(root, COLAGENS_STORAGE_KEY);
+      resetColagensCompositions(root, COLAGENS_STORAGE_KEY);
     };
     resetBtn?.addEventListener('click', onReset);
 

@@ -1,0 +1,32 @@
+---
+/**
+ * ResizeComposition — always-on vertical scale slider for `/colagens`.
+ * Renders into DragComposition's `chrome` slot (not transformed with the artwork).
+ */
+import {
+  COLAGENS_SCALE_MAX,
+  COLAGENS_SCALE_MIN,
+  COLAGENS_SCALE_STEP,
+} from '../DragComposition/colagens-compositions';
+import './ResizeComposition.styles.scss';
+
+interface Props {
+  id: string;
+  scale?: number;
+}
+
+const { id, scale = 1 } = Astro.props;
+---
+
+<div class="resize-composition" data-resize-composition>
+  <input
+    type="range"
+    class="resize-composition__slider"
+    data-colagens-scale
+    min={COLAGENS_SCALE_MIN}
+    max={COLAGENS_SCALE_MAX}
+    step={COLAGENS_SCALE_STEP}
+    value={scale}
+    aria-label={`Tamanho — ${id}`}
+  />
+</div>

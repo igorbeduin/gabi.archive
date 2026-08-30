@@ -205,6 +205,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   - [x] **8.6.1** [`src/components/pages-content/Home/Home.astro`](repo/src/components/pages-content/Home/Home.astro) — colagem + rodapé-links (sem seções/Observer; a lógica de seções foi para o Showcase). Editor: [`CollageEditable`](repo/src/components/ui/CollageEditable/).
   - [x] **8.6.1b** [`src/components/ui/CollageEditable/`](repo/src/components/ui/CollageEditable/) — HOC Astro (slot) + runtime `initCollageEditable`; gate `PUBLIC_DEBUG` / `gabi-debug`. Render bypass com debug off (passthrough sem chrome; lazy-init + dynamic import). *(Entregue 11/08/2026; bypass 11/08/2026.)*
+  - [x] **8.6.1d** Colagens playground (`/colagens`) — `DragComposition` + `RotateComposition` + `ResizeComposition` sempre ativos (sem chip Editar). Persist `gabi:colagens`. *(Entregue 30/08/2026.)*
   - [x] **8.6.1c** [`src/components/pages-content/Home/components/HomeNavHint/HomeNavHint.astro`](repo/src/components/pages-content/Home/components/HomeNavHint/HomeNavHint.astro) — linha de convite do rodapé.
   - [x] **8.6.2** [`src/pages/index.astro`](repo/src/pages/index.astro) — rota fina `/` → `Layout` + `Home`. *(Revisado: `/` exige `pages/index.*`; arquivo só compõe Layout + Home.)*
   - [x] **8.6.3** [`src/components/pages-content/About/About.astro`](repo/src/components/pages-content/About/About.astro) — painel de `/about` (rosa); manifesto, clientes, branding, trajetória.

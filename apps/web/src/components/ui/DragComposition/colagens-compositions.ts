@@ -1,0 +1,593 @@
+/**
+ * Colagens playground runtime — Drag + Rotate + Resize, always on.
+ * Persist uses `gabi:colagens` via collage-play-persist (shared snapshot shape).
+ * Does not import collage-editable.ts.
+ */
+
+import {
+  type CollagePlayPersistV1,
+  clearCollagePlayPersist,
+  PLAY_PERSIST_DEBOUNCE_MS,
+  readCollagePlayPersist,
+  writeCollagePlayPersist,
+} from '../CollageEditable/collage-play-persist';
+
+export const COLAGENS_SCALE_MIN = 0.2;
+export const COLAGENS_SCALE_MAX = 3;
+export const COLAGENS_SCALE_STEP = 0.01;
+
+type PieceOrigin = {
+  left: string;
+  top: string;
+  right: string;
+  bottom: string;
+  margin: string;
+  position: string;
+  zIndex: string;
+  rotationAttr: string | null;
+  scaleAttr: string | null;
+  rotation: number;
+  scale: number;
+};
+
+type BoardOrigin = {
+  order: HTMLElement[];
+  stackTop: string | undefined;
+};
+
+type PieceState = {
+  x: number;
+  y: number;
+  rotation: number;
+  scale: number;
+  positioned: boolean;
+};
+
+type PersistHooks = {
+  commit: (when: 'now' | 'soon') => void;
+};
+
+const pieceOrigins = new WeakMap<HTMLElement, PieceOrigin>();
+const boardOrigins = new WeakMap<HTMLElement, BoardOrigin>();
+const pieceStates = new WeakMap<HTMLElement, PieceState>();
+const boundCleanups = new WeakMap<HTMLElement, () => void>();
+
+function round(value: number, digits = 2): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function wrapRotation(degrees: number): number {
+  let r = degrees;
+  while (r > 180) {
+    r -= 360;
+  }
+  while (r < -180) {
+    r += 360;
+  }
+  return r;
+}
+
+function parseDatasetNumber(el: HTMLElement, key: 'rotation' | 'scale', fallback: number): number {
+  const raw = Number.parseFloat(el.dataset[key] ?? '');
+  return Number.isFinite(raw) ? raw : fallback;
+}
+
+function findBoard(root: ParentNode): HTMLElement | null {
+  if (root instanceof HTMLElement && root.matches('.collage')) {
+    return root;
+  }
+  return root.querySelector<HTMLElement>('.collage');
+}
+
+function getVisual(el: HTMLElement): HTMLElement | null {
+  return el.querySelector<HTMLElement>('[data-colagens-visual]');
+}
+
+function getRotateHandle(el: HTMLElement): HTMLButtonElement | null {
+  return el.querySelector<HTMLButtonElement>('[data-colagens-rotate]');
+}
+
+function getScaleInput(el: HTMLElement): HTMLInputElement | null {
+  return el.querySelector<HTMLInputElement>('[data-colagens-scale]');
+}
+
+function getState(el: HTMLElement): PieceState {
+  const existing = pieceStates.get(el);
+  if (existing) {
+    return existing;
+  }
+  const state: PieceState = {
+    x: 0,
+    y: 0,
+    rotation: parseDatasetNumber(el, 'rotation', 0),
+    scale: clampNumber(parseDatasetNumber(el, 'scale', 1), COLAGENS_SCALE_MIN, COLAGENS_SCALE_MAX),
+    positioned: false,
+  };
+  pieceStates.set(el, state);
+  return state;
+}
+
+function applyVisual(el: HTMLElement, state: PieceState): void {
+  const visual = getVisual(el);
+  if (visual) {
+    visual.style.transform = `rotate(${state.rotation}deg) scale(${state.scale})`;
+  }
+  el.dataset.rotation = String(state.rotation);
+  el.dataset.scale = String(state.scale);
+  const scaleInput = getScaleInput(el);
+  if (scaleInput && scaleInput.value !== String(state.scale)) {
+    scaleInput.value = String(round(state.scale));
+  }
+  if (state.positioned) {
+    el.style.left = `${state.x}px`;
+    el.style.top = `${state.y}px`;
+  }
+}
+
+function applyLockedPosition(el: HTMLElement, board: HTMLElement, state: PieceState): void {
+  if (el.parentElement !== board) {
+    board.appendChild(el);
+  }
+  el.style.position = 'absolute';
+  el.style.left = `${state.x}px`;
+  el.style.top = `${state.y}px`;
+  el.style.right = 'auto';
+  el.style.bottom = 'auto';
+  el.style.margin = '0';
+}
+
+function ensurePixelPosition(el: HTMLElement, board: HTMLElement, state: PieceState): void {
+  if (state.positioned) {
+    return;
+  }
+  const boardRect = board.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  state.x = rect.left - boardRect.left;
+  state.y = rect.top - boardRect.top;
+  state.positioned = true;
+  applyLockedPosition(el, board, state);
+}
+
+function capturePieceOrigin(el: HTMLElement): void {
+  if (pieceOrigins.has(el)) {
+    return;
+  }
+  const state = getState(el);
+  pieceOrigins.set(el, {
+    left: el.style.left,
+    top: el.style.top,
+    right: el.style.right,
+    bottom: el.style.bottom,
+    margin: el.style.margin,
+    position: el.style.position,
+    zIndex: el.style.zIndex,
+    rotationAttr: el.getAttribute('data-rotation'),
+    scaleAttr: el.getAttribute('data-scale'),
+    rotation: state.rotation,
+    scale: state.scale,
+  });
+}
+
+function captureBoardOrigin(board: HTMLElement, items: HTMLElement[]): void {
+  if (boardOrigins.has(board)) {
+    return;
+  }
+  boardOrigins.set(board, {
+    order: [...items],
+    stackTop: board.dataset.colagensStackTop,
+  });
+}
+
+function restorePieceOrigin(el: HTMLElement): void {
+  const origin = pieceOrigins.get(el);
+  const state = getState(el);
+  if (origin) {
+    el.style.left = origin.left;
+    el.style.top = origin.top;
+    el.style.right = origin.right;
+    el.style.bottom = origin.bottom;
+    el.style.margin = origin.margin;
+    el.style.position = origin.position;
+    el.style.zIndex = origin.zIndex;
+    if (origin.rotationAttr == null) {
+      delete el.dataset.rotation;
+    } else {
+      el.dataset.rotation = origin.rotationAttr;
+    }
+    if (origin.scaleAttr == null) {
+      delete el.dataset.scale;
+    } else {
+      el.dataset.scale = origin.scaleAttr;
+    }
+    state.rotation = origin.rotation;
+    state.scale = origin.scale;
+  }
+  state.positioned = false;
+  state.x = 0;
+  state.y = 0;
+  applyVisual(el, state);
+}
+
+function pointerAngleDeg(el: HTMLElement, clientX: number, clientY: number): number {
+  const visual = getVisual(el) ?? el;
+  const rect = visual.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
+}
+
+function bringToFront(el: HTMLElement, board: HTMLElement): void {
+  const current = Number.parseInt(board.dataset.colagensStackTop ?? '20', 10);
+  const next = Number.isFinite(current) ? current + 1 : 21;
+  board.dataset.colagensStackTop = String(next);
+  el.style.zIndex = String(next);
+  board.appendChild(el);
+}
+
+function applyRotation(el: HTMLElement, state: PieceState, next: number): void {
+  state.rotation = round(wrapRotation(next), 1);
+  applyVisual(el, state);
+}
+
+function applyScale(el: HTMLElement, state: PieceState, next: number): void {
+  state.scale = clampNumber(round(next), COLAGENS_SCALE_MIN, COLAGENS_SCALE_MAX);
+  applyVisual(el, state);
+}
+
+function snapshotLayout(board: HTMLElement): CollagePlayPersistV1 {
+  const rect = board.getBoundingClientRect();
+  const items = [...board.querySelectorAll<HTMLElement>('[data-colagens-piece]')];
+  const stackTop = Number.parseInt(board.dataset.colagensStackTop ?? '20', 10);
+
+  return {
+    v: 1,
+    w: rect.width,
+    h: rect.height,
+    stackTop: Number.isFinite(stackTop) ? stackTop : 20,
+    pieces: items.map((el) => {
+      const state = getState(el);
+      const record: CollagePlayPersistV1['pieces'][number] = {
+        id: el.dataset.colagensPiece ?? '',
+        x: round(state.x),
+        y: round(state.y),
+        rotation: round(state.rotation, 1),
+        scale: round(state.scale),
+        moved: state.positioned,
+      };
+      const z = Number.parseInt(el.style.zIndex || '', 10);
+      if (Number.isFinite(z)) {
+        record.z = z;
+      }
+      return record;
+    }),
+  };
+}
+
+function applyLayout(board: HTMLElement, data: CollagePlayPersistV1): void {
+  const rect = board.getBoundingClientRect();
+  const sx = data.w > 0 && rect.width > 0 ? rect.width / data.w : 1;
+  const sy = data.h > 0 && rect.height > 0 ? rect.height / data.h : 1;
+  const items = [...board.querySelectorAll<HTMLElement>('[data-colagens-piece]')];
+  const byId = new Map(items.map((el) => [el.dataset.colagensPiece ?? '', el]));
+
+  for (const piece of data.pieces) {
+    const el = byId.get(piece.id);
+    if (!el) {
+      continue;
+    }
+    const state = getState(el);
+    if (piece.moved) {
+      state.x = piece.x * sx;
+      state.y = piece.y * sy;
+      state.positioned = true;
+      applyLockedPosition(el, board, state);
+    }
+    applyRotation(el, state, piece.rotation);
+    if (piece.scale != null) {
+      applyScale(el, state, piece.scale);
+    }
+    if (piece.z != null) {
+      el.style.zIndex = String(piece.z);
+    }
+  }
+
+  board.dataset.colagensStackTop = String(data.stackTop);
+}
+
+function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks): void {
+  if (el.dataset.colagensBound === 'true') {
+    return;
+  }
+  el.dataset.colagensBound = 'true';
+  capturePieceOrigin(el);
+  const state = getState(el);
+  applyVisual(el, state);
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  const visual = getVisual(el);
+  const rotateHandle = getRotateHandle(el);
+  const scaleInput = getScaleInput(el);
+
+  const startRotateSession = (event: PointerEvent, captureTarget: HTMLElement) => {
+    event.preventDefault();
+    event.stopPropagation();
+    bringToFront(el, board);
+    ensurePixelPosition(el, board, state);
+
+    let rotating = true;
+    const pointerId = event.pointerId;
+    const originRotation = state.rotation;
+    const originAngle = pointerAngleDeg(el, event.clientX, event.clientY);
+    el.classList.add('is-dragging', 'is-rotating');
+
+    const onPointerMove = (move: PointerEvent) => {
+      if (!rotating || move.pointerId !== pointerId) {
+        return;
+      }
+      move.preventDefault();
+      move.stopPropagation();
+      applyRotation(
+        el,
+        state,
+        originRotation + (pointerAngleDeg(el, move.clientX, move.clientY) - originAngle)
+      );
+    };
+
+    const endRotate = (end: PointerEvent) => {
+      if (!rotating || end.pointerId !== pointerId) {
+        return;
+      }
+      rotating = false;
+      el.classList.remove('is-dragging', 'is-rotating');
+      try {
+        captureTarget.releasePointerCapture(end.pointerId);
+      } catch {
+        // jsdom / lost capture
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endRotate);
+      window.removeEventListener('pointercancel', endRotate);
+      persist?.commit('now');
+    };
+
+    try {
+      captureTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // jsdom / lost capture
+    }
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', endRotate);
+    window.addEventListener('pointercancel', endRotate);
+
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (!rotating) {
+          return;
+        }
+        rotating = false;
+        el.classList.remove('is-dragging', 'is-rotating');
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', endRotate);
+        window.removeEventListener('pointercancel', endRotate);
+      },
+      { once: true }
+    );
+  };
+
+  rotateHandle?.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      startRotateSession(event, rotateHandle);
+    },
+    { signal }
+  );
+
+  if (visual) {
+    let dragging = false;
+    let pointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let originX = 0;
+    let originY = 0;
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!dragging || event.pointerId !== pointerId) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      state.x = originX + (event.clientX - startX);
+      state.y = originY + (event.clientY - startY);
+      applyVisual(el, state);
+    };
+
+    const endDrag = (event: PointerEvent) => {
+      if (!dragging || event.pointerId !== pointerId) {
+        return;
+      }
+      dragging = false;
+      pointerId = null;
+      el.classList.remove('is-dragging');
+      try {
+        visual.releasePointerCapture(event.pointerId);
+      } catch {
+        // jsdom / lost capture
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+      persist?.commit('now');
+    };
+
+    visual.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        const target = event.target;
+        if (
+          target instanceof Element &&
+          target.closest('[data-colagens-rotate], [data-colagens-scale]')
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        bringToFront(el, board);
+        ensurePixelPosition(el, board, state);
+        dragging = true;
+        pointerId = event.pointerId;
+        startX = event.clientX;
+        startY = event.clientY;
+        originX = state.x;
+        originY = state.y;
+        el.classList.add('is-dragging');
+        try {
+          visual.setPointerCapture(event.pointerId);
+        } catch {
+          // jsdom / lost capture
+        }
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+      },
+      { signal }
+    );
+
+    signal.addEventListener('abort', () => {
+      if (!dragging) {
+        return;
+      }
+      dragging = false;
+      pointerId = null;
+      el.classList.remove('is-dragging');
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    });
+  }
+
+  scaleInput?.addEventListener(
+    'pointerdown',
+    (event) => {
+      event.stopPropagation();
+      bringToFront(el, board);
+    },
+    { signal }
+  );
+
+  scaleInput?.addEventListener(
+    'input',
+    () => {
+      applyScale(el, state, Number.parseFloat(scaleInput.value));
+      persist?.commit('soon');
+    },
+    { signal }
+  );
+
+  scaleInput?.addEventListener(
+    'change',
+    () => {
+      applyScale(el, state, Number.parseFloat(scaleInput.value));
+      persist?.commit('now');
+    },
+    { signal }
+  );
+
+  boundCleanups.set(el, () => {
+    controller.abort();
+    delete el.dataset.colagensBound;
+    el.classList.remove('is-dragging', 'is-rotating');
+  });
+}
+
+export function initColagensCompositions(
+  root: ParentNode = document,
+  persistKey?: string
+): () => void {
+  const board = findBoard(root);
+  if (!board) {
+    return () => undefined;
+  }
+
+  const items = [...board.querySelectorAll<HTMLElement>('[data-colagens-piece]')];
+  captureBoardOrigin(board, items);
+
+  let persistTimer = 0;
+  const persist: PersistHooks | undefined = persistKey
+    ? {
+        commit(when) {
+          const save = () => writeCollagePlayPersist(persistKey, snapshotLayout(board));
+          if (when === 'soon') {
+            window.clearTimeout(persistTimer);
+            persistTimer = window.setTimeout(save, PLAY_PERSIST_DEBOUNCE_MS);
+            return;
+          }
+          window.clearTimeout(persistTimer);
+          save();
+        },
+      }
+    : undefined;
+
+  const flushPersist = () => persist?.commit('now');
+
+  for (const item of items) {
+    bindPiece(item, board, persist);
+  }
+
+  if (persistKey) {
+    const stored = readCollagePlayPersist(persistKey);
+    if (stored) {
+      applyLayout(board, stored);
+    }
+    window.addEventListener('pagehide', flushPersist);
+  }
+
+  return () => {
+    window.clearTimeout(persistTimer);
+    if (persistKey) {
+      window.removeEventListener('pagehide', flushPersist);
+    }
+    for (const item of items) {
+      boundCleanups.get(item)?.();
+      boundCleanups.delete(item);
+    }
+  };
+}
+
+export function resetColagensCompositions(root: ParentNode, persistKey?: string): void {
+  const board = findBoard(root);
+  if (!board) {
+    return;
+  }
+  if (persistKey) {
+    clearCollagePlayPersist(persistKey);
+  }
+
+  const origin = boardOrigins.get(board);
+  const items = origin?.order ?? [...board.querySelectorAll<HTMLElement>('[data-colagens-piece]')];
+
+  for (const el of items) {
+    restorePieceOrigin(el);
+  }
+  for (const el of items) {
+    board.appendChild(el);
+  }
+
+  if (origin?.stackTop == null) {
+    delete board.dataset.colagensStackTop;
+  } else {
+    board.dataset.colagensStackTop = origin.stackTop;
+  }
+}

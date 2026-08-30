@@ -15,6 +15,8 @@ export type CollagePlayPieceRecord = {
   x: number;
   y: number;
   rotation: number;
+  /** Uniform scale. Omitted in older snapshots — callers use the SSR default. */
+  scale?: number;
   /** Inline stack z-index, omitted when the piece still uses CSS z-index. */
   z?: number;
   /** True when left/top were baked to pixels (drag). CSS % layout otherwise. */
@@ -46,6 +48,7 @@ function parsePiece(raw: unknown): CollagePlayPieceRecord | null {
     x: finiteNumber(raw.x, 0),
     y: finiteNumber(raw.y, 0),
     rotation: finiteNumber(raw.rotation, 0),
+    scale: typeof raw.scale === 'number' && Number.isFinite(raw.scale) ? raw.scale : undefined,
     z: typeof raw.z === 'number' && Number.isFinite(raw.z) ? raw.z : undefined,
     moved: raw.moved === true,
   };

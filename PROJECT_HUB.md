@@ -10,7 +10,7 @@ O traço definidor do produto é a **viewport travada**: em quase todas as telas
 Para garantir coerência entre os requisitos de negócio e o código, definimos os seguintes termos padronizados:
 
 - **Case / Project**: Cada trabalho de design ou projeto da Gabi. No código: variáveis `project`, componente `ProjectCard`.
-- **Showcase (Trabalho de Destaque)**: A tela de detalhamento imersiva de um Case — cada mídia é uma seção de viewport navegada por Observer (rolagem nativa só com reduced-motion). No código: `ShowcaseLayout`, rota `/showcase/[slug]`. O conteúdo vem de `src/content/showcase/*.json`.
+- **Showcase (Trabalho de Destaque)**: A tela de detalhamento imersiva de um Case — cada mídia é uma seção de viewport navegada por Observer (rolagem nativa só com reduced-motion). No código: `ShowcaseLayout`, rota `/showcase/[slug]`. O conteúdo vem dos documentos `showcase/<slug>.json` do banco de mídia ([ADR 010](repo/docs/architecture/010-r2-media-database.md)).
 - **Archive (Acervo)**: A galeria de experimentos e artes menores, com scroll horizontal. No código: `ArchiveGallery`, `ArchiveItem`.
 - **Directory (Diretório)**: Nome genérico das duas rotas de listagem de Cases — **Branding** e **Trabalhos Selecionados**. Compartilham estrutura e mecânica de hover, e diferem pelo alinhamento do texto: **Branding à direita** (numeração em sufixo, `.01`, coluna alinhada pela borda direita) e **Trabalhos à esquerda** (prefixo, `01.`, espaçamento uniforme). No código: classe CSS `.directory` em `branding.astro` e `trabalhos.astro`. Alinhamento corrigido na M6-06 (03/08/2026); escada diagonal do Branding removida (11/08/2026).
 - **Branding**: Diretório dos Cases de identidade visual. Também é o valor `category: 'branding'` no schema de conteúdo.
@@ -22,9 +22,12 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - *Termo histórico:* durante a PoC este componente se chamava `VideoHoverArea`. Esse nome aparece no histórico de rollback abaixo e não existe mais no código.
 - **Viewport travado**: A regra de layout `100vw` × `100dvh` com `overflow: hidden`, aplicada pelo `Layout.astro`. Usa `dvh` (dynamic viewport height) e não `vh`, para não ser cortado pela barra de endereço em navegadores móveis.
 - **Catalog (Catálogo)**: Manifesto versionado que descreve uma listagem de mídia (Acervo ou um Diretório). Contém metadados dos itens e a ordem de exibição. Não contém os bytes das imagens. Ver [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md).
-- **Manifest (Manifesto)**: Arquivo JSON do catálogo (`packages/catalog/manifests/*.manifest.json`). Inclui `version`, `order: string[]` (única fonte de ordem) e `items` (mapa por `id`).
-- **Storage key**: Identificador de objeto no storage (estilo path R2), ex. `archive/ph-cavalo-01.jpg` ou `hover/langart.jpg`. As páginas nunca hardcodam a URL final; o resolver (`key` + `PUBLIC_MEDIA_BASE_URL`) produz a URL pública.
-- **Media base URL**: Prefixo CDN/público (`PUBLIC_MEDIA_BASE_URL`). Vazio na simulação ⇒ URLs site-relative sob `/images/…`. Futuro: origem Cloudflare R2/Images/CDN.
+- **Manifest (Manifesto)**: Arquivo JSON do catálogo (`packages/catalog/db/*.manifest.json`). Inclui `version`, `order: string[]` (única fonte de ordem) e `items` (mapa por `id`).
+- **Banco de mídia**: O prefixo `catalogs/` do bucket R2 `gabi-archive-media`, onde vivem todos os documentos JSON do site: índice (`db.json`), configuração (`site.json`), os três catálogos e um documento por projeto. É a fonte de verdade. Ver [ADR 010](repo/docs/architecture/010-r2-media-database.md).
+- **Mirror**: `packages/catalog/db/`, espelho versionado do prefixo `catalogs/`. Fallback do build quando o R2 não responde, e diff revisável do que foi publicado.
+- **Pastas de origem**: `projetos/` e `archive/` na raiz do repositório, não versionadas. É onde a Gabi trabalha; `npm run db:ingest` as transforma no banco.
+- **Storage key**: Identificador de objeto no storage (estilo path R2), ex. `archive/ph-cavalo-01` ou `hover/langart.jpg`. As páginas nunca hardcodam a URL final; o resolver (`key` + `PUBLIC_MEDIA_BASE_URL`) produz a URL pública. As chaves do Acervo são sem extensão: o `ResponsiveImage` acrescenta `.avif`, `.webp` ou o `ext` de fallback.
+- **Media base URL**: Prefixo CDN/público (`PUBLIC_MEDIA_BASE_URL`). Default: o bucket público do R2. Vazio ⇒ URLs site-relative sob `/images/…`.
 
 ## 3. Milestones (Planejamento)
 
@@ -90,9 +93,9 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **[6.1 Layouts & SEO](repo/docs/specs/milestone-6/M6-01-layout-e-seo.md)**: `Layout.astro`, `SeoHead.astro`. *Fundo rosa do About Me ausente; `ReturnButton` e `NavMenu` aparecem em rotas que o mockup não mostra.* **Atualização de 03/08/2026:** 6 dos 7 itens implementados e testados (ver [Estado Final](repo/docs/specs/milestone-6/M6-01-layout-e-seo.md#estado-final-03082026)); falta só o domínio de produção (**7.5** — adiado para a [fila de fechamento](#fila-de-fechamento-última-hora)).
   - [x] **[6.2 Componentes de Navegação](repo/docs/specs/milestone-6/M6-02-componentes-navegacao.md)**: `NavMenu.astro`, `NavDrawer.astro`, `ReturnButton.astro`. **Atualização de 11/08/2026:** 8/8 — flor = uma arte + filtro CSS (**7.16** fechado; não exigir 3 variantes).
   - [ ] **[6.3 Componentes Globais/Interativos](repo/docs/specs/milestone-6/M6-03-componentes-globais.md)**: `DynamicTitle.astro`, `ResponsiveImage.astro`, `GlobalBackgroundMedia.astro` (renomeado de `GlobalBackgroundVideo`), `VideoHoverTrigger.astro`. *O caixa-baixa forçado destrói nomes próprios; contorno branco permanente nos diretórios.* **Atualização de 03/08/2026:** 8 de 8 itens implementados e testados (ver [Estado Final](repo/docs/specs/milestone-6/M6-03-componentes-globais.md#estado-final-03082026)).
-  - [ ] **[6.4 Estruturas de Exibição](repo/docs/specs/milestone-6/M6-04-estruturas-exibicao.md)**: `ArchiveGallery.astro`, `ArchiveItem.astro`, `ProjectCard.astro`, `ShowcaseLayout.astro`. **Atualização de 11/08/2026:** 11/12 — peças reais do Acervo **adiadas** até a Gabi exportar (placeholders AIC permanecem).
+  - [ ] **[6.4 Estruturas de Exibição](repo/docs/specs/milestone-6/M6-04-estruturas-exibicao.md)**: `ArchiveGallery.astro`, `ArchiveItem.astro`, `ProjectCard.astro`, `ShowcaseLayout.astro`. **Atualização de 11/08/2026:** 11/12 — peças reais do Acervo **adiadas** até a Gabi exportar (placeholders AIC permanecem). *Atualização de 04/09/2026 (M10):* o caminho de entrada existe — basta pôr os arquivos em `archive/` e rodar `npm run db:ingest -- --push` (**10.6**).
   - [ ] **[6.5 Páginas Estáticas Core](repo/docs/specs/milestone-6/M6-05-paginas-estaticas.md)**: `index.astro`, `about.astro`, `contato.astro`. **Atualização de 11/08/2026:** 7.2 e 7.32 fechados; restam assets da Home (**7.29**) e Contato sem dados de contato (**7.27**, aberto).
-  - [ ] **[6.6 Páginas de Portfólio (Vitrine)](repo/docs/specs/milestone-6/M6-06-paginas-portfolio.md)**: `archive.astro`, `branding.astro`, `trabalhos.astro`, `showcase/[slug].astro`. **Atualização de 11/08/2026:** 7/9 — grafia (**7.26**) ok; mídia real de hover **adiada** até a Gabi; formato definitivo ligado a **7.7** (também adiado).
+  - [ ] **[6.6 Páginas de Portfólio (Vitrine)](repo/docs/specs/milestone-6/M6-06-paginas-portfolio.md)**: `archive.astro`, `branding.astro`, `trabalhos.astro`, `showcase/[slug].astro`. **Atualização de 11/08/2026:** 7/9 — grafia (**7.26**) ok; mídia real de hover **adiada** até a Gabi; formato definitivo ligado a **7.7** (também adiado). *Atualização de 04/09/2026 (M10):* uma pasta por projeto em `projetos/` gera listagem, hover e página; **7.7** segue aberto porque o fundo de hover continua sendo um `<img>`.
 
   **Corrigido durante a auditoria:**
 
@@ -106,7 +109,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   **Conteúdo e produto**
 
-  - [x] **7.1 Links de Showcase quebrados.** ~~Só existia `leticia-piercer.json`; os demais links davam 404.~~ **Resolvido em 03/08/2026** (M6-06, opção a): stubs JSON para `langart`, `catarine-camargo`, `fylhas-do-dragao`, `a-leste` e `djs-gostosas`, cada um com a prévia de hover como única mídia. **Conteúdo editorial** dos Cases: *adiado em 11/08/2026* até a Gabi entregar o material (stubs permanecem).
+  - [x] **7.1 Links de Showcase quebrados.** ~~Só existia `leticia-piercer.json`; os demais links davam 404.~~ **Resolvido em 03/08/2026** (M6-06, opção a): stubs JSON para `langart`, `catarine-camargo`, `fylhas-do-dragao`, `a-leste` e `djs-gostosas`, cada um com a prévia de hover como única mídia. **Conteúdo editorial** dos Cases: *adiado em 11/08/2026* até a Gabi entregar o material (stubs permanecem). *Atualização de 04/09/2026 (M10):* os stubs saem quando o ingest rodar — cada pasta em `projetos/` substitui um stub por um case real (**10.6**).
   - [x] **7.2 Conteúdo placeholder.** ~~About/Contato esboços; seções 2/3 da Home.~~ *About/Contato preenchidos em 03/08/2026 (M6-05).* **Home (11/08/2026):** seções 2 e 3 **não existem mais** — a Home é só colagem + rodapé (lógica de seções foi para o Showcase). Item fechado; Contato sem dados de contato continua em **7.27**.
   - [x] **7.3 Vídeo de hover duplicado.** ~~O Case da Catarine em `branding.astro` aponta para `/videos/hover/leticia.gif`.~~ **Resolvido em 03/08/2026:** os seis destinos de `/branding` e `/trabalhos` passaram a apontar para placeholders distintos em `public/images/hover/`. Volta a valer quando a mídia real da Gabi chegar.
   - [x] **7.4 Item repetido no Acervo.** ~~O item `chaveiro` aparece duas vezes na lista de `archive.astro`.~~ **Resolvido em 03/08/2026:** a lista passou a vir de `src/data/placeholders.json`, com dez obras distintas.
@@ -119,7 +122,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 
   - [x] **7.6 Destino do Nano Stores.** ~~Dependências ociosas.~~ **Removido em 11/08/2026:** desinstalados `nanostores` e `@nanostores/persistent`; apagado `src/stores/`; removido alias `@stores/*`. Motivo: nenhum caso de uso; `transition:persist` + CustomEvent bastam. Ver [ADR 006](repo/docs/architecture/006-nano-stores-status.md).
   - [ ] **7.7 Formato da mídia de fundo: GIF ou MP4.** *Atualização de 11/08/2026:* **adiado até a mídia real da Gabi** — não escolher GIF/`<img>` vs MP4/`<video>` enquanto os diretórios usam JPEG placeholder e a Home segue em GIF. Ao chegar o material definitivo, reabrir A (manter `<img>`+GIF) vs B (`<video>`+MP4 + guard ADR 003). Contexto: [ADR 007](repo/docs/architecture/007-background-media-format.md).
-  - [ ] **7.8 Assets órfãos em `public/`.** *Atualização de 11/08/2026:* **adiado** — não apagar nada até a arte definitiva (MP4s, GIFs hover antigos ~26 MB, Acervo/PNG soltos, TTF itálico Display órfão). Quando a mídia real entrar, limpar grupo a grupo (A MP4 / B GIF hover / C Acervo antigo / D PNG raiz / E fontes). *Provisório:* tudo mantido.
+  - [ ] **7.8 Assets órfãos em `public/`.** *Atualização de 11/08/2026:* **adiado** — não apagar nada até a arte definitiva (MP4s, GIFs hover antigos ~26 MB, Acervo/PNG soltos, TTF itálico Display órfão). Quando a mídia real entrar, limpar grupo a grupo (A MP4 / B GIF hover / C Acervo antigo / D PNG raiz / E fontes). *Provisório:* tudo mantido. *Atualização de 04/09/2026 (M10):* no bucket, `npm run db:ingest -- --push --prune` apaga os objetos que saíram do catálogo; sem `--prune` eles ficam, respeitando esta regra.
   - [x] **7.9 Fontes duplicadas fora do repositório.** ~~Cópia em `~/Projects/gabi.archive/fonts/` idêntica a `repo/public/fonts/`.~~ **Apagada em 11/08/2026:** pasta do wrapper removida; fonte de verdade permanece `repo/public/fonts/`.
   - [x] **7.10 Campos de schema sem uso.** ~~`category` e `videoPreview` ociosos.~~ **Reavaliado pós-M9 (11/08/2026):** `category` ativo nos manifestos Directory (`branding`/`trabalhos`) e no Showcase; `videoPreview` no Showcase permanece opcional/ocioso — hover das listagens vem do campo `hover.key` do manifesto Directory. Manter `videoPreview` no schema do Content Layer até sync editorial; não é fonte das páginas.
   - [x] **7.33 Listagens de mídia sincronas / locais — preparar carga async (ex.: S3).** ~~Decisão em aberto entre mock vs origem remota real.~~ **Decisão + implementação em 11/08/2026** ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md) + [Milestone 9](#milestone-9-media-catalog--storage-simulation)): catálogos manifesto-based (Archive vs Directory), `fetchCatalog` async no build; páginas `archive`/`branding`/`trabalhos` sem literais nem `placeholders.json`. `placeholders.json` só como legado do script de placeholders.
@@ -215,14 +218,14 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **8.6.7** [`src/pages/archive.astro`](repo/src/pages/archive.astro) — lista a partir de `placeholders.json` (7.33 decidido → ADR 008 / M9). *(Revisado: rota fina; filter placeholders → ArchiveGallery.)*
   - [ ] **8.6.8** [`src/pages/branding.astro`](repo/src/pages/branding.astro) / [`trabalhos.astro`](repo/src/pages/trabalhos.astro) — diretórios, alinhamento, preload de hover. *(Sessão pausada — 08/08/2026. Pós-M9: via `fetchCatalog`.)*
   - [ ] **8.6.9** [`src/components/pages-content/Showcase/Showcase.astro`](repo/src/components/pages-content/Showcase/Showcase.astro) — seções de viewport + Observer GSAP.
-  - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia por seção.
+  - [ ] **8.6.10** [`src/pages/showcase/[slug].astro`](repo/apps/web/src/pages/showcase/[slug].astro) — `getStaticPaths`, Content Collection → mídia por seção.
 
   ### 8.7 Dados e Content Layer
 
-  - [ ] **8.7.1** [`src/content.config.ts`](repo/src/content.config.ts) — schema Zod da coleção `showcase`.
-  - [ ] **8.7.2** [`src/content/showcase/*.json`](repo/src/content/showcase/) — um case completo (`leticia-piercer`) + stubs; campos `category` / `videoPreview` (7.10).
+  - [ ] **8.7.1** [`src/content.config.ts`](repo/apps/web/src/content.config.ts) — schema Zod da coleção `showcase` + o loader que lê o banco (ADR 010).
+  - [ ] **8.7.2** [`packages/catalog/db/showcase/*.json`](repo/packages/catalog/db/showcase/) — um case completo (`leticia-piercer`) + stubs; campos `category` / `videoPreview` (7.10). *Movidos de `src/content/showcase/` em 04/09/2026 (M10): agora são o mirror do prefixo `catalogs/showcase/` no R2.*
   - [ ] **8.7.3** [`src/data/about.json`](repo/src/data/about.json) — conteúdo do About/Contato.
-  - [ ] **8.7.4** [`src/data/placeholders.json`](repo/src/data/placeholders.json) — legado do script de placeholders (Acervo + hover misturados). **Sucessor (M9):** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)). Créditos em `docs/placeholders-credits.md`.
+  - [ ] **8.7.4** [`src/data/placeholders.json`](repo/src/data/placeholders.json) — legado do script de placeholders (Acervo + hover misturados). **Sucessor (M9, path atualizado na M10):** `packages/catalog/db/*.manifest.json` ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md), [ADR 010](repo/docs/architecture/010-r2-media-database.md)). Créditos em `docs/placeholders-credits.md`.
 
   ### 8.8 Tooling e configuração do repo
 
@@ -255,6 +258,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [ ] **8.11.6** [ADR 006](repo/docs/architecture/006-nano-stores-status.md) — Nano Stores removido (7.6).
   - [ ] **8.11.7** [ADR 007](repo/docs/architecture/007-background-media-format.md) — GIF/`<img>` vs MP4.
   - [ ] **8.11.8** [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md) — catálogos de mídia + simulação de storage (M9).
+  - [ ] **8.11.9** [ADR 010](repo/docs/architecture/010-r2-media-database.md) — o R2 como banco de mídia e de configuração; ingestão das pastas de origem (M10).
 
 - [x] **Milestone 9: Media Catalog & Storage Simulation**
 
@@ -267,6 +271,19 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
   - [x] **9.3 Docs de agente**: README/AGENTS já apontam catálogos; paths reais em `src/data/catalogs/` + `src/lib/storage/`.
   - [x] **9.4 Verificação**: `lint`, `typecheck`, `test`, `build`, E2E m6-04/m6-06 verdes (11/08/2026). Suíte E2E completa recomendada no CI.
 
+- [x] **Milestone 10: Banco de mídia no R2**
+
+  > **Objetivo (04/09/2026):** fechar o "fora de escopo" da M9 — o R2 passa a ser a fonte de verdade dos catálogos, dos cases **e** da configuração do site, com as pastas de origem da Gabi (`projetos/`, `archive/`) como interface de entrada. Decisão: [ADR 010](repo/docs/architecture/010-r2-media-database.md). Operação: [`docs/deploy/media-database.md`](repo/docs/deploy/media-database.md).
+  >
+  > **Não-objetivos:** rebuild automático do Pages por deploy hook; fetch de documento no browser; mover fontes/favicons/arte da Home para o R2 (são bundle de layout, não catálogo).
+
+  - [x] **10.1 Contrato do banco**: `db.json` (índice raiz — o R2 público não lista objetos) e `site.json` (defaults de SEO + conteúdo de About/Contato), ambos com Zod. Os contratos Archive / Directory / Showcase seguem inalterados. **Entregue 04/09/2026.**
+  - [x] **10.2 Mirror + política de leitura**: `packages/catalog/manifests/` e `apps/web/src/content/showcase/` viram `packages/catalog/db/`, espelho 1:1 do prefixo `catalogs/`. Leitura remote-first com fallback no mirror (`GABI_DB_SOURCE=auto|remote|local`). **Entregue 04/09/2026.**
+  - [x] **10.3 Ingestão das pastas de origem**: planners puros (`@gabi/catalog/ingest`) + CLIs `db:ingest`, `db:push`, `db:pull`, `db:reindex`, `db:check`. Medição e derivados `.webp`/`.avif` com Sharp; `catalogs:check` virou apelido de `db:check`. **Entregue 04/09/2026.**
+  - [x] **10.4 Consumo no site**: coleção `showcase` carregada do banco (loader próprio no lugar do `glob`); Layout/SeoHead, `/about` e `/contato` leem `site.json`; `src/data/about.json` removido. **Entregue 04/09/2026.**
+  - [x] **10.5 Painel como escritor de primeira classe**: `POST /api/db/reindex` (lista o bucket via binding) e `PUT /api/config/site`; salvar um board reconstrói `db.json`; apagar projeto apaga o documento do case. Fecha o bug de "projeto criado no painel nunca aparecia no site". **Entregue 04/09/2026.**
+  - [ ] **10.6 Rodar o ingest com o material da Gabi**: depende de `projetos/` e `archive/` na máquina dela — as pastas não estão no git. Até rodar, o mirror segue com os 6 cases de exemplo e as 50 peças de placeholder. Fecha na prática **7.1**, **6.4** e **6.6**.
+
 - [ ] **Fila de fechamento (última hora)**
 
   > Itens **adiados de propósito** para o fim do projeto — não entram na ordem normal das milestones. Manter sempre como lista à parte.
@@ -276,11 +293,12 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 ## 4. Notas Técnicas e Recursos
 - **Repositório Original**: `~/Coding/gabi.archive`
 - **Ambiente de Trabalho**: `~/Projects/gabi.archive/` (onde as análises, assets de design e `repo/` se concentram).
-- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada (7.26 grafia fechada 11/08); M7 com 7.33 **decidido** (ADR 008); **7.5** na [fila de fechamento](#fila-de-fechamento-última-hora); **M8 Walkthrough em andamento** — cursor em **8.6.8**; **M9** planejada (docs prontas, código pendente).
+- **Branch ativa**: `interactive-coding` — Milestones 1 a 5 concluídas; M6 quase fechada (7.26 grafia fechada 11/08); M7 com 7.33 **decidido** (ADR 008); **7.5** na [fila de fechamento](#fila-de-fechamento-última-hora); **M8 Walkthrough em andamento** — cursor em **8.6.8**; **M9 entregue** (11/08/2026); **M10 entregue** (04/09/2026), menos **10.6**, que espera o material da Gabi.
 - **Branch de referência**: `poc-structure` (contém snapshot da PoC anterior preservada para consulta).
 - **Requisito de ambiente**: Node.js >= 22.12.0.
 - **Organização de componentes (15/08/2026):** `src/components/ui/` (kit) e `src/components/pages-content/` (miolo das rotas). Imports: `@ui/HaloTitle/HaloTitle.astro`, `@pages-content/Home/Home.astro`. `ui` não importa `pages-content`.
-- **Catálogos de mídia (11/08/2026):** após M9, listagens em `src/data/catalogs/` + `src/lib/storage/` ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)). Até lá, Acervo = `placeholders.json`; Diretórios = literais nas páginas.
+- **Catálogos de mídia (11/08/2026):** após M9, listagens via `fetchCatalog` sobre manifestos JSON ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)); `placeholders.json` ficou legado do script de placeholders.
+- **Banco de mídia (04/09/2026):** após M10, a fonte de verdade é o prefixo `catalogs/` do R2; `packages/catalog/db/` é o mirror versionado e o fallback do build ([ADR 010](repo/docs/architecture/010-r2-media-database.md)). Publicar conteúdo = organizar `projetos/` / `archive/` e rodar `npm run db:ingest -- --push`, seguido de rebuild do Pages.
 - **Estado de verificação (04/08/2026; unitários atualizados após remoção do `gsap-lifecycle`)**: `lint`, `typecheck`, `build`, **5 testes unitários** (2 arquivos) e E2E em Chromium + Firefox + Mobile Chrome passando (WebKit omitido neste host sem `libavif16`). Baseline Lighthouse em `docs/performance/`.
 
 ### Mapa da Documentação
@@ -295,6 +313,9 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 | [ADR 006](repo/docs/architecture/006-nano-stores-status.md) | Nano Stores removido (nunca usado; 7.6) |
 | [ADR 007](repo/docs/architecture/007-background-media-format.md) | Mídia de fundo em GIF/`<img>` no lugar de MP4/`<video>` |
 | [ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md) | Catálogos de mídia (Archive / Directory) + simulação de storage remoto |
+| [ADR 009](repo/docs/architecture/009-admin-monorepo-and-cloudflare-access.md) | Dois apps, duas origens, Access no painel |
+| [ADR 010](repo/docs/architecture/010-r2-media-database.md) | O R2 como banco de mídia e de configuração; ingestão de `projetos/` e `archive/` |
+| [Banco de mídia — runbook](repo/docs/deploy/media-database.md) | Como publicar conteúdo, convenções das pastas de origem, diagnóstico |
 | [README](repo/README.md) | Comandos, pré-requisitos e estrutura de diretórios |
 | [AGENTS.md](repo/AGENTS.md) | Convenções obrigatórias de trabalho no repositório |
 | [Specs da Milestone 6](repo/docs/specs/milestone-6/) | Auditoria visual: mockup contra o renderizado, tela a tela |
@@ -303,6 +324,7 @@ Para garantir coerência entre os requisitos de negócio e o código, definimos 
 | [Lighthouse baseline](repo/docs/performance/lighthouse-baseline.md) | Medição CWV / Lighthouse (item 7.18) |
 | [Milestone 8 — Walkthrough](#milestone-8-walkthrough--compreensão-total-do-código) | Fila de estudo arquivo a arquivo (páginas, componentes, libs, testes, ADRs) |
 | [Milestone 9 — Media Catalog](#milestone-9-media-catalog--storage-simulation) | Simulação de storage + CRUD de ordem via manifestos |
+| [Milestone 10 — Banco de mídia no R2](#milestone-10-banco-de-mídia-no-r2) | R2 como fonte de verdade + ingestão das pastas de origem |
 | [Fila de fechamento](#fila-de-fechamento-última-hora) | Itens adiados para o fim (ex.: domínio 7.5) |
 | `description.md` | Dossiê funcional original (UX, rotas, comportamento) |
 
@@ -337,5 +359,5 @@ O Acervo e os dois diretórios rodavam com o que havia à mão — coelhos, chav
 
 - **Script**: `repo/scripts/fetch-placeholders.js`, ligado a `npm run assets:placeholders`. Busca por temas próximos ao mockup (cavalo, flor, botânica, gravura, padrão têxtil), filtra por `is_public_domain: true` e por tipo de obra — objeto tridimensional é o que a busca textual mais devolve e o que mais destoa —, baixa o IIIF a 843 px e converte para WebP com `sharp`.
 - **Detalhe que custa tempo se não estiver escrito**: o IIIF do museu responde **403 sem o header `AIC-User-Agent`**, e limita a taxa de requisições. O script trata os dois casos com repetição espaçada e candidatos de reserva.
-- **Saídas**: `public/images/archive/ph-*` (dez+ peças), `public/images/hover/*` (seis mídias de hover), o manifesto legado `src/data/placeholders.json` (ainda alimenta `archive.astro` até M9), e os créditos em [`docs/placeholders-credits.md`](repo/docs/placeholders-credits.md). **Sucessor planejado:** `src/data/catalogs/*.manifest.json` ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md)).
+- **Saídas**: `public/images/archive/ph-*` (dez+ peças), `public/images/hover/*` (seis mídias de hover), o manifesto legado `src/data/placeholders.json` e os créditos em [`docs/placeholders-credits.md`](repo/docs/placeholders-credits.md). **Sucessor, desde a M9:** os catálogos em `packages/catalog/db/` — `placeholders.json` não alimenta mais nenhuma página, e desde a M10 os bytes vivem no R2 ([ADR 008](repo/docs/architecture/008-media-catalog-and-storage-simulation.md), [ADR 010](repo/docs/architecture/010-r2-media-database.md)).
 - **São temporários.** Não são trabalho da Gabi e precisam sair do projeto quando a arte definitiva entrar. Os assets originais que saíram de cena continuam versionados em `public/` (item 7.8).

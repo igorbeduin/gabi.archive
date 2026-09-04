@@ -1,0 +1,113 @@
+# ADR 010: O R2 como banco de mídia e de configuração
+
+> Decisão de arquitetura (04/09/2026). Fecha o "fora de escopo" do [ADR 008](./008-media-catalog-and-storage-simulation.md) (integração real com R2) e completa o [ADR 009](./009-admin-monorepo-and-cloudflare-access.md) com um contrato de banco. Supersede em parte o [ADR 005](./005-content-collections-content-layer.md): a coleção `showcase` continua existindo, mas não é mais carregada de uma pasta de JSONs.
+
+## Contexto
+
+Depois do ADR 009 a mídia binária já morava no R2, mas o *estado* do site continuava espalhado:
+
+| Coisa | Onde estava | Problema |
+| :--- | :--- | :--- |
+| Catálogos (Acervo, Branding, Trabalhos) | `packages/catalog/manifests/*.json` no git; cópia no R2 escrita pelo admin | Duas fontes divergiam em silêncio: o admin salvava no bucket e o site continuava lendo o git até alguém copiar à mão. |
+| Cases do Showcase | `apps/web/src/content/showcase/*.json` no git; cópia no R2 escrita pelo admin | O site **só** lia o git. Um projeto criado no painel nunca aparecia no site. |
+| Configuração (defaults de SEO, conteúdo de About/Contato) | literais no `Layout.astro` e `src/data/about.json` | Mudar uma linha de texto era mudar código. |
+| Peças do Acervo e projetos de Branding | catálogos escritos à mão, item por item | A Gabi entrega **pastas** (`projetos/`, `archive/`), não JSON. Sem um caminho de ingestão, publicar 50 peças era digitar 50 entradas com largura, altura e derivados. |
+
+Restrições que continuam valendo: Astro SSG no Cloudflare Pages; o R2 público **não lista objetos** por HTTP; `ResponsiveImage` pede `.avif`, depois `.webp`, depois o `.jpg`/`.png` de fallback, então cada imagem parada são **três** objetos; escrita no bucket só acontece atrás do Cloudflare Access, no `apps/admin`.
+
+## Opções consideradas
+
+| Opção | Prós | Contras | Veredito |
+| :--- | :--- | :--- | :--- |
+| **A. R2 como fonte de verdade + mirror versionado + CLI de ingestão** | Uma fonte por documento; build offline continua funcionando pelo mirror; o painel e o CLI escrevem o mesmo contrato; a Gabi trabalha com pastas | Precisa de um índice raiz para enumerar; mirror pode ficar velho se ninguém rodar `db:pull` | **Escolhida** |
+| B. Continuar com o git como fonte e o R2 só como CDN | Simples, determinístico | Não resolve nada: o painel já escreve no bucket, e o pedido é justamente que a configuração e os assets morem no R2 | Rejeitada |
+| C. R2 como fonte única, sem mirror | Um lugar só | Build, testes e Storybook passam a depender de rede; um bucket fora do ar quebra o deploy e o `npm test` | Rejeitada |
+| D. Banco relacional / KV / D1 com uma API | Consultas, transações | O site é estático: no build tudo é lido de uma vez. Um serviço a mais para operar sem ganho de leitura | Rejeitada |
+| E. Fetch dos documentos no browser, em runtime | Publicar sem rebuild | Já rejeitado no ADR 008 e pelas mesmas razões: viewport travada, preload de hover no `<head>`, LCP | Rejeitada |
+
+## Decisão
+
+### 1. O banco é o prefixo `catalogs/` do bucket
+
+```text
+gabi-archive-media/
+  catalogs/
+    db.json                     # índice raiz
+    site.json                   # configuração do site
+    archive.manifest.json       # contrato Archive (ADR 008)
+    branding.manifest.json      # contrato Directory (ADR 008)
+    trabalhos.manifest.json     # contrato Directory (ADR 008)
+    showcase/<slug>.json        # um documento por projeto (ADR 005)
+  archive/<id>.{jpg|png,webp,avif}
+  hover/<slug>.{jpg|png,webp,avif}
+  showcase/<slug>-<nn>.{jpg|png,webp,avif,mp4,gif}
+  videos/…
+```
+
+Os contratos dos catálogos e dos cases **não mudam** — o que muda é quem manda. Dois documentos são novos:
+
+**`db.json` — índice raiz.** Existe por uma razão concreta: o R2 público não lista objetos, então um build que só tem HTTP não consegue descobrir quais cases existem. O índice também carrega contagens e `generatedAt`, o que dá um diagnóstico barato ("o site tem 3 projetos, o bucket tem 8" ⇒ falta rebuild).
+
+**`site.json` — configuração.** `titleTemplate`, descrição, locale, autoria e imagem de OG default, mais o conteúdo de `/about` e `/contato`. Tudo validado por Zod, como o resto.
+
+### 2. `packages/catalog/db/` espelha `catalogs/` um para um
+
+O mirror é versionado no git e serve três papéis: fallback quando o bucket não responde, semente do primeiro `db:push`, e diff revisável em PR. `GABI_DB_SOURCE` decide a política de leitura:
+
+| Valor | Comportamento |
+| :--- | :--- |
+| `auto` (default) | Tenta o R2; se falhar (rede, 404, JSON inválido), lê o mirror |
+| `remote` | Só R2 — um deploy com bucket fora do ar falha em vez de publicar conteúdo velho |
+| `local` | Só mirror — usado nos testes |
+
+O fallback é silencioso de propósito: `npm test` e `npm run build` não podem depender de rede. Quem quiser garantia de frescor usa `remote` no Pages.
+
+### 3. As pastas de origem são a interface da designer
+
+```text
+projetos/
+  01-Langart/                  # o prefixo numérico é a posição na listagem
+    capa.jpg                   # capa|cover|hover|thumb|00* → fundo de hover
+    01-cartao.png              # o resto, em ordem natural, é a página
+    02-papelaria.png
+    projeto.json               # opcional: título, slug, categoria, descrição, ordem, alt
+  trabalhos/
+    A Leste/                   # pasta de agrupamento define a categoria
+archive/
+  Zine Soft and Gentle, 2026.jpg   # "título, ano" vira tooltip
+  archive.json                     # opcional: ordem e metadados por arquivo
+```
+
+Regras derivadas: slug e id vêm do **nome do arquivo/pasta**, nunca do título, para que editar texto não mova chaves de objeto; a ordem vem do prefixo numérico (ou de `order`), com desempate por título; a capa tem que ser imagem, porque o fundo de hover é um `<img>` (item 7.7 segue aberto); pasta sem imagem é reportada e pulada.
+
+`npm run db:ingest` mede cada imagem com Sharp, reamostra o que passa de `--max-width` (default 2400), gera `.webp` e `.avif`, escreve o mirror e, com `--push`, publica objetos e documentos. `--mode=replace` (default) publica exatamente o que a pasta tem — é o que "substituir todas as imagens do acervo" quer dizer — preservando metadados editados à mão quando o id continua o mesmo. `--mode=merge` mantém o que a pasta não descreve.
+
+### 4. Quem escreve o quê
+
+```mermaid
+flowchart LR
+  projetos["projetos/ + archive/"] -->|db:ingest --push| r2[("R2 catalogs/ + mídia")]
+  mirror["packages/catalog/db"] -->|db:push| r2
+  r2 -->|db:pull| mirror
+  admin["apps/admin (atrás do Access)"] -->|PUT + reindex| r2
+  r2 -->|leitura no build| web["apps/web (SSG)"]
+  mirror -.->|fallback| web
+```
+
+O painel virou o segundo escritor de primeira classe: além dos catálogos e dos cases, ele mantém `db.json` (`POST /api/db/reindex`, que **lista** o bucket porque tem o binding R2) e a configuração (`PUT /api/config/site`). Sem o reindex, um projeto novo ia para o bucket e o build seguinte não o enumerava — o bug que essa decisão fecha.
+
+Apagar um projeto no painel apaga também o documento do case, e o reindex só indexa cases que aparecem em algum manifesto de Directory. Um documento órfão não pode voltar como página pública.
+
+### 5. O que **não** vai para o R2
+
+Fontes, favicons e a arte da Home (`apps/web/public/`) continuam no bundle do Pages. Não são conteúdo de catálogo: são parte do layout, precisam estar disponíveis antes do primeiro paint e são versionadas junto com o código que as posiciona. `prune-dist-assets.mjs` já expressava essa fronteira; o ADR só a torna explícita.
+
+## Consequências
+
+- Publicar conteúdo novo continua exigindo **rebuild** do Pages público (SSG). O `db.json` dá o sinal de que há rebuild pendente; hook de deploy automático segue fora de escopo.
+- O mirror pode ficar atrás do bucket quando a Gabi edita pelo painel. `npm run db:pull` traz de volta, e `npm run db:check` acusa incoerências.
+- `npm run catalogs:check` virou apelido de `npm run db:check`, que valida o banco inteiro (documentos, invariantes, cases faltando, chaves de mídia) e, com `--remote`, faz HEAD em cada URL.
+- Os CLIs rodam em `node --experimental-strip-types`, então todo import relativo dentro de `src/ingest` e `scripts` carrega a extensão `.ts` — e `allowImportingTsExtensions` entra nos tsconfigs que veem esses arquivos.
+- Ids derivados de nome de arquivo significam que **renomear um arquivo na origem cria um objeto novo** e deixa o antigo órfão. `db:ingest --push --prune` limpa; sem `--prune`, os órfãos ficam (alinhado ao item 7.8, que manda não apagar mídia sem confirmação).
+- A suíte E2E ainda fixa `langart` e `leticia-piercer` em asserções de conteúdo (hover escuro vs. claro, número de seções). Quando o material definitivo entrar via ingest, essas asserções precisam ser reescritas junto — não é regressão, é o preço de testar conteúdo real.
+- Itens do hub afetados: **7.33** e o "fora de escopo" do ADR 008 ficam fechados; **7.1** (conteúdo editorial) e **6.4 / 6.6** (peças reais) passam a depender de rodar o ingest, não de escrever JSON.

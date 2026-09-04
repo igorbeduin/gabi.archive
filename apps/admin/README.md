@@ -4,7 +4,19 @@ Astro app for the media dashboard (Acervo, Branding, Trabalhos). Routes stay und
 
 Auth is **Cloudflare Access + Google**, not this app. See [`docs/deploy/cloudflare-access-admin.md`](../../docs/deploy/cloudflare-access-admin.md) and [ADR 009](../../docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
 
-Write APIs (behind Access): `POST /api/media/upload`, `DELETE /api/media`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`. Catalog JSON is stored at `catalogs/*.manifest.json` on R2. The admin loads those files at runtime; the public site needs `PUBLIC_MEDIA_MANIFEST_BASE` plus a rebuild.
+This app is one of the two writers of the media database ([ADR 010](../../docs/architecture/010-r2-media-database.md)); the other is `npm run db:ingest`. APIs, all behind Access:
+
+| Endpoint | Escreve |
+| :--- | :--- |
+| `POST /api/media/upload` / `DELETE /api/media` | Binários sob os prefixos de mídia |
+| `PUT /api/catalogs/:name` | `catalogs/{archive,branding,trabalhos}.manifest.json` |
+| `PUT /api/showcase/:slug` / `DELETE /api/showcase/:slug` | `catalogs/showcase/<slug>.json` |
+| `GET` / `PUT /api/config/site` | `catalogs/site.json` |
+| `POST /api/db/reindex` | `catalogs/db.json` |
+
+Saving a board rebuilds the index, and that matters: the public build enumerates the cases through `db.json`, so a save without reindex writes to the bucket and shows up nowhere. Reindex needs the R2 binding because it **lists** the bucket — the public site only has HTTP.
+
+The site still needs a rebuild to pick anything up. Bring what you edited here back into git with `npm run db:pull`.
 
 ```bash
 # from repo root

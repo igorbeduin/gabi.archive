@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "kind": "site-config",
+  "updatedAt": "2026-09-04",
+  "site": {
+    "name": "gabi.archive",
+    "titleTemplate": "%s | gabi.archive",
+    "description": "Portfólio digital de Gabi — Designer Gráfico e Artista Multimídia. Branding, identidade visual e experimentos criativos.",
+    "locale": "pt_BR",
+    "author": {
+      "name": "Gabi",
+      "jobTitle": "Designer Gráfico e Artista Multimídia"
+    },
+    "ogImage": "/images/og-default.jpg"
+  },
+  "about": {
+    "manifesto": [
+      {
+        "kind": "paragraph",
+        "lines": ["Meu trabalho é um mix de", "processos digitais e analógicos."]
+      },
+      {
+        "kind": "staggered",
+        "lines": ["Aprecio muito", "experimentar novas", "formas de criar."]
+      },
+      {
+        "kind": "paragraph",
+        "lines": [
+          "Aqui você vai encontrar um pouco de tudo:",
+          "ilustrações, poster/flyer design, social media design,",
+          "direção de arte, diagramações, projetos pessoais",
+          "& mais ° ｡ *"
+        ]
+      }
+    ],
+    "clients": [
+      "ABDI, Brasil",
+      "A leste, Portugal",
+      "Banco do Brasil, Brasil",
+      "BEON, Brasil",
+      "Caixa Econômica Federal, Brasil",
+      "Calla Atelie, Brasil",
+      "Casa de Biscoitos Mineiros, Brasil",
+      "CNI, Brasil",
+      "Djs Gostosas, Portugal",
+      "Estúdio Mappa, Brasil",
+      "FSB Holding, Brasil",
+      "Fylhas do Dragão, Portugal",
+      "Lemon Bolos, Brasil",
+      "Loures, Brasil",
+      "Jotacom, Brasil",
+      "Ministério da Cultura, Brasil",
+      "Ministério do Esporte, Brasil",
+      "Ministério da Saúde, Brasil",
+      "MPOR, Brasil",
+      "Levelset, USA",
+      "SEBRAE, Brasil",
+      "SGB, Brasil",
+      "Vai Bem Gelados, Brasil"
+    ],
+    "branding": [
+      "Langart, Brasil",
+      "Leticila Piercer, Brasil",
+      "Catarine Camargo, Brasil",
+      "Estúdio Portra, Brasil"
+    ],
+    "trajectory": [
+      {
+        "title": "FSB Comunicação",
+        "period": "2021-agora",
+        "role": "Designer"
+      },
+      {
+        "title": "Freelancer Designer",
+        "period": "2017-agora",
+        "role": null
+      },
+      {
+        "title": "Monumenta Comunicação",
+        "period": "2019-2021",
+        "role": "Designer Gráfico"
+      },
+      {
+        "title": "Universidade Católica de Brasília",
+        "period": "2015-2019",
+        "role": "Comunicação Social"
+      }
+    ],
+    "footer": {
+      "location": "Brasília, Brasil",
+      "role": "Designer & Artista Multimídia"
+    }
+  }
+}

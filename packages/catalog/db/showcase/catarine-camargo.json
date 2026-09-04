@@ -6,12 +6,12 @@
   "media": [
     {
       "type": "image",
-      "src": "/images/hover/catarine-camargo.jpg",
+      "src": "hover/catarine-camargo.jpg",
       "alt": "Prévia placeholder — Catarine Camargo",
       "fullWidth": true,
       "width": 843,
       "height": 843
     }
   ],
-  "videoPreview": "/images/hover/catarine-camargo.jpg"
+  "videoPreview": "hover/catarine-camargo.jpg"
 }

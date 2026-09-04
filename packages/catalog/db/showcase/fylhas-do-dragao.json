@@ -6,12 +6,12 @@
   "media": [
     {
       "type": "image",
-      "src": "/images/hover/fylhas-do-dragao.jpg",
+      "src": "hover/fylhas-do-dragao.jpg",
       "alt": "Prévia placeholder — Fylhas do Dragão",
       "fullWidth": true,
       "width": 843,
       "height": 628
     }
   ],
-  "videoPreview": "/images/hover/fylhas-do-dragao.jpg"
+  "videoPreview": "hover/fylhas-do-dragao.jpg"
 }

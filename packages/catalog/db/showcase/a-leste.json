@@ -6,12 +6,12 @@
   "media": [
     {
       "type": "image",
-      "src": "/images/hover/a-leste.jpg",
+      "src": "hover/a-leste.jpg",
       "alt": "Prévia placeholder — A Leste",
       "fullWidth": true,
       "width": 843,
       "height": 578
     }
   ],
-  "videoPreview": "/images/hover/a-leste.jpg"
+  "videoPreview": "hover/a-leste.jpg"
 }

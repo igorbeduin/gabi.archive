@@ -15,7 +15,7 @@ interface ImportMetaEnv {
   readonly PUBLIC_PERF?: string;
   /** Optional CDN/base for media keys (`key` → `${base}/${key}`). Empty ⇒ `/images/${key}`. */
   readonly PUBLIC_MEDIA_BASE_URL?: string;
-  /** Optional remote base for catalog manifests (`${base}/archive.manifest.json`, …). */
+  /** Base of the database documents (`${base}/db.json`, …). Default: `${media}/catalogs`. */
   readonly PUBLIC_MEDIA_MANIFEST_BASE?: string;
 }
 

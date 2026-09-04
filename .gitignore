@@ -25,7 +25,11 @@ pnpm-debug.log*
 # macOS-specific files
 .DS_Store
 __MACOSX/
+
+# Pastas de origem do ingest (ADR 010): arte bruta, versionada fora do git.
+# `npm run db:ingest` publica os derivados no R2.
 projetos/
+/archive/
 
 # jetbrains setting folder
 .idea/

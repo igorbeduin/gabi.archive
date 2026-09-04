@@ -110,6 +110,7 @@ Arquivos fora do `order` vão para o fim, em ordem natural.
 | `--dry-run` | Planeja e imprime; não escreve nada. |
 | `--push` | Publica objetos e documentos no R2 (além do mirror). |
 | `--prune` | Com `--push`, apaga os objetos que ficaram órfãos. Sem ele, os órfãos ficam (item 7.8). |
+| `--out=DIR` | Escreve os objetos numa pasta local em vez do bucket. Serve para conferir os derivados antes de publicar, e para rodar o pipeline inteiro sem credencial. |
 | `--only=projetos` / `--only=archive` | Ingere só uma das pastas. |
 | `--mode=merge` | Mantém no catálogo o que a pasta não descreve. O default, `replace`, publica exatamente o conteúdo da pasta. |
 | `--category=trabalhos` | Categoria das pastas que não declaram uma. |

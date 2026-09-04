@@ -13,9 +13,9 @@
  *   npm run db:ingest -- [--only=projetos|archive] [--mode=replace|merge]
  *                        [--category=branding|trabalhos] [--projetos=DIR]
  *                        [--archive=DIR] [--max-width=2400] [--push] [--prune]
- *                        [--dry-run] [--bucket=NAME]
+ *                        [--out=DIR] [--dry-run] [--bucket=NAME]
  */
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DB_DOCUMENT } from '../src/db-paths.ts';
@@ -68,6 +68,8 @@ type Args = {
   prune: boolean;
   dryRun: boolean;
   bucket?: string;
+  /** Writes the planned objects to a folder instead of the bucket. */
+  out?: string;
 };
 
 function flag(argv: string[], name: string): string | undefined {
@@ -97,6 +99,7 @@ function parseArgs(argv: string[]): Args {
     prune: argv.includes('--prune'),
     dryRun: argv.includes('--dry-run'),
     bucket: flag(argv, 'bucket'),
+    out: flag(argv, 'out') ? path.resolve(flag(argv, 'out') as string) : undefined,
   };
 }
 
@@ -213,6 +216,31 @@ async function uploadAssets(
       console.log(`  [${done}/${total}] ${asset.key}`);
     }
   );
+}
+
+/**
+ * Same encoding as the upload, written to disk. Useful to eyeball the
+ * derivatives, and to run the whole pipeline without R2 credentials.
+ */
+async function writeAssets(
+  assets: PlannedAsset[],
+  byRelPath: Map<string, ScannedFile>,
+  args: Args,
+  out: string
+): Promise<void> {
+  console.log(`\nEscrevendo ${assets.length} objetos em ${out}…`);
+
+  for (const asset of assets) {
+    const file = byRelPath.get(asset.source);
+    if (!file) {
+      throw new Error(`asset sem origem: ${asset.source}`);
+    }
+    const { body } = await encodeObject(file, asset.key, args.maxWidth);
+    const target = path.join(out, asset.key);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, body);
+  }
+  console.log(`  ${assets.length} objetos escritos`);
 }
 
 async function uploadDocuments(documents: [string, unknown][], args: Args): Promise<void> {
@@ -333,6 +361,10 @@ async function main(): Promise<void> {
     }
   }
 
+  if (args.out && !args.dryRun) {
+    await writeAssets(assets, byRelPath, args, args.out);
+  }
+
   if (args.push && !args.dryRun) {
     await uploadAssets(assets, byRelPath, args);
     console.log('\nPublicando documentos…');
@@ -346,7 +378,7 @@ async function main(): Promise<void> {
         console.log(`  removido ${key}`);
       }
     }
-  } else {
+  } else if (!args.out) {
     console.log(`\n${assets.length} objetos de mídia planejados (use --push para enviar).`);
     if (droppedKeys.length > 0) {
       console.log(`${droppedKeys.length} objetos ficam órfãos (use --push --prune para apagar).`);

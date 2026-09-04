@@ -3,8 +3,8 @@ export {
   type CatalogName,
   DB_DOCUMENT,
   DB_PREFIX,
-  dbObjectKey,
   type DirectoryCategory,
+  dbObjectKey,
   isCatalogName,
   MEDIA_PREFIXES,
 } from './db-paths';

@@ -1,3 +1,4 @@
+import type { ArchiveItem, ArchiveManifest } from '../schemas.ts';
 import {
   baseImageExtOf,
   DERIVATIVE_EXTS,
@@ -7,7 +8,6 @@ import {
 } from './media-kind.ts';
 import { compareNatural, parseTitleAndDate, slugify, uniqueKey } from './names.ts';
 import type { ArchiveSidecar, PlannedAsset, SourceFile } from './types.ts';
-import type { ArchiveItem, ArchiveManifest } from '../schemas.ts';
 
 export type ArchivePlanOptions = {
   files: SourceFile[];
@@ -42,14 +42,19 @@ function sidecarEntry(sidecar: ArchiveSidecar | undefined, file: SourceFile) {
   );
 }
 
-function sidecarPosition(sidecar: ArchiveSidecar | undefined, file: SourceFile, id: string): number {
+function sidecarPosition(
+  sidecar: ArchiveSidecar | undefined,
+  file: SourceFile,
+  id: string
+): number {
   const order = sidecar?.order;
   if (!order) {
     return Number.POSITIVE_INFINITY;
   }
   const withoutExt = file.fileName.replace(/\.[a-z0-9]+$/i, '');
   const index = order.findIndex(
-    (entry) => entry === file.relPath || entry === file.fileName || entry === withoutExt || entry === id
+    (entry) =>
+      entry === file.relPath || entry === file.fileName || entry === withoutExt || entry === id
   );
   return index === -1 ? Number.POSITIVE_INFINITY : index;
 }
@@ -86,7 +91,8 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
   });
 
   planned.sort((a, b) => {
-    const byPosition = sidecarPosition(sidecar, a.file, a.id) - sidecarPosition(sidecar, b.file, b.id);
+    const byPosition =
+      sidecarPosition(sidecar, a.file, a.id) - sidecarPosition(sidecar, b.file, b.id);
     return byPosition !== 0 ? byPosition : compareNatural(a.file.relPath, b.file.relPath);
   });
 

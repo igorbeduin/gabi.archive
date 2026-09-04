@@ -21,9 +21,9 @@ import { fileURLToPath } from 'node:url';
 import { DB_DOCUMENT } from '../src/db-paths.ts';
 import { mimeOf } from '../src/ingest/media-kind.ts';
 import { planArchive } from '../src/ingest/plan-archive.ts';
-import { planProjects, type ProjectSource } from '../src/ingest/plan-projects.ts';
-import { parseArchiveSidecar, parseProjectMeta, type ProjectMeta } from '../src/ingest/types.ts';
+import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
 import type { PlannedAsset } from '../src/ingest/types.ts';
+import { type ProjectMeta, parseArchiveSidecar, parseProjectMeta } from '../src/ingest/types.ts';
 import {
   DEFAULT_MAX_WIDTH,
   directoryExists,
@@ -41,9 +41,9 @@ import {
   writeMirrorJson,
 } from './lib/mirror.ts';
 import {
+  DOCUMENT_CACHE_CONTROL,
   deleteObject,
   describeTransport,
-  DOCUMENT_CACHE_CONTROL,
   putObject,
   resolveTarget,
   runQueue,

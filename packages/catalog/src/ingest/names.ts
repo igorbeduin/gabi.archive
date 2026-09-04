@@ -20,8 +20,9 @@ export function slugify(value: string): string {
  * `03. Djs`, `4 - Foo` all mean "put me in this position".
  */
 export function stripOrderPrefix(name: string): { order: number | null; rest: string } {
-  const match = name.match(/^\s*(\d{1,3})\s*[-_.)]?\s+?(.*)$/) || name.match(/^\s*(\d{1,3})[-_.]\s*(.*)$/);
-  if (!match || !match[2]?.trim()) {
+  const match =
+    name.match(/^\s*(\d{1,3})\s*[-_.)]?\s+?(.*)$/) || name.match(/^\s*(\d{1,3})[-_.]\s*(.*)$/);
+  if (!match?.[2]?.trim()) {
     return { order: null, rest: name.trim() };
   }
   return { order: Number(match[1]), rest: match[2].trim() };

@@ -6,7 +6,7 @@
  */
 import { mimeOf } from '../src/ingest/media-kind.ts';
 import { listMirrorDocuments, readMirrorJson, reindexMirror } from './lib/mirror.ts';
-import { describeTransport, DOCUMENT_CACHE_CONTROL, putObject, resolveTarget } from './lib/r2.ts';
+import { DOCUMENT_CACHE_CONTROL, describeTransport, putObject, resolveTarget } from './lib/r2.ts';
 
 function flag(argv: string[], name: string): string | undefined {
   const prefix = `--${name}=`;

@@ -1,7 +1,13 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import { extOf, isIgnoredEntry, isSupportedMedia, mediaKindOf, mimeOf } from '../../src/ingest/media-kind.ts';
+import {
+  extOf,
+  isIgnoredEntry,
+  isSupportedMedia,
+  mediaKindOf,
+  mimeOf,
+} from '../../src/ingest/media-kind.ts';
 import type { SourceFile } from '../../src/ingest/types.ts';
 
 /**

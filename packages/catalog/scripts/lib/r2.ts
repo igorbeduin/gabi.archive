@@ -31,6 +31,15 @@ export function describeTransport(target: R2Target): string {
   return target.token ? 'Cloudflare REST API' : 'Wrangler CLI';
 }
 
+/**
+ * `fetch` wants a `BodyInit`, and since TypeScript 5.7 a `Uint8Array` backed by
+ * `ArrayBufferLike` no longer satisfies `BufferSource`. Copying into a plain
+ * `ArrayBuffer` is the cheapest way to stay honest about the types.
+ */
+function toArrayBuffer(view: Uint8Array): ArrayBuffer {
+  return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
+}
+
 function objectUrl(target: R2Target, key: string): string {
   const encoded = key.split('/').map(encodeURIComponent).join('/');
   return `https://api.cloudflare.com/client/v4/accounts/${target.accountId}/r2/buckets/${target.bucket}/objects/${encoded}`;
@@ -69,7 +78,7 @@ async function putViaRest(
       'Content-Length': String(body.byteLength),
       'cf-r2-cache-control': cacheControl,
     },
-    body,
+    body: toArrayBuffer(body),
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -127,14 +136,7 @@ export async function deleteObject(target: R2Target, key: string): Promise<void>
     }
     return;
   }
-  await run('npx', [
-    'wrangler',
-    'r2',
-    'object',
-    'delete',
-    `${target.bucket}/${key}`,
-    '--remote',
-  ]);
+  await run('npx', ['wrangler', 'r2', 'object', 'delete', `${target.bucket}/${key}`, '--remote']);
 }
 
 /** Runs `worker` over `items` with bounded concurrency, reporting progress. */

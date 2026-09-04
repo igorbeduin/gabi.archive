@@ -1,12 +1,3 @@
-import {
-  baseImageExtOf,
-  DERIVATIVE_EXTS,
-  extOf,
-  isSupportedMedia,
-  mediaKindOf,
-} from './media-kind.ts';
-import { compareNatural, isOpaqueName, prettifyName, slugify, stripOrderPrefix, uniqueKey } from './names.ts';
-import type { PlannedAsset, ProjectMeta, SourceFile } from './types.ts';
 import type { DirectoryCategory } from '../db-paths.ts';
 import type {
   DirectoryItem,
@@ -14,6 +5,22 @@ import type {
   ShowcaseCase,
   ShowcaseMediaItem,
 } from '../schemas.ts';
+import {
+  baseImageExtOf,
+  DERIVATIVE_EXTS,
+  extOf,
+  isSupportedMedia,
+  mediaKindOf,
+} from './media-kind.ts';
+import {
+  compareNatural,
+  isOpaqueName,
+  prettifyName,
+  slugify,
+  stripOrderPrefix,
+  uniqueKey,
+} from './names.ts';
+import type { PlannedAsset, ProjectMeta, SourceFile } from './types.ts';
 
 /** One folder under `projetos/`. */
 export type ProjectSource = {
@@ -50,7 +57,12 @@ const COVER_NAME = /^(capa|cover|hover|thumb|thumbnail|principal|main|destaque|0
 
 const CATEGORIES: readonly DirectoryCategory[] = ['branding', 'trabalhos'];
 
-function pickCover(files: SourceFile[], meta: ProjectMeta | undefined, warnings: string[], label: string) {
+function pickCover(
+  files: SourceFile[],
+  meta: ProjectMeta | undefined,
+  warnings: string[],
+  label: string
+) {
   const images = files.filter((file) => mediaKindOf(file.fileName) === 'image');
   if (images.length === 0) {
     return undefined;
@@ -72,26 +84,26 @@ function pickCover(files: SourceFile[], meta: ProjectMeta | undefined, warnings:
   return images.find((file) => COVER_NAME.test(file.fileName)) || images[0];
 }
 
+type GalleryEntry = { file: SourceFile; alt?: string; fullWidth?: boolean };
+
 function galleryFor(
   files: SourceFile[],
   cover: SourceFile | undefined,
   meta: ProjectMeta | undefined,
   warnings: string[],
   label: string
-): { file: SourceFile; alt?: string; fullWidth?: boolean }[] {
+): GalleryEntry[] {
   if (meta?.media?.length) {
-    return meta.media
-      .map((entry) => {
-        const file = files.find((f) => f.fileName === entry.file || f.relPath === entry.file);
-        if (!file) {
-          warnings.push(`${label}: media "${entry.file}" not found in the folder`);
-          return null;
-        }
-        return { file, alt: entry.alt, fullWidth: entry.fullWidth };
-      })
-      .filter((entry): entry is { file: SourceFile; alt?: string; fullWidth?: boolean } =>
-        Boolean(entry)
-      );
+    const declared: GalleryEntry[] = [];
+    for (const entry of meta.media) {
+      const file = files.find((f) => f.fileName === entry.file || f.relPath === entry.file);
+      if (!file) {
+        warnings.push(`${label}: media "${entry.file}" not found in the folder`);
+        continue;
+      }
+      declared.push({ file, alt: entry.alt, fullWidth: entry.fullWidth });
+    }
+    return declared;
   }
 
   const rest = files
@@ -117,7 +129,13 @@ function altFor(title: string, file: SourceFile, index: number, declared?: strin
  * Showcase case per folder, and the objects both need.
  */
 export function planProjects(options: ProjectPlanOptions): ProjectPlan {
-  const { projects, defaultCategory = 'branding', previous, previousCases, mode = 'replace' } = options;
+  const {
+    projects,
+    defaultCategory = 'branding',
+    previous,
+    previousCases,
+    mode = 'replace',
+  } = options;
   const warnings: string[] = [];
   const assets: PlannedAsset[] = [];
   const cases: ShowcaseCase[] = [];

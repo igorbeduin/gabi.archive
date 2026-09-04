@@ -7,8 +7,6 @@ import type { ArchiveManifest, DirectoryManifest, ShowcaseCase } from './schemas
  * database described in ADR 010 — R2 first, git mirror as fallback.
  */
 
-export type { ArchiveEntry, DirectoryEntry } from './entries';
-export { listArchiveEntries, listDirectoryEntries } from './entries';
 export {
   clearDbCache,
   type DbSource,
@@ -23,6 +21,8 @@ export {
   readDbDocument,
 } from './db-client';
 export type { CatalogName } from './db-paths';
+export type { ArchiveEntry, DirectoryEntry } from './entries';
+export { listArchiveEntries, listDirectoryEntries } from './entries';
 
 export async function fetchCatalog(name: 'archive'): Promise<ArchiveManifest>;
 export async function fetchCatalog(name: 'branding' | 'trabalhos'): Promise<DirectoryManifest>;

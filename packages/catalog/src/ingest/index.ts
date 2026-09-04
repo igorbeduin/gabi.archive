@@ -1,4 +1,4 @@
-export { buildDatabaseIndex, type BuildIndexInput } from './build-index.ts';
+export { type BuildIndexInput, buildDatabaseIndex } from './build-index.ts';
 export {
   type BaseImageExt,
   baseImageExtOf,
@@ -30,10 +30,10 @@ export {
 export {
   type ArchiveSidecar,
   ArchiveSidecarSchema,
-  parseArchiveSidecar,
-  parseProjectMeta,
   type PlannedAsset,
   type ProjectMeta,
   ProjectMetaSchema,
+  parseArchiveSidecar,
+  parseProjectMeta,
   type SourceFile,
 } from './types.ts';

@@ -1,9 +1,41 @@
+import { fetchShowcaseCase, listShowcaseSlugs } from '@gabi/catalog/fetch';
 import { defineCollection } from 'astro:content';
-import { glob } from 'astro/loaders';
+import type { Loader } from 'astro/loaders';
 import { z } from 'zod';
 
+/**
+ * The Showcase collection is loaded from the media database (ADR 010) instead
+ * of a folder of JSON files: R2 when it answers, `packages/catalog/db` as the
+ * fallback. The collection contract itself is unchanged (ADR 005), so
+ * `getCollection('showcase')` keeps working.
+ *
+ * R2 exposes no public listing, which is why enumeration goes through
+ * `catalogs/db.json`.
+ */
+function showcaseFromDatabase(): Loader {
+  return {
+    name: 'gabi-media-database',
+    load: async ({ store, parseData, generateDigest, logger }) => {
+      const slugs = await listShowcaseSlugs();
+      store.clear();
+
+      for (const slug of slugs) {
+        const entry = await fetchShowcaseCase(slug);
+        if (!entry) {
+          logger.warn(`showcase: "${slug}" is indexed but its document is missing`);
+          continue;
+        }
+        const data = await parseData({ id: slug, data: entry });
+        store.set({ id: slug, data, digest: generateDigest(data) });
+      }
+
+      logger.info(`showcase: ${store.keys().length} cases loaded`);
+    },
+  };
+}
+
 const showcaseCollection = defineCollection({
-  loader: glob({ pattern: '**/[^_]*.json', base: './src/content/showcase' }),
+  loader: showcaseFromDatabase(),
   schema: z.object({
     title: z.string(),
     slug: z.string(),

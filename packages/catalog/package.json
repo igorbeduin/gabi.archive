@@ -4,18 +4,25 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./fetch": "./src/fetch-catalog.ts"
+    "./fetch": "./src/fetch-catalog.ts",
+    "./ingest": "./src/ingest/index.ts"
   },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:ingest": "node --experimental-strip-types scripts/ingest.ts",
+    "db:push": "node --experimental-strip-types scripts/push.ts",
+    "db:pull": "node --experimental-strip-types scripts/pull.ts",
+    "db:reindex": "node --experimental-strip-types scripts/reindex.ts",
+    "db:check": "node --experimental-strip-types scripts/check.ts"
   },
   "dependencies": {
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
+    "sharp": "^0.35.3",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"
   }

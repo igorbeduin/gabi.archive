@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+/**
+ * Validates the media database (ADR 010): documents parse, invariants hold and
+ * every listing entry has the Showcase case and the media keys it points at.
+ *
+ * Usage: npm run db:check -- [--remote]
+ *   --remote also probes each media URL with a HEAD request.
+ */
+import { DB_DOCUMENT } from '../src/db-paths.ts';
+import { DERIVATIVE_EXTS, extOf } from '../src/ingest/media-kind.ts';
+import { getMediaBaseUrl, resolveMediaUrl } from '../src/resolve-url.ts';
+import {
+  readMirrorArchive,
+  readMirrorCases,
+  readMirrorDirectory,
+  readMirrorIndex,
+  readMirrorSiteConfig,
+} from './lib/mirror.ts';
+import { runQueue } from './lib/r2.ts';
+
+const errors: string[] = [];
+const warnings: string[] = [];
+
+function fail(message: string): void {
+  errors.push(message);
+}
+
+async function probe(urls: string[]): Promise<void> {
+  const missing: string[] = [];
+  await runQueue(urls, 8, async (url) => {
+    try {
+      const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
+      if (!res.ok) {
+        missing.push(`${res.status} ${url}`);
+      }
+    } catch (err) {
+      missing.push(`${err instanceof Error ? err.message : 'erro'} ${url}`);
+    }
+  });
+  for (const entry of missing) {
+    fail(`media inacessível: ${entry}`);
+  }
+}
+
+async function main(): Promise<void> {
+  const remote = process.argv.includes('--remote');
+
+  const site = await readMirrorSiteConfig();
+  if (!site) {
+    fail(`${DB_DOCUMENT.site} ausente no mirror`);
+  }
+
+  const archive = await readMirrorArchive();
+  if (!archive) {
+    fail(`${DB_DOCUMENT.catalog('archive')} ausente no mirror`);
+  }
+
+  const cases = await readMirrorCases();
+  const mediaUrls = new Set<string>();
+
+  for (const id of archive?.order || []) {
+    const item = archive?.items[id];
+    if (!item) {
+      continue;
+    }
+    if (['jpg', 'png', 'webp', 'avif'].includes(extOf(item.key))) {
+      fail(
+        `archive/${id}: a key "${item.key}" tem extensão; o acervo usa key sem extensão + campo "ext"`
+      );
+    }
+    mediaUrls.add(resolveMediaUrl(`${item.key}.${item.ext || 'jpg'}`));
+    for (const derivative of DERIVATIVE_EXTS) {
+      mediaUrls.add(resolveMediaUrl(`${item.key}.${derivative}`));
+    }
+  }
+
+  for (const category of ['branding', 'trabalhos'] as const) {
+    const manifest = await readMirrorDirectory(category);
+    if (!manifest) {
+      fail(`${DB_DOCUMENT.catalog(category)} ausente no mirror`);
+      continue;
+    }
+    for (const id of manifest.order) {
+      const item = manifest.items[id];
+      if (!item) {
+        continue;
+      }
+      if (!cases[item.slug]) {
+        fail(`${category}/${id}: sem case em ${DB_DOCUMENT.showcase(item.slug)}`);
+      }
+      mediaUrls.add(resolveMediaUrl(item.hover.key));
+    }
+  }
+
+  for (const entry of Object.values(cases)) {
+    if (entry.media.length === 0) {
+      warnings.push(`case ${entry.slug}: sem mídia — a página abre vazia`);
+    }
+    for (const item of entry.media) {
+      if (item.type === 'image') {
+        const base = item.src.replace(/\.[^/.]+$/, '');
+        mediaUrls.add(resolveMediaUrl(item.src));
+        for (const derivative of DERIVATIVE_EXTS) {
+          mediaUrls.add(resolveMediaUrl(`${base}.${derivative}`));
+        }
+      } else {
+        mediaUrls.add(resolveMediaUrl(item.src));
+      }
+    }
+  }
+
+  const index = await readMirrorIndex();
+  if (!index) {
+    warnings.push(`${DB_DOCUMENT.index} ausente — rode "npm run db:reindex"`);
+  } else {
+    if (index.catalogs.archive.count !== archive?.order.length) {
+      warnings.push('db.json: contagem do acervo desatualizada — rode "npm run db:reindex"');
+    }
+    const indexed = new Set(index.projects.map((project) => project.slug));
+    for (const slug of Object.keys(cases)) {
+      if (!indexed.has(slug)) {
+        warnings.push(`db.json: case "${slug}" fora do índice — rode "npm run db:reindex"`);
+      }
+    }
+  }
+
+  const base = getMediaBaseUrl();
+  console.log(
+    `db:check — acervo ${archive?.order.length ?? 0} peças, ${Object.keys(cases).length} cases, ${mediaUrls.size} objetos de mídia (${base})`
+  );
+
+  if (remote) {
+    console.log('Verificando as URLs de mídia…');
+    await probe([...mediaUrls]);
+  }
+
+  for (const warning of warnings) {
+    console.warn(`  aviso: ${warning}`);
+  }
+  for (const error of errors) {
+    console.error(`  erro: ${error}`);
+  }
+
+  if (errors.length > 0) {
+    process.exit(1);
+  }
+  console.log('OK');
+}
+
+main().catch((err: unknown) => {
+  console.error(`\nFalha no check: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});

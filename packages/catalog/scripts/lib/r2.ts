@@ -1,0 +1,163 @@
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+/**
+ * Minimal R2 writer for the ingest CLIs.
+ *
+ * `CLOUDFLARE_API_TOKEN` (with R2 write scope) takes the fast REST path.
+ * Without it we shell out to Wrangler, which can use an OAuth login but is
+ * one process per object.
+ */
+
+export const MEDIA_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+export const DOCUMENT_CACHE_CONTROL = 'public, max-age=60';
+
+export type R2Target = {
+  bucket: string;
+  accountId: string;
+  token: string | null;
+};
+
+export function resolveTarget(bucketArg?: string): R2Target {
+  const bucket = bucketArg || process.env.R2_BUCKET_NAME || 'gabi-archive-media';
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || '370d5c101aea1e534bbffe2ef0c7850c';
+  const token = process.env.CLOUDFLARE_API_TOKEN?.trim() || null;
+  return { bucket, accountId, token };
+}
+
+export function describeTransport(target: R2Target): string {
+  return target.token ? 'Cloudflare REST API' : 'Wrangler CLI';
+}
+
+function objectUrl(target: R2Target, key: string): string {
+  const encoded = key.split('/').map(encodeURIComponent).join('/');
+  return `https://api.cloudflare.com/client/v4/accounts/${target.accountId}/r2/buckets/${target.bucket}/objects/${encoded}`;
+}
+
+function run(command: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'], shell: false });
+    let stderr = '';
+    proc.stderr.on('data', (chunk) => {
+      stderr += String(chunk);
+    });
+    proc.on('error', reject);
+    proc.on('close', (code) => {
+      if (code === 0) {
+        resolve();
+        return;
+      }
+      reject(new Error(stderr.trim() || `${command} exited with ${code}`));
+    });
+  });
+}
+
+async function putViaRest(
+  target: R2Target,
+  key: string,
+  body: Uint8Array,
+  contentType: string,
+  cacheControl: string
+): Promise<void> {
+  const res = await fetch(objectUrl(target, key), {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${target.token}`,
+      'Content-Type': contentType,
+      'Content-Length': String(body.byteLength),
+      'cf-r2-cache-control': cacheControl,
+    },
+    body,
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  }
+}
+
+async function putViaWrangler(
+  target: R2Target,
+  key: string,
+  body: Uint8Array,
+  contentType: string,
+  cacheControl: string
+): Promise<void> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'gabi-r2-'));
+  const file = path.join(dir, path.basename(key) || 'object');
+  try {
+    await writeFile(file, body);
+    await run('npx', [
+      'wrangler',
+      'r2',
+      'object',
+      'put',
+      `${target.bucket}/${key}`,
+      `--file=${file}`,
+      `--content-type=${contentType}`,
+      `--cache-control=${cacheControl}`,
+      '--remote',
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+export function putObject(
+  target: R2Target,
+  key: string,
+  body: Uint8Array,
+  contentType: string,
+  cacheControl = MEDIA_CACHE_CONTROL
+): Promise<void> {
+  if (target.token) {
+    return putViaRest(target, key, body, contentType, cacheControl);
+  }
+  return putViaWrangler(target, key, body, contentType, cacheControl);
+}
+
+export async function deleteObject(target: R2Target, key: string): Promise<void> {
+  if (target.token) {
+    const res = await fetch(objectUrl(target, key), {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${target.token}` },
+    });
+    if (!res.ok && res.status !== 404) {
+      throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    }
+    return;
+  }
+  await run('npx', [
+    'wrangler',
+    'r2',
+    'object',
+    'delete',
+    `${target.bucket}/${key}`,
+    '--remote',
+  ]);
+}
+
+/** Runs `worker` over `items` with bounded concurrency, reporting progress. */
+export async function runQueue<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>,
+  onDone?: (completed: number, total: number, item: T) => void
+): Promise<void> {
+  let index = 0;
+  let completed = 0;
+  const total = items.length;
+
+  async function loop(): Promise<void> {
+    while (index < total) {
+      const item = items[index++];
+      await worker(item);
+      completed += 1;
+      onDone?.(completed, total, item);
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.max(1, Math.min(concurrency, total)) }, () => loop())
+  );
+}

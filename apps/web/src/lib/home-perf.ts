@@ -340,8 +340,9 @@ function startWebVitalsObservers(): void {
           entry.entryType === 'layout-shift' &&
           !(entry as { hadRecentInput?: boolean }).hadRecentInput
         ) {
-          homePerfRecord('web-vital:cls-shift', (entry as { value: number }).value * 1000, {
-            value: (entry as { value: number }).value,
+          const shift = entry as PerformanceEntry & { value?: number };
+          homePerfRecord('web-vital:cls-shift', (shift.value ?? 0) * 1000, {
+            value: shift.value,
           });
         }
       }

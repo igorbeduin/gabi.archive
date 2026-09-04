@@ -1,9 +1,27 @@
+export interface R2ObjectBodyLike {
+  json<T = unknown>(): Promise<T>;
+  text(): Promise<string>;
+}
+
+export interface R2ListedObject {
+  key: string;
+  uploaded?: string | Date;
+}
+
+export interface R2ListResultLike {
+  objects: R2ListedObject[];
+  truncated?: boolean;
+  cursor?: string;
+}
+
 export interface R2BucketLike {
   put(
     key: string,
     value: ReadableStream | ArrayBuffer | ArrayBufferView | string,
     options?: unknown
   ): Promise<unknown>;
+  get(key: string): Promise<R2ObjectBodyLike | null>;
+  list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<R2ListResultLike>;
   delete(key: string): Promise<void>;
 }
 
@@ -30,4 +48,16 @@ export function errorMessage(err: unknown): string {
     return err.message;
   }
   return 'Erro inesperado';
+}
+
+export const DOCUMENT_METADATA = {
+  httpMetadata: {
+    contentType: 'application/json; charset=utf-8',
+    cacheControl: 'public, max-age=60',
+  },
+} as const;
+
+/** Writes one database document (`catalogs/…`) with the shared cache policy. */
+export function putDocument(bucket: R2BucketLike, key: string, data: unknown): Promise<unknown> {
+  return bucket.put(key, JSON.stringify(data, null, 2), DOCUMENT_METADATA);
 }

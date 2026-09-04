@@ -1,20 +1,17 @@
 import {
   type ArchiveManifest,
+  type CatalogName,
+  DB_DOCUMENT,
   type DirectoryManifest,
   getManifestBaseUrl,
   parseArchiveManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
   type ShowcaseCase,
+  type SiteConfig,
 } from '@gabi/catalog';
 
-export type CatalogName = 'archive' | 'branding' | 'trabalhos';
-
-const FILE_BY_NAME: Record<CatalogName, string> = {
-  archive: 'archive.manifest.json',
-  branding: 'branding.manifest.json',
-  trabalhos: 'trabalhos.manifest.json',
-};
+export type { CatalogName };
 
 async function readError(res: Response): Promise<string> {
   try {
@@ -84,23 +81,41 @@ export async function putShowcase(
   });
 }
 
-export async function fetchCatalogFromR2(name: CatalogName): Promise<unknown> {
-  const url = `${getManifestBaseUrl()}/${FILE_BY_NAME[name]}`;
+export async function deleteShowcase(slug: string): Promise<void> {
+  await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+}
+
+export async function putSiteConfig(config: SiteConfig): Promise<{ storedInR2: boolean }> {
+  return requestJson('/api/config/site', {
+    method: 'PUT',
+    body: JSON.stringify(config),
+  });
+}
+
+/**
+ * Rebuilds `catalogs/db.json`. The public build enumerates the Showcase cases
+ * through that index, so a save that skips this step publishes nothing new.
+ */
+export async function reindexDatabase(): Promise<{ projects: number }> {
+  return requestJson('/api/db/reindex', { method: 'POST' });
+}
+
+async function fetchDocument(documentPath: string): Promise<unknown> {
+  const url = `${getManifestBaseUrl()}/${documentPath}`;
   const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
   if (!res.ok) {
-    throw new Error(`Catálogo remoto ${name}: ${res.status}`);
+    throw new Error(`Documento remoto ${documentPath}: ${res.status}`);
   }
   return res.json();
 }
 
+export function fetchCatalogFromR2(name: CatalogName): Promise<unknown> {
+  return fetchDocument(DB_DOCUMENT.catalog(name));
+}
+
 export async function fetchShowcaseFromR2(slug: string): Promise<ShowcaseCase | null> {
-  const url = `${getManifestBaseUrl()}/showcase/${encodeURIComponent(slug)}.json`;
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-  if (!res.ok) {
-    return null;
-  }
   try {
-    return parseShowcaseCase(await res.json());
+    return parseShowcaseCase(await fetchDocument(DB_DOCUMENT.showcase(slug)));
   } catch {
     return null;
   }

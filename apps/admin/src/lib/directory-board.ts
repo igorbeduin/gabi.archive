@@ -10,10 +10,12 @@ import {
 import {
   type CatalogName,
   deleteObject,
+  deleteShowcase,
   fetchCatalogFromR2,
   fetchShowcaseFromR2,
   putCatalog,
   putShowcase,
+  reindexDatabase,
   uploadMedia,
 } from '@lib/admin-api';
 import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
@@ -75,6 +77,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   let dirty = false;
   let saving = false;
   const pendingDeletes = new Set<string>();
+  const pendingCaseDeletes = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
@@ -375,6 +378,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         items,
       };
       delete cases[item.slug];
+      pendingCaseDeletes.add(item.slug);
       markDirty();
       void select(null);
       showToast(root, 'Projeto removido da lista. Salve para persistir.');
@@ -412,7 +416,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           cases[item.slug] = showcase;
           await putShowcase(item.slug, showcase);
         }
+        for (const slug of pendingCaseDeletes) {
+          if (!(slug in cases)) {
+            await deleteShowcase(slug);
+          }
+        }
+        pendingCaseDeletes.clear();
         await persistDeletes();
+        if (result.storedInR2) {
+          await reindexDatabase();
+        }
         source = result.storedInR2 ? 'r2' : source;
         markDirty(false);
         renderList();

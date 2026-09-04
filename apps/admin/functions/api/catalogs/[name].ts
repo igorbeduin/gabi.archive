@@ -1,5 +1,10 @@
-import { type Env, errorMessage, getBucket, json } from '../../lib/bucket';
-import { parseArchiveManifest, parseDirectoryManifest } from '../../lib/parse-catalog';
+import { type Env, errorMessage, getBucket, json, putDocument } from '../../lib/bucket';
+import {
+  DB_DOCUMENT,
+  dbObjectKey,
+  parseArchiveManifest,
+  parseDirectoryManifest,
+} from '../../lib/parse-catalog';
 
 const CATALOG_NAMES = ['archive', 'branding', 'trabalhos'] as const;
 type CatalogName = (typeof CATALOG_NAMES)[number];
@@ -31,17 +36,11 @@ export async function onRequestPut(context: {
       }
     }
 
-    const key = `catalogs/${name}.manifest.json`;
-    const jsonString = JSON.stringify(body, null, 2);
+    const key = dbObjectKey(DB_DOCUMENT.catalog(name));
     const bucket = getBucket(env);
 
     if (bucket) {
-      await bucket.put(key, jsonString, {
-        httpMetadata: {
-          contentType: 'application/json; charset=utf-8',
-          cacheControl: 'public, max-age=60',
-        },
-      });
+      await putDocument(bucket, key, body);
       return json({ success: true, storedInR2: true, key });
     }
 

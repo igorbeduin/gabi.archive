@@ -1,5 +1,5 @@
-import { fetchShowcaseCase, listShowcaseSlugs } from '@gabi/catalog/fetch';
 import { defineCollection } from 'astro:content';
+import { fetchShowcaseCase, listShowcaseSlugs } from '@gabi/catalog/fetch';
 import type { Loader } from 'astro/loaders';
 import { z } from 'zod';
 

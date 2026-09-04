@@ -4,7 +4,13 @@ import {
   parseArchiveManifest,
   resolveMediaUrl,
 } from '@gabi/catalog';
-import { deleteObject, fetchCatalogFromR2, putCatalog, uploadMedia } from '@lib/admin-api';
+import {
+  deleteObject,
+  fetchCatalogFromR2,
+  putCatalog,
+  reindexDatabase,
+  uploadMedia,
+} from '@lib/admin-api';
 import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
 import { archiveExtFromFile, readImageSize, versionedObjectKey } from '@lib/media-keys';
 
@@ -270,6 +276,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         parseArchiveManifest(manifest);
         const result = await putCatalog('archive', manifest);
         await persistDeletes();
+        if (result.storedInR2) {
+          await reindexDatabase();
+        }
         source = result.storedInR2 ? 'r2' : source;
         markDirty(false);
         renderList();

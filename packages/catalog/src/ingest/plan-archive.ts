@@ -91,9 +91,11 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
   });
 
   planned.sort((a, b) => {
-    const byPosition =
-      sidecarPosition(sidecar, a.file, a.id) - sidecarPosition(sidecar, b.file, b.id);
-    return byPosition !== 0 ? byPosition : compareNatural(a.file.relPath, b.file.relPath);
+    const left = sidecarPosition(sidecar, a.file, a.id);
+    const right = sidecarPosition(sidecar, b.file, b.id);
+    // Unlisted files share Infinity, and subtracting those gives NaN — which
+    // leaves the sort order undefined.
+    return left === right ? compareNatural(a.file.relPath, b.file.relPath) : left - right;
   });
 
   for (const { file, entry, parsed, id } of planned) {

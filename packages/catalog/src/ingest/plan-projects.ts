@@ -249,10 +249,11 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
 
   const manifests = {} as Record<DirectoryCategory, DirectoryManifest>;
   for (const category of CATEGORIES) {
-    const sorted = [...ordered[category]].sort((a, b) => {
-      const byPosition = a.position - b.position;
-      return byPosition !== 0 ? byPosition : compareNatural(a.title, b.title);
-    });
+    // Both positions are Infinity for unnumbered folders, and subtracting
+    // those gives NaN — which leaves the sort order undefined.
+    const sorted = [...ordered[category]].sort((a, b) =>
+      a.position === b.position ? compareNatural(a.title, b.title) : a.position - b.position
+    );
     const order = sorted.map((entry) => entry.slug);
     const categoryItems = { ...items[category] };
 

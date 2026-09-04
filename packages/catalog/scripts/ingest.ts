@@ -36,6 +36,7 @@ import {
   readMirrorArchive,
   readMirrorCases,
   readMirrorDirectory,
+  readMirrorJson,
   reindexMirror,
   removeMirrorJson,
   writeMirrorJson,
@@ -322,6 +323,14 @@ async function main(): Promise<void> {
     const index = await reindexMirror('db:ingest');
     documents.push([DB_DOCUMENT.index, index]);
     console.log(`\nMirror atualizado: ${documents.length} documentos`);
+
+    // The ingest never writes the configuration, and the site cannot build
+    // without it — better to say so here than to fail at build time.
+    if (!(await readMirrorJson(DB_DOCUMENT.site))) {
+      warnings.push(
+        `${DB_DOCUMENT.site} ausente no mirror — traga do bucket com "npm run db:pull"`
+      );
+    }
   }
 
   if (args.push && !args.dryRun) {

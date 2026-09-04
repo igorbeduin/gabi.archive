@@ -20,7 +20,9 @@ import {
  * the CLIs own the formatting.
  */
 
-export const MIRROR_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../db');
+export const MIRROR_DIR = process.env.GABI_DB_DIR
+  ? path.resolve(process.env.GABI_DB_DIR)
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../db');
 
 export function mirrorPath(documentPath: string): string {
   return path.join(MIRROR_DIR, documentPath);

@@ -84,6 +84,19 @@ describe('planArchive', () => {
     expect(plan.manifest.items['zine-soft-and-gentle'].key).toBe('archive/zine-soft-and-gentle');
   });
 
+  it('falls back to the resolved title for the alt text', () => {
+    const plan = planArchive({
+      files: [file('IMG_0099.jpg')],
+      sidecar: { items: { 'IMG_0099.jpg': { title: 'Serpente', date: '2019' } } },
+    });
+
+    expect(plan.manifest.items['img-0099']).toMatchObject({
+      title: 'Serpente',
+      alt: 'Serpente',
+      date: '2019',
+    });
+  });
+
   it('keeps metadata typed by hand when a file is re-ingested', () => {
     const previous = planArchive({
       files: [file('flor.jpg')],

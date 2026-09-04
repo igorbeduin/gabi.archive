@@ -107,11 +107,13 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
       warnings.push(`archive: could not measure "${file.relPath}"; using 1×1`);
     }
 
+    const title = entry?.title || parsed.title || inherited?.title || id;
+
     items[id] = {
       id,
       key: keyBase,
-      alt: entry?.alt || inherited?.alt || parsed.title || id,
-      title: entry?.title || parsed.title || inherited?.title || id,
+      alt: entry?.alt || inherited?.alt || title,
+      title,
       date: entry?.date ?? (parsed.date || inherited?.date || ''),
       ...(entry?.client || inherited?.client ? { client: entry?.client || inherited?.client } : {}),
       width: file.width || 1,

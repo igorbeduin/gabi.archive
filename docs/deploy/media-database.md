@@ -143,3 +143,4 @@ git add packages/catalog/db && git commit
 | Imagem quebrada no Acervo ou no Showcase | Faltam os derivados `.webp`/`.avif`, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
 | Site publica conteúdo velho | O build caiu no mirror porque o bucket não respondeu. Use `GABI_DB_SOURCE=remote` no Pages para falhar em vez de servir desatualizado. |
 | `db:check` reclama de contagem | `npm run db:reindex`. |
+| Build reclama de `site.json` | O ingest nunca escreve a configuração. Traga com `npm run db:pull` (ou commite a que está no mirror). |

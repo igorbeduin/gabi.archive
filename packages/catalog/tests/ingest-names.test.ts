@@ -62,6 +62,12 @@ describe('parseTitleAndDate', () => {
   it('leaves the date empty when the name has none', () => {
     expect(parseTitleAndDate('cianotipia.jpg')).toEqual({ title: 'Cianotipia', date: '' });
   });
+
+  it('only reads plausible years, so camera names stay whole', () => {
+    expect(parseTitleAndDate('IMG_0099.jpg')).toEqual({ title: 'IMG 0099', date: '' });
+    expect(parseTitleAndDate('DSC_3141.jpg')).toEqual({ title: 'DSC 3141', date: '' });
+    expect(parseTitleAndDate('Gravura_1890.jpg')).toEqual({ title: 'Gravura', date: '1890' });
+  });
 });
 
 describe('uniqueKey', () => {

@@ -76,10 +76,13 @@ export function compareNatural(a: string, b: string): number {
   return a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
 }
 
+// Only plausible years, or `IMG_0099` would read as a 0099 photograph.
+const YEAR = '(?:1[89]|20)\\d{2}';
+
 const YEAR_PATTERNS: RegExp[] = [
-  /^(?<title>.*?)[\s,;_-]*\((?<date>\d{4})\)\s*$/,
-  /^(?<title>.*?)\s*[,—–-]\s*(?<date>\d{4})\s*$/,
-  /^(?<title>.*?)[\s_]+(?<date>\d{4})\s*$/,
+  new RegExp(`^(?<title>.*?)[\\s,;_-]*\\((?<date>${YEAR})\\)\\s*$`),
+  new RegExp(`^(?<title>.*?)\\s*[,—–-]\\s*(?<date>${YEAR})\\s*$`),
+  new RegExp(`^(?<title>.*?)[\\s_]+(?<date>${YEAR})\\s*$`),
 ];
 
 /**

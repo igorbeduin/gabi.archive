@@ -26,6 +26,8 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "catalogs:check": "npm run catalogs:check -w @gabi/web",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "prepare": "git config core.hooksPath .githooks || true",
     "storybook": "npm run storybook -w @gabi/web",
     "cf:login": "wrangler login",
     "cf:whoami": "wrangler whoami",

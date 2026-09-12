@@ -36,6 +36,7 @@ npm run typecheck
 npm test            # Vitest em todos os workspaces
 npm run test:e2e        # Playwright do portfólio
 npm run test:e2e:admin  # Playwright do painel
+npm run hooks:install   # core.hooksPath=.githooks (bloqueia push direto na main)
 npm run pages:deploy:web
 npm run pages:deploy:admin
 ```
@@ -135,6 +136,7 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 - **Marcações `[x]` já concluídas no `PROJECT_HUB.md`** — não apague histórico de conclusão. Se algo foi de fato removido do código, desmarque e registre o motivo, mas não delete a linha.
 - **As branches `master` e `poc-structure`** — a segunda guarda o snapshot da PoC anterior, preservado para consulta. O trabalho corrente acontece em `interactive-coding`.
 - **Assets em `apps/web/public/`** — não apague mídia sem confirmação: parte dela é original de design e não tem outra cópia versionada.
+- **A branch `main`** — só atualiza via pull request. Nunca faça `git push` direto em `main`. O hook local `.githooks/pre-push` rejeita push para `refs/heads/main` (escape de emergência: `GABI_ALLOW_MAIN_PUSH=1`). Instale os hooks com `npm run hooks:install` (o script `prepare` também tenta configurar `core.hooksPath` após `npm install`). **Limitação:** o hook é local e burlável. Proteção real no GitHub (branch protection / rulesets) exige repositório público ou plano pago — está fora do escopo escolhido.
 
 ## Convenção de commits
 

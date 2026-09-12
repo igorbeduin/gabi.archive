@@ -9,6 +9,7 @@ import {
   parseArchiveManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
+  resolveMediaImageUrl,
   resolveMediaUrl,
 } from '../src/index';
 
@@ -184,6 +185,26 @@ describe('resolveMediaUrl', () => {
   it('throws on empty key', () => {
     expect(() => resolveMediaUrl('')).toThrow(/empty key/);
     expect(() => resolveMediaUrl('   ')).toThrow(/empty key/);
+  });
+});
+
+describe('resolveMediaImageUrl', () => {
+  it('appends ext when the key is a stem', () => {
+    expect(resolveMediaImageUrl('archive/ph-cavalo-01', 'jpg')).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/ph-cavalo-01.jpg'
+    );
+  });
+
+  it('leaves a key that already has an extension intact', () => {
+    expect(resolveMediaImageUrl('hover/langart.jpg', 'webp')).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg'
+    );
+  });
+
+  it('defaults missing ext to jpg', () => {
+    expect(resolveMediaImageUrl('archive/ph-cavalo-01')).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/ph-cavalo-01.jpg'
+    );
   });
 });
 

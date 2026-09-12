@@ -1,6 +1,31 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { mockCatalogApi } from './fixtures/catalog-mock';
+
+/** 8×8 JPEG generated locally so thumbnail decode does not depend on the CDN. */
+const ARCHIVE_JPG_FIXTURE = Buffer.from(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzWiiivmT9wP/Z',
+  'base64'
+);
+
+async function mockArchiveImages(page: Page) {
+  // <picture> tries AVIF/WebP first; 404 those so the JPEG fixture is what decodes.
+  await page.route('**/archive/*.avif', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/archive/*.webp', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/archive/*.jpg', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'image/jpeg',
+      body: ARCHIVE_JPG_FIXTURE,
+    });
+  });
+}
 
 test.describe('Admin Acervo (/admin)', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCatalogApi(page);
+    await mockArchiveImages(page);
+  });
+
   test('should render sidebar, title, counter and R2 badge', async ({ page }) => {
     await page.goto('/admin');
 
@@ -55,6 +80,12 @@ test.describe('Admin Acervo (/admin)', () => {
     await page.locator('[data-action="new"]').click();
     await expect(page.locator('[data-inspector-form]')).toBeVisible();
     await expect(page.locator('[data-field="title"]')).toHaveValue('Novo item');
+    await expect(page.locator('.board__card').first().locator('.board__card-empty')).toHaveText(
+      'Sem arquivo'
+    );
+    await expect(page.locator('.inspector__preview .board__card-empty')).toHaveText(
+      'Envie o arquivo'
+    );
 
     await page.locator('[data-field="title"]').fill('Zine E2E Special Test');
     await expect(page.locator('.board__card').first().locator('[data-item-title]')).toHaveText(
@@ -80,5 +111,22 @@ test.describe('Admin Acervo (/admin)', () => {
 
     const toast = page.locator('[data-toast]');
     await expect(toast).toHaveClass(/is-visible/);
+  });
+
+  test('should decode the first card thumbnail and inspector preview', async ({ page }) => {
+    await page.goto('/admin');
+
+    const firstCardImg = page.locator('.board__card').first().locator('img');
+    await expect(firstCardImg).toBeVisible();
+    await expect
+      .poll(async () => firstCardImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    await page.locator('.board__card').first().locator('[data-action="select"]').click();
+    const inspectorPreview = page.locator('.inspector__preview img');
+    await expect(inspectorPreview).toBeVisible();
+    await expect
+      .poll(async () => inspectorPreview.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
   });
 });

@@ -3,7 +3,7 @@ import {
   type DirectoryManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
-  resolveMediaUrl,
+  resolveMediaImageUrl,
   type ShowcaseCase,
   type ShowcaseMediaItem,
 } from '@gabi/catalog';
@@ -29,10 +29,36 @@ function requireEl(root: HTMLElement, selector: string): HTMLElement {
 
 function hoverSrc(item: DirectoryItem): string {
   try {
-    return resolveMediaUrl(item.hover.key);
+    return resolveMediaImageUrl(item.hover.key);
   } catch {
     return '';
   }
+}
+
+function bindBrokenImageFallback(host: HTMLElement) {
+  if (host.dataset.imgErrorBound === 'true') {
+    return;
+  }
+  host.dataset.imgErrorBound = 'true';
+  host.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) {
+        return;
+      }
+      // Skip speculative <picture> source failures; only replace a finished broken img.
+      if (!target.complete || target.naturalWidth > 0) {
+        return;
+      }
+      const empty = document.createElement('div');
+      empty.className = 'board__card-empty';
+      empty.textContent = 'Falha ao carregar';
+      const replace = target.closest('picture') ?? target;
+      replace.replaceWith(empty);
+    },
+    { capture: true }
+  );
 }
 
 function emptyCase(item: DirectoryItem): ShowcaseCase {
@@ -170,7 +196,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       .map((media, index) => {
         let thumb = '';
         try {
-          thumb = resolveMediaUrl(media.src);
+          thumb = resolveMediaImageUrl(media.src);
         } catch {
           thumb = media.src;
         }
@@ -525,6 +551,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       showToast(root, err instanceof Error ? err.message : 'Falha no upload.');
     }
   });
+
+  bindBrokenImageFallback(listEl);
+  bindBrokenImageFallback(inspectorEl);
 
   markDirty(false);
   renderList();

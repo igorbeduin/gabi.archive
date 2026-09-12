@@ -30,7 +30,7 @@ export {
 } from './rotate-on-scroll-params';
 
 /** Short follow tween so successive deltas feel continuous without lagging. */
-const FOLLOW_DURATION_S = 0.08;
+const FOLLOW_DURATION_S: number = 0.08;
 
 export type BindRotateOnScrollOptions = {
   prefersReducedMotion?: boolean;

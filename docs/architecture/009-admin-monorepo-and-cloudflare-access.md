@@ -55,8 +55,8 @@ flowchart LR
   web --> pagesWeb
   admin --> pagesAdmin
   pagesAdmin --> access
-  pagesWeb -->|"GET public"| r2
-  pagesAdmin -->|"PUT after Access"| r2
+  pagesWeb -->|"GET public media"| r2
+  pagesAdmin -->|"GET/PUT catalogs after Access"| r2
 ```
 
 - **`gabi-archive`**: artifact `apps/web/dist`. Keep `CFP_PASSWORD` (pre-launch only). No `[[r2_buckets]]`. Pages Functions here are only the password gate.
@@ -87,4 +87,12 @@ Admin uses `AdminLayout.astro` (noindex, no NavMenu / GSAP / locked viewport). L
 
 Delivered on `feat/admin-monorepo`: workspace split, two Wrangler projects, Access docs, write Functions only on admin.
 
-CRUD against R2 (Acervo, Branding, Trabalhos) lives on the admin dashboard: sidebar shell, Zod-validated `PUT /api/catalogs/:name`, versioned object keys, runtime catalog fetch from `PUBLIC_MEDIA_MANIFEST_BASE` (or `{mediaBase}/catalogs`). The public site still needs that env + a rebuild to pick up new manifests.
+CRUD against R2 (Acervo, Branding, Trabalhos) lives on the admin dashboard: sidebar shell, Zod-validated `GET`/`PUT /api/catalogs/:name` against the `R2_BUCKET` binding, versioned object keys. The panel **does not** read public CDN manifests and has **no local/SSG catalog fallback**. `data-r2-status` reflects that authenticated GET.
+
+The three objects must exist in `gabi-archive-media` before the dashboard can open:
+
+- `catalogs/archive.manifest.json`
+- `catalogs/branding.manifest.json`
+- `catalogs/trabalhos.manifest.json`
+
+Push the repo copies with `npm run catalogs:push` (`wrangler r2 object put … --remote`). If they are missing, production admin renders an actionable error (retry) and mounts zero cards. The public site still reads media (and, when configured, public manifest URLs) via `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` and needs a rebuild to pick up new manifests.

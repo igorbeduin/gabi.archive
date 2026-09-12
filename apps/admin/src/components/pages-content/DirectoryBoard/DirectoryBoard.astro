@@ -1,18 +1,15 @@
 ---
-import { isR2Active } from '@gabi/catalog';
-import { fetchCatalog, loadAllShowcaseCases } from '@gabi/catalog/fetch';
+import { loadAllShowcaseCases } from '@gabi/catalog/fetch';
 
 interface Props {
   category: 'branding' | 'trabalhos';
 }
 
 const { category } = Astro.props;
-const manifest = await fetchCatalog(category);
 const cases = await loadAllShowcaseCases();
 const bySlug = Object.fromEntries(
   cases.filter((entry) => entry.category === category).map((entry) => [entry.slug, entry])
 );
-const hasR2 = isR2Active();
 const title = category === 'branding' ? 'Branding' : 'Trabalhos';
 const subtitle =
   category === 'branding'
@@ -27,11 +24,8 @@ const subtitle =
       <p>{subtitle}</p>
     </div>
     <div class="board__status">
-      <span class="board__badge" data-total-count>{manifest.order.length}</span>
-      <span class={`board__badge board__badge--r2 ${hasR2 ? 'is-connected' : ''}`} data-r2-status>
-        {hasR2 ? 'R2 Conectado' : 'R2 off'}
-      </span>
-      <span class="board__badge" data-catalog-source>Catálogo local</span>
+      <span class="board__badge" data-total-count></span>
+      <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
     </div>
     <div class="board__tools">
       <input
@@ -51,7 +45,6 @@ const subtitle =
   </div>
 
   <div class="board__toast" data-toast role="status"></div>
-  <script type="application/json" data-ssg-manifest is:inline set:html={JSON.stringify(manifest)} />
   <script type="application/json" data-ssg-cases is:inline set:html={JSON.stringify(bySlug)} />
 </div>
 

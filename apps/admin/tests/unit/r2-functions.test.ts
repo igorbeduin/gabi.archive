@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].ts';
+import { onRequestPost } from '../../functions/api/media/upload.ts';
+import { onRequestDelete } from '../../functions/api/media.ts';
+import { onRequestPut as onShowcasePut } from '../../functions/api/showcase/[slug].ts';
+import { fetchCatalogFromR2 } from '../../src/lib/admin-api.ts';
+
+const BINDING_ERROR = 'Binding R2 ausente neste ambiente.';
+
+const archiveManifest = {
+  version: 1 as const,
+  catalog: 'archive' as const,
+  order: ['ph-1'],
+  items: {
+    'ph-1': {
+      id: 'ph-1',
+      key: 'archive/ph-1.jpg',
+      alt: 'Peça',
+      title: 'Peça',
+      date: '2026',
+      width: 10,
+      height: 10,
+      ext: 'jpg' as const,
+    },
+  },
+};
+
+const showcaseCase = {
+  title: 'Langart',
+  slug: 'langart',
+  category: 'branding' as const,
+  media: [],
+};
+
+type Store = Map<string, string>;
+
+function memoryBucket(store: Store) {
+  return {
+    async get(key: string) {
+      const value = store.get(key);
+      if (value === undefined) {
+        return null;
+      }
+      return { text: async () => value };
+    },
+    async put(key: string, value: string | ArrayBuffer | ArrayBufferView) {
+      if (typeof value === 'string') {
+        store.set(key, value);
+        return;
+      }
+      const bytes = ArrayBuffer.isView(value)
+        ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+        : new Uint8Array(value);
+      store.set(key, new TextDecoder().decode(bytes));
+    },
+    async delete(key: string) {
+      store.delete(key);
+    },
+  };
+}
+
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  return (await res.json()) as Record<string, unknown>;
+}
+
+describe('GET /api/catalogs/:name', () => {
+  it('returns 503 when the R2 binding is missing', async () => {
+    const res = await onRequestGet({
+      request: new Request('https://admin.test/api/catalogs/archive'),
+      env: {},
+      params: { name: 'archive' },
+    });
+    assert.equal(res.status, 503);
+    assert.deepEqual(await readJson(res), { error: BINDING_ERROR });
+  });
+
+  it('returns 400 for an unknown catalog name', async () => {
+    const res = await onRequestGet({
+      request: new Request('https://admin.test/api/catalogs/nope'),
+      env: { R2_BUCKET: memoryBucket(new Map()) },
+      params: { name: 'nope' },
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it('returns 404 when the object is missing', async () => {
+    const res = await onRequestGet({
+      request: new Request('https://admin.test/api/catalogs/archive'),
+      env: { R2_BUCKET: memoryBucket(new Map()) },
+      params: { name: 'archive' },
+    });
+    assert.equal(res.status, 404);
+  });
+
+  it('returns the JSON stored at catalogs/{name}.manifest.json', async () => {
+    const store = new Map<string, string>([
+      ['catalogs/archive.manifest.json', JSON.stringify(archiveManifest)],
+    ]);
+    const res = await onRequestGet({
+      request: new Request('https://admin.test/api/catalogs/archive'),
+      env: { R2_BUCKET: memoryBucket(store) },
+      params: { name: 'archive' },
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await readJson(res), archiveManifest);
+  });
+});
+
+describe('writes without R2 binding', () => {
+  it('PUT catalog returns 503 and never storedInR2:false', async () => {
+    const res = await onRequestPut({
+      request: new Request('https://admin.test/api/catalogs/archive', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(archiveManifest),
+      }),
+      env: {},
+      params: { name: 'archive' },
+    });
+    assert.equal(res.status, 503);
+    const body = await readJson(res);
+    assert.equal(body.error, BINDING_ERROR);
+    assert.equal('storedInR2' in body, false);
+  });
+
+  it('POST upload returns 503', async () => {
+    const form = new FormData();
+    form.append('file', new File(['abc'], 'ph-1.jpg', { type: 'image/jpeg' }));
+    form.append('key', 'archive/ph-1.jpg');
+    const res = await onRequestPost({
+      request: new Request('https://admin.test/api/media/upload', { method: 'POST', body: form }),
+      env: {},
+    });
+    assert.equal(res.status, 503);
+    const body = await readJson(res);
+    assert.equal(body.error, BINDING_ERROR);
+    assert.equal('storedInR2' in body, false);
+  });
+
+  it('DELETE media returns 503', async () => {
+    const res = await onRequestDelete({
+      request: new Request('https://admin.test/api/media?key=archive/ph-1.jpg', {
+        method: 'DELETE',
+      }),
+      env: {},
+    });
+    assert.equal(res.status, 503);
+    const body = await readJson(res);
+    assert.equal(body.error, BINDING_ERROR);
+    assert.equal('storedInR2' in body, false);
+  });
+
+  it('PUT showcase returns 503', async () => {
+    const res = await onShowcasePut({
+      request: new Request('https://admin.test/api/showcase/langart', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(showcaseCase),
+      }),
+      env: {},
+      params: { slug: 'langart' },
+    });
+    assert.equal(res.status, 503);
+    const body = await readJson(res);
+    assert.equal(body.error, BINDING_ERROR);
+    assert.equal('storedInR2' in body, false);
+  });
+
+  it('PUT catalog success omits storedInR2', async () => {
+    const store = new Map<string, string>();
+    const res = await onRequestPut({
+      request: new Request('https://admin.test/api/catalogs/archive', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(archiveManifest),
+      }),
+      env: { R2_BUCKET: memoryBucket(store) },
+      params: { name: 'archive' },
+    });
+    assert.equal(res.status, 200);
+    const body = await readJson(res);
+    assert.equal(body.success, true);
+    assert.equal(body.key, 'catalogs/archive.manifest.json');
+    assert.equal('storedInR2' in body, false);
+    assert.equal(
+      store.get('catalogs/archive.manifest.json')?.includes('"catalog": "archive"'),
+      true
+    );
+  });
+});
+
+describe('fetchCatalogFromR2', () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it('GETs /api/catalogs/:name with credentials include', async () => {
+    const calls: Array<{ url: string; credentials: RequestCredentials | undefined }> = [];
+    globalThis.fetch = async (input, init) => {
+      calls.push({
+        url: String(input),
+        credentials: init?.credentials,
+      });
+      return new Response(JSON.stringify(archiveManifest), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+
+    const payload = await fetchCatalogFromR2('archive');
+    assert.deepEqual(payload, archiveManifest);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.url, '/api/catalogs/archive');
+    assert.equal(calls[0]?.credentials, 'include');
+  });
+});

@@ -10,12 +10,6 @@ import {
 
 export type CatalogName = 'archive' | 'branding' | 'trabalhos';
 
-const FILE_BY_NAME: Record<CatalogName, string> = {
-  archive: 'archive.manifest.json',
-  branding: 'branding.manifest.json',
-  trabalhos: 'trabalhos.manifest.json',
-};
-
 async function readError(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: unknown };
@@ -44,10 +38,7 @@ async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export async function uploadMedia(
-  file: File,
-  key: string
-): Promise<{ key: string; storedInR2: boolean }> {
+export async function uploadMedia(file: File, key: string): Promise<{ key: string }> {
   const form = new FormData();
   form.append('file', file);
   form.append('key', key);
@@ -61,36 +52,28 @@ export async function deleteObject(key: string): Promise<void> {
 export async function putCatalog(
   name: CatalogName,
   manifest: ArchiveManifest | DirectoryManifest
-): Promise<{ storedInR2: boolean }> {
+): Promise<void> {
   if (name === 'archive') {
     parseArchiveManifest(manifest);
   } else {
     parseDirectoryManifest(manifest);
   }
-  return requestJson(`/api/catalogs/${name}`, {
+  await requestJson(`/api/catalogs/${name}`, {
     method: 'PUT',
     body: JSON.stringify(manifest),
   });
 }
 
-export async function putShowcase(
-  slug: string,
-  showcaseCase: ShowcaseCase
-): Promise<{ storedInR2: boolean }> {
+export async function putShowcase(slug: string, showcaseCase: ShowcaseCase): Promise<void> {
   const parsed = parseShowcaseCase(showcaseCase);
-  return requestJson(`/api/showcase/${encodeURIComponent(slug)}`, {
+  await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, {
     method: 'PUT',
     body: JSON.stringify(parsed),
   });
 }
 
 export async function fetchCatalogFromR2(name: CatalogName): Promise<unknown> {
-  const url = `${getManifestBaseUrl()}/${FILE_BY_NAME[name]}`;
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-  if (!res.ok) {
-    throw new Error(`Catálogo remoto ${name}: ${res.status}`);
-  }
-  return res.json();
+  return requestJson(`/api/catalogs/${name}`, { method: 'GET', credentials: 'include' });
 }
 
 export async function fetchShowcaseFromR2(slug: string): Promise<ShowcaseCase | null> {

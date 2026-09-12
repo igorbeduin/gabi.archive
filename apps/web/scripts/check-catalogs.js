@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseArchiveManifest,
+  parseColagensManifest,
   parseDirectoryManifest,
 } from '../../../packages/catalog/src/schemas.ts';
 
@@ -50,6 +51,24 @@ async function getMediaBaseUrl() {
 const warnings = [];
 const remoteBase = await getMediaBaseUrl();
 
+const colagens = parseColagensManifest(await loadJson('colagens.manifest.json'));
+for (const id of colagens.order) {
+  const item = colagens.items[id];
+  const keyPath = path.join(imagesDir, item.key);
+  const withExt = item.ext ? `${keyPath}.${item.ext}` : null;
+  const ok =
+    Boolean(remoteBase) ||
+    (await exists(keyPath)) ||
+    (withExt ? await exists(withExt) : false) ||
+    (await exists(`${keyPath}.jpg`)) ||
+    (await exists(`${keyPath}.webp`)) ||
+    (await exists(`${keyPath}.avif`)) ||
+    (await exists(`${keyPath}.png`));
+  if (!ok) {
+    warnings.push(`colagens: missing local file for key "${item.key}" (id ${id})`);
+  }
+}
+
 const archive = parseArchiveManifest(await loadJson('archive.manifest.json'));
 for (const id of archive.order) {
   const item = archive.items[id];
@@ -84,7 +103,7 @@ for (const name of ['branding', 'trabalhos']) {
 }
 
 console.log(
-  `catalogs:check OK — archive ${archive.order.length} items (${remoteBase ? `R2: ${remoteBase}` : 'local'}); branding/trabalhos parsed.`
+  `catalogs:check OK — archive ${archive.order.length} items (${remoteBase ? `R2: ${remoteBase}` : 'local'}); branding/trabalhos parsed; colagens ${colagens.order.length} items.`
 );
 if (warnings.length) {
   console.warn('Warnings:');

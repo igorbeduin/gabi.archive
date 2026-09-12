@@ -42,6 +42,25 @@ export const DirectoryManifestSchema = z.object({
   items: z.record(z.string(), DirectoryItemSchema),
 });
 
+export const ColagensItemSchema = z.object({
+  id: z.string().min(1),
+  key: z.string().min(1),
+  alt: z.string(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+  z: z.number().default(0),
+  rotation: z.number().default(0),
+  scale: z.number().positive().default(1),
+});
+
+export const ColagensManifestSchema = z.object({
+  version: z.literal(1),
+  catalog: z.literal('colagens'),
+  order: z.array(z.string().min(1)),
+  items: z.record(z.string(), ColagensItemSchema),
+});
+
 export const ShowcaseMediaItemSchema = z.object({
   type: z.enum(['image', 'video', 'gif']),
   src: z.string().min(1),
@@ -64,6 +83,8 @@ export type ArchiveItem = z.infer<typeof ArchiveItemSchema>;
 export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
 export type DirectoryItem = z.infer<typeof DirectoryItemSchema>;
 export type DirectoryManifest = z.infer<typeof DirectoryManifestSchema>;
+export type ColagensItem = z.infer<typeof ColagensItemSchema>;
+export type ColagensManifest = z.infer<typeof ColagensManifestSchema>;
 export type ShowcaseMediaItem = z.infer<typeof ShowcaseMediaItemSchema>;
 export type ShowcaseCase = z.infer<typeof ShowcaseCaseSchema>;
 
@@ -105,6 +126,13 @@ export function parseDirectoryManifest(data: unknown): DirectoryManifest {
       );
     }
   }
+  return manifest;
+}
+
+export function parseColagensManifest(data: unknown): ColagensManifest {
+  const manifest = ColagensManifestSchema.parse(data);
+  assertOrderIdsExist(manifest.order, manifest.items, 'colagens');
+  assertItemIdsMatchKeys(manifest.items, 'colagens');
   return manifest;
 }
 

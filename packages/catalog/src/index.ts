@@ -9,6 +9,7 @@ export {
   getManifestBaseUrl,
   getMediaBaseUrl,
   isR2Active,
+  resolveMediaImageUrl,
   resolveMediaUrl,
 } from './resolve-url';
 export { isSafeR2ObjectKey } from './safe-r2-key';

@@ -1,8 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { mockCatalogApi } from './fixtures/catalog-mock';
 
 test.describe('Admin Branding (/admin/branding)', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCatalogApi(page);
+  });
+
   test('should render sidebar, title, counter and hover cards', async ({ page }) => {
     await page.goto('/admin/branding');
+    await expect(page.locator('.board__card').first()).toBeVisible();
 
     const nav = page.locator('[data-admin-nav]');
     await expect(nav.locator('[data-nav="branding"]')).toHaveClass(/is-active/);
@@ -16,8 +22,10 @@ test.describe('Admin Branding (/admin/branding)', () => {
 
     const r2Badge = page.locator('[data-r2-status]');
     await expect(r2Badge).toBeVisible();
-    await expect(r2Badge).toContainText('R2');
+    await expect(r2Badge).toHaveText('R2 Conectado');
     await expect(r2Badge).toHaveClass(/is-connected/);
+    await expect(page.locator('[data-catalog-source]')).toHaveCount(0);
+    await expect(page.locator('text=Catálogo local')).toHaveCount(0);
 
     await expect(page.locator('[data-action="new"]')).toBeVisible();
     await expect(page.locator('[data-action="save"]')).toBeVisible();

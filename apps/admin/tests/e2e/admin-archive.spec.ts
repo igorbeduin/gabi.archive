@@ -28,6 +28,7 @@ test.describe('Admin Acervo (/admin)', () => {
 
   test('should render sidebar, title, counter and R2 badge', async ({ page }) => {
     await page.goto('/admin');
+    await expect(page.locator('.board__card').first()).toBeVisible();
 
     const nav = page.locator('[data-admin-nav]');
     await expect(nav).toBeVisible();
@@ -45,11 +46,43 @@ test.describe('Admin Acervo (/admin)', () => {
 
     const r2Badge = page.locator('[data-r2-status]');
     await expect(r2Badge).toBeVisible();
-    await expect(r2Badge).toContainText('R2');
+    await expect(r2Badge).toHaveText('R2 Conectado');
     await expect(r2Badge).toHaveClass(/is-connected/);
+
+    await expect(page.locator('[data-catalog-source]')).toHaveCount(0);
+    await expect(page.locator('text=Catálogo local')).toHaveCount(0);
 
     await expect(page.locator('[data-action="new"]')).toBeVisible();
     await expect(page.locator('[data-action="save"]')).toBeVisible();
+  });
+
+  test('should show actionable error and no cards when catalog GET returns 503', async ({
+    page,
+  }) => {
+    await page.unroute('**/api/catalogs/*');
+    await page.route('**/api/catalogs/*', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Binding R2 ausente neste ambiente.' }),
+      });
+    });
+
+    await page.goto('/admin');
+
+    await expect(page.locator('.board__error')).toBeVisible();
+    await expect(page.locator('.board__error')).toContainText(
+      'Não foi possível carregar o catálogo do R2'
+    );
+    await expect(page.locator('[data-action="retry"]')).toBeVisible();
+    await expect(page.locator('.board__card')).toHaveCount(0);
+    await expect(page.locator('[data-r2-status]')).toHaveText('R2 off');
+    await expect(page.locator('[data-r2-status]')).not.toHaveClass(/is-connected/);
+    await expect(page.locator('[data-catalog-source]')).toHaveCount(0);
   });
 
   test('should filter cards via search input in real time', async ({ page }) => {

@@ -78,23 +78,13 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     | 'trabalhos';
   const catalogName = category as CatalogName;
 
-  const ssgNode = root.querySelector('[data-ssg-manifest]');
   const casesNode = root.querySelector('[data-ssg-cases]');
-  const fallback = parseDirectoryManifest(JSON.parse(ssgNode?.textContent || '{}'));
   const embeddedCases = (JSON.parse(casesNode?.textContent || '{}') || {}) as Record<
     string,
     ShowcaseCase
   >;
 
-  let source: 'r2' | 'ssg' = 'ssg';
-  let manifest: DirectoryManifest;
-  try {
-    manifest = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
-    source = 'r2';
-  } catch {
-    manifest = fallback;
-  }
-
+  let manifest: DirectoryManifest | null = null;
   const cases: Record<string, ShowcaseCase> = { ...embeddedCases };
   let selectedId: string | null = null;
   let search = '';
@@ -105,8 +95,25 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
   const countEl = root.querySelector('[data-total-count]');
-  const sourceEl = root.querySelector('[data-catalog-source]');
+  const r2StatusEl = root.querySelector('[data-r2-status]');
   const saveBtn = root.querySelector('[data-action="save"]');
+
+  function setR2Status(connected: boolean) {
+    if (!(r2StatusEl instanceof HTMLElement)) {
+      return;
+    }
+    r2StatusEl.textContent = connected ? 'R2 Conectado' : 'R2 off';
+    r2StatusEl.classList.toggle('is-connected', connected);
+  }
+
+  function renderLoadError() {
+    if (countEl) {
+      countEl.textContent = '0';
+    }
+    listEl.innerHTML =
+      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
+    inspectorEl.innerHTML = '';
+  }
 
   function publicHref(path: string): string {
     const origin = (document.body.dataset.publicOrigin || '').replace(/\/+$/, '');
@@ -121,9 +128,13 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   }
 
   function visibleIds(): string[] {
+    const current = manifest;
+    if (!current) {
+      return [];
+    }
     const q = search.trim().toLowerCase();
-    return manifest.order.filter((id) => {
-      const item = manifest.items[id];
+    return current.order.filter((id) => {
+      const item = current.items[id];
       if (!item) {
         return false;
       }
@@ -145,17 +156,18 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   }
 
   function renderList() {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
     const ids = visibleIds();
     if (countEl) {
-      countEl.textContent = String(manifest.order.length);
-    }
-    if (sourceEl) {
-      sourceEl.textContent = source === 'r2' ? 'Catálogo R2' : 'Catálogo local';
+      countEl.textContent = String(current.order.length);
     }
 
     listEl.innerHTML = ids
       .map((id) => {
-        const item = manifest.items[id];
+        const item = current.items[id];
         if (!item) {
           return '';
         }
@@ -181,6 +193,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   }
 
   function renderInspector() {
+    if (!manifest) {
+      inspectorEl.innerHTML = '';
+      return;
+    }
     const item = selectedId ? manifest.items[selectedId] : null;
     if (!item) {
       inspectorEl.innerHTML = `<div class="inspector__empty" data-inspector-empty>
@@ -247,7 +263,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     selectedId = id;
     renderList();
     renderInspector();
-    const item = id ? manifest.items[id] : null;
+    const item = id && manifest ? manifest.items[id] : null;
     if (!item || item.hover.key.endsWith('/pending.jpg')) {
       return;
     }
@@ -309,12 +325,34 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     pendingDeletes.clear();
   }
 
+  async function loadFromR2() {
+    try {
+      manifest = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
+      setR2Status(true);
+      markDirty(false);
+      renderList();
+      renderInspector();
+    } catch {
+      manifest = null;
+      selectedId = null;
+      setR2Status(false);
+      renderLoadError();
+    }
+  }
+
   root.addEventListener('click', async (event) => {
     const target = (event.target as HTMLElement).closest('[data-action]');
     if (!(target instanceof HTMLElement)) {
       return;
     }
     const action = target.dataset.action;
+    if (action === 'retry') {
+      await loadFromR2();
+      return;
+    }
+    if (!manifest) {
+      return;
+    }
     const id = target.dataset.id || selectedId;
 
     if (action === 'select' && id) {
@@ -411,8 +449,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (saving) {
         return;
       }
-      const missingHover = manifest.order.some((entry) =>
-        manifest.items[entry]?.hover.key.endsWith('/pending.jpg')
+      const current = manifest;
+      if (!current) {
+        return;
+      }
+      const missingHover = current.order.some((entry) =>
+        current.items[entry]?.hover.key.endsWith('/pending.jpg')
       );
       if (missingHover) {
         showToast(root, 'Envie o fundo de hover de cada projeto novo antes de salvar.');
@@ -421,10 +463,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       saving = true;
       markDirty(dirty);
       try {
-        parseDirectoryManifest(manifest);
-        const result = await putCatalog(catalogName, manifest);
-        for (const id of manifest.order) {
-          const item = manifest.items[id];
+        parseDirectoryManifest(current);
+        await putCatalog(catalogName, current);
+        for (const id of current.order) {
+          const item = current.items[id];
           if (!item) {
             continue;
           }
@@ -439,10 +481,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           await putShowcase(item.slug, showcase);
         }
         await persistDeletes();
-        source = result.storedInR2 ? 'r2' : source;
         markDirty(false);
         renderList();
-        showToast(root, result.storedInR2 ? 'Salvo no R2.' : 'Validado (R2 ausente).');
+        showToast(root, 'Salvo no R2.');
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {
@@ -464,8 +505,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    const item = selectedId ? manifest.items[selectedId] : null;
-    if (!item) {
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
+    if (!item || !manifest) {
       return;
     }
 
@@ -533,7 +574,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (!(field instanceof HTMLInputElement) || !field.files?.[0]) {
       return;
     }
-    const item = selectedId ? manifest.items[selectedId] : null;
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!item) {
       return;
     }
@@ -556,6 +597,5 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   bindBrokenImageFallback(inspectorEl);
 
   markDirty(false);
-  renderList();
-  renderInspector();
+  await loadFromR2();
 }

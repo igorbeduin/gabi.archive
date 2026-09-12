@@ -1,11 +1,3 @@
----
-import { isR2Active } from '@gabi/catalog';
-import { fetchCatalog } from '@gabi/catalog/fetch';
-
-const manifest = await fetchCatalog('archive');
-const hasR2 = isR2Active();
----
-
 <div class="board" data-archive-board>
   <header class="board__toolbar">
     <div class="board__heading">
@@ -13,11 +5,8 @@ const hasR2 = isR2Active();
       <p>Peças da galeria — metadados, arquivo e ordem.</p>
     </div>
     <div class="board__status">
-      <span class="board__badge" data-total-count>{manifest.order.length}</span>
-      <span class={`board__badge board__badge--r2 ${hasR2 ? 'is-connected' : ''}`} data-r2-status>
-        {hasR2 ? 'R2 Conectado' : 'R2 off'}
-      </span>
-      <span class="board__badge" data-catalog-source>Catálogo local</span>
+      <span class="board__badge" data-total-count></span>
+      <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
     </div>
     <div class="board__tools">
       <input
@@ -37,7 +26,6 @@ const hasR2 = isR2Active();
   </div>
 
   <div class="board__toast" data-toast role="status"></div>
-  <script type="application/json" data-ssg-manifest is:inline set:html={JSON.stringify(manifest)} />
 </div>
 
 <script>

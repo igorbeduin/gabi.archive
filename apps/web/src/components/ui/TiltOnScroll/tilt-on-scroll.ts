@@ -14,13 +14,13 @@ import {
 } from './tilt-on-scroll-params';
 
 export {
+  normalizeTiltFade,
   readTiltAngle,
   readTiltFade,
   readTiltInvert,
   readTiltPivot,
   readTiltSpeed,
   resolveTiltPivot,
-  normalizeTiltFade,
   TILT_ON_SCROLL_DEFAULTS,
 } from './tilt-on-scroll-params';
 

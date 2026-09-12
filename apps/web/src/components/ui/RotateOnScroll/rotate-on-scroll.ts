@@ -58,8 +58,12 @@ export function hasRotatePixelTrail(target: HTMLElement): boolean {
  * Bias matches chaveiro: scroll up → rightward pop, scroll down → leftward.
  */
 export function scrollBiasXFromDeltaY(deltaY: number): number {
-  if (deltaY < 0) return 1;
-  if (deltaY > 0) return -1;
+  if (deltaY < 0) {
+    return 1;
+  }
+  if (deltaY > 0) {
+    return -1;
+  }
   return 0;
 }
 

@@ -2,6 +2,7 @@ const ALLOWED_PREFIXES = [
   'archive/',
   'branding/',
   'catalogs/',
+  'colagens/',
   'hover/',
   'showcase/',
   'trabalhos/',

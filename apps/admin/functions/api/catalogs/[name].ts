@@ -5,9 +5,13 @@ import {
   json,
   R2_BINDING_MISSING_ERROR,
 } from '../../lib/bucket';
-import { parseArchiveManifest, parseDirectoryManifest } from '../../lib/parse-catalog';
+import {
+  parseArchiveManifest,
+  parseColagensManifest,
+  parseDirectoryManifest,
+} from '../../lib/parse-catalog';
 
-const CATALOG_NAMES = ['archive', 'branding', 'trabalhos'] as const;
+const CATALOG_NAMES = ['archive', 'branding', 'trabalhos', 'colagens'] as const;
 type CatalogName = (typeof CATALOG_NAMES)[number];
 
 function isCatalogName(value: string): value is CatalogName {
@@ -58,6 +62,8 @@ export async function onRequestPut(context: {
     const body: unknown = await request.json();
     if (name === 'archive') {
       parseArchiveManifest(body);
+    } else if (name === 'colagens') {
+      parseColagensManifest(body);
     } else {
       const parsed = parseDirectoryManifest(body);
       if (parsed.category !== name) {

@@ -1,14 +1,16 @@
 import {
   type ArchiveManifest,
+  type ColagensManifest,
   type DirectoryManifest,
   getManifestBaseUrl,
   parseArchiveManifest,
+  parseColagensManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
   type ShowcaseCase,
 } from '@gabi/catalog';
 
-export type CatalogName = 'archive' | 'branding' | 'trabalhos';
+export type CatalogName = 'archive' | 'branding' | 'trabalhos' | 'colagens';
 
 async function readError(res: Response): Promise<string> {
   try {
@@ -51,10 +53,12 @@ export async function deleteObject(key: string): Promise<void> {
 
 export async function putCatalog(
   name: CatalogName,
-  manifest: ArchiveManifest | DirectoryManifest
+  manifest: ArchiveManifest | DirectoryManifest | ColagensManifest
 ): Promise<void> {
   if (name === 'archive') {
     parseArchiveManifest(manifest);
+  } else if (name === 'colagens') {
+    parseColagensManifest(manifest);
   } else {
     parseDirectoryManifest(manifest);
   }

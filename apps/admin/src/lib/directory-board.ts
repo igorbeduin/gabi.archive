@@ -16,7 +16,16 @@ import {
   putShowcase,
   uploadMedia,
 } from '@lib/admin-api';
-import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
+import {
+  bulkDeleteLabel,
+  clearSelection,
+  escapeHtml,
+  moveId,
+  selectVisible,
+  showToast,
+  toggleInSet,
+  uniqueId,
+} from '@lib/board-ui';
 import { mediaTypeFromFile, readImageSize, slugify, versionedObjectKey } from '@lib/media-keys';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -91,6 +100,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   let dirty = false;
   let saving = false;
   const pendingDeletes = new Set<string>();
+  const bulkSelected = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
@@ -125,6 +135,27 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (saveBtn instanceof HTMLButtonElement) {
       saveBtn.disabled = saving || !dirty;
     }
+  }
+
+  function syncBulkToolbar() {
+    const bulkDeleteBtn = root.querySelector('[data-action="bulk-delete"]');
+    if (bulkDeleteBtn instanceof HTMLButtonElement) {
+      bulkDeleteBtn.disabled = bulkSelected.size === 0;
+      bulkDeleteBtn.textContent = bulkDeleteLabel(bulkSelected.size);
+    }
+  }
+
+  function enqueueDirectoryDeletes(item: DirectoryItem) {
+    if (item.hover.key && !item.hover.key.endsWith('/pending.jpg')) {
+      pendingDeletes.add(item.hover.key);
+    }
+    const showcase = cases[item.slug] || cases[item.id];
+    for (const media of showcase?.media || []) {
+      if (media.src && !media.src.startsWith('http') && !media.src.startsWith('/')) {
+        pendingDeletes.add(media.src);
+      }
+    }
+    pendingDeletes.add(`catalogs/showcase/${item.slug}.json`);
   }
 
   function visibleIds(): string[] {
@@ -173,7 +204,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         }
         const src = hoverSrc(item);
         const selected = id === selectedId ? ' is-selected' : '';
-        return `<article class="board__card board__card--hover${selected}" data-item="${escapeHtml(id)}">
+        const bulkClass = bulkSelected.has(id) ? ' is-bulk-selected' : '';
+        const title = item.title || item.slug;
+        return `<article class="board__card board__card--hover${selected}${bulkClass}" data-item="${escapeHtml(id)}">
+          <input type="checkbox" class="board__card-check" data-action="bulk-toggle" data-id="${escapeHtml(id)}" aria-label="Selecionar ${escapeHtml(title)}"${bulkSelected.has(id) ? ' checked' : ''} />
           <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
             ${
               src && !item.hover.key.endsWith('/pending.jpg')
@@ -190,6 +224,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         </article>`;
       })
       .join('');
+    syncBulkToolbar();
   }
 
   function renderInspector() {
@@ -360,6 +395,66 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
+    if (action === 'bulk-toggle') {
+      return;
+    }
+
+    if (action === 'select-visible') {
+      selectVisible(bulkSelected, visibleIds());
+      renderList();
+      return;
+    }
+
+    if (action === 'clear-selection') {
+      clearSelection(bulkSelected);
+      renderList();
+      return;
+    }
+
+    if (action === 'bulk-delete') {
+      const current = manifest;
+      if (!current) {
+        return;
+      }
+      const ids = [...bulkSelected].filter((entry) => current.items[entry]);
+      if (ids.length === 0) {
+        return;
+      }
+      const titles = ids.map((entry) => current.items[entry]?.title || entry);
+      const heading = ids.length === 1 ? 'Apagar 1 item?' : `Apagar ${ids.length} itens?`;
+      const preview = titles.slice(0, 8).join('\n');
+      const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
+      if (!window.confirm(`${heading}\n\n${preview}${extra}`)) {
+        return;
+      }
+      const items = { ...current.items };
+      for (const entry of ids) {
+        const item = items[entry];
+        if (!item) {
+          continue;
+        }
+        enqueueDirectoryDeletes(item);
+        delete cases[item.slug];
+        delete items[entry];
+        bulkSelected.delete(entry);
+      }
+      const removed = new Set(ids);
+      manifest = {
+        ...current,
+        order: current.order.filter((entry) => !removed.has(entry)),
+        items,
+      };
+      markDirty();
+      if (selectedId && removed.has(selectedId)) {
+        void select(null);
+      } else {
+        renderList();
+        renderInspector();
+      }
+      showToast(root, 'Projetos removidos da lista. Salve para persistir.');
+      return;
+    }
+
     if (action === 'move-up' || action === 'move-down') {
       if (!id) {
         return;
@@ -422,17 +517,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (!window.confirm(`Apagar “${item.title || item.slug}”?`)) {
         return;
       }
-      if (item.hover.key && !item.hover.key.endsWith('/pending.jpg')) {
-        pendingDeletes.add(item.hover.key);
-      }
-      const showcase = cases[item.slug];
-      for (const media of showcase?.media || []) {
-        if (media.src && !media.src.startsWith('http') && !media.src.startsWith('/')) {
-          pendingDeletes.add(media.src);
-        }
-      }
+      enqueueDirectoryDeletes(item);
       const items = { ...manifest.items };
       delete items[selectedId];
+      bulkSelected.delete(selectedId);
       manifest = {
         ...manifest,
         order: manifest.order.filter((entry) => entry !== selectedId),
@@ -571,7 +659,22 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
   root.addEventListener('change', async (event) => {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement) || !field.files?.[0]) {
+    if (!(field instanceof HTMLInputElement)) {
+      return;
+    }
+
+    if (field.dataset.action === 'bulk-toggle' && field.dataset.id) {
+      const id = field.dataset.id;
+      if (field.checked !== bulkSelected.has(id)) {
+        toggleInSet(bulkSelected, id);
+      }
+      const card = listEl.querySelector(`[data-item="${CSS.escape(id)}"]`);
+      card?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
+      syncBulkToolbar();
+      return;
+    }
+
+    if (!field.files?.[0]) {
       return;
     }
     const item = selectedId && manifest ? manifest.items[selectedId] : null;

@@ -52,6 +52,36 @@
     window.dispatchEvent(new CustomEvent('video-fade-out-complete'));
   }
 
+  function waitUntilDecoded(img: HTMLImageElement): Promise<void> {
+    if (typeof img.decode === 'function') {
+      return img.decode();
+    }
+
+    if (img.complete) {
+      if (img.naturalWidth === 0) {
+        return Promise.reject(new Error('image failed to decode'));
+      }
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve, reject) => {
+      const onLoad = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error('image failed to load'));
+      };
+      const cleanup = () => {
+        img.removeEventListener('load', onLoad);
+        img.removeEventListener('error', onError);
+      };
+      img.addEventListener('load', onLoad);
+      img.addEventListener('error', onError);
+    });
+  }
+
   function initGlobalBackgroundVideo() {
     const video = document.getElementById('global-bg-video') as HTMLImageElement;
     if (!video) return;
@@ -62,7 +92,18 @@
     // deixa o guard de reentrada passar quando não deveria.
     let isVisible = false;
 
-    function handlePlay(e: CustomEvent<{ src: string }>) {
+    function abortFailedLoad(requestedSrc: string) {
+      if (currentSrc !== requestedSrc) return;
+
+      gsap.killTweensOf(video);
+      gsap.set(video, { opacity: 0 });
+      video.removeAttribute('src');
+      currentSrc = '';
+      isVisible = false;
+      dispatchHoverBackgroundGone(video);
+    }
+
+    async function handlePlay(e: CustomEvent<{ src: string }>) {
       const { src } = e.detail;
 
       if (src === currentSrc && isVisible) return;
@@ -75,6 +116,20 @@
       }
 
       isVisible = true;
+
+      try {
+        await waitUntilDecoded(video);
+      } catch {
+        abortFailedLoad(src);
+        return;
+      }
+
+      if (currentSrc !== src || !isVisible) return;
+
+      if (video.naturalWidth === 0) {
+        abortFailedLoad(src);
+        return;
+      }
 
       gsap.to(video, {
         opacity: 1,

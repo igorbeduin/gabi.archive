@@ -320,18 +320,22 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
 
     if (action === 'bulk-delete') {
-      const ids = [...bulkSelected].filter((entry) => manifest.items[entry]);
+      const current = manifest;
+      if (!current) {
+        return;
+      }
+      const ids = [...bulkSelected].filter((entry) => current.items[entry]);
       if (ids.length === 0) {
         return;
       }
-      const titles = ids.map((entry) => manifest.items[entry]?.title || entry);
+      const titles = ids.map((entry) => current.items[entry]?.title || entry);
       const heading = ids.length === 1 ? 'Apagar 1 item?' : `Apagar ${ids.length} itens?`;
       const preview = titles.slice(0, 8).join('\n');
       const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
       if (!window.confirm(`${heading}\n\n${preview}${extra}`)) {
         return;
       }
-      const items = { ...manifest.items };
+      const items = { ...current.items };
       for (const entry of ids) {
         const item = items[entry];
         if (!item) {
@@ -343,8 +347,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       }
       const removed = new Set(ids);
       manifest = {
-        ...manifest,
-        order: manifest.order.filter((entry) => !removed.has(entry)),
+        ...current,
+        order: current.order.filter((entry) => !removed.has(entry)),
         items,
       };
       markDirty();

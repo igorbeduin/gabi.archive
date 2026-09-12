@@ -15,7 +15,12 @@ $viewport-width:  100vw;
 $viewport-height: 100dvh;      // dvh é mais confiável em mobile que vh
 $gutter:          clamp(16px, 2vw, 32px);
 $nav-z-index:     1000;
-$video-z-index:   -1;
+// Hover/global media (`.global-video`, position: fixed). z-index 0 paints
+// above the opaque body background (body is position: relative without
+// z-index — a negative value would fall behind that background).
+// `.page-content` (positioned, later in the DOM, z-index: auto) stays
+// above; PixelTrailLayer (40) and `.global-nav` ($nav-z-index) stay above that.
+$video-z-index:   0;
 
 // --- Breakpoints ---
 $bp-mobile:  480px;

@@ -22,6 +22,11 @@
 
 <script>
   import { gsap } from 'gsap';
+  import {
+    dispatchHoverBackgroundGone,
+    resolveHoverPlay,
+    shouldAbortFailedLoad,
+  } from '../../../lib/hover-background-media';
 
   const FADE_DURATION_S = 0.3;
 
@@ -33,28 +38,11 @@
     return prefersReducedMotion() ? 0 : FADE_DURATION_S;
   }
 
-  /**
-   * O fade é GSAP (ADR 003), não transition CSS — `transitionend` nativo
-   * não dispara. No fim do fade-out avisamos os títulos irmãos: evento
-   * sintético no elemento (propertyName opacity) + `video-fade-out-complete`.
-   */
-  function dispatchHoverBackgroundGone(el: HTMLElement) {
-    try {
-      el.dispatchEvent(
-        new TransitionEvent('transitionend', {
-          propertyName: 'opacity',
-          bubbles: false,
-        })
-      );
-    } catch {
-      // Alguns engines rejeitam TransitionEvent sintético; o CustomEvent abaixo cobre.
-    }
-    window.dispatchEvent(new CustomEvent('video-fade-out-complete'));
-  }
-
   function initGlobalBackgroundVideo() {
     const video = document.getElementById('global-bg-video') as HTMLImageElement;
     if (!video) return;
+    if (video.dataset.loadBound === 'true') return;
+    video.dataset.loadBound = 'true';
 
     let currentSrc = '';
     // Estado de intenção, não de renderização: ler a opacidade via
@@ -62,7 +50,18 @@
     // deixa o guard de reentrada passar quando não deveria.
     let isVisible = false;
 
-    function handlePlay(e: CustomEvent<{ src: string }>) {
+    function abortFailedLoad(requestedSrc: string) {
+      if (!shouldAbortFailedLoad(currentSrc, requestedSrc)) return;
+
+      gsap.killTweensOf(video);
+      gsap.set(video, { opacity: 0 });
+      video.removeAttribute('src');
+      currentSrc = '';
+      isVisible = false;
+      dispatchHoverBackgroundGone(video);
+    }
+
+    async function handlePlay(e: CustomEvent<{ src: string }>) {
       const { src } = e.detail;
 
       if (src === currentSrc && isVisible) return;
@@ -75,6 +74,13 @@
       }
 
       isVisible = true;
+
+      const decision = await resolveHoverPlay(video, src, () => ({ currentSrc, isVisible }));
+      if (decision === 'stale') return;
+      if (decision === 'abort') {
+        abortFailedLoad(src);
+        return;
+      }
 
       gsap.to(video, {
         opacity: 1,
@@ -104,7 +110,7 @@
       });
     }
 
-    window.addEventListener('video-play', handlePlay as EventListener);
+    window.addEventListener('video-play', handlePlay as unknown as EventListener);
     window.addEventListener('video-stop', handleStop as EventListener);
     document.addEventListener('astro:before-preparation', handleStop);
   }

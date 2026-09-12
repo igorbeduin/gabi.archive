@@ -1,4 +1,23 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+/** 16×16 JPEG so hover decode is deterministic in CI (no R2). */
+const HOVER_JPEG_FIXTURE = Buffer.from(
+  '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJ/AB//Z',
+  'base64'
+);
+
+async function mockHoverImages(page: Page) {
+  await page.route('**/hover/*.jpg', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'image/jpeg',
+      body: HOVER_JPEG_FIXTURE,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
+  });
+}
 
 test.describe('Directory alignment (M6-06)', () => {
   test('Branding should align the project list to the right', async ({ page }) => {
@@ -75,6 +94,7 @@ test.describe('Directory sibling hide on hover', () => {
     test(`${path}: hovering one title hides siblings without collapsing layout`, async ({
       page,
     }) => {
+      await mockHoverImages(page);
       await page.goto(path);
 
       const cards = page.locator('.video-hover-trigger');
@@ -93,8 +113,13 @@ test.describe('Directory sibling hide on hover', () => {
       expect(hiddenBox?.height).toBeGreaterThan(0);
       expect(Math.abs((hiddenBox?.y ?? 0) - (restBox?.y ?? 0))).toBeLessThan(2);
 
-      // Hover background still plays on the active item.
-      await expect(page.locator('#global-bg-video')).not.toHaveCSS('opacity', '0');
+      const bg = page.locator('#global-bg-video');
+      await expect
+        .poll(async () => bg.evaluate((el: HTMLImageElement) => el.naturalWidth))
+        .toBeGreaterThan(0);
+      await expect
+        .poll(async () => bg.evaluate((el) => Number(getComputedStyle(el).opacity)))
+        .toBeGreaterThan(0);
 
       await page.mouse.move(2, 2);
 

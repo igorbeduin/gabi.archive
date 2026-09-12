@@ -125,8 +125,8 @@ dados.
 - [x] Fixar a grafia oficial de cada estúdio e propagá-la para o About Me, o diretório e o JSON do Showcase — **11/08/2026:** oficial = `Langart` / `Leticila Piercer` (diretório + Showcase + DynamicTitle); About alinhado em `about.json`
 - [x] Definir `<h1>` nas duas rotas (item 7.15) — `visually-hidden`
 - [x] Resolver os links de Showcase quebrados (item 7.1) — opção (a): JSON stub de cada Case com a prévia de hover como única mídia; conteúdo editorial definitivo continua pendente
-- [ ] Substituir os placeholders de hover pelas mídias reais quando chegarem
-- [ ] Reavaliar o formato da mídia de fundo com o material definitivo (item 7.7)
+- [ ] Substituir os placeholders de hover pelas mídias reais quando chegarem. Congelado 12/09/2026. Tracking vive no GitHub; este item não foi migrado.
+- [ ] Reavaliar o formato da mídia de fundo com o material definitivo (item 7.7). Congelado 12/09/2026. Tracking vive no GitHub; este item não foi migrado.
 
 ## Estado Final (03/08/2026; grafia 11/08/2026)
 

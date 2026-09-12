@@ -58,7 +58,7 @@ Para garantir resiliência e estabilidade, estabelecemos o seguinte padrão de c
 
 O padrão foi implementado, mas **o meio de reprodução mudou**: o `GlobalBackgroundVideo.astro` renderiza hoje uma tag `<img>` alimentada com GIFs (`/videos/hover/*.gif`), e não um `<video>` com MP4. A motivação e as implicações dessa troca estão registradas em [ADR 007](./007-background-media-format.md).
 
-Consequência direta para este ADR: **a decisão 3 (Promise Handling no Play/Pause) não se aplica ao código atual**. Um `<img>` animado não expõe `play()` / `pause()` e, portanto, não existe a Promise que precisaria ser protegida. O trecho de código da decisão 3 permanece neste documento como registro do padrão a ser adotado caso o projeto volte a usar `<video>` (ver Milestone 7 no `PROJECT_HUB.md`).
+Consequência direta para este ADR: **a decisão 3 (Promise Handling no Play/Pause) não se aplica ao código atual**. Um `<img>` animado não expõe `play()` / `pause()` e, portanto, não existe a Promise que precisaria ser protegida. O trecho de código da decisão 3 permanece neste documento como registro do padrão a ser adotado caso o projeto volte a usar `<video>` (ver ADR 007 e o arquivo histórico `docs/history/milestones-archive.md`, item 7.7 congelado).
 
 As demais decisões estão ativas:
 

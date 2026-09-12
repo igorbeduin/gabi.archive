@@ -174,7 +174,7 @@ altura própria, conforme o mockup.
 - [x] **Fazer o Showcase rolar** — `height: 100%` no lugar de `min-height: 100%`
 - [x] Cobrir o scroll do Showcase com teste E2E que verifique alcance, não presença no DOM
 - [x] Remover a tela de título do `ShowcaseLayout` e abrir direto na mídia — `<h1 class="visually-hidden">` preserva hierarquia; decisão de título discreto sobre a 1ª mídia segue com a Gabi
-- [ ] Trocar os placeholders pelas peças reais quando a Gabi entregar
+- [ ] Trocar os placeholders pelas peças reais quando a Gabi entregar. Congelado 12/09/2026. Tracking vive no GitHub; este item não foi migrado.
 
 ## Estado Final (03/08/2026)
 

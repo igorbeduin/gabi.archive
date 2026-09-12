@@ -102,8 +102,10 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 ├── packages/catalog/          # Zod, fetchCatalog, manifests JSON
 ├── packages/styles/           # _variables.scss, _typography.scss
 ├── docs/
+│   ├── agents/                 # tracker, triage labels, domain docs
 │   ├── architecture/          # ADRs 001–009
 │   ├── deploy/                # CFP_PASSWORD (só web) + Access/Google (admin)
+│   ├── history/                # backlog antigo congelado
 │   └── specs/
 ├── package.json               # workspaces apps/* packages/*
 └── PROJECT_HUB.md
@@ -119,7 +121,7 @@ Apps: [`apps/web/README.md`](./apps/web/README.md), [`apps/admin/README.md`](./a
 
 ## Linguagem Ubíqua
 
-Estes termos têm significado fixo no código e na documentação. O glossário canônico, com o mapeamento para cada componente, está no [`PROJECT_HUB.md`](./PROJECT_HUB.md).
+Estes termos têm significado fixo no código e na documentação. O glossário canônico está no [`CONTEXT.md`](./CONTEXT.md).
 
 | Termo | O que é |
 | :--- | :--- |
@@ -136,7 +138,10 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 
 ## Documentação
 
-- **[`PROJECT_HUB.md`](./PROJECT_HUB.md)** — estado atual, roadmap, glossário e pendências. É a fonte de verdade sobre o que está pronto.
+- **[`PROJECT_HUB.md`](./PROJECT_HUB.md)** — índice (não é backlog).
+- **[`CONTEXT.md`](./CONTEXT.md)** — domínio e glossário.
+- **GitHub Issues / Project** — o que falta fazer. Ver [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md).
+- **[`docs/history/milestones-archive.md`](./docs/history/milestones-archive.md)** — roadmap antigo congelado.
 - **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–009. Leia antes de mudar arquitetura. Catálogos: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md). Dois apps / Access: [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
 - **[`docs/specs/`](./docs/specs/)** — as Tech Specs, por milestone (incl. [milestone-9](./docs/specs/milestone-9/)). Cada uma tem (ou terá) um bloco **Estado Final** dizendo o que foi realmente implementado.
 - **[`AGENTS.md`](./AGENTS.md)** — convenções obrigatórias para quem for trabalhar neste repositório (humano ou agente).

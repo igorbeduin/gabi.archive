@@ -15,6 +15,11 @@
         placeholder="Buscar título, data, cliente…"
         aria-label="Buscar itens no acervo"
       />
+      <button type="button" class="board__btn" data-action="select-visible">Selecionar visíveis</button>
+      <button type="button" class="board__btn" data-action="clear-selection">Limpar seleção</button>
+      <button type="button" class="board__btn board__btn--danger" data-action="bulk-delete" disabled>
+        Apagar 0 itens
+      </button>
       <button type="button" class="board__btn" data-action="new">Novo</button>
       <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
     </div>

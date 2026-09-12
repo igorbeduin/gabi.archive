@@ -148,6 +148,10 @@
   color: $color-accent;
 }
 
+.board__tools .board__btn--danger {
+  margin-top: 0;
+}
+
 .board__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
@@ -183,6 +187,28 @@
 
 .board__card.is-selected {
   border-color: $color-accent;
+}
+
+.board__card.is-bulk-selected {
+  border-color: rgba(232, 82, 138, 0.55);
+  background: rgba(232, 82, 138, 0.08);
+}
+
+.board__card.is-selected.is-bulk-selected {
+  border-color: $color-accent;
+  background: rgba(232, 82, 138, 0.12);
+}
+
+.board__card-check {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  z-index: 2;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: $color-accent;
+  cursor: pointer;
 }
 
 .board__card-hit {

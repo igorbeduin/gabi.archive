@@ -15,10 +15,7 @@ import {
   scrollBiasXFromDeltaY,
 } from '../../src/components/ui/RotateOnScroll/rotate-on-scroll';
 import { SCROLL_OBSERVER_EVENTS } from '../../src/components/ui/ScrollObserver/scroll-observer';
-import {
-  PIXEL_TRAIL_SCROLL_BURST,
-  ROTATE_PIXEL_TRAIL_EVERY_DEG,
-} from '../../src/lib/pixel-trail';
+import { PIXEL_TRAIL_SCROLL_BURST, ROTATE_PIXEL_TRAIL_EVERY_DEG } from '../../src/lib/pixel-trail';
 
 const emitFromElement = vi.fn();
 

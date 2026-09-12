@@ -67,9 +67,7 @@ export function readRotateDirection(el: HTMLElement): RotateDirection {
 export function readRotatePixelTrailEveryDegrees(el: HTMLElement): number {
   const raw = el.dataset.rotatePixelTrailEveryDeg;
   const n = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isFinite(n) && n > 0
-    ? n
-    : ROTATE_ON_SCROLL_DEFAULTS.pixelTrailEveryDegrees;
+  return Number.isFinite(n) && n > 0 ? n : ROTATE_ON_SCROLL_DEFAULTS.pixelTrailEveryDegrees;
 }
 
 /**
@@ -79,9 +77,7 @@ export function readRotatePixelTrailEveryDegrees(el: HTMLElement): number {
 export function readRotatePixelTrailCount(el: HTMLElement): number {
   const raw = el.dataset.rotatePixelTrailCount;
   const n = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isFinite(n) && n > 0
-    ? Math.floor(n)
-    : ROTATE_ON_SCROLL_DEFAULTS.pixelTrailCount;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : ROTATE_ON_SCROLL_DEFAULTS.pixelTrailCount;
 }
 
 /**

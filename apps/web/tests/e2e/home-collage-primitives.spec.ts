@@ -263,9 +263,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     expect(box.y + box.height).toBeLessThan(contatoBox.y);
   });
 
-  test('should render RightGifStar RotateOnScroll with clockwise star speed', async ({
-    page,
-  }) => {
+  test('should render RightGifStar RotateOnScroll with clockwise star speed', async ({ page }) => {
     await page.goto('/');
 
     const star = page.locator('.collage__star--right-gif');
@@ -327,8 +325,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
               transform,
             };
           });
-          const spun =
-            state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+          const spun = state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
           return state.rotateAttr === 'spinning' && spun ? 'spinning' : 'idle';
         },
         { timeout: 3000 }

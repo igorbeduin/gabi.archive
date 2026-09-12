@@ -7,7 +7,7 @@ Implementar o componente `<SeoHead.astro>` com meta tags dinâmicas, Open Graph,
 - [ ] Milestone 4 completa (todas as páginas com conteúdo)
 
 ## Referências
-- Todas as rotas definidas no [PROJECT_HUB.md](../../../Projects/gabi.archive/PROJECT_HUB.md)
+- Todas as rotas definidas no [PROJECT_HUB.md](../../../PROJECT_HUB.md)
 
 ---
 

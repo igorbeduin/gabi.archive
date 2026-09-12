@@ -152,9 +152,9 @@ Não parece intenção de desenho, mas convém confirmar antes de implementar.
 - [x] Reposicionar o chaveiro para não cobrir "ARTISTA MULTIMÍDIA"
 - [x] Aumentar as estrelinhas e ancorá-las acima de cada bloco de texto
 - [x] Ampliar e deslocar "DESIGNER GRÁFICO" e "ARTISTA MULTIMÍDIA"
-- [ ] Obter o wordmark "Gabi" em pérolas e substituir o `g.png` atual — bloqueado por asset (7.29)
-- [ ] Adicionar o adesivo de estrela sobre a polaroid de flor — bloqueado por asset (7.29)
-- [ ] Adicionar o ícone de cursor ao lado da legenda — bloqueado por asset (7.29)
+- [ ] Obter o wordmark "Gabi" em pérolas e substituir o `g.png` atual — bloqueado por asset (7.29). Congelado 12/09/2026. Tracking vive no GitHub; este item não foi migrado.
+- [ ] Adicionar o adesivo de estrela sobre a polaroid de flor — bloqueado por asset (7.29). Congelado 12/09/2026. Tracking vive no GitHub; este item não foi migrado.
+- [ ] Adicionar o ícone de cursor ao lado da legenda — bloqueado por asset (7.29). Congelado 12/09/2026. Tracking vive no GitHub; este item não foi migrado.
 - [x] Pintar os cinco rótulos do rodapé com as cores do mockup — feito na M6-03
 - [x] Transformar os rótulos do rodapé em links (item 7.11)
 - [x] Corrigir a sobreposição de "Trabalhos Selecionados" — feito na M6-02 (sem `translateX`)

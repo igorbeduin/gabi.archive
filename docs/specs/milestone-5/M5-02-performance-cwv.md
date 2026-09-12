@@ -9,7 +9,7 @@ Otimizar as métricas de Core Web Vitals (LCP, INP, CLS) com foco em pre-fetchin
 
 ## Referências
 - [ADR 001 — Performance como decisão de stack](../architecture/001-frontend-tech-stack-and-ui-architecture.md)
-- [PROJECT_HUB.md — Estratégia de Assets](../../../Projects/gabi.archive/PROJECT_HUB.md)
+- [Estratégia de Assets — arquivo histórico](../../history/milestones-archive.md)
 
 ---
 

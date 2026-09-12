@@ -24,12 +24,12 @@ Na implementação, porém, o `GlobalBackgroundVideo.astro` acabou renderizando 
 
 A decisão é conservadora e preserva o comportamento em produção. Ela reconhece um ganho real e não intencional: ao eliminar a API assíncrona de mídia, a implementação atual **elimina por construção** a exceção `"The play() request was interrupted by a call to pause()"`, que foi a motivação original do ADR 003.
 
-Isso **não** significa que a opção MP4 foi descartada em definitivo. A avaliação de custo de banda (os GIFs de origem chegam a 21 MB) permanece pendente e está registrada na Milestone 7 do `PROJECT_HUB.md`. *Atualização 11/08/2026 (7.7):* dono do projeto **adiou** a escolha A/B até a mídia real chegar.
+Isso **não** significa que a opção MP4 foi descartada em definitivo. A avaliação de custo de banda (os GIFs de origem chegam a 21 MB) permanece pendente e está registrada na Milestone 7 do `PROJECT_HUB.md`. *Atualização 11/08/2026 (7.7):* dono do projeto **adiou** a escolha A/B até a mídia real chegar. Tracking desse item foi congelado em 12/09/2026; ver docs/history/milestones-archive.md. Não reabrir como issue a menos que o dono peça.
 
 ## Consequências
 
 - **A decisão 3 do ADR 003 (Promise Handling) fica inaplicável** enquanto este ADR valer. O trecho segue no ADR 003 como referência caso o projeto volte ao `<video>`.
-- O nome do componente (`GlobalBackgroundVideo`) e do elemento (`#global-bg-video`) **não corresponde mais ao meio usado**. Os nomes foram mantidos porque renomeá-los tocaria componente, seletores CSS, testes e três documentos, sem ganho funcional. O glossário do `PROJECT_HUB.md` foi ajustado para definir *Background Player* pelo papel (a camada de mídia de fundo em tela cheia), não pelo formato.
+- O nome do componente (`GlobalBackgroundVideo`) e do elemento (`#global-bg-video`) **não corresponde mais ao meio usado**. Os nomes foram mantidos porque renomeá-los tocaria componente, seletores CSS, testes e três documentos, sem ganho funcional. O glossário de CONTEXT.md define Background Player pelo papel, não pelo formato.
 - As páginas `/branding` e `/trabalhos` fazem `<link rel="preload" as="image">` dos GIFs — correto para o formato atual, mas divergente da spec M5-02, que previa `as="video"` com `type="video/mp4"`. A spec foi anotada.
 - Os MP4 em `public/videos/` (`catarine.mp4`, `langart.mp4`, `leticia.mp4`, `dummy.mp4`, `estudo3.mp4`, `projeto2.mp4`, `trabalho1.mp4`) **não são referenciados por nenhum arquivo de `src/`**. São resíduo da abordagem anterior. A remoção foi encaminhada como pendência, e não executada, porque apagar mídia versionada é irreversível sem consulta ao dono do projeto.
 - O peso da rota é maior do que o planejado na M5-02. Nenhuma medição de Core Web Vitals foi feita para quantificar o impacto — também registrado na Milestone 7.

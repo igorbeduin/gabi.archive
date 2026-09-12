@@ -9,7 +9,7 @@ Integrar os assets de mídia reais (imagens, vídeos, GIFs) do diretório `~/Pro
 - [ ] M4-06 completo (Showcase esperando mídias de case)
 
 ## Referências
-- [PROJECT_HUB.md — Estratégia de Assets](../../../Projects/gabi.archive/PROJECT_HUB.md)
+- [Estratégia de Assets — arquivo histórico](../../history/milestones-archive.md)
 - Assets originais: `~/Projects/gabi.archive/assets/`
 
 ---

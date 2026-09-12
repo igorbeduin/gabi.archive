@@ -197,6 +197,11 @@
   font: inherit;
 }
 
+.board__card picture {
+  display: block;
+  width: 100%;
+}
+
 .board__card img {
   display: block;
   width: 100%;
@@ -213,6 +218,7 @@
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
+  min-height: 8rem;
   background: #161616;
   color: rgba(245, 245, 240, 0.45);
   font-size: 0.8rem;
@@ -265,6 +271,11 @@
   color: rgba(245, 245, 240, 0.5);
   font-size: 0.9rem;
   padding-top: 1rem;
+}
+
+.inspector__preview picture {
+  display: block;
+  width: 100%;
 }
 
 .inspector__preview img {

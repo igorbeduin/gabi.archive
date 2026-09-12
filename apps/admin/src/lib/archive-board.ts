@@ -2,6 +2,7 @@ import {
   type ArchiveItem,
   type ArchiveManifest,
   parseArchiveManifest,
+  resolveMediaImageUrl,
   resolveMediaUrl,
 } from '@gabi/catalog';
 import { deleteObject, fetchCatalogFromR2, putCatalog, uploadMedia } from '@lib/admin-api';
@@ -16,12 +17,54 @@ function requireEl(root: HTMLElement, selector: string): HTMLElement {
   return el;
 }
 
+const KEY_HAS_EXT = /\.[a-z0-9]{2,5}$/i;
+
 function previewSrc(item: ArchiveItem): string {
   try {
-    return resolveMediaUrl(item.key);
+    return resolveMediaImageUrl(item.key, item.ext);
   } catch {
     return '';
   }
+}
+
+function previewMarkup(item: ArchiveItem, emptyLabel: string): string {
+  const src = previewSrc(item);
+  if (!src) {
+    return `<div class="board__card-empty">${emptyLabel}</div>`;
+  }
+  const alt = escapeHtml(item.alt || item.title);
+  const img = `<img src="${escapeHtml(src)}" alt="${alt}" />`;
+  if (KEY_HAS_EXT.test(item.key)) {
+    return img;
+  }
+  const stem = resolveMediaUrl(item.key);
+  return `<picture>
+    <source srcset="${escapeHtml(`${stem}.avif`)}" type="image/avif" />
+    <source srcset="${escapeHtml(`${stem}.webp`)}" type="image/webp" />
+    ${img}
+  </picture>`;
+}
+
+function bindBrokenImageFallback(host: HTMLElement) {
+  if (host.dataset.imgErrorBound === 'true') {
+    return;
+  }
+  host.dataset.imgErrorBound = 'true';
+  host.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) {
+        return;
+      }
+      const empty = document.createElement('div');
+      empty.className = 'board__card-empty';
+      empty.textContent = 'Falha ao carregar';
+      const replace = target.closest('picture') ?? target;
+      replace.replaceWith(empty);
+    },
+    true
+  );
 }
 
 export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
@@ -89,11 +132,10 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         if (!item) {
           return '';
         }
-        const src = previewSrc(item);
         const selected = id === selectedId ? ' is-selected' : '';
         return `<article class="board__card${selected}" data-item="${escapeHtml(id)}">
           <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
-            ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.alt || item.title)}" />` : '<div class="board__card-empty">Sem arquivo</div>'}
+            ${previewMarkup(item, 'Sem arquivo')}
             <h2 class="board__card-title" data-item-title>${escapeHtml(item.title || item.id)}</h2>
             <p class="board__card-meta">${escapeHtml(item.date || '')}</p>
           </button>
@@ -115,10 +157,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    const src = previewSrc(item);
     inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
       <div class="inspector__preview">
-        ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.alt || item.title)}" />` : '<div class="board__card-empty">Envie o arquivo</div>'}
+        ${previewMarkup(item, 'Envie o arquivo')}
       </div>
       <label class="inspector__label">Arquivo
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
@@ -350,6 +391,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   if (searchInput instanceof HTMLInputElement) {
     searchInput.value = '';
   }
+
+  bindBrokenImageFallback(listEl);
+  bindBrokenImageFallback(inspectorEl);
 
   markDirty(false);
   renderList();

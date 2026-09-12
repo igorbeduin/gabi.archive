@@ -1,4 +1,10 @@
-import { type Env, errorMessage, getBucket, json } from '../../lib/bucket';
+import {
+  type Env,
+  errorMessage,
+  getBucket,
+  json,
+  R2_BINDING_MISSING_ERROR,
+} from '../../lib/bucket';
 import { parseShowcaseCase } from '../../lib/parse-catalog';
 import { isSafeR2ObjectKey } from '../../lib/safe-r2-key';
 
@@ -28,25 +34,18 @@ export async function onRequestPut(context: {
       return json({ error: 'Chave de objeto inválida.' }, 400);
     }
 
-    const jsonString = JSON.stringify(parsed, null, 2);
     const bucket = getBucket(env);
-
-    if (bucket) {
-      await bucket.put(key, jsonString, {
-        httpMetadata: {
-          contentType: 'application/json; charset=utf-8',
-          cacheControl: 'public, max-age=60',
-        },
-      });
-      return json({ success: true, storedInR2: true, key });
+    if (!bucket) {
+      return json({ error: R2_BINDING_MISSING_ERROR }, 503);
     }
 
-    return json({
-      success: true,
-      storedInR2: false,
-      key,
-      message: 'Case validado. Binding R2 ausente neste ambiente.',
+    await bucket.put(key, JSON.stringify(parsed, null, 2), {
+      httpMetadata: {
+        contentType: 'application/json; charset=utf-8',
+        cacheControl: 'public, max-age=60',
+      },
     });
+    return json({ success: true, key });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 400);
   }

@@ -1,0 +1,160 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  type DecodableImage,
+  dispatchHoverBackgroundGone,
+  resolveHoverPlay,
+  shouldAbortFailedLoad,
+  waitUntilDecoded,
+} from '../../src/lib/hover-background-media';
+
+function stubImage(overrides: Partial<DecodableImage> = {}): DecodableImage {
+  const listeners = new Map<string, Set<EventListener>>();
+  const img: DecodableImage = {
+    complete: false,
+    naturalWidth: 0,
+    addEventListener(type, listener) {
+      const set = listeners.get(type) ?? new Set();
+      set.add(listener as EventListener);
+      listeners.set(type, set);
+    },
+    removeEventListener(type, listener) {
+      listeners.get(type)?.delete(listener as EventListener);
+    },
+    ...overrides,
+  };
+  return Object.assign(img, {
+    emit(type: string) {
+      for (const listener of listeners.get(type) ?? []) {
+        listener(new Event(type));
+      }
+    },
+  });
+}
+
+describe('waitUntilDecoded', () => {
+  it('waits for decode() and does not resolve before it settles', async () => {
+    let finish!: () => void;
+    const decode = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const pending = waitUntilDecoded(stubImage({ decode, naturalWidth: 16 }));
+    const probe = vi.fn();
+    void pending.then(probe);
+
+    await Promise.resolve();
+    expect(probe).not.toHaveBeenCalled();
+
+    finish();
+    await pending;
+    expect(probe).toHaveBeenCalledOnce();
+  });
+
+  it('rejects when decode() fails', async () => {
+    await expect(
+      waitUntilDecoded(
+        stubImage({
+          decode: () => Promise.reject(new Error('decode failed')),
+        })
+      )
+    ).rejects.toThrow('decode failed');
+  });
+
+  it('rejects a complete image with naturalWidth 0 when decode() is missing', async () => {
+    await expect(waitUntilDecoded(stubImage({ complete: true, naturalWidth: 0 }))).rejects.toThrow(
+      'image failed to decode'
+    );
+  });
+
+  it('rejects when the load/error fallback gets an error event', async () => {
+    const img = stubImage({ complete: false });
+    const pending = waitUntilDecoded(img);
+    (img as DecodableImage & { emit: (type: string) => void }).emit('error');
+    await expect(pending).rejects.toThrow('image failed to load');
+  });
+});
+
+describe('resolveHoverPlay', () => {
+  it('does not reveal until decode resolves (decode-before-fade)', async () => {
+    let finish!: () => void;
+    const img = stubImage({
+      naturalWidth: 32,
+      decode: () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    const pending = resolveHoverPlay(img, 'hover/a.jpg', () => ({
+      currentSrc: 'hover/a.jpg',
+      isVisible: true,
+    }));
+    const probe = vi.fn();
+    void pending.then(probe);
+
+    await Promise.resolve();
+    expect(probe).not.toHaveBeenCalled();
+
+    finish();
+    await expect(pending).resolves.toBe('reveal');
+  });
+
+  it('aborts on decode failure so the player can dispatch video-fade-out-complete', async () => {
+    const decision = await resolveHoverPlay(
+      stubImage({
+        decode: () => Promise.reject(new Error('404')),
+      }),
+      'hover/missing.jpg',
+      () => ({ currentSrc: 'hover/missing.jpg', isVisible: true })
+    );
+    expect(decision).toBe('abort');
+  });
+
+  it('aborts when decode succeeds but naturalWidth is 0', async () => {
+    const decision = await resolveHoverPlay(
+      stubImage({
+        naturalWidth: 0,
+        decode: () => Promise.resolve(),
+      }),
+      'hover/empty.jpg',
+      () => ({ currentSrc: 'hover/empty.jpg', isVisible: true })
+    );
+    expect(decision).toBe('abort');
+  });
+
+  it('returns stale (not abort) when stop/play raced ahead during decode', async () => {
+    const decision = await resolveHoverPlay(
+      stubImage({
+        naturalWidth: 32,
+        decode: () => Promise.resolve(),
+      }),
+      'hover/old.jpg',
+      () => ({ currentSrc: 'hover/new.jpg', isVisible: true })
+    );
+    expect(decision).toBe('stale');
+    expect(shouldAbortFailedLoad('hover/new.jpg', 'hover/old.jpg')).toBe(false);
+  });
+
+  it('returns stale when the user already left (isVisible false)', async () => {
+    const decision = await resolveHoverPlay(
+      stubImage({
+        naturalWidth: 32,
+        decode: () => Promise.resolve(),
+      }),
+      'hover/a.jpg',
+      () => ({ currentSrc: '', isVisible: false })
+    );
+    expect(decision).toBe('stale');
+  });
+});
+
+describe('dispatchHoverBackgroundGone', () => {
+  it('dispatches video-fade-out-complete so sibling-hide can unblock', () => {
+    const gone = vi.fn();
+    window.addEventListener('video-fade-out-complete', gone);
+    dispatchHoverBackgroundGone(document.createElement('img'));
+    expect(gone).toHaveBeenCalledOnce();
+    window.removeEventListener('video-fade-out-complete', gone);
+  });
+});

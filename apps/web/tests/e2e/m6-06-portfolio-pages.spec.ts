@@ -150,7 +150,38 @@ test.describe('Directory sibling hide on hover', () => {
     });
   }
 
+  test('failed hover image does not fade in and unblocks siblings on leave', async ({ page }) => {
+    await page.route('**/hover/*.jpg', async (route) => {
+      await route.fulfill({ status: 404, body: 'missing' });
+    });
+    await page.goto('/branding');
+
+    const cards = page.locator('.video-hover-trigger');
+    const bg = page.locator('#global-bg-video');
+    const fadeOut = page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          window.addEventListener('video-fade-out-complete', () => resolve(), { once: true });
+        })
+    );
+
+    await cards.nth(0).hover();
+    await fadeOut;
+
+    await expect
+      .poll(async () => bg.evaluate((el) => Number(getComputedStyle(el).opacity)))
+      .toBe(0);
+    await expect
+      .poll(async () => bg.evaluate((el: HTMLImageElement) => el.getAttribute('src')))
+      .toBeNull();
+
+    await page.mouse.move(2, 2);
+    await expect(cards.nth(1)).toHaveCSS('visibility', 'visible');
+    await expect(cards.nth(2)).toHaveCSS('visibility', 'visible');
+  });
+
   test('re-hover mid-fade keeps siblings hidden for the new item', async ({ page }) => {
+    await mockHoverImages(page);
     await page.goto('/branding');
 
     const cards = page.locator('.video-hover-trigger');
@@ -167,6 +198,7 @@ test.describe('Directory sibling hide on hover', () => {
 
   test('reduced motion restores siblings once the background is gone', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockHoverImages(page);
     await page.goto('/branding');
 
     const cards = page.locator('.video-hover-trigger');
@@ -200,6 +232,7 @@ test.describe('Directory sibling hide on hover', () => {
   test('keyboard focus should keep siblings visible so Tab still reaches them', async ({
     page,
   }) => {
+    await mockHoverImages(page);
     await page.goto('/branding');
 
     const cards = page.locator('.video-hover-trigger');
@@ -208,8 +241,21 @@ test.describe('Directory sibling hide on hover', () => {
     await expect(cards.nth(1)).toHaveCSS('visibility', 'visible');
     await expect(cards.nth(2)).toHaveCSS('visibility', 'visible');
 
+    const bg = page.locator('#global-bg-video');
+    await expect
+      .poll(async () => bg.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect
+      .poll(async () => bg.evaluate((el) => Number(getComputedStyle(el).opacity)))
+      .toBeGreaterThan(0);
+
     await page.keyboard.press('Tab');
     await expect(cards.nth(1)).toBeFocused();
+
+    await cards.nth(1).evaluate((el) => (el as HTMLElement).blur());
+    await expect
+      .poll(async () => bg.evaluate((el) => Number(getComputedStyle(el).opacity)))
+      .toBe(0);
   });
 });
 

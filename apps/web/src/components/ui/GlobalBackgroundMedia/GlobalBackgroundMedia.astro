@@ -22,6 +22,11 @@
 
 <script>
   import { gsap } from 'gsap';
+  import {
+    dispatchHoverBackgroundGone,
+    resolveHoverPlay,
+    shouldAbortFailedLoad,
+  } from '../../../lib/hover-background-media';
 
   const FADE_DURATION_S = 0.3;
 
@@ -33,58 +38,11 @@
     return prefersReducedMotion() ? 0 : FADE_DURATION_S;
   }
 
-  /**
-   * O fade é GSAP (ADR 003), não transition CSS — `transitionend` nativo
-   * não dispara. No fim do fade-out avisamos os títulos irmãos: evento
-   * sintético no elemento (propertyName opacity) + `video-fade-out-complete`.
-   */
-  function dispatchHoverBackgroundGone(el: HTMLElement) {
-    try {
-      el.dispatchEvent(
-        new TransitionEvent('transitionend', {
-          propertyName: 'opacity',
-          bubbles: false,
-        })
-      );
-    } catch {
-      // Alguns engines rejeitam TransitionEvent sintético; o CustomEvent abaixo cobre.
-    }
-    window.dispatchEvent(new CustomEvent('video-fade-out-complete'));
-  }
-
-  function waitUntilDecoded(img: HTMLImageElement): Promise<void> {
-    if (typeof img.decode === 'function') {
-      return img.decode();
-    }
-
-    if (img.complete) {
-      if (img.naturalWidth === 0) {
-        return Promise.reject(new Error('image failed to decode'));
-      }
-      return Promise.resolve();
-    }
-
-    return new Promise((resolve, reject) => {
-      const onLoad = () => {
-        cleanup();
-        resolve();
-      };
-      const onError = () => {
-        cleanup();
-        reject(new Error('image failed to load'));
-      };
-      const cleanup = () => {
-        img.removeEventListener('load', onLoad);
-        img.removeEventListener('error', onError);
-      };
-      img.addEventListener('load', onLoad);
-      img.addEventListener('error', onError);
-    });
-  }
-
   function initGlobalBackgroundVideo() {
     const video = document.getElementById('global-bg-video') as HTMLImageElement;
     if (!video) return;
+    if (video.dataset.loadBound === 'true') return;
+    video.dataset.loadBound = 'true';
 
     let currentSrc = '';
     // Estado de intenção, não de renderização: ler a opacidade via
@@ -93,7 +51,7 @@
     let isVisible = false;
 
     function abortFailedLoad(requestedSrc: string) {
-      if (currentSrc !== requestedSrc) return;
+      if (!shouldAbortFailedLoad(currentSrc, requestedSrc)) return;
 
       gsap.killTweensOf(video);
       gsap.set(video, { opacity: 0 });
@@ -117,16 +75,9 @@
 
       isVisible = true;
 
-      try {
-        await waitUntilDecoded(video);
-      } catch {
-        abortFailedLoad(src);
-        return;
-      }
-
-      if (currentSrc !== src || !isVisible) return;
-
-      if (video.naturalWidth === 0) {
+      const decision = await resolveHoverPlay(video, src, () => ({ currentSrc, isVisible }));
+      if (decision === 'stale') return;
+      if (decision === 'abort') {
         abortFailedLoad(src);
         return;
       }

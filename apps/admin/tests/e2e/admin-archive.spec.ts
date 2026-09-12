@@ -80,6 +80,12 @@ test.describe('Admin Acervo (/admin)', () => {
     await page.locator('[data-action="new"]').click();
     await expect(page.locator('[data-inspector-form]')).toBeVisible();
     await expect(page.locator('[data-field="title"]')).toHaveValue('Novo item');
+    await expect(page.locator('.board__card').first().locator('.board__card-empty')).toHaveText(
+      'Sem arquivo'
+    );
+    await expect(page.locator('.inspector__preview .board__card-empty')).toHaveText(
+      'Envie o arquivo'
+    );
 
     await page.locator('[data-field="title"]').fill('Zine E2E Special Test');
     await expect(page.locator('.board__card').first().locator('[data-item-title]')).toHaveText(
@@ -112,15 +118,15 @@ test.describe('Admin Acervo (/admin)', () => {
 
     const firstCardImg = page.locator('.board__card').first().locator('img');
     await expect(firstCardImg).toBeVisible();
-    expect(
-      await firstCardImg.evaluate((el) => (el as HTMLImageElement).naturalWidth)
-    ).toBeGreaterThan(0);
+    await expect
+      .poll(async () => firstCardImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
 
     await page.locator('.board__card').first().locator('[data-action="select"]').click();
     const inspectorPreview = page.locator('.inspector__preview img');
     await expect(inspectorPreview).toBeVisible();
-    expect(
-      await inspectorPreview.evaluate((el) => (el as HTMLImageElement).naturalWidth)
-    ).toBeGreaterThan(0);
+    await expect
+      .poll(async () => inspectorPreview.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
   });
 });

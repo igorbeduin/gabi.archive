@@ -20,6 +20,9 @@ function requireEl(root: HTMLElement, selector: string): HTMLElement {
 const KEY_HAS_EXT = /\.[a-z0-9]{2,5}$/i;
 
 function previewSrc(item: ArchiveItem): string {
+  if (item.key.endsWith('/pending.jpg')) {
+    return '';
+  }
   try {
     return resolveMediaImageUrl(item.key, item.ext);
   } catch {
@@ -57,13 +60,17 @@ function bindBrokenImageFallback(host: HTMLElement) {
       if (!(target instanceof HTMLImageElement)) {
         return;
       }
+      // Skip speculative <picture> source failures; only replace a finished broken img.
+      if (!target.complete || target.naturalWidth > 0) {
+        return;
+      }
       const empty = document.createElement('div');
       empty.className = 'board__card-empty';
       empty.textContent = 'Falha ao carregar';
       const replace = target.closest('picture') ?? target;
       replace.replaceWith(empty);
     },
-    true
+    { capture: true }
   );
 }
 

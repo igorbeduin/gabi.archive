@@ -39,3 +39,31 @@ export function uniqueId(base: string, taken: Set<string>): string {
   }
   return `${base}-${n}`;
 }
+
+/** Add `id` to `selected` if missing, otherwise remove it. Mutates and returns the same Set. */
+export function toggleInSet(selected: Set<string>, id: string): Set<string> {
+  if (selected.has(id)) {
+    selected.delete(id);
+  } else {
+    selected.add(id);
+  }
+  return selected;
+}
+
+/** Add every currently visible id to `selected`. Hidden ids already selected stay selected. */
+export function selectVisible(selected: Set<string>, visibleIds: string[]): Set<string> {
+  for (const id of visibleIds) {
+    selected.add(id);
+  }
+  return selected;
+}
+
+/** Drop every id from the bulk-selection set. */
+export function clearSelection(selected: Set<string>): Set<string> {
+  selected.clear();
+  return selected;
+}
+
+export function bulkDeleteLabel(count: number): string {
+  return count === 1 ? 'Apagar 1 item' : `Apagar ${count} itens`;
+}

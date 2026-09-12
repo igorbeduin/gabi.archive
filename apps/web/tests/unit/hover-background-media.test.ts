@@ -12,13 +12,13 @@ function stubImage(overrides: Partial<DecodableImage> = {}): DecodableImage {
   const img: DecodableImage = {
     complete: false,
     naturalWidth: 0,
-    addEventListener(type, listener) {
+    addEventListener(type: string, listener: EventListener) {
       const set = listeners.get(type) ?? new Set();
-      set.add(listener as EventListener);
+      set.add(listener);
       listeners.set(type, set);
     },
-    removeEventListener(type, listener) {
-      listeners.get(type)?.delete(listener as EventListener);
+    removeEventListener(type: string, listener: EventListener) {
+      listeners.get(type)?.delete(listener);
     },
     ...overrides,
   };

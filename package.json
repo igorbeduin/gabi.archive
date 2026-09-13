@@ -32,7 +32,7 @@
     "storybook": "npm run storybook -w @gabi/web",
     "cf:login": "wrangler login",
     "cf:whoami": "wrangler whoami",
-    "pages:build": "npm run pages:build -w @gabi/web",
+    "pages:build": "npm run pages:build -w @gabi/web && rm -rf functions && cp -a apps/web/functions functions",
     "pages:build:admin": "npm run pages:build -w @gabi/admin",
     "pages:deploy:web": "npm run pages:deploy -w @gabi/web",
     "pages:deploy:admin": "npm run pages:deploy -w @gabi/admin",

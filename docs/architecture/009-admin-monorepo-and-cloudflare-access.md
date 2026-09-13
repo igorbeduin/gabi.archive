@@ -79,7 +79,7 @@ Admin uses `AdminLayout.astro` (noindex, no NavMenu / GSAP / locked viewport). L
 ## Consequences
 
 - Public e2e asserts `GET /admin` → 404.
-- Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`.
+- Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`. The build command copies `apps/web/functions` to `/functions` so the pre-launch password gate ships with Git deploys.
 - Admin can stay CLI-only until a second Git Pages project is desired.
 - Out of scope: custom domain, Gabi’s email on the policy, complete Access JWT JWKS validation.
 

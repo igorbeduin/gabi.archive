@@ -3,6 +3,7 @@
  * Separate from sticker CollageEditable (free x/y inside the collage stage).
  */
 
+import { applyHomeFit, viewportPxToLayoutPx } from '@lib/home-fit';
 import {
   HOME_COLLAGE_STORAGE_KEY,
   HOME_SECTION_DEFAULTS,
@@ -82,6 +83,10 @@ function persistSection(el: HTMLElement): void {
     return;
   }
   mergeAndWriteHomeSections(HOME_COLLAGE_STORAGE_KEY, [record]);
+  const home = el.closest<HTMLElement>('#home-container');
+  if (home) {
+    applyHomeFit(home);
+  }
 }
 
 function bindSection(el: HTMLElement): void {
@@ -171,7 +176,7 @@ function bindSection(el: HTMLElement): void {
         return;
       }
       // Y-only: ignore clientX so the section stays on the flex column axis.
-      current.y = round(originY + (event.clientY - startY));
+      current.y = round(originY + viewportPxToLayoutPx(el, event.clientY - startY));
       applyHomeSection(el, current);
     };
 
@@ -232,7 +237,10 @@ function bindSection(el: HTMLElement): void {
       if (!current) {
         return;
       }
-      current.height = Math.max(24, round(originHeight + (event.clientY - startY)));
+      current.height = Math.max(
+        24,
+        round(originHeight + viewportPxToLayoutPx(el, event.clientY - startY))
+      );
       applyHomeSection(el, current);
     };
 

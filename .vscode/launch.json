@@ -1,0 +1,53 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "gabi.archive: Web",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev:web",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "gabi.archive: Admin",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev:admin",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PUBLIC_SITE_ORIGIN": "http://localhost:4321"
+      }
+    },
+    {
+      "name": "gabi.archive: Web Browser",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:4321",
+      "webRoot": "${workspaceFolder}/apps/web"
+    },
+    {
+      "name": "gabi.archive: Admin Browser",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:4322/admin",
+      "webRoot": "${workspaceFolder}/apps/admin"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "gabi.archive: Web + Admin",
+      "configurations": ["gabi.archive: Web", "gabi.archive: Admin"],
+      "stopAll": true
+    },
+    {
+      "name": "gabi.archive: Web + Admin + Browsers",
+      "configurations": [
+        "gabi.archive: Web",
+        "gabi.archive: Admin",
+        "gabi.archive: Web Browser",
+        "gabi.archive: Admin Browser"
+      ],
+      "stopAll": true
+    }
+  ]
+}

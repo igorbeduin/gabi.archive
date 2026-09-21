@@ -12,6 +12,7 @@
  */
 
 import { syncHaloTitle } from '../../../lib/halo-title';
+import { readHomeFitScale, viewportPxToLayoutPx } from '../../../lib/home-fit';
 import { homePerfTimeSync } from '../../../lib/home-perf';
 import type {
   CollageEditorConfig,
@@ -365,8 +366,8 @@ function ensurePixelPosition(el: HTMLElement, collage: HTMLElement, state: ItemS
 
   const collageRect = collage.getBoundingClientRect();
   const rect = el.getBoundingClientRect();
-  state.x = rect.left - collageRect.left;
-  state.y = rect.top - collageRect.top;
+  state.x = viewportPxToLayoutPx(collage, rect.left - collageRect.left);
+  state.y = viewportPxToLayoutPx(collage, rect.top - collageRect.top);
   state.positioned = true;
   applyLockedPosition(el, collage, state);
 }
@@ -572,7 +573,12 @@ export function readCollageItemParams(
   if (!state.positioned && collage) {
     const collageRect = collage.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
-    return toParams(el, state, rect.left - collageRect.left, rect.top - collageRect.top);
+    return toParams(
+      el,
+      state,
+      viewportPxToLayoutPx(collage, rect.left - collageRect.left),
+      viewportPxToLayoutPx(collage, rect.top - collageRect.top)
+    );
   }
 
   return toParams(el, state, state.x, state.y);
@@ -978,12 +984,13 @@ export function placeCollageInspector(el: HTMLElement, collage?: HTMLElement | n
   const card = inspector.getBoundingClientRect();
   const width = card.width > 0 ? card.width : 176;
   const height = card.height > 0 ? card.height : 48;
+  const screenGap = INSPECTOR_GAP_PX * readHomeFitScale(stage);
 
   const candidates = [
-    { left: item.right + INSPECTOR_GAP_PX, top: item.top },
-    { left: item.left - INSPECTOR_GAP_PX - width, top: item.top },
-    { left: item.left, top: item.bottom + INSPECTOR_GAP_PX },
-    { left: item.left, top: item.top - INSPECTOR_GAP_PX - height },
+    { left: item.right + screenGap, top: item.top },
+    { left: item.left - screenGap - width, top: item.top },
+    { left: item.left, top: item.bottom + screenGap },
+    { left: item.left, top: item.top - screenGap - height },
   ];
 
   const fits = (point: { left: number; top: number }) =>
@@ -1003,8 +1010,8 @@ export function placeCollageInspector(el: HTMLElement, collage?: HTMLElement | n
     ),
   };
 
-  inspector.style.left = `${chosen.left - stageBox.left}px`;
-  inspector.style.top = `${chosen.top - stageBox.top}px`;
+  inspector.style.left = `${viewportPxToLayoutPx(stage, chosen.left - stageBox.left)}px`;
+  inspector.style.top = `${viewportPxToLayoutPx(stage, chosen.top - stageBox.top)}px`;
 }
 
 function placeAllCollageInspectors(collage: HTMLElement): void {
@@ -2158,8 +2165,8 @@ function bindItem(
       }
       event.preventDefault();
       event.stopPropagation();
-      state.x = originX + (event.clientX - startX);
-      state.y = originY + (event.clientY - startY);
+      state.x = originX + viewportPxToLayoutPx(el, event.clientX - startX);
+      state.y = originY + viewportPxToLayoutPx(el, event.clientY - startY);
       applyVisual(el, state);
       if (positionXInput && positionYInput) {
         positionXInput.value = String(round(state.x));

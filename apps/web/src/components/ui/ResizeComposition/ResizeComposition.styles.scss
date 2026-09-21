@@ -2,20 +2,27 @@
   position: absolute;
   left: 100%;
   top: 50%;
+  z-index: 3;
+  width: 1.75rem;
+  height: 5.5rem;
   transform: translate(0.35rem, -50%);
   pointer-events: auto;
+  touch-action: none;
 }
 
 .resize-composition__slider {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: block;
-  width: 1.25rem;
-  height: 5.5rem;
+  width: 5.5rem;
+  height: 1.75rem;
   margin: 0;
   padding: 0;
   accent-color: $color-text-dark;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  appearance: slider-vertical;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  transform-origin: center center;
+  touch-action: none;
 
   &:focus-visible {
     outline: 2px solid $color-accent;

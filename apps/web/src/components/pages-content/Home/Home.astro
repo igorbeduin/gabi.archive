@@ -35,7 +35,9 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   <HomeScrollDebug publicDebug={publicDebug} />
   <HomeDebugChrome publicDebug={publicDebug} />
 
-  <div class="home-shell" data-home-sections>
+  <div class="home-fit" data-home-fit>
+    <div class="home-fit__frame">
+      <div class="home-shell" data-home-sections>
     <HomeSection id="stage">
       <div
         class="collage collage__stage"
@@ -87,6 +89,8 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     <HomeSection id="nav">
       <HomeNav />
     </HomeSection>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -97,17 +101,51 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     flex-direction: column;
     width: 100%;
     height: 100%;
+    container-type: size;
+    container-name: home;
+  }
+
+  .home-fit {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    --home-fit-design-w: 1280px;
+    --home-fit-design-h: 860px;
+    --home-fit-scale: 1;
+
+    @supports (width: calc(1px / 1px)) {
+      --home-fit-scale: min(
+        (100cqw - 3rem) / var(--home-fit-design-w),
+        (100cqh - 3rem) / var(--home-fit-design-h),
+        1
+      );
+    }
+  }
+
+  .home-fit__frame {
+    position: relative;
+    width: calc(var(--home-fit-design-w) * var(--home-fit-scale));
+    height: calc(var(--home-fit-design-h) * var(--home-fit-scale));
   }
 
   .home-shell {
+    position: absolute;
+    top: 0;
+    left: 0;
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    min-height: 0;
+    width: var(--home-fit-design-w);
+    height: var(--home-fit-design-h);
     gap: 0.75rem;
+    transform: scale(var(--home-fit-scale));
+    transform-origin: top left;
   }
 
   .collage__stage {
@@ -126,6 +164,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   } from '../../ui/CollageEditable/collage-editable';
   import { bindScrollObserver } from '../../ui/ScrollObserver/scroll-observer';
   import { homePerfMark, homePerfTimeSync, installHomePerf } from '../../../lib/home-perf';
+  import { applyHomeFit, initHomeFit } from '../../../lib/home-fit';
   import { initHomeSections } from './components/HomeSection/home-section';
   import { initTextCompositions } from '../../ui/TextComposition/text-composition';
 
@@ -139,6 +178,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   let disposeHomeScrollDirection: (() => void) | undefined;
   let disposeCollagePlay: (() => void) | undefined;
   let disposeHomeSections: (() => void) | undefined;
+  let disposeHomeFit: (() => void) | undefined;
   let disposeDebugToggle: (() => void) | undefined;
 
   const IDLE_MS = 150;
@@ -183,6 +223,25 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     document.addEventListener('astro:before-swap', cleanup);
   }
 
+  function initHomeViewportFit() {
+    disposeHomeFit?.();
+    const home = document.getElementById('home-container');
+    if (!(home instanceof HTMLElement)) {
+      disposeHomeFit = undefined;
+      return;
+    }
+    const unbind = initHomeFit(home);
+    const cleanup = () => {
+      unbind();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeHomeFit === cleanup) {
+        disposeHomeFit = undefined;
+      }
+    };
+    disposeHomeFit = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
   function initHomeCollagePlay() {
     disposeCollagePlay?.();
 
@@ -195,6 +254,10 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     homePerfTimeSync('home:collage-play', () => {
       const unbindItems = initCollageEditable(stage, { mode: 'play' });
       loadHomeCollageLayout(stage);
+      const home = document.getElementById('home-container');
+      if (home) {
+        applyHomeFit(home);
+      }
 
       const cleanup = () => {
         unbindItems();
@@ -327,6 +390,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
       initDebugToggle();
       initHomeLayout();
       initHomeCollagePlay();
+      initHomeViewportFit();
       applyDebugMode(readDebugPreference());
     });
     homePerfMark('home:init:end');

@@ -198,6 +198,28 @@ describe('Colagens compositions', () => {
     expect(Number(flor.dataset.scale)).toBe(COLAGENS_SCALE_MAX);
   });
 
+  it('scales from vertical pointer drag on the slider track', () => {
+    const { items } = mountBoard();
+    const [flor] = items;
+    const visual = flor.querySelector<HTMLElement>('[data-colagens-visual]');
+    const track = flor.querySelector<HTMLElement>('[data-resize-composition]');
+    if (!visual || !track) {
+      throw new Error('missing scale track');
+    }
+
+    mockRect(track, { left: 200, top: 40, width: 20, height: 100 });
+    initColagensCompositions(document);
+
+    pointerDown(track, { clientX: 210, clientY: 40 });
+    pointerUp({ clientX: 210, clientY: 40 });
+    expect(Number(flor.dataset.scale)).toBe(COLAGENS_SCALE_MAX);
+
+    pointerDown(track, { clientX: 210, clientY: 140, pointerId: 2 });
+    pointerMove({ clientX: 210, clientY: 140, pointerId: 2 });
+    pointerUp({ clientX: 210, clientY: 140, pointerId: 2 });
+    expect(Number(flor.dataset.scale)).toBe(COLAGENS_SCALE_MIN);
+  });
+
   it('persists layout including scale and restores after reset', () => {
     const { board, items } = mountBoard();
     const [flor] = items;

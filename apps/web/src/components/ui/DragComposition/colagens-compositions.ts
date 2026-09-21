@@ -96,6 +96,20 @@ function getScaleInput(el: HTMLElement): HTMLInputElement | null {
   return el.querySelector<HTMLInputElement>('[data-colagens-scale]');
 }
 
+function getScaleTrack(el: HTMLElement): HTMLElement | null {
+  return el.querySelector<HTMLElement>('[data-resize-composition]');
+}
+
+/** Top of the track = max scale, bottom = min. */
+function scaleFromClientY(track: HTMLElement, clientY: number): number {
+  const rect = track.getBoundingClientRect();
+  if (rect.height <= 0) {
+    return COLAGENS_SCALE_MIN;
+  }
+  const t = clampNumber((rect.bottom - clientY) / rect.height, 0, 1);
+  return COLAGENS_SCALE_MIN + t * (COLAGENS_SCALE_MAX - COLAGENS_SCALE_MIN);
+}
+
 function getState(el: HTMLElement): PieceState {
   const existing = pieceStates.get(el);
   if (existing) {
@@ -313,6 +327,7 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
   const visual = getVisual(el);
   const rotateHandle = getRotateHandle(el);
   const scaleInput = getScaleInput(el);
+  const scaleTrack = getScaleTrack(el);
 
   const startRotateSession = (event: PointerEvent, captureTarget: HTMLElement) => {
     event.preventDefault();
@@ -478,11 +493,86 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
     });
   }
 
-  scaleInput?.addEventListener(
+  const startScaleSession = (event: PointerEvent, captureTarget: HTMLElement) => {
+    if (!scaleTrack) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    bringToFront(el, board);
+
+    let scaling = true;
+    const pointerId = event.pointerId;
+    applyScale(el, state, scaleFromClientY(scaleTrack, event.clientY));
+
+    const onPointerMove = (move: PointerEvent) => {
+      if (!scaling || move.pointerId !== pointerId) {
+        return;
+      }
+      move.preventDefault();
+      move.stopPropagation();
+      applyScale(el, state, scaleFromClientY(scaleTrack, move.clientY));
+      persist?.commit('soon');
+    };
+
+    const endScale = (end: PointerEvent) => {
+      if (!scaling || end.pointerId !== pointerId) {
+        return;
+      }
+      scaling = false;
+      try {
+        captureTarget.releasePointerCapture(end.pointerId);
+      } catch {
+        // jsdom / lost capture
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endScale);
+      window.removeEventListener('pointercancel', endScale);
+      persist?.commit('now');
+    };
+
+    try {
+      captureTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // jsdom / lost capture
+    }
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', endScale);
+    window.addEventListener('pointercancel', endScale);
+
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (!scaling) {
+          return;
+        }
+        scaling = false;
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', endScale);
+        window.removeEventListener('pointercancel', endScale);
+      },
+      { once: true }
+    );
+  };
+
+  scaleTrack?.addEventListener(
     'pointerdown',
     (event) => {
-      event.stopPropagation();
-      bringToFront(el, board);
+      if (event.button !== 0) {
+        return;
+      }
+      startScaleSession(event, scaleTrack);
+    },
+    { signal }
+  );
+
+  scaleInput?.addEventListener(
+    'keydown',
+    () => {
+      window.requestAnimationFrame(() => {
+        applyScale(el, state, Number.parseFloat(scaleInput.value));
+        persist?.commit('now');
+      });
     },
     { signal }
   );

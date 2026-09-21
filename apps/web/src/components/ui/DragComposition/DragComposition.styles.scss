@@ -2,8 +2,6 @@
 // never move the icon or slider.
 
 .drag-composition {
-  touch-action: none;
-
   &__chrome {
     position: absolute;
     inset: 0;

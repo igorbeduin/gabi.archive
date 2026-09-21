@@ -65,6 +65,56 @@ test.describe('Home section layout', () => {
     expect(metrics?.navBelowStage).toBe(true);
   });
 
+  test('1280×720 keeps the footer nav fully inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '0');
+    });
+    await page.goto('/');
+    await settle(page);
+
+    const metrics = await page.evaluate(() => {
+      const stage = document.querySelector<HTMLElement>('[data-home-section="stage"]');
+      const hint = document.querySelector<HTMLElement>('[data-home-section="hint"]');
+      const nav = document.querySelector<HTMLElement>('[data-home-section="nav"]');
+      const fit = document.querySelector<HTMLElement>('[data-home-fit]');
+      const links = [...document.querySelectorAll<HTMLAnchorElement>('.collage__nav a')];
+      if (!stage || !hint || !nav || !fit || links.length === 0) {
+        return null;
+      }
+      const navBox = nav.getBoundingClientRect();
+      const hintBox = hint.getBoundingClientRect();
+      const stageBox = stage.getBoundingClientRect();
+      const linkBoxes = links.map((link) => {
+        const box = link.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, height: box.height };
+      });
+      return {
+        scale: Number.parseFloat(fit.dataset.homeFitScale ?? ''),
+        navTop: navBox.top,
+        navBottom: navBox.bottom,
+        navHeight: navBox.height,
+        linkTop: Math.min(...linkBoxes.map((box) => box.top)),
+        linkBottom: Math.max(...linkBoxes.map((box) => box.bottom)),
+        hintVisible: hintBox.bottom > 0 && hintBox.top < window.innerHeight,
+        stageVisible: stageBox.bottom > 0 && stageBox.top < window.innerHeight,
+        viewportH: window.innerHeight,
+      };
+    });
+
+    expect(metrics).not.toBeNull();
+    expect(metrics?.scale).toBeGreaterThan(0.7);
+    expect(metrics?.scale).toBeLessThan(1);
+    expect(metrics?.navHeight).toBeGreaterThan(40);
+    expect(metrics?.navTop).toBeGreaterThanOrEqual(0);
+    expect(metrics?.navBottom).toBeLessThanOrEqual((metrics?.viewportH ?? 0) + 1);
+    expect(metrics?.linkTop).toBeGreaterThanOrEqual(0);
+    expect(metrics?.linkBottom).toBeLessThanOrEqual((metrics?.viewportH ?? 0) + 1);
+    expect(metrics?.hintVisible).toBe(true);
+    expect(metrics?.stageVisible).toBe(true);
+    await expect(page.locator('.collage__nav a[href="/about"]')).toBeVisible();
+  });
+
   test('section drag handles appear only in debug', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('gabi-debug', '0');

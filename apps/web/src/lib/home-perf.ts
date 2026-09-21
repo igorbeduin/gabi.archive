@@ -338,10 +338,11 @@ function startWebVitalsObservers(): void {
         }
         if (
           entry.entryType === 'layout-shift' &&
-          !(entry as { hadRecentInput?: boolean }).hadRecentInput
+          !(entry as unknown as { hadRecentInput?: boolean }).hadRecentInput
         ) {
-          homePerfRecord('web-vital:cls-shift', (entry as { value: number }).value * 1000, {
-            value: (entry as { value: number }).value,
+          const shiftValue = (entry as unknown as { value: number }).value;
+          homePerfRecord('web-vital:cls-shift', shiftValue * 1000, {
+            value: shiftValue,
           });
         }
       }

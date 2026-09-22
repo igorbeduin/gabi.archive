@@ -21,6 +21,11 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', () => {
     // Verifica que temos peças renderizadas
     const count = await items.count();
     expect(count).toBeGreaterThan(10);
+    await expect(page.getByText('Animal Locomotion')).toHaveCount(0);
+    const titles = await items.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-archive-title') || '')
+    );
+    expect(titles.some((title) => title.startsWith('ph-'))).toBe(false);
 
     // Verifica que as primeiras imagens usam URLs do Cloudflare R2
     const firstImg = items.first().locator('img.responsive-image__img');

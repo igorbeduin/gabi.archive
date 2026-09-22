@@ -123,7 +123,11 @@ describe('planArchive', () => {
     const plan = planArchive({ files: [file('nova.jpg')], previous });
 
     expect(plan.manifest.order).toEqual(['nova']);
-    expect(plan.droppedKeys).toEqual(['archive/velha']);
+    expect(plan.droppedKeys).toEqual([
+      'archive/velha.jpg',
+      'archive/velha.webp',
+      'archive/velha.avif',
+    ]);
   });
 
   it('keeps the old items in merge mode', () => {
@@ -134,11 +138,30 @@ describe('planArchive', () => {
     expect(plan.droppedKeys).toEqual([]);
   });
 
-  it('skips files that are not still images', () => {
-    const plan = planArchive({ files: [file('reel.mp4'), file('flor.jpg')] });
+  it('turns videos into still posters and leaves the file off the bucket', () => {
+    const plan = planArchive({ files: [file('reel.mp4', 1920, 1080), file('flor.jpg')] });
+
+    expect(plan.manifest.order).toEqual(['flor', 'reel']);
+    expect(plan.manifest.items.reel).toMatchObject({
+      key: 'archive/reel',
+      ext: 'jpg',
+      width: 1920,
+      height: 1080,
+    });
+    expect(plan.assets.filter((asset) => asset.source === 'reel.mp4')).toEqual([
+      { source: 'reel.mp4', key: 'archive/reel.jpg', action: 'encode' },
+      { source: 'reel.mp4', key: 'archive/reel.webp', action: 'encode' },
+      { source: 'reel.mp4', key: 'archive/reel.avif', action: 'encode' },
+    ]);
+    expect(plan.assets.some((asset) => asset.key.endsWith('.mp4'))).toBe(false);
+    expect(plan.warnings.join(' ')).toContain('reel.mp4');
+  });
+
+  it('still skips gifs in the gallery', () => {
+    const plan = planArchive({ files: [file('loop.gif'), file('flor.jpg')] });
 
     expect(plan.manifest.order).toEqual(['flor']);
-    expect(plan.warnings.join(' ')).toContain('reel.mp4');
+    expect(plan.warnings.join(' ')).toContain('loop.gif');
   });
 });
 

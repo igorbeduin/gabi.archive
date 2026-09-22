@@ -1,10 +1,7 @@
 
-// Inner board sampled from the reference PNG (center of the portrait panel):
-// 99% of inner pixels are #ffffff. Outer screenshot gray (#f3f3f3) is the
-// site default `$color-bg-light` — page bg stays that token, not a unique fill.
-$colagens-board-bg: #ffffff;
-// Circular-corner fit on the 1122×1680 panel at 4000×2250 ≈ 74px → 36px at ~1920.
-$colagens-board-radius: 2.25rem; // 36px
+// Stage is the 1080×1080 sky (`colagem12`). The PSD `colagem` is a source
+// cutout, not the page chrome — no white portrait card, no 36px radius.
+// Page fill stays `$color-bg-light` around the square.
 
 .colagens {
   position: relative;
@@ -15,18 +12,15 @@ $colagens-board-radius: 2.25rem; // 36px
 
 .colagens__board {
   position: absolute;
-  top: 50%;
+  top: 51%;
   left: 50%;
   z-index: 1;
-  width: min(
-    calc(100% - 2 * #{$gutter}),
-    calc(min(74.67dvh, 100% - 5rem) * 1122 / 1680)
-  );
+  width: min(calc(100% - 2 * #{$gutter}), calc(100dvh - 9rem));
   height: auto;
-  aspect-ratio: 1122 / 1680;
+  aspect-ratio: 1 / 1;
   overflow: visible;
-  background-color: $colagens-board-bg;
-  border-radius: $colagens-board-radius;
+  background-color: transparent;
+  border-radius: 0;
   transform: translate(-50%, -50%);
 }
 

@@ -22,11 +22,11 @@ test.describe('Colagens playground', () => {
 
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'light');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 242, 242)');
-    await expect(page.locator('.colagens__board')).toHaveCSS(
-      'background-color',
-      'rgb(255, 255, 255)'
-    );
-    await expect(page.locator('.colagens__board')).toHaveCSS('border-radius', '36px');
+    await expect(page.locator('.colagens__board')).toHaveCSS('border-radius', '0px');
+    await expect(page.locator('.colagens__backdrop')).toBeVisible();
+    const boardBox = await page.locator('.colagens__board').boundingBox();
+    expect(boardBox).toBeTruthy();
+    expect(Math.abs((boardBox?.width ?? 0) - (boardBox?.height ?? 0))).toBeLessThan(2);
     await expect(page.locator('h1.visually-hidden')).toHaveText('Colagens');
     await expect(page.locator('.colagens__board [data-colagens-piece]')).toHaveCount(
       pieceIds.length
@@ -34,6 +34,9 @@ test.describe('Colagens playground', () => {
     await expect(page.locator('[data-collage-edit-toggle]')).toHaveCount(0);
     await expect(page.locator('[data-colagens-rotate]')).toHaveCount(pieceIds.length);
     await expect(page.locator('[data-colagens-scale]')).toHaveCount(pieceIds.length);
+    await expect(page.locator('.colagens__hint')).toHaveText(
+      '(° ｡ * Arraste as peças, gire e coloque por cima * ｡ °)'
+    );
     await expect(page.getByRole('button', { name: 'recomeçar' })).toBeVisible();
 
     const srcs = await page

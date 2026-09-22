@@ -24,7 +24,7 @@ export type ArchivePlanOptions = {
 export type ArchivePlan = {
   manifest: ArchiveManifest;
   assets: PlannedAsset[];
-  /** Keys the previous manifest referenced and the new one no longer does. */
+  /** Object keys the previous catalog had and the new one no longer does. */
   droppedKeys: string[];
   warnings: string[];
 };
@@ -40,6 +40,12 @@ function sidecarEntry(sidecar: ArchiveSidecar | undefined, file: SourceFile) {
     sidecar.items[withoutExt] ||
     undefined
   );
+}
+
+/** The three objects `ResponsiveImage` asks for. Prune deletes these, not the stem. */
+function objectKeysForItem(item: ArchiveItem): string[] {
+  const ext = item.ext === 'png' ? 'png' : 'jpg';
+  return [`${item.key}.${ext}`, `${item.key}.webp`, `${item.key}.avif`];
 }
 
 function sidecarPosition(
@@ -76,12 +82,26 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
       warnings.push(`archive: ignoring unsupported file "${file.relPath}"`);
       return false;
     }
-    if (mediaKindOf(file.fileName) !== 'image') {
-      warnings.push(`archive: ignoring non-image file "${file.relPath}"`);
-      return false;
+    const kind = mediaKindOf(file.fileName);
+    if (kind === 'image') {
+      return true;
     }
-    return true;
+    if (kind === 'video') {
+      warnings.push(
+        `archive: publishing first-frame poster for "${file.relPath}"; video stays off the bucket`
+      );
+      return true;
+    }
+    warnings.push(`archive: ignoring non-still file "${file.relPath}"`);
+    return false;
   });
+
+  if (usable.length === 0 && mode === 'replace' && previous && previous.order.length > 0) {
+    warnings.push(
+      'archive: no stills found; keeping the previous catalog (refusing empty replace)'
+    );
+    return { manifest: previous, assets: [], droppedKeys: [], warnings };
+  }
 
   const planned = usable.map((file) => {
     const entry = sidecarEntry(sidecar, file);
@@ -100,7 +120,8 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
 
   for (const { file, entry, parsed, id } of planned) {
     const inherited = previous?.items[id];
-    const baseExt = baseImageExtOf(file.fileName);
+    const fromVideo = mediaKindOf(file.fileName) === 'video';
+    const baseExt = fromVideo ? 'jpg' : baseImageExtOf(file.fileName);
     const keyBase = `archive/${id}`;
 
     if (!file.width || !file.height) {
@@ -124,7 +145,7 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     assets.push({
       source: file.relPath,
       key: `${keyBase}.${baseExt}`,
-      action: extOf(file.fileName) === baseExt ? 'copy' : 'encode',
+      action: fromVideo || extOf(file.fileName) !== baseExt ? 'encode' : 'copy',
     });
     for (const ext of DERIVATIVE_EXTS) {
       assets.push({ source: file.relPath, key: `${keyBase}.${ext}`, action: 'encode' });
@@ -142,11 +163,14 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     }
   }
 
-  const nextKeys = new Set(Object.values(items).map((item) => item.key));
+  const nextObjectKeys = new Set(Object.values(items).flatMap(objectKeysForItem));
   const droppedKeys = previous
     ? previous.order
-        .map((id) => previous.items[id]?.key)
-        .filter((key): key is string => Boolean(key) && !nextKeys.has(key))
+        .flatMap((id) => {
+          const item = previous.items[id];
+          return item ? objectKeysForItem(item) : [];
+        })
+        .filter((key) => !nextObjectKeys.has(key))
     : [];
 
   return {

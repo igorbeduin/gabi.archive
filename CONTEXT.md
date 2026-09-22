@@ -28,7 +28,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Viewport travado**: `100vw` × `100dvh` com `overflow: hidden`, no `Layout.astro`. Usa `dvh`, não `vh`.
 - **Catalog (Catálogo)**: manifesto versionado de uma listagem (Acervo ou Diretório). Metadados + ordem; não contém bytes de imagem. ADR 008.
 - **Manifest (Manifesto)**: JSON em `packages/catalog/db/*.manifest.json` com `version`, `order: string[]` e `items`.
-- **Storage key**: id de objeto no storage (path R2), ex. `archive/ph-cavalo-01.jpg`. Páginas não hardcodam a URL final.
+- **Storage key**: id de objeto no storage (path R2), ex. `archive/projetopessoal-camisetacavalo.png`. Páginas não hardcodam a URL final.
 - **Media base URL**: prefixo `PUBLIC_MEDIA_BASE_URL`. Vazio na simulação ⇒ URLs site-relative sob `/images/…`.
 
 ## Fora deste arquivo

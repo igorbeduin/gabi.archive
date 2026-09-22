@@ -107,8 +107,49 @@ test.describe('Contato as dark About mirror (M6-05)', () => {
     await expect(page.locator('h1.visually-hidden')).toHaveText('Contato');
     await expect(page.locator('.contato-panel')).toBeVisible();
     await expect(page.locator('.contato-panel__clients li')).toHaveCount(23);
+    await expect(page.locator('.contato-panel__branding li')).toHaveCount(4);
+    await expect(page.locator('.contato-panel__jobs li')).toHaveCount(4);
+    await expect(page.locator('.contato-panel__footer')).toContainText('Brasília, Brasil');
+    await expect(page.locator('.contato-panel__footer')).toContainText('Designer');
     await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
     await expect(page.locator('a[href*="instagram"]')).toHaveCount(0);
     await expect(page.getByText('gabi@archive.com')).toHaveCount(0);
+  });
+
+  test('should use DynamicTitle for Estudos/Trabalhos and omit Clientes/Branding headings', async ({
+    page,
+  }) => {
+    await page.goto('/contato');
+
+    await expect(page.locator('.contato-panel__trajectory .dynamic-title')).toHaveCount(2);
+    await expect(page.locator('.contato-panel__trajectory .dynamic-title').first()).toContainText(
+      'Estudos'
+    );
+    await expect(page.locator('.contato-panel__trajectory .dynamic-title').nth(1)).toContainText(
+      'Trabalhos'
+    );
+    await expect(page.locator('.contato-panel__clients .dynamic-title')).toHaveCount(0);
+    await expect(page.locator('.contato-panel__branding .dynamic-title')).toHaveCount(0);
+    await expect(page.locator('.contato-panel h2', { hasText: 'Clientes' })).toHaveCount(0);
+    await expect(page.locator('.contato-panel h2', { hasText: 'Branding' })).toHaveCount(0);
+    await expect(page.locator('.contato-panel .halo-title')).toHaveCount(0);
+  });
+
+  test('panel should fit the locked viewport without document scroll', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'panel fit-without-inner-scroll is a desktop mockup constraint');
+    await page.goto('/contato');
+
+    const metrics = await page.evaluate(() => ({
+      client: document.documentElement.clientHeight,
+      scroll: document.documentElement.scrollHeight,
+      panelScroll: document.querySelector('.contato-panel')?.scrollHeight ?? 0,
+      panelClient: document.querySelector('.contato-panel')?.clientHeight ?? 0,
+    }));
+
+    expect(metrics.scroll).toBeLessThanOrEqual(metrics.client + 1);
+    expect(metrics.panelScroll).toBeLessThanOrEqual(metrics.panelClient + 1);
   });
 });

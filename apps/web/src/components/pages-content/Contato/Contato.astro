@@ -1,14 +1,14 @@
 ---
 /**
  * Painel institucional de `/contato` (espelho escuro do About Me, prancha 14).
- * Mesmo conteúdo de `site.json` no banco de mídia (ADR 010); tipografia e
- * halo claros. Títulos "Clientes"/"Branding" ficam visíveis (item 7.32).
+ * Mesmo conteúdo de `site.json` no banco de mídia (ADR 010). Headings no
+ * sistema do About (`DynamicTitle` claro). A prancha não mostra "Clientes" /
+ * "Branding" — só as listas e "Estudos Trabalhos".
  */
 import { fetchSiteConfig } from '@gabi/catalog/fetch';
-import HaloTitle from '../../ui/HaloTitle/HaloTitle.astro';
+import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
 const { about } = await fetchSiteConfig();
-const haloColor = '#FDC5F6';
 ---
 
 <section class="contato-panel" tabindex="0">
@@ -35,14 +35,7 @@ const haloColor = '#FDC5F6';
   <div class="contato-panel__rule" aria-hidden="true" />
 
   <div class="contato-panel__clients">
-    <HaloTitle
-      text="Clientes"
-      tag="h2"
-      size="2xl"
-      haloColor={haloColor}
-      class="contato-panel__heading"
-    />
-    <ul class="contato-panel__list">
+    <ul class="contato-panel__list" aria-label="Clientes">
       {about.clients.map((client) => (
         <li>{client}</li>
       ))}
@@ -51,14 +44,7 @@ const haloColor = '#FDC5F6';
 
   <div class="contato-panel__side">
     <div class="contato-panel__branding">
-      <HaloTitle
-        text="Branding"
-        tag="h2"
-        size="2xl"
-        haloColor={haloColor}
-        class="contato-panel__heading"
-      />
-      <ul class="contato-panel__list">
+      <ul class="contato-panel__list" aria-label="Branding">
         {about.branding.map((entry) => (
           <li>{entry}</li>
         ))}
@@ -66,18 +52,11 @@ const haloColor = '#FDC5F6';
     </div>
 
     <div class="contato-panel__trajectory">
-      <HaloTitle
-        text="Estudos"
-        tag="h2"
-        size="2xl"
-        haloColor={haloColor}
-        class="contato-panel__heading"
-      />
-      <HaloTitle
+      <DynamicTitle text="Estudos" tag="h2" size="2xl" class="contato-panel__heading" />
+      <DynamicTitle
         text="Trabalhos"
         tag="h2"
         size="2xl"
-        haloColor={haloColor}
         class="contato-panel__heading contato-panel__heading--stacked"
       />
       <ul class="contato-panel__jobs">

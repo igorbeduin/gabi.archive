@@ -96,6 +96,13 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     return false;
   });
 
+  if (usable.length === 0 && mode === 'replace' && previous && previous.order.length > 0) {
+    warnings.push(
+      'archive: no stills found; keeping the previous catalog (refusing empty replace)'
+    );
+    return { manifest: previous, assets: [], droppedKeys: [], warnings };
+  }
+
   const planned = usable.map((file) => {
     const entry = sidecarEntry(sidecar, file);
     const parsed = parseTitleAndDate(file.fileName);

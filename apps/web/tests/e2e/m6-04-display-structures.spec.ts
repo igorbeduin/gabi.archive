@@ -121,12 +121,14 @@ test.describe('Archive tooltip (M6-04)', () => {
   test('long tooltip title truncates with ellipsis', async ({ page }) => {
     await page.goto('/archive');
 
-    const longestTitle = await page.locator('[data-archive-set] .archive-item').evaluateAll((els) => {
-      const titles = els
-        .map((el) => el.getAttribute('data-archive-title') || '')
-        .sort((a, b) => b.length - a.length);
-      return titles[0] || '';
-    });
+    const longestTitle = await page
+      .locator('[data-archive-set] .archive-item')
+      .evaluateAll((els) => {
+        const titles = els
+          .map((el) => el.getAttribute('data-archive-title') || '')
+          .sort((a, b) => b.length - a.length);
+        return titles[0] || '';
+      });
     expect(longestTitle.length).toBeGreaterThan(20);
 
     const longItem = page

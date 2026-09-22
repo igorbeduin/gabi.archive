@@ -157,6 +157,16 @@ describe('planArchive', () => {
     expect(plan.warnings.join(' ')).toContain('reel.mp4');
   });
 
+  it('refuses an empty replace so prune cannot wipe the live gallery', () => {
+    const previous = planArchive({ files: [file('flor.jpg')] }).manifest;
+    const plan = planArchive({ files: [], previous });
+
+    expect(plan.manifest.order).toEqual(['flor']);
+    expect(plan.droppedKeys).toEqual([]);
+    expect(plan.assets).toEqual([]);
+    expect(plan.warnings.join(' ')).toContain('refusing empty replace');
+  });
+
   it('still skips gifs in the gallery', () => {
     const plan = planArchive({ files: [file('loop.gif'), file('flor.jpg')] });
 

@@ -118,23 +118,45 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 
 ## Onde ficam as coisas
 
-| O que | Onde |
-| :--- | :--- |
-| Estado do projeto, roadmap, pendências | `PROJECT_HUB.md` |
-| Decisões de arquitetura e seus porquês | `docs/architecture/` (ADRs 001 a 009) |
-| Specs por milestone, com bloco "Estado Final" | `docs/specs/milestone-{2..6}/`, `milestone-9/` |
-| Auditoria visual: mockup contra o renderizado | `docs/specs/milestone-6/` |
-| Catálogos de mídia | `packages/catalog/`, [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md), [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md) |
-| Deploy Access / Google (admin) | `docs/deploy/cloudflare-access-admin.md` |
-| Senha pré-lançamento (só o portfólio) | `docs/deploy/cloudflare-pages-password.md` |
-| Procedência das imagens temporárias | `docs/placeholders-credits.md` (gerado; não editar à mão) |
-| Dossiê funcional original | `../gabi.archive/description.md` (fora do repositório, no wrapper do projeto) |
+- Trabalho a fazer (backlog vivo) → GitHub Issues + PRs abertos. Regras: `docs/agents/issue-tracker.md`
+- Labels de triagem → `docs/agents/triage-labels.md`
+- Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
+- Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
+- Backlog antigo congelado → `docs/history/milestones-archive.md`
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 009)
+- Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
+- Auditoria visual mockup × browser → `docs/specs/milestone-6/`
+- Catálogos de mídia → `packages/catalog/`, ADR 008, ADR 009
+- Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
+- Senha pré-lançamento (só o portfólio) → `docs/deploy/cloudflare-pages-password.md`
+- Procedência das imagens temporárias → `docs/placeholders-credits.md` (gerado; não editar à mão)
+- Dossiê funcional original → `../gabi.archive/description.md` (wrapper, fora do git)
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues + PRs de `igorbeduin/gabi.archive`, via `gh`. Ver `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Cinco papéis (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) mais tipo (`bug`/`feat`/`chore`/`docs`/`content`). Ver `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/domain.md`.
+
+### Como achar a próxima tarefa
+
+1. Ler `docs/agents/issue-tracker.md`.
+2. Rodar `gh issue list --state open --label ready-for-agent` e `gh pr list --state open`.
+3. Se ambos vazios, parar. Não vasculhar o arquivo histórico em busca de `[ ]`.
 
 ## O que não tocar
 
 - **`node_modules/`, `dist/`, `.astro/`, `playwright-report/`, `test-results/`** — gerados; nunca edite nem versione.
-- **Marcações `[x]` já concluídas no `PROJECT_HUB.md`** — não apague histórico de conclusão. Se algo foi de fato removido do código, desmarque e registre o motivo, mas não delete a linha.
-- **As branches `master` e `poc-structure`** — a segunda guarda o snapshot da PoC anterior, preservado para consulta. O trabalho corrente acontece em `interactive-coding`.
+- **Arquivo histórico** `docs/history/milestones-archive.md` — não reabrir checkboxes como backlog. **`PROJECT_HUB.md`** — não voltar a usá-lo como lista de tarefas.
+- **As branches `master` e `poc-structure`** — a segunda guarda o snapshot da PoC anterior, preservado para consulta. O trabalho corrente acontece em `main`; `master` e `poc-structure` não são para trabalho novo.
 - **Assets em `apps/web/public/`** — não apague mídia sem confirmação: parte dela é original de design e não tem outra cópia versionada.
 - **A branch `main`** — só atualiza via pull request. Nunca faça `git push` direto em `main`. O hook local `.githooks/pre-push` rejeita push para `refs/heads/main` (escape de emergência: `GABI_ALLOW_MAIN_PUSH=1`). Instale os hooks com `npm run hooks:install` (o script `prepare` também tenta configurar `core.hooksPath` após `npm install`). **Limitação:** o hook é local e burlável. Proteção real no GitHub (branch protection / rulesets) exige repositório público ou plano pago — está fora do escopo escolhido.
 
@@ -145,13 +167,13 @@ Conventional Commits, com escopo quando fizer sentido:
 ```
 feat(seo): implementa SeoHead.astro e tags estruturais
 fix(video): para a execução do video global ao mudar de rota
-docs(hub): sincroniza PROJECT_HUB com o estado real
+docs(agents): aponta o tracking para GitHub Issues
 ```
 
 Prefixos em uso no repositório: `feat`, `fix`, `docs`, `style`, `test`, `perf`, `refactor`, `chore`. Um commit por unidade lógica de mudança — evite o commit único e gigante no fim do trabalho.
 
 ## Documentação é parte da entrega
 
-O `PROJECT_HUB.md` é a fonte de verdade sobre o estado do projeto e **não pode mentir**. Qualquer mudança que altere a realidade do repositório — tarefa concluída, escopo alterado, decisão técnica tomada — precisa ser refletida nele no mesmo trabalho.
+O backlog vivo é o GitHub. Qualquer mudança de escopo vira issue (abrir, comentar, fechar) — não um checkbox em markdown.
 
-Decisão de arquitetura tomada na prática vira ADR. Se você escolheu uma biblioteca, um formato de arquivo ou um padrão e a escolha tem alternativas defensáveis, ela merece um ADR novo em `docs/architecture/`, com Contexto, Opções Consideradas, Decisão e Consequências.
+Decisão de arquitetura tomada na prática vira ADR em `docs/architecture/`, com Contexto, Opções Consideradas, Decisão e Consequências. Termo de domínio novo ou alterado atualiza `CONTEXT.md` no mesmo trabalho.

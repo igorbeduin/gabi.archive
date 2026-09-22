@@ -1,0 +1,19 @@
+name: Chore
+description: Manutenção, dívida técnica ou tarefa sem impacto de produto
+title: "chore: "
+labels: ["needs-triage", "chore"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: O que precisa mudar e por quê.
+    validations:
+      required: true
+  - type: textarea
+    id: accept
+    attributes:
+      label: Aceite
+      description: Como saber que acabou.
+    validations:
+      required: true

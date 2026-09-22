@@ -1,0 +1,26 @@
+name: Feature
+description: Trabalho novo de produto ou código
+title: "feat: "
+labels: ["needs-triage", "feat"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: O que se quer e por quê. Usar termos de CONTEXT.md.
+    validations:
+      required: true
+  - type: textarea
+    id: accept
+    attributes:
+      label: Aceite
+      description: Como saber que acabou. Lista de critérios.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notas
+      description: ADRs, arquivos, bloqueios.
+    validations:
+      required: false

@@ -1,32 +1,32 @@
 {
   "version": 1,
   "kind": "gabi-archive-db",
-  "generatedAt": "2026-09-22T21:11:32.167Z",
+  "generatedAt": "2026-09-22T22:15:48.779Z",
   "generatedBy": "db:ingest",
   "config": {
     "path": "site.json",
-    "updatedAt": "2026-09-22T21:11:32.167Z"
+    "updatedAt": "2026-09-22T22:15:48.779Z"
   },
   "catalogs": {
     "archive": {
       "path": "archive.manifest.json",
-      "count": 50,
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "count": 49,
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     "branding": {
       "path": "branding.manifest.json",
       "count": 3,
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     "trabalhos": {
       "path": "trabalhos.manifest.json",
       "count": 3,
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     "colagens": {
       "path": "colagens.manifest.json",
       "count": 16,
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     }
   },
   "projects": [
@@ -35,42 +35,42 @@
       "category": "trabalhos",
       "path": "showcase/a-leste.json",
       "title": "A Leste",
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     {
       "slug": "catarine-camargo",
       "category": "branding",
       "path": "showcase/catarine-camargo.json",
       "title": "Catarine Camargo",
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     {
       "slug": "djs-gostosas",
       "category": "trabalhos",
       "path": "showcase/djs-gostosas.json",
       "title": "Djs Gostosas",
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     {
       "slug": "fylhas-do-dragao",
       "category": "trabalhos",
       "path": "showcase/fylhas-do-dragao.json",
       "title": "Fylhas do Dragão",
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     {
       "slug": "langart",
       "category": "branding",
       "path": "showcase/langart.json",
       "title": "Langart",
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     },
     {
       "slug": "leticia-piercer",
       "category": "branding",
       "path": "showcase/leticia-piercer.json",
       "title": "Leticila Piercer",
-      "updatedAt": "2026-09-22T21:11:32.167Z"
+      "updatedAt": "2026-09-22T22:15:48.779Z"
     }
   ],
   "mediaPrefixes": [

@@ -121,13 +121,10 @@ test.describe('Contato as dark About mirror (M6-05)', () => {
   }) => {
     await page.goto('/contato');
 
-    await expect(page.locator('.contato-panel__trajectory .dynamic-title')).toHaveCount(2);
-    await expect(page.locator('.contato-panel__trajectory .dynamic-title').first()).toContainText(
-      'Estudos'
-    );
-    await expect(page.locator('.contato-panel__trajectory .dynamic-title').nth(1)).toContainText(
-      'Trabalhos'
-    );
+    await expect(page.locator('h2.contato-panel__heading')).toHaveCount(2);
+    await expect(page.locator('h2.contato-panel__heading').first()).toContainText('Estudos');
+    await expect(page.locator('h2.contato-panel__heading').nth(1)).toContainText('Trabalhos');
+    await expect(page.locator('.contato-panel__trajectory > .dynamic-title')).toHaveCount(2);
     await expect(page.locator('.contato-panel__clients .dynamic-title')).toHaveCount(0);
     await expect(page.locator('.contato-panel__branding .dynamic-title')).toHaveCount(0);
     await expect(page.locator('.contato-panel h2', { hasText: 'Clientes' })).toHaveCount(0);

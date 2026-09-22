@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import ffmpegStatic from 'ffmpeg-static';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import {
   extOf,
   isIgnoredEntry,
@@ -170,7 +170,7 @@ export function canCopyVerbatim(file: ScannedFile, key: string, maxWidth: number
 
 export type ObjectBody = { body: Uint8Array; contentType: string };
 
-async function encodeSharpPipeline(pipeline: sharp.Sharp, targetExt: string): Promise<Buffer> {
+async function encodeSharpPipeline(pipeline: Sharp, targetExt: string): Promise<Buffer> {
   if (targetExt === 'webp') {
     return pipeline.webp({ quality: 82 }).toBuffer();
   }

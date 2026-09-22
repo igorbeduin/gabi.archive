@@ -97,15 +97,27 @@ async function main(): Promise<void> {
   if (!colagens) {
     fail(`${DB_DOCUMENT.catalog('colagens')} ausente no mirror`);
   } else {
+    const addStill = (key: string, ext?: string) => {
+      const keyExt = extOf(key);
+      if (keyExt === 'jpg' || keyExt === 'png' || keyExt === 'webp' || keyExt === 'avif') {
+        mediaUrls.add(resolveMediaUrl(key));
+        return;
+      }
+      const fallback = ext === 'jpg' || ext === 'png' ? ext : 'png';
+      mediaUrls.add(resolveMediaUrl(`${key}.${fallback}`));
+      for (const derivative of DERIVATIVE_EXTS) {
+        mediaUrls.add(resolveMediaUrl(`${key}.${derivative}`));
+      }
+    };
     for (const id of colagens.order) {
       const item = colagens.items[id];
       if (!item) {
         continue;
       }
-      mediaUrls.add(resolveMediaUrl(item.key));
-      if (item.ext && !item.key.endsWith(`.${item.ext}`)) {
-        mediaUrls.add(resolveMediaUrl(`${item.key}.${item.ext}`));
-      }
+      addStill(item.key, item.ext);
+    }
+    if (colagens.background) {
+      addStill(colagens.background.key, colagens.background.ext);
     }
   }
 

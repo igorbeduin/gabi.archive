@@ -24,8 +24,12 @@ export {
 } from './db-schemas';
 export {
   type ArchiveEntry,
+  type ColagensBackgroundEntry,
+  type ColagensEntry,
+  colagensBackgroundEntry,
   type DirectoryEntry,
   listArchiveEntries,
+  listColagensEntries,
   listDirectoryEntries,
 } from './entries';
 export {
@@ -42,6 +46,8 @@ export {
   ArchiveItemSchema,
   type ArchiveManifest,
   ArchiveManifestSchema,
+  type ColagensBackground,
+  ColagensBackgroundSchema,
   type ColagensItem,
   ColagensItemSchema,
   type ColagensManifest,

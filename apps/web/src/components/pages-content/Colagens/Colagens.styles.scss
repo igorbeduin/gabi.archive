@@ -90,83 +90,24 @@ $colagens-board-radius: 2.25rem; // 36px
   inset: 0;
 }
 
+.colagens__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
 .colagens__piece {
   position: absolute;
-}
-
-.colagens__piece--flor {
-  top: 12%;
-  left: 8%;
-  width: 36%;
-  z-index: 2;
-}
-
-.colagens__piece--polaroid {
-  top: 16%;
-  right: 6%;
-  width: 28%;
-  z-index: 3;
-}
-
-.colagens__piece--chaveiro {
-  bottom: 14%;
-  left: 6%;
-  width: 22%;
-  z-index: 4;
-}
-
-.colagens__piece--estrela {
-  top: 8%;
-  left: 46%;
-  width: 10%;
-  z-index: 6;
-}
-
-.colagens__piece--coelho-head {
-  top: 36%;
-  right: 10%;
-  width: 26%;
-  z-index: 5;
-}
-
-.colagens__piece--coelho-full {
-  bottom: 10%;
-  right: 8%;
-  width: 28%;
-  z-index: 3;
-}
-
-.colagens__piece--relogio {
-  top: 7%;
-  right: 24%;
-  width: 22%;
-  z-index: 4;
-}
-
-.colagens__piece--perolas {
-  bottom: 18%;
-  left: 32%;
-  width: 32%;
-  z-index: 5;
 }
 
 @media (max-width: $bp-tablet) {
   .colagens__chrome {
     width: min(42rem, calc(100% - 2rem));
     bottom: calc(#{$gutter} + 0.25rem);
-  }
-
-  .colagens__piece--flor {
-    top: 14%;
-    left: 4%;
-  }
-
-  .colagens__piece--polaroid {
-    top: 14%;
-    right: 3%;
-  }
-
-  .colagens__piece--perolas {
-    left: 18%;
   }
 }

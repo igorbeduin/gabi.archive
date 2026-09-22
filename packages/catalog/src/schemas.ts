@@ -54,11 +54,21 @@ export const ColagensItemSchema = z.object({
   scale: z.number().positive().default(1),
 });
 
+export const ColagensBackgroundSchema = z.object({
+  key: z.string().min(1),
+  alt: z.string(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+});
+
 export const ColagensManifestSchema = z.object({
   version: z.literal(1),
   catalog: z.literal('colagens'),
   order: z.array(z.string().min(1)),
   items: z.record(z.string(), ColagensItemSchema),
+  /** Stage backdrop. Not a draggable piece and not part of `order`. */
+  background: ColagensBackgroundSchema.optional(),
 });
 
 export const ShowcaseMediaItemSchema = z.object({
@@ -84,6 +94,7 @@ export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
 export type DirectoryItem = z.infer<typeof DirectoryItemSchema>;
 export type DirectoryManifest = z.infer<typeof DirectoryManifestSchema>;
 export type ColagensItem = z.infer<typeof ColagensItemSchema>;
+export type ColagensBackground = z.infer<typeof ColagensBackgroundSchema>;
 export type ColagensManifest = z.infer<typeof ColagensManifestSchema>;
 export type ShowcaseMediaItem = z.infer<typeof ShowcaseMediaItemSchema>;
 export type ShowcaseCase = z.infer<typeof ShowcaseCaseSchema>;

@@ -5,15 +5,16 @@
  *   projetos/<Projeto>/…  → one Branding (or Trabalhos) listing entry + one
  *                           Showcase page per folder
  *   archive/…             → the whole Acervo gallery
+ *   colagens/…            → stickers for /colagens (`colagem12` is the backdrop)
  *
  * Writes the git mirror under `packages/catalog/db` and, with `--push`, the
  * objects and documents to R2.
  *
  * Usage:
- *   npm run db:ingest -- [--only=projetos|archive] [--mode=replace|merge]
+ *   npm run db:ingest -- [--only=projetos|archive|colagens] [--mode=replace|merge]
  *                        [--category=branding|trabalhos] [--projetos=DIR]
- *                        [--archive=DIR] [--max-width=2400] [--push] [--prune]
- *                        [--out=DIR] [--dry-run] [--bucket=NAME]
+ *                        [--archive=DIR] [--colagens=DIR] [--max-width=2400]
+ *                        [--push] [--prune] [--out=DIR] [--dry-run] [--bucket=NAME]
  */
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { DB_DOCUMENT } from '../src/db-paths.ts';
 import { mimeOf } from '../src/ingest/media-kind.ts';
 import { planArchive } from '../src/ingest/plan-archive.ts';
+import { planColagens } from '../src/ingest/plan-colagens.ts';
 import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
 import type { PlannedAsset } from '../src/ingest/types.ts';
 import { type ProjectMeta, parseArchiveSidecar, parseProjectMeta } from '../src/ingest/types.ts';
@@ -35,6 +37,7 @@ import {
   listMirrorShowcaseSlugs,
   readMirrorArchive,
   readMirrorCases,
+  readMirrorColagens,
   readMirrorDirectory,
   readMirrorJson,
   reindexMirror,
@@ -58,11 +61,12 @@ const ARCHIVE_SIDECARS = ['archive.json', 'acervo.json', 'metadata.json'];
 const GROUPING_DIRS = new Set(['branding', 'trabalhos']);
 
 type Args = {
-  only: 'projetos' | 'archive' | 'both';
+  only: 'projetos' | 'archive' | 'colagens' | 'both';
   mode: 'replace' | 'merge';
   category: 'branding' | 'trabalhos';
   projetosDir: string;
   archiveDir: string;
+  colagensDir: string;
   maxWidth: number;
   push: boolean;
   prune: boolean;
@@ -85,7 +89,7 @@ function parseArgs(argv: string[]): Args {
   const maxWidth = Number(flag(argv, 'max-width') || process.env.GABI_MAX_IMAGE_WIDTH);
 
   return {
-    only: only === 'projetos' || only === 'archive' ? only : 'both',
+    only: only === 'projetos' || only === 'archive' || only === 'colagens' ? only : 'both',
     mode: mode === 'merge' ? 'merge' : 'replace',
     category: category === 'trabalhos' ? 'trabalhos' : 'branding',
     projetosDir: path.resolve(
@@ -93,6 +97,9 @@ function parseArgs(argv: string[]): Args {
     ),
     archiveDir: path.resolve(
       flag(argv, 'archive') || process.env.GABI_ARCHIVE_DIR || path.join(REPO_ROOT, 'archive')
+    ),
+    colagensDir: path.resolve(
+      flag(argv, 'colagens') || process.env.GABI_COLAGENS_DIR || path.join(REPO_ROOT, 'colagens')
     ),
     maxWidth: Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : DEFAULT_MAX_WIDTH,
     push: argv.includes('--push'),
@@ -264,8 +271,9 @@ async function main(): Promise<void> {
   console.log('Ingest do banco de mídia (ADR 010)');
   console.log(`  modo: ${args.mode}${args.dryRun ? ' (dry-run)' : ''}`);
 
-  const doProjects = args.only !== 'archive';
-  const doArchive = args.only !== 'projetos';
+  const doProjects = args.only === 'both' || args.only === 'projetos';
+  const doArchive = args.only === 'both' || args.only === 'archive';
+  const doColagens = args.only === 'colagens';
 
   if (doProjects) {
     if (!(await directoryExists(args.projetosDir))) {
@@ -336,6 +344,30 @@ async function main(): Promise<void> {
       droppedKeys.push(...plan.droppedKeys);
       documents.push([DB_DOCUMENT.catalog('archive'), plan.manifest]);
       console.log(`  archive: ${plan.manifest.order.length} peças`);
+    }
+  }
+
+  if (doColagens) {
+    if (!(await directoryExists(args.colagensDir))) {
+      console.log(`  colagens: pasta ausente (${args.colagensDir}) — nada a fazer`);
+    } else {
+      const files = await scanMedia(args.colagensDir, { maxWidth: args.maxWidth });
+      for (const file of files) {
+        byRelPath.set(file.relPath, file);
+      }
+      const plan = planColagens({
+        files,
+        previous: (await readMirrorColagens()) || undefined,
+        mode: args.mode,
+      });
+
+      warnings.push(...plan.warnings);
+      assets.push(...plan.assets);
+      droppedKeys.push(...plan.droppedKeys);
+      documents.push([DB_DOCUMENT.catalog('colagens'), plan.manifest]);
+      console.log(
+        `  colagens: ${plan.manifest.order.length} peças${plan.manifest.background ? ' + fundo' : ''}`
+      );
     }
   }
 

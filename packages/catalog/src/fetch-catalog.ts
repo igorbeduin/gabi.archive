@@ -21,8 +21,18 @@ export {
   readDbDocument,
 } from './db-client';
 export type { CatalogName } from './db-paths';
-export type { ArchiveEntry, DirectoryEntry } from './entries';
-export { listArchiveEntries, listDirectoryEntries } from './entries';
+export type {
+  ArchiveEntry,
+  ColagensBackgroundEntry,
+  ColagensEntry,
+  DirectoryEntry,
+} from './entries';
+export {
+  colagensBackgroundEntry,
+  listArchiveEntries,
+  listColagensEntries,
+  listDirectoryEntries,
+} from './entries';
 
 export async function fetchCatalog(name: 'archive'): Promise<ArchiveManifest>;
 export async function fetchCatalog(name: 'branding' | 'trabalhos'): Promise<DirectoryManifest>;

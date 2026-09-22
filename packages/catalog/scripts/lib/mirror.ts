@@ -122,6 +122,7 @@ export async function listMirrorDocuments(): Promise<string[]> {
     DB_DOCUMENT.catalog('archive'),
     DB_DOCUMENT.catalog('branding'),
     DB_DOCUMENT.catalog('trabalhos'),
+    DB_DOCUMENT.catalog('colagens'),
     ...slugs.map((slug) => DB_DOCUMENT.showcase(slug)),
     DB_DOCUMENT.index,
   ].filter((documentPath) => existsSync(mirrorPath(documentPath)));

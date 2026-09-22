@@ -122,7 +122,7 @@ Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploa
 | Field | Value |
 | :--- | :--- |
 | Root directory | *(empty / repo root)* |
-| Build command | `npm run pages:build` |
+| Build command | `npm run pages:build` (also copies `apps/web/functions` to `/functions` for the password gate) |
 | Build output directory | `apps/web/dist` |
 
 The admin app stays **CLI deploy** until you add a second Pages Git project.

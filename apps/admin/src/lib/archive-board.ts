@@ -2,10 +2,20 @@ import {
   type ArchiveItem,
   type ArchiveManifest,
   parseArchiveManifest,
+  resolveMediaImageUrl,
   resolveMediaUrl,
 } from '@gabi/catalog';
 import { deleteObject, fetchCatalogFromR2, putCatalog, uploadMedia } from '@lib/admin-api';
-import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
+import {
+  bulkDeleteLabel,
+  clearSelection,
+  escapeHtml,
+  moveId,
+  selectVisible,
+  showToast,
+  toggleInSet,
+  uniqueId,
+} from '@lib/board-ui';
 import { archiveExtFromFile, readImageSize, versionedObjectKey } from '@lib/media-keys';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -16,39 +26,95 @@ function requireEl(root: HTMLElement, selector: string): HTMLElement {
   return el;
 }
 
+const KEY_HAS_EXT = /\.[a-z0-9]{2,5}$/i;
+
 function previewSrc(item: ArchiveItem): string {
+  if (item.key.endsWith('/pending.jpg')) {
+    return '';
+  }
   try {
-    return resolveMediaUrl(item.key);
+    return resolveMediaImageUrl(item.key, item.ext);
   } catch {
     return '';
   }
 }
 
-export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
-  const ssgNode = root.querySelector('[data-ssg-manifest]');
-  const fallback = parseArchiveManifest(JSON.parse(ssgNode?.textContent || '{}'));
-
-  let source: 'r2' | 'ssg' = 'ssg';
-  let manifest: ArchiveManifest;
-  try {
-    manifest = parseArchiveManifest(await fetchCatalogFromR2('archive'));
-    source = 'r2';
-  } catch {
-    manifest = fallback;
+function previewMarkup(item: ArchiveItem, emptyLabel: string): string {
+  const src = previewSrc(item);
+  if (!src) {
+    return `<div class="board__card-empty">${emptyLabel}</div>`;
   }
+  const alt = escapeHtml(item.alt || item.title);
+  const img = `<img src="${escapeHtml(src)}" alt="${alt}" />`;
+  if (KEY_HAS_EXT.test(item.key)) {
+    return img;
+  }
+  const stem = resolveMediaUrl(item.key);
+  return `<picture>
+    <source srcset="${escapeHtml(`${stem}.avif`)}" type="image/avif" />
+    <source srcset="${escapeHtml(`${stem}.webp`)}" type="image/webp" />
+    ${img}
+  </picture>`;
+}
 
+function bindBrokenImageFallback(host: HTMLElement) {
+  if (host.dataset.imgErrorBound === 'true') {
+    return;
+  }
+  host.dataset.imgErrorBound = 'true';
+  host.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) {
+        return;
+      }
+      // Skip speculative <picture> source failures; only replace a finished broken img.
+      if (!target.complete || target.naturalWidth > 0) {
+        return;
+      }
+      const empty = document.createElement('div');
+      empty.className = 'board__card-empty';
+      empty.textContent = 'Falha ao carregar';
+      const replace = target.closest('picture') ?? target;
+      replace.replaceWith(empty);
+    },
+    { capture: true }
+  );
+}
+
+export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
+  let manifest: ArchiveManifest | null = null;
   let selectedId: string | null = null;
   let search = '';
   let dirty = false;
   let saving = false;
   const pendingDeletes = new Set<string>();
+  const bulkSelected = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
   const countEl = root.querySelector('[data-total-count]');
-  const sourceEl = root.querySelector('[data-catalog-source]');
+  const r2StatusEl = root.querySelector('[data-r2-status]');
   const searchInput = root.querySelector('[data-search-input]');
   const saveBtn = root.querySelector('[data-action="save"]');
+
+  function setR2Status(connected: boolean) {
+    if (!(r2StatusEl instanceof HTMLElement)) {
+      return;
+    }
+    r2StatusEl.textContent = connected ? 'R2 Conectado' : 'R2 off';
+    r2StatusEl.classList.toggle('is-connected', connected);
+  }
+
+  function renderLoadError() {
+    if (countEl) {
+      countEl.textContent = '0';
+    }
+    listEl.innerHTML =
+      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
+    inspectorEl.innerHTML = '';
+  }
 
   function markDirty(next = true) {
     dirty = next;
@@ -57,10 +123,28 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
   }
 
+  function syncBulkToolbar() {
+    const bulkDeleteBtn = root.querySelector('[data-action="bulk-delete"]');
+    if (bulkDeleteBtn instanceof HTMLButtonElement) {
+      bulkDeleteBtn.disabled = bulkSelected.size === 0;
+      bulkDeleteBtn.textContent = bulkDeleteLabel(bulkSelected.size);
+    }
+  }
+
+  function enqueueArchiveDeletes(item: ArchiveItem) {
+    if (item.key && !item.key.endsWith('/pending.jpg')) {
+      pendingDeletes.add(item.key);
+    }
+  }
+
   function visibleIds(): string[] {
+    const current = manifest;
+    if (!current) {
+      return [];
+    }
     const q = search.trim().toLowerCase();
-    return manifest.order.filter((id) => {
-      const item = manifest.items[id];
+    return current.order.filter((id) => {
+      const item = current.items[id];
       if (!item) {
         return false;
       }
@@ -75,25 +159,28 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   }
 
   function renderList() {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
     const ids = visibleIds();
     if (countEl) {
-      countEl.textContent = String(manifest.order.length);
-    }
-    if (sourceEl) {
-      sourceEl.textContent = source === 'r2' ? 'Catálogo R2' : 'Catálogo local';
+      countEl.textContent = String(current.order.length);
     }
 
     listEl.innerHTML = ids
       .map((id) => {
-        const item = manifest.items[id];
+        const item = current.items[id];
         if (!item) {
           return '';
         }
-        const src = previewSrc(item);
         const selected = id === selectedId ? ' is-selected' : '';
-        return `<article class="board__card${selected}" data-item="${escapeHtml(id)}">
+        const bulkClass = bulkSelected.has(id) ? ' is-bulk-selected' : '';
+        const title = item.title || item.id;
+        return `<article class="board__card${selected}${bulkClass}" data-item="${escapeHtml(id)}">
+          <input type="checkbox" class="board__card-check" data-action="bulk-toggle" data-id="${escapeHtml(id)}" aria-label="Selecionar ${escapeHtml(title)}"${bulkSelected.has(id) ? ' checked' : ''} />
           <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
-            ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.alt || item.title)}" />` : '<div class="board__card-empty">Sem arquivo</div>'}
+            ${previewMarkup(item, 'Sem arquivo')}
             <h2 class="board__card-title" data-item-title>${escapeHtml(item.title || item.id)}</h2>
             <p class="board__card-meta">${escapeHtml(item.date || '')}</p>
           </button>
@@ -104,9 +191,14 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         </article>`;
       })
       .join('');
+    syncBulkToolbar();
   }
 
   function renderInspector() {
+    if (!manifest) {
+      inspectorEl.innerHTML = '';
+      return;
+    }
     const item = selectedId ? manifest.items[selectedId] : null;
     if (!item) {
       inspectorEl.innerHTML = `<div class="inspector__empty" data-inspector-empty>
@@ -115,10 +207,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    const src = previewSrc(item);
     inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
       <div class="inspector__preview">
-        ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.alt || item.title)}" />` : '<div class="board__card-empty">Envie o arquivo</div>'}
+        ${previewMarkup(item, 'Envie o arquivo')}
       </div>
       <label class="inspector__label">Arquivo
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
@@ -177,16 +268,97 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     pendingDeletes.clear();
   }
 
+  async function loadFromR2() {
+    try {
+      manifest = parseArchiveManifest(await fetchCatalogFromR2('archive'));
+      setR2Status(true);
+      markDirty(false);
+      renderList();
+      renderInspector();
+    } catch {
+      manifest = null;
+      selectedId = null;
+      setR2Status(false);
+      renderLoadError();
+    }
+  }
+
   root.addEventListener('click', async (event) => {
     const target = (event.target as HTMLElement).closest('[data-action]');
     if (!(target instanceof HTMLElement)) {
       return;
     }
     const action = target.dataset.action;
+    if (action === 'retry') {
+      await loadFromR2();
+      return;
+    }
+    if (!manifest) {
+      return;
+    }
     const id = target.dataset.id || selectedId;
 
     if (action === 'select' && id) {
       select(id);
+      return;
+    }
+
+    if (action === 'bulk-toggle') {
+      return;
+    }
+
+    if (action === 'select-visible') {
+      selectVisible(bulkSelected, visibleIds());
+      renderList();
+      return;
+    }
+
+    if (action === 'clear-selection') {
+      clearSelection(bulkSelected);
+      renderList();
+      return;
+    }
+
+    if (action === 'bulk-delete') {
+      const current = manifest;
+      if (!current) {
+        return;
+      }
+      const ids = [...bulkSelected].filter((entry) => current.items[entry]);
+      if (ids.length === 0) {
+        return;
+      }
+      const titles = ids.map((entry) => current.items[entry]?.title || entry);
+      const heading = ids.length === 1 ? 'Apagar 1 item?' : `Apagar ${ids.length} itens?`;
+      const preview = titles.slice(0, 8).join('\n');
+      const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
+      if (!window.confirm(`${heading}\n\n${preview}${extra}`)) {
+        return;
+      }
+      const items = { ...current.items };
+      for (const entry of ids) {
+        const item = items[entry];
+        if (!item) {
+          continue;
+        }
+        enqueueArchiveDeletes(item);
+        delete items[entry];
+        bulkSelected.delete(entry);
+      }
+      const removed = new Set(ids);
+      manifest = {
+        ...current,
+        order: current.order.filter((entry) => !removed.has(entry)),
+        items,
+      };
+      markDirty();
+      if (selectedId && removed.has(selectedId)) {
+        select(null);
+      } else {
+        renderList();
+        renderInspector();
+      }
+      showToast(root, 'Itens removidos da lista. Salve para persistir.');
       return;
     }
 
@@ -237,11 +409,10 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       if (!window.confirm(`Apagar “${item.title || item.id}”?`)) {
         return;
       }
-      if (item.key && !item.key.endsWith('/pending.jpg')) {
-        pendingDeletes.add(item.key);
-      }
+      enqueueArchiveDeletes(item);
       const items = { ...manifest.items };
       delete items[selectedId];
+      bulkSelected.delete(selectedId);
       manifest = {
         ...manifest,
         order: manifest.order.filter((entry) => entry !== selectedId),
@@ -257,8 +428,12 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       if (saving) {
         return;
       }
-      const missingFile = manifest.order.some((entry) =>
-        manifest.items[entry]?.key.endsWith('/pending.jpg')
+      const current = manifest;
+      if (!current) {
+        return;
+      }
+      const missingFile = current.order.some((entry) =>
+        current.items[entry]?.key.endsWith('/pending.jpg')
       );
       if (missingFile) {
         showToast(root, 'Envie o arquivo de cada item novo antes de salvar.');
@@ -267,13 +442,12 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       saving = true;
       markDirty(dirty);
       try {
-        parseArchiveManifest(manifest);
-        const result = await putCatalog('archive', manifest);
+        parseArchiveManifest(current);
+        await putCatalog('archive', current);
         await persistDeletes();
-        source = result.storedInR2 ? 'r2' : source;
         markDirty(false);
         renderList();
-        showToast(root, result.storedInR2 ? 'Salvo no R2.' : 'Validado (R2 ausente).');
+        showToast(root, 'Salvo no R2.');
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {
@@ -295,7 +469,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    const item = selectedId ? manifest.items[selectedId] : null;
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!item) {
       return;
     }
@@ -332,11 +506,26 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
 
   root.addEventListener('change', async (event) => {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement) || field.dataset.field !== 'file') {
+    if (!(field instanceof HTMLInputElement)) {
+      return;
+    }
+
+    if (field.dataset.action === 'bulk-toggle' && field.dataset.id) {
+      const id = field.dataset.id;
+      if (field.checked !== bulkSelected.has(id)) {
+        toggleInSet(bulkSelected, id);
+      }
+      const card = listEl.querySelector(`[data-item="${CSS.escape(id)}"]`);
+      card?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
+      syncBulkToolbar();
+      return;
+    }
+
+    if (field.dataset.field !== 'file') {
       return;
     }
     const file = field.files?.[0];
-    const item = selectedId ? manifest.items[selectedId] : null;
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!file || !item) {
       return;
     }
@@ -351,7 +540,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     searchInput.value = '';
   }
 
+  bindBrokenImageFallback(listEl);
+  bindBrokenImageFallback(inspectorEl);
+
   markDirty(false);
-  renderList();
-  renderInspector();
+  await loadFromR2();
 }

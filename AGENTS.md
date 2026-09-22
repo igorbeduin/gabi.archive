@@ -36,6 +36,7 @@ npm run typecheck
 npm test            # Vitest em todos os workspaces
 npm run test:e2e        # Playwright do portfólio
 npm run test:e2e:admin  # Playwright do painel
+npm run hooks:install   # core.hooksPath=.githooks (bloqueia push direto na main)
 npm run pages:deploy:web
 npm run pages:deploy:admin
 ```
@@ -88,6 +89,8 @@ Use os aliases `@ui/*`, `@pages-content/*`, `@lib/*` e `@layouts/*` a partir de 
 Cada peça continua num diretório próprio com `.astro` + arquivos colocalizados. **`ui` não importa `pages-content`.** O alias `@components/*` ainda aponta para `src/components/` (caminho completo).
 
 **Collage editor (Home):** use `CollageEditable` (wrapper Astro + slot + `CollageEditorConfig` JSON). Não reintroduza `variant="hint"|"nav"`. Presets e shape em `apps/web/src/components/ui/CollageEditable/README.md`.
+
+**Colagens playground (`/colagens`):** use `DragComposition` + `RotateComposition` + `ResizeComposition`. Sempre ativos (sem chip Editar / debug). Não use `CollageEditable` nesta rota.
 
 Os aliases `@styles/*` estão declarados no `tsconfig.json` do web mas não são usados hoje. O alias `@stores/*` e as deps Nano Stores foram **removidos** em 11/08/2026 (ADR 006 / 7.6).
 
@@ -155,6 +158,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 - **Arquivo histórico** `docs/history/milestones-archive.md` — não reabrir checkboxes como backlog. **`PROJECT_HUB.md`** — não voltar a usá-lo como lista de tarefas.
 - **As branches `master` e `poc-structure`** — a segunda guarda o snapshot da PoC anterior, preservado para consulta. O trabalho corrente acontece em `main`; `master` e `poc-structure` não são para trabalho novo.
 - **Assets em `apps/web/public/`** — não apague mídia sem confirmação: parte dela é original de design e não tem outra cópia versionada.
+- **A branch `main`** — só atualiza via pull request. Nunca faça `git push` direto em `main`. O hook local `.githooks/pre-push` rejeita push para `refs/heads/main` (escape de emergência: `GABI_ALLOW_MAIN_PUSH=1`). Instale os hooks com `npm run hooks:install` (o script `prepare` também tenta configurar `core.hooksPath` após `npm install`). **Limitação:** o hook é local e burlável. Proteção real no GitHub (branch protection / rulesets) exige repositório público ou plano pago — está fora do escopo escolhido.
 
 ## Convenção de commits
 

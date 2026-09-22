@@ -6,9 +6,9 @@
  * chrome (inputs / Save), no control-field layout math. Transform defaults are
  * applied as inline style so collage positions stay correct.
  *
- * **Play (Home landing + `/colagens`):** `initCollageEditable(root, { mode: 'play' })`
+ * **Play (Home landing):** `initCollageEditable(root, { mode: 'play' })`
  * binds drag/rotate/stack. Home scopes init to the sticker stage so the footer
- * nav is not a play piece. `/colagens` adds `persistKey` + recomeçar.
+ * nav is not a play piece. `/colagens` uses Drag/Rotate/ResizeComposition instead.
  *
  * **Debug chrome:** mounted only for `mode: 'debug'` (Save / numeric inputs).
  * Home no longer uses debug for collage — the Debug button is scroll HUD only.

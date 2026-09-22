@@ -4,8 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type ArchiveManifest,
+  type ColagensManifest,
   type DirectoryManifest,
   parseArchiveManifest,
+  parseColagensManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
   type ShowcaseCase,
@@ -14,12 +16,13 @@ import {
 export type { ArchiveEntry, DirectoryEntry } from './entries';
 export { listArchiveEntries, listDirectoryEntries } from './entries';
 
-export type CatalogName = 'archive' | 'branding' | 'trabalhos';
+export type CatalogName = 'archive' | 'branding' | 'trabalhos' | 'colagens';
 
 const FILE_BY_NAME: Record<CatalogName, string> = {
   archive: 'archive.manifest.json',
   branding: 'branding.manifest.json',
   trabalhos: 'trabalhos.manifest.json',
+  colagens: 'colagens.manifest.json',
 };
 
 function catalogsDir(): string {
@@ -73,12 +76,16 @@ async function loadManifestJson(name: CatalogName): Promise<unknown> {
 
 export async function fetchCatalog(name: 'archive'): Promise<ArchiveManifest>;
 export async function fetchCatalog(name: 'branding' | 'trabalhos'): Promise<DirectoryManifest>;
+export async function fetchCatalog(name: 'colagens'): Promise<ColagensManifest>;
 export async function fetchCatalog(
   name: CatalogName
-): Promise<ArchiveManifest | DirectoryManifest> {
+): Promise<ArchiveManifest | DirectoryManifest | ColagensManifest> {
   const data = await loadManifestJson(name);
   if (name === 'archive') {
     return parseArchiveManifest(data);
+  }
+  if (name === 'colagens') {
+    return parseColagensManifest(data);
   }
   return parseDirectoryManifest(data);
 }

@@ -1099,7 +1099,7 @@ describe('CollageEditable play mode', () => {
     expect(readCollageItemZ(main)).toBe(50);
   });
 
-  it('does not mount play save button on colagens stage', () => {
+  it('does not mount play save button on a non-home stage with persistKey', () => {
     const { items } = mountPlayCollage(['flor-suave']);
     initCollageEditable(document, { mode: 'play', persistKey: COLAGENS_STORAGE_KEY });
     expect(itemChrome(items[0], '[data-collage-play-save]')).toBeNull();

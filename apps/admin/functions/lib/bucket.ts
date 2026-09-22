@@ -1,4 +1,7 @@
+export const R2_BINDING_MISSING_ERROR = 'Binding R2 ausente neste ambiente.';
+
 export interface R2BucketLike {
+  get(key: string): Promise<{ text(): Promise<string> } | null>;
   put(
     key: string,
     value: ReadableStream | ArrayBuffer | ArrayBufferView | string,

@@ -14,8 +14,10 @@ SSR ships a **thin passthrough**: layout wrapper + slot + transform defaults,
 - Home landing: sticker stage (`#home-collage-stage`) — drag, rotate, stack.
   No persist. Pieces keep CSS sizes.
   Footer `HomeNavHint` / `HomeNav` stay **outside** the stage so they are not play pieces.
-- `/colagens`: same play bindings plus `persistKey` (`gabi:colagens`) and
-  `resetCollageEditable` (recomeçar). Pieces keep CSS sizes.
+
+`/colagens` does **not** use CollageEditable. It composes `DragComposition` +
+`RotateComposition` + `ResizeComposition` (always on) and persists via
+`gabi:colagens` (`initColagensCompositions`).
 
 **Debug mode** (`mode: 'debug'`, default): mounts Save / numeric inputs.
 Home’s Debug button no longer turns this on — it only toggles the scroll HUD.
@@ -56,18 +58,15 @@ import {
 </CollageEditable>
 ```
 
-Client: `initCollageEditable(stage, { mode: 'play' })` on Home, or
-`initCollageEditable(root, { mode: 'play', persistKey })` on `/colagens`.
+Client: `initCollageEditable(stage, { mode: 'play' })` on Home.
 Debug chrome (`ensureCollageControls`) mounts only in `mode: 'debug'`.
 
-**Play mode** (`initCollageEditable(root, { mode: 'play', persistKey })`, used
-by `/colagens` and the Home sticker stage): drag to move, rotate handle /
-Shift+drag / wheel to rotate, pointer down brings the piece to the front. No
-Save/inputs. Adds `.collage-editable--interactive` (grab/grabbing cursors).
-With `persistKey` (e.g. `gabi:colagens`), positions, rotations, and stack
-order are restored from `localStorage` on init and saved on pointerup (wheel
-is debounced). `resetCollageEditable(root, persistKey)` restores the CSS
-layout and clears the saved snapshot.
+**Play mode** (`initCollageEditable(root, { mode: 'play' })`, used by the Home
+sticker stage): drag to move, rotate handle / Shift+drag / wheel to rotate,
+pointer down brings the piece to the front. No Save/inputs. Adds
+`.collage-editable--interactive` (grab/grabbing cursors). Optional `persistKey`
+writes the layout to localStorage on pointerup. `resetCollageEditable(root, persistKey)`
+restores the CSS layout and clears the saved snapshot.
 
 Home Debug button: scroll HUD + dump only (`gabi-debug`). It does **not**
 mount collage Save/inputs.

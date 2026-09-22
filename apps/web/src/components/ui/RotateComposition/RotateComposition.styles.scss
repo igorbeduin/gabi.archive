@@ -1,0 +1,30 @@
+.rotate-composition {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, -0.35rem);
+  pointer-events: auto;
+}
+
+.rotate-composition__handle {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid $color-text-dark;
+  border-radius: 999px;
+  background: rgba(242, 242, 242, 0.95);
+  color: $color-text-dark;
+
+  svg {
+    display: block;
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 2px;
+  }
+}

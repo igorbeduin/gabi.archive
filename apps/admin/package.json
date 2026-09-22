@@ -11,6 +11,8 @@
     "prebuild": "node scripts/sync-brand-assets.mjs",
     "build": "astro build",
     "preview": "astro preview --port 4322",
+    "test": "vitest run && tsx --test tests/unit/r2-functions.test.ts",
+    "test:watch": "vitest",
     "test:e2e": "playwright test",
     "dev:e2e": "node scripts/sync-brand-assets.mjs && astro dev --port 4326",
     "typecheck": "astro check",
@@ -27,7 +29,9 @@
     "@playwright/test": "^1.62.1",
     "@types/node": "^26.1.2",
     "sass": "^1.102.0",
+    "tsx": "^4.23.13",
     "typescript": "^6.0.3",
+    "vitest": "^4.1.10",
     "wrangler": "^4.120.0"
   }
 }

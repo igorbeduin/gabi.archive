@@ -1,4 +1,10 @@
-import { type Env, errorMessage, getBucket, json } from '../../lib/bucket';
+import {
+  type Env,
+  errorMessage,
+  getBucket,
+  json,
+  R2_BINDING_MISSING_ERROR,
+} from '../../lib/bucket';
 import { isSafeR2ObjectKey } from '../../lib/safe-r2-key';
 
 export async function onRequestPost(context: { request: Request; env: Env }): Promise<Response> {
@@ -18,31 +24,22 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
 
     const bucket = getBucket(env);
-
-    if (bucket) {
-      await bucket.put(key, await file.arrayBuffer(), {
-        httpMetadata: {
-          contentType: file.type || 'application/octet-stream',
-          cacheControl: 'public, max-age=3600',
-        },
-      });
-
-      return json({
-        success: true,
-        key,
-        size: file.size,
-        type: file.type,
-        storedInR2: true,
-      });
+    if (!bucket) {
+      return json({ error: R2_BINDING_MISSING_ERROR }, 503);
     }
+
+    await bucket.put(key, await file.arrayBuffer(), {
+      httpMetadata: {
+        contentType: file.type || 'application/octet-stream',
+        cacheControl: 'public, max-age=3600',
+      },
+    });
 
     return json({
       success: true,
       key,
       size: file.size,
       type: file.type,
-      storedInR2: false,
-      message: 'Recebido. Binding R2 ausente neste ambiente.',
     });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 500);

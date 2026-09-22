@@ -67,3 +67,9 @@ export function resolveMediaUrl(key: string, baseUrl?: string): string {
   const base = getMediaBaseUrl();
   return `${base}/${cleanKey}`;
 }
+
+/** Resolve an image key to a loadable URL, appending `ext` when the key is a stem. */
+export function resolveMediaImageUrl(key: string, ext?: string): string {
+  const base = resolveMediaUrl(key);
+  return /\.[a-z0-9]{2,5}$/i.test(base) ? base : `${base}.${ext ?? 'jpg'}`;
+}

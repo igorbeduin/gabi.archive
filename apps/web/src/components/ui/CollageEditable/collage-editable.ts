@@ -7,9 +7,8 @@
  * Editor chrome is **not** in the Astro SSR markup (render bypass). Controls
  * are mounted from config on first `initCollageEditable` (debug on).
  * Public playground (`mode: 'play'`) binds drag/rotate/stack without chrome.
- * Used on `/colagens` (with persistKey) and on the Home landing stage
- * (no persist). Optional `persistKey` writes the
- * layout to localStorage.
+ * Used on the Home landing stage (no persist). Optional `persistKey` writes the
+ * layout to localStorage. `/colagens` uses Drag/Rotate/ResizeComposition instead.
  */
 
 import { syncHaloTitle } from '../../../lib/halo-title';

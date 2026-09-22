@@ -3,7 +3,7 @@ import {
   type DirectoryManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
-  resolveMediaUrl,
+  resolveMediaImageUrl,
   type ShowcaseCase,
   type ShowcaseMediaItem,
 } from '@gabi/catalog';
@@ -16,7 +16,16 @@ import {
   putShowcase,
   uploadMedia,
 } from '@lib/admin-api';
-import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
+import {
+  bulkDeleteLabel,
+  clearSelection,
+  escapeHtml,
+  moveId,
+  selectVisible,
+  showToast,
+  toggleInSet,
+  uniqueId,
+} from '@lib/board-ui';
 import { mediaTypeFromFile, readImageSize, slugify, versionedObjectKey } from '@lib/media-keys';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -29,10 +38,36 @@ function requireEl(root: HTMLElement, selector: string): HTMLElement {
 
 function hoverSrc(item: DirectoryItem): string {
   try {
-    return resolveMediaUrl(item.hover.key);
+    return resolveMediaImageUrl(item.hover.key);
   } catch {
     return '';
   }
+}
+
+function bindBrokenImageFallback(host: HTMLElement) {
+  if (host.dataset.imgErrorBound === 'true') {
+    return;
+  }
+  host.dataset.imgErrorBound = 'true';
+  host.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) {
+        return;
+      }
+      // Skip speculative <picture> source failures; only replace a finished broken img.
+      if (!target.complete || target.naturalWidth > 0) {
+        return;
+      }
+      const empty = document.createElement('div');
+      empty.className = 'board__card-empty';
+      empty.textContent = 'Falha ao carregar';
+      const replace = target.closest('picture') ?? target;
+      replace.replaceWith(empty);
+    },
+    { capture: true }
+  );
 }
 
 function emptyCase(item: DirectoryItem): ShowcaseCase {
@@ -52,35 +87,43 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     | 'trabalhos';
   const catalogName = category as CatalogName;
 
-  const ssgNode = root.querySelector('[data-ssg-manifest]');
   const casesNode = root.querySelector('[data-ssg-cases]');
-  const fallback = parseDirectoryManifest(JSON.parse(ssgNode?.textContent || '{}'));
   const embeddedCases = (JSON.parse(casesNode?.textContent || '{}') || {}) as Record<
     string,
     ShowcaseCase
   >;
 
-  let source: 'r2' | 'ssg' = 'ssg';
-  let manifest: DirectoryManifest;
-  try {
-    manifest = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
-    source = 'r2';
-  } catch {
-    manifest = fallback;
-  }
-
+  let manifest: DirectoryManifest | null = null;
   const cases: Record<string, ShowcaseCase> = { ...embeddedCases };
   let selectedId: string | null = null;
   let search = '';
   let dirty = false;
   let saving = false;
   const pendingDeletes = new Set<string>();
+  const bulkSelected = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
   const countEl = root.querySelector('[data-total-count]');
-  const sourceEl = root.querySelector('[data-catalog-source]');
+  const r2StatusEl = root.querySelector('[data-r2-status]');
   const saveBtn = root.querySelector('[data-action="save"]');
+
+  function setR2Status(connected: boolean) {
+    if (!(r2StatusEl instanceof HTMLElement)) {
+      return;
+    }
+    r2StatusEl.textContent = connected ? 'R2 Conectado' : 'R2 off';
+    r2StatusEl.classList.toggle('is-connected', connected);
+  }
+
+  function renderLoadError() {
+    if (countEl) {
+      countEl.textContent = '0';
+    }
+    listEl.innerHTML =
+      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
+    inspectorEl.innerHTML = '';
+  }
 
   function publicHref(path: string): string {
     const origin = (document.body.dataset.publicOrigin || '').replace(/\/+$/, '');
@@ -94,10 +137,35 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
   }
 
+  function syncBulkToolbar() {
+    const bulkDeleteBtn = root.querySelector('[data-action="bulk-delete"]');
+    if (bulkDeleteBtn instanceof HTMLButtonElement) {
+      bulkDeleteBtn.disabled = bulkSelected.size === 0;
+      bulkDeleteBtn.textContent = bulkDeleteLabel(bulkSelected.size);
+    }
+  }
+
+  function enqueueDirectoryDeletes(item: DirectoryItem) {
+    if (item.hover.key && !item.hover.key.endsWith('/pending.jpg')) {
+      pendingDeletes.add(item.hover.key);
+    }
+    const showcase = cases[item.slug] || cases[item.id];
+    for (const media of showcase?.media || []) {
+      if (media.src && !media.src.startsWith('http') && !media.src.startsWith('/')) {
+        pendingDeletes.add(media.src);
+      }
+    }
+    pendingDeletes.add(`catalogs/showcase/${item.slug}.json`);
+  }
+
   function visibleIds(): string[] {
+    const current = manifest;
+    if (!current) {
+      return [];
+    }
     const q = search.trim().toLowerCase();
-    return manifest.order.filter((id) => {
-      const item = manifest.items[id];
+    return current.order.filter((id) => {
+      const item = current.items[id];
       if (!item) {
         return false;
       }
@@ -119,23 +187,27 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   }
 
   function renderList() {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
     const ids = visibleIds();
     if (countEl) {
-      countEl.textContent = String(manifest.order.length);
-    }
-    if (sourceEl) {
-      sourceEl.textContent = source === 'r2' ? 'Catálogo R2' : 'Catálogo local';
+      countEl.textContent = String(current.order.length);
     }
 
     listEl.innerHTML = ids
       .map((id) => {
-        const item = manifest.items[id];
+        const item = current.items[id];
         if (!item) {
           return '';
         }
         const src = hoverSrc(item);
         const selected = id === selectedId ? ' is-selected' : '';
-        return `<article class="board__card board__card--hover${selected}" data-item="${escapeHtml(id)}">
+        const bulkClass = bulkSelected.has(id) ? ' is-bulk-selected' : '';
+        const title = item.title || item.slug;
+        return `<article class="board__card board__card--hover${selected}${bulkClass}" data-item="${escapeHtml(id)}">
+          <input type="checkbox" class="board__card-check" data-action="bulk-toggle" data-id="${escapeHtml(id)}" aria-label="Selecionar ${escapeHtml(title)}"${bulkSelected.has(id) ? ' checked' : ''} />
           <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
             ${
               src && !item.hover.key.endsWith('/pending.jpg')
@@ -152,9 +224,14 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         </article>`;
       })
       .join('');
+    syncBulkToolbar();
   }
 
   function renderInspector() {
+    if (!manifest) {
+      inspectorEl.innerHTML = '';
+      return;
+    }
     const item = selectedId ? manifest.items[selectedId] : null;
     if (!item) {
       inspectorEl.innerHTML = `<div class="inspector__empty" data-inspector-empty>
@@ -170,7 +247,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       .map((media, index) => {
         let thumb = '';
         try {
-          thumb = resolveMediaUrl(media.src);
+          thumb = resolveMediaImageUrl(media.src);
         } catch {
           thumb = media.src;
         }
@@ -221,7 +298,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     selectedId = id;
     renderList();
     renderInspector();
-    const item = id ? manifest.items[id] : null;
+    const item = id && manifest ? manifest.items[id] : null;
     if (!item || item.hover.key.endsWith('/pending.jpg')) {
       return;
     }
@@ -283,16 +360,98 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     pendingDeletes.clear();
   }
 
+  async function loadFromR2() {
+    try {
+      manifest = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
+      setR2Status(true);
+      markDirty(false);
+      renderList();
+      renderInspector();
+    } catch {
+      manifest = null;
+      selectedId = null;
+      setR2Status(false);
+      renderLoadError();
+    }
+  }
+
   root.addEventListener('click', async (event) => {
     const target = (event.target as HTMLElement).closest('[data-action]');
     if (!(target instanceof HTMLElement)) {
       return;
     }
     const action = target.dataset.action;
+    if (action === 'retry') {
+      await loadFromR2();
+      return;
+    }
+    if (!manifest) {
+      return;
+    }
     const id = target.dataset.id || selectedId;
 
     if (action === 'select' && id) {
       void select(id);
+      return;
+    }
+
+    if (action === 'bulk-toggle') {
+      return;
+    }
+
+    if (action === 'select-visible') {
+      selectVisible(bulkSelected, visibleIds());
+      renderList();
+      return;
+    }
+
+    if (action === 'clear-selection') {
+      clearSelection(bulkSelected);
+      renderList();
+      return;
+    }
+
+    if (action === 'bulk-delete') {
+      const current = manifest;
+      if (!current) {
+        return;
+      }
+      const ids = [...bulkSelected].filter((entry) => current.items[entry]);
+      if (ids.length === 0) {
+        return;
+      }
+      const titles = ids.map((entry) => current.items[entry]?.title || entry);
+      const heading = ids.length === 1 ? 'Apagar 1 item?' : `Apagar ${ids.length} itens?`;
+      const preview = titles.slice(0, 8).join('\n');
+      const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
+      if (!window.confirm(`${heading}\n\n${preview}${extra}`)) {
+        return;
+      }
+      const items = { ...current.items };
+      for (const entry of ids) {
+        const item = items[entry];
+        if (!item) {
+          continue;
+        }
+        enqueueDirectoryDeletes(item);
+        delete cases[item.slug];
+        delete items[entry];
+        bulkSelected.delete(entry);
+      }
+      const removed = new Set(ids);
+      manifest = {
+        ...current,
+        order: current.order.filter((entry) => !removed.has(entry)),
+        items,
+      };
+      markDirty();
+      if (selectedId && removed.has(selectedId)) {
+        void select(null);
+      } else {
+        renderList();
+        renderInspector();
+      }
+      showToast(root, 'Projetos removidos da lista. Salve para persistir.');
       return;
     }
 
@@ -358,17 +517,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (!window.confirm(`Apagar “${item.title || item.slug}”?`)) {
         return;
       }
-      if (item.hover.key && !item.hover.key.endsWith('/pending.jpg')) {
-        pendingDeletes.add(item.hover.key);
-      }
-      const showcase = cases[item.slug];
-      for (const media of showcase?.media || []) {
-        if (media.src && !media.src.startsWith('http') && !media.src.startsWith('/')) {
-          pendingDeletes.add(media.src);
-        }
-      }
+      enqueueDirectoryDeletes(item);
       const items = { ...manifest.items };
       delete items[selectedId];
+      bulkSelected.delete(selectedId);
       manifest = {
         ...manifest,
         order: manifest.order.filter((entry) => entry !== selectedId),
@@ -385,8 +537,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (saving) {
         return;
       }
-      const missingHover = manifest.order.some((entry) =>
-        manifest.items[entry]?.hover.key.endsWith('/pending.jpg')
+      const current = manifest;
+      if (!current) {
+        return;
+      }
+      const missingHover = current.order.some((entry) =>
+        current.items[entry]?.hover.key.endsWith('/pending.jpg')
       );
       if (missingHover) {
         showToast(root, 'Envie o fundo de hover de cada projeto novo antes de salvar.');
@@ -395,10 +551,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       saving = true;
       markDirty(dirty);
       try {
-        parseDirectoryManifest(manifest);
-        const result = await putCatalog(catalogName, manifest);
-        for (const id of manifest.order) {
-          const item = manifest.items[id];
+        parseDirectoryManifest(current);
+        await putCatalog(catalogName, current);
+        for (const id of current.order) {
+          const item = current.items[id];
           if (!item) {
             continue;
           }
@@ -413,10 +569,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           await putShowcase(item.slug, showcase);
         }
         await persistDeletes();
-        source = result.storedInR2 ? 'r2' : source;
         markDirty(false);
         renderList();
-        showToast(root, result.storedInR2 ? 'Salvo no R2.' : 'Validado (R2 ausente).');
+        showToast(root, 'Salvo no R2.');
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {
@@ -438,8 +593,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    const item = selectedId ? manifest.items[selectedId] : null;
-    if (!item) {
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
+    if (!item || !manifest) {
       return;
     }
 
@@ -504,10 +659,25 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
   root.addEventListener('change', async (event) => {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement) || !field.files?.[0]) {
+    if (!(field instanceof HTMLInputElement)) {
       return;
     }
-    const item = selectedId ? manifest.items[selectedId] : null;
+
+    if (field.dataset.action === 'bulk-toggle' && field.dataset.id) {
+      const id = field.dataset.id;
+      if (field.checked !== bulkSelected.has(id)) {
+        toggleInSet(bulkSelected, id);
+      }
+      const card = listEl.querySelector(`[data-item="${CSS.escape(id)}"]`);
+      card?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
+      syncBulkToolbar();
+      return;
+    }
+
+    if (!field.files?.[0]) {
+      return;
+    }
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!item) {
       return;
     }
@@ -526,7 +696,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
   });
 
+  bindBrokenImageFallback(listEl);
+  bindBrokenImageFallback(inspectorEl);
+
   markDirty(false);
-  renderList();
-  renderInspector();
+  await loadFromR2();
 }

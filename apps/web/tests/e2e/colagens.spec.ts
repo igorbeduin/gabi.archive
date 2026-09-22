@@ -1,7 +1,23 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
+const manifestPath = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/catalog/db/colagens.manifest.json'
+);
+
+type ColagensManifestFile = {
+  order: string[];
+  items: Record<string, { id: string }>;
+};
+
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ColagensManifestFile;
+const pieceIds = manifest.order;
+
 test.describe('Colagens playground', () => {
-  test('renders the default page bg, white board, pieces, and nav links', async ({ page }) => {
+  test('renders catalog pieces from the media base, not Home leftovers', async ({ page }) => {
     await page.goto('/colagens');
 
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'light');
@@ -12,11 +28,24 @@ test.describe('Colagens playground', () => {
     );
     await expect(page.locator('.colagens__board')).toHaveCSS('border-radius', '36px');
     await expect(page.locator('h1.visually-hidden')).toHaveText('Colagens');
-    await expect(page.locator('.colagens__board [data-colagens-piece]')).toHaveCount(8);
+    await expect(page.locator('.colagens__board [data-colagens-piece]')).toHaveCount(
+      pieceIds.length
+    );
     await expect(page.locator('[data-collage-edit-toggle]')).toHaveCount(0);
-    await expect(page.locator('[data-colagens-rotate]')).toHaveCount(8);
-    await expect(page.locator('[data-colagens-scale]')).toHaveCount(8);
+    await expect(page.locator('[data-colagens-rotate]')).toHaveCount(pieceIds.length);
+    await expect(page.locator('[data-colagens-scale]')).toHaveCount(pieceIds.length);
     await expect(page.getByRole('button', { name: 'recomeçar' })).toBeVisible();
+
+    const srcs = await page
+      .locator('.colagens__board img')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('src') || ''));
+    expect(srcs.length).toBeGreaterThan(pieceIds.length);
+    for (const src of srcs) {
+      expect(src).toMatch(/^https:\/\/[^/]+\/colagens\//);
+      expect(src).not.toMatch(
+        /flor-suave|polaroid\.png|chaveiro\.png|coelho_|\/relogio|gabi-perolas/
+      );
+    }
 
     await page.locator('#nav-trigger').click();
     await expect(page.locator('.nav-drawer__link[data-nav-href="/colagens"]')).toBeVisible();
@@ -31,26 +60,29 @@ test.describe('Colagens playground', () => {
   });
 
   test('dragging a piece moves it and stacking brings it to the front', async ({ page }) => {
+    test.skip(pieceIds.length < 2, 'catalog needs at least two pieces');
     await page.goto('/colagens');
 
-    const flor = page.locator('[data-colagens-piece="flor-suave"]');
-    const polaroid = page.locator('[data-colagens-piece="polaroid"]');
-    const florVisual = flor.locator('[data-colagens-visual]');
+    const firstId = pieceIds[0];
+    const secondId = pieceIds[1];
+    const first = page.locator(`[data-colagens-piece="${firstId}"]`);
+    const second = page.locator(`[data-colagens-piece="${secondId}"]`);
+    const firstVisual = first.locator('[data-colagens-visual]');
 
-    await expect(flor.locator('[data-colagens-rotate]')).toBeVisible();
-    await expect(flor.locator('[data-colagens-scale]')).toBeVisible();
+    await expect(first.locator('[data-colagens-rotate]')).toBeVisible();
+    await expect(first.locator('[data-colagens-scale]')).toBeVisible();
 
-    const before = await flor.evaluate((el) => {
+    const before = await first.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: el.style.zIndex };
     });
 
-    await florVisual.hover();
+    await firstVisual.hover();
     await page.mouse.down();
     await page.mouse.move(before.x + 80, before.y + 60, { steps: 4 });
     await page.mouse.up();
 
-    const after = await flor.evaluate((el) => {
+    const after = await first.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: Number(el.style.zIndex || '0') };
     });
@@ -63,8 +95,8 @@ test.describe('Colagens playground', () => {
       return Number.isFinite(n) ? n : 0;
     };
 
-    const polaroidZ = await polaroid.evaluate(parseZ);
-    await polaroid.locator('[data-colagens-visual]').evaluate((el) => {
+    const secondZ = await second.evaluate(parseZ);
+    await second.locator('[data-colagens-visual]').evaluate((el) => {
       el.dispatchEvent(
         new PointerEvent('pointerdown', {
           bubbles: true,
@@ -86,27 +118,29 @@ test.describe('Colagens playground', () => {
         })
       );
     });
-    const polaroidZAfter = await polaroid.evaluate(parseZ);
-    expect(polaroidZAfter).toBeGreaterThan(polaroidZ);
+    const secondZAfter = await second.evaluate(parseZ);
+    expect(secondZAfter).toBeGreaterThan(secondZ);
   });
 
   test('persists layout across reload and recomeçar restores the initial collage', async ({
     page,
   }) => {
+    test.skip(pieceIds.length < 1, 'catalog needs a piece');
     await page.goto('/colagens');
     await page.evaluate(() => localStorage.removeItem('gabi:colagens'));
     await page.reload();
 
-    const flor = page.locator('[data-colagens-piece="flor-suave"]');
-    const florVisual = flor.locator('[data-colagens-visual]');
-    const slider = flor.locator('[data-colagens-scale]');
+    const pieceId = pieceIds[0];
+    const piece = page.locator(`[data-colagens-piece="${pieceId}"]`);
+    const visual = piece.locator('[data-colagens-visual]');
+    const slider = piece.locator('[data-colagens-scale]');
 
-    const initial = await flor.evaluate((el) => {
+    const initial = await piece.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: el.style.zIndex, scale: el.dataset.scale };
     });
 
-    await florVisual.hover();
+    await visual.hover();
     await page.mouse.down();
     await page.mouse.move(initial.x + 90, initial.y + 70, { steps: 4 });
     await page.mouse.up();
@@ -117,7 +151,7 @@ test.describe('Colagens playground', () => {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     }, '1.4');
 
-    const moved = await flor.evaluate((el) => {
+    const moved = await piece.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: el.style.zIndex, scale: el.dataset.scale };
     });
@@ -126,12 +160,12 @@ test.describe('Colagens playground', () => {
 
     const stored = await page.evaluate(() => localStorage.getItem('gabi:colagens'));
     expect(stored).toBeTruthy();
-    expect(stored).toContain('flor-suave');
+    expect(stored).toContain(pieceId);
     expect(stored).toContain('"scale":1.4');
 
     await page.reload();
 
-    const restored = await flor.evaluate((el) => {
+    const restored = await piece.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: el.style.zIndex, scale: el.dataset.scale };
     });
@@ -142,7 +176,7 @@ test.describe('Colagens playground', () => {
 
     await page.getByRole('button', { name: 'recomeçar' }).click({ force: true });
 
-    const afterReset = await flor.evaluate((el) => {
+    const afterReset = await piece.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: el.style.zIndex, scale: el.dataset.scale };
     });

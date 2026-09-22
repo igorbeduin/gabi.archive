@@ -6,11 +6,27 @@
  * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
  * Layout persists in localStorage (`gabi:colagens`).
  */
+import { colagensBackgroundEntry, fetchCatalog, listColagensEntries } from '@gabi/catalog/fetch';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
 import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
-import { COLAGENS_PIECES } from './colagens-pieces';
 import './Colagens.styles.scss';
+
+const manifest = await fetchCatalog('colagens');
+const pieces = listColagensEntries(manifest);
+const background = colagensBackgroundEntry(manifest);
+
+function pieceStyle(index: number, total: number, z: number): string {
+  const cols = total <= 4 ? 2 : 3;
+  const rows = Math.max(1, Math.ceil(total / cols));
+  const col = index % cols;
+  const row = Math.floor(index / cols);
+  const left = (6 + (col * 82) / cols).toFixed(2);
+  const top = (6 + (row * 78) / rows).toFixed(2);
+  const width = Math.min(32, Math.round(78 / cols));
+  const zIndex = z > 0 ? z : total - index + 2;
+  return `left:${left}%;top:${top}%;width:${width}%;z-index:${zIndex}`;
+}
 ---
 
 <section class="colagens" id="colagens" aria-labelledby="colagens-heading">
@@ -24,14 +40,29 @@ import './Colagens.styles.scss';
     </button>
   </div>
   <div class="colagens__board">
+    {
+      background && (
+        <img
+          class="colagens__backdrop"
+          src={background.src}
+          alt=""
+          width={background.width}
+          height={background.height}
+          draggable="false"
+          loading="eager"
+          fetchpriority="high"
+        />
+      )
+    }
     <div class="collage" role="region" aria-label="Colagem interativa">
       {
-        COLAGENS_PIECES.map((piece) => (
+        pieces.map((piece, index) => (
           <DragComposition
             id={piece.id}
-            class={`colagens__piece ${piece.className}`}
+            class="colagens__piece"
             rotation={piece.rotation}
             scale={piece.scale}
+            style={pieceStyle(index, pieces.length, piece.z)}
           >
             <RotateComposition slot="chrome" id={piece.id} />
             <ResizeComposition slot="chrome" id={piece.id} scale={piece.scale} />
@@ -41,8 +72,8 @@ import './Colagens.styles.scss';
               width={piece.width}
               height={piece.height}
               draggable="false"
-              loading={piece.id === 'flor-suave' ? 'eager' : 'lazy'}
-              fetchpriority={piece.id === 'flor-suave' ? 'high' : undefined}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              fetchpriority={index === 0 ? 'high' : undefined}
             />
           </DragComposition>
         ))

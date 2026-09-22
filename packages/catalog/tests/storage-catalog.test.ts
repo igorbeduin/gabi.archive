@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  colagensBackgroundEntry,
   DEFAULT_R2_MEDIA_BASE,
   getManifestBaseUrl,
   getMediaBaseUrl,
   isR2Active,
   listArchiveEntries,
+  listColagensEntries,
   listDirectoryEntries,
   parseArchiveManifest,
+  parseColagensManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
   resolveMediaImageUrl,
@@ -235,5 +238,54 @@ describe('materialize lists', () => {
     const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory), '');
     expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
     expect(entries[0].videoSrc).toBe('/images/hover/second.jpg');
+  });
+
+  it('listColagensEntries resolves stem keys and keeps the backdrop out of the piece list', () => {
+    const manifest = parseColagensManifest({
+      version: 1,
+      catalog: 'colagens',
+      order: ['b', 'a'],
+      background: {
+        key: 'colagens/colagem12',
+        alt: 'Céu',
+        width: 100,
+        height: 200,
+        ext: 'png',
+      },
+      items: {
+        a: {
+          id: 'a',
+          key: 'colagens/a',
+          alt: 'A',
+          width: 10,
+          height: 20,
+          ext: 'png',
+          rotation: -8,
+          scale: 1.2,
+        },
+        b: {
+          id: 'b',
+          key: 'colagens/b.png',
+          alt: 'B',
+          width: 30,
+          height: 40,
+          ext: 'png',
+        },
+      },
+    });
+
+    const entries = listColagensEntries(manifest);
+    expect(entries.map((entry) => entry.id)).toEqual(['b', 'a']);
+    expect(entries[1]).toMatchObject({ rotation: -8, scale: 1.2 });
+    expect(entries[1].src).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/a.png'
+    );
+    expect(entries[0].src).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/b.png'
+    );
+    expect(colagensBackgroundEntry(manifest)?.src).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/colagem12.png'
+    );
+    expect(listColagensEntries(manifest, '')[1].src).toBe('/images/colagens/a.png');
   });
 });

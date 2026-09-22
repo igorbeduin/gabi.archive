@@ -1,11 +1,17 @@
 import { DB_DOCUMENT, MEDIA_PREFIXES } from '../db-paths.ts';
 import type { DatabaseIndex } from '../db-schemas.ts';
-import type { ArchiveManifest, DirectoryManifest, ShowcaseCase } from '../schemas.ts';
+import type {
+  ArchiveManifest,
+  ColagensManifest,
+  DirectoryManifest,
+  ShowcaseCase,
+} from '../schemas.ts';
 
 export type BuildIndexInput = {
   archive: ArchiveManifest;
   branding: DirectoryManifest;
   trabalhos: DirectoryManifest;
+  colagens: ColagensManifest;
   cases: ShowcaseCase[];
   generatedAt?: string;
   generatedBy?: string;
@@ -37,6 +43,11 @@ export function buildDatabaseIndex(input: BuildIndexInput): DatabaseIndex {
       trabalhos: {
         path: DB_DOCUMENT.catalog('trabalhos'),
         count: input.trabalhos.order.length,
+        updatedAt: generatedAt,
+      },
+      colagens: {
+        path: DB_DOCUMENT.catalog('colagens'),
+        count: input.colagens.order.length,
         updatedAt: generatedAt,
       },
     },

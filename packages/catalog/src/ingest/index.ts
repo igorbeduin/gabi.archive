@@ -22,6 +22,12 @@ export {
 } from './names.ts';
 export { type ArchivePlan, type ArchivePlanOptions, planArchive } from './plan-archive.ts';
 export {
+  COLAGENS_BACKGROUND_ID,
+  type ColagensPlan,
+  type ColagensPlanOptions,
+  planColagens,
+} from './plan-colagens.ts';
+export {
   type ProjectPlan,
   type ProjectPlanOptions,
   type ProjectSource,

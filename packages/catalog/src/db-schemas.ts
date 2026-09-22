@@ -34,6 +34,12 @@ export const DatabaseIndexSchema = z.object({
     archive: DbDocumentRefSchema,
     branding: DbDocumentRefSchema,
     trabalhos: DbDocumentRefSchema,
+    /**
+     * Optional so an index published before colagens still parses.
+     * `buildDatabaseIndex` always writes it; `db:pull` falls back to the
+     * known document path when the field is absent.
+     */
+    colagens: DbDocumentRefSchema.optional(),
   }),
   /** Every Showcase case document, so a build can enumerate without listing the bucket. */
   projects: z.array(DbProjectRefSchema),

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseArchiveManifest, parseDirectoryManifest, parseShowcaseCase } from '../src/index';
+import {
+  parseArchiveManifest,
+  parseColagensManifest,
+  parseDirectoryManifest,
+  parseShowcaseCase,
+} from '../src/index';
 import { buildDatabaseIndex } from '../src/ingest/build-index.ts';
 import { planArchive } from '../src/ingest/plan-archive.ts';
+import { planColagens } from '../src/ingest/plan-colagens.ts';
 import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
 import type { SourceFile } from '../src/ingest/types.ts';
 
@@ -133,6 +139,57 @@ describe('planArchive', () => {
 
     expect(plan.manifest.order).toEqual(['flor']);
     expect(plan.warnings.join(' ')).toContain('reel.mp4');
+  });
+});
+
+describe('planColagens', () => {
+  it('keeps stickers in natural order and treats colagem12 as the backdrop', () => {
+    const plan = planColagens({
+      files: [
+        file('colagem10.png', 400, 500),
+        file('colagem2.png', 800, 600),
+        file('colagem12.png', 1122, 1680),
+        file('colagem_02.png', 200, 200),
+        file('colagem', 10, 10),
+      ],
+    });
+
+    expect(plan.manifest.order).toEqual(['colagem-02', 'colagem2', 'colagem10']);
+    expect(plan.manifest.items.colagem2).toMatchObject({
+      key: 'colagens/colagem2',
+      ext: 'png',
+      width: 800,
+      height: 600,
+    });
+    expect(plan.manifest.background).toMatchObject({
+      key: 'colagens/colagem12',
+      alt: 'Céu',
+      ext: 'png',
+      width: 1122,
+      height: 1680,
+    });
+    expect(plan.manifest.order).not.toContain('colagem12');
+    expect(parseColagensManifest(plan.manifest)).toBeTruthy();
+    expect(plan.assets.map((asset) => asset.key)).toEqual(
+      expect.arrayContaining([
+        'colagens/colagem12.png',
+        'colagens/colagem12.webp',
+        'colagens/colagem12.avif',
+        'colagens/colagem2.png',
+        'colagens/colagem2.webp',
+        'colagens/colagem2.avif',
+      ])
+    );
+    expect(plan.warnings.join(' ')).toContain('ignoring unsupported file "colagem"');
+  });
+
+  it('keeps edited rotation when the id stays the same', () => {
+    const previous = planColagens({ files: [file('colagem1.png')] }).manifest;
+    previous.items.colagem1 = { ...previous.items.colagem1, rotation: -18, alt: 'Envelope' };
+
+    const plan = planColagens({ files: [file('colagem1.png')], previous });
+
+    expect(plan.manifest.items.colagem1).toMatchObject({ rotation: -18, alt: 'Envelope' });
   });
 });
 
@@ -300,16 +357,22 @@ describe('buildDatabaseIndex', () => {
       ],
     });
     const archive = planArchive({ files: [file('flor.jpg')] });
+    const colagens = planColagens({ files: [file('colagem1.png'), file('colagem12.png')] });
 
     const index = buildDatabaseIndex({
       archive: archive.manifest,
       branding: projects.manifests.branding,
       trabalhos: projects.manifests.trabalhos,
+      colagens: colagens.manifest,
       cases: projects.cases,
       generatedAt: '2026-09-04T00:00:00.000Z',
     });
 
     expect(index.catalogs.archive).toMatchObject({ path: 'archive.manifest.json', count: 1 });
+    expect(index.catalogs.colagens).toMatchObject({
+      path: 'colagens.manifest.json',
+      count: 1,
+    });
     expect(index.config.path).toBe('site.json');
     expect(index.projects).toEqual([
       expect.objectContaining({

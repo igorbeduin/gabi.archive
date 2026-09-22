@@ -103,6 +103,18 @@ O nome do arquivo vira tooltip: "título, ano" é reconhecido como `Título` + `
 
 Arquivos fora do `order` vão para o fim, em ordem natural.
 
+### `colagens/` — peças de `/colagens`
+
+Não entra no `db:ingest` padrão. Rode à parte:
+
+```bash
+npm run db:ingest -- --only=colagens --colagens=DIR --push
+```
+
+`DIR` também pode vir de `GABI_COLAGENS_DIR`. O default, se nenhum dos dois existir, é a pasta `colagens/` na raiz do repositório.
+
+Cada PNG vira uma peça arrastável (`colagens/<id>`, sem extensão, mais `.webp` e `.avif`). O arquivo `colagem12` vira o fundo do palco (`background` no manifesto), não um sticker. O PSD de referência não é mídia e fica de fora.
+
 ## Opções do `db:ingest`
 
 | Opção | Efeito |
@@ -111,7 +123,7 @@ Arquivos fora do `order` vão para o fim, em ordem natural.
 | `--push` | Publica objetos e documentos no R2 (além do mirror). |
 | `--prune` | Com `--push`, apaga os objetos que ficaram órfãos. Sem ele, os órfãos ficam (item 7.8). |
 | `--out=DIR` | Escreve os objetos numa pasta local em vez do bucket. Serve para conferir os derivados antes de publicar, e para rodar o pipeline inteiro sem credencial. |
-| `--only=projetos` / `--only=archive` | Ingere só uma das pastas. |
+| `--only=projetos` / `--only=archive` / `--only=colagens` | Ingere só uma das pastas. Colagens não entra no ingest sem `--only=colagens`. |
 | `--mode=merge` | Mantém no catálogo o que a pasta não descreve. O default, `replace`, publica exatamente o conteúdo da pasta. |
 | `--category=trabalhos` | Categoria das pastas que não declaram uma. |
 | `--max-width=2400` | Largura máxima publicada; acima disso o ingest reamostra. |

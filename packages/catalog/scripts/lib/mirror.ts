@@ -108,8 +108,21 @@ export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex>
   if (!archive || !branding || !trabalhos) {
     throw new Error('mirror: missing one of archive/branding/trabalhos manifests');
   }
+  const colagens = (await readMirrorColagens()) ?? {
+    version: 1,
+    catalog: 'colagens',
+    order: [],
+    items: {},
+  };
   const cases = Object.values(await readMirrorCases());
-  const index = buildDatabaseIndex({ archive, branding, trabalhos, cases, generatedBy });
+  const index = buildDatabaseIndex({
+    archive,
+    branding,
+    trabalhos,
+    colagens,
+    cases,
+    generatedBy,
+  });
   await writeMirrorJson(DB_DOCUMENT.index, index);
   return index;
 }
@@ -122,6 +135,7 @@ export async function listMirrorDocuments(): Promise<string[]> {
     DB_DOCUMENT.catalog('archive'),
     DB_DOCUMENT.catalog('branding'),
     DB_DOCUMENT.catalog('trabalhos'),
+    DB_DOCUMENT.catalog('colagens'),
     ...slugs.map((slug) => DB_DOCUMENT.showcase(slug)),
     DB_DOCUMENT.index,
   ].filter((documentPath) => existsSync(mirrorPath(documentPath)));

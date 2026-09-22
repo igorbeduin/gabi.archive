@@ -21,9 +21,11 @@ interface Props {
   class?: string;
   rotation?: number;
   scale?: number;
+  /** Initial placement on the board (percentages). Persist overrides this after the first move. */
+  style?: string;
 }
 
-const { id, class: className, rotation = 0, scale = 1 } = Astro.props;
+const { id, class: className, rotation = 0, scale = 1, style } = Astro.props;
 const rootClass = ['drag-composition', className].filter(Boolean).join(' ');
 const visualStyle = `transform: rotate(${rotation}deg) scale(${scale})`;
 ---
@@ -33,6 +35,7 @@ const visualStyle = `transform: rotate(${rotation}deg) scale(${scale})`;
   data-colagens-piece={id}
   data-rotation={String(rotation)}
   data-scale={String(scale)}
+  style={style}
 >
   <div class="drag-composition__chrome">
     <slot name="chrome" />

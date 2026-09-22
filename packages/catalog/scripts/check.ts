@@ -145,6 +145,11 @@ async function main(): Promise<void> {
     if (index.catalogs.archive.count !== archive?.order.length) {
       warnings.push('db.json: contagem do acervo desatualizada — rode "npm run db:reindex"');
     }
+    if (!index.catalogs.colagens) {
+      warnings.push('db.json: catálogo de colagens fora do índice — rode "npm run db:reindex"');
+    } else if (index.catalogs.colagens.count !== (colagens?.order.length ?? 0)) {
+      warnings.push('db.json: contagem de colagens desatualizada — rode "npm run db:reindex"');
+    }
     const indexed = new Set(index.projects.map((project) => project.slug));
     for (const slug of Object.keys(cases)) {
       if (!indexed.has(slug)) {

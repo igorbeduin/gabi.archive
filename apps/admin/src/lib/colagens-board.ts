@@ -4,7 +4,13 @@ import {
   parseColagensManifest,
   resolveMediaImageUrl,
 } from '@gabi/catalog';
-import { deleteObject, fetchCatalogFromR2, putCatalog, uploadMedia } from '@lib/admin-api';
+import {
+  deleteObject,
+  fetchCatalogFromR2,
+  putCatalog,
+  reindexDatabase,
+  uploadMedia,
+} from '@lib/admin-api';
 import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
 import { archiveExtFromFile, extFromFile, readImageSize, slugify } from '@lib/media-keys';
 
@@ -298,6 +304,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
         parseColagensManifest(manifest);
         await putCatalog('colagens', manifest);
         await persistDeletes();
+        await reindexDatabase();
         markDirty(false);
         renderList();
         showToast(root, 'Salvo no R2.');

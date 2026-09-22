@@ -35,6 +35,7 @@ async function main(): Promise<void> {
     index.catalogs.archive.path,
     index.catalogs.branding.path,
     index.catalogs.trabalhos.path,
+    index.catalogs.colagens?.path ?? DB_DOCUMENT.catalog('colagens'),
     ...index.projects.map((project) => project.path),
   ];
 

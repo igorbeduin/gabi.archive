@@ -357,16 +357,22 @@ describe('buildDatabaseIndex', () => {
       ],
     });
     const archive = planArchive({ files: [file('flor.jpg')] });
+    const colagens = planColagens({ files: [file('colagem1.png'), file('colagem12.png')] });
 
     const index = buildDatabaseIndex({
       archive: archive.manifest,
       branding: projects.manifests.branding,
       trabalhos: projects.manifests.trabalhos,
+      colagens: colagens.manifest,
       cases: projects.cases,
       generatedAt: '2026-09-04T00:00:00.000Z',
     });
 
     expect(index.catalogs.archive).toMatchObject({ path: 'archive.manifest.json', count: 1 });
+    expect(index.catalogs.colagens).toMatchObject({
+      path: 'colagens.manifest.json',
+      count: 1,
+    });
     expect(index.config.path).toBe('site.json');
     expect(index.projects).toEqual([
       expect.objectContaining({

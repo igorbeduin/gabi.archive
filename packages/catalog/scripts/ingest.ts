@@ -1,0 +1,399 @@
+#!/usr/bin/env node
+/**
+ * Ingests the designer's source folders into the media database (ADR 010).
+ *
+ *   projetos/<Projeto>/…  → one Branding (or Trabalhos) listing entry + one
+ *                           Showcase page per folder
+ *   archive/…             → the whole Acervo gallery
+ *
+ * Writes the git mirror under `packages/catalog/db` and, with `--push`, the
+ * objects and documents to R2.
+ *
+ * Usage:
+ *   npm run db:ingest -- [--only=projetos|archive] [--mode=replace|merge]
+ *                        [--category=branding|trabalhos] [--projetos=DIR]
+ *                        [--archive=DIR] [--max-width=2400] [--push] [--prune]
+ *                        [--out=DIR] [--dry-run] [--bucket=NAME]
+ */
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DB_DOCUMENT } from '../src/db-paths.ts';
+import { mimeOf } from '../src/ingest/media-kind.ts';
+import { planArchive } from '../src/ingest/plan-archive.ts';
+import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
+import type { PlannedAsset } from '../src/ingest/types.ts';
+import { type ProjectMeta, parseArchiveSidecar, parseProjectMeta } from '../src/ingest/types.ts';
+import {
+  DEFAULT_MAX_WIDTH,
+  directoryExists,
+  encodeObject,
+  type ScannedFile,
+  scanMedia,
+} from './lib/media.ts';
+import {
+  listMirrorShowcaseSlugs,
+  readMirrorArchive,
+  readMirrorCases,
+  readMirrorDirectory,
+  readMirrorJson,
+  reindexMirror,
+  removeMirrorJson,
+  writeMirrorJson,
+} from './lib/mirror.ts';
+import {
+  DOCUMENT_CACHE_CONTROL,
+  deleteObject,
+  describeTransport,
+  putObject,
+  resolveTarget,
+  runQueue,
+} from './lib/r2.ts';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+const META_FILES = ['projeto.json', 'project.json', 'meta.json'];
+const DESCRIPTION_FILES = ['descricao.txt', 'descrição.txt', 'description.txt', 'README.md'];
+const ARCHIVE_SIDECARS = ['archive.json', 'acervo.json', 'metadata.json'];
+const GROUPING_DIRS = new Set(['branding', 'trabalhos']);
+
+type Args = {
+  only: 'projetos' | 'archive' | 'both';
+  mode: 'replace' | 'merge';
+  category: 'branding' | 'trabalhos';
+  projetosDir: string;
+  archiveDir: string;
+  maxWidth: number;
+  push: boolean;
+  prune: boolean;
+  dryRun: boolean;
+  bucket?: string;
+  /** Writes the planned objects to a folder instead of the bucket. */
+  out?: string;
+};
+
+function flag(argv: string[], name: string): string | undefined {
+  const prefix = `--${name}=`;
+  const found = argv.find((arg) => arg.startsWith(prefix));
+  return found?.slice(prefix.length);
+}
+
+function parseArgs(argv: string[]): Args {
+  const only = flag(argv, 'only');
+  const mode = flag(argv, 'mode');
+  const category = flag(argv, 'category');
+  const maxWidth = Number(flag(argv, 'max-width') || process.env.GABI_MAX_IMAGE_WIDTH);
+
+  return {
+    only: only === 'projetos' || only === 'archive' ? only : 'both',
+    mode: mode === 'merge' ? 'merge' : 'replace',
+    category: category === 'trabalhos' ? 'trabalhos' : 'branding',
+    projetosDir: path.resolve(
+      flag(argv, 'projetos') || process.env.GABI_PROJETOS_DIR || path.join(REPO_ROOT, 'projetos')
+    ),
+    archiveDir: path.resolve(
+      flag(argv, 'archive') || process.env.GABI_ARCHIVE_DIR || path.join(REPO_ROOT, 'archive')
+    ),
+    maxWidth: Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : DEFAULT_MAX_WIDTH,
+    push: argv.includes('--push'),
+    prune: argv.includes('--prune'),
+    dryRun: argv.includes('--dry-run'),
+    bucket: flag(argv, 'bucket'),
+    out: flag(argv, 'out') ? path.resolve(flag(argv, 'out') as string) : undefined,
+  };
+}
+
+async function readJsonIfPresent(dir: string, names: string[]): Promise<unknown | null> {
+  for (const name of names) {
+    try {
+      return JSON.parse(await readFile(path.join(dir, name), 'utf8')) as unknown;
+    } catch {
+      // try the next candidate
+    }
+  }
+  return null;
+}
+
+async function readDescription(dir: string): Promise<string | undefined> {
+  for (const name of DESCRIPTION_FILES) {
+    try {
+      const raw = await readFile(path.join(dir, name), 'utf8');
+      const paragraph = raw
+        .replace(/^#.*$/gm, '')
+        .split(/\n\s*\n/)
+        .map((block) => block.replace(/\s+/g, ' ').trim())
+        .find((block) => block.length > 0);
+      if (paragraph) {
+        return paragraph;
+      }
+    } catch {
+      // try the next candidate
+    }
+  }
+  return undefined;
+}
+
+async function readProjectMeta(dir: string, label: string): Promise<ProjectMeta | undefined> {
+  const raw = await readJsonIfPresent(dir, META_FILES);
+  if (!raw) {
+    return undefined;
+  }
+  try {
+    return parseProjectMeta(raw);
+  } catch (err) {
+    throw new Error(`${label}: invalid project metadata — ${errorText(err)}`);
+  }
+}
+
+type CollectedProject = { source: ProjectSource; files: ScannedFile[] };
+
+async function collectProjects(
+  root: string,
+  args: Args,
+  category: 'branding' | 'trabalhos' | undefined,
+  prefix: string
+): Promise<CollectedProject[]> {
+  const collected: CollectedProject[] = [];
+  const entries = await readdir(root, { withFileTypes: true });
+
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) {
+      continue;
+    }
+    const absDir = path.join(root, entry.name);
+    const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+
+    if (!category && GROUPING_DIRS.has(entry.name.toLowerCase())) {
+      const grouped = entry.name.toLowerCase() as 'branding' | 'trabalhos';
+      collected.push(...(await collectProjects(absDir, args, grouped, relPath)));
+      continue;
+    }
+
+    const files = await scanMedia(absDir, {
+      maxWidth: args.maxWidth,
+      relativeTo: args.projetosDir,
+    });
+    collected.push({
+      source: {
+        relPath,
+        dirName: entry.name,
+        category,
+        meta: await readProjectMeta(absDir, `projetos/${relPath}`),
+        description: await readDescription(absDir),
+        files,
+      },
+      files,
+    });
+  }
+
+  return collected;
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function uploadAssets(
+  assets: PlannedAsset[],
+  byRelPath: Map<string, ScannedFile>,
+  args: Args
+): Promise<void> {
+  const target = resolveTarget(args.bucket);
+  console.log(`\nEnviando ${assets.length} objetos via ${describeTransport(target)}…`);
+
+  await runQueue(
+    assets,
+    target.token ? 8 : 3,
+    async (asset) => {
+      const file = byRelPath.get(asset.source);
+      if (!file) {
+        throw new Error(`asset sem origem: ${asset.source}`);
+      }
+      const { body, contentType } = await encodeObject(file, asset.key, args.maxWidth);
+      await putObject(target, asset.key, body, contentType);
+    },
+    (done, total, asset) => {
+      console.log(`  [${done}/${total}] ${asset.key}`);
+    }
+  );
+}
+
+/**
+ * Same encoding as the upload, written to disk. Useful to eyeball the
+ * derivatives, and to run the whole pipeline without R2 credentials.
+ */
+async function writeAssets(
+  assets: PlannedAsset[],
+  byRelPath: Map<string, ScannedFile>,
+  args: Args,
+  out: string
+): Promise<void> {
+  console.log(`\nEscrevendo ${assets.length} objetos em ${out}…`);
+
+  for (const asset of assets) {
+    const file = byRelPath.get(asset.source);
+    if (!file) {
+      throw new Error(`asset sem origem: ${asset.source}`);
+    }
+    const { body } = await encodeObject(file, asset.key, args.maxWidth);
+    const target = path.join(out, asset.key);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, body);
+  }
+  console.log(`  ${assets.length} objetos escritos`);
+}
+
+async function uploadDocuments(documents: [string, unknown][], args: Args): Promise<void> {
+  const target = resolveTarget(args.bucket);
+  for (const [documentPath, data] of documents) {
+    const key = `catalogs/${documentPath}`;
+    const body = new TextEncoder().encode(`${JSON.stringify(data, null, 2)}\n`);
+    await putObject(target, key, body, mimeOf('json'), DOCUMENT_CACHE_CONTROL);
+    console.log(`  documento ${key}`);
+  }
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
+  const warnings: string[] = [];
+  const assets: PlannedAsset[] = [];
+  const documents: [string, unknown][] = [];
+  const droppedKeys: string[] = [];
+  const byRelPath = new Map<string, ScannedFile>();
+
+  console.log('Ingest do banco de mídia (ADR 010)');
+  console.log(`  modo: ${args.mode}${args.dryRun ? ' (dry-run)' : ''}`);
+
+  const doProjects = args.only !== 'archive';
+  const doArchive = args.only !== 'projetos';
+
+  if (doProjects) {
+    if (!(await directoryExists(args.projetosDir))) {
+      console.log(`  projetos: pasta ausente (${args.projetosDir}) — nada a fazer`);
+    } else {
+      const collected = await collectProjects(args.projetosDir, args, undefined, '');
+      for (const { files } of collected) {
+        for (const file of files) {
+          byRelPath.set(file.relPath, file);
+        }
+      }
+
+      const previousCases = await readMirrorCases();
+      const plan = planProjects({
+        projects: collected.map((entry) => entry.source),
+        defaultCategory: args.category,
+        mode: args.mode,
+        previous: {
+          branding: (await readMirrorDirectory('branding')) || undefined,
+          trabalhos: (await readMirrorDirectory('trabalhos')) || undefined,
+        },
+        previousCases,
+      });
+
+      warnings.push(...plan.warnings);
+      assets.push(...plan.assets);
+      droppedKeys.push(...plan.droppedKeys);
+      documents.push([DB_DOCUMENT.catalog('branding'), plan.manifests.branding]);
+      documents.push([DB_DOCUMENT.catalog('trabalhos'), plan.manifests.trabalhos]);
+      for (const entry of plan.cases) {
+        documents.push([DB_DOCUMENT.showcase(entry.slug), entry]);
+      }
+
+      const keptSlugs = new Set(plan.cases.map((entry) => entry.slug));
+      for (const slug of await listMirrorShowcaseSlugs()) {
+        if (!keptSlugs.has(slug)) {
+          if (!args.dryRun) {
+            await removeMirrorJson(DB_DOCUMENT.showcase(slug));
+          }
+          console.log(`  case removido do mirror: ${slug}`);
+        }
+      }
+
+      console.log(
+        `  projetos: ${plan.manifests.branding.order.length} em branding, ${plan.manifests.trabalhos.order.length} em trabalhos`
+      );
+    }
+  }
+
+  if (doArchive) {
+    if (!(await directoryExists(args.archiveDir))) {
+      console.log(`  archive: pasta ausente (${args.archiveDir}) — nada a fazer`);
+    } else {
+      const files = await scanMedia(args.archiveDir, { maxWidth: args.maxWidth });
+      for (const file of files) {
+        byRelPath.set(file.relPath, file);
+      }
+      const sidecarRaw = await readJsonIfPresent(args.archiveDir, ARCHIVE_SIDECARS);
+      const plan = planArchive({
+        files,
+        sidecar: sidecarRaw ? parseArchiveSidecar(sidecarRaw) : undefined,
+        previous: (await readMirrorArchive()) || undefined,
+        mode: args.mode,
+      });
+
+      warnings.push(...plan.warnings);
+      assets.push(...plan.assets);
+      droppedKeys.push(...plan.droppedKeys);
+      documents.push([DB_DOCUMENT.catalog('archive'), plan.manifest]);
+      console.log(`  archive: ${plan.manifest.order.length} peças`);
+    }
+  }
+
+  if (documents.length === 0) {
+    console.log('\nNada ingerido. Confira os caminhos das pastas de origem.');
+    return;
+  }
+
+  if (!args.dryRun) {
+    for (const [documentPath, data] of documents) {
+      await writeMirrorJson(documentPath, data);
+    }
+    const index = await reindexMirror('db:ingest');
+    documents.push([DB_DOCUMENT.index, index]);
+    console.log(`\nMirror atualizado: ${documents.length} documentos`);
+
+    // The ingest never writes the configuration, and the site cannot build
+    // without it — better to say so here than to fail at build time.
+    if (!(await readMirrorJson(DB_DOCUMENT.site))) {
+      warnings.push(
+        `${DB_DOCUMENT.site} ausente no mirror — traga do bucket com "npm run db:pull"`
+      );
+    }
+  }
+
+  if (args.out && !args.dryRun) {
+    await writeAssets(assets, byRelPath, args, args.out);
+  }
+
+  if (args.push && !args.dryRun) {
+    await uploadAssets(assets, byRelPath, args);
+    console.log('\nPublicando documentos…');
+    await uploadDocuments(documents, args);
+
+    if (args.prune && droppedKeys.length > 0) {
+      const target = resolveTarget(args.bucket);
+      console.log(`\nApagando ${droppedKeys.length} objetos órfãos…`);
+      for (const key of droppedKeys) {
+        await deleteObject(target, key);
+        console.log(`  removido ${key}`);
+      }
+    }
+  } else if (!args.out) {
+    console.log(`\n${assets.length} objetos de mídia planejados (use --push para enviar).`);
+    if (droppedKeys.length > 0) {
+      console.log(`${droppedKeys.length} objetos ficam órfãos (use --push --prune para apagar).`);
+    }
+  }
+
+  if (warnings.length > 0) {
+    console.warn('\nAvisos:');
+    for (const warning of warnings) {
+      console.warn(`  - ${warning}`);
+    }
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(`\nFalha no ingest: ${errorText(err)}`);
+  process.exit(1);
+});

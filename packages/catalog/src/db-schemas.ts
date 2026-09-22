@@ -1,0 +1,106 @@
+import { z } from 'zod';
+
+/**
+ * Schemas of the two documents introduced by ADR 010: the database index
+ * (`catalogs/db.json`) and the site configuration (`catalogs/site.json`).
+ *
+ * The catalogs and the Showcase cases keep the contracts of ADR 008 / ADR 005;
+ * see `schemas.ts`.
+ */
+
+export const DbDocumentRefSchema = z.object({
+  /** Path relative to the `catalogs/` prefix. */
+  path: z.string().min(1),
+  count: z.number().int().nonnegative().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export const DbProjectRefSchema = z.object({
+  slug: z.string().min(1),
+  category: z.enum(['branding', 'trabalhos']),
+  path: z.string().min(1),
+  title: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export const DatabaseIndexSchema = z.object({
+  version: z.literal(1),
+  kind: z.literal('gabi-archive-db'),
+  generatedAt: z.string().min(1),
+  /** Free-form provenance, e.g. `db:ingest` or `admin`. */
+  generatedBy: z.string().optional(),
+  config: DbDocumentRefSchema,
+  catalogs: z.object({
+    archive: DbDocumentRefSchema,
+    branding: DbDocumentRefSchema,
+    trabalhos: DbDocumentRefSchema,
+  }),
+  /** Every Showcase case document, so a build can enumerate without listing the bucket. */
+  projects: z.array(DbProjectRefSchema),
+  mediaPrefixes: z.array(z.string().min(1)).optional(),
+});
+
+const AboutBlockSchema = z.object({
+  kind: z.enum(['paragraph', 'staggered']),
+  lines: z.array(z.string()),
+});
+
+const AboutJobSchema = z.object({
+  title: z.string(),
+  period: z.string(),
+  role: z.string().nullable().optional(),
+});
+
+/** Copy shared by `/about` and `/contato`. */
+export const AboutContentSchema = z.object({
+  manifesto: z.array(AboutBlockSchema),
+  clients: z.array(z.string()),
+  branding: z.array(z.string()),
+  trajectory: z.array(AboutJobSchema),
+  footer: z.object({
+    location: z.string(),
+    role: z.string(),
+  }),
+});
+
+export const SiteConfigSchema = z.object({
+  version: z.literal(1),
+  kind: z.literal('site-config'),
+  updatedAt: z.string().optional(),
+  site: z.object({
+    name: z.string().min(1),
+    /** `%s` is replaced by the page title. */
+    titleTemplate: z.string().min(1),
+    description: z.string().min(1),
+    locale: z.string().min(1),
+    author: z.object({
+      name: z.string().min(1),
+      jobTitle: z.string().min(1),
+    }),
+    /** Storage key or site-relative path of the default Open Graph image. */
+    ogImage: z.string().min(1),
+  }),
+  about: AboutContentSchema,
+});
+
+export type DbDocumentRef = z.infer<typeof DbDocumentRefSchema>;
+export type DbProjectRef = z.infer<typeof DbProjectRefSchema>;
+export type DatabaseIndex = z.infer<typeof DatabaseIndexSchema>;
+export type AboutContent = z.infer<typeof AboutContentSchema>;
+export type SiteConfig = z.infer<typeof SiteConfigSchema>;
+
+export function parseDatabaseIndex(data: unknown): DatabaseIndex {
+  const index = DatabaseIndexSchema.parse(data);
+  const seen = new Set<string>();
+  for (const project of index.projects) {
+    if (seen.has(project.slug)) {
+      throw new Error(`db: duplicate project slug "${project.slug}"`);
+    }
+    seen.add(project.slug);
+  }
+  return index;
+}
+
+export function parseSiteConfig(data: unknown): SiteConfig {
+  return SiteConfigSchema.parse(data);
+}

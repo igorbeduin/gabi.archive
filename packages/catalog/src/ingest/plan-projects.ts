@@ -1,0 +1,311 @@
+import type { DirectoryCategory } from '../db-paths.ts';
+import type {
+  DirectoryItem,
+  DirectoryManifest,
+  ShowcaseCase,
+  ShowcaseMediaItem,
+} from '../schemas.ts';
+import {
+  baseImageExtOf,
+  DERIVATIVE_EXTS,
+  extOf,
+  isSupportedMedia,
+  mediaKindOf,
+} from './media-kind.ts';
+import {
+  compareNatural,
+  isOpaqueName,
+  prettifyName,
+  slugify,
+  stripOrderPrefix,
+  uniqueKey,
+} from './names.ts';
+import type { PlannedAsset, ProjectMeta, SourceFile } from './types.ts';
+
+/** One folder under `projetos/`. */
+export type ProjectSource = {
+  /** Path relative to the `projetos/` root, with `/` separators. */
+  relPath: string;
+  dirName: string;
+  /** Set by the CLI when the folder sits under `branding/` or `trabalhos/`. */
+  category?: DirectoryCategory;
+  meta?: ProjectMeta;
+  /** Read from `descricao.txt` / `description.txt` when there is no `projeto.json`. */
+  description?: string;
+  files: SourceFile[];
+};
+
+export type ProjectPlanOptions = {
+  projects: ProjectSource[];
+  /** Category of folders that do not declare one. */
+  defaultCategory?: DirectoryCategory;
+  previous?: Partial<Record<DirectoryCategory, DirectoryManifest>>;
+  previousCases?: Record<string, ShowcaseCase>;
+  /** `replace` publishes exactly the folders found; `merge` keeps the rest. */
+  mode?: 'replace' | 'merge';
+};
+
+export type ProjectPlan = {
+  manifests: Record<DirectoryCategory, DirectoryManifest>;
+  cases: ShowcaseCase[];
+  assets: PlannedAsset[];
+  droppedKeys: string[];
+  warnings: string[];
+};
+
+const COVER_NAME = /^(capa|cover|hover|thumb|thumbnail|principal|main|destaque|00)([-_. ]|$)/i;
+
+const CATEGORIES: readonly DirectoryCategory[] = ['branding', 'trabalhos'];
+
+function pickCover(
+  files: SourceFile[],
+  meta: ProjectMeta | undefined,
+  warnings: string[],
+  label: string
+) {
+  const images = files.filter((file) => mediaKindOf(file.fileName) === 'image');
+  if (images.length === 0) {
+    return undefined;
+  }
+  if (meta?.cover) {
+    const declared = files.find(
+      (file) => file.fileName === meta.cover || file.relPath === meta.cover
+    );
+    if (!declared) {
+      warnings.push(`${label}: cover "${meta.cover}" not found in the folder`);
+    } else if (mediaKindOf(declared.fileName) !== 'image') {
+      warnings.push(
+        `${label}: cover "${meta.cover}" is not an image; the hover background is an <img> (item 7.7)`
+      );
+    } else {
+      return declared;
+    }
+  }
+  return images.find((file) => COVER_NAME.test(file.fileName)) || images[0];
+}
+
+type GalleryEntry = { file: SourceFile; alt?: string; fullWidth?: boolean };
+
+function galleryFor(
+  files: SourceFile[],
+  cover: SourceFile | undefined,
+  meta: ProjectMeta | undefined,
+  warnings: string[],
+  label: string
+): GalleryEntry[] {
+  if (meta?.media?.length) {
+    const declared: GalleryEntry[] = [];
+    for (const entry of meta.media) {
+      const file = files.find((f) => f.fileName === entry.file || f.relPath === entry.file);
+      if (!file) {
+        warnings.push(`${label}: media "${entry.file}" not found in the folder`);
+        continue;
+      }
+      declared.push({ file, alt: entry.alt, fullWidth: entry.fullWidth });
+    }
+    return declared;
+  }
+
+  const rest = files
+    .filter((file) => file.relPath !== cover?.relPath)
+    .sort((a, b) => compareNatural(a.relPath, b.relPath));
+
+  // A folder with only a cover still needs one section, or the page is blank.
+  return (rest.length ? rest : cover ? [cover] : []).map((file) => ({ file }));
+}
+
+function altFor(title: string, file: SourceFile, index: number, declared?: string): string {
+  if (declared) {
+    return declared;
+  }
+  if (isOpaqueName(file.fileName)) {
+    return `${title} — imagem ${index + 1}`;
+  }
+  return `${title} — ${prettifyName(file.fileName)}`;
+}
+
+/**
+ * Turns the `projetos/` folders into the Branding / Trabalhos listings, one
+ * Showcase case per folder, and the objects both need.
+ */
+export function planProjects(options: ProjectPlanOptions): ProjectPlan {
+  const {
+    projects,
+    defaultCategory = 'branding',
+    previous,
+    previousCases,
+    mode = 'replace',
+  } = options;
+  const warnings: string[] = [];
+  const assets: PlannedAsset[] = [];
+  const cases: ShowcaseCase[] = [];
+  const takenSlugs = new Set<string>();
+  const items: Record<DirectoryCategory, Record<string, DirectoryItem>> = {
+    branding: {},
+    trabalhos: {},
+  };
+  const ordered: Record<DirectoryCategory, { slug: string; position: number; title: string }[]> = {
+    branding: [],
+    trabalhos: [],
+  };
+
+  for (const project of projects) {
+    const label = `projetos/${project.relPath}`;
+    if (project.meta?.hidden) {
+      continue;
+    }
+
+    const { order: prefixOrder, rest } = stripOrderPrefix(project.dirName);
+    const title = project.meta?.title || prettifyName(rest) || rest;
+    const slug = uniqueKey(slugify(project.meta?.slug || rest), takenSlugs);
+    const category = project.meta?.category || project.category || defaultCategory;
+
+    const media = project.files.filter((file) => isSupportedMedia(file.fileName));
+
+    if (media.length === 0) {
+      warnings.push(`${label}: no media file found; folder skipped`);
+      continue;
+    }
+
+    const cover = pickCover(media, project.meta, warnings, label);
+    if (!cover) {
+      warnings.push(`${label}: no image to use as hover background; folder skipped`);
+      continue;
+    }
+
+    const coverExt = baseImageExtOf(cover.fileName);
+    const coverKey = `hover/${slug}.${coverExt}`;
+    assets.push({
+      source: cover.relPath,
+      key: coverKey,
+      action: extOf(cover.fileName) === coverExt ? 'copy' : 'encode',
+    });
+    for (const ext of DERIVATIVE_EXTS) {
+      assets.push({ source: cover.relPath, key: `hover/${slug}.${ext}`, action: 'encode' });
+    }
+
+    items[category][slug] = {
+      id: slug,
+      slug,
+      title,
+      category,
+      hover: {
+        key: coverKey,
+        ...(cover.width ? { width: cover.width } : {}),
+        ...(cover.height ? { height: cover.height } : {}),
+        alt: `${title} — prévia`,
+      },
+    };
+    ordered[category].push({
+      slug,
+      position: project.meta?.order ?? prefixOrder ?? Number.POSITIVE_INFINITY,
+      title,
+    });
+
+    const caseMedia: ShowcaseMediaItem[] = [];
+    const gallery = galleryFor(media, cover, project.meta, warnings, label);
+    gallery.forEach((entry, index) => {
+      const kind = mediaKindOf(entry.file.fileName) || 'image';
+      const position = String(index + 1).padStart(2, '0');
+      const isStill = kind === 'image';
+      const ext = isStill ? baseImageExtOf(entry.file.fileName) : extOf(entry.file.fileName);
+      const key = `showcase/${slug}-${position}.${ext}`;
+
+      assets.push({
+        source: entry.file.relPath,
+        key,
+        action: extOf(entry.file.fileName) === ext ? 'copy' : 'encode',
+      });
+      if (isStill) {
+        for (const derivative of DERIVATIVE_EXTS) {
+          assets.push({
+            source: entry.file.relPath,
+            key: `showcase/${slug}-${position}.${derivative}`,
+            action: 'encode',
+          });
+        }
+      }
+
+      caseMedia.push({
+        type: kind,
+        src: key,
+        alt: altFor(title, entry.file, index, entry.alt),
+        fullWidth: entry.fullWidth ?? true,
+        ...(entry.file.width ? { width: entry.file.width } : {}),
+        ...(entry.file.height ? { height: entry.file.height } : {}),
+      });
+    });
+
+    const description = project.meta?.description ?? project.description;
+    cases.push({
+      title,
+      slug,
+      category,
+      ...(description ? { description } : {}),
+      media: caseMedia,
+      videoPreview: coverKey,
+    });
+  }
+
+  const manifests = {} as Record<DirectoryCategory, DirectoryManifest>;
+  for (const category of CATEGORIES) {
+    // Both positions are Infinity for unnumbered folders, and subtracting
+    // those gives NaN — which leaves the sort order undefined.
+    const sorted = [...ordered[category]].sort((a, b) =>
+      a.position === b.position ? compareNatural(a.title, b.title) : a.position - b.position
+    );
+    const order = sorted.map((entry) => entry.slug);
+    const categoryItems = { ...items[category] };
+
+    if (mode === 'merge' && previous?.[category]) {
+      for (const id of previous[category].order) {
+        if (!categoryItems[id] && previous[category].items[id]) {
+          categoryItems[id] = previous[category].items[id];
+          order.push(id);
+        }
+      }
+    }
+
+    manifests[category] = {
+      version: 1,
+      catalog: 'directory',
+      category,
+      order,
+      items: categoryItems,
+    };
+  }
+
+  if (mode === 'merge' && previousCases) {
+    const publishedSlugs = new Set(cases.map((entry) => entry.slug));
+    for (const [slug, entry] of Object.entries(previousCases)) {
+      const stillListed = CATEGORIES.some((category) => slug in manifests[category].items);
+      if (!publishedSlugs.has(slug) && stillListed) {
+        cases.push(entry);
+      }
+    }
+  }
+
+  const nextKeys = new Set(assets.map((asset) => asset.key));
+  const droppedKeys = new Set<string>();
+  for (const category of CATEGORIES) {
+    for (const id of previous?.[category]?.order || []) {
+      const key = previous?.[category]?.items[id]?.hover.key;
+      if (key && !nextKeys.has(key) && !(id in manifests[category].items)) {
+        droppedKeys.add(key);
+      }
+    }
+  }
+  for (const entry of Object.values(previousCases || {})) {
+    const stillListed = CATEGORIES.some((category) => entry.slug in manifests[category].items);
+    if (stillListed) {
+      continue;
+    }
+    for (const item of entry.media) {
+      if (!nextKeys.has(item.src) && !/^(https?:|\/)/i.test(item.src)) {
+        droppedKeys.add(item.src);
+      }
+    }
+  }
+
+  return { manifests, cases, assets, droppedKeys: [...droppedKeys], warnings };
+}

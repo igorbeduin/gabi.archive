@@ -5,7 +5,13 @@ import {
   resolveMediaImageUrl,
   resolveMediaUrl,
 } from '@gabi/catalog';
-import { deleteObject, fetchCatalogFromR2, putCatalog, uploadMedia } from '@lib/admin-api';
+import {
+  deleteObject,
+  fetchCatalogFromR2,
+  putCatalog,
+  reindexDatabase,
+  uploadMedia,
+} from '@lib/admin-api';
 import {
   bulkDeleteLabel,
   clearSelection,
@@ -445,6 +451,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         parseArchiveManifest(current);
         await putCatalog('archive', current);
         await persistDeletes();
+        await reindexDatabase();
         markDirty(false);
         renderList();
         showToast(root, 'Salvo no R2.');

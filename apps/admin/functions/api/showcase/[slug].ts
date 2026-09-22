@@ -3,12 +3,36 @@ import {
   errorMessage,
   getBucket,
   json,
+  putDocument,
   R2_BINDING_MISSING_ERROR,
 } from '../../lib/bucket';
-import { parseShowcaseCase } from '../../lib/parse-catalog';
+import { DB_DOCUMENT, dbObjectKey, parseShowcaseCase } from '../../lib/parse-catalog';
 import { isSafeR2ObjectKey } from '../../lib/safe-r2-key';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export async function onRequestDelete(context: {
+  env: Env;
+  params: { slug?: string };
+}): Promise<Response> {
+  const slug = context.params.slug || '';
+  if (!SLUG_RE.test(slug)) {
+    return json({ error: 'Slug inválido.' }, 400);
+  }
+
+  const key = dbObjectKey(DB_DOCUMENT.showcase(slug));
+  const bucket = getBucket(context.env);
+  if (!bucket) {
+    return json({ error: R2_BINDING_MISSING_ERROR }, 503);
+  }
+
+  try {
+    await bucket.delete(key);
+    return json({ success: true, storedInR2: true, key });
+  } catch (err: unknown) {
+    return json({ error: errorMessage(err) }, 500);
+  }
+}
 
 export async function onRequestPut(context: {
   request: Request;
@@ -29,7 +53,7 @@ export async function onRequestPut(context: {
       return json({ error: 'O slug do corpo precisa coincidir com a URL.' }, 400);
     }
 
-    const key = `catalogs/showcase/${slug}.json`;
+    const key = dbObjectKey(DB_DOCUMENT.showcase(slug));
     if (!isSafeR2ObjectKey(key)) {
       return json({ error: 'Chave de objeto inválida.' }, 400);
     }
@@ -39,12 +63,7 @@ export async function onRequestPut(context: {
       return json({ error: R2_BINDING_MISSING_ERROR }, 503);
     }
 
-    await bucket.put(key, JSON.stringify(parsed, null, 2), {
-      httpMetadata: {
-        contentType: 'application/json; charset=utf-8',
-        cacheControl: 'public, max-age=60',
-      },
-    });
+    await putDocument(bucket, key, parsed);
     return json({ success: true, key });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 400);

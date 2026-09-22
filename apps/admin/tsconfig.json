@@ -4,8 +4,13 @@
   "exclude": ["dist", "node_modules", "playwright-report", "test-results"],
   "compilerOptions": {
     "baseUrl": ".",
+    "noEmit": true,
+    // `@gabi/catalog/ingest` runs on `node --experimental-strip-types` too, so
+    // its relative imports carry the .ts extension.
+    "allowImportingTsExtensions": true,
     "paths": {
       "@gabi/catalog/fetch": ["../../packages/catalog/src/fetch-catalog.ts"],
+      "@gabi/catalog/ingest": ["../../packages/catalog/src/ingest/index.ts"],
       "@gabi/catalog": ["../../packages/catalog/src/index.ts"],
       "@ui/*": ["./src/components/ui/*"],
       "@pages-content/*": ["./src/components/pages-content/*"],

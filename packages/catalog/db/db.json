@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "kind": "gabi-archive-db",
+  "generatedAt": "2026-09-04T20:40:49.431Z",
+  "generatedBy": "db:reindex",
+  "config": {
+    "path": "site.json",
+    "updatedAt": "2026-09-04T20:40:49.431Z"
+  },
+  "catalogs": {
+    "archive": {
+      "path": "archive.manifest.json",
+      "count": 50,
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    },
+    "branding": {
+      "path": "branding.manifest.json",
+      "count": 3,
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    },
+    "trabalhos": {
+      "path": "trabalhos.manifest.json",
+      "count": 3,
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    }
+  },
+  "projects": [
+    {
+      "slug": "a-leste",
+      "category": "trabalhos",
+      "path": "showcase/a-leste.json",
+      "title": "A Leste",
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    },
+    {
+      "slug": "catarine-camargo",
+      "category": "branding",
+      "path": "showcase/catarine-camargo.json",
+      "title": "Catarine Camargo",
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    },
+    {
+      "slug": "djs-gostosas",
+      "category": "trabalhos",
+      "path": "showcase/djs-gostosas.json",
+      "title": "Djs Gostosas",
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    },
+    {
+      "slug": "fylhas-do-dragao",
+      "category": "trabalhos",
+      "path": "showcase/fylhas-do-dragao.json",
+      "title": "Fylhas do Dragão",
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    },
+    {
+      "slug": "langart",
+      "category": "branding",
+      "path": "showcase/langart.json",
+      "title": "Langart",
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    },
+    {
+      "slug": "leticia-piercer",
+      "category": "branding",
+      "path": "showcase/leticia-piercer.json",
+      "title": "Leticila Piercer",
+      "updatedAt": "2026-09-04T20:40:49.431Z"
+    }
+  ],
+  "mediaPrefixes": [
+    "archive/",
+    "branding/",
+    "hover/",
+    "showcase/",
+    "trabalhos/",
+    "videos/"
+  ]
+}

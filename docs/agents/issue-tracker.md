@@ -53,4 +53,3 @@ PRs são a forma de entregar trabalho:
 
 - Não reabrir itens do `docs/history/milestones-archive.md` como issues, a menos que o dono peça explicitamente.
 - Não manter um segundo backlog em `PROJECT_HUB.md`.
-- Não fechar o PR #4 como parte de tarefas de documentação.

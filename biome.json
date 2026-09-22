@@ -49,6 +49,12 @@
   },
   "overrides": [
     {
+      "includes": ["packages/catalog/db/**"],
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
       "includes": ["**/*.astro"],
       "linter": {
         "rules": {

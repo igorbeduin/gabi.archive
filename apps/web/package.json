@@ -15,7 +15,6 @@
     "assets:r2:create": "wrangler r2 bucket create gabi-archive-media",
     "assets:r2:sync": "node scripts/sync-r2.mjs",
     "assets:r2:sync:all": "node scripts/sync-r2.mjs --all",
-    "catalogs:check": "node --experimental-strip-types scripts/check-catalogs.js",
     "dist:prune": "node scripts/prune-dist-assets.mjs",
     "audit:lighthouse": "node scripts/lighthouse-baseline.js",
     "test": "vitest run",

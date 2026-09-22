@@ -41,6 +41,16 @@ npm run pages:deploy:web
 npm run pages:deploy:admin
 ```
 
+Banco de mídia (ADR 010) — detalhes em [`docs/deploy/media-database.md`](./docs/deploy/media-database.md):
+
+```bash
+npm run db:ingest    # projetos/ + archive/ → mirror (+ --push publica no R2)
+npm run db:push      # publica o mirror no R2
+npm run db:pull      # traz do R2 o que o painel salvou
+npm run db:reindex   # reconstrói db.json a partir do mirror
+npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
+```
+
 `npm run storybook` e `dev:*` não terminam sozinhos. Em automação, prefira `npm run build:web` / `build:admin`.
 
 Antes de dar qualquer trabalho por concluído:
@@ -94,27 +104,36 @@ Cada peça continua num diretório próprio com `.astro` + arquivos colocalizado
 
 Os aliases `@styles/*` estão declarados no `tsconfig.json` do web mas não são usados hoje. O alias `@stores/*` e as deps Nano Stores foram **removidos** em 11/08/2026 (ADR 006 / 7.6).
 
-Código Node que lê manifestos: `import { fetchCatalog } from '@gabi/catalog/fetch'`. Código de browser: `import { resolveMediaUrl } from '@gabi/catalog'` (o barrel principal não puxa `node:fs`).
+Código Node que lê o banco: `import { fetchCatalog, fetchSiteConfig } from '@gabi/catalog/fetch'`. Código de browser: `import { resolveMediaUrl } from '@gabi/catalog'` (o barrel principal não puxa `node:fs`). Lógica de ingestão: `@gabi/catalog/ingest` — só CLIs e Functions.
 
-### Conteúdo dos Cases
+### Banco de mídia (ADR 010)
 
-As páginas de Showcase são geradas a partir de `apps/web/src/content/showcase/*.json`, validados pelo schema em `apps/web/src/content.config.ts`. **Criar um link para `/showcase/algum-slug` sem o JSON correspondente produz um 404**. Ver [ADR 005](./docs/architecture/005-content-collections-content-layer.md).
+A fonte de verdade é o prefixo `catalogs/` do bucket `gabi-archive-media`. `packages/catalog/db/` espelha esse prefixo um para um, é versionado e serve de fallback quando o R2 não responde.
 
-### Listagens Archive / Branding / Trabalhos (M9)
+| Documento | Papel |
+| :--- | :--- |
+| `db.json` | Índice raiz. O R2 público não lista objetos, então é por aqui que o build descobre quais cases existem. |
+| `site.json` | Configuração: defaults de SEO + conteúdo de `/about` e `/contato`. |
+| `archive.manifest.json` | Acervo — contrato Archive (`order` + `items` com `key`, tooltip, dimensões). |
+| `branding.manifest.json` / `trabalhos.manifest.json` | Listagens — contrato Directory (`slug`, `title`, `hover.key`). |
+| `showcase/<slug>.json` | Um documento por projeto — contrato do ADR 005. |
 
-Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `branding.astro` ou `trabalhos.astro`. A fonte é o catálogo:
+Regras:
 
-| Listagem | Manifesto | Contrato |
-| :--- | :--- | :--- |
-| Acervo | `packages/catalog/manifests/archive.manifest.json` | Archive (`order` + `items` com `key`, tooltip, dimensões) |
-| Branding | `packages/catalog/manifests/branding.manifest.json` | Directory (`slug`, `title`, `hover.key`) |
-| Trabalhos | `packages/catalog/manifests/trabalhos.manifest.json` | Directory (idem) |
+- **Não** edite ordem nem URLs dentro de `archive.astro`, `branding.astro` ou `trabalhos.astro`; as páginas só leem via `fetchCatalog`.
+- **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`. Ou, melhor, mexer nas pastas de origem e rodar `npm run db:ingest`.
+- Mexeu no mirror à mão? Rode `npm run db:reindex` (senão `db.json` mente) e valide com `npm run db:check`.
+- Um case só vira página se estiver em algum manifesto de Directory — é assim que se mantém um projeto fora do ar.
+- Toda imagem parada precisa de **três** objetos no bucket (`.avif`, `.webp` e o fallback `.jpg`/`.png`), porque é isso que o `ResponsiveImage` pede. O ingest gera os derivados; upload manual, não.
+- As chaves do Acervo são **sem extensão** (`archive/ph-flor-01`); o formato do fallback vive no campo `ext`.
+- Escrita no bucket só acontece no `apps/admin`, atrás do Access. O portfólio **não** deve voltar a servir `/admin`.
+- `placeholders.json` é legado do script `assets:placeholders`.
 
-- **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`.
-- Binários públicos resolvem `key` → URL via `@gabi/catalog` ([ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md), [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md)).
-- As páginas **só** leem catálogos via `fetchCatalog` (`@gabi/catalog/fetch`). `placeholders.json` é legado do script `assets:placeholders`.
-- Validar: `npm run catalogs:check`.
-- O portfólio **não** deve voltar a servir `/admin`. Painel: `apps/admin`, origem `gabi-archive-admin.pages.dev`.
+### Pastas de origem (`projetos/`, `archive/`)
+
+Não versionadas (gitignored) e é onde a Gabi trabalha. `npm run db:ingest` deriva slug, título, ordem e metadados a partir dos nomes, mede as imagens, gera os derivados e escreve o banco. Convenções e opções em [`docs/deploy/media-database.md`](./docs/deploy/media-database.md).
+
+Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar texto não pode mover chave de objeto.
 
 ## Onde ficam as coisas
 
@@ -123,10 +142,10 @@ Após a Milestone 9, **não** edite ordem nem URLs dentro de `archive.astro`, `b
 - Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
 - Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
 - Backlog antigo congelado → `docs/history/milestones-archive.md`
-- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 009)
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 010)
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
-- Catálogos de mídia → `packages/catalog/`, ADR 008, ADR 009
+- Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
 - Senha pré-lançamento (só o portfólio) → `docs/deploy/cloudflare-pages-password.md`
 - Procedência das imagens temporárias → `docs/placeholders-credits.md` (gerado; não editar à mão)

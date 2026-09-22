@@ -1,0 +1,128 @@
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DB_DOCUMENT } from '../../src/db-paths.ts';
+import { type DatabaseIndex, parseDatabaseIndex, parseSiteConfig } from '../../src/db-schemas.ts';
+import { buildDatabaseIndex } from '../../src/ingest/build-index.ts';
+import {
+  type ArchiveManifest,
+  type ColagensManifest,
+  type DirectoryManifest,
+  parseArchiveManifest,
+  parseColagensManifest,
+  parseDirectoryManifest,
+  parseShowcaseCase,
+  type ShowcaseCase,
+} from '../../src/schemas.ts';
+
+/**
+ * The git mirror of the bucket's `catalogs/` prefix. Documents are written with
+ * `JSON.stringify`; Biome leaves this folder alone (see `biome.json`) because
+ * the CLIs own the formatting.
+ */
+
+export const MIRROR_DIR = process.env.GABI_DB_DIR
+  ? path.resolve(process.env.GABI_DB_DIR)
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../db');
+
+export function mirrorPath(documentPath: string): string {
+  return path.join(MIRROR_DIR, documentPath);
+}
+
+export async function readMirrorJson(documentPath: string): Promise<unknown | null> {
+  const filePath = mirrorPath(documentPath);
+  if (!existsSync(filePath)) {
+    return null;
+  }
+  return JSON.parse(await readFile(filePath, 'utf8')) as unknown;
+}
+
+export async function writeMirrorJson(documentPath: string, data: unknown): Promise<string> {
+  const filePath = mirrorPath(documentPath);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  return filePath;
+}
+
+export async function removeMirrorJson(documentPath: string): Promise<void> {
+  await rm(mirrorPath(documentPath), { force: true });
+}
+
+export async function listMirrorShowcaseSlugs(): Promise<string[]> {
+  try {
+    const files = await readdir(mirrorPath('showcase'));
+    return files
+      .filter((file) => file.endsWith('.json') && !file.startsWith('_'))
+      .map((file) => file.replace(/\.json$/, ''))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+export async function readMirrorArchive(): Promise<ArchiveManifest | null> {
+  const raw = await readMirrorJson(DB_DOCUMENT.catalog('archive'));
+  return raw ? parseArchiveManifest(raw) : null;
+}
+
+export async function readMirrorDirectory(
+  category: 'branding' | 'trabalhos'
+): Promise<DirectoryManifest | null> {
+  const raw = await readMirrorJson(DB_DOCUMENT.catalog(category));
+  return raw ? parseDirectoryManifest(raw) : null;
+}
+
+export async function readMirrorColagens(): Promise<ColagensManifest | null> {
+  const raw = await readMirrorJson(DB_DOCUMENT.catalog('colagens'));
+  return raw ? parseColagensManifest(raw) : null;
+}
+
+export async function readMirrorCases(): Promise<Record<string, ShowcaseCase>> {
+  const slugs = await listMirrorShowcaseSlugs();
+  const cases: Record<string, ShowcaseCase> = {};
+  for (const slug of slugs) {
+    const raw = await readMirrorJson(DB_DOCUMENT.showcase(slug));
+    if (raw) {
+      cases[slug] = parseShowcaseCase(raw);
+    }
+  }
+  return cases;
+}
+
+export async function readMirrorSiteConfig() {
+  const raw = await readMirrorJson(DB_DOCUMENT.site);
+  return raw ? parseSiteConfig(raw) : null;
+}
+
+export async function readMirrorIndex(): Promise<DatabaseIndex | null> {
+  const raw = await readMirrorJson(DB_DOCUMENT.index);
+  return raw ? parseDatabaseIndex(raw) : null;
+}
+
+/** Rebuilds `db.json` from whatever the mirror currently holds. */
+export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex> {
+  const archive = await readMirrorArchive();
+  const branding = await readMirrorDirectory('branding');
+  const trabalhos = await readMirrorDirectory('trabalhos');
+  if (!archive || !branding || !trabalhos) {
+    throw new Error('mirror: missing one of archive/branding/trabalhos manifests');
+  }
+  const cases = Object.values(await readMirrorCases());
+  const index = buildDatabaseIndex({ archive, branding, trabalhos, cases, generatedBy });
+  await writeMirrorJson(DB_DOCUMENT.index, index);
+  return index;
+}
+
+/** Every document path the mirror holds, in publish order. */
+export async function listMirrorDocuments(): Promise<string[]> {
+  const slugs = await listMirrorShowcaseSlugs();
+  return [
+    DB_DOCUMENT.site,
+    DB_DOCUMENT.catalog('archive'),
+    DB_DOCUMENT.catalog('branding'),
+    DB_DOCUMENT.catalog('trabalhos'),
+    ...slugs.map((slug) => DB_DOCUMENT.showcase(slug)),
+    DB_DOCUMENT.index,
+  ].filter((documentPath) => existsSync(mirrorPath(documentPath)));
+}

@@ -1,12 +1,13 @@
 ---
 /**
  * Painel institucional de `/contato` (espelho escuro do About Me, prancha 14).
- * Mesmo conteúdo de `src/data/about.json`; tipografia e halo claros.
- * Títulos "Clientes"/"Branding" ficam visíveis (item 7.32).
+ * Mesmo conteúdo de `site.json` no banco de mídia (ADR 010); tipografia e
+ * halo claros. Títulos "Clientes"/"Branding" ficam visíveis (item 7.32).
  */
-import about from '@data/about.json';
+import { fetchSiteConfig } from '@gabi/catalog/fetch';
 import HaloTitle from '../../ui/HaloTitle/HaloTitle.astro';
 
+const { about } = await fetchSiteConfig();
 const haloColor = '#FDC5F6';
 ---
 

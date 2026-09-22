@@ -19,6 +19,10 @@ export default defineConfig({
           __dirname,
           '../../packages/catalog/src/fetch-catalog.ts'
         ),
+        '@gabi/catalog/ingest': path.resolve(
+          __dirname,
+          '../../packages/catalog/src/ingest/index.ts'
+        ),
         '@gabi/catalog': path.resolve(__dirname, '../../packages/catalog/src/index.ts'),
       },
     },

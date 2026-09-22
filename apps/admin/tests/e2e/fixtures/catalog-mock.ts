@@ -5,7 +5,7 @@ import type { Page, Route } from '@playwright/test';
 
 const MANIFESTS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../../../../../packages/catalog/manifests'
+  '../../../../../packages/catalog/db'
 );
 
 export type CatalogMockOverrides = Record<string, unknown>;

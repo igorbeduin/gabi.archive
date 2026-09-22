@@ -1,0 +1,327 @@
+import { describe, expect, it } from 'vitest';
+import { parseArchiveManifest, parseDirectoryManifest, parseShowcaseCase } from '../src/index';
+import { buildDatabaseIndex } from '../src/ingest/build-index.ts';
+import { planArchive } from '../src/ingest/plan-archive.ts';
+import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
+import type { SourceFile } from '../src/ingest/types.ts';
+
+function file(relPath: string, width = 1600, height = 1200): SourceFile {
+  return { relPath, fileName: relPath.split('/').pop() || relPath, width, height };
+}
+
+function project(overrides: Partial<ProjectSource> & { dirName: string }): ProjectSource {
+  return {
+    relPath: overrides.relPath ?? overrides.dirName,
+    files: [],
+    ...overrides,
+  };
+}
+
+describe('planArchive', () => {
+  it('publishes exactly what the folder holds, in natural order', () => {
+    const plan = planArchive({
+      files: [file('cavalo-10.jpg'), file('cavalo-2.jpg'), file('flor, 2024.png')],
+    });
+
+    expect(plan.manifest.order).toEqual(['cavalo-2', 'cavalo-10', 'flor']);
+    expect(parseArchiveManifest(plan.manifest)).toBeTruthy();
+    expect(plan.manifest.items.flor).toMatchObject({
+      key: 'archive/flor',
+      title: 'Flor',
+      date: '2024',
+      ext: 'png',
+      width: 1600,
+      height: 1200,
+    });
+  });
+
+  it('asks for the three objects ResponsiveImage looks for', () => {
+    const plan = planArchive({ files: [file('cavalo.jpg')] });
+    const keys = plan.assets.map((asset) => asset.key);
+
+    expect(keys).toEqual(['archive/cavalo.jpg', 'archive/cavalo.webp', 'archive/cavalo.avif']);
+    expect(plan.assets[0].action).toBe('copy');
+    expect(plan.assets[1].action).toBe('encode');
+  });
+
+  it('re-encodes formats the fallback <img> cannot use', () => {
+    const plan = planArchive({ files: [file('textura.tiff')] });
+
+    expect(plan.manifest.items.textura.ext).toBe('jpg');
+    expect(plan.assets[0]).toEqual({
+      source: 'textura.tiff',
+      key: 'archive/textura.jpg',
+      action: 'encode',
+    });
+  });
+
+  it('honours the sidecar order and metadata', () => {
+    const plan = planArchive({
+      files: [file('a.jpg'), file('b.jpg')],
+      sidecar: {
+        order: ['b.jpg', 'a.jpg'],
+        items: { 'b.jpg': { title: 'Bordado', date: '1999', client: 'Ateliê' } },
+      },
+    });
+
+    // Ids follow the file names, so editing copy never moves an object key.
+    expect(plan.manifest.order).toEqual(['b', 'a']);
+    expect(plan.manifest.items.b).toMatchObject({
+      key: 'archive/b',
+      title: 'Bordado',
+      date: '1999',
+      client: 'Ateliê',
+    });
+  });
+
+  it('lets the sidecar rename an id', () => {
+    const plan = planArchive({
+      files: [file('IMG_2043.jpg')],
+      sidecar: { items: { 'IMG_2043.jpg': { id: 'zine-soft-and-gentle' } } },
+    });
+
+    expect(plan.manifest.order).toEqual(['zine-soft-and-gentle']);
+    expect(plan.manifest.items['zine-soft-and-gentle'].key).toBe('archive/zine-soft-and-gentle');
+  });
+
+  it('falls back to the resolved title for the alt text', () => {
+    const plan = planArchive({
+      files: [file('IMG_0099.jpg')],
+      sidecar: { items: { 'IMG_0099.jpg': { title: 'Serpente', date: '2019' } } },
+    });
+
+    expect(plan.manifest.items['img-0099']).toMatchObject({
+      title: 'Serpente',
+      alt: 'Serpente',
+      date: '2019',
+    });
+  });
+
+  it('keeps metadata typed by hand when a file is re-ingested', () => {
+    const previous = planArchive({
+      files: [file('flor.jpg')],
+    }).manifest;
+    previous.items.flor.title = 'Flor de Maio';
+    previous.items.flor.client = 'Gabi';
+
+    const plan = planArchive({ files: [file('flor.jpg')], previous });
+
+    expect(plan.manifest.items.flor).toMatchObject({
+      title: 'Flor',
+      client: 'Gabi',
+    });
+  });
+
+  it('reports keys the previous catalog had and the folder dropped', () => {
+    const previous = planArchive({ files: [file('velha.jpg'), file('nova.jpg')] }).manifest;
+    const plan = planArchive({ files: [file('nova.jpg')], previous });
+
+    expect(plan.manifest.order).toEqual(['nova']);
+    expect(plan.droppedKeys).toEqual(['archive/velha']);
+  });
+
+  it('keeps the old items in merge mode', () => {
+    const previous = planArchive({ files: [file('velha.jpg')] }).manifest;
+    const plan = planArchive({ files: [file('nova.jpg')], previous, mode: 'merge' });
+
+    expect(plan.manifest.order).toEqual(['nova', 'velha']);
+    expect(plan.droppedKeys).toEqual([]);
+  });
+
+  it('skips files that are not still images', () => {
+    const plan = planArchive({ files: [file('reel.mp4'), file('flor.jpg')] });
+
+    expect(plan.manifest.order).toEqual(['flor']);
+    expect(plan.warnings.join(' ')).toContain('reel.mp4');
+  });
+});
+
+describe('planProjects', () => {
+  it('turns one folder into a listing entry and a page', () => {
+    const plan = planProjects({
+      projects: [
+        project({
+          dirName: '01-Langart',
+          files: [file('capa.jpg'), file('01-cartao.png'), file('02-papelaria.png')],
+        }),
+      ],
+    });
+
+    expect(plan.manifests.branding.order).toEqual(['langart']);
+    expect(parseDirectoryManifest(plan.manifests.branding)).toBeTruthy();
+    expect(plan.manifests.branding.items.langart).toMatchObject({
+      slug: 'langart',
+      title: 'Langart',
+      category: 'branding',
+      hover: { key: 'hover/langart.jpg', width: 1600, height: 1200 },
+    });
+
+    const [showcase] = plan.cases;
+    expect(parseShowcaseCase(showcase)).toBeTruthy();
+    expect(showcase.media.map((item) => item.src)).toEqual([
+      'showcase/langart-01.png',
+      'showcase/langart-02.png',
+    ]);
+    expect(showcase.videoPreview).toBe('hover/langart.jpg');
+  });
+
+  it('reads the category from a grouping folder and from the metadata', () => {
+    const plan = planProjects({
+      projects: [
+        project({
+          dirName: 'A Leste',
+          relPath: 'trabalhos/A Leste',
+          category: 'trabalhos',
+          files: [file('capa.jpg')],
+        }),
+        project({ dirName: 'Portra', files: [file('capa.jpg')], meta: { category: 'trabalhos' } }),
+        project({ dirName: 'Catarine', files: [file('capa.jpg')] }),
+      ],
+    });
+
+    expect(plan.manifests.trabalhos.order).toEqual(['a-leste', 'portra']);
+    expect(plan.manifests.branding.order).toEqual(['catarine']);
+  });
+
+  it('orders by the folder prefix, then by title', () => {
+    const plan = planProjects({
+      projects: [
+        project({ dirName: 'Zeta', files: [file('capa.jpg')] }),
+        project({ dirName: '02-Beta', files: [file('capa.jpg')] }),
+        project({ dirName: '01-Gama', files: [file('capa.jpg')] }),
+        project({ dirName: 'Alfa', files: [file('capa.jpg')] }),
+      ],
+    });
+
+    expect(plan.manifests.branding.order).toEqual(['gama', 'beta', 'alfa', 'zeta']);
+  });
+
+  it('uses the cover as the only section when the folder has nothing else', () => {
+    const plan = planProjects({
+      projects: [project({ dirName: 'Catarine', files: [file('capa.jpg')] })],
+    });
+
+    expect(plan.cases[0].media).toHaveLength(1);
+    expect(plan.cases[0].media[0].src).toBe('showcase/catarine-01.jpg');
+  });
+
+  it('lets the metadata pick the cover, the order and the alt text', () => {
+    const plan = planProjects({
+      projects: [
+        project({
+          dirName: 'Langart',
+          files: [file('a.jpg'), file('b.jpg'), file('c.jpg')],
+          meta: {
+            title: 'Langart Studio',
+            slug: 'langart-studio',
+            cover: 'c.jpg',
+            description: 'Identidade completa.',
+            media: [
+              { file: 'b.jpg', alt: 'Papelaria' },
+              { file: 'a.jpg', fullWidth: false },
+            ],
+          },
+        }),
+      ],
+    });
+
+    const item = plan.manifests.branding.items['langart-studio'];
+    expect(item.title).toBe('Langart Studio');
+    expect(item.hover.key).toBe('hover/langart-studio.jpg');
+    expect(plan.cases[0].description).toBe('Identidade completa.');
+    expect(plan.cases[0].media[0]).toMatchObject({ alt: 'Papelaria', fullWidth: true });
+    expect(plan.cases[0].media[1]).toMatchObject({ fullWidth: false });
+  });
+
+  it('falls back to a readable alt when the file name says nothing', () => {
+    const plan = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg'), file('IMG_2043.jpg')] })],
+    });
+
+    expect(plan.cases[0].media[0].alt).toBe('Langart — imagem 1');
+  });
+
+  it('skips a folder with no image, since the hover background is an <img>', () => {
+    const plan = planProjects({
+      projects: [project({ dirName: 'Reel', files: [file('reel.mp4')] })],
+    });
+
+    expect(plan.manifests.branding.order).toEqual([]);
+    expect(plan.warnings.join(' ')).toContain('no image to use as hover background');
+  });
+
+  it('keeps video in the page while the cover stays an image', () => {
+    const plan = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg'), file('teaser.mp4')] })],
+    });
+
+    expect(plan.cases[0].media).toEqual([
+      expect.objectContaining({ type: 'video', src: 'showcase/langart-01.mp4' }),
+    ]);
+    expect(plan.assets.some((asset) => asset.key === 'showcase/langart-01.webp')).toBe(false);
+  });
+
+  it('honours hidden folders and unique slugs', () => {
+    const plan = planProjects({
+      projects: [
+        project({ dirName: 'Rascunho', files: [file('capa.jpg')], meta: { hidden: true } }),
+        project({ dirName: 'Langart', relPath: 'a/Langart', files: [file('capa.jpg')] }),
+        project({ dirName: 'Langart', relPath: 'b/Langart', files: [file('capa.jpg')] }),
+      ],
+    });
+
+    expect(plan.manifests.branding.order).toEqual(['langart', 'langart-2']);
+  });
+
+  it('reports the media of projects the folders no longer describe', () => {
+    const first = planProjects({
+      projects: [project({ dirName: 'Velho', files: [file('capa.jpg'), file('01.jpg')] })],
+    });
+    const previousCases = Object.fromEntries(first.cases.map((entry) => [entry.slug, entry]));
+
+    const plan = planProjects({
+      projects: [project({ dirName: 'Novo', files: [file('capa.jpg')] })],
+      previous: { branding: first.manifests.branding },
+      previousCases,
+    });
+
+    expect(plan.manifests.branding.order).toEqual(['novo']);
+    expect(plan.droppedKeys).toContain('hover/velho.jpg');
+    expect(plan.droppedKeys).toContain('showcase/velho-01.jpg');
+  });
+});
+
+describe('buildDatabaseIndex', () => {
+  it('indexes the catalogs and every case', () => {
+    const projects = planProjects({
+      projects: [
+        project({ dirName: 'Langart', files: [file('capa.jpg')] }),
+        project({ dirName: 'A Leste', files: [file('capa.jpg')], meta: { category: 'trabalhos' } }),
+      ],
+    });
+    const archive = planArchive({ files: [file('flor.jpg')] });
+
+    const index = buildDatabaseIndex({
+      archive: archive.manifest,
+      branding: projects.manifests.branding,
+      trabalhos: projects.manifests.trabalhos,
+      cases: projects.cases,
+      generatedAt: '2026-09-04T00:00:00.000Z',
+    });
+
+    expect(index.catalogs.archive).toMatchObject({ path: 'archive.manifest.json', count: 1 });
+    expect(index.config.path).toBe('site.json');
+    expect(index.projects).toEqual([
+      expect.objectContaining({
+        slug: 'a-leste',
+        category: 'trabalhos',
+        path: 'showcase/a-leste.json',
+      }),
+      expect.objectContaining({
+        slug: 'langart',
+        category: 'branding',
+        path: 'showcase/langart.json',
+      }),
+    ]);
+  });
+});

@@ -3,9 +3,12 @@ import {
   errorMessage,
   getBucket,
   json,
+  putDocument,
   R2_BINDING_MISSING_ERROR,
 } from '../../lib/bucket';
 import {
+  DB_DOCUMENT,
+  dbObjectKey,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
@@ -36,7 +39,7 @@ export async function onRequestGet(context: {
   }
 
   try {
-    const object = await bucket.get(`catalogs/${name}.manifest.json`);
+    const object = await bucket.get(dbObjectKey(DB_DOCUMENT.catalog(name)));
     if (!object) {
       return json({ error: 'Catálogo não encontrado.' }, 404);
     }
@@ -71,20 +74,13 @@ export async function onRequestPut(context: {
       }
     }
 
-    const key = `catalogs/${name}.manifest.json`;
-    const jsonString = JSON.stringify(body, null, 2);
+    const key = dbObjectKey(DB_DOCUMENT.catalog(name));
     const bucket = getBucket(env);
-
     if (!bucket) {
       return json({ error: R2_BINDING_MISSING_ERROR }, 503);
     }
 
-    await bucket.put(key, jsonString, {
-      httpMetadata: {
-        contentType: 'application/json; charset=utf-8',
-        cacheControl: 'public, max-age=60',
-      },
-    });
+    await putDocument(bucket, key, body);
     return json({ success: true, key });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 400);

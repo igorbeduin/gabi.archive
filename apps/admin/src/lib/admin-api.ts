@@ -1,5 +1,6 @@
 import {
   type ArchiveManifest,
+  type CatalogName,
   type ColagensManifest,
   type DirectoryManifest,
   getManifestBaseUrl,
@@ -8,9 +9,10 @@ import {
   parseDirectoryManifest,
   parseShowcaseCase,
   type ShowcaseCase,
+  type SiteConfig,
 } from '@gabi/catalog';
 
-export type CatalogName = 'archive' | 'branding' | 'trabalhos' | 'colagens';
+export type { CatalogName };
 
 async function readError(res: Response): Promise<string> {
   try {
@@ -74,6 +76,25 @@ export async function putShowcase(slug: string, showcaseCase: ShowcaseCase): Pro
     method: 'PUT',
     body: JSON.stringify(parsed),
   });
+}
+
+export async function deleteShowcase(slug: string): Promise<void> {
+  await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+}
+
+export async function putSiteConfig(config: SiteConfig): Promise<{ storedInR2: boolean }> {
+  return requestJson('/api/config/site', {
+    method: 'PUT',
+    body: JSON.stringify(config),
+  });
+}
+
+/**
+ * Rebuilds `catalogs/db.json`. The public build enumerates the Showcase cases
+ * through that index, so a save that skips this step publishes nothing new.
+ */
+export async function reindexDatabase(): Promise<{ projects: number }> {
+  return requestJson('/api/db/reindex', { method: 'POST' });
 }
 
 export async function fetchCatalogFromR2(name: CatalogName): Promise<unknown> {

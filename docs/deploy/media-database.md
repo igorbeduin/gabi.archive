@@ -1,0 +1,147 @@
+# Banco de mídia: como operar
+
+Runbook do banco descrito no [ADR 010](../architecture/010-r2-media-database.md). A fonte de verdade é o prefixo `catalogs/` do bucket R2 `gabi-archive-media`; `packages/catalog/db/` é o espelho versionado.
+
+## Publicar conteúdo novo
+
+```bash
+# 1. Organize as pastas de origem (ver convenções abaixo)
+# 2. Veja o que sairia, sem escrever nada
+npm run db:ingest -- --dry-run
+
+# 3. Escreva o mirror e publique tudo no R2
+npm run db:ingest -- --push
+
+# 4. Confira, inclusive as URLs de mídia
+npm run db:check -- --remote
+
+# 5. Rebuild do Pages público (SSG: sem rebuild, nada aparece)
+npm run pages:deploy:web
+```
+
+Commite o que o ingest escreveu em `packages/catalog/db/`: é o fallback do build e o diff revisável do que foi publicado.
+
+## Convenções das pastas de origem
+
+Ambas ficam na raiz do repositório e **não** são versionadas. Para apontar para outro lugar, use `--projetos=DIR` / `--archive=DIR` ou `GABI_PROJETOS_DIR` / `GABI_ARCHIVE_DIR`.
+
+### `projetos/` — um projeto por pasta
+
+```text
+projetos/
+  01-Langart/
+    capa.jpg                 # fundo de hover da listagem
+    01-cartao.png            # seções da página /showcase/langart, em ordem
+    02-papelaria.png
+    projeto.json             # opcional
+  02-Leticila Piercer/
+    ...
+  trabalhos/                 # pasta de agrupamento: define a categoria
+    A Leste/
+      capa.jpg
+```
+
+| Derivação | Regra |
+| :--- | :--- |
+| Slug | Nome da pasta, sem o prefixo numérico, slugificado. Colisão ganha `-2`. |
+| Título | Nome da pasta sem o prefixo. Nomes em minúsculas com `_`/`-` são convertidos ("langart_studio" → "Langart Studio"). |
+| Categoria | `projeto.json`, senão a pasta de agrupamento (`branding/` ou `trabalhos/`), senão `--category` (default `branding`). |
+| Ordem | Prefixo numérico da pasta (`01-`, `02_`, `3.`), senão `order` no `projeto.json`, senão alfabética por título. |
+| Capa | Arquivo chamado `capa`, `cover`, `hover`, `thumb`, `principal`, `main`, `destaque` ou `00*`; senão a primeira imagem. **Tem que ser imagem** — o fundo de hover é um `<img>` (item 7.7). |
+| Página | Os outros arquivos, em ordem natural. Pasta só com capa usa a capa como única seção. |
+| Alt | Nome do arquivo, quando ele diz algo; nomes como `IMG_2043` viram "Título — imagem 1". |
+| Descrição | `projeto.json`, senão o primeiro parágrafo de `descricao.txt` / `description.txt` / `README.md`. |
+
+`projeto.json` (todos os campos opcionais):
+
+```json
+{
+  "title": "Langart Studio",
+  "slug": "langart-studio",
+  "category": "branding",
+  "description": "Identidade visual completa.",
+  "order": 1,
+  "cover": "escolhida.jpg",
+  "media": [
+    { "file": "02-papelaria.png", "alt": "Papelaria" },
+    { "file": "01-cartao.png", "fullWidth": false }
+  ],
+  "hidden": false
+}
+```
+
+`media` dita quais arquivos entram na página e em que ordem. `hidden: true` mantém a pasta e deixa o projeto fora do ar.
+
+### `archive/` — o Acervo inteiro
+
+```text
+archive/
+  Zine Soft and Gentle, 2026.jpg
+  Cavalo — 2024.png
+  cianotipia.jpg
+  archive.json                    # opcional
+```
+
+O nome do arquivo vira tooltip: "título, ano" é reconhecido como `Título` + `2024` nas formas `, 2024`, `— 2024`, `_2024` e `(2024)`. Sem ano, a data fica vazia. O `id` (e portanto a chave do objeto) vem do nome do arquivo.
+
+`archive.json` (opcional) sobrescreve ordem e metadados:
+
+```json
+{
+  "order": ["Zine Soft and Gentle, 2026.jpg", "cianotipia.jpg"],
+  "items": {
+    "cianotipia.jpg": {
+      "id": "cianotipia-01",
+      "title": "Cianotipia",
+      "date": "2019",
+      "client": "Ateliê",
+      "alt": "Cianotipia sobre papel de algodão"
+    }
+  }
+}
+```
+
+Arquivos fora do `order` vão para o fim, em ordem natural.
+
+## Opções do `db:ingest`
+
+| Opção | Efeito |
+| :--- | :--- |
+| `--dry-run` | Planeja e imprime; não escreve nada. |
+| `--push` | Publica objetos e documentos no R2 (além do mirror). |
+| `--prune` | Com `--push`, apaga os objetos que ficaram órfãos. Sem ele, os órfãos ficam (item 7.8). |
+| `--out=DIR` | Escreve os objetos numa pasta local em vez do bucket. Serve para conferir os derivados antes de publicar, e para rodar o pipeline inteiro sem credencial. |
+| `--only=projetos` / `--only=archive` | Ingere só uma das pastas. |
+| `--mode=merge` | Mantém no catálogo o que a pasta não descreve. O default, `replace`, publica exatamente o conteúdo da pasta. |
+| `--category=trabalhos` | Categoria das pastas que não declaram uma. |
+| `--max-width=2400` | Largura máxima publicada; acima disso o ingest reamostra. |
+| `--bucket=NOME` | Outro bucket (default `gabi-archive-media`). |
+
+Em `replace`, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
+
+## Credenciais
+
+Escrever no R2 precisa de `CLOUDFLARE_API_TOKEN` com escopo de escrita em R2 (mais `CLOUDFLARE_ACCOUNT_ID`), no `.env` da raiz. Sem token os CLIs caem no Wrangler, que funciona depois de `npm run cf:login` mas sobe um objeto por processo — lento para centenas de arquivos.
+
+Leitura (`db:pull`, `db:check`) usa a URL pública e não precisa de credencial.
+
+## Painel admin e mirror
+
+O painel (`apps/admin`, atrás do Cloudflare Access) escreve direto no bucket e reconstrói `db.json` a cada salvamento. Depois de uma sessão de edição por lá, traga o resultado para o repositório:
+
+```bash
+npm run db:pull
+npm run db:check
+git add packages/catalog/db && git commit
+```
+
+## Diagnóstico
+
+| Sintoma | Provável causa |
+| :--- | :--- |
+| Projeto novo não aparece no site | Falta o rebuild do Pages, ou `db.json` não foi reconstruído (`npm run db:reindex -- --push`). |
+| `/showcase/<slug>` dá 404 | O case não está indexado, ou o slug não está em nenhum manifesto de Directory. |
+| Imagem quebrada no Acervo ou no Showcase | Faltam os derivados `.webp`/`.avif`, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
+| Site publica conteúdo velho | O build caiu no mirror porque o bucket não respondeu. Use `GABI_DB_SOURCE=remote` no Pages para falhar em vez de servir desatualizado. |
+| `db:check` reclama de contagem | `npm run db:reindex`. |
+| Build reclama de `site.json` | O ingest nunca escreve a configuração. Traga com `npm run db:pull` (ou commite a que está no mirror). |

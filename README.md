@@ -68,7 +68,7 @@ Na **raiz** do repositório (workspaces). `npm run dev` sobe o portfólio.
 | `npm test` | Vitest em todos os workspaces que tiverem o script |
 | `npm run test:e2e` | Playwright do portfólio (`apps/web`) |
 | `npm run test:e2e:admin` | Playwright do painel (`apps/admin`) |
-| `npm run catalogs:check` | Valida manifestos Archive/Directory |
+| `npm run catalogs:check` | Apelido de `db:check`: valida o banco de mídia |
 | `npm run storybook` | Storybook do web em `localhost:6006` |
 | `npm run pages:deploy:web` | Build + deploy no Pages `gabi-archive` |
 | `npm run pages:deploy:admin` | Build + deploy no Pages `gabi-archive-admin` |

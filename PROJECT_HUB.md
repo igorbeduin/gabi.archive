@@ -13,7 +13,7 @@ O acompanhamento vive no GitHub do repositório `igorbeduin/gabi.archive`:
 
 Sem issue aberta e sem PR aberto, **não há trabalho a puxar**. Não inventar tarefas a partir do arquivo histórico.
 
-O único trabalho que já existia no GitHub na virada do tracking (12/09/2026) é o PR draft #4 (banco de mídia no R2). Ele permanece aberto.
+O único trabalho que já existia no GitHub na virada do tracking (12/09/2026) era o PR #4 (banco de mídia no R2). Esse banco está descrito no [ADR 010](docs/architecture/010-r2-media-database.md).
 
 ## O que é o produto
 
@@ -22,7 +22,8 @@ Portfólio estático da Gabi (`apps/web`) e painel de mídia (`apps/admin`) no m
 ## Onde ler o que
 
 - Domínio e glossário: [`CONTEXT.md`](CONTEXT.md)
-- Decisões de arquitetura: [`docs/architecture/`](docs/architecture/) (ADRs 001–009)
+- Decisões de arquitetura: [`docs/architecture/`](docs/architecture/) (ADRs 001–010)
+- Banco de mídia: [ADR 010](docs/architecture/010-r2-media-database.md) e [`docs/deploy/media-database.md`](docs/deploy/media-database.md)
 - Convenções de agente: [`AGENTS.md`](AGENTS.md)
 - Comandos e stack: [`README.md`](README.md)
 - Specs históricas (M2–M6, M9): [`docs/specs/`](docs/specs/)

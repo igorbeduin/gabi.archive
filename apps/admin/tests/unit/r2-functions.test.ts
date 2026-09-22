@@ -4,6 +4,7 @@ import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].
 import { onRequestPost } from '../../functions/api/media/upload.ts';
 import { onRequestDelete } from '../../functions/api/media.ts';
 import { onRequestPut as onShowcasePut } from '../../functions/api/showcase/[slug].ts';
+import type { R2BucketLike } from '../../functions/lib/bucket.ts';
 import { fetchCatalogFromR2 } from '../../src/lib/admin-api.ts';
 
 const BINDING_ERROR = 'Binding R2 ausente neste ambiente.';
@@ -35,14 +36,17 @@ const showcaseCase = {
 
 type Store = Map<string, string>;
 
-function memoryBucket(store: Store) {
+function memoryBucket(store: Store): R2BucketLike {
   return {
     async get(key: string) {
       const value = store.get(key);
       if (value === undefined) {
         return null;
       }
-      return { text: async () => value };
+      return {
+        text: async () => value,
+        json: async () => JSON.parse(value) as unknown,
+      };
     },
     async put(key: string, value: string | ArrayBuffer | ArrayBufferView) {
       if (typeof value === 'string') {
@@ -57,7 +61,10 @@ function memoryBucket(store: Store) {
     async delete(key: string) {
       store.delete(key);
     },
-  };
+    async list() {
+      return { objects: [] };
+    },
+  } as R2BucketLike;
 }
 
 async function readJson(res: Response): Promise<Record<string, unknown>> {

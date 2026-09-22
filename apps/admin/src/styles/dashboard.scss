@@ -148,6 +148,10 @@
   color: $color-accent;
 }
 
+.board__tools .board__btn--danger {
+  margin-top: 0;
+}
+
 .board__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
@@ -185,6 +189,28 @@
   border-color: $color-accent;
 }
 
+.board__card.is-bulk-selected {
+  border-color: rgba(232, 82, 138, 0.55);
+  background: rgba(232, 82, 138, 0.08);
+}
+
+.board__card.is-selected.is-bulk-selected {
+  border-color: $color-accent;
+  background: rgba(232, 82, 138, 0.12);
+}
+
+.board__card-check {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  z-index: 2;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: $color-accent;
+  cursor: pointer;
+}
+
 .board__card-hit {
   display: block;
   width: 100%;
@@ -195,6 +221,11 @@
   text-align: left;
   cursor: pointer;
   font: inherit;
+}
+
+.board__card picture {
+  display: block;
+  width: 100%;
 }
 
 .board__card img {
@@ -213,6 +244,7 @@
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
+  min-height: 8rem;
   background: #161616;
   color: rgba(245, 245, 240, 0.45);
   font-size: 0.8rem;
@@ -265,6 +297,11 @@
   color: rgba(245, 245, 240, 0.5);
   font-size: 0.9rem;
   padding-top: 1rem;
+}
+
+.inspector__preview picture {
+  display: block;
+  width: 100%;
 }
 
 .inspector__preview img {

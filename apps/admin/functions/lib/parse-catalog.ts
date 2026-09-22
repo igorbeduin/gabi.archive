@@ -2,6 +2,7 @@ export {
   DB_DOCUMENT,
   dbObjectKey,
   parseArchiveManifest,
+  parseColagensManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
   parseSiteConfig,

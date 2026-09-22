@@ -1,0 +1,26 @@
+name: Bug
+description: Defeito de comportamento ou visual
+title: "fix: "
+labels: ["needs-triage", "bug"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: O que deveria acontecer e por quê. Usar termos de CONTEXT.md.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reprodução
+      description: Passos, rota, navegador, screenshot se houver.
+    validations:
+      required: true
+  - type: textarea
+    id: accept
+    attributes:
+      label: Aceite
+      description: Como saber que o defeito foi corrigido.
+    validations:
+      required: true

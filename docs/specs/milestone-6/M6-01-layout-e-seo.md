@@ -102,7 +102,7 @@ inviabiliza URL canônica, `og:url` e `og:image` absolutas em produção.
 - [x] Suprimir o `NavMenu` na Home — nova classe `.nav-menu-wrapper--hidden`, sincronizada em `astro:page-load` no mesmo padrão do `ReturnButton`, fechando o drawer se estiver aberto ao chegar na Home
 - [x] Implementar o `data-bgColor` no `body` que a M4-01 previa, para a flor e o menu saberem em que fundo estão (ver item 7.16 e a [M6-02](./M6-02-componentes-navegacao.md)) — implementado como `data-bg-color` (kebab-case; HTML normaliza atributos para minúsculas, então `data-bgColor` nunca produziria o `dataset.bgColor` esperado). `NavMenu` lê esse atributo e aplica `.nav-trigger--light` quando o fundo é `dark`
 - [x] Confirmar que a viewport travada (`100vw` × `100dvh`, `overflow: hidden`) continua valendo depois das mudanças acima — os três blocos `&.bg-*` só declaram `background-color`/`color`, a regra de `body` permanece intocada
-- [ ] Resolver o domínio de produção (item 7.5) antes de qualquer publicação — **adiado 11/08/2026** para a [fila de fechamento (última hora)](../../../PROJECT_HUB.md#fila-de-fechamento-última-hora) do hub; fora do escopo de código até lá
+- [ ] Resolver o domínio de produção (item 7.5) antes de qualquer publicação — **adiado 11/08/2026** para a [fila de fechamento](../../history/milestones-archive.md#fila-de-fechamento-última-hora) do arquivo histórico; fora do escopo de código até lá. Congelado 12/09/2026 — não é backlog.
 
 ## Estado Final (03/08/2026)
 

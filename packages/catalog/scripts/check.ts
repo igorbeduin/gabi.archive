@@ -12,6 +12,7 @@ import { getMediaBaseUrl, resolveMediaUrl } from '../src/resolve-url.ts';
 import {
   readMirrorArchive,
   readMirrorCases,
+  readMirrorColagens,
   readMirrorDirectory,
   readMirrorIndex,
   readMirrorSiteConfig,
@@ -92,6 +93,22 @@ async function main(): Promise<void> {
     }
   }
 
+  const colagens = await readMirrorColagens();
+  if (!colagens) {
+    fail(`${DB_DOCUMENT.catalog('colagens')} ausente no mirror`);
+  } else {
+    for (const id of colagens.order) {
+      const item = colagens.items[id];
+      if (!item) {
+        continue;
+      }
+      mediaUrls.add(resolveMediaUrl(item.key));
+      if (item.ext && !item.key.endsWith(`.${item.ext}`)) {
+        mediaUrls.add(resolveMediaUrl(`${item.key}.${item.ext}`));
+      }
+    }
+  }
+
   for (const entry of Object.values(cases)) {
     if (entry.media.length === 0) {
       warnings.push(`case ${entry.slug}: sem mídia — a página abre vazia`);
@@ -126,7 +143,7 @@ async function main(): Promise<void> {
 
   const base = getMediaBaseUrl();
   console.log(
-    `db:check — acervo ${archive?.order.length ?? 0} peças, ${Object.keys(cases).length} cases, ${mediaUrls.size} objetos de mídia (${base})`
+    `db:check — acervo ${archive?.order.length ?? 0} peças, ${Object.keys(cases).length} cases, colagens ${colagens?.order.length ?? 0}, ${mediaUrls.size} objetos de mídia (${base})`
   );
 
   if (remote) {

@@ -53,7 +53,7 @@ A página `src/pages/showcase/[slug].astro` consome a coleção via `getCollecti
 
 ## Consequências
 
-- **O conjunto de páginas de Showcase é fechado em tempo de build.** Um link para `/showcase/algum-slug` só resolve se existir um JSON correspondente em `src/content/showcase/`; caso contrário, o usuário recebe 404. Hoje existe **um único** arquivo (`leticia-piercer.json`), enquanto `branding.astro` e `trabalhos.astro` listam vários Cases — os demais links estão quebrados. Registrado na Milestone 7 do `PROJECT_HUB.md`.
+- **O conjunto de páginas de Showcase é fechado em tempo de build.** Um link para `/showcase/algum-slug` só resolve se existir um JSON correspondente em `src/content/showcase/`; caso contrário, o usuário recebe 404. Hoje existe **um único** arquivo (`leticia-piercer.json`), enquanto `branding.astro` e `trabalhos.astro` listam vários Cases — os demais links estão quebrados. Resolvido com stubs na M6-06; histórico em `docs/history/milestones-archive.md`.
 - Adicionar um Case novo é uma operação de conteúdo, não de código: basta criar um JSON válido segundo o schema.
 - O schema valida no build. Um campo obrigatório ausente **quebra o build**, o que é desejável: o erro aparece na hora de compilar, não em produção.
 - Os campos `category` e `videoPreview` existem no schema mas não são lidos por nenhum componente. *Atualização 11/08/2026 (7.10):* mantidos até a Milestone 9 — podem alimentar catálogos Directory / hover; reavaliar se ainda sobrarem mortos após M9-02.

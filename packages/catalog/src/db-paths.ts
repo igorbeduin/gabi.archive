@@ -9,15 +9,21 @@
 
 export const DB_PREFIX = 'catalogs';
 
-export type CatalogName = 'archive' | 'branding' | 'trabalhos';
+export type CatalogName = 'archive' | 'branding' | 'trabalhos' | 'colagens';
 export type DirectoryCategory = 'branding' | 'trabalhos';
 
-export const CATALOG_NAMES: readonly CatalogName[] = ['archive', 'branding', 'trabalhos'];
+export const CATALOG_NAMES: readonly CatalogName[] = [
+  'archive',
+  'branding',
+  'trabalhos',
+  'colagens',
+];
 
 /** Binary prefixes the database owns. Writes outside these are rejected. */
 export const MEDIA_PREFIXES = [
   'archive/',
   'branding/',
+  'colagens/',
   'hover/',
   'showcase/',
   'trabalhos/',
@@ -28,6 +34,7 @@ const CATALOG_FILE: Record<CatalogName, string> = {
   archive: 'archive.manifest.json',
   branding: 'branding.manifest.json',
   trabalhos: 'trabalhos.manifest.json',
+  colagens: 'colagens.manifest.json',
 };
 
 /** Document paths relative to the `catalogs/` prefix. */

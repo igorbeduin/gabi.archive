@@ -1,3 +1,5 @@
+export const R2_BINDING_MISSING_ERROR = 'Binding R2 ausente neste ambiente.';
+
 export interface R2ObjectBodyLike {
   json<T = unknown>(): Promise<T>;
   text(): Promise<string>;

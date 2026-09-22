@@ -26,6 +26,18 @@ describe('collage play persist', () => {
     expect(ok?.pieces[0]?.id).toBe('flor-suave');
     expect(ok?.pieces[0]?.moved).toBe(true);
     expect(ok?.pieces[0]?.z).toBe(21);
+    expect(ok?.pieces[0]?.scale).toBeUndefined();
+
+    const withScale = parseCollagePlayPersist(
+      JSON.stringify({
+        v: 1,
+        w: 800,
+        h: 600,
+        stackTop: 22,
+        pieces: [{ id: 'flor-suave', x: 10, y: 20, rotation: -12, scale: 1.4, moved: true }],
+      })
+    );
+    expect(withScale?.pieces[0]?.scale).toBe(1.4);
 
     expect(parseCollagePlayPersist(null)).toBeNull();
     expect(parseCollagePlayPersist('{')).toBeNull();

@@ -1,8 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { mockCatalogApi } from './fixtures/catalog-mock';
 
 test.describe('Admin Trabalhos (/admin/trabalhos)', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCatalogApi(page);
+  });
+
   test('should render sidebar, title, counter and extras inspector', async ({ page }) => {
     await page.goto('/admin/trabalhos');
+    await expect(page.locator('.board__card').first()).toBeVisible();
 
     await expect(page.locator('[data-admin-nav] [data-nav="trabalhos"]')).toHaveClass(/is-active/);
     await expect(page.locator('h1')).toHaveText('Trabalhos');
@@ -11,7 +17,10 @@ test.describe('Admin Trabalhos (/admin/trabalhos)', () => {
     const countNumber = Number.parseInt((await totalCount.textContent()) || '0', 10);
     expect(countNumber).toBeGreaterThan(0);
 
-    await expect(page.locator('[data-r2-status]')).toContainText('R2');
+    await expect(page.locator('[data-r2-status]')).toHaveText('R2 Conectado');
+    await expect(page.locator('[data-r2-status]')).toHaveClass(/is-connected/);
+    await expect(page.locator('[data-catalog-source]')).toHaveCount(0);
+    await expect(page.locator('text=Catálogo local')).toHaveCount(0);
     await expect(page.locator('.board__card').first()).toBeVisible();
   });
 

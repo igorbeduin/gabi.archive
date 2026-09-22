@@ -1,6 +1,6 @@
 # ADR 008: Catálogos de Mídia e Simulação de Storage Remoto
 
-> Decisão de arquitetura (11/08/2026). Responde ao item **7.33** do `PROJECT_HUB.md` e define o contrato da **Milestone 9**. Não integra Cloudflare R2/Images nesta fase — só antecipa a forma dos dados e o ponto de troca.
+> Decisão de arquitetura (11/08/2026). Responde ao item **7.33** do `PROJECT_HUB.md` (arquivo histórico) e define o contrato da **Milestone 9**. Não integra Cloudflare R2/Images nesta fase — só antecipa a forma dos dados e o ponto de troca.
 
 ## Contexto
 

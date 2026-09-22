@@ -1,4 +1,4 @@
-import { type Env, errorMessage, getBucket, json } from '../lib/bucket';
+import { type Env, errorMessage, getBucket, json, R2_BINDING_MISSING_ERROR } from '../lib/bucket';
 import { isSafeR2ObjectKey } from '../lib/safe-r2-key';
 
 export async function onRequestDelete(context: { request: Request; env: Env }): Promise<Response> {
@@ -24,12 +24,12 @@ export async function onRequestDelete(context: { request: Request; env: Env }): 
     }
 
     const bucket = getBucket(env);
-    if (bucket) {
-      await bucket.delete(key);
-      return json({ success: true, key, storedInR2: true });
+    if (!bucket) {
+      return json({ error: R2_BINDING_MISSING_ERROR }, 503);
     }
 
-    return json({ success: true, key, storedInR2: false });
+    await bucket.delete(key);
+    return json({ success: true, key });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 500);
   }

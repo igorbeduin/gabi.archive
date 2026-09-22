@@ -1,3 +1,6 @@
+# Cloudflare Pages Git clone runs at repo root; copy apps/web/functions here during pages:build
+/functions
+
 # build output
 dist/
 storybook-static/

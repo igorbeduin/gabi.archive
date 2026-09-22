@@ -12,8 +12,10 @@ import {
 import { getManifestBaseUrl } from './resolve-url';
 import {
   type ArchiveManifest,
+  type ColagensManifest,
   type DirectoryManifest,
   parseArchiveManifest,
+  parseColagensManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
   type ShowcaseCase,
@@ -150,12 +152,16 @@ export async function fetchCatalogDocument(name: 'archive'): Promise<ArchiveMani
 export async function fetchCatalogDocument(
   name: 'branding' | 'trabalhos'
 ): Promise<DirectoryManifest>;
+export async function fetchCatalogDocument(name: 'colagens'): Promise<ColagensManifest>;
 export async function fetchCatalogDocument(
   name: CatalogName
-): Promise<ArchiveManifest | DirectoryManifest> {
+): Promise<ArchiveManifest | DirectoryManifest | ColagensManifest> {
   const { data } = await readDbDocument(DB_DOCUMENT.catalog(name));
   if (name === 'archive') {
     return parseArchiveManifest(data);
+  }
+  if (name === 'colagens') {
+    return parseColagensManifest(data);
   }
   return parseDirectoryManifest(data);
 }

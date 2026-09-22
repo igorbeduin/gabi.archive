@@ -5,7 +5,7 @@ import ArchiveLightbox from './components/ArchiveLightbox/ArchiveLightbox.astro'
 
 /**
  * Acervo via catálogo async no build (ADR 008 / Milestone 9).
- * Designer edita `packages/catalog/manifests/archive.manifest.json` (order + items).
+ * Designer edita `packages/catalog/db/archive.manifest.json` (order + items).
  */
 const items = listArchiveEntries(await fetchCatalog('archive')).map((item) => ({
   ...item,

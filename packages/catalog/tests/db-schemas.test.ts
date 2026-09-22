@@ -89,6 +89,6 @@ describe('document paths', () => {
 
   it('knows the catalog names', () => {
     expect(isCatalogName('branding')).toBe(true);
-    expect(isCatalogName('colagens')).toBe(false);
+    expect(isCatalogName('colagens')).toBe(true);
   });
 });

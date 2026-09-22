@@ -1,6 +1,6 @@
 import { fetchCatalogDocument, fetchShowcaseCase, listShowcaseCases } from './db-client';
 import type { CatalogName } from './db-paths';
-import type { ArchiveManifest, DirectoryManifest, ShowcaseCase } from './schemas';
+import type { ArchiveManifest, ColagensManifest, DirectoryManifest, ShowcaseCase } from './schemas';
 
 /**
  * Node entry point (`@gabi/catalog/fetch`). Everything here reads the media
@@ -26,11 +26,15 @@ export { listArchiveEntries, listDirectoryEntries } from './entries';
 
 export async function fetchCatalog(name: 'archive'): Promise<ArchiveManifest>;
 export async function fetchCatalog(name: 'branding' | 'trabalhos'): Promise<DirectoryManifest>;
+export async function fetchCatalog(name: 'colagens'): Promise<ColagensManifest>;
 export async function fetchCatalog(
   name: CatalogName
-): Promise<ArchiveManifest | DirectoryManifest> {
+): Promise<ArchiveManifest | DirectoryManifest | ColagensManifest> {
   if (name === 'archive') {
     return fetchCatalogDocument('archive');
+  }
+  if (name === 'colagens') {
+    return fetchCatalogDocument('colagens');
   }
   return fetchCatalogDocument(name);
 }

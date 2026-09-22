@@ -1,4 +1,11 @@
-import { type Env, errorMessage, getBucket, json, putDocument } from '../../lib/bucket';
+import {
+  type Env,
+  errorMessage,
+  getBucket,
+  json,
+  putDocument,
+  R2_BINDING_MISSING_ERROR,
+} from '../../lib/bucket';
 import { DB_DOCUMENT, dbObjectKey, parseShowcaseCase } from '../../lib/parse-catalog';
 import { isSafeR2ObjectKey } from '../../lib/safe-r2-key';
 
@@ -16,7 +23,7 @@ export async function onRequestDelete(context: {
   const key = dbObjectKey(DB_DOCUMENT.showcase(slug));
   const bucket = getBucket(context.env);
   if (!bucket) {
-    return json({ success: true, storedInR2: false, key });
+    return json({ error: R2_BINDING_MISSING_ERROR }, 503);
   }
 
   try {
@@ -52,17 +59,12 @@ export async function onRequestPut(context: {
     }
 
     const bucket = getBucket(env);
-    if (bucket) {
-      await putDocument(bucket, key, parsed);
-      return json({ success: true, storedInR2: true, key });
+    if (!bucket) {
+      return json({ error: R2_BINDING_MISSING_ERROR }, 503);
     }
 
-    return json({
-      success: true,
-      storedInR2: false,
-      key,
-      message: 'Case validado. Binding R2 ausente neste ambiente.',
-    });
+    await putDocument(bucket, key, parsed);
+    return json({ success: true, key });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 400);
   }

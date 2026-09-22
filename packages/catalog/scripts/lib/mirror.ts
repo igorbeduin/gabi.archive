@@ -7,8 +7,10 @@ import { type DatabaseIndex, parseDatabaseIndex, parseSiteConfig } from '../../s
 import { buildDatabaseIndex } from '../../src/ingest/build-index.ts';
 import {
   type ArchiveManifest,
+  type ColagensManifest,
   type DirectoryManifest,
   parseArchiveManifest,
+  parseColagensManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
   type ShowcaseCase,
@@ -69,6 +71,11 @@ export async function readMirrorDirectory(
 ): Promise<DirectoryManifest | null> {
   const raw = await readMirrorJson(DB_DOCUMENT.catalog(category));
   return raw ? parseDirectoryManifest(raw) : null;
+}
+
+export async function readMirrorColagens(): Promise<ColagensManifest | null> {
+  const raw = await readMirrorJson(DB_DOCUMENT.catalog('colagens'));
+  return raw ? parseColagensManifest(raw) : null;
 }
 
 export async function readMirrorCases(): Promise<Record<string, ShowcaseCase>> {

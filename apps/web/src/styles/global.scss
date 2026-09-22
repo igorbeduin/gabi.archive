@@ -34,6 +34,26 @@ html *:not(input):not(textarea):not(select) {
     cursor: var(--cursor-gabi), auto !important;
 }
 
+// Colagens playground: grab on the artwork, not the global pixel cursor.
+html .colagens .drag-composition__visual,
+html .colagens .drag-composition__visual * {
+    cursor: grab !important;
+}
+
+html .colagens .drag-composition.is-dragging .drag-composition__visual,
+html .colagens .drag-composition.is-dragging .drag-composition__visual * {
+    cursor: grabbing !important;
+}
+
+html .colagens .rotate-composition__handle {
+    cursor: grab !important;
+}
+
+html .colagens .rotate-composition__handle:active,
+html .colagens .drag-composition.is-rotating .rotate-composition__handle {
+    cursor: grabbing !important;
+}
+
 html .collage-editable--debug .collage-editable__drag-handle {
     cursor: grab !important;
 }

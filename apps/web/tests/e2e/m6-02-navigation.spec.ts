@@ -54,7 +54,10 @@ test.describe('Nav Drawer label overlap', () => {
 
     const [topMetrics, bottomMetrics] = metrics;
 
-    expect(topMetrics.zIndex).toBeGreaterThan(bottomMetrics.zIndex);
+    // Selecionados (2ª linha) fica acima de Trabalhos, como na Home: no
+    // popOnHover o ghost tracejado de Trabalhos não cobre a linha de baixo
+    // (aa1e9ac). O teste ainda pedia a ordem antiga.
+    expect(bottomMetrics.zIndex).toBeGreaterThan(topMetrics.zIndex);
     // Home: (0.94 − 1) × 150px = −9px.
     expect(bottomMetrics.marginTop).toBeCloseTo(-9, 0);
     // Home: translateX(−1 × size token) — matrix e* deve ser negativo.

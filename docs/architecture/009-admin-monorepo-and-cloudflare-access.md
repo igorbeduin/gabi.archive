@@ -59,7 +59,7 @@ flowchart LR
   pagesAdmin -->|"GET/PUT catalogs after Access"| r2
 ```
 
-- **`gabi-archive`**: artifact `apps/web/dist`. Keep `CFP_PASSWORD` (pre-launch only). No `[[r2_buckets]]`. Pages Functions here are only the password gate.
+- **`gabi-archive`**: artifact `apps/web/dist`. No `[[r2_buckets]]`. No Pages Functions since 20/10/2026 (see update below).
 - **`gabi-archive-admin`**: artifact `apps/admin/dist` + `apps/admin/functions/`. Binding `R2_BUCKET` → `gabi-archive-media`. Env `REQUIRE_CF_ACCESS=1`. No `CFP_PASSWORD`.
 
 Admin routes stay `/admin/...`. Bookmark: `https://gabi-archive-admin.pages.dev/admin`.
@@ -79,7 +79,7 @@ Admin uses `AdminLayout.astro` (noindex, no NavMenu / GSAP / locked viewport). L
 ## Consequences
 
 - Public e2e asserts `GET /admin` → 404.
-- Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`. The build command copies `apps/web/functions` to `/functions` so the pre-launch password gate ships with Git deploys.
+- Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`.
 - Admin can stay CLI-only until a second Git Pages project is desired.
 - Out of scope: custom domain, Gabi’s email on the policy, complete Access JWT JWKS validation.
 
@@ -96,3 +96,7 @@ The three objects must exist in `gabi-archive-media` before the dashboard can op
 - `catalogs/trabalhos.manifest.json`
 
 Push the repo copies with `npm run catalogs:push` (`wrangler r2 object put … --remote`). If they are missing, production admin renders an actionable error (retry) and mounts zero cards. The public site still reads media (and, when configured, public manifest URLs) via `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` and needs a rebuild to pick up new manifests.
+
+## Update 20/10/2026 — public site protection moves to Access (#43)
+
+The public portfolio used a shared-password gate in Pages Functions (`apps/web/functions/`, `CFP_PASSWORD`). It failed open: with the variable unset, as it was in production, the site was public with no warning. Pre-launch protection is now a Cloudflare Access application on `gabi-archive.pages.dev` and `*.gabi-archive.pages.dev` (`docs/deploy/cloudflare-access-web.md`), removed at launch. The Functions, `.dev.vars` files and the copy step in `pages:build` were deleted.

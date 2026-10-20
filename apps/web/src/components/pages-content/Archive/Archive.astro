@@ -148,20 +148,30 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       type: 'wheel,touch,pointer',
       preventDefault: true,
       tolerance: 0,
+      // Roda/trackpad: delta positivo = avançar. Arrasto (touch/pointer):
+      // o conteúdo segue o dedo, então o sinal inverte — arrastar para a
+      // esquerda ou para cima revela o que está à direita.
       onChangeY: (self) => {
         // Lightbox aberto: não roubar o gesto do modal.
         if (document.body.dataset.archiveLightboxOpen != null) return;
-        gallery.scrollLeft += self.deltaY;
+        gallery.scrollLeft += self.event.type === 'wheel' ? self.deltaY : -self.deltaY;
       },
       onChangeX: (self) => {
         if (document.body.dataset.archiveLightboxOpen != null) return;
-        // Arrastar para a esquerda revela o que está à direita.
-        gallery.scrollLeft -= self.deltaX;
+        gallery.scrollLeft += self.event.type === 'wheel' ? self.deltaX : -self.deltaX;
       },
     });
 
+    // Arrastar uma peça com o mouse iniciaria o drag nativo da imagem, que
+    // dispara `pointercancel` e corta o arrasto do Observer depois de poucos
+    // pixels. Sem o drag nativo, o `pointerup` chega e o lightbox continua
+    // decidindo clique × arrasto pelo threshold.
+    const preventNativeDrag = (event: DragEvent) => event.preventDefault();
+    gallery.addEventListener('dragstart', preventNativeDrag);
+
     const cleanup = () => {
       observer.kill();
+      gallery.removeEventListener('dragstart', preventNativeDrag);
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeArchiveScroll === cleanup) {
         disposeArchiveScroll = undefined;

@@ -74,7 +74,7 @@ Na **raiz** do repositório (workspaces). `npm run dev` sobe o portfólio.
 | `npm run pages:deploy:web` | Build + deploy no Pages `gabi-archive` |
 | `npm run pages:deploy:admin` | Build + deploy no Pages `gabi-archive-admin` |
 
-Scripts de assets (`assets:placeholders`, `assets:optimize`, `audit:lighthouse`, `pages:dev`) ficam em `@gabi/web`: `npm run assets:optimize -w @gabi/web`, etc.
+Scripts do site (`audit:lighthouse`, `pages:dev`) ficam em `@gabi/web`: `npm run audit:lighthouse -w @gabi/web`, etc. Mídia de conteúdo (Acervo, cases, hover, colagens, vídeos) mora só no R2; `apps/web/public` guarda apenas os assets estáticos da interface (ícones, fontes, GIFs da Home).
 
 **Storybook:** stories em `apps/web/src/components/**/*.stories.ts`. Porta padrão `6006`.
 

@@ -34,8 +34,6 @@ On the **public** Pages project (`gabi-archive`), set `PUBLIC_MEDIA_MANIFEST_BAS
 
 The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`. All sit behind Access.
 
-Do **not** set `CFP_PASSWORD` on the admin project.
-
 ## 1. Pages project and deploy
 
 From the repo root (npm workspaces):
@@ -107,7 +105,7 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 
 | Check | Expected |
 | :--- | :--- |
-| Incognito `https://gabi-archive.pages.dev/admin` | After the pre-launch password (if `CFP_PASSWORD` is set), **404** — not the Home fallback. Without the cookie, the courtesy password form is shown first. |
+| Incognito `https://gabi-archive.pages.dev/admin` | After the public site's Access login (pre-launch, see `cloudflare-access-web.md`), **404** — not the Home fallback. |
 | Incognito `https://gabi-archive-admin.pages.dev/admin` | Redirect to Google |
 | Google account **not** in the allowlist | Blocked |
 | Logged in as `Beduinigor@gmail.com` | Admin dashboard (Acervo / Branding / Trabalhos) |
@@ -122,7 +120,7 @@ Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploa
 | Field | Value |
 | :--- | :--- |
 | Root directory | *(empty / repo root)* |
-| Build command | `npm run pages:build` (also copies `apps/web/functions` to `/functions` for the password gate) |
+| Build command | `npm run pages:build` |
 | Build output directory | `apps/web/dist` |
 
 The admin app stays **CLI deploy** until you add a second Pages Git project.

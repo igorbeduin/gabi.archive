@@ -1,3 +1,0 @@
-# Wrangler Pages dev — só a senha do gate (gitignored como .dev.vars)
-# Copie para .dev.vars e preencha. Não coloque tokens de API aqui.
-CFP_PASSWORD=

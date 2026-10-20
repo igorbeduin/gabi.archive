@@ -17,7 +17,7 @@ Antes de mexer em qualquer coisa relacionada a animação, mídia ou navegação
 | :--- | :--- | :--- |
 | `PUBLIC_DEBUG` | off (`false` / unset) | Default de build para o debug da Home (HUD + editor da colagem via `CollageEditable`). Em runtime o botão **Debug** (canto inferior direito) liga/desliga e persiste em `localStorage` (`gabi-debug`). Em produção deixe desligado: o botão fica oculto até `/?debug=1` (`/?debug=0` esconde de novo). |
 
-Defina em `.env` (ver `.env.example`) ou nos launches `gabi.archive: Dev` / `gabi.archive: Dev (debug)`. Após mudar o env, **reinicie** `npm run dev` / novo `build`. Não use `.dev.vars` para isso — esse arquivo é só para o gate Wrangler (`CFP_PASSWORD`).
+Defina em `.env` (ver `.env.example`) ou nos launches `gabi.archive: Dev` / `gabi.archive: Dev (debug)`. Após mudar o env, **reinicie** `npm run dev` / novo `build`.
 
 ## Comandos
 
@@ -149,7 +149,7 @@ Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar te
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
 - Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
-- Senha pré-lançamento (só o portfólio) → `docs/deploy/cloudflare-pages-password.md`
+- Proteção pré-lançamento do portfólio (Cloudflare Access) → `docs/deploy/cloudflare-access-web.md`
 - Procedência das imagens temporárias → `docs/placeholders-credits.md` (gerado; não editar à mão)
 - Dossiê funcional original → `../gabi.archive/description.md` (wrapper, fora do git)
 

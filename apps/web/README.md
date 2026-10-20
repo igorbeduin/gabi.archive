@@ -1,6 +1,6 @@
 # `@gabi/web`
 
-Public portfolio SSG. No `/admin` routes and no R2 write binding. Pre-launch password gate (`CFP_PASSWORD`) is documented in [`docs/deploy/cloudflare-pages-password.md`](../../docs/deploy/cloudflare-pages-password.md) — it does **not** protect the admin app.
+Public portfolio SSG. No `/admin` routes, no R2 write binding and no Pages Functions. Pre-launch protection is Cloudflare Access, configured in the dashboard: [`docs/deploy/cloudflare-access-web.md`](../../docs/deploy/cloudflare-access-web.md).
 
 ```bash
 # from repo root

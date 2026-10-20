@@ -92,7 +92,6 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 /
 ├── apps/web/                  # @gabi/web — portfólio público
 │   ├── public/
-│   ├── functions/             # Gate CFP_PASSWORD (pré-lançamento)
 │   ├── src/                   # páginas, kit GSAP, Showcase
 │   ├── tests/
 │   └── wrangler.toml          # Pages gabi-archive (sem R2 write)
@@ -105,7 +104,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 ├── docs/
 │   ├── agents/                 # tracker, triage labels, domain docs
 │   ├── architecture/          # ADRs 001–009
-│   ├── deploy/                # CFP_PASSWORD (só web) + Access/Google (admin)
+│   ├── deploy/                # Access/Google (web pré-lançamento + admin), banco de mídia
 │   ├── history/                # backlog antigo congelado
 │   └── specs/
 ├── package.json               # workspaces apps/* packages/*

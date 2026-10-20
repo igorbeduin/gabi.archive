@@ -2,12 +2,17 @@
 /**
  * HomeDebugChrome — toggle do HUD de debug da Home (scroll + colagem play).
  * Salvar por peça fica na HUD de cada item (play mode). O script liga `#home-debug-toggle` por id.
+ *
+ * Oculto para visitantes em build de produção. Aparece em `astro dev`, com
+ * `PUBLIC_DEBUG=true` ou depois de `/?debug=1` (o script da Home revela).
  */
 interface Props {
   publicDebug: boolean;
+  /** SSR: botão já visível (dev ou PUBLIC_DEBUG). */
+  visible: boolean;
 }
 
-const { publicDebug } = Astro.props;
+const { publicDebug, visible } = Astro.props;
 ---
 
 <button
@@ -15,13 +20,14 @@ const { publicDebug } = Astro.props;
   class="home-debug-toggle"
   id="home-debug-toggle"
   aria-pressed={publicDebug ? 'true' : 'false'}
+  hidden={!visible}
   title="Liga/desliga o HUD de scroll"
 >
   Debug
 </button>
 
 <style lang="scss">
-  // Sempre visível: ativa/desativa debug em runtime (localStorage `gabi-debug`).
+  // Ativa/desativa debug em runtime (localStorage `gabi-debug`).
   .home-debug-toggle {
     position: fixed;
     bottom: $gutter;

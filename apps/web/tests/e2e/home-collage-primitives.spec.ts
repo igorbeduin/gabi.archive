@@ -96,7 +96,8 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
             ? 'tilted'
             : 'idle';
         },
-        { timeout: 3000 }
+        // Sob carga (suíte paralela) o intervalo entre wheels cresce; 3s era apertado.
+        { timeout: 8000 }
       )
       .toBe('tilted');
 

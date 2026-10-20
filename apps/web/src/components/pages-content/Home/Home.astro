@@ -17,9 +17,11 @@ import StarKeychain from './components/StarKeychain/StarKeychain.astro';
 /**
  * Build-time default for debug UI (scroll HUD + dump).
  * Runtime override: localStorage `gabi-debug` (`1` / `0`) via the Debug button.
+ * In production builds the button stays hidden until `/?debug=1` (see script).
  * Stickers run in play mode (drag/rotate/stack) inside the collage section.
  */
 const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
+const debugToolsVisible = publicDebug || import.meta.env.DEV;
 ---
 
 <div
@@ -33,7 +35,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
   <h1 id="home-heading" class="visually-hidden">Gabi — Designer gráfico e artista multimídia</h1>
 
   <HomeScrollDebug publicDebug={publicDebug} />
-  <HomeDebugChrome publicDebug={publicDebug} />
+  <HomeDebugChrome publicDebug={publicDebug} visible={debugToolsVisible} />
 
   <div class="home-shell" data-home-sections>
     <HomeSection id="stage">
@@ -154,6 +156,37 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     return PUBLIC_DEBUG;
   }
 
+  /**
+   * `?debug=1` liga e destrava o botão neste navegador; `?debug=0` apaga a
+   * preferência e volta a esconder. O parâmetro sai da URL depois de lido.
+   */
+  function applyDebugUrlParam() {
+    const url = new URL(window.location.href);
+    const param = url.searchParams.get('debug');
+    if (param !== '1' && param !== '0') return;
+    try {
+      if (param === '1') {
+        localStorage.setItem(DEBUG_STORAGE_KEY, '1');
+      } else {
+        localStorage.removeItem(DEBUG_STORAGE_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    url.searchParams.delete('debug');
+    history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  /** Visitantes não veem o botão: só dev, PUBLIC_DEBUG ou quem já usou o debug. */
+  function debugToolsUnlocked(): boolean {
+    if (PUBLIC_DEBUG || import.meta.env.DEV) return true;
+    try {
+      return localStorage.getItem(DEBUG_STORAGE_KEY) !== null;
+    } catch {
+      return false;
+    }
+  }
+
   function writeDebugPreference(on: boolean) {
     try {
       localStorage.setItem(DEBUG_STORAGE_KEY, on ? '1' : '0');
@@ -219,6 +252,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     if (hud) hud.hidden = !on;
 
     if (toggle) {
+      toggle.hidden = !debugToolsUnlocked();
       toggle.setAttribute('aria-pressed', String(on));
       toggle.textContent = on ? 'Debug on' : 'Debug';
     }
@@ -323,6 +357,7 @@ const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
     if (!document.getElementById('home-container')) return;
     homePerfMark('home:init:start');
     homePerfTimeSync('home:init', () => {
+      applyDebugUrlParam();
       initHomeScrollDirection();
       initDebugToggle();
       initHomeLayout();

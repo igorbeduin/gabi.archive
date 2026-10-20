@@ -160,8 +160,16 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       },
     });
 
+    // Arrastar uma peça com o mouse iniciaria o drag nativo da imagem, que
+    // dispara `pointercancel` e corta o arrasto do Observer depois de poucos
+    // pixels. Sem o drag nativo, o `pointerup` chega e o lightbox continua
+    // decidindo clique × arrasto pelo threshold.
+    const preventNativeDrag = (event: DragEvent) => event.preventDefault();
+    gallery.addEventListener('dragstart', preventNativeDrag);
+
     const cleanup = () => {
       observer.kill();
+      gallery.removeEventListener('dragstart', preventNativeDrag);
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeArchiveScroll === cleanup) {
         disposeArchiveScroll = undefined;

@@ -1,6 +1,6 @@
 import { resolveMediaUrl } from './resolve-url';
 import type { ArchiveManifest, ColagensManifest, DirectoryManifest, ImageFormat } from './schemas';
-import { imageFormatsOf } from './schemas';
+import { archiveFormatsOf } from './schemas';
 
 export type ArchiveEntry = {
   src: string;
@@ -50,7 +50,7 @@ export function listArchiveEntries(manifest: ArchiveManifest, baseUrl?: string):
       width: item.width,
       height: item.height,
       ext: item.ext,
-      formats: imageFormatsOf(item.formats),
+      formats: archiveFormatsOf(item),
     };
   });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  archiveFormatsOf,
   DEFAULT_IMAGE_FORMATS,
   imageFormatsOf,
   listArchiveEntries,
@@ -57,6 +58,18 @@ describe('image formats', () => {
     expect(entries.map((entry) => entry.formats)).toEqual([['avif', 'webp'], ['webp'], []]);
   });
 
+  it('treats a pre-#41 admin key (with extension) as fallback-only', () => {
+    // O admin antigo subia um objeto só, `archive/<id>-<stamp>.png`, sem `formats`.
+    expect(archiveFormatsOf({ key: 'archive/flor-lq2x9.png' })).toEqual([]);
+    expect(archiveFormatsOf({ key: 'archive/flor-lq2x9.JPEG' })).toEqual([]);
+    expect(archiveFormatsOf({ key: 'archive/flor' })).toEqual(['avif', 'webp']);
+    expect(archiveFormatsOf({ key: 'archive/flor.png', formats: ['webp'] })).toEqual(['webp']);
+    const [entry] = listArchiveEntries(
+      parseArchiveManifest(archive({ legado: { key: 'archive/legado-lq2x9.png' } }))
+    );
+    expect(entry.formats).toEqual([]);
+  });
+
   it('accepts formats on Showcase media', () => {
     const parsed = parseShowcaseCase({
       title: 'Langart',
@@ -74,5 +87,16 @@ describe('image formats', () => {
       previous,
     });
     expect(plan.droppedKeys).toEqual(['archive/admin.png', 'archive/admin.webp']);
+  });
+
+  it('prune drops a pre-#41 admin key as the single object it is', () => {
+    const previous = parseArchiveManifest(
+      archive({ legado: { key: 'archive/legado-lq2x9.png', ext: 'png' } })
+    );
+    const plan = planArchive({
+      files: [{ relPath: 'nova.jpg', fileName: 'nova.jpg', width: 10, height: 10 }],
+      previous,
+    });
+    expect(plan.droppedKeys).toEqual(['archive/legado-lq2x9.png']);
   });
 });

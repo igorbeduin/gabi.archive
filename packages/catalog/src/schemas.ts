@@ -29,6 +29,28 @@ export const ArchiveItemSchema = z.object({
   formats: z.array(ImageFormatSchema).optional(),
 });
 
+/** Acervo keys that still carry the fallback's extension (`archive/<id>-<stamp>.png`). */
+const ARCHIVE_KEY_WITH_EXT = /\.(jpe?g|png|webp|avif)$/i;
+
+export function archiveKeyHasExt(key: string): boolean {
+  return ARCHIVE_KEY_WITH_EXT.test(key);
+}
+
+/**
+ * Derivatives of an Acervo item. Before #41 the admin saved a replaced file as
+ * one object under a key with its extension and wrote no `formats`: such an
+ * item has no `.avif`/`.webp`, so it must not default to the ingest's two.
+ */
+export function archiveFormatsOf(item: {
+  key: string;
+  formats?: readonly ImageFormat[];
+}): readonly ImageFormat[] {
+  if (item.formats) {
+    return item.formats;
+  }
+  return archiveKeyHasExt(item.key) ? [] : DEFAULT_IMAGE_FORMATS;
+}
+
 export const ArchiveManifestSchema = z.object({
   version: z.literal(1),
   catalog: z.literal('archive'),

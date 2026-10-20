@@ -1,5 +1,5 @@
 import type { ArchiveItem, ArchiveManifest } from '../schemas.ts';
-import { imageFormatsOf } from '../schemas.ts';
+import { archiveFormatsOf, archiveKeyHasExt } from '../schemas.ts';
 import {
   baseImageExtOf,
   DERIVATIVE_EXTS,
@@ -45,8 +45,12 @@ function sidecarEntry(sidecar: ArchiveSidecar | undefined, file: SourceFile) {
 
 /** The objects `ResponsiveImage` asks for. Prune deletes these, not the stem. */
 function objectKeysForItem(item: ArchiveItem): string[] {
+  if (archiveKeyHasExt(item.key)) {
+    // Pre-#41 admin upload: the key is the only object.
+    return [item.key];
+  }
   const ext = item.ext ?? 'jpg';
-  const formats = imageFormatsOf(item.formats);
+  const formats = archiveFormatsOf(item);
   const derivatives = (['webp', 'avif'] as const).filter((format) => formats.includes(format));
   return [`${item.key}.${ext}`, ...derivatives.map((format) => `${item.key}.${format}`)];
 }

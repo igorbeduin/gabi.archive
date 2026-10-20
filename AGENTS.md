@@ -124,7 +124,7 @@ Regras:
 - **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`. Ou, melhor, mexer nas pastas de origem e rodar `npm run db:ingest`.
 - Mexeu no mirror à mão? Rode `npm run db:reindex` (senão `db.json` mente) e valide com `npm run db:check`.
 - Um case só vira página se estiver em algum manifesto de Directory — é assim que se mantém um projeto fora do ar.
-- Toda imagem parada tem o fallback (`<stem>.jpg`/`.png`/`.webp`/`.avif`, campo `ext`) e os derivados listados em `formats` (`avif`, `webp`). O `ResponsiveImage` só emite `<source>` para o que está em `formats`, porque uma fonte com 404 quebra a imagem. Sem `formats` = os dois, que é o que o ingest gera. O admin sobe fallback + `.webp` (canvas) e grava `formats` com o que subiu. Upload manual no bucket precisa acertar `formats` à mão.
+- Toda imagem parada tem o fallback (`<stem>.jpg`/`.png`/`.webp`/`.avif`, campo `ext`) e os derivados listados em `formats` (`avif`, `webp`). O `ResponsiveImage` só emite `<source>` para o que está em `formats`, porque uma fonte com 404 quebra a imagem. Sem `formats` = os dois, que é o que o ingest gera — exceto chave do Acervo com extensão (upload do admin antes do #41), que é o único objeto. O admin sobe fallback + `.webp` (canvas) e grava `formats` com o que subiu. Upload manual no bucket precisa acertar `formats` à mão.
 - As chaves do Acervo são **sem extensão** (`archive/ph-flor-01`); o formato do fallback vive no campo `ext`.
 - Escrita no bucket só acontece no `apps/admin`, atrás do Access. O portfólio **não** deve voltar a servir `/admin`.
 - `placeholders.json` é legado do script `assets:placeholders`.

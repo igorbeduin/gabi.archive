@@ -46,6 +46,8 @@ export {
   ArchiveItemSchema,
   type ArchiveManifest,
   ArchiveManifestSchema,
+  archiveFormatsOf,
+  archiveKeyHasExt,
   type ColagensBackground,
   ColagensBackgroundSchema,
   type ColagensItem,

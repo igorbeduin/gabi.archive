@@ -146,18 +146,28 @@ const { caseData } = Astro.props;
       currentIndex = index;
     }
 
+    // Arrastar (touch/pointer) para cima dispara `onUp`; a roda para baixo,
+    // `onDown`. `wheelSpeed: -1` alinha a roda ao arrasto, então `onUp` é
+    // sempre "avançar" (padrão do GSAP para seções em tela cheia).
     const observer = Observer.create({
       target: window,
       type: 'wheel,touch,pointer',
-      onUp: () => goToSection(currentIndex - 1, 'up'),
-      onDown: () => goToSection(currentIndex + 1, 'down'),
+      wheelSpeed: -1,
+      onUp: () => goToSection(currentIndex + 1, 'down'),
+      onDown: () => goToSection(currentIndex - 1, 'up'),
       tolerance: 50,
       preventDefault: true,
     });
 
+    // Arrastar a mídia com o mouse iniciaria o drag nativo da imagem, que
+    // corta os pointermove do Observer.
+    const preventNativeDrag = (event: DragEvent) => event.preventDefault();
+    root.addEventListener('dragstart', preventNativeDrag);
+
     // Cleanup colocalizado: o próprio componente ouve before-swap e se remove.
     const cleanup = () => {
       observer.kill();
+      root.removeEventListener('dragstart', preventNativeDrag);
       gsap.killTweensOf(sections);
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeShowcaseAnimations === cleanup) {

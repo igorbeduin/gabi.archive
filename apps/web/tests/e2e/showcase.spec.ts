@@ -12,6 +12,18 @@ async function wheelDown(page: import('@playwright/test').Page) {
   });
 }
 
+/**
+ * Um gesto longo pode avançar mais de uma seção: cada 50px (tolerance) de
+ * arrasto depois do fim da animação (~1.1s) dispara outro `onUp`. Sob carga,
+ * os passos via CDP ficam lentos o bastante para isso, então o teste exige
+ * só que tenha saído da primeira seção para frente (voltar dali é no-op).
+ */
+async function expectAdvancedFromFirst(page: import('@playwright/test').Page) {
+  const sections = page.locator('.showcase-section');
+  await expect(sections.first()).not.toHaveClass(/showcase-section--active/, { timeout: 3000 });
+  await expect(page.locator('.showcase-section--active')).toHaveCount(1);
+}
+
 test.describe('Showcase Route', () => {
   test('should render leticia-piercer case with content layer data', async ({ page }) => {
     const response = await page.goto('/showcase/leticia-piercer');
@@ -84,7 +96,7 @@ test.describe('Showcase Route', () => {
     await page.mouse.move(width / 2, height * 0.3, { steps: 12 });
     await page.mouse.up();
 
-    await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await expectAdvancedFromFirst(page);
   });
 
   test.describe('touch', () => {
@@ -117,7 +129,7 @@ test.describe('Showcase Route', () => {
       }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
-      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+      await expectAdvancedFromFirst(page);
     });
   });
 });

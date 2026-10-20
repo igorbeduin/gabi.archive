@@ -83,7 +83,7 @@ Guarde a referência num `dispose` de módulo e chame-a no início da próxima `
 
 Scripts de componentes rodam a cada `astro:page-load`. Se um listener é adicionado a um nó que já existe, ele será adicionado de novo. Use uma marca no dataset (`data-hover-bound`, `data-load-bound`) ou registre o listener uma única vez na inicialização.
 
-Componentes com `transition:persist` (`NavMenu`, `ReturnButton`, `GlobalBackgroundVideo`) inicializam **uma vez só** e não devem registrar listeners dentro de handlers de `astro:page-load`.
+Componentes com `transition:persist` (`NavMenu`, `ReturnButton`, `GlobalBackgroundVideo`, `MusicPlayer`) inicializam **uma vez só** e não devem registrar listeners dentro de handlers de `astro:page-load`.
 
 ### Estilo
 

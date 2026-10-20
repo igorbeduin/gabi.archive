@@ -115,3 +115,14 @@ Fontes, favicons e a arte da Home (`apps/web/public/`) continuam no bundle do Pa
 ## Atualização 20/10/2026 — `formats` por still (#41)
 
 "Cada imagem parada são três objetos" deixou de ser regra fixa. Itens do Acervo e mídias do Showcase ganham `formats?: ('avif' | 'webp')[]`, a lista dos derivados que existem ao lado do fallback. `ResponsiveImage` só emite `<source>` para eles. Sem o campo vale `['avif', 'webp']`, o que o ingest sempre gerou, então nada do que já está no bucket muda. O admin, que não consegue codificar AVIF no navegador, sobe fallback + `.webp` e grava `formats: ['webp']` (ou `[]` se o navegador não codificar WebP).
+
+## Atualização 20/10/2026 — catálogo `music` (#39)
+
+O player de música do site inteiro ganha o catálogo `music` (`catalogs/music.manifest.json`, bytes em `music/`). Cada faixa tem `id`, `key` (com extensão), `title`, `artist?`, `duration?` (segundos), `ext` (`mp3` | `ogg`) e `credit?` (licença/origem). O manifesto tem também `mode`: `loop` (playlist na ordem, padrão), `shuffle` ou `single` (primeira faixa em loop).
+
+Duas diferenças em relação aos outros catálogos, alinhadas à decisão de que o R2 é a única fonte (#48) e o admin é o dono das mídias (#60):
+
+- **Leitura em runtime.** O build não lê o manifesto: o `MusicPlayer` (persistente no `Layout`) busca `catalogs/music.manifest.json` no navegador depois do `load`. Faixa nova ou removida no admin vale sem deploy. Sem manifesto, playlist vazia ou R2 fora do ar, o controle fica escondido.
+- **O admin apaga os bytes.** Remover ou trocar uma faixa na board `/admin/music` apaga o objeto antigo do bucket depois do save (`DELETE /api/media`), porque nada publicado aponta para ele.
+
+O manifesto não tem cópia no mirror. `db.json` lista `catalogs.music` só quando o manifesto existe.

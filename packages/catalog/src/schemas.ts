@@ -110,6 +110,31 @@ export const ColagensManifestSchema = z.object({
   background: ColagensBackgroundSchema.optional(),
 });
 
+/** One audio file of the site-wide player (#39). Bytes live under `music/`. */
+export const MusicTrackSchema = z.object({
+  id: z.string().min(1),
+  /** Full object key with extension (`music/<slug>-<stamp>.mp3`). */
+  key: z.string().min(1),
+  title: z.string().min(1),
+  artist: z.string().optional(),
+  /** Seconds, read from the file at upload. */
+  duration: z.number().nonnegative().optional(),
+  ext: z.enum(['mp3', 'ogg']),
+  /** Licence / source line, e.g. `CC0 — opengameart.org/content/…`. */
+  credit: z.string().optional(),
+});
+
+/** `loop`: playlist in order, repeating. `shuffle`: random order. `single`: first track on repeat. */
+export const MusicModeSchema = z.enum(['loop', 'shuffle', 'single']);
+
+export const MusicManifestSchema = z.object({
+  version: z.literal(1),
+  catalog: z.literal('music'),
+  mode: MusicModeSchema.default('loop'),
+  order: z.array(z.string().min(1)),
+  items: z.record(z.string(), MusicTrackSchema),
+});
+
 export const ShowcaseMediaItemSchema = z.object({
   type: z.enum(['image', 'video', 'gif']),
   src: z.string().min(1),
@@ -136,6 +161,9 @@ export type DirectoryManifest = z.infer<typeof DirectoryManifestSchema>;
 export type ColagensItem = z.infer<typeof ColagensItemSchema>;
 export type ColagensBackground = z.infer<typeof ColagensBackgroundSchema>;
 export type ColagensManifest = z.infer<typeof ColagensManifestSchema>;
+export type MusicTrack = z.infer<typeof MusicTrackSchema>;
+export type MusicMode = z.infer<typeof MusicModeSchema>;
+export type MusicManifest = z.infer<typeof MusicManifestSchema>;
 export type ShowcaseMediaItem = z.infer<typeof ShowcaseMediaItemSchema>;
 export type ShowcaseCase = z.infer<typeof ShowcaseCaseSchema>;
 
@@ -184,6 +212,13 @@ export function parseColagensManifest(data: unknown): ColagensManifest {
   const manifest = ColagensManifestSchema.parse(data);
   assertOrderIdsExist(manifest.order, manifest.items, 'colagens');
   assertItemIdsMatchKeys(manifest.items, 'colagens');
+  return manifest;
+}
+
+export function parseMusicManifest(data: unknown): MusicManifest {
+  const manifest = MusicManifestSchema.parse(data);
+  assertOrderIdsExist(manifest.order, manifest.items, 'music');
+  assertItemIdsMatchKeys(manifest.items, 'music');
   return manifest;
 }
 

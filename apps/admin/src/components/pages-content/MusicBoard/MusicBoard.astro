@@ -1,0 +1,47 @@
+---
+import { isR2Active } from '@gabi/catalog';
+import { MODE_LABELS } from '@lib/music-board';
+
+const hasR2 = isR2Active();
+---
+
+<div class="board" data-music-board>
+  <header class="board__toolbar">
+    <div class="board__heading">
+      <h1>Música</h1>
+      <p>Faixas do player do site — ordem, modo de reprodução e créditos.</p>
+    </div>
+    <div class="board__status">
+      <span class="board__badge" data-total-count>0</span>
+      <span class={`board__badge board__badge--r2 ${hasR2 ? 'is-connected' : ''}`} data-r2-status>
+        {hasR2 ? 'R2 Conectado' : 'R2 off'}
+      </span>
+    </div>
+    <div class="board__tools">
+      <select class="board__select" data-field="mode" aria-label="Modo de reprodução">
+        {Object.entries(MODE_LABELS).map(([value, label]) => <option value={value}>{label}</option>)}
+      </select>
+      <label class="board__btn board__upload">
+        Enviar faixas
+        <input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" multiple data-upload-input />
+      </label>
+      <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
+    </div>
+  </header>
+
+  <div class="board__body">
+    <div class="board__list board__list--tracks" data-list></div>
+    <aside class="board__inspector" data-inspector></aside>
+  </div>
+
+  <div class="board__toast" data-toast role="status"></div>
+</div>
+
+<script>
+  import { mountMusicBoard } from '@lib/music-board';
+
+  const root = document.querySelector('[data-music-board]');
+  if (root instanceof HTMLElement) {
+    void mountMusicBoard(root);
+  }
+</script>

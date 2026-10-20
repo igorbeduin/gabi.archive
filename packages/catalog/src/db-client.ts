@@ -14,9 +14,11 @@ import {
   type ArchiveManifest,
   type ColagensManifest,
   type DirectoryManifest,
+  type MusicManifest,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
+  parseMusicManifest,
   parseShowcaseCase,
   type ShowcaseCase,
 } from './schemas';
@@ -153,15 +155,19 @@ export async function fetchCatalogDocument(
   name: 'branding' | 'trabalhos'
 ): Promise<DirectoryManifest>;
 export async function fetchCatalogDocument(name: 'colagens'): Promise<ColagensManifest>;
+export async function fetchCatalogDocument(name: 'music'): Promise<MusicManifest>;
 export async function fetchCatalogDocument(
   name: CatalogName
-): Promise<ArchiveManifest | DirectoryManifest | ColagensManifest> {
+): Promise<ArchiveManifest | DirectoryManifest | ColagensManifest | MusicManifest> {
   const { data } = await readDbDocument(DB_DOCUMENT.catalog(name));
   if (name === 'archive') {
     return parseArchiveManifest(data);
   }
   if (name === 'colagens') {
     return parseColagensManifest(data);
+  }
+  if (name === 'music') {
+    return parseMusicManifest(data);
   }
   return parseDirectoryManifest(data);
 }

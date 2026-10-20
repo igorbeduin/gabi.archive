@@ -36,6 +36,13 @@ const siteHref = publicHref('/');
     >
       Trabalhos
     </a>
+    <a
+      href="/admin/music"
+      data-nav="music"
+      class:list={['admin-nav__link', path === '/admin/music' && 'is-active']}
+    >
+      Música
+    </a>
   </nav>
   <a class="admin-nav__site" href={siteHref} data-nav="public">Ver site</a>
 </aside>

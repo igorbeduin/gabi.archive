@@ -4,6 +4,7 @@ import '../styles/global.scss';
 import { getMediaBaseUrl } from '@gabi/catalog';
 import { fetchSiteConfig } from '@gabi/catalog/fetch';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
+import MusicPlayer from '@ui/MusicPlayer/MusicPlayer.astro';
 import NavMenu from '@ui/NavMenu/NavMenu.astro';
 import PixelTrailLayer from '@ui/PixelTrailLayer/PixelTrailLayer.astro';
 import ReturnButton from '@ui/ReturnButton/ReturnButton.astro';
@@ -79,6 +80,10 @@ const htmlLang = site.locale.replace('_', '-');
             <ReturnButton />
         </div>
 
+        <div transition:persist="music-player" class="global-music">
+            <MusicPlayer />
+        </div>
+
         <div transition:persist="global-video-player" class="global-video">
             <GlobalBackgroundMedia />
         </div>
@@ -144,6 +149,16 @@ const htmlLang = site.locale.replace('_', '-');
             opacity: 0;
             pointer-events: none;
         }
+    }
+
+    // Logo abaixo do "voltar": o canto inferior tem rodapé (/about) e o
+    // "recomeçar" do /colagens.
+    .global-music {
+        position: fixed;
+        top: calc(#{$gutter} + 2.25rem);
+        right: $gutter;
+        z-index: $nav-z-index;
+        pointer-events: none;
     }
 
     .global-video {

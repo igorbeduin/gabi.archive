@@ -4,6 +4,7 @@ export {
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
+  parseMusicManifest,
   parseShowcaseCase,
   parseSiteConfig,
 } from '@gabi/catalog';

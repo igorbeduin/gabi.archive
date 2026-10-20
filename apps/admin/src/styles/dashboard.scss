@@ -280,6 +280,61 @@
   cursor: pointer;
 }
 
+.board__list--tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.board__card--track .board__card-hit {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  padding: 0.5rem 4.5rem 0.5rem 0.6rem;
+}
+
+.board__card--track .board__card-title,
+.board__card--track .board__card-meta {
+  grid-column: 2;
+  padding: 0;
+}
+
+.board__card-index {
+  grid-row: 1 / span 2;
+  color: rgba(245, 245, 240, 0.4);
+  font-size: 0.8rem;
+}
+
+.board__card--track .board__card-actions {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.board__empty {
+  color: rgba(245, 245, 240, 0.5);
+  font-size: 0.9rem;
+  padding: 1rem 0;
+}
+
+.board__select {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid rgba(245, 245, 240, 0.15);
+  border-radius: 6px;
+  background: #111;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.board__upload input {
+  display: none;
+}
+
+.inspector__audio {
+  width: 100%;
+}
+
 .board__inspector {
   border-left: 1px solid rgba(245, 245, 240, 0.08);
   overflow: auto;

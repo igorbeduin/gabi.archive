@@ -1,0 +1,113 @@
+---
+/**
+ * MusicPlayer — controle global da música do site (#39).
+ *
+ * Fica num wrapper com `transition:persist` no `Layout`, então inicializa uma
+ * vez e o áudio não reinicia ao trocar de rota. Lê a playlist do R2 em
+ * runtime (`lib/music-player.ts`); sem faixas, ou com o R2 fora do ar, o
+ * controle continua escondido.
+ */
+---
+
+<div class="music-player" data-music-player data-state="hidden" hidden>
+    <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label="Tocar música">
+        <span class="music-player__bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="music-player__text">música <span data-music-state-label>off</span></span>
+    </button>
+</div>
+
+<script>
+    import { mountMusicPlayer } from '../../../lib/music-player';
+
+    const root = document.querySelector('[data-music-player]');
+    if (root instanceof HTMLElement) {
+        mountMusicPlayer(root);
+    }
+</script>
+
+<style lang="scss">
+    .music-player {
+        pointer-events: auto;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    .music-player__toggle {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.5rem;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font-family: $font-body;
+        font-size: $text-sm;
+        text-transform: uppercase;
+        cursor: pointer;
+        opacity: 0.85;
+        transition: opacity $transition-fast $ease-default;
+
+        &:hover,
+        &:focus-visible {
+            opacity: 1;
+        }
+    }
+
+    .music-player__bars {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 0.8em;
+
+        span {
+            width: 2px;
+            height: 30%;
+            background: currentColor;
+            transition: height $transition-fast $ease-default;
+        }
+    }
+
+    [data-state='playing'] .music-player__bars span {
+        animation: music-player-bar 0.9s $ease-default infinite alternate;
+
+        &:nth-child(2) {
+            animation-delay: -0.3s;
+        }
+
+        &:nth-child(3) {
+            animation-delay: -0.6s;
+        }
+    }
+
+    [data-state='waiting'] .music-player__text {
+        animation: music-player-blink 1.6s ease-in-out infinite;
+    }
+
+    @keyframes music-player-bar {
+        from {
+            height: 25%;
+        }
+        to {
+            height: 100%;
+        }
+    }
+
+    @keyframes music-player-blink {
+        50% {
+            opacity: 0.45;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        [data-state='playing'] .music-player__bars span,
+        [data-state='waiting'] .music-player__text {
+            animation: none;
+        }
+
+        [data-state='playing'] .music-player__bars span {
+            height: 70%;
+        }
+    }
+</style>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].ts';
+import { onRequestPost as onReindexPost } from '../../functions/api/db/reindex.ts';
 import { onRequestPost } from '../../functions/api/media/upload.ts';
 import { onRequestDelete } from '../../functions/api/media.ts';
 import { onRequestPut as onShowcasePut } from '../../functions/api/showcase/[slug].ts';
@@ -222,5 +223,87 @@ describe('fetchCatalogFromR2', () => {
     assert.equal(calls.length, 1);
     assert.equal(calls[0]?.url, '/api/catalogs/archive');
     assert.equal(calls[0]?.credentials, 'include');
+  });
+});
+
+const musicManifest = {
+  version: 1 as const,
+  catalog: 'music' as const,
+  mode: 'loop' as const,
+  order: ['lullaby'],
+  items: {
+    lullaby: {
+      id: 'lullaby',
+      key: 'music/lullaby-abc.mp3',
+      title: 'Happy Lullaby',
+      ext: 'mp3' as const,
+    },
+  },
+};
+
+describe('music catalog (#39)', () => {
+  it('PUT stores catalogs/music.manifest.json', async () => {
+    const store = new Map<string, string>();
+    const res = await onRequestPut({
+      request: new Request('https://admin.test/api/catalogs/music', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(musicManifest),
+      }),
+      env: { R2_BUCKET: memoryBucket(store) },
+      params: { name: 'music' },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(store.has('catalogs/music.manifest.json'), true);
+  });
+
+  it('PUT rejects a track with a non-audio ext', async () => {
+    const bad = {
+      ...musicManifest,
+      items: { lullaby: { ...musicManifest.items.lullaby, ext: 'wav' } },
+    };
+    const res = await onRequestPut({
+      request: new Request('https://admin.test/api/catalogs/music', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(bad),
+      }),
+      env: { R2_BUCKET: memoryBucket(new Map()) },
+      params: { name: 'music' },
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it('reindex lists music when the manifest exists, and skips it when it does not', async () => {
+    const emptyDirectory = (category: string) =>
+      JSON.stringify({ version: 1, catalog: 'directory', category, order: [], items: {} });
+    const store = new Map<string, string>([
+      ['catalogs/archive.manifest.json', JSON.stringify({ ...archiveManifest })],
+      ['catalogs/branding.manifest.json', emptyDirectory('branding')],
+      ['catalogs/trabalhos.manifest.json', emptyDirectory('trabalhos')],
+    ]);
+    const env = { R2_BUCKET: memoryBucket(store) };
+
+    assert.equal((await onReindexPost({ env })).status, 200);
+    const without = JSON.parse(store.get('catalogs/db.json') || '{}');
+    assert.equal(without.catalogs.music, undefined);
+
+    store.set('catalogs/music.manifest.json', JSON.stringify(musicManifest));
+    assert.equal((await onReindexPost({ env })).status, 200);
+    const withMusic = JSON.parse(store.get('catalogs/db.json') || '{}');
+    assert.equal(withMusic.catalogs.music.path, 'music.manifest.json');
+    assert.equal(withMusic.catalogs.music.count, 1);
+  });
+
+  it('DELETE media removes a music object', async () => {
+    const store = new Map<string, string>([['music/lullaby-abc.mp3', 'bytes']]);
+    const res = await onRequestDelete({
+      request: new Request('https://admin.test/api/media?key=music%2Flullaby-abc.mp3', {
+        method: 'DELETE',
+      }),
+      env: { R2_BUCKET: memoryBucket(store) },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(store.has('music/lullaby-abc.mp3'), false);
   });
 });

@@ -49,10 +49,6 @@ export async function uploadMedia(file: File, key: string): Promise<{ key: strin
   return requestJson('/api/media/upload', { method: 'POST', body: form });
 }
 
-export async function deleteObject(key: string): Promise<void> {
-  await requestJson(`/api/media?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
-}
-
 export async function putCatalog(
   name: CatalogName,
   manifest: ArchiveManifest | DirectoryManifest | ColagensManifest

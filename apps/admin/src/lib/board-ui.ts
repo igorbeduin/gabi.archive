@@ -1,3 +1,10 @@
+/**
+ * Toast de save. As boards não apagam bytes substituídos ou removidos: o site
+ * público é SSG e continua apontando para as chaves antigas até o próximo
+ * build (#42). A limpeza de órfãos é separada.
+ */
+export const SAVED_TOAST = 'Salvo no R2. Arquivos antigos ficam no bucket até o próximo deploy.';
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')

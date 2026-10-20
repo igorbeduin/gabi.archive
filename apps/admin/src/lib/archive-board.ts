@@ -5,18 +5,13 @@ import {
   resolveMediaImageUrl,
   resolveMediaUrl,
 } from '@gabi/catalog';
-import {
-  deleteObject,
-  fetchCatalogFromR2,
-  putCatalog,
-  reindexDatabase,
-  uploadMedia,
-} from '@lib/admin-api';
+import { fetchCatalogFromR2, putCatalog, reindexDatabase, uploadMedia } from '@lib/admin-api';
 import {
   bulkDeleteLabel,
   clearSelection,
   escapeHtml,
   moveId,
+  SAVED_TOAST,
   selectVisible,
   showToast,
   toggleInSet,
@@ -95,7 +90,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   let search = '';
   let dirty = false;
   let saving = false;
-  const pendingDeletes = new Set<string>();
   const bulkSelected = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
@@ -134,12 +128,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (bulkDeleteBtn instanceof HTMLButtonElement) {
       bulkDeleteBtn.disabled = bulkSelected.size === 0;
       bulkDeleteBtn.textContent = bulkDeleteLabel(bulkSelected.size);
-    }
-  }
-
-  function enqueueArchiveDeletes(item: ArchiveItem) {
-    if (item.key && !item.key.endsWith('/pending.jpg')) {
-      pendingDeletes.add(item.key);
     }
   }
 
@@ -247,9 +235,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     const key = versionedObjectKey('archive', item.id, file);
     const size = await readImageSize(file);
     await uploadMedia(file, key);
-    if (item.key && item.key !== key) {
-      pendingDeletes.add(item.key);
-    }
     item.key = key;
     item.width = size.width;
     item.height = size.height;
@@ -261,17 +246,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     renderList();
     renderInspector();
     showToast(root, 'Arquivo enviado.');
-  }
-
-  async function persistDeletes() {
-    for (const key of pendingDeletes) {
-      try {
-        await deleteObject(key);
-      } catch {
-        // orphan keys are acceptable; the catalog is the source of truth
-      }
-    }
-    pendingDeletes.clear();
   }
 
   async function loadFromR2() {
@@ -347,7 +321,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         if (!item) {
           continue;
         }
-        enqueueArchiveDeletes(item);
         delete items[entry];
         bulkSelected.delete(entry);
       }
@@ -415,7 +388,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       if (!window.confirm(`Apagar “${item.title || item.id}”?`)) {
         return;
       }
-      enqueueArchiveDeletes(item);
       const items = { ...manifest.items };
       delete items[selectedId];
       bulkSelected.delete(selectedId);
@@ -450,11 +422,10 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       try {
         parseArchiveManifest(current);
         await putCatalog('archive', current);
-        await persistDeletes();
         await reindexDatabase();
         markDirty(false);
         renderList();
-        showToast(root, 'Salvo no R2.');
+        showToast(root, SAVED_TOAST);
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {

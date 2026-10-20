@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+/** Halo do NavDrawer (#30): branco nos rótulos, rosa (`$color-accent`) no item atual. */
+const DRAWER_HALO = '#ffffff';
+const DRAWER_HALO_CURRENT = '#e8528a';
+
+/** `#fff` → `#ffffff`, lower-case: o minificador pode encurtar o hex. */
+function hex(value: string): string {
+  const v = value.trim().toLowerCase();
+  return /^#[0-9a-f]{3}$/.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : v;
+}
+
 test.describe('Nav Drawer label overlap', () => {
   /**
    * A falha mais visível da auditoria visual: "Selecionados" usava
@@ -64,8 +74,8 @@ test.describe('Nav Drawer label overlap', () => {
     expect(bottomMetrics.transform).toMatch(/matrix\(/);
     const tx = Number(bottomMetrics.transform.split(',')[4]);
     expect(tx).toBeLessThan(0);
-    // Outlier do drawer permanece o rosa padrão (não o verde da Home).
-    expect(topMetrics.halo.toLowerCase()).toBe('#fdc5f6');
+    // Item inativo: halo branco (não o verde da Home).
+    expect(hex(topMetrics.halo)).toBe(DRAWER_HALO);
   });
 
   /** Mesmo defeito, mesma construção, repetido no rodapé da Home (item 6.1 da M6-02). */
@@ -176,34 +186,28 @@ test.describe('Nav Drawer includes Home as first item', () => {
   });
 });
 
-test.describe('Menu label halo follows the page background (M6-02)', () => {
+test.describe('Menu label halo is white on every route (#30)', () => {
   /**
-   * Sobre o rosa do About, o halo precisa ficar claro para manter contraste
-   * (mockup 04). Em qualquer outra rota de fundo claro/escuro, o halo
-   * permanece o rosa padrão do componente. HaloTitle expõe a cor em
-   * `--halo-color` (SVG flood), não mais em `::before` do DynamicTitle.
-   * O item atual fica de fora: usa a cor outlier do HomeNav.
+   * Os rótulos do NavDrawer têm halo branco em qualquer fundo (rosa do
+   * About, claro do Archive, preto do Contato). HaloTitle expõe a cor em
+   * `--halo-color` (SVG flood). O item atual fica rosa (ver abaixo).
    */
-  test('should use the light halo on the pink About background', async ({ page }) => {
-    await page.goto('/about');
+  for (const [path, href] of [
+    ['/about', '/archive'],
+    ['/archive', '/colagens'],
+    ['/contato', '/branding'],
+  ] as const) {
+    test(`inactive items use the white halo on ${path}`, async ({ page }) => {
+      await page.goto(path);
 
-    const color = await page
-      .locator('.nav-drawer__link[data-nav-href="/archive"] .halo-title')
-      .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
+      const color = await page
+        .locator(`.nav-drawer__link[data-nav-href="${href}"] .halo-title`)
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color'));
 
-    expect(color.toLowerCase()).toBe('#fdf1fb');
-  });
-
-  test('should keep the default pink halo on the Archive route', async ({ page }) => {
-    await page.goto('/archive');
-
-    const color = await page
-      .locator('.nav-drawer__link[data-nav-href="/colagens"] .halo-title')
-      .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
-
-    // Default do HaloTitle / token de outline (`#FDC5F6`).
-    expect(color.toLowerCase()).toBe('#fdc5f6');
-  });
+      expect(hex(color)).toBe(DRAWER_HALO);
+    });
+  }
 });
 
 test.describe('Nav Drawer disables the current-route item', () => {
@@ -212,7 +216,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
   }
 
-  test('About item is not a link and uses the HomeNav halo when already on /about', async ({
+  test('About item is not a link and uses the pink current halo when already on /about', async ({
     page,
   }) => {
     await page.goto('/about');
@@ -234,7 +238,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
       .locator('.halo-title')
       .first()
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
-    expect(currentHalo.toLowerCase()).toBe('#f795e6');
+    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
 
     await expect(other).toHaveAttribute('href', '/archive');
     await expect(other).not.toHaveClass(/nav-drawer__link--current/);
@@ -245,7 +249,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
     expect(hrefs).not.toContain('/about');
   });
 
-  test('current Colagens item uses the peach HomeNav halo, not grayscale', async ({ page }) => {
+  test('current Colagens item uses the pink halo, not grayscale', async ({ page }) => {
     await page.goto('/colagens');
     await openDrawer(page);
 
@@ -266,8 +270,8 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(currentHalo.toLowerCase()).toBe('#ffb07c');
-    expect(otherHalo.toLowerCase()).toBe('#fdc5f6');
+    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
+    expect(hex(otherHalo)).toBe(DRAWER_HALO);
   });
 
   test('Archive, Colagens, Branding, Trabalhos and Contato disable their own item', async ({
@@ -351,7 +355,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(archiveHalo.toLowerCase()).toBe('#3795f0');
-    expect(aboutHalo.toLowerCase()).toBe('#fdc5f6');
+    expect(hex(archiveHalo)).toBe(DRAWER_HALO_CURRENT);
+    expect(hex(aboutHalo)).toBe(DRAWER_HALO);
   });
 });

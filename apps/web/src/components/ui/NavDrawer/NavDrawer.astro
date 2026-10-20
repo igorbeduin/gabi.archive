@@ -8,12 +8,11 @@
  *
  * "Trabalhos / Selecionados" reusa o empilhamento da Home
  * (`stacked-nav-label` mixins): offset −1 × size token, leading 0.94 ≡ −9px,
- * linha de baixo (Selecionados) com z-index maior. Sem `haloColor` na
- * HaloTitle — outlier rosa padrão nos itens inativos. O item atual
- * (`--current`) pinta o halo com a cor do HomeNav (`--nav-current-halo` /
- * `haloColorForNavHref`).
+ * linha de baixo (Selecionados) com z-index maior. Halo branco em todos os
+ * rótulos e rosa no item da rota atual (`--current`), em qualquer rota (#30);
+ * as cores por rota do HomeNav ficam só na Home. Cores em
+ * `NavDrawer.styles.scss`.
  */
-import { haloColorForNavHref } from '@lib/home-nav';
 import { NAV_CURRENT_CLASS, resolveNavCurrent } from '../../../lib/nav-current';
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
 import './NavDrawer.styles.scss';
@@ -63,7 +62,6 @@ const navLinks: ReadonlyArray<{
                   { 'nav-drawer__link--stacked': Boolean(link.stackedLabel) },
                   { [NAV_CURRENT_CLASS]: isCurrent },
                 ]}
-                style={`--nav-current-halo: ${haloColorForNavHref(link.href)}`}
                 aria-current={isCurrent ? 'page' : undefined}
                 aria-disabled={isCurrent ? 'true' : undefined}
                 tabindex={isCurrent ? -1 : undefined}

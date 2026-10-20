@@ -36,4 +36,38 @@ test.describe('Home Debug toggle visibility', () => {
     await expect(page.locator('#home-debug-toggle')).toBeHidden();
     await expect(page.locator('#home-container')).toHaveAttribute('data-debug-active', 'false');
   });
+
+  test('?debug=1 via View Transition keeps the router history usable', async ({ page }) => {
+    await page.goto('/about');
+    // Marca que só sobrevive se não houver reload completo.
+    await page.evaluate(() => {
+      (window as unknown as { __noReload?: boolean }).__noReload = true;
+    });
+
+    // O ClientRouter intercepta cliques em <a> do documento.
+    await page.evaluate(() => {
+      const a = document.createElement('a');
+      a.href = '/?debug=1';
+      document.body.append(a);
+      a.click();
+    });
+
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#home-debug-toggle')).toBeVisible();
+    await expect(page.locator('#home-container')).toHaveAttribute('data-debug-active', 'true');
+    expect(
+      await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)
+    ).toBe(true);
+    // `replaceState` tem que manter o estado do router (index/scroll), senão
+    // o "avançar" de volta para a Home é ignorado pelo ClientRouter.
+    expect(await page.evaluate(() => typeof history.state?.index)).toBe('number');
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(page.locator('#home-container')).toHaveCount(0);
+
+    await page.goForward();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#home-debug-toggle')).toBeVisible();
+  });
 });

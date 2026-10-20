@@ -57,10 +57,6 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
 
     const imgSrc = await firstImage.getAttribute('src');
     expect(imgSrc).toBeTruthy();
-    expect(
-      imgSrc?.includes('.r2.dev/showcase/') ||
-        imgSrc?.startsWith('/images/showcase/') ||
-        imgSrc?.includes('leticia-piercer')
-    ).toBe(true);
+    expect(imgSrc?.includes('.r2.dev/showcase/') || imgSrc?.includes('leticia-piercer')).toBe(true);
   });
 });

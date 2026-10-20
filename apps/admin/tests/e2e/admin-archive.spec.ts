@@ -8,10 +8,11 @@ const ARCHIVE_JPG_FIXTURE = Buffer.from(
 );
 
 async function mockArchiveImages(page: Page) {
-  // <picture> tries AVIF/WebP first; 404 those so the JPEG fixture is what decodes.
-  await page.route('**/archive/*.avif', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/archive/*.webp', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/archive/*.jpg', async (route) => {
+  // Serve the JPEG fixture for every format the card may ask for. A <source>
+  // that 404s does not fall back to the <img> — it breaks the image — and the
+  // real catalog items are extension-less keys rendered through <picture>.
+  // Chromium sniffs the bytes, so JPEG bytes decode under any extension.
+  await page.route(/\/archive\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'image/jpeg',

@@ -1,0 +1,123 @@
+import { expect, type Page, test } from '@playwright/test';
+import { mockCatalogApi } from './fixtures/catalog-mock';
+
+/**
+ * #41 — uma imagem enviada pelo admin vira fallback + `.webp` (canvas do
+ * navegador, aqui o Chromium de verdade) no mesmo stem, e o documento salvo
+ * declara em `formats` só o que subiu.
+ */
+interface Upload {
+  key: string;
+  type: string;
+}
+
+interface Writes {
+  uploads: Upload[];
+  puts: Record<string, unknown>;
+}
+
+/** 1×1 PNG. */
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+);
+
+function parseUpload(body: string): Upload {
+  const key = body.match(/name="key"\r\n\r\n([^\r\n]+)/)?.[1] ?? '';
+  const type = body.match(/name="file"; filename="[^"]*"\r\nContent-Type: ([^\r\n]+)/)?.[1] ?? '';
+  return { key, type };
+}
+
+async function openBoard(page: Page, path: string): Promise<Writes> {
+  await mockCatalogApi(page);
+  const writes: Writes = { uploads: [], puts: {} };
+  const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
+
+  await page.route('**/api/media/upload', async (route) => {
+    writes.uploads.push(parseUpload(route.request().postDataBuffer()?.toString('latin1') ?? ''));
+    await route.fulfill(ok);
+  });
+  await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
+  // O case público vem do R2; aqui fica sem documento remoto.
+  await page.route('**/catalogs/showcase/*.json', (route) =>
+    route.fulfill({ status: 404, body: '' })
+  );
+  const capturePut = async (route: import('@playwright/test').Route) => {
+    if (route.request().method() === 'PUT') {
+      writes.puts[new URL(route.request().url()).pathname] = route.request().postDataJSON();
+      await route.fulfill(ok);
+      return;
+    }
+    await route.fallback();
+  };
+  await page.route('**/api/catalogs/*', capturePut);
+  await page.route('**/api/showcase/*', capturePut);
+
+  await page.goto(path);
+  await expect(page.locator('.board__card').first()).toBeVisible();
+  return writes;
+}
+
+async function save(page: Page) {
+  await page.locator('[data-action="save"]').click();
+  await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+}
+
+test.describe('Admin still upload (#41)', () => {
+  test('Acervo: replacing a file uploads fallback + webp under an extension-less key', async ({
+    page,
+  }) => {
+    const writes = await openBoard(page, '/admin');
+    const id = await page
+      .locator('.board__card [data-action="select"]')
+      .first()
+      .getAttribute('data-id');
+    await page.locator('.board__card [data-action="select"]').first().click();
+    await page
+      .locator('[data-field="file"]')
+      .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+
+    // Preview: só a fonte que existe.
+    const preview = page.locator('.inspector__preview picture');
+    await expect(preview.locator('source[type="image/webp"]')).toHaveCount(1);
+    await expect(preview.locator('source[type="image/avif"]')).toHaveCount(0);
+
+    await save(page);
+    const manifest = writes.puts['/api/catalogs/archive'] as {
+      items: Record<string, { key: string; ext?: string; formats?: string[] }>;
+    };
+    const item = manifest.items[id ?? ''];
+    expect(item.key).toMatch(new RegExp(`^archive/${id}-[a-z0-9]+$`));
+    expect(item.ext).toBe('png');
+    expect(item.formats).toEqual(['webp']);
+    expect(writes.uploads).toEqual([
+      { key: `${item.key}.png`, type: 'image/png' },
+      { key: `${item.key}.webp`, type: 'image/webp' },
+    ]);
+  });
+
+  test('Trabalhos: a page image gets a webp derivative and declares it', async ({ page }) => {
+    const writes = await openBoard(page, '/admin/trabalhos');
+    const slug = (await page.locator('.board__card-meta').first().textContent())?.trim() ?? '';
+    await page.locator('.board__card [data-action="select"]').first().click();
+    await page
+      .locator('[data-action="add-media"]')
+      .setInputFiles({ name: 'secao.png', mimeType: 'image/png', buffer: TINY_PNG });
+    await expect(page.locator('[data-toast]')).toContainText('Anexo enviado');
+
+    await save(page);
+    const showcase = writes.puts[`/api/showcase/${slug}`] as {
+      media: { type: string; src: string; formats?: string[] }[];
+    };
+    const added = showcase.media.at(-1);
+    expect(added?.type).toBe('image');
+    expect(added?.src).toMatch(new RegExp(`^showcase/${slug}-[a-z0-9]+\\.png$`));
+    expect(added?.formats).toEqual(['webp']);
+    const stem = added?.src.replace(/\.png$/, '');
+    expect(writes.uploads).toEqual([
+      { key: `${stem}.png`, type: 'image/png' },
+      { key: `${stem}.webp`, type: 'image/webp' },
+    ]);
+  });
+});

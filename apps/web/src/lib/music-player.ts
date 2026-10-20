@@ -1,0 +1,286 @@
+/**
+ * Site-wide music player (#39).
+ *
+ * The playlist lives in R2 (`catalogs/music.manifest.json`, managed by the
+ * admin) and is read at runtime, so the build never sees it: a track the admin
+ * adds or removes plays (or stops) without a deploy. Mounted once from a
+ * `transition:persist` component, so the audio survives route changes.
+ */
+
+import {
+  DB_DOCUMENT,
+  getManifestBaseUrl,
+  type MusicManifest,
+  type MusicTrack,
+  parseMusicManifest,
+  resolveMediaUrl,
+} from '@gabi/catalog';
+
+export type MusicPlayerState = 'hidden' | 'waiting' | 'playing' | 'paused';
+
+/** `paused` once the visitor pauses; autoplay stays off on later visits until they play again. */
+export const MUSIC_PREF_KEY = 'gabi-music';
+
+/** Track ids in play order. `shuffle` is a Fisher–Yates over the catalog order. */
+export function playOrder(manifest: MusicManifest, random: () => number = Math.random): string[] {
+  const ids = manifest.order.filter((id) => manifest.items[id]);
+  if (manifest.mode === 'single') {
+    return ids.slice(0, 1);
+  }
+  if (manifest.mode === 'shuffle') {
+    const shuffled = ids.slice();
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+  return ids;
+}
+
+export function readMusicPref(storage: Pick<Storage, 'getItem'> | null): 'playing' | 'paused' {
+  try {
+    return storage?.getItem(MUSIC_PREF_KEY) === 'paused' ? 'paused' : 'playing';
+  } catch {
+    return 'playing';
+  }
+}
+
+export function writeMusicPref(
+  storage: Pick<Storage, 'setItem'> | null,
+  value: 'playing' | 'paused'
+): void {
+  try {
+    storage?.setItem(MUSIC_PREF_KEY, value);
+  } catch {
+    // private mode / blocked storage: preference just isn't remembered
+  }
+}
+
+export function musicManifestUrl(): string {
+  return `${getManifestBaseUrl()}/${DB_DOCUMENT.catalog('music')}`;
+}
+
+export async function fetchMusicManifest(
+  fetcher: typeof fetch = fetch
+): Promise<MusicManifest | null> {
+  try {
+    const res = await fetcher(musicManifestUrl(), { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) {
+      return null;
+    }
+    return parseMusicManifest(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const STATE_LABELS: Record<Exclude<MusicPlayerState, 'hidden'>, string> = {
+  waiting: 'clique para tocar',
+  playing: 'on',
+  paused: 'off',
+};
+
+export function mountMusicPlayer(root: HTMLElement): void {
+  if (root.dataset.musicBound === 'true') {
+    return;
+  }
+  root.dataset.musicBound = 'true';
+
+  const found = root.querySelector('[data-music-toggle]');
+  const label = root.querySelector('[data-music-state-label]');
+  if (!(found instanceof HTMLButtonElement)) {
+    return;
+  }
+  const button: HTMLButtonElement = found;
+
+  const audio = new Audio();
+  audio.preload = 'none';
+  let queue: string[] = [];
+  let index = 0;
+  let manifest: MusicManifest | null = null;
+  let state: MusicPlayerState = 'hidden';
+  let failures = 0;
+  /** Paused by a Showcase video with sound; resumes when that video stops. */
+  let duckedBy: HTMLVideoElement | null = null;
+
+  function setState(next: MusicPlayerState) {
+    state = next;
+    root.dataset.state = next;
+    root.hidden = next === 'hidden';
+    if (next === 'hidden') {
+      return;
+    }
+    const playing = next === 'playing';
+    button.setAttribute('aria-pressed', String(playing));
+    button.setAttribute('aria-label', playing ? 'Pausar música' : 'Tocar música');
+    if (label) {
+      label.textContent = STATE_LABELS[next];
+    }
+  }
+
+  function currentTrack(): MusicTrack | null {
+    const id = queue[index];
+    return (id && manifest?.items[id]) || null;
+  }
+
+  function load(track: MusicTrack) {
+    audio.src = resolveMediaUrl(track.key);
+    audio.loop = manifest?.mode === 'single';
+    button.title = track.artist ? `${track.title} — ${track.artist}` : track.title;
+  }
+
+  async function play(): Promise<boolean> {
+    try {
+      await audio.play();
+      failures = 0;
+      setState('playing');
+      return true;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'NotAllowedError') {
+        setState('waiting');
+        armGesture();
+      }
+      return false;
+    }
+  }
+
+  function advance() {
+    if (!manifest || queue.length === 0) {
+      return;
+    }
+    index += 1;
+    if (index >= queue.length) {
+      index = 0;
+      if (manifest.mode === 'shuffle') {
+        queue = playOrder(manifest);
+      }
+    }
+    const track = currentTrack();
+    if (track) {
+      load(track);
+    }
+  }
+
+  // Browsers block sound before a user gesture; the first click or key press
+  // anywhere starts it. `wheel` does not count as activation.
+  function onGesture(event: Event) {
+    if (event.target instanceof Node && button.contains(event.target)) {
+      return; // the toggle's own click decides
+    }
+    disarmGesture();
+    if (state === 'waiting') {
+      void play();
+    }
+  }
+  function armGesture() {
+    document.addEventListener('pointerdown', onGesture, true);
+    document.addEventListener('keydown', onGesture, true);
+  }
+  function disarmGesture() {
+    document.removeEventListener('pointerdown', onGesture, true);
+    document.removeEventListener('keydown', onGesture, true);
+  }
+
+  audio.addEventListener('ended', () => {
+    advance();
+    void play();
+  });
+
+  audio.addEventListener('error', () => {
+    failures += 1;
+    if (failures >= queue.length) {
+      audio.removeAttribute('src');
+      setState('hidden');
+      return;
+    }
+    advance();
+    if (state === 'playing') {
+      void play();
+    }
+  });
+
+  button.addEventListener('click', () => {
+    if (state === 'playing') {
+      audio.pause();
+      duckedBy = null;
+      writeMusicPref(safeStorage(), 'paused');
+      setState('paused');
+      return;
+    }
+    disarmGesture();
+    writeMusicPref(safeStorage(), 'playing');
+    void play();
+  });
+
+  // A Showcase video with sound takes over; the music comes back after it.
+  document.addEventListener(
+    'play',
+    (event) => {
+      const video = event.target;
+      if (!(video instanceof HTMLVideoElement) || video.muted || state !== 'playing') {
+        return;
+      }
+      duckedBy = video;
+      audio.pause();
+      setState('paused');
+      const resume = () => {
+        video.removeEventListener('pause', resume);
+        video.removeEventListener('ended', resume);
+        if (duckedBy === video) {
+          duckedBy = null;
+          void play();
+        }
+      };
+      video.addEventListener('pause', resume);
+      video.addEventListener('ended', resume);
+    },
+    true
+  );
+
+  async function start() {
+    manifest = await fetchMusicManifest();
+    if (!manifest) {
+      setState('hidden');
+      return;
+    }
+    queue = playOrder(manifest);
+    index = 0;
+    const track = currentTrack();
+    if (!track) {
+      setState('hidden');
+      return;
+    }
+    load(track);
+    if (readMusicPref(safeStorage()) === 'paused') {
+      setState('paused');
+      return;
+    }
+    await play();
+  }
+
+  setState('hidden');
+  // Never compete with the first paint: start after load, when the main thread is idle.
+  const begin = () => {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => void })
+      .requestIdleCallback;
+    if (idle) {
+      idle(() => void start());
+    } else {
+      window.setTimeout(() => void start(), 200);
+    }
+  };
+  if (document.readyState === 'complete') {
+    begin();
+  } else {
+    window.addEventListener('load', begin, { once: true });
+  }
+}

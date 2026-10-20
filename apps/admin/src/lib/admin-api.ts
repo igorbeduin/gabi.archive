@@ -4,9 +4,11 @@ import {
   type ColagensManifest,
   type DirectoryManifest,
   getManifestBaseUrl,
+  type MusicManifest,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
+  parseMusicManifest,
   parseShowcaseCase,
   type ShowcaseCase,
   type SiteConfig,
@@ -51,12 +53,14 @@ export async function uploadMedia(file: File, key: string): Promise<{ key: strin
 
 export async function putCatalog(
   name: CatalogName,
-  manifest: ArchiveManifest | DirectoryManifest | ColagensManifest
+  manifest: ArchiveManifest | DirectoryManifest | ColagensManifest | MusicManifest
 ): Promise<void> {
   if (name === 'archive') {
     parseArchiveManifest(manifest);
   } else if (name === 'colagens') {
     parseColagensManifest(manifest);
+  } else if (name === 'music') {
+    parseMusicManifest(manifest);
   } else {
     parseDirectoryManifest(manifest);
   }
@@ -64,6 +68,11 @@ export async function putCatalog(
     method: 'PUT',
     body: JSON.stringify(manifest),
   });
+}
+
+/** Removes bytes from the bucket (`DELETE /api/media`). */
+export async function deleteMedia(key: string): Promise<void> {
+  await requestJson(`/api/media?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
 }
 
 export async function putShowcase(slug: string, showcaseCase: ShowcaseCase): Promise<void> {

@@ -40,6 +40,8 @@ export const DatabaseIndexSchema = z.object({
      * known document path when the field is absent.
      */
     colagens: DbDocumentRefSchema.optional(),
+    /** Site-wide player (#39). Optional for indexes written before it. */
+    music: DbDocumentRefSchema.optional(),
   }),
   /** Every Showcase case document, so a build can enumerate without listing the bucket. */
   projects: z.array(DbProjectRefSchema),

@@ -4,6 +4,7 @@ import type {
   ArchiveManifest,
   ColagensManifest,
   DirectoryManifest,
+  MusicManifest,
   ShowcaseCase,
 } from '../schemas.ts';
 
@@ -12,6 +13,8 @@ export type BuildIndexInput = {
   branding: DirectoryManifest;
   trabalhos: DirectoryManifest;
   colagens: ColagensManifest;
+  /** Absent until the admin saves the first track. */
+  music?: MusicManifest;
   cases: ShowcaseCase[];
   generatedAt?: string;
   generatedBy?: string;
@@ -50,6 +53,15 @@ export function buildDatabaseIndex(input: BuildIndexInput): DatabaseIndex {
         count: input.colagens.order.length,
         updatedAt: generatedAt,
       },
+      ...(input.music
+        ? {
+            music: {
+              path: DB_DOCUMENT.catalog('music'),
+              count: input.music.order.length,
+              updatedAt: generatedAt,
+            },
+          }
+        : {}),
     },
     projects: [...input.cases]
       .sort((a, b) => a.slug.localeCompare(b.slug))

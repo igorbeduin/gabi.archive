@@ -20,6 +20,9 @@ export function extFromFile(file: File): string {
     gif: 'gif',
     mp4: 'mp4',
     webm: 'webm',
+    mp3: 'mp3',
+    ogg: 'ogg',
+    oga: 'ogg',
   };
   if (fromName in aliases) {
     return aliases[fromName];
@@ -47,6 +50,34 @@ export function extFromFile(file: File): string {
     return 'webm';
   }
   return 'jpg';
+}
+
+export function musicExtFromFile(file: File): 'mp3' | 'ogg' | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  if (ext === 'mp3' || file.type === 'audio/mpeg') {
+    return 'mp3';
+  }
+  if (ext === 'ogg' || ext === 'oga' || file.type === 'audio/ogg') {
+    return 'ogg';
+  }
+  return null;
+}
+
+/** Seconds, from the browser's own decoder. `undefined` if it cannot read the file. */
+export function readAudioDuration(file: File): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    audio.preload = 'metadata';
+    const done = (value: number | undefined) => {
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    audio.onloadedmetadata = () =>
+      done(Number.isFinite(audio.duration) ? Math.round(audio.duration * 10) / 10 : undefined);
+    audio.onerror = () => done(undefined);
+    audio.src = url;
+  });
 }
 
 export function archiveExtFromFile(file: File): 'jpg' | 'png' | 'webp' | 'avif' {

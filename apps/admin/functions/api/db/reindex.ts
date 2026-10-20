@@ -13,6 +13,7 @@ import {
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
+  parseMusicManifest,
   parseShowcaseCase,
 } from '../../lib/parse-catalog';
 
@@ -58,13 +59,17 @@ export async function onRequestPost(context: { env: Env }): Promise<Response> {
   }
 
   try {
-    const [archive, branding, trabalhos, colagens] = await Promise.all([
+    const [archive, branding, trabalhos, colagens, music] = await Promise.all([
       readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('archive'))).then(parseArchiveManifest),
       readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('branding'))).then(parseDirectoryManifest),
       readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('trabalhos'))).then(parseDirectoryManifest),
       readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('colagens')))
         .then(parseColagensManifest)
         .catch(() => ({ version: 1 as const, catalog: 'colagens' as const, order: [], items: {} })),
+      // No music manifest until the first track is saved (#39).
+      readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('music')))
+        .then(parseMusicManifest)
+        .catch(() => undefined),
     ]);
 
     // Only listed projects are indexed: a case document left behind by a
@@ -91,6 +96,7 @@ export async function onRequestPost(context: { env: Env }): Promise<Response> {
       branding,
       trabalhos,
       colagens,
+      music,
       cases,
       generatedBy: 'admin',
     });

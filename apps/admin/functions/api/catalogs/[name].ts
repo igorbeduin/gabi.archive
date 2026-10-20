@@ -12,9 +12,10 @@ import {
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
+  parseMusicManifest,
 } from '../../lib/parse-catalog';
 
-const CATALOG_NAMES = ['archive', 'branding', 'trabalhos', 'colagens'] as const;
+const CATALOG_NAMES = ['archive', 'branding', 'trabalhos', 'colagens', 'music'] as const;
 type CatalogName = (typeof CATALOG_NAMES)[number];
 
 function isCatalogName(value: string): value is CatalogName {
@@ -67,6 +68,8 @@ export async function onRequestPut(context: {
       parseArchiveManifest(body);
     } else if (name === 'colagens') {
       parseColagensManifest(body);
+    } else if (name === 'music') {
+      parseMusicManifest(body);
     } else {
       const parsed = parseDirectoryManifest(body);
       if (parsed.category !== name) {

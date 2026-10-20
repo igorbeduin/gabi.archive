@@ -1,1 +1,1 @@
-export { isSafeR2ObjectKey } from './db-paths';
+export { isSafeMediaKey, isSafeR2ObjectKey } from './db-paths';

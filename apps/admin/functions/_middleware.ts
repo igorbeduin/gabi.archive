@@ -1,15 +1,11 @@
-import { denyIfAccessJwtMissing } from './lib/access-gate';
-
-interface Env {
-  REQUIRE_CF_ACCESS?: string;
-}
+import { type AccessGateEnv, denyIfAccessJwtInvalid } from './lib/access-gate';
 
 export async function onRequest(context: {
   request: Request;
   next: () => Promise<Response>;
-  env: Env;
+  env: AccessGateEnv;
 }): Promise<Response> {
-  const denied = denyIfAccessJwtMissing(context.request, context.env);
+  const denied = await denyIfAccessJwtInvalid(context.request, context.env);
   if (denied) {
     return denied;
   }

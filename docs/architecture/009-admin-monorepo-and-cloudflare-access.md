@@ -68,7 +68,7 @@ Admin routes stay `/admin/...`. Bookmark: `https://gabi-archive-admin.pages.dev/
 
 Cloudflare Access runs **before** `dist/` and Functions. Google is the IdP; the Allow policy lists emails (this round: the operator Gmail). Instant authentication skips the extra Cloudflare picker.
 
-Functions additionally refuse requests when `REQUIRE_CF_ACCESS=1` and `Cf-Access-Jwt-Assertion` is missing (defense if the `pages.dev` host ever leaves the policy). Full JWKS verification is out of scope.
+Functions additionally refuse requests when `REQUIRE_CF_ACCESS=1` and `Cf-Access-Jwt-Assertion` is missing (defense if the `pages.dev` host ever leaves the policy). Since 20/10/2026 (#47) the `_middleware` also verifies that JWT: RS256 signature against the team's certs (`https://<team>/cdn-cgi/access/certs`, cached 10 min, refetched on an unknown `kid`), `aud` = `CF_ACCESS_AUD`, `iss` = the team domain, and expiry; missing config fails closed (500). The media routes only accept media prefixes, so `catalogs/*` documents can only be written through the schema-validating routes.
 
 ### 4. Shared contract, split UI
 

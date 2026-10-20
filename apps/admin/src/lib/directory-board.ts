@@ -9,7 +9,6 @@ import {
 } from '@gabi/catalog';
 import {
   type CatalogName,
-  deleteObject,
   deleteShowcase,
   fetchCatalogFromR2,
   fetchShowcaseFromR2,
@@ -23,6 +22,7 @@ import {
   clearSelection,
   escapeHtml,
   moveId,
+  SAVED_TOAST,
   selectVisible,
   showToast,
   toggleInSet,
@@ -101,7 +101,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   let search = '';
   let dirty = false;
   let saving = false;
-  const pendingDeletes = new Set<string>();
   const pendingCaseDeletes = new Set<string>();
   const bulkSelected = new Set<string>();
 
@@ -146,19 +145,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       bulkDeleteBtn.disabled = bulkSelected.size === 0;
       bulkDeleteBtn.textContent = bulkDeleteLabel(bulkSelected.size);
     }
-  }
-
-  function enqueueDirectoryDeletes(item: DirectoryItem) {
-    if (item.hover.key && !item.hover.key.endsWith('/pending.jpg')) {
-      pendingDeletes.add(item.hover.key);
-    }
-    const showcase = cases[item.slug] || cases[item.id];
-    for (const media of showcase?.media || []) {
-      if (media.src && !media.src.startsWith('http') && !media.src.startsWith('/')) {
-        pendingDeletes.add(media.src);
-      }
-    }
-    pendingDeletes.add(`catalogs/showcase/${item.slug}.json`);
   }
 
   function visibleIds(): string[] {
@@ -316,9 +302,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const key = versionedObjectKey('hover', item.slug, file);
     const size = await readImageSize(file);
     await uploadMedia(file, key);
-    if (item.hover.key && item.hover.key !== key && !item.hover.key.endsWith('/pending.jpg')) {
-      pendingDeletes.add(item.hover.key);
-    }
     item.hover = {
       key,
       width: size.width,
@@ -350,17 +333,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     markDirty();
     renderInspector();
     showToast(root, 'Anexo enviado.');
-  }
-
-  async function persistDeletes() {
-    for (const key of pendingDeletes) {
-      try {
-        await deleteObject(key);
-      } catch {
-        // catalog is the source of truth
-      }
-    }
-    pendingDeletes.clear();
   }
 
   async function loadFromR2() {
@@ -436,8 +408,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         if (!item) {
           continue;
         }
-        enqueueDirectoryDeletes(item);
         delete cases[item.slug];
+        pendingCaseDeletes.add(item.slug);
         delete items[entry];
         bulkSelected.delete(entry);
       }
@@ -502,10 +474,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       }
       const index = Number(target.dataset.index);
       const showcase = caseFor(item);
-      const removed = showcase.media[index];
-      if (removed?.src && !removed.src.startsWith('http') && !removed.src.startsWith('/')) {
-        pendingDeletes.add(removed.src);
-      }
       showcase.media = showcase.media.filter((_, i) => i !== index);
       markDirty();
       renderInspector();
@@ -520,7 +488,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (!window.confirm(`Apagar “${item.title || item.slug}”?`)) {
         return;
       }
-      enqueueDirectoryDeletes(item);
       const items = { ...manifest.items };
       delete items[selectedId];
       bulkSelected.delete(selectedId);
@@ -578,11 +545,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           }
         }
         pendingCaseDeletes.clear();
-        await persistDeletes();
         await reindexDatabase();
         markDirty(false);
         renderList();
-        showToast(root, 'Salvo no R2.');
+        showToast(root, SAVED_TOAST);
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {

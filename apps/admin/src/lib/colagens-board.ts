@@ -4,14 +4,8 @@ import {
   parseColagensManifest,
   resolveMediaImageUrl,
 } from '@gabi/catalog';
-import {
-  deleteObject,
-  fetchCatalogFromR2,
-  putCatalog,
-  reindexDatabase,
-  uploadMedia,
-} from '@lib/admin-api';
-import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
+import { fetchCatalogFromR2, putCatalog, reindexDatabase, uploadMedia } from '@lib/admin-api';
+import { escapeHtml, moveId, SAVED_TOAST, showToast, uniqueId } from '@lib/board-ui';
 import { archiveExtFromFile, extFromFile, readImageSize, slugify } from '@lib/media-keys';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -49,7 +43,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   let search = '';
   let dirty = false;
   let saving = false;
-  const pendingDeletes = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
@@ -172,9 +165,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     const key = colagensObjectKey(item.id, file);
     const size = await readImageSize(file);
     await uploadMedia(file, key);
-    if (item.key && item.key !== key) {
-      pendingDeletes.add(item.key);
-    }
     item.key = key;
     item.width = size.width;
     item.height = size.height;
@@ -186,17 +176,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     renderList();
     renderInspector();
     showToast(root, 'Arquivo enviado.');
-  }
-
-  async function persistDeletes() {
-    for (const key of pendingDeletes) {
-      try {
-        await deleteObject(key);
-      } catch {
-        // orphan keys are acceptable; the catalog is the source of truth
-      }
-    }
-    pendingDeletes.clear();
   }
 
   root.addEventListener('click', async (event) => {
@@ -271,9 +250,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       if (!window.confirm(`Apagar “${item.alt || item.id}”?`)) {
         return;
       }
-      if (item.key && !item.key.endsWith('/pending.jpg')) {
-        pendingDeletes.add(item.key);
-      }
       const items = { ...manifest.items };
       delete items[selectedId];
       manifest = {
@@ -303,11 +279,10 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       try {
         parseColagensManifest(manifest);
         await putCatalog('colagens', manifest);
-        await persistDeletes();
         await reindexDatabase();
         markDirty(false);
         renderList();
-        showToast(root, 'Salvo no R2.');
+        showToast(root, SAVED_TOAST);
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {

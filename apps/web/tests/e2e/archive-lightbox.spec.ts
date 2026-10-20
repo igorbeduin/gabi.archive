@@ -67,4 +67,27 @@ test.describe('Archive lightbox', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveJSProperty('open', false);
   });
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`backdrop blurs without darkening (reduced motion: ${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/archive');
+      await page.locator('[data-archive-set] [data-archive-item]').first().click({ force: true });
+
+      const dialog = page.locator('[data-archive-lightbox]');
+      await expect(dialog).toHaveJSProperty('open', true);
+      const style = await dialog.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          filter: cs.backdropFilter || cs.getPropertyValue('-webkit-backdrop-filter'),
+          background: cs.backgroundColor,
+        };
+      });
+      expect(style.filter).toMatch(/blur\((2[4-9]|[3-9]\d)px\)/);
+      // Sem tinta escura: fundo transparente.
+      expect(style.background).toBe('rgba(0, 0, 0, 0)');
+    });
+  }
 });

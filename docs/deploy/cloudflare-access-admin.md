@@ -40,7 +40,7 @@ From the repo root (npm workspaces):
 
 ```bash
 npm run pages:project:create:admin   # once
-npm run pages:deploy:admin           # CLI deploy, like the web app
+npm run pages:deploy:admin           # manual deploy (CI does this on every push to main)
 ```
 
 `wrangler.toml` in `apps/admin` already declares `name = "gabi-archive-admin"` and the R2 binding. Wrangler applies the binding on deploy.
@@ -123,4 +123,13 @@ Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploa
 | Build command | `npm run pages:build` |
 | Build output directory | `apps/web/dist` |
 
-The admin app stays **CLI deploy** until you add a second Pages Git project.
+The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role: every push to `main` (and `workflow_dispatch`) runs `npm ci` + `npm run pages:deploy:admin`, uploading `dist/` and the Functions to `gabi-archive-admin`. Project, URL, Access app, R2 binding and variables stay as they are.
+
+Repository secrets (GitHub → Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| :--- | :--- |
+| `CLOUDFLARE_API_TOKEN` | API token with **Cloudflare Pages: Edit** on the account |
+| `CLOUDFLARE_ACCOUNT_ID` | Account id (same as in `.env`) |
+
+The workflow does not wait for the `CI` workflow, same as the portfolio's Git build. Re-run it from the Actions tab to redeploy without a new commit.

@@ -62,4 +62,54 @@ test.describe('Showcase Route', () => {
     await expect(sections.nth(3)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
     await expect(page.locator('.showcase-media').last()).toBeInViewport();
   });
+
+  /**
+   * #45 — arrastar para cima (touch/pointer) avança, como a roda para baixo.
+   * Antes o Observer tratava `onUp` como "voltar" para todos os tipos, e o
+   * drag nativo da imagem cortava o arrasto com o mouse.
+   */
+  test('dragging up with the pointer advances to the next section', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/showcase/leticia-piercer');
+
+    const sections = page.locator('.showcase-section');
+    await expect(sections.first()).toHaveClass(/showcase-section--active/);
+
+    const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.mouse.move(width / 2, height * 0.8);
+    await page.mouse.down();
+    await page.mouse.move(width / 2, height * 0.3, { steps: 12 });
+    await page.mouse.up();
+
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+  });
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true });
+
+    test('swiping up advances to the next section', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'touch via CDP');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto('/showcase/leticia-piercer');
+
+      const sections = page.locator('.showcase-section');
+      await expect(sections.first()).toHaveClass(/showcase-section--active/);
+
+      const cdp = await page.context().newCDPSession(page);
+      const x = 400;
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y: 600 }],
+      });
+      for (let y = 560; y >= 200; y -= 40) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    });
+  });
 });

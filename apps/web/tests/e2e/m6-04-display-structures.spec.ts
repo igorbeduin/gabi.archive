@@ -250,17 +250,37 @@ test.describe('Archive finite track (M6-04)', () => {
     await expect(page.locator('[data-archive-set]')).toHaveCount(1);
     await expect(page.locator('[data-archive-set][inert]')).toHaveCount(0);
 
-    const { maxScroll, scrollLeft } = await gallery.evaluate((el) => {
+    const edges = await gallery.evaluate((el) => {
+      const track = document.querySelector('[data-archive-track]');
+      const items = [...document.querySelectorAll('[data-archive-set] .archive-item')];
+      if (!(track instanceof HTMLElement) || items.length === 0) {
+        throw new Error('archive gallery edges missing');
+      }
+      const paddingLeft = Number.parseFloat(getComputedStyle(track).paddingLeft);
+      const paddingRight = Number.parseFloat(getComputedStyle(track).paddingRight);
+
+      el.scrollLeft = 0;
+      const startGap = items[0].getBoundingClientRect().left - el.getBoundingClientRect().left;
+
       el.scrollLeft = el.scrollWidth;
+      const lastRight = Math.max(...items.map((item) => item.getBoundingClientRect().right));
       return {
+        paddingLeft,
+        paddingRight,
+        startGap,
+        endGap: el.getBoundingClientRect().right - lastRight,
         maxScroll: el.scrollWidth - el.clientWidth,
         scrollLeft: el.scrollLeft,
       };
     });
 
-    expect(maxScroll).toBeGreaterThan(0);
-    expect(scrollLeft).toBeGreaterThanOrEqual(maxScroll - 1);
-    expect(scrollLeft).toBeLessThanOrEqual(maxScroll + 1);
+    expect(edges.maxScroll).toBeGreaterThan(0);
+    expect(edges.scrollLeft).toBeGreaterThanOrEqual(edges.maxScroll - 1);
+    expect(edges.scrollLeft).toBeLessThanOrEqual(edges.maxScroll + 1);
+    expect(edges.paddingLeft).toBeGreaterThan(24);
+    expect(edges.paddingRight).toBe(edges.paddingLeft);
+    expect(edges.startGap).toBeGreaterThan(24);
+    expect(edges.endGap).toBeGreaterThan(24);
   });
 
   test('should re-init archive scroll after client navigation away and back', async ({ page }) => {

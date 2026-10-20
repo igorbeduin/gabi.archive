@@ -89,12 +89,13 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       flex-direction: row;
       align-items: center;
       gap: $gutter;
-      // Sem padding lateral: as peças sangram nas bordas.
+      // Respiro nas duas pontas da fila: a primeira peça não encosta na
+      // borda esquerda e, no fim do scroll, a última também fica afastada.
       // overflow-y:hidden na galeria cliparia o tip sob a fileira de baixo
       // (fora da imagem, sob a moldura). Reserva interna em vez de
       // overflow-y:visible — com overflow-x ≠ visible o browser coerces y.
       // 14px = ArchiveItem --archive-frame; 3.5rem ≈ tip de duas linhas.
-      padding: 0 0 calc(14px + 3.5rem);
+      padding: 0 calc(#{$gutter} * 2) calc(14px + 3.5rem);
       height: 100%;
       width: max-content;
     }

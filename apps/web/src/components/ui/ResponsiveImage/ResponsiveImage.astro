@@ -1,4 +1,6 @@
 ---
+import { DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
+
 interface Props {
   src: string;
   alt: string;
@@ -8,7 +10,12 @@ interface Props {
   fetchpriority?: 'high' | 'low' | 'auto';
   class?: string;
   /** Formato do fallback. Os assets originais são PNG; os placeholders, JPEG. */
-  ext?: 'png' | 'jpg';
+  ext?: 'png' | 'jpg' | 'webp' | 'avif';
+  /**
+   * Derivados que existem ao lado do fallback. Só eles viram `<source>`:
+   * uma fonte que dá 404 quebra a imagem em vez de cair no `<img>`.
+   */
+  formats?: readonly ImageFormat[];
 }
 
 const {
@@ -20,13 +27,14 @@ const {
   fetchpriority,
   class: className,
   ext = 'png',
+  formats = DEFAULT_IMAGE_FORMATS,
 } = Astro.props;
 ---
 
 <div class:list={['responsive-image-wrapper', className]}>
   <picture>
-    <source srcset={`${src}.avif`} type="image/avif" />
-    <source srcset={`${src}.webp`} type="image/webp" />
+    {formats.includes('avif') && <source srcset={`${src}.avif`} type="image/avif" />}
+    {formats.includes('webp') && <source srcset={`${src}.webp`} type="image/webp" />}
     <img
       src={`${src}.${ext}`}
       alt={alt}

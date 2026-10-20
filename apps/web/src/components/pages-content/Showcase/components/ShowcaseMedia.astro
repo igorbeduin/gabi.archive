@@ -10,6 +10,18 @@ interface Props {
 }
 
 const { media } = Astro.props;
+
+/** Fallback do `<picture>`: a extensão real da chave (jpeg conta como jpg). */
+function fallbackExt(src: string): 'jpg' | 'png' | 'webp' | 'avif' {
+  const ext = src.toLowerCase().split('.').pop();
+  if (ext === 'jpg' || ext === 'jpeg') {
+    return 'jpg';
+  }
+  if (ext === 'webp' || ext === 'avif') {
+    return ext;
+  }
+  return 'png';
+}
 ---
 
 {
@@ -37,11 +49,8 @@ const { media } = Astro.props;
               alt={item.alt}
               width={item.width}
               height={item.height}
-              ext={
-                item.src.toLowerCase().endsWith('.jpg') || item.src.toLowerCase().endsWith('.jpeg')
-                  ? 'jpg'
-                  : 'png'
-              }
+              ext={fallbackExt(item.src)}
+              formats={item.formats}
               class="showcase-media__image"
             />
           )}

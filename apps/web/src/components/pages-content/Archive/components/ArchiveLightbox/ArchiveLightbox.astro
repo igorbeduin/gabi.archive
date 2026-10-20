@@ -189,6 +189,7 @@
   type ArchiveItemPayload = {
     srcBase: string;
     ext: string;
+    formats: string[];
     alt: string;
     dateLine: string;
     titleLine: string;
@@ -210,6 +211,8 @@
     return {
       srcBase,
       ext: el.dataset.archiveExt || 'jpg',
+      // Sem o atributo: item antigo, que tem os dois derivados.
+      formats: (el.dataset.archiveFormats ?? 'avif,webp').split(',').filter(Boolean),
       alt: el.dataset.archiveAlt || '',
       dateLine: el.dataset.archiveDate || '',
       titleLine: el.dataset.archiveTitle || '',
@@ -225,8 +228,15 @@
     const dateEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-date]');
     const titleEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-title]');
 
-    if (avif) avif.srcset = `${payload.srcBase}.avif`;
-    if (webp) webp.srcset = `${payload.srcBase}.webp`;
+    // `<source>` sem srcset é ignorado: só aponta para derivados que existem.
+    for (const [source, format] of [
+      [avif, 'avif'],
+      [webp, 'webp'],
+    ] as const) {
+      if (!source) continue;
+      if (payload.formats.includes(format)) source.srcset = `${payload.srcBase}.${format}`;
+      else source.removeAttribute('srcset');
+    }
     if (img) {
       img.src = `${payload.srcBase}.${payload.ext}`;
       img.alt = payload.alt;

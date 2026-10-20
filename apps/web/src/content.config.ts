@@ -53,6 +53,9 @@ const showcaseCollection = defineCollection({
         // largura via `.showcase-media__video/__image` no CSS.
         width: z.number().optional(),
         height: z.number().optional(),
+        // Derivados existentes ao lado do fallback (ver ImageFormatSchema em
+        // @gabi/catalog). Ausente = os dois, como o ingest gera.
+        formats: z.array(z.enum(['avif', 'webp'])).optional(),
       })
     ),
     videoPreview: z.string().optional(),

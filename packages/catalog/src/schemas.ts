@@ -1,5 +1,21 @@
 import { z } from 'zod';
 
+/**
+ * Optimized derivatives stored next to a still's fallback (`<stem>.avif`,
+ * `<stem>.webp`). `ResponsiveImage` emits one `<source>` per format, and a
+ * `<source>` that 404s breaks the image instead of falling back, so a still
+ * must only list what really exists in the bucket.
+ */
+export const ImageFormatSchema = z.enum(['avif', 'webp']);
+export type ImageFormat = z.infer<typeof ImageFormatSchema>;
+
+/** What the ingest generates. Items without `formats` predate the field. */
+export const DEFAULT_IMAGE_FORMATS: readonly ImageFormat[] = ['avif', 'webp'];
+
+export function imageFormatsOf(formats?: readonly ImageFormat[]): readonly ImageFormat[] {
+  return formats ?? DEFAULT_IMAGE_FORMATS;
+}
+
 export const ArchiveItemSchema = z.object({
   id: z.string().min(1),
   key: z.string().min(1),
@@ -10,6 +26,7 @@ export const ArchiveItemSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive(),
   ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+  formats: z.array(ImageFormatSchema).optional(),
 });
 
 export const ArchiveManifestSchema = z.object({
@@ -78,6 +95,7 @@ export const ShowcaseMediaItemSchema = z.object({
   fullWidth: z.boolean().default(true),
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
+  formats: z.array(ImageFormatSchema).optional(),
 });
 
 export const ShowcaseCaseSchema = z.object({

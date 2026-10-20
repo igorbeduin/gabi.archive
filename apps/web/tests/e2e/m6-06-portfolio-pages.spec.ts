@@ -7,7 +7,7 @@ const HOVER_JPEG_FIXTURE = Buffer.from(
 );
 
 async function mockHoverImages(page: Page) {
-  await page.route('**/hover/*.jpg', async (route) => {
+  await page.route('**/hover/*.jpg*', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'image/jpeg',
@@ -151,7 +151,7 @@ test.describe('Directory sibling hide on hover', () => {
   }
 
   test('failed hover image does not fade in and unblocks siblings on leave', async ({ page }) => {
-    await page.route('**/hover/*.jpg', async (route) => {
+    await page.route('**/hover/*.jpg*', async (route) => {
       await route.fulfill({ status: 404, body: 'missing' });
     });
     await page.goto('/branding');

@@ -83,6 +83,65 @@ export function shouldAbortFailedLoad(currentSrc: string, requestedSrc: string):
   return currentSrc === requestedSrc;
 }
 
+const CORS_CACHE_KEY = 'cors=1';
+const corsFallbackSrcs = new Set<string>();
+
+/**
+ * Immutable responses cached by a no-CORS preload lack
+ * `Access-Control-Allow-Origin`. The hover `<img crossorigin>` then fails
+ * without a network retry. A stable query misses that cache entry.
+ */
+export function hoverCorsFallbackSrc(src: string): string {
+  if (src.includes(CORS_CACHE_KEY)) {
+    return src;
+  }
+  const hashIndex = src.indexOf('#');
+  const hash = hashIndex === -1 ? '' : src.slice(hashIndex);
+  const withoutHash = hashIndex === -1 ? src : src.slice(0, hashIndex);
+  const joiner = withoutHash.includes('?') ? '&' : '?';
+  return `${withoutHash}${joiner}${CORS_CACHE_KEY}${hash}`;
+}
+
+export function rememberHoverCorsFallback(src: string): void {
+  if (hoverCorsFallbackSrc(src) !== src) {
+    corsFallbackSrcs.add(src);
+  }
+}
+
+/** Primary URL first, unless this session already saw it fail the CORS check. */
+export function hoverSrcCandidates(src: string): string[] {
+  const fallback = hoverCorsFallbackSrc(src);
+  if (fallback === src) {
+    return [src];
+  }
+  if (corsFallbackSrcs.has(src)) {
+    return [fallback];
+  }
+  return [src, fallback];
+}
+
+export function matchesHoverImageSrc(
+  elSrc: string,
+  requested: string,
+  origin = 'http://localhost'
+): boolean {
+  return [requested, hoverCorsFallbackSrc(requested)].some((candidate) => {
+    if (elSrc === candidate) {
+      return true;
+    }
+    try {
+      return elSrc === new URL(candidate, origin).href;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Test helper. */
+export function resetHoverCorsFallback(): void {
+  corsFallbackSrcs.clear();
+}
+
 /**
  * GSAP owns the fade (ADR 003), so native `transitionend` never fires.
  * After fade-out we notify sibling titles: synthetic transitionend (opacity)

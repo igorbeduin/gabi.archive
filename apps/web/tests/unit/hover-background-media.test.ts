@@ -2,6 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type DecodableImage,
   dispatchHoverBackgroundGone,
+  hoverCorsFallbackSrc,
+  hoverSrcCandidates,
+  matchesHoverImageSrc,
+  rememberHoverCorsFallback,
+  resetHoverCorsFallback,
   resolveHoverPlay,
   shouldAbortFailedLoad,
   waitUntilDecoded,
@@ -146,6 +151,25 @@ describe('resolveHoverPlay', () => {
       () => ({ currentSrc: '', isVisible: false })
     );
     expect(decision).toBe('stale');
+  });
+});
+
+describe('hover CORS cache fallback', () => {
+  it('offers a stable query that misses a no-CORS preload cache entry', () => {
+    resetHoverCorsFallback();
+    const src = 'https://cdn.example/hover/langart.jpg';
+    expect(hoverCorsFallbackSrc(src)).toBe(`${src}?cors=1`);
+    expect(hoverSrcCandidates(src)).toEqual([src, `${src}?cors=1`]);
+    expect(hoverCorsFallbackSrc(`${src}?w=1`)).toBe(`${src}?w=1&cors=1`);
+  });
+
+  it('skips the poisoned URL after the first CORS failure in the session', () => {
+    resetHoverCorsFallback();
+    const src = 'https://cdn.example/hover/langart.jpg';
+    rememberHoverCorsFallback(src);
+    expect(hoverSrcCandidates(src)).toEqual([`${src}?cors=1`]);
+    expect(matchesHoverImageSrc(`${src}?cors=1`, src, 'https://portfolio.example')).toBe(true);
+    resetHoverCorsFallback();
   });
 });
 

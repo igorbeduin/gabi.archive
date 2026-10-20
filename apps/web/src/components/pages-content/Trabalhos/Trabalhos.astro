@@ -12,7 +12,7 @@ const projects = listDirectoryEntries(await fetchCatalog('trabalhos'));
 <Fragment>
   {
     projects.map((p) => (
-      <link rel="preload" as="image" href={p.videoSrc} />
+      <link rel="preload" as="image" href={p.videoSrc} crossorigin="anonymous" />
     ))
   }
 </Fragment>

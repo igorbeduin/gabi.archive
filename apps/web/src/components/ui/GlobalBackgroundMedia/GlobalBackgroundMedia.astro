@@ -24,6 +24,8 @@
   import { gsap } from 'gsap';
   import {
     dispatchHoverBackgroundGone,
+    hoverSrcCandidates,
+    rememberHoverCorsFallback,
     resolveHoverPlay,
     shouldAbortFailedLoad,
   } from '../../../lib/hover-background-media';
@@ -67,27 +69,37 @@
       if (src === currentSrc && isVisible) return;
 
       gsap.killTweensOf(video);
-
-      if (src !== currentSrc) {
-        video.src = src;
-        currentSrc = src;
-      }
-
+      currentSrc = src;
       isVisible = true;
 
-      const decision = await resolveHoverPlay(video, src, () => ({ currentSrc, isVisible }));
-      if (decision === 'stale') return;
-      if (decision === 'abort') {
-        abortFailedLoad(src);
+      const candidates = hoverSrcCandidates(src);
+      for (let index = 0; index < candidates.length; index += 1) {
+        if (currentSrc !== src || !isVisible) return;
+
+        const url = candidates[index];
+        if (!url) {
+          continue;
+        }
+        video.src = url;
+        const decision = await resolveHoverPlay(video, src, () => ({ currentSrc, isVisible }));
+        if (decision === 'stale') return;
+        if (decision === 'abort') {
+          if (index === 0 && candidates.length > 1) {
+            rememberHoverCorsFallback(src);
+          }
+          continue;
+        }
+
+        gsap.to(video, {
+          opacity: 1,
+          duration: fadeDuration(),
+          ease: 'power2.out',
+          overwrite: true,
+        });
         return;
       }
 
-      gsap.to(video, {
-        opacity: 1,
-        duration: fadeDuration(),
-        ease: 'power2.out',
-        overwrite: true,
-      });
+      abortFailedLoad(src);
     }
 
     function handleStop() {

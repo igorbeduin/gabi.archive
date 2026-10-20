@@ -16,7 +16,7 @@
       "webRoot": "${workspaceFolder}"
     },
     {
-      "name": "Pages: dev com senha",
+      "name": "Pages: dev",
       "type": "node-terminal",
       "request": "launch",
       "command": "npm run pages:dev",
@@ -52,8 +52,8 @@
       "stopAll": true
     },
     {
-      "name": "Pages: dev com senha + Browser",
-      "configurations": ["Pages: dev com senha", "Pages Browser"],
+      "name": "Pages: dev + Browser",
+      "configurations": ["Pages: dev", "Pages Browser"],
       "stopAll": true
     },
     {

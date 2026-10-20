@@ -33,17 +33,18 @@ O markup do editor (HUD de scroll, dump, controles da colagem) **sempre** vai no
 
 - **Build / launch:** `PUBLIC_DEBUG=true` define o default ao abrir a Home.
 - **Runtime:** botão **Debug** (canto inferior direito) liga/desliga sem reload e persiste em `localStorage` (`gabi-debug=1` ou `0`). Preferência no storage sobrescreve o default do env.
+- **Produção:** sem `PUBLIC_DEBUG`, o botão nasce oculto para visitantes. Abra `/?debug=1` para liberá-lo (e ligar o debug) neste navegador; `/?debug=0` apaga a preferência e esconde de novo. Quem já tem `gabi-debug` no `localStorage` continua vendo o botão. Em `npm run dev` ele aparece sempre.
 
 ```bash
 # Em .env (copie de .env.example) — ou use o launch "gabi.archive: Dev (debug)"
 PUBLIC_DEBUG=true
 ```
 
-Com debug ativo: HUD (`isScrollingUp` / `isScrollingDown`), editor da colagem via **`CollageEditable`** (wrapper Astro + slot + `CollageEditorConfig` JSON — arraste, Save, dump; controles conforme a config de cada item). Com debug off: colagem estática, só o botão Debug permanece.
+Com debug ativo: HUD (`isScrollingUp` / `isScrollingDown`), editor da colagem via **`CollageEditable`** (wrapper Astro + slot + `CollageEditorConfig` JSON — arraste, Save, dump; controles conforme a config de cada item). Com debug off: colagem estática, só o botão Debug permanece (quando liberado — ver acima).
 
 Detalhes do padrão e presets: [`apps/web/src/components/ui/CollageEditable/README.md`](./apps/web/src/components/ui/CollageEditable/README.md).
 
-Após mudar `PUBLIC_DEBUG` no env/launch, **reinicie** `npm run dev` (ou faça `build` de novo). Em produção / Pages, deixe unset ou `false` (o botão ainda pode ativar o editor no cliente).
+Após mudar `PUBLIC_DEBUG` no env/launch, **reinicie** `npm run dev` (ou faça `build` de novo). Em produção / Pages, deixe unset ou `false` (o botão fica oculto; `/?debug=1` libera o editor no cliente).
 
 Para rodar os testes E2E pela primeira vez, instale também os navegadores do Playwright:
 

@@ -40,7 +40,7 @@ From the repo root (npm workspaces):
 
 ```bash
 npm run pages:project:create:admin   # once
-npm run pages:deploy:admin           # CLI deploy, like the web app
+npm run pages:deploy:admin           # manual deploy (CI does this on pushes to main that touch the admin)
 ```
 
 `wrangler.toml` in `apps/admin` already declares `name = "gabi-archive-admin"` and the R2 binding. Wrangler applies the binding on deploy.
@@ -123,4 +123,18 @@ Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploa
 | Build command | `npm run pages:build` |
 | Build output directory | `apps/web/dist` |
 
-The admin app stays **CLI deploy** until you add a second Pages Git project.
+The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the reusable GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role: it runs `npm ci` + `npm run pages:deploy:admin`, uploading `dist/` and the Functions to `gabi-archive-admin`. Project, URL, Access app, R2 binding and variables stay as they are.
+
+It runs in two ways:
+
+- **From `CI`** (`.github/workflows/ci.yml`, job `deploy-admin`): on a push to `main`, only after `quality` and `e2e` pass, and only if the push changed `apps/admin/`, `packages/`, `apps/web/public/` (brand assets copied by `prebuild`), `package.json`, `package-lock.json`, `.node-version` or one of the two workflows. A push without a usable previous commit (force push) always deploys.
+- **Manually** (`workflow_dispatch`): Actions tab → *Deploy admin* → *Run workflow*, to redeploy without a new commit.
+
+`PUBLIC_SITE_ORIGIN` is read at build time (the "Ver Acervo" links), so the workflow sets it in the step env; the `[vars]` in `wrangler.toml` only reach the Functions. For a manual deploy, keep it in `apps/admin/.env` (see `apps/admin/.env.example`).
+
+Repository secrets (GitHub → Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| :--- | :--- |
+| `CLOUDFLARE_API_TOKEN` | Dedicated API token with **only** Cloudflare Pages: Edit on the account (not the local `.env` token, which also writes to R2) |
+| `CLOUDFLARE_ACCOUNT_ID` | Account id (same as in `.env`) |

@@ -53,6 +53,8 @@ npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
 
 `npm run storybook` e `dev:*` não terminam sozinhos. Em automação, prefira `npm run build:web` / `build:admin`.
 
+**E2E do admin rodando dentro de um agente:** o `astro dev` detecta agentes (`AI_AGENT`, `CLAUDECODE`…) e sobe como daemon em background, e o `webServer` do Playwright acusa "exited early". Rode `env -u AI_AGENT -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_AGENT_SDK_VERSION npm run test:e2e:admin` e, ao final, `npx astro dev stop` em `apps/admin` para liberar a porta 4326.
+
 Antes de dar qualquer trabalho por concluído:
 
 ```bash

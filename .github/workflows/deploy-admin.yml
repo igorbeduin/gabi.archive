@@ -1,26 +1,30 @@
-# Deploy do painel (`gabi-archive-admin`) a cada push na main.
+# Deploy do painel (`gabi-archive-admin`).
 #
 # O projeto Pages do admin foi criado por Direct Upload, e a Cloudflare não
 # deixa ligar esse tipo de projeto ao Git depois. Este workflow faz o papel do
 # Git connect do portfólio: build + `wrangler pages deploy` com as Functions.
 # Projeto, URL, app do Access, binding R2 e variáveis ficam no dashboard.
 #
-# Secrets: CLOUDFLARE_API_TOKEN (permissão Cloudflare Pages: Edit) e
+# Roda chamado pelo CI (push na main que mexe no admin, depois de quality e
+# e2e) ou manualmente pela aba Actions.
+#
+# Secrets: CLOUDFLARE_API_TOKEN (só Cloudflare Pages: Edit) e
 # CLOUDFLARE_ACCOUNT_ID. Ver docs/deploy/cloudflare-access-admin.md.
 name: Deploy admin
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
-concurrency:
-  group: deploy-admin
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-admin
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,3 +36,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Lido no build (links "Ver Acervo"); o [vars] do wrangler.toml só
+          # chega nas Functions.
+          PUBLIC_SITE_ORIGIN: https://gabi-archive.pages.dev

@@ -80,7 +80,7 @@ Admin uses `AdminLayout.astro` (noindex, no NavMenu / GSAP / locked viewport). L
 
 - Public e2e asserts `GET /admin` → 404.
 - Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`.
-- Admin deploys from GitHub Actions on every push to `main` (`.github/workflows/deploy-admin.yml`, since 20/10/2026): the project was created by Direct Upload, which Cloudflare cannot switch to Git integration.
+- Admin deploys from GitHub Actions (`.github/workflows/deploy-admin.yml`, since 20/10/2026), called by `CI` on pushes to `main` that touch the admin, after `quality` and `e2e` pass: the project was created by Direct Upload, which Cloudflare cannot switch to Git integration.
 - Out of scope: custom domain, Gabi’s email on the policy, complete Access JWT JWKS validation.
 
 ## Status of implementation

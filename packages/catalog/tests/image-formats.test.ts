@@ -99,4 +99,18 @@ describe('image formats', () => {
     });
     expect(plan.droppedKeys).toEqual(['archive/legado-lq2x9.png']);
   });
+
+  it('merge keeps the formats of an item the folder does not describe', () => {
+    const previous = parseArchiveManifest(
+      archive({ admin: { key: 'archive/admin-lq2x9', formats: ['webp'] } })
+    );
+    const plan = planArchive({
+      files: [{ relPath: 'nova.jpg', fileName: 'nova.jpg', width: 10, height: 10 }],
+      previous,
+      mode: 'merge',
+    });
+    expect(plan.manifest.items.admin?.formats).toEqual(['webp']);
+    expect(plan.manifest.items.nova?.formats).toBeUndefined();
+    expect(plan.droppedKeys).toEqual([]);
+  });
 });

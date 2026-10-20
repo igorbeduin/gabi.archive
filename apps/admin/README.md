@@ -20,6 +20,8 @@ The site still needs a rebuild to pick anything up. Bring what you edited here b
 
 Saving never deletes media bytes (#42). A replaced or removed file stays in the bucket, because the live site keeps pointing at the old keys until the next build; versioned keys (`<id>-<stamp>`) keep the new upload from colliding with it. Neither a save nor a deploy removes those orphans: cleaning them up is a separate step. The boards no longer call `DELETE /api/media`. Removing a project still deletes its `catalogs/showcase/<slug>.json` through `DELETE /api/showcase/:slug`, which the live site does not read at runtime.
 
+Uploading a still (an Acervo item or a Showcase page image) writes the fallback plus a `.webp` re-encoded in the browser (canvas, at most 2400px wide) under the same extension-less stem, and the item records in `formats` the derivatives that really went up (#41): the public `<picture>` only asks for those. AVIF stays with `npm run db:ingest`.
+
 ```bash
 # from repo root
 npm run dev:admin

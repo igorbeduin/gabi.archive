@@ -7,6 +7,12 @@
  * WCAG contrast of dark vs light text against that sample.
  */
 
+import {
+  hoverSrcCandidates,
+  matchesHoverImageSrc,
+  rememberHoverCorsFallback,
+} from './hover-background-media';
+
 const SAMPLE_SIZE = 16;
 const REGION_PAD_PX = 8;
 
@@ -157,29 +163,38 @@ export function resolveSampleRegion(
   return { x: Math.max(0, viewWidth - w), y: 0, w, h };
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+function loadOne(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => {
-      // If remote CDN returns error (e.g. 404), fallback to local /images/
-      if (/^https?:\/\//i.test(src)) {
-        try {
-          const url = new URL(src);
-          const pathOnly = url.pathname.replace(/^\/+/, '');
-          const fallbackSrc = `/images/${pathOnly}`;
-          const fallbackImg = new Image();
-          fallbackImg.onload = () => resolve(fallbackImg);
-          fallbackImg.onerror = () => reject(new Error(`hover-luminance: failed to load ${src}`));
-          fallbackImg.src = fallbackSrc;
-          return;
-        } catch {}
-      }
-      reject(new Error(`hover-luminance: failed to load ${src}`));
-    };
-    img.src = src;
+    img.onerror = () => reject(new Error(`hover-luminance: failed to load ${url}`));
+    img.src = url;
   });
+}
+
+async function loadImage(src: string): Promise<HTMLImageElement> {
+  const candidates = hoverSrcCandidates(src);
+  let lastError: unknown;
+  for (let index = 0; index < candidates.length; index += 1) {
+    const url = candidates[index];
+    if (!url) {
+      continue;
+    }
+    try {
+      return await loadOne(url);
+    } catch (error) {
+      lastError = error;
+      if (index === 0 && candidates.length > 1) {
+        rememberHoverCorsFallback(src);
+      }
+    }
+  }
+
+  // Content media lives only in R2 (#48): no local /images/ fallback.
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`hover-luminance: failed to load ${src}`);
 }
 
 function existingHoverImage(src: string): HTMLImageElement | null {
@@ -191,8 +206,10 @@ function existingHoverImage(src: string): HTMLImageElement | null {
     return null;
   }
   try {
-    const abs = new URL(src, window.location.origin).href;
-    if (el.src === abs || el.getAttribute('src') === src) {
+    if (
+      matchesHoverImageSrc(el.src, src, window.location.origin) ||
+      el.getAttribute('src') === src
+    ) {
       return el;
     }
   } catch {

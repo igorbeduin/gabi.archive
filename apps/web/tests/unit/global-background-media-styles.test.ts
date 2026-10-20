@@ -26,4 +26,18 @@ describe('GlobalBackgroundMedia stacking CSS', () => {
   it('keeps crossorigin=anonymous so hover-luminance can sample without a CORS workaround', () => {
     expect(mediaAstro).toMatch(/<img[\s\S]*?crossorigin="anonymous"/);
   });
+
+  it('preloads directory hover images in CORS mode so they do not poison the player cache', () => {
+    const branding = readFileSync(
+      resolve(repoRoot, 'src/components/pages-content/Branding/Branding.astro'),
+      'utf8'
+    );
+    const trabalhos = readFileSync(
+      resolve(repoRoot, 'src/components/pages-content/Trabalhos/Trabalhos.astro'),
+      'utf8'
+    );
+    for (const source of [branding, trabalhos]) {
+      expect(source).toMatch(/rel="preload" as="image"[^>]*crossorigin="anonymous"/);
+    }
+  });
 });

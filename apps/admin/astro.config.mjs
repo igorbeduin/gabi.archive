@@ -12,6 +12,11 @@ export default defineConfig({
   server: {
     port: 4322,
   },
+  // A dev toolbar injeta <h1> próprios na página; os E2E rodam em `astro dev`
+  // (`dev:e2e`) e pegam `locator('h1')` em modo estrito.
+  devToolbar: {
+    enabled: process.env.GABI_E2E !== '1',
+  },
   vite: {
     resolve: {
       alias: {

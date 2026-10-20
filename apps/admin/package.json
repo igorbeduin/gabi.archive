@@ -14,7 +14,7 @@
     "test": "vitest run && tsx --test tests/unit/r2-functions.test.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "dev:e2e": "node scripts/sync-brand-assets.mjs && astro dev --port 4326",
+    "dev:e2e": "node scripts/sync-brand-assets.mjs && GABI_E2E=1 astro dev --port 4326",
     "typecheck": "astro check",
     "pages:build": "npm run build",
     "pages:deploy": "npm run pages:build && wrangler pages deploy dist --project-name=gabi-archive-admin --branch=main",

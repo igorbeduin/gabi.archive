@@ -155,7 +155,7 @@ git add packages/catalog/db && git commit
 | :--- | :--- |
 | Projeto novo não aparece no site | Falta o rebuild do Pages, ou `db.json` não foi reconstruído (`npm run db:reindex -- --push`). |
 | `/showcase/<slug>` dá 404 | O case não está indexado, ou o slug não está em nenhum manifesto de Directory. |
-| Imagem quebrada no Acervo ou no Showcase | Faltam os derivados `.webp`/`.avif`, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
+| Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
 | Site publica conteúdo velho | O build caiu no mirror porque o bucket não respondeu. Use `GABI_DB_SOURCE=remote` no Pages para falhar em vez de servir desatualizado. |
 | `db:check` reclama de contagem | `npm run db:reindex`. |
 | Build reclama de `site.json` | O ingest nunca escreve a configuração. Traga com `npm run db:pull` (ou commite a que está no mirror). |

@@ -1,6 +1,7 @@
 import {
   type ArchiveItem,
   type ArchiveManifest,
+  imageFormatsOf,
   parseArchiveManifest,
   resolveMediaImageUrl,
   resolveMediaUrl,
@@ -17,7 +18,8 @@ import {
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
-import { archiveExtFromFile, readImageSize, versionedObjectKey } from '@lib/media-keys';
+import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
+import { encodeWebp, uploadStill } from '@lib/still-upload';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
   const el = root.querySelector(selector);
@@ -51,9 +53,14 @@ function previewMarkup(item: ArchiveItem, emptyLabel: string): string {
     return img;
   }
   const stem = resolveMediaUrl(item.key);
+  // Só os derivados que existem: uma <source> 404 quebra a imagem (#41).
+  const sources = imageFormatsOf(item.formats)
+    .map(
+      (format) => `<source srcset="${escapeHtml(`${stem}.${format}`)}" type="image/${format}" />`
+    )
+    .join('\n    ');
   return `<picture>
-    <source srcset="${escapeHtml(`${stem}.avif`)}" type="image/avif" />
-    <source srcset="${escapeHtml(`${stem}.webp`)}" type="image/webp" />
+    ${sources}
     ${img}
   </picture>`;
 }
@@ -232,13 +239,19 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   }
 
   async function replaceFile(item: ArchiveItem, file: File) {
-    const key = versionedObjectKey('archive', item.id, file);
+    // Chave sem extensão (convenção do Acervo); fallback e derivados no mesmo stem.
+    const stem = versionedObjectStem('archive', item.id);
+    const ext = archiveExtFromFile(file);
     const size = await readImageSize(file);
-    await uploadMedia(file, key);
-    item.key = key;
+    const formats = await uploadStill(file, stem, ext, {
+      upload: uploadMedia,
+      encode: encodeWebp,
+    });
+    item.key = stem;
     item.width = size.width;
     item.height = size.height;
-    item.ext = archiveExtFromFile(file);
+    item.ext = ext;
+    item.formats = formats;
     if (!item.alt) {
       item.alt = item.title;
     }

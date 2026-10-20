@@ -28,7 +28,15 @@ import {
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
-import { mediaTypeFromFile, readImageSize, slugify, versionedObjectKey } from '@lib/media-keys';
+import {
+  extFromFile,
+  mediaTypeFromFile,
+  readImageSize,
+  slugify,
+  versionedObjectKey,
+  versionedObjectStem,
+} from '@lib/media-keys';
+import { encodeWebp, uploadStill } from '@lib/still-upload';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
   const el = root.querySelector(selector);
@@ -317,17 +325,29 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   }
 
   async function addMedia(item: DirectoryItem, file: File) {
-    const key = versionedObjectKey('showcase', item.slug, file);
+    const type = mediaTypeFromFile(file);
     const size = await readImageSize(file);
-    await uploadMedia(file, key);
+    let src: string;
+    let formats: ShowcaseMediaItem['formats'];
+    if (type === 'image') {
+      // Still: o ResponsiveImage pede `<stem>.<formato>` antes do fallback (#41).
+      const stem = versionedObjectStem('showcase', item.slug);
+      const ext = extFromFile(file);
+      formats = await uploadStill(file, stem, ext, { upload: uploadMedia, encode: encodeWebp });
+      src = `${stem}.${ext}`;
+    } else {
+      src = versionedObjectKey('showcase', item.slug, file);
+      await uploadMedia(file, src);
+    }
     const showcase = caseFor(item);
     const media: ShowcaseMediaItem = {
-      type: mediaTypeFromFile(file),
-      src: key,
+      type,
+      src,
       alt: item.title,
       fullWidth: true,
       width: size.width,
       height: size.height,
+      ...(formats ? { formats } : {}),
     };
     showcase.media = [...showcase.media, media];
     markDirty();

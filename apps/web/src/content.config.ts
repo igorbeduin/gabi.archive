@@ -1,4 +1,5 @@
 import { defineCollection } from 'astro:content';
+import { ImageFormatSchema } from '@gabi/catalog';
 import { fetchShowcaseCase, listShowcaseSlugs } from '@gabi/catalog/fetch';
 import type { Loader } from 'astro/loaders';
 import { z } from 'zod';
@@ -53,6 +54,9 @@ const showcaseCollection = defineCollection({
         // largura via `.showcase-media__video/__image` no CSS.
         width: z.number().optional(),
         height: z.number().optional(),
+        // Derivados existentes ao lado do fallback, com o mesmo enum do
+        // contrato em @gabi/catalog. Ausente = os dois, como o ingest gera.
+        formats: z.array(ImageFormatSchema).optional(),
       })
     ),
     videoPreview: z.string().optional(),

@@ -9,6 +9,7 @@
 import { DB_DOCUMENT } from '../src/db-paths.ts';
 import { DERIVATIVE_EXTS, extOf } from '../src/ingest/media-kind.ts';
 import { getMediaBaseUrl, resolveMediaUrl } from '../src/resolve-url.ts';
+import { archiveFormatsOf, archiveKeyHasExt, imageFormatsOf } from '../src/schemas.ts';
 import {
   readMirrorArchive,
   readMirrorCases,
@@ -64,13 +65,17 @@ async function main(): Promise<void> {
     if (!item) {
       continue;
     }
-    if (['jpg', 'png', 'webp', 'avif'].includes(extOf(item.key))) {
+    if (archiveKeyHasExt(item.key)) {
       fail(
         `archive/${id}: a key "${item.key}" tem extensão; o acervo usa key sem extensão + campo "ext"`
       );
+      // Upload do admin antigo: a key é o único objeto.
+      mediaUrls.add(resolveMediaUrl(item.key));
+      continue;
     }
     mediaUrls.add(resolveMediaUrl(`${item.key}.${item.ext || 'jpg'}`));
-    for (const derivative of DERIVATIVE_EXTS) {
+    // Só os derivados que o item declara (sem o campo: os dois do ingest).
+    for (const derivative of archiveFormatsOf(item)) {
       mediaUrls.add(resolveMediaUrl(`${item.key}.${derivative}`));
     }
   }
@@ -129,7 +134,7 @@ async function main(): Promise<void> {
       if (item.type === 'image') {
         const base = item.src.replace(/\.[^/.]+$/, '');
         mediaUrls.add(resolveMediaUrl(item.src));
-        for (const derivative of DERIVATIVE_EXTS) {
+        for (const derivative of imageFormatsOf(item.formats)) {
           mediaUrls.add(resolveMediaUrl(`${base}.${derivative}`));
         }
       } else {

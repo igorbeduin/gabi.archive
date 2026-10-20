@@ -9,7 +9,7 @@ import ArchiveLightbox from './components/ArchiveLightbox/ArchiveLightbox.astro'
  */
 const items = listArchiveEntries(await fetchCatalog('archive')).map((item) => ({
   ...item,
-  ext: item.ext === 'png' || item.ext === 'jpg' ? item.ext : ('jpg' as const),
+  ext: item.ext ?? ('jpg' as const),
 }));
 
 // Duas fileiras explícitas (pares em cima, ímpares embaixo), gap uniforme
@@ -32,6 +32,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
           <ArchiveItem
             src={item.src}
             ext={item.ext}
+            formats={item.formats}
             alt={item.alt}
             title={item.title}
             date={item.date}
@@ -48,6 +49,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
           <ArchiveItem
             src={item.src}
             ext={item.ext}
+            formats={item.formats}
             alt={item.alt}
             title={item.title}
             date={item.date}

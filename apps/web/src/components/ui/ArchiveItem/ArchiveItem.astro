@@ -1,4 +1,5 @@
 ---
+import { DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
 import ResponsiveImage from '../ResponsiveImage/ResponsiveImage.astro';
 
 interface Props {
@@ -7,7 +8,9 @@ interface Props {
   title: string;
   date: string;
   client?: string;
-  ext?: 'png' | 'jpg';
+  ext?: 'png' | 'jpg' | 'webp' | 'avif';
+  /** Derivados existentes (`<stem>.avif` / `.webp`). */
+  formats?: readonly ImageFormat[];
   width?: number;
   height?: number;
   /** false desliga ids/aria do tooltip (ex.: peça decorativa). */
@@ -22,6 +25,7 @@ const {
   title,
   date,
   ext,
+  formats = DEFAULT_IMAGE_FORMATS,
   width,
   height,
   interactive = true,
@@ -49,6 +53,7 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
   data-archive-item={interactive ? '' : undefined}
   data-archive-src={interactive ? src.replace(/\.[^/.]+$/, '') : undefined}
   data-archive-ext={interactive ? (ext ?? 'jpg') : undefined}
+  data-archive-formats={interactive ? formats.join(',') : undefined}
   data-archive-alt={interactive ? alt : undefined}
   data-archive-date={interactive ? dateLine : undefined}
   data-archive-title={interactive ? titleLine : undefined}
@@ -60,6 +65,7 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
     <ResponsiveImage
       src={src.replace(/\.[^/.]+$/, '')}
       ext={ext}
+      formats={formats}
       alt={alt}
       width={width}
       height={height}

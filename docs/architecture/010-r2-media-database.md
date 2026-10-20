@@ -111,3 +111,7 @@ Fontes, favicons e a arte da Home (`apps/web/public/`) continuam no bundle do Pa
 - Ids derivados de nome de arquivo significam que **renomear um arquivo na origem cria um objeto novo** e deixa o antigo órfão. `db:ingest --push --prune` limpa; sem `--prune`, os órfãos ficam (alinhado ao item 7.8, que manda não apagar mídia sem confirmação).
 - A suíte E2E ainda fixa `langart` e `leticia-piercer` em asserções de conteúdo (hover escuro vs. claro, número de seções). Quando o material definitivo entrar via ingest, essas asserções precisam ser reescritas junto — não é regressão, é o preço de testar conteúdo real.
 - Itens do hub afetados: **7.33** e o "fora de escopo" do ADR 008 ficam fechados; **7.1** (conteúdo editorial) e **6.4 / 6.6** (peças reais) passam a depender de rodar o ingest, não de escrever JSON.
+
+## Atualização 20/10/2026 — `formats` por still (#41)
+
+"Cada imagem parada são três objetos" deixou de ser regra fixa. Itens do Acervo e mídias do Showcase ganham `formats?: ('avif' | 'webp')[]`, a lista dos derivados que existem ao lado do fallback. `ResponsiveImage` só emite `<source>` para eles. Sem o campo vale `['avif', 'webp']`, o que o ingest sempre gerou, então nada do que já está no bucket muda. O admin, que não consegue codificar AVIF no navegador, sobe fallback + `.webp` e grava `formats: ['webp']` (ou `[]` se o navegador não codificar WebP).

@@ -68,7 +68,10 @@ test.describe('Showcase Route', () => {
    * Antes o Observer tratava `onUp` como "voltar" para todos os tipos, e o
    * drag nativo da imagem cortava o arrasto com o mouse.
    */
-  test('dragging up with the pointer advances to the next section', async ({ page }) => {
+  test('dragging up with the pointer advances to the next section', async ({ page, hasTouch }) => {
+    // Com touch, o Observer escuta touch events (não pointer): o mouse do
+    // Playwright não chega a ele. O caso touch é coberto logo abaixo.
+    test.skip(hasTouch, 'Observer listens to touch events on touch devices');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/showcase/leticia-piercer');
 
@@ -95,16 +98,21 @@ test.describe('Showcase Route', () => {
       const sections = page.locator('.showcase-section');
       await expect(sections.first()).toHaveClass(/showcase-section--active/);
 
+      // Coordenadas relativas à viewport: o projeto Mobile Chrome tem
+      // ~393px de largura.
+      const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
+      const x = Math.round(width / 2);
+      const startY = Math.round(height * 0.8);
+      const endY = Math.round(height * 0.3);
       const cdp = await page.context().newCDPSession(page);
-      const x = 400;
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
-        touchPoints: [{ x, y: 600 }],
+        touchPoints: [{ x, y: startY }],
       });
-      for (let y = 560; y >= 200; y -= 40) {
+      for (let i = 1; i <= 10; i++) {
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
-          touchPoints: [{ x, y }],
+          touchPoints: [{ x, y: Math.round(startY + ((endY - startY) * i) / 10) }],
         });
       }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

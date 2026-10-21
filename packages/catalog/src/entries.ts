@@ -1,6 +1,6 @@
 import { resolveMediaUrl } from './resolve-url';
 import type { ArchiveManifest, ColagensManifest, DirectoryManifest, ImageFormat } from './schemas';
-import { archiveFormatsOf } from './schemas';
+import { archiveFormatsOf, migrateColagensBackground } from './schemas';
 
 export type ArchiveEntry = {
   src: string;
@@ -31,13 +31,6 @@ export type ColagensEntry = {
   z: number;
 };
 
-export type ColagensBackgroundEntry = {
-  src: string;
-  alt: string;
-  width: number;
-  height: number;
-};
-
 export function listArchiveEntries(manifest: ArchiveManifest, baseUrl?: string): ArchiveEntry[] {
   return manifest.order.map((id) => {
     const item = manifest.items[id];
@@ -61,8 +54,9 @@ function resolveCatalogImageUrl(key: string, ext: string | undefined, baseUrl?: 
 }
 
 export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string): ColagensEntry[] {
-  return manifest.order.map((id) => {
-    const item = manifest.items[id];
+  const current = migrateColagensBackground(manifest);
+  return current.order.map((id) => {
+    const item = current.items[id];
     return {
       id: item.id,
       src: resolveCatalogImageUrl(item.key, item.ext, baseUrl),
@@ -74,22 +68,6 @@ export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string
       z: item.z,
     };
   });
-}
-
-export function colagensBackgroundEntry(
-  manifest: ColagensManifest,
-  baseUrl?: string
-): ColagensBackgroundEntry | null {
-  const background = manifest.background;
-  if (!background) {
-    return null;
-  }
-  return {
-    src: resolveCatalogImageUrl(background.key, background.ext, baseUrl),
-    alt: background.alt,
-    width: background.width,
-    height: background.height,
-  };
 }
 
 export function listDirectoryEntries(

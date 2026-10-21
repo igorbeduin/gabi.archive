@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COLAGENS_LEGACY_STORAGE_KEYS,
   COLAGENS_STORAGE_KEY,
   clearCollagePlayPersist,
   parseCollagePlayPersist,
@@ -9,7 +10,9 @@ import {
 
 describe('collage play persist', () => {
   it('uses a namespaced key that does not collide with gabi-debug', () => {
-    expect(COLAGENS_STORAGE_KEY).toBe('gabi:colagens');
+    // :v2 desde o palco 16:9 das bandejas (#34); a chave antiga é apagada.
+    expect(COLAGENS_STORAGE_KEY).toBe('gabi:colagens:v2');
+    expect(COLAGENS_LEGACY_STORAGE_KEYS).toContain('gabi:colagens');
     expect(COLAGENS_STORAGE_KEY).not.toBe('gabi-debug');
   });
 

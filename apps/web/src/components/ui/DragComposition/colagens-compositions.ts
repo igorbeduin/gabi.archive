@@ -1,6 +1,6 @@
 /**
  * Colagens playground runtime — Drag + Rotate + Resize, always on.
- * Persist uses `gabi:colagens` via collage-play-persist (shared snapshot shape).
+ * Persist uses `COLAGENS_STORAGE_KEY` (`gabi:colagens:v2`) via collage-play-persist.
  * Does not import collage-editable.ts.
  */
 

@@ -17,12 +17,10 @@ export {
 export type { CatalogName } from './db-paths';
 export type {
   ArchiveEntry,
-  ColagensBackgroundEntry,
   ColagensEntry,
   DirectoryEntry,
 } from './entries';
 export {
-  colagensBackgroundEntry,
   listArchiveEntries,
   listColagensEntries,
   listDirectoryEntries,

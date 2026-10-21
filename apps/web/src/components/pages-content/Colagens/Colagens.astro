@@ -4,66 +4,23 @@
  *
  * Each piece is DragComposition (grab-to-move) + RotateComposition (icon above)
  * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
- * Layout persists in localStorage (`gabi:colagens`).
+ * Pieces start in two side trays on a 16:9 stage (#34, `colagens-layout.ts`);
+ * the centre is left for the sheet (#35). Layout persists in localStorage
+ * (`COLAGENS_STORAGE_KEY`).
  */
-import { colagensBackgroundEntry, listColagensEntries } from '@gabi/catalog/fetch';
+import { listColagensEntries } from '@gabi/catalog/fetch';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
 import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
+import { colagensLayout, colagensStackTop, type PieceLayout } from './colagens-layout';
 import './Colagens.styles.scss';
 
 const manifest = await Astro.locals.db.catalog('colagens');
 const pieces = listColagensEntries(manifest);
-const background = colagensBackgroundEntry(manifest);
+const layouts = colagensLayout(pieces);
+const stackTop = colagensStackTop(layouts);
 
-/** Scattered default on the square sky. Ids stay stable across persist/reset. */
-const DEFAULT_LAYOUT: Record<
-  string,
-  { left: number; top: number; width: number; rotation?: number; z?: number }
-> = {
-  colagem2: { left: 2, top: 1, width: 44, z: 2 },
-  colagem3: { left: 36, top: 4, width: 42, z: 3 },
-  colagem4: { left: 54, top: 16, width: 42, z: 4 },
-  colagem5: { left: 1, top: 26, width: 40, z: 5 },
-  colagem7: { left: 26, top: 20, width: 42, z: 6 },
-  colagem1: { left: 18, top: 12, width: 30, rotation: -6, z: 8 },
-  colagem6: { left: 60, top: 40, width: 30, rotation: 5, z: 7 },
-  colagem10: { left: 6, top: 56, width: 28, z: 9 },
-  colagem11: { left: 46, top: 50, width: 26, z: 10 },
-  colagem9: { left: 20, top: 66, width: 36, z: 11 },
-  colagem8: { left: 66, top: 64, width: 20, rotation: 8, z: 12 },
-  'colagem-02': { left: 5, top: 6, width: 16, rotation: -8, z: 14 },
-  'colagem-05': { left: 72, top: 14, width: 14, rotation: 10, z: 15 },
-  'colagem-10': { left: 74, top: 28, width: 16, rotation: -4, z: 13 },
-  'colagem-14': { left: 3, top: 74, width: 12, rotation: 6, z: 16 },
-  'colagem-16': { left: 38, top: 44, width: 17, rotation: -10, z: 17 },
-};
-
-function pieceLayout(id: string, index: number, total: number, z: number) {
-  const preset = DEFAULT_LAYOUT[id];
-  if (preset) {
-    return {
-      left: preset.left,
-      top: preset.top,
-      width: preset.width,
-      rotation: preset.rotation ?? 0,
-      z: preset.z ?? (z > 0 ? z : total - index + 2),
-    };
-  }
-  const cols = total <= 4 ? 2 : 3;
-  const rows = Math.max(1, Math.ceil(total / cols));
-  const col = index % cols;
-  const row = Math.floor(index / cols);
-  return {
-    left: 6 + (col * 82) / cols,
-    top: 6 + (row * 78) / rows,
-    width: Math.min(32, Math.round(78 / cols)),
-    rotation: 0,
-    z: z > 0 ? z : total - index + 2,
-  };
-}
-
-function pieceStyle(layout: ReturnType<typeof pieceLayout>): string {
+function pieceStyle(layout: PieceLayout): string {
   return `left:${layout.left}%;top:${layout.top}%;width:${layout.width}%;z-index:${layout.z}`;
 }
 ---
@@ -79,35 +36,31 @@ function pieceStyle(layout: ReturnType<typeof pieceLayout>): string {
     </button>
   </div>
   <div class="colagens__board">
-    {
-      background && (
-        <img
-          class="colagens__backdrop"
-          src={background.src}
-          alt=""
-          width={background.width}
-          height={background.height}
-          draggable="false"
-          loading="eager"
-          fetchpriority="high"
-        />
-      )
-    }
-    <div class="collage" role="region" aria-label="Colagem interativa">
+    <div
+      class="collage"
+      role="region"
+      aria-label="Colagem interativa"
+      data-colagens-stack-top={stackTop}
+    >
       {
         pieces.map((piece, index) => {
-          const layout = pieceLayout(piece.id, index, pieces.length, piece.z);
+          const layout = layouts.get(piece.id) as PieceLayout;
           return (
           <DragComposition
             id={piece.id}
             class="colagens__piece"
-            rotation={layout.rotation || piece.rotation}
+            rotation={layout.rotation}
             scale={piece.scale}
             style={pieceStyle(layout)}
           >
             <RotateComposition slot="chrome" id={piece.id} />
             <ResizeComposition slot="chrome" id={piece.id} scale={piece.scale} />
+            <span
+              class="colagens__crop"
+              style={`aspect-ratio:${layout.crop.aspect}`}
+            >
             <img
+              style={`left:${layout.crop.left}%;top:${layout.crop.top}%;width:${layout.crop.width}%`}
               src={piece.src}
               alt={piece.alt}
               width={piece.width}
@@ -116,6 +69,7 @@ function pieceStyle(layout: ReturnType<typeof pieceLayout>): string {
               loading={index === 0 ? 'eager' : 'lazy'}
               fetchpriority={index === 0 ? 'high' : undefined}
             />
+            </span>
           </DragComposition>
           );
         })
@@ -125,7 +79,11 @@ function pieceStyle(layout: ReturnType<typeof pieceLayout>): string {
 </section>
 
 <script>
-  import { COLAGENS_STORAGE_KEY } from '../../ui/CollageEditable/collage-play-persist';
+  import {
+    COLAGENS_LEGACY_STORAGE_KEYS,
+    COLAGENS_STORAGE_KEY,
+    clearCollagePlayPersist,
+  } from '../../ui/CollageEditable/collage-play-persist';
   import {
     initColagensCompositions,
     resetColagensCompositions,
@@ -142,6 +100,10 @@ function pieceStyle(layout: ReturnType<typeof pieceLayout>): string {
       return;
     }
 
+    // Arranjo do palco quadrado antigo não serve no 16:9 (#34).
+    for (const key of COLAGENS_LEGACY_STORAGE_KEYS) {
+      clearCollagePlayPersist(key);
+    }
     const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY);
     const resetBtn = root.querySelector<HTMLButtonElement>('[data-colagens-reset]');
     const onReset = () => {

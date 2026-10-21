@@ -1,6 +1,7 @@
 import {
   type ColagensItem,
   type ColagensManifest,
+  migrateColagensBackground,
   parseColagensManifest,
   resolveMediaImageUrl,
 } from '@gabi/catalog';
@@ -78,7 +79,11 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
 
   async function loadCatalog() {
     try {
-      manifest = parseColagensManifest(await fetchCatalogFromR2('colagens'));
+      // Manifesto antigo com `background`: o céu entra como peça e o próximo
+      // save grava sem o campo (#34).
+      manifest = migrateColagensBackground(
+        parseColagensManifest(await fetchCatalogFromR2('colagens'))
+      );
       janitor.reset({ colagens: manifest });
       loadError = false;
     } catch {

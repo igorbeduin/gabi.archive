@@ -11,10 +11,15 @@ const manifestPath = path.resolve(
 type ColagensManifestFile = {
   order: string[];
   items: Record<string, { id: string }>;
+  background?: { key: string };
 };
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ColagensManifestFile;
-const pieceIds = manifest.order;
+// O `background` antigo (céu) entra como peça comum, no fim (#34).
+const pieceIds = manifest.background
+  ? [...manifest.order, manifest.background.key.split('/').pop() as string]
+  : manifest.order;
+const STORAGE_KEY = 'gabi:colagens:v2';
 
 test.describe('Colagens playground', () => {
   test('renders catalog pieces from the media base, not Home leftovers', async ({ page }) => {
@@ -23,10 +28,12 @@ test.describe('Colagens playground', () => {
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'light');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 242, 242)');
     await expect(page.locator('.colagens__board')).toHaveCSS('border-radius', '0px');
-    await expect(page.locator('.colagens__backdrop')).toBeVisible();
+    // Sem fundo de céu: o palco é 16:9 e o céu é peça (#34).
+    await expect(page.locator('.colagens__backdrop')).toHaveCount(0);
+    await expect(page.locator('[data-colagens-piece="colagem12"]')).toHaveCount(1);
     const boardBox = await page.locator('.colagens__board').boundingBox();
     expect(boardBox).toBeTruthy();
-    expect(Math.abs((boardBox?.width ?? 0) - (boardBox?.height ?? 0))).toBeLessThan(2);
+    expect((boardBox?.width ?? 0) / (boardBox?.height ?? 1)).toBeCloseTo(16 / 9, 1);
     await expect(page.locator('h1.visually-hidden')).toHaveText('Colagens');
     await expect(page.locator('.colagens__board [data-colagens-piece]')).toHaveCount(
       pieceIds.length
@@ -42,7 +49,7 @@ test.describe('Colagens playground', () => {
     const srcs = await page
       .locator('.colagens__board img')
       .evaluateAll((els) => els.map((el) => el.getAttribute('src') || ''));
-    expect(srcs.length).toBeGreaterThan(pieceIds.length);
+    expect(srcs.length).toBe(pieceIds.length);
     for (const src of srcs) {
       expect(src).toMatch(/^https:\/\/[^/]+\/colagens\//);
       expect(src).not.toMatch(
@@ -62,7 +69,11 @@ test.describe('Colagens playground', () => {
     await expect(links.nth(2)).toHaveAttribute('href', '/colagens');
   });
 
-  test('dragging a piece moves it and stacking brings it to the front', async ({ page }) => {
+  test('dragging a piece moves it and stacking brings it to the front', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
     test.skip(pieceIds.length < 2, 'catalog needs at least two pieces');
     await page.goto('/colagens');
 
@@ -80,9 +91,13 @@ test.describe('Colagens playground', () => {
       return { x: r.left, y: r.top, z: el.style.zIndex };
     });
 
-    await firstVisual.hover();
+    // Arrasta a partir do centro do desenho (o ponto que o hover agarra).
+    const grab = await firstVisual.boundingBox();
+    const gx = (grab?.x ?? 0) + (grab?.width ?? 0) / 2;
+    const gy = (grab?.y ?? 0) + (grab?.height ?? 0) / 2;
+    await page.mouse.move(gx, gy);
     await page.mouse.down();
-    await page.mouse.move(before.x + 80, before.y + 60, { steps: 4 });
+    await page.mouse.move(gx - 80, gy + 60, { steps: 4 });
     await page.mouse.up();
 
     const after = await first.evaluate((el) => {
@@ -127,10 +142,12 @@ test.describe('Colagens playground', () => {
 
   test('persists layout across reload and recomeçar restores the initial collage', async ({
     page,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
     test.skip(pieceIds.length < 1, 'catalog needs a piece');
     await page.goto('/colagens');
-    await page.evaluate(() => localStorage.removeItem('gabi:colagens'));
+    await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
     await page.reload();
 
     const pieceId = pieceIds[0];
@@ -143,9 +160,12 @@ test.describe('Colagens playground', () => {
       return { x: r.left, y: r.top, z: el.style.zIndex, scale: el.dataset.scale };
     });
 
-    await visual.hover();
+    const grab = await visual.boundingBox();
+    const gx = (grab?.x ?? 0) + (grab?.width ?? 0) / 2;
+    const gy = (grab?.y ?? 0) + (grab?.height ?? 0) / 2;
+    await page.mouse.move(gx, gy);
     await page.mouse.down();
-    await page.mouse.move(initial.x + 90, initial.y + 70, { steps: 4 });
+    await page.mouse.move(gx - 90, gy + 70, { steps: 4 });
     await page.mouse.up();
     await slider.evaluate((el, value) => {
       const input = el as HTMLInputElement;
@@ -161,7 +181,7 @@ test.describe('Colagens playground', () => {
     expect(Math.abs(moved.x - initial.x) + Math.abs(moved.y - initial.y)).toBeGreaterThan(20);
     expect(moved.scale).toBe('1.4');
 
-    const stored = await page.evaluate(() => localStorage.getItem('gabi:colagens'));
+    const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
     expect(stored).toBeTruthy();
     expect(stored).toContain(pieceId);
     expect(stored).toContain('"scale":1.4');
@@ -187,6 +207,62 @@ test.describe('Colagens playground', () => {
     expect(Math.abs(afterReset.y - initial.y)).toBeLessThan(8);
     expect(afterReset.z).toBe(initial.z);
     expect(afterReset.scale).toBe(initial.scale);
+    expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  });
+
+  test('pieces start in the side trays, leaving the centre for the sheet (#34)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'trays are the desktop layout');
+    for (const [width, height] of [
+      [1366, 768],
+      [1600, 900],
+      [2560, 1440],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/colagens');
+      const board = await page.locator('.colagens__board').boundingBox();
+      expect(board).toBeTruthy();
+      const stage = board as { x: number; y: number; width: number; height: number };
+      // O palco cabe inteiro na viewport travada.
+      expect(stage.x).toBeGreaterThanOrEqual(-1);
+      expect(stage.y).toBeGreaterThanOrEqual(-1);
+      expect(stage.x + stage.width).toBeLessThanOrEqual(width + 1);
+      expect(stage.y + stage.height).toBeLessThanOrEqual(height + 1);
+
+      const centres = await page.locator('[data-colagens-piece]').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            id: (el as HTMLElement).dataset.colagensPiece,
+            x: r.left + r.width / 2,
+            y: r.top + r.height / 2,
+          };
+        })
+      );
+      for (const centre of centres) {
+        const rx = (centre.x - stage.x) / stage.width;
+        const ry = (centre.y - stage.y) / stage.height;
+        // Dentro do palco e fora do miolo da prancheta (40–60 %).
+        expect(rx, `${centre.id} @${width}`).toBeGreaterThan(0);
+        expect(rx, `${centre.id} @${width}`).toBeLessThan(1);
+        expect(ry, `${centre.id} @${width}`).toBeGreaterThan(0);
+        expect(ry, `${centre.id} @${width}`).toBeLessThan(1);
+        expect(rx > 0.4 && rx < 0.6, `${centre.id} no miolo @${width}`).toBe(false);
+      }
+    }
+  });
+
+  test('drops the arrangement saved for the old square stage', async ({ page }) => {
+    await page.goto('/colagens');
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'gabi:colagens',
+        JSON.stringify({ v: 1, w: 500, h: 500, stackTop: 20, pieces: [] })
+      )
+    );
+    await page.reload();
     expect(await page.evaluate(() => localStorage.getItem('gabi:colagens'))).toBeNull();
   });
 });

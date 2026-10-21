@@ -5,7 +5,7 @@
  *   projetos/<Projeto>/…  → one Branding (or Trabalhos) listing entry + one
  *                           Showcase page per folder
  *   archive/…             → the whole Acervo gallery
- *   colagens/…            → stickers for /colagens (`colagem12` is the backdrop)
+ *   colagens/…            → pieces for /colagens (`colagem12`, the sky, is a piece too)
  *
  * Writes the git mirror under `packages/catalog/db` and, with `--push`, the
  * objects and documents to R2.
@@ -424,9 +424,7 @@ async function main(): Promise<void> {
       droppedKeys.push(...plan.droppedKeys);
       documents.push([DB_DOCUMENT.catalog('colagens'), plan.manifest]);
       next.colagens = plan.manifest;
-      console.log(
-        `  colagens: ${plan.manifest.order.length} peças${plan.manifest.background ? ' + fundo' : ''}`
-      );
+      console.log(`  colagens: ${plan.manifest.order.length} peças`);
     }
   }
 

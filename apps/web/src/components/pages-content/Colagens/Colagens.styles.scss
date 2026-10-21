@@ -1,7 +1,7 @@
 
-// Stage is the 1080×1080 sky (`colagem12`). The PSD `colagem` is a source
-// cutout, not the page chrome — no white portrait card, no 36px radius.
-// Page fill stays `$color-bg-light` around the square.
+// Palco 16:9 (prancha 1600×900 da página 15) que cabe na viewport travada:
+// bandejas nas laterais, centro livre para a prancheta (#35). O céu
+// (`colagem12`) é peça, não fundo (#34). Página em `$color-bg-light`.
 
 .colagens {
   position: relative;
@@ -12,12 +12,12 @@
 
 .colagens__board {
   position: absolute;
-  top: 51%;
+  top: 50%;
   left: 50%;
   z-index: 1;
-  width: min(calc(100% - 2 * #{$gutter}), calc(100dvh - 9rem));
+  width: min(100%, calc(#{$viewport-height} * 16 / 9));
   height: auto;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 16 / 9;
   overflow: visible;
   background-color: transparent;
   border-radius: 0;
@@ -84,19 +84,21 @@
   inset: 0;
 }
 
-.colagens__backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  border-radius: inherit;
-}
-
 .colagens__piece {
   position: absolute;
+}
+
+// Caixa do desenho visível; o PNG (com margem transparente) entra recortado,
+// para os controles e o arraste ficarem presos ao desenho (#34).
+.colagens__crop {
+  position: relative;
+  display: block;
+  width: 100%;
+
+  img {
+    position: absolute;
+    max-width: none;
+  }
 }
 
 @media (max-width: $bp-tablet) {

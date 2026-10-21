@@ -1,4 +1,4 @@
-import type { ArchiveManifest } from '@gabi/catalog';
+import { type ArchiveManifest, migrateColagensBackground } from '@gabi/catalog';
 import { describe, expect, it, vi } from 'vitest';
 import { createMediaJanitor } from '../../src/lib/media-janitor';
 
@@ -78,5 +78,31 @@ describe('createMediaJanitor (#60)', () => {
     expect(await janitor.afterSave(next)).toEqual(['archive/a-1.jpg', 'archive/a-1.webp']);
     expect(await janitor.afterSave(next)).toEqual([]);
     expect(prune).toHaveBeenLastCalledWith(['archive/a-1.jpg', 'archive/a-1.webp']);
+  });
+
+  it('never prunes the sky when an old manifest with background is migrated (#34)', async () => {
+    const prune = vi.fn(async (keys: string[]) => ({ deleted: keys, kept: [], failed: [] }));
+    const janitor = createMediaJanitor(prune);
+    const legacy = migrateColagensBackground({
+      version: 1,
+      catalog: 'colagens',
+      order: ['a'],
+      items: {
+        a: {
+          id: 'a',
+          key: 'colagens/a',
+          alt: '',
+          width: 1,
+          height: 1,
+          z: 0,
+          rotation: 0,
+          scale: 1,
+        },
+      },
+      background: { key: 'colagens/colagem12', alt: 'Céu', width: 1, height: 1, ext: 'png' },
+    });
+    janitor.reset({ colagens: legacy });
+    expect(await janitor.afterSave({ colagens: legacy })).toEqual([]);
+    expect(prune).not.toHaveBeenCalled();
   });
 });

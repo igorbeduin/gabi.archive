@@ -483,6 +483,27 @@ describe('planProjects', () => {
     expect(plan.removedCases).toEqual([]);
   });
 
+  it('keeps the R2 item when a folder with the same slug is skipped in merge', () => {
+    const previous = planProjects({
+      projects: [project({ dirName: 'Aurora', files: [file('capa.jpg')] })],
+    }).manifests;
+    const adminItem = { ...previous.branding.items.aurora, id: 'projeto-abc' };
+    const plan = planProjects({
+      // Pasta sem mídia: é pulada e não pode tomar o slug do item do admin.
+      projects: [project({ dirName: 'Aurora', files: [] })],
+      previous: {
+        branding: {
+          ...previous.branding,
+          order: ['projeto-abc'],
+          items: { 'projeto-abc': adminItem },
+        },
+      },
+      mode: 'merge',
+    });
+    expect(plan.manifests.branding.order).toEqual(['projeto-abc']);
+    expect(plan.removedCases).toEqual([]);
+  });
+
   it('lets a folder replace the admin item with the same slug in merge', () => {
     const previous = planProjects({
       projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],

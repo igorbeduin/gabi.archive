@@ -346,9 +346,11 @@ async function main(): Promise<void> {
           `  Cases que saem das listagens (${plan.removedCases.length}): ${plan.removedCases.join(', ')}`
         );
         if (args.push && !args.allowRemove) {
+          const list = `${plan.removedCases.length} Case(s) do ar (${plan.removedCases.join(', ')})`;
           throw new Error(
-            `o replace tiraria ${plan.removedCases.length} Case(s) do ar (${plan.removedCases.join(', ')}). ` +
-              'Use --mode=merge para mantê-los, ou --allow-remove para confirmar a remoção.'
+            args.mode === 'merge'
+              ? `o merge tiraria ${list}: confira as pastas sem mídia/capa nos avisos, ou use --allow-remove para confirmar.`
+              : `o replace tiraria ${list}. Use --mode=merge para mantê-los, ou --allow-remove para confirmar a remoção.`
           );
         }
       }

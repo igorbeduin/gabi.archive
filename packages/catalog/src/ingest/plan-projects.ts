@@ -146,6 +146,8 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
   const assets: PlannedAsset[] = [];
   const cases: ShowcaseCase[] = [];
   const takenSlugs = new Set<string>();
+  /** Slugs das pastas publicadas (uma pasta pulada não substitui nada no merge). */
+  const acceptedSlugs = new Set<string>();
   const items: Record<DirectoryCategory, Record<string, DirectoryItem>> = {
     branding: {},
     trabalhos: {},
@@ -190,6 +192,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       assets.push({ source: cover.relPath, key: `hover/${slug}.${ext}`, action: 'encode' });
     }
 
+    acceptedSlugs.add(slug);
     items[category][slug] = {
       id: slug,
       slug,
@@ -268,7 +271,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
         const kept = previous[category].items[id];
         // Itens do admin têm id ≠ slug (`projeto-<ts>`): a pasta com o mesmo
         // slug substitui o item, em vez de duplicar o slug na listagem.
-        if (!categoryItems[id] && kept && !takenSlugs.has(kept.slug)) {
+        if (!categoryItems[id] && kept && !acceptedSlugs.has(kept.slug)) {
           categoryItems[id] = previous[category].items[id];
           order.push(id);
         }

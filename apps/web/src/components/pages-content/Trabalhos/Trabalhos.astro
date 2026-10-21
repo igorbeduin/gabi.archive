@@ -3,10 +3,10 @@
  * Trabalhos via catálogo async no build (ADR 008 / Milestone 9).
  * Ordem: `packages/catalog/db/trabalhos.manifest.json`.
  */
-import { fetchCatalog, listDirectoryEntries } from '@gabi/catalog/fetch';
+import { listDirectoryEntries } from '@gabi/catalog/fetch';
 import ProjectCard from '@ui/ProjectCard/ProjectCard.astro';
 
-const projects = listDirectoryEntries(await fetchCatalog('trabalhos'));
+const projects = listDirectoryEntries(await Astro.locals.db.catalog('trabalhos'));
 ---
 
 <Fragment>

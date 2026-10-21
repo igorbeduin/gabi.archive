@@ -37,7 +37,7 @@ npm test            # Vitest em todos os workspaces
 npm run test:e2e        # Playwright do portfólio
 npm run test:e2e:admin  # Playwright do painel
 npm run hooks:install   # core.hooksPath=.githooks (bloqueia push direto na main)
-npm run pages:deploy:web
+npm run deploy:web            # Worker gabi-archive (ADR 011); o CI faz isso na main
 npm run pages:deploy:admin
 ```
 

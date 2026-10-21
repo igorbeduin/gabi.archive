@@ -1,0 +1,20 @@
+// Worker do portfólio público (ADR 011). O adapter do Astro não publica mais
+// no Cloudflare Pages: o site é um Worker com assets estáticos.
+//
+// Topo (sem binding): `astro dev`, `astro preview` e E2E leem o banco pela URL
+// pública do R2. `production` acrescenta o binding do bucket; o deploy builda
+// com `CLOUDFLARE_ENV=production` (ver `pages:build` / `deploy`).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "gabi-archive",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+  "env": {
+    "production": {
+      "name": "gabi-archive",
+      "workers_dev": true,
+      "r2_buckets": [{ "binding": "R2_BUCKET", "bucket_name": "gabi-archive-media" }]
+    }
+  }
+}

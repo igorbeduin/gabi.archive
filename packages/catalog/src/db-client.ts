@@ -1,8 +1,4 @@
-import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { type CatalogName, DB_DOCUMENT } from './db-paths';
+import { type CatalogName, DB_DOCUMENT, dbObjectKey } from './db-paths';
 import {
   type DatabaseIndex,
   parseDatabaseIndex,
@@ -24,195 +20,164 @@ import {
 } from './schemas';
 
 /**
- * Node-side reader of the media database (ADR 010).
+ * Reader of the media database (ADR 010, ADR 011). R2 is the only source:
+ * through the bucket binding where one exists (the site's Worker), through the
+ * public URL elsewhere (dev, E2E, CLIs). There is no local fallback (#48).
  *
- * R2 is the source of truth; `packages/catalog/db` is a mirror kept in git so
- * builds, tests and offline development still work. `auto` (the default) tries
- * R2 first and silently falls back to the mirror.
+ * `createDb` memoises documents for its own lifetime only. Create one per
+ * request: a Worker isolate outlives requests, so a module-level cache would
+ * serve stale content forever.
  */
 
-export type DbSourceMode = 'auto' | 'remote' | 'local';
-export type DbSource = 'remote' | 'local';
+/** Resolves a document path (relative to `catalogs/`) to its JSON, or `null` if it does not exist. */
+export type DbReader = (documentPath: string) => Promise<unknown | null>;
 
-export type DbDocument = {
-  data: unknown;
-  source: DbSource;
-  location: string;
-};
+/** R2 could not be read (network, 5xx, timeout). Not the same as a missing document. */
+export class DbUnavailableError extends Error {
+  constructor(documentPath: string, cause: unknown) {
+    super(
+      `db: cannot read "${documentPath}": ${cause instanceof Error ? cause.message : String(cause)}`
+    );
+    this.name = 'DbUnavailableError';
+  }
+}
+
+/** A document the site needs (index, config, catalog) is absent from the bucket. */
+export class DbDocumentMissingError extends Error {
+  constructor(documentPath: string) {
+    super(`db: "${documentPath}" is missing from the bucket`);
+    this.name = 'DbDocumentMissingError';
+  }
+}
 
 const DEFAULT_TIMEOUT_MS = 8000;
 
-function envValue(name: string): string | undefined {
-  const fromMeta =
-    typeof import.meta !== 'undefined' && import.meta.env
-      ? (import.meta.env as Record<string, string | undefined>)[name]
-      : undefined;
-  if (fromMeta?.trim()) {
-    return fromMeta.trim();
-  }
-  const fromProcess = typeof process !== 'undefined' ? process.env?.[name] : undefined;
-  return fromProcess?.trim() || undefined;
-}
-
-export function dbSourceMode(): DbSourceMode {
-  const raw = envValue('GABI_DB_SOURCE')?.toLowerCase();
-  if (raw === 'remote' || raw === 'local') {
-    return raw;
-  }
-  return 'auto';
-}
-
-function timeoutMs(): number {
-  const raw = Number(envValue('GABI_DB_TIMEOUT_MS'));
-  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_TIMEOUT_MS;
-}
-
-/** Directory that mirrors the `catalogs/` prefix of the bucket. */
-export function dbDir(): string {
-  const override = envValue('GABI_DB_DIR');
-  if (override) {
-    return path.resolve(override);
-  }
-  const candidates = [
-    // packages/catalog/src → packages/catalog/db (source, Vitest, CLIs)
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../db'),
-    // Astro bundles this module into dist/.prerender/chunks, so also try the cwd
-    path.resolve(process.cwd(), '../../packages/catalog/db'),
-    path.resolve(process.cwd(), 'packages/catalog/db'),
-  ];
-  return candidates.find((dir) => existsSync(dir)) || candidates[0];
-}
-
-let documentCache = new Map<string, Promise<DbDocument>>();
-
-export function clearDbCache(): void {
-  documentCache = new Map();
-}
-
-async function readRemote(documentPath: string): Promise<DbDocument> {
-  const url = `${getManifestBaseUrl()}/${documentPath}`;
-  const res = await fetch(url, {
-    cache: 'no-store',
-    signal: AbortSignal.timeout(timeoutMs()),
-  });
-  if (!res.ok) {
-    throw new Error(`${res.status} ${res.statusText} for ${url}`);
-  }
-  return { data: await res.json(), source: 'remote', location: url };
-}
-
-async function readLocal(documentPath: string): Promise<DbDocument> {
-  const filePath = path.join(dbDir(), documentPath);
-  const raw = await readFile(filePath, 'utf8');
-  return { data: JSON.parse(raw) as unknown, source: 'local', location: filePath };
-}
-
-/**
- * Reads one database document. In `auto` mode a remote miss is not an error:
- * the mirror answers instead.
- */
-export function readDbDocument(documentPath: string): Promise<DbDocument> {
-  const cached = documentCache.get(documentPath);
-  if (cached) {
-    return cached;
-  }
-
-  const mode = dbSourceMode();
-  const pending = (async () => {
-    if (mode === 'local') {
-      return readLocal(documentPath);
-    }
+/** Reads `<base>/<path>` over HTTP (public R2 URL). 404 → `null`. */
+export function httpDbReader(
+  baseUrl: string = getManifestBaseUrl(),
+  fetcher: typeof fetch = fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): DbReader {
+  const base = baseUrl.replace(/\/+$/, '');
+  return async (documentPath) => {
+    let res: Response;
     try {
-      return await readRemote(documentPath);
+      res = await fetcher(`${base}/${documentPath}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
     } catch (err) {
-      if (mode === 'remote') {
-        throw new Error(`db: cannot read remote "${documentPath}": ${errorText(err)}`);
-      }
-      return readLocal(documentPath);
+      throw new DbUnavailableError(documentPath, err);
     }
-  })();
-
-  documentCache.set(documentPath, pending);
-  return pending;
-}
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-export async function fetchDatabaseIndex(): Promise<DatabaseIndex> {
-  const { data } = await readDbDocument(DB_DOCUMENT.index);
-  return parseDatabaseIndex(data);
-}
-
-export async function fetchSiteConfig(): Promise<SiteConfig> {
-  const { data } = await readDbDocument(DB_DOCUMENT.site);
-  return parseSiteConfig(data);
-}
-
-export async function fetchCatalogDocument(name: 'archive'): Promise<ArchiveManifest>;
-export async function fetchCatalogDocument(
-  name: 'branding' | 'trabalhos'
-): Promise<DirectoryManifest>;
-export async function fetchCatalogDocument(name: 'colagens'): Promise<ColagensManifest>;
-export async function fetchCatalogDocument(name: 'music'): Promise<MusicManifest>;
-export async function fetchCatalogDocument(
-  name: CatalogName
-): Promise<ArchiveManifest | DirectoryManifest | ColagensManifest | MusicManifest> {
-  const { data } = await readDbDocument(DB_DOCUMENT.catalog(name));
-  if (name === 'archive') {
-    return parseArchiveManifest(data);
-  }
-  if (name === 'colagens') {
-    return parseColagensManifest(data);
-  }
-  if (name === 'music') {
-    return parseMusicManifest(data);
-  }
-  return parseDirectoryManifest(data);
-}
-
-export async function fetchShowcaseCase(slug: string): Promise<ShowcaseCase | null> {
-  try {
-    const { data } = await readDbDocument(DB_DOCUMENT.showcase(slug));
-    return parseShowcaseCase(data);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Enumerates the Showcase cases. R2 has no public listing, so the index is what
- * makes remote enumeration possible; the mirror falls back to reading the folder.
- */
-export async function listShowcaseSlugs(): Promise<string[]> {
-  if (dbSourceMode() !== 'local') {
+    if (res.status === 404) {
+      return null;
+    }
+    if (!res.ok) {
+      throw new DbUnavailableError(documentPath, new Error(`${res.status} ${res.statusText}`));
+    }
     try {
-      const index = await fetchDatabaseIndex();
-      return index.projects.map((project) => project.slug);
-    } catch {
-      // no index yet: fall through to the mirror
+      return await res.json();
+    } catch (err) {
+      throw new DbUnavailableError(documentPath, err);
     }
-  }
-  try {
-    const files = await readdir(path.join(dbDir(), 'showcase'));
-    return files
-      .filter((file) => file.endsWith('.json') && !file.startsWith('_'))
-      .map((file) => file.replace(/\.json$/, ''))
-      .sort();
-  } catch {
-    return [];
-  }
+  };
 }
 
-export async function listShowcaseCases(): Promise<ShowcaseCase[]> {
-  const slugs = await listShowcaseSlugs();
-  const cases: ShowcaseCase[] = [];
-  for (const slug of slugs) {
-    const entry = await fetchShowcaseCase(slug);
-    if (entry) {
-      cases.push(entry);
+/** Structural subset of an R2 bucket binding. */
+export type DbBucket = {
+  get(key: string): Promise<{ json<T = unknown>(): Promise<T> } | null>;
+};
+
+/** Reads `catalogs/<path>` through an R2 binding. Missing object → `null`. */
+export function bucketDbReader(bucket: DbBucket): DbReader {
+  return async (documentPath) => {
+    let object: Awaited<ReturnType<DbBucket['get']>>;
+    try {
+      object = await bucket.get(dbObjectKey(documentPath));
+    } catch (err) {
+      throw new DbUnavailableError(documentPath, err);
     }
+    if (!object) {
+      return null;
+    }
+    try {
+      return await object.json();
+    } catch (err) {
+      throw new DbUnavailableError(documentPath, err);
+    }
+  };
+}
+
+export type Db = {
+  index(): Promise<DatabaseIndex>;
+  site(): Promise<SiteConfig>;
+  catalog(name: 'archive'): Promise<ArchiveManifest>;
+  catalog(name: 'branding' | 'trabalhos'): Promise<DirectoryManifest>;
+  catalog(name: 'colagens'): Promise<ColagensManifest>;
+  catalog(name: 'music'): Promise<MusicManifest>;
+  /** A case is public only if the index lists it; anything else is `null` (→ 404). */
+  showcase(slug: string): Promise<ShowcaseCase | null>;
+  showcases(): Promise<ShowcaseCase[]>;
+};
+
+export function createDb(reader: DbReader): Db {
+  const memo = new Map<string, Promise<unknown | null>>();
+
+  function read(documentPath: string): Promise<unknown | null> {
+    let pending = memo.get(documentPath);
+    if (!pending) {
+      pending = reader(documentPath);
+      memo.set(documentPath, pending);
+      // a failed read must not stick for the rest of the request
+      pending.catch(() => memo.delete(documentPath));
+    }
+    return pending;
   }
-  return cases;
+
+  async function required(documentPath: string): Promise<unknown> {
+    const data = await read(documentPath);
+    if (data == null) {
+      throw new DbDocumentMissingError(documentPath);
+    }
+    return data;
+  }
+
+  const index = async () => parseDatabaseIndex(await required(DB_DOCUMENT.index));
+
+  async function catalog(
+    name: CatalogName
+  ): Promise<ArchiveManifest | DirectoryManifest | ColagensManifest | MusicManifest> {
+    const data = await required(DB_DOCUMENT.catalog(name));
+    if (name === 'archive') {
+      return parseArchiveManifest(data);
+    }
+    if (name === 'colagens') {
+      return parseColagensManifest(data);
+    }
+    if (name === 'music') {
+      return parseMusicManifest(data);
+    }
+    return parseDirectoryManifest(data);
+  }
+
+  async function showcase(slug: string): Promise<ShowcaseCase | null> {
+    const listed = (await index()).projects.some((project) => project.slug === slug);
+    if (!listed) {
+      return null;
+    }
+    const data = await read(DB_DOCUMENT.showcase(slug));
+    return data == null ? null : parseShowcaseCase(data);
+  }
+
+  return {
+    index,
+    site: async () => parseSiteConfig(await required(DB_DOCUMENT.site)),
+    catalog: catalog as Db['catalog'],
+    showcase,
+    async showcases() {
+      const slugs = (await index()).projects.map((project) => project.slug);
+      const cases = await Promise.all(slugs.map((slug) => showcase(slug)));
+      return cases.filter((entry): entry is ShowcaseCase => entry !== null);
+    },
+  };
 }

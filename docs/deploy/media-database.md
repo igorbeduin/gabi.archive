@@ -15,8 +15,7 @@ npm run db:ingest -- --push
 # 4. Confira, inclusive as URLs de mídia
 npm run db:check -- --remote
 
-# 5. Rebuild do Pages público (SSG: sem rebuild, nada aparece)
-npm run pages:deploy:web
+# 5. Nada a rebuildar: o site lê o banco do R2 a cada requisição (ADR 011)
 ```
 
 Commite o que o ingest escreveu em `packages/catalog/db/`: é o fallback do build e o diff revisável do que foi publicado.
@@ -159,7 +158,7 @@ Os navegadores bloqueiam áudio com som antes de uma interação. O player tenta
 
 | Sintoma | Provável causa |
 | :--- | :--- |
-| Projeto novo não aparece no site | Falta o rebuild do Pages, ou `db.json` não foi reconstruído (`npm run db:reindex -- --push`). |
+| Projeto novo não aparece no site | O `db.json` não lista o case (o site só publica slugs do índice): salve a board no admin ou rode `npm run db:reindex -- --push`. |
 | `/showcase/<slug>` dá 404 | O case não está indexado, ou o slug não está em nenhum manifesto de Directory. |
 | Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
 | Site publica conteúdo velho | O build caiu no mirror porque o bucket não respondeu. Use `GABI_DB_SOURCE=remote` no Pages para falhar em vez de servir desatualizado. |

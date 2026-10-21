@@ -38,4 +38,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # Lido no build (links "Ver Acervo"); o [vars] do wrangler.toml só
           # chega nas Functions.
-          PUBLIC_SITE_ORIGIN: https://gabi-archive.pages.dev
+          PUBLIC_SITE_ORIGIN: https://gabi-archive.beduinigor.workers.dev

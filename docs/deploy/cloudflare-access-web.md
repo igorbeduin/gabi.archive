@@ -1,6 +1,6 @@
 # Site público pré-lançamento — Cloudflare Access
 
-Até o lançamento, o portfólio (`apps/web`, projeto Pages `gabi-archive`) fica atrás de um app do **Cloudflare Access**, igual ao painel (ver [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). No lançamento o app é removido e o site fica público.
+Até o lançamento, o portfólio (`apps/web`, Worker `gabi-archive`, ADR 011) fica atrás de um app do **Cloudflare Access**, igual ao painel (ver [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). No lançamento o app é removido e o site fica público.
 
 **Estado (20/10/2026):** app `gabi-archive` criado e ativo; o site, os previews e todas as rotas respondem 302 para o login.
 
@@ -12,8 +12,9 @@ Pré-requisito: Zero Trust com plano ativo (o **Free** basta; ativado em 20/10/2
 
 1. Zero Trust → **Access controls → Applications → Add → Self-hosted**.
 2. Nome: `gabi-archive`. Hostnames:
-   - `gabi-archive.pages.dev`
-   - `*.gabi-archive.pages.dev` (previews; preview fora do app fica aberto)
+   - `gabi-archive.beduinigor.workers.dev` (Worker, ADR 011)
+   - `*-gabi-archive.beduinigor.workers.dev` (preview URLs do Worker)
+   - `gabi-archive.pages.dev` e `*.gabi-archive.pages.dev` enquanto o projeto Pages antigo existir
 3. Identity providers: desligar "Accept all" e escolher o provedor (hoje só o código por e-mail). Ligar **Instant authentication**.
 4. Policy reutilizável **`Igor + Gabi`** (Allow, regra *Emails*: `beduinigor@gmail.com` e o e-mail da Gabi).
 5. Session duration: 24 horas (ou 1 semana, se preferir menos logins).
@@ -22,9 +23,9 @@ Pré-requisito: Zero Trust com plano ativo (o **Free** basta; ativado em 20/10/2
 
 | Teste | Esperado |
 | :--- | :--- |
-| Aba anônima em `https://gabi-archive.pages.dev/` | Redireciona para `gabi-archive.cloudflareaccess.com` (pede o e-mail e envia o código) |
+| Aba anônima em `https://gabi-archive.beduinigor.workers.dev/` | Redireciona para `gabi-archive.cloudflareaccess.com` (pede o e-mail e envia o código) |
 | E-mail fora da allowlist | Não recebe código / bloqueado |
-| URL de preview `https://<hash>.gabi-archive.pages.dev/` | Também pede login |
+| Preview URL do Worker (`https://<versão>-gabi-archive.beduinigor.workers.dev/`) | Também pede login |
 | `npm run preview` / E2E locais | Sem login (Access só existe na Cloudflare) |
 
 ## No lançamento

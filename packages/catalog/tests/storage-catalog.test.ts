@@ -75,14 +75,14 @@ const baseShowcase = {
   media: [
     {
       type: 'image' as const,
-      src: '/images/showcase/leticia-piercer-01.png',
+      src: 'showcase/leticia-piercer-01.png',
       alt: 'Monograma LL',
       fullWidth: true,
       width: 1920,
       height: 1080,
     },
   ],
-  videoPreview: '/images/hover/leticia-piercer.jpg',
+  videoPreview: 'hover/leticia-piercer.jpg',
 };
 
 describe('storage catalog schemas', () => {
@@ -144,11 +144,12 @@ describe('R2 base and status helpers', () => {
 });
 
 describe('resolveMediaUrl', () => {
-  it('prefixes /images/ when explicitly passed empty string as base URL', () => {
-    expect(resolveMediaUrl('archive/a.jpg', '')).toBe('/images/archive/a.jpg');
-    expect(resolveMediaUrl('hover/langart.jpg', '')).toBe('/images/hover/langart.jpg');
-    expect(resolveMediaUrl('/images/showcase/case-01.png', '')).toBe(
-      '/images/showcase/case-01.png'
+  it('an empty base URL means the R2 bucket, never a local /images/ path (#48)', () => {
+    expect(resolveMediaUrl('archive/a.jpg', '')).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/a.jpg'
+    );
+    expect(resolveMediaUrl('/hover/langart.jpg', '')).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg'
     );
   });
 
@@ -159,7 +160,7 @@ describe('resolveMediaUrl', () => {
     expect(resolveMediaUrl('hover/langart.jpg', 'https://cdn.example/')).toBe(
       'https://cdn.example/hover/langart.jpg'
     );
-    expect(resolveMediaUrl('/images/showcase/case-01.png', 'https://cdn.example')).toBe(
+    expect(resolveMediaUrl('/showcase/case-01.png', 'https://cdn.example')).toBe(
       'https://cdn.example/showcase/case-01.png'
     );
   });
@@ -173,7 +174,7 @@ describe('resolveMediaUrl', () => {
     const hoverUrl = resolveMediaUrl('hover/langart.jpg');
     expect(hoverUrl).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg');
 
-    const showcaseUrl = resolveMediaUrl('/images/showcase/case-01.png');
+    const showcaseUrl = resolveMediaUrl('showcase/case-01.png');
     expect(showcaseUrl).toBe(
       'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/showcase/case-01.png'
     );
@@ -220,10 +221,10 @@ describe('materialize lists', () => {
     );
   });
 
-  it('listArchiveEntries supports custom base or empty string fallback', () => {
-    const entries = listArchiveEntries(parseArchiveManifest(baseArchive), '');
+  it('listArchiveEntries supports a custom base URL', () => {
+    const entries = listArchiveEntries(parseArchiveManifest(baseArchive), 'https://cdn.example');
     expect(entries.map((e) => e.title)).toEqual(['B', 'A']);
-    expect(entries[0].src).toBe('/images/archive/b.jpg');
+    expect(entries[0].src).toBe('https://cdn.example/archive/b.jpg');
   });
 
   it('listDirectoryEntries follows order and resolves hover keys to R2 by default', () => {
@@ -234,10 +235,13 @@ describe('materialize lists', () => {
     );
   });
 
-  it('listDirectoryEntries supports custom base or empty string fallback', () => {
-    const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory), '');
+  it('listDirectoryEntries supports a custom base URL', () => {
+    const entries = listDirectoryEntries(
+      parseDirectoryManifest(baseDirectory),
+      'https://cdn.example'
+    );
     expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
-    expect(entries[0].videoSrc).toBe('/images/hover/second.jpg');
+    expect(entries[0].videoSrc).toBe('https://cdn.example/hover/second.jpg');
   });
 
   it('listColagensEntries resolves stem keys and keeps the backdrop out of the piece list', () => {
@@ -286,6 +290,8 @@ describe('materialize lists', () => {
     expect(colagensBackgroundEntry(manifest)?.src).toBe(
       'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/colagem12.png'
     );
-    expect(listColagensEntries(manifest, '')[1].src).toBe('/images/colagens/a.png');
+    expect(listColagensEntries(manifest, 'https://cdn.example')[1].src).toBe(
+      'https://cdn.example/colagens/a.png'
+    );
   });
 });

@@ -13,7 +13,7 @@ interface ImportMetaEnv {
    * Set `PUBLIC_PERF=true` in `.env` / launch env. Default: unset/false.
    */
   readonly PUBLIC_PERF?: string;
-  /** Optional CDN/base for media keys (`key` → `${base}/${key}`). Empty ⇒ `/images/${key}`. */
+  /** Optional CDN/base for media keys (`key` → `${base}/${key}`). Default: the public R2 bucket. */
   readonly PUBLIC_MEDIA_BASE_URL?: string;
   /** Base of the database documents (`${base}/db.json`, …). Default: `${media}/catalogs`. */
   readonly PUBLIC_MEDIA_MANIFEST_BASE?: string;
@@ -21,4 +21,18 @@ interface ImportMetaEnv {
 
 interface ImportMeta {
   readonly env: ImportMetaEnv;
+}
+
+declare namespace App {
+  interface Locals {
+    /** Media database for this request (ADR 011). */
+    db: import('@gabi/catalog/fetch').Db;
+  }
+}
+
+/** Bindings of the site's Worker (`wrangler.jsonc`). Only `production` binds the bucket. */
+declare module 'cloudflare:workers' {
+  export const env: {
+    R2_BUCKET?: import('@gabi/catalog/fetch').DbBucket;
+  };
 }

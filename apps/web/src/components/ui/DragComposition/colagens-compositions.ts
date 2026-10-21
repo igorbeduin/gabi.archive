@@ -112,6 +112,31 @@ function getState(el: HTMLElement): PieceState {
   return state;
 }
 
+/**
+ * Posição em % do palco, não em px: o palco escala com a janela e a peça
+ * arrastada acompanha (#35, coordenadas estáveis ao redimensionar). O estado
+ * guarda px para a matemática do arraste e é ressincronizado com o DOM
+ * (`syncFromDom`) antes de cada arraste e de cada snapshot.
+ */
+type BoardSize = { width: number; height: number };
+
+function writePosition(el: HTMLElement, state: PieceState, size: BoardSize): void {
+  if (size.width > 0 && size.height > 0) {
+    el.style.left = `${round((state.x / size.width) * 100, 4)}%`;
+    el.style.top = `${round((state.y / size.height) * 100, 4)}%`;
+    return;
+  }
+  el.style.left = `${state.x}px`;
+  el.style.top = `${state.y}px`;
+}
+
+function syncFromDom(el: HTMLElement, board: HTMLElement, state: PieceState): void {
+  const boardRect = board.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  state.x = rect.left - boardRect.left;
+  state.y = rect.top - boardRect.top;
+}
+
 function applyVisual(el: HTMLElement, state: PieceState): void {
   const visual = getVisual(el);
   if (visual) {
@@ -123,10 +148,9 @@ function applyVisual(el: HTMLElement, state: PieceState): void {
   if (scaleInput && scaleInput.value !== String(state.scale)) {
     scaleInput.value = String(round(state.scale));
   }
-  if (state.positioned) {
-    el.style.left = `${state.x}px`;
-    el.style.top = `${state.y}px`;
-  }
+  // Girar e escalar não mexem na posição: só o arraste (e
+  // applyLockedPosition) a gravam. Regravar aqui com px de antes de um resize
+  // faria a peça pular (#35).
 }
 
 function applyLockedPosition(el: HTMLElement, board: HTMLElement, state: PieceState): void {
@@ -134,21 +158,18 @@ function applyLockedPosition(el: HTMLElement, board: HTMLElement, state: PieceSt
     board.appendChild(el);
   }
   el.style.position = 'absolute';
-  el.style.left = `${state.x}px`;
-  el.style.top = `${state.y}px`;
+  writePosition(el, state, board.getBoundingClientRect());
   el.style.right = 'auto';
   el.style.bottom = 'auto';
   el.style.margin = '0';
 }
 
 function ensurePixelPosition(el: HTMLElement, board: HTMLElement, state: PieceState): void {
+  // Sempre a partir do DOM: depois de um resize, o px guardado está velho.
+  syncFromDom(el, board, state);
   if (state.positioned) {
     return;
   }
-  const boardRect = board.getBoundingClientRect();
-  const rect = el.getBoundingClientRect();
-  state.x = rect.left - boardRect.left;
-  state.y = rect.top - boardRect.top;
   state.positioned = true;
   applyLockedPosition(el, board, state);
 }
@@ -251,6 +272,9 @@ function snapshotLayout(board: HTMLElement): CollagePlayPersistV1 {
     stackTop: Number.isFinite(stackTop) ? stackTop : 20,
     pieces: items.map((el) => {
       const state = getState(el);
+      if (state.positioned && rect.width > 0) {
+        syncFromDom(el, board, state);
+      }
       const record: CollagePlayPersistV1['pieces'][number] = {
         id: el.dataset.colagensPiece ?? '',
         x: round(state.x),
@@ -399,6 +423,8 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
     let startY = 0;
     let originX = 0;
     let originY = 0;
+    // O palco não muda de tamanho no meio de um arraste: mede uma vez.
+    let boardSize: BoardSize = { width: 0, height: 0 };
 
     const onPointerMove = (event: PointerEvent) => {
       if (!dragging || event.pointerId !== pointerId) {
@@ -408,7 +434,7 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
       event.stopPropagation();
       state.x = originX + (event.clientX - startX);
       state.y = originY + (event.clientY - startY);
-      applyVisual(el, state);
+      writePosition(el, state, boardSize);
     };
 
     const endDrag = (event: PointerEvent) => {
@@ -452,6 +478,7 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
         startY = event.clientY;
         originX = state.x;
         originY = state.y;
+        boardSize = board.getBoundingClientRect();
         el.classList.add('is-dragging');
         try {
           visual.setPointerCapture(event.pointerId);

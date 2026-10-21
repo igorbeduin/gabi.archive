@@ -138,7 +138,7 @@ describe('Colagens compositions', () => {
     vi.useRealTimers();
   });
 
-  it('drags from the visual and bakes left/top', () => {
+  it('drags from the visual and bakes left/top as % of the stage (#35)', () => {
     const { items } = mountBoard();
     const [flor] = items;
     const visual = flor.querySelector<HTMLElement>('[data-colagens-visual]');
@@ -151,8 +151,9 @@ describe('Colagens compositions', () => {
     pointerMove({ clientX: 160, clientY: 140 });
     pointerUp({ clientX: 160, clientY: 140 });
 
-    expect(flor.style.left).toBe('140px');
-    expect(flor.style.top).toBe('120px');
+    // 140px e 120px num palco de 800×600: a peça acompanha o palco no resize.
+    expect(flor.style.left).toBe('17.5%');
+    expect(flor.style.top).toBe('20%');
   });
 
   it('rotates from the icon without putting transform on chrome', () => {

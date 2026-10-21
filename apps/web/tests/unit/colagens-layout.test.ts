@@ -7,6 +7,9 @@ import {
   colagensLayout,
   colagensStackTop,
   REFERENCE_IDS,
+  SHEET,
+  SHEET_PCT,
+  toSheetCoords,
 } from '../../src/components/pages-content/Colagens/colagens-layout';
 
 const manifest = parseColagensManifest(
@@ -76,5 +79,40 @@ describe('colagensLayout (#34)', () => {
     for (const layout of layouts.values()) {
       expect(layout.z).toBeLessThanOrEqual(top);
     }
+  });
+});
+
+describe('prancheta (#35)', () => {
+  it('is a 2:3 portrait sheet centred on the stage, inside the free centre', () => {
+    expect(SHEET.width / SHEET.height).toBeCloseTo(2 / 3, 2);
+    expect(SHEET_PCT.left + SHEET_PCT.width / 2).toBeCloseTo(50, 0);
+    expect(SHEET_PCT.left).toBeGreaterThan(35);
+    expect(SHEET_PCT.left + SHEET_PCT.width).toBeLessThan(65);
+  });
+
+  it('converts a piece rect to sheet fractions, the same at any window size', () => {
+    const at = (scale: number) => {
+      const sheet = {
+        x: SHEET.x * scale + 10,
+        y: SHEET.y * scale + 5,
+        width: SHEET.width * scale,
+        height: SHEET.height * scale,
+      };
+      const piece = {
+        x: (SHEET.x + 100) * scale + 10,
+        y: (SHEET.y + 200) * scale + 5,
+        width: 80 * scale,
+        height: 60 * scale,
+      };
+      return toSheetCoords(piece, sheet);
+    };
+    const small = at(1366 / 1600);
+    const big = at(2560 / 1600);
+    expect(small.x).toBeCloseTo(100 / SHEET.width, 6);
+    expect(small.y).toBeCloseTo(200 / SHEET.height, 6);
+    expect(big).toEqual(
+      expect.objectContaining({ x: expect.closeTo(small.x, 6), y: expect.closeTo(small.y, 6) })
+    );
+    expect(big.width).toBeCloseTo(small.width, 6);
   });
 });

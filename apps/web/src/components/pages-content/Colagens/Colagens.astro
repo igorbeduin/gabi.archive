@@ -5,20 +5,27 @@
  * Each piece is DragComposition (grab-to-move) + RotateComposition (icon above)
  * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
  * Pieces start in two side trays on a 16:9 stage (#34, `colagens-layout.ts`);
- * the centre is left for the sheet (#35). Layout persists in localStorage
+ * the centre holds the sheet (#35): white 2:3 card, star pin and the title,
+ * all below the pieces and transparent to the pointer. Layout persists in localStorage
  * (`COLAGENS_STORAGE_KEY`).
  */
 import { listColagensEntries } from '@gabi/catalog/fetch';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
+import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
 import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
-import { colagensLayout, colagensStackTop, type PieceLayout } from './colagens-layout';
+import { colagensLayout, colagensStackTop, type PieceLayout, SHEET_PCT } from './colagens-layout';
 import './Colagens.styles.scss';
 
 const manifest = await Astro.locals.db.catalog('colagens');
 const pieces = listColagensEntries(manifest);
 const layouts = colagensLayout(pieces);
 const stackTop = colagensStackTop(layouts);
+
+const sheetStyle = `left:${SHEET_PCT.left}%;top:${SHEET_PCT.top}%;width:${SHEET_PCT.width}%;height:${SHEET_PCT.height}%`;
+
+/** Título da prancheta, uma palavra por linha (#35). PT; o EN entra com o i18n (#70). */
+const TITLE_LINES = ['Faça', 'Uma', 'Colagem'] as const;
 
 function pieceStyle(layout: PieceLayout): string {
   return `left:${layout.left}%;top:${layout.top}%;width:${layout.width}%;z-index:${layout.z}`;
@@ -36,6 +43,21 @@ function pieceStyle(layout: PieceLayout): string {
     </button>
   </div>
   <div class="colagens__board">
+    <div class="colagens__sheet" data-colagens-sheet style={sheetStyle} aria-hidden="true">
+      <img class="colagens__pin" src="/images/alfinete-estrela.png" alt="" width="117" height="113" draggable="false" />
+    </div>
+    <h2 class="colagens__title">
+      {
+        TITLE_LINES.map((line, index) => (
+          <DynamicTitle
+            text={line}
+            tag="span"
+            preserveCase
+            class={`colagens__title-line colagens__title-line--${index + 1}`}
+          />
+        ))
+      }
+    </h2>
     <div
       class="collage"
       role="region"

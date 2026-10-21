@@ -18,6 +18,8 @@
   width: min(100%, calc(#{$viewport-height} * 16 / 9));
   height: auto;
   aspect-ratio: 16 / 9;
+  // Título e prancheta medem em `cqw` do palco: escalam junto com as peças.
+  container-type: inline-size;
   overflow: visible;
   background-color: transparent;
   border-radius: 0;
@@ -82,6 +84,69 @@
 .colagens .collage {
   position: absolute;
   inset: 0;
+  z-index: 2;
+}
+
+// Prancheta (#35): folha branca 2:3, cantos de ~30px na prancha de 1600px.
+// Fica por baixo das peças; uma peça que passa da borda continua visível
+// (o recorte só acontece na exportação, #36).
+.colagens__sheet {
+  position: absolute;
+  z-index: 0;
+  background-color: $color-sheet;
+  border-radius: 1.9cqw; // ~30px na prancha de 1600px
+  pointer-events: none;
+}
+
+// Alfinete-estrela, decoração fixa no meio da borda de cima.
+.colagens__pin {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 11%; // ~50px numa folha de 446px
+  height: auto;
+  transform: translate(-50%, -45%); // pendurado na borda de cima
+  user-select: none;
+}
+
+// "Faça / Uma / Colagem": a 1ª linha cruza a borda esquerda da folha, a do
+// meio fica no centro, a última cruza a borda direita (página 15).
+.colagens__title {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  font-weight: inherit;
+  pointer-events: none;
+  user-select: none;
+  color: $color-text-dark;
+
+  .dynamic-title__pixel,
+  .dynamic-title__display {
+    font-size: 5.9cqw; // ~94px na prancha de 1600px
+  }
+}
+
+.colagens__title-line {
+  position: absolute;
+
+  // Posições da página 15 (px na prancha 1600×900): "Make" começa em x≈390,
+  // o "A" fica no centro (y≈415), "Collage" termina em x≈1210.
+  &--1 {
+    left: 24.4%;
+    top: 23%;
+  }
+
+  &--2 {
+    left: 50%;
+    top: 40.5%;
+    transform: translateX(-50%);
+  }
+
+  &--3 {
+    right: 24.4%;
+    top: 60%;
+  }
 }
 
 .colagens__piece {

@@ -15,7 +15,15 @@ export default defineConfig({
   output: 'server',
   // Vitest (jsdom) carrega este config via getViteConfig; o plugin Vite da
   // Cloudflare rejeita esse ambiente, então os testes unitários ficam sem ele.
-  adapter: process.env.VITEST ? undefined : cloudflare(),
+  adapter: process.env.VITEST
+    ? undefined
+    : cloudflare({
+        // Sem astro:assets: nada de binding de Cloudflare Images no Worker.
+        imageService: 'passthrough',
+      }),
+  // O site não usa sessões; sem isto o adapter cria um binding KV `SESSION`
+  // e o deploy precisa de permissão de KV.
+  session: false,
   vite: {
     resolve: {
       alias: {

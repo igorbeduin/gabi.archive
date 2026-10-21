@@ -1,11 +1,16 @@
 /**
- * Toast de save. As boards não apagam bytes substituídos ou removidos: o site
- * público é SSG e continua apontando para as chaves antigas até o próximo
- * build (#42). Nem o save nem o deploy limpam esses órfãos; a limpeza é
- * separada.
+ * Toast de save. O site lê o banco a cada requisição (ADR 011), então o save
+ * já está no ar; os arquivos removidos ou trocados saem do bucket logo depois
+ * (#60, `lib/media-janitor.ts`).
  */
-export const SAVED_TOAST =
-  'Salvo no R2. Os arquivos antigos continuam no bucket (o site no ar os usa até o próximo deploy).';
+export const SAVED_TOAST = 'Salvo no R2. O site já mostra a versão nova.';
+
+/** Toast quando o save entrou mas parte dos arquivos antigos ficou no bucket. */
+export function leftoverMediaToast(failed: readonly string[]): string {
+  const shown = failed.slice(0, 3).join(', ');
+  const more = failed.length > 3 ? ` e mais ${failed.length - 3}` : '';
+  return `Salvo no R2, mas ${failed.length} arquivo(s) antigo(s) não saíram do bucket (${shown}${more}). Salve de novo para tentar.`;
+}
 
 export function escapeHtml(value: string): string {
   return value

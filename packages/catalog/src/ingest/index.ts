@@ -33,6 +33,7 @@ export {
   type ProjectSource,
   planProjects,
 } from './plan-projects.ts';
+export { type PreviousState, readPreviousState } from './previous-state.ts';
 export {
   type ArchiveSidecar,
   ArchiveSidecarSchema,

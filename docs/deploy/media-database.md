@@ -154,6 +154,14 @@ npm run db:check
 git add packages/catalog/db && git commit
 ```
 
+## Mídia removida ou trocada no admin (#60)
+
+O admin é o dono do ciclo de vida das mídias. Ao salvar uma board (Acervo, Branding, Trabalhos, Colagens, Música), o que saiu do documento — item removido, arquivo trocado, hover novo, anexo apagado, ou um upload trocado antes do save — **sai do bucket logo depois** de o documento novo estar gravado (`POST /api/media/prune`). O servidor relê o banco no R2 e não apaga chave que ainda esteja em uso (por outra board ou por um save concorrente). Se o banco não puder ser lido, nada é apagado.
+
+Se a remoção falhar, o save continua valendo: o toast lista o que ficou, a board fica com **Salvar** habilitado e o próximo save tenta de novo.
+
+**Órfãos antigos** (de antes do #60, ou de um save que fechou a aba no meio): **`/admin/limpeza`** lista os objetos sob os prefixos de mídia sem referência no banco e enviados há mais de 24 h (`GET /api/media/orphans`), e apaga depois de confirmar. Não precisa de token: usa o binding R2 das Functions do admin.
+
 ## Música do site (#39)
 
 As faixas do player global são geridas só pelo painel, em **`/admin/music`**: enviar `.mp3`/`.ogg` (a duração é lida do arquivo), reordenar, editar título, artista e crédito/licença, escolher o modo (playlist em loop, aleatória, uma faixa em loop) e apagar. Salvar grava `catalogs/music.manifest.json`, reindexa o `db.json` e apaga do bucket os arquivos removidos ou trocados. O site lê o manifesto em runtime: não precisa de deploy nem de `db:pull`, e não há pasta de origem nem cópia no mirror.

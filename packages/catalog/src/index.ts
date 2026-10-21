@@ -33,6 +33,7 @@ export {
   listColagensEntries,
   listDirectoryEntries,
 } from './entries';
+export { droppedMediaKeys, type MediaState, mediaObjectKeys } from './media-objects';
 export {
   DEFAULT_R2_MEDIA_BASE,
   getManifestBaseUrl,

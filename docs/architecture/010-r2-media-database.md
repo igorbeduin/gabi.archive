@@ -109,6 +109,7 @@ Fontes, favicons e a arte da Home (`apps/web/public/`) continuam no bundle do Pa
 - `npm run catalogs:check` virou apelido de `npm run db:check`, que valida o banco inteiro (documentos, invariantes, cases faltando, chaves de mídia) e, com `--remote`, faz HEAD em cada URL.
 - Os CLIs rodam em `node --experimental-strip-types`, então todo import relativo dentro de `src/ingest` e `scripts` carrega a extensão `.ts` — e `allowImportingTsExtensions` entra nos tsconfigs que veem esses arquivos.
 - Ids derivados de nome de arquivo significam que **renomear um arquivo na origem cria um objeto novo** e deixa o antigo órfão. `db:ingest --push --prune` limpa; sem `--prune`, os órfãos ficam (alinhado ao item 7.8, que manda não apagar mídia sem confirmação).
+- **Adendo (#60, 21/10/2026):** com o site lendo o banco em runtime (ADR 011), o admin passou a apagar do bucket a mídia que sai de um documento salvo (`POST /api/media/prune`, que confere a referência no R2 antes de apagar), e `/admin/limpeza` limpa os órfãos antigos. Isso reverte o #42, que guardava os bytes enquanto o site era SSG.
 - A suíte E2E ainda fixa `langart` e `leticia-piercer` em asserções de conteúdo (hover escuro vs. claro, número de seções). Quando o material definitivo entrar via ingest, essas asserções precisam ser reescritas junto — não é regressão, é o preço de testar conteúdo real.
 - Itens do hub afetados: **7.33** e o "fora de escopo" do ADR 008 ficam fechados; **7.1** (conteúdo editorial) e **6.4 / 6.6** (peças reais) passam a depender de rodar o ingest, não de escrever JSON.
 

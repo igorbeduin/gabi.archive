@@ -17,6 +17,7 @@ import {
   deleteShowcase,
   fetchCatalogFromR2,
   fetchShowcaseFromR2,
+  pruneMedia,
   putCatalog,
   putShowcase,
   reindexDatabase,
@@ -26,6 +27,7 @@ import {
   bulkDeleteLabel,
   clearSelection,
   escapeHtml,
+  leftoverMediaToast,
   moveId,
   SAVED_TOAST,
   selectVisible,
@@ -34,6 +36,7 @@ import {
   uniqueId,
 } from '@lib/board-ui';
 import { isCleanSave, partialSaveMessage, writeDirectoryCases } from '@lib/directory-save';
+import { createMediaJanitor } from '@lib/media-janitor';
 import {
   extFromFile,
   mediaTypeFromFile,
@@ -117,6 +120,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   let dirty = false;
   let saving = false;
   const pendingCaseDeletes = new Set<string>();
+  const janitor = createMediaJanitor(pruneMedia);
+
+  function mediaState(current: DirectoryManifest) {
+    return { directories: { [category]: current }, cases: Object.values(cases) };
+  }
   const bulkSelected = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
@@ -317,6 +325,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const key = versionedObjectKey('hover', item.slug, file);
     const size = await readImageSize(file);
     await uploadMedia(file, key);
+    janitor.track(key);
     item.hover = {
       key,
       width: size.width,
@@ -342,9 +351,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const ext = extFromFile(file);
       formats = await uploadStill(file, stem, ext, { upload: uploadMedia, encode: encodeWebp });
       src = `${stem}.${ext}`;
+      janitor.track(src);
     } else {
       src = versionedObjectKey('showcase', item.slug, file);
       await uploadMedia(file, src);
+      janitor.track(src);
     }
     const showcase = caseFor(item);
     const media: ShowcaseMediaItem = {
@@ -409,6 +420,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       otherSlugs = directorySlugs(await fetchOtherListing().catch(() => null));
       cases = await loadCases(loaded);
       manifest = loaded;
+      janitor.reset(mediaState(loaded));
       setR2Status(true);
       markDirty(false);
       renderList();
@@ -649,9 +661,15 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           showToast(root, partialSaveMessage(result), 10000);
           return;
         }
-        markDirty(false);
+        // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.
+        const leftover = await janitor.afterSave(mediaState(current));
+        markDirty(leftover.length > 0);
         renderList();
-        showToast(root, SAVED_TOAST);
+        showToast(
+          root,
+          leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
+          leftover.length ? 10000 : undefined
+        );
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {

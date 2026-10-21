@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].ts';
 import { onRequestPost as onReindexPost } from '../../functions/api/db/reindex.ts';
+import { onRequestGet as onOrphansGet } from '../../functions/api/media/orphans.ts';
+import { onRequestPost as onPrunePost } from '../../functions/api/media/prune.ts';
 import { onRequestPost } from '../../functions/api/media/upload.ts';
 import { onRequestDelete } from '../../functions/api/media.ts';
 import { onRequestPut as onShowcasePut } from '../../functions/api/showcase/[slug].ts';
@@ -332,5 +334,107 @@ describe('media routes only touch media prefixes (#47)', () => {
     });
     assert.equal(res.status, 400);
     assert.equal(store.size, 0);
+  });
+});
+
+/** Bucket com listagem por prefixo e data de upload (para os órfãos). */
+function listingBucket(objects: Record<string, { body: string; uploaded?: Date }>): R2BucketLike {
+  const store = new Map(Object.entries(objects));
+  return {
+    async get(key: string) {
+      const object = store.get(key);
+      return object
+        ? { text: async () => object.body, json: async () => JSON.parse(object.body) as unknown }
+        : null;
+    },
+    async put(key: string, value: string) {
+      store.set(key, { body: String(value), uploaded: new Date() });
+    },
+    async delete(key: string) {
+      store.delete(key);
+    },
+    async list(options?: { prefix?: string }) {
+      return {
+        objects: [...store.entries()]
+          .filter(([key]) => key.startsWith(options?.prefix ?? ''))
+          .map(([key, object]) => ({ key, uploaded: object.uploaded })),
+      };
+    },
+    has: (key: string) => store.has(key),
+  } as R2BucketLike & { has(key: string): boolean };
+}
+
+const OLD = new Date('2026-01-01T00:00:00Z');
+
+function dbObjects() {
+  const doc = (value: unknown) => ({ body: JSON.stringify(value), uploaded: OLD });
+  const directory = (category: 'branding' | 'trabalhos') => ({
+    version: 1,
+    catalog: 'directory',
+    category,
+    order: [],
+    items: {},
+  });
+  return {
+    'catalogs/db.json': doc({}),
+    'catalogs/archive.manifest.json': doc(archiveManifest),
+    'catalogs/branding.manifest.json': doc(directory('branding')),
+    'catalogs/trabalhos.manifest.json': doc(directory('trabalhos')),
+    // archiveManifest usa archive/ph-1.jpg (chave com extensão).
+    'archive/ph-1.jpg': { body: 'bytes', uploaded: OLD },
+    'archive/velho.jpg': { body: 'bytes', uploaded: OLD },
+    'archive/recem-enviado.jpg': { body: 'bytes', uploaded: new Date() },
+  };
+}
+
+function pruneRequest(keys: unknown) {
+  return new Request('https://admin.test/api/media/prune', {
+    method: 'POST',
+    body: JSON.stringify({ keys }),
+  });
+}
+
+describe('POST /api/media/prune (#60)', () => {
+  it('deletes keys the database no longer uses and keeps the ones it still uses', async () => {
+    const bucket = listingBucket(dbObjects()) as R2BucketLike & { has(key: string): boolean };
+    const res = await onPrunePost({
+      request: pruneRequest(['archive/velho.jpg', 'archive/ph-1.jpg']),
+      env: { R2_BUCKET: bucket },
+    });
+    assert.equal(res.status, 200);
+    const body = await readJson(res);
+    assert.deepEqual(body.deleted, ['archive/velho.jpg']);
+    assert.deepEqual(body.kept, ['archive/ph-1.jpg']);
+    assert.equal(bucket.has('archive/velho.jpg'), false);
+    assert.equal(bucket.has('archive/ph-1.jpg'), true);
+  });
+
+  it('refuses database documents and malformed lists', async () => {
+    const bucket = listingBucket(dbObjects()) as R2BucketLike & { has(key: string): boolean };
+    for (const keys of [['catalogs/db.json'], 'archive/velho.jpg', undefined]) {
+      const res = await onPrunePost({ request: pruneRequest(keys), env: { R2_BUCKET: bucket } });
+      assert.equal(res.status, 400);
+    }
+    assert.equal(bucket.has('catalogs/db.json'), true);
+  });
+
+  it('deletes nothing when the database cannot be read', async () => {
+    const objects = dbObjects() as Record<string, { body: string; uploaded?: Date }>;
+    delete objects['catalogs/db.json'];
+    const bucket = listingBucket(objects) as R2BucketLike & { has(key: string): boolean };
+    const res = await onPrunePost({
+      request: pruneRequest(['archive/velho.jpg']),
+      env: { R2_BUCKET: bucket },
+    });
+    assert.equal(res.status, 500);
+    assert.equal(bucket.has('archive/velho.jpg'), true);
+  });
+});
+
+describe('GET /api/media/orphans (#60)', () => {
+  it('lists unused media older than 24 h, not documents nor fresh uploads', async () => {
+    const res = await onOrphansGet({ env: { R2_BUCKET: listingBucket(dbObjects()) } });
+    assert.equal(res.status, 200);
+    assert.deepEqual((await readJson(res)).orphans, ['archive/velho.jpg']);
   });
 });

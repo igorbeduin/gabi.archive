@@ -6,11 +6,18 @@ import {
   resolveMediaImageUrl,
   resolveMediaUrl,
 } from '@gabi/catalog';
-import { fetchCatalogFromR2, putCatalog, reindexDatabase, uploadMedia } from '@lib/admin-api';
+import {
+  fetchCatalogFromR2,
+  pruneMedia,
+  putCatalog,
+  reindexDatabase,
+  uploadMedia,
+} from '@lib/admin-api';
 import {
   bulkDeleteLabel,
   clearSelection,
   escapeHtml,
+  leftoverMediaToast,
   moveId,
   SAVED_TOAST,
   selectVisible,
@@ -18,6 +25,7 @@ import {
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
+import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
 
@@ -93,6 +101,7 @@ function bindBrokenImageFallback(host: HTMLElement) {
 
 export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   let manifest: ArchiveManifest | null = null;
+  const janitor = createMediaJanitor(pruneMedia);
   let selectedId: string | null = null;
   let search = '';
   let dirty = false;
@@ -247,6 +256,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       upload: uploadMedia,
       encode: encodeWebp,
     });
+    janitor.track(`${stem}.${ext}`);
     item.key = stem;
     item.width = size.width;
     item.height = size.height;
@@ -264,6 +274,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   async function loadFromR2() {
     try {
       manifest = parseArchiveManifest(await fetchCatalogFromR2('archive'));
+      janitor.reset({ archive: manifest });
       setR2Status(true);
       markDirty(false);
       renderList();
@@ -436,9 +447,15 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         parseArchiveManifest(current);
         await putCatalog('archive', current);
         await reindexDatabase();
-        markDirty(false);
+        // Só depois do documento novo gravado: o que saiu dele sai do bucket.
+        const leftover = await janitor.afterSave({ archive: current });
+        markDirty(leftover.length > 0);
         renderList();
-        showToast(root, SAVED_TOAST);
+        showToast(
+          root,
+          leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
+          leftover.length ? 10000 : undefined
+        );
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {

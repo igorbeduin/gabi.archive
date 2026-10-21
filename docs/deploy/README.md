@@ -11,7 +11,7 @@ Estado conferido em 21/10/2026 (`wrangler pages project list`, `wrangler deploym
 | **Site** (`apps/web`) | Worker `gabi-archive` com assets estáticos, SSR (ADR 011) | `https://gabi-archive.beduinigor.workers.dev` | `apps/web/wrangler.jsonc` (env `production`) | GitHub Actions → `deploy-web.yml` → `npm run deploy:web` (`astro build` com `CLOUDFLARE_ENV=production` + `wrangler deploy`) |
 | **Admin** (`apps/admin`) | Pages `gabi-archive-admin`, Direct Upload (sem Git) + Pages Functions | `https://gabi-archive-admin.pages.dev/admin` | `apps/admin/wrangler.toml` | GitHub Actions → `deploy-admin.yml` → `npm run pages:deploy:admin` (`astro build` + `wrangler pages deploy dist --branch=main`) |
 | **Banco + mídia** | Bucket R2 `gabi-archive-media` | Leitura pública por `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` | — | Escrito só pelo admin (e pelo `db:ingest --push`). Ver [`media-database.md`](./media-database.md) e a #49 (configuração do bucket) |
-| Pages antigo `gabi-archive` | Pages **ligado ao Git** | `https://gabi-archive.pages.dev` | — | **Legado.** Ainda builda a cada push (integração Git do dashboard), mas não é mais o site. Remoção adiada: #82, que espera a #69. Não aponte nada para ele |
+| Pages antigo `gabi-archive` | Pages **ligado ao Git** | `https://gabi-archive.pages.dev` | — | **Legado.** A integração Git do dashboard continua ativa: cada push de branch gera um deploy de preview (`<id>.gabi-archive.pages.dev`, atrás do Access) e cada push na `main` gera um build de produção que **falha** (visto em `wrangler pages deployment list`, 21/10/2026). Não é o site e não serve de preview confiável. Remoção adiada: #82, que espera a #69. Não aponte nada para ele |
 
 Os dois apps ficam atrás do **Cloudflare Access** (Zero Trust, policy `Igor + Gabi`): o admin sempre ([`cloudflare-access-admin.md`](./cloudflare-access-admin.md)), o site até o lançamento ([`cloudflare-access-web.md`](./cloudflare-access-web.md)).
 
@@ -24,7 +24,7 @@ push na main ──► CI: quality + e2e ──► changes ──► deploy-web 
 ```
 
 - O filtro está no job `changes` de `.github/workflows/ci.yml`. "Compartilhado" = `packages/`, `package.json`/`package-lock.json`, `.node-version` e o próprio `ci.yml`.
-- **Sem previews por PR.** Nenhum dos dois workflows publica branch. O Access do site já cobre as preview URLs do Worker (`*-gabi-archive.beduinigor.workers.dev`) caso um dia elas sejam usadas.
+- **Sem previews por PR.** Nenhum dos dois workflows publica branch (os previews que aparecem no Pages antigo vêm da integração Git legada, acima). O Access do site já cobre as preview URLs do Worker (`*-gabi-archive.beduinigor.workers.dev`) caso um dia elas sejam usadas.
 - **Deploy manual:** Actions → `Deploy web` / `Deploy admin` → *Run workflow* (`workflow_dispatch`). Localmente, `npm run deploy:web` / `npm run pages:deploy:admin` com `CLOUDFLARE_API_TOKEN` no ambiente.
 - **Conteúdo não precisa de deploy.** O site lê o banco do R2 a cada requisição (ADR 011): o que o admin salva aparece na próxima visita. Deploy só é necessário para mudanças de código.
 
@@ -59,10 +59,10 @@ O `wrangler.jsonc` não declara `vars` nem segredos para o Worker.
 | `R2_BUCKET` (binding) | Runtime (Functions) | `wrangler.toml` | `gabi-archive-media` | Leitura e escrita do banco e da mídia |
 | `REQUIRE_CF_ACCESS` | Runtime | `wrangler.toml` `[vars]` | `1` | Functions recusam requisição sem JWT do Access |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | Runtime | `wrangler.toml` `[vars]` | team `gabi-archive.cloudflareaccess.com`, AUD do app | Validação do JWT (#47). Recriou o app do Access → atualize o AUD |
-| `PUBLIC_SITE_ORIGIN` | Build e runtime | `deploy-admin.yml` (build) e `wrangler.toml` | `https://gabi-archive.beduinigor.workers.dev` | Links "Ver no site" do admin |
-| `PUBLIC_MEDIA_BASE_URL` | Build e runtime | `wrangler.toml` | r2.dev acima | Prévias de mídia no admin |
+| `PUBLIC_SITE_ORIGIN` | Build | `deploy-admin.yml` | `https://gabi-archive.beduinigor.workers.dev` | Links "Ver no site" do admin |
+| `PUBLIC_MEDIA_BASE_URL` | Build | não definida no CI | default = r2.dev acima | Prévias de mídia no admin |
 
-Nada é definido no dashboard do Pages: o `wrangler pages deploy` publica as `[vars]` do `wrangler.toml`.
+O admin é estático (sem adapter): as variáveis `PUBLIC_*` entram no `astro build` e as `[vars]` do `wrangler.toml` só chegam às Functions. As cópias de `PUBLIC_SITE_ORIGIN` e `PUBLIC_MEDIA_BASE_URL` no `wrangler.toml` não são lidas por nenhuma Function. O binding e as `[vars]` vêm do `wrangler.toml` no `wrangler pages deploy`; a configuração do projeto não depende do dashboard.
 
 ### Pages antigo `gabi-archive` (legado)
 

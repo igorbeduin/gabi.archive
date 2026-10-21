@@ -177,6 +177,6 @@ Os navegadores bloqueiam áudio com som antes de uma interação. O player tenta
 | Projeto novo não aparece no site | O `db.json` não lista o case (o site só publica slugs do índice): salve a board no admin ou rode `npm run db:reindex -- --push`. |
 | `/showcase/<slug>` dá 404 | O case não está indexado, ou o slug não está em nenhum manifesto de Directory. |
 | Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
-| Site mostra conteúdo velho | O site lê o R2 a cada requisição (ADR 011); os documentos têm `max-age=60`, então espere um minuto. Se continuar, confira se o save terminou com "Salvo no R2". |
+| Site mostra conteúdo velho | Hoje não há cache: o site lê o R2 a cada requisição (ADR 011; o cache de 60 s da borda só vem com domínio próprio, #49). Recarregue; se continuar, confira se o save terminou com "Salvo no R2". |
 | `db:check` reclama de contagem | `npm run db:reindex`. |
 | Página dá erro 500 falando de `site.json` | O documento sumiu do bucket ou está inválido. O site precisa dele em toda página; restaure pelo admin ou suba a versão do mirror conferindo antes. |

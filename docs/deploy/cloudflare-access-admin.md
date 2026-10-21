@@ -21,7 +21,7 @@ This round: **no custom domain**. Allowlist starts with the operator Gmail (`Bed
 
 Google OAuth **still needs the Cloud Console client** (section 2). Until that Client ID/Secret is pasted under Identity providers → Google, Access authenticates with the **Cloudflare** login method (restricted to this account’s members) and the same email allowlist. After Google is saved: set the Access app to **Google only** + Instant authentication (section 3–4).
 
-Admin production env (set on the Pages project, both Production and Preview):
+Admin env, declared in `apps/admin/wrangler.toml` (`[vars]`, published by `wrangler pages deploy`) and, for the `PUBLIC_*` build values, in `.github/workflows/deploy-admin.yml`. Build × runtime details: [`README.md`](./README.md#admin-pages-gabi-archive-admin).
 
 | Name | Value |
 | :--- | :--- |
@@ -34,7 +34,7 @@ Admin production env (set on the Pages project, both Production and Preview):
 
 The public site renders every page per request in its Worker and reads these documents through its R2 binding (ADR 011): a save in the admin shows up on the next visit, without a rebuild.
 
-The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `POST /api/media/prune`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`, `DELETE /api/showcase/:slug`, `PUT /api/config/site`, `POST /api/db/reindex`; read-only `GET /api/catalogs/:name` and `GET /api/media/orphans`. All sit behind Access. Deploy topology and variables: [`README.md`](./README.md).
+The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `POST /api/media/prune`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`, `DELETE /api/showcase/:slug`, `PUT /api/config/site`, `POST /api/db/reindex`; read-only `GET /api/catalogs/:name`, `GET /api/config/site` and `GET /api/media/orphans`. All sit behind Access. Deploy topology and variables: [`README.md`](./README.md).
 
 ## 1. Pages project and deploy
 

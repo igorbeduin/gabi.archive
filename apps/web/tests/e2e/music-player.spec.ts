@@ -109,4 +109,29 @@ test.describe('Music player (#39)', () => {
     await expect(player(page)).toHaveAttribute('data-state', 'paused');
     expect(await page.evaluate(() => localStorage.getItem('gabi-music'))).toBe('paused');
   });
+
+  test('follows voltar to light text on a dark hover (#81)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'directory hover is desktop-only');
+    await mockMusic(page, MANIFEST);
+    await page.goto('/branding');
+    await expect(player(page)).toBeVisible();
+    await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
+
+    // Langart: black behind the top-right corner.
+    await page.locator('.video-hover-trigger').first().hover();
+    await expect(player(page)).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
+    await expect(page.locator('#return-button')).toHaveAttribute('data-hover-bg', 'dark');
+    await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
+
+    await page.mouse.move(2, 2);
+    await expect(player(page)).not.toHaveAttribute('data-hover-bg', { timeout: 2000 });
+    await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
+  });
+
+  test('uses light text on /contato', async ({ page }) => {
+    await mockMusic(page, MANIFEST);
+    await page.goto('/contato');
+    await expect(player(page)).toBeVisible();
+    await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
+  });
 });

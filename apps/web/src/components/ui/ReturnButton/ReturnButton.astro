@@ -36,8 +36,8 @@
             pointer-events: none;
         }
 
-        // Mídia de hover amostrada atrás deste controle (hover-luminance.ts).
-        &--on-dark {
+        // Mídia de hover escura atrás do canto (lib/hover-contrast.ts).
+        &[data-hover-bg='dark'] {
             color: $color-text-light;
         }
 
@@ -59,7 +59,7 @@
 </style>
 
 <script>
-    import { isHoverBackgroundDark } from "../../../lib/hover-luminance";
+    import { bindHoverContrast } from "../../../lib/hover-contrast";
 
     function initReturnButton() {
         const btn = document.getElementById("return-button");
@@ -86,49 +86,12 @@
         btn.addEventListener("click", handleClick);
         updateVisibility();
         document.addEventListener("astro:page-load", updateVisibility);
-        bindHoverContrast(btn);
-    }
-
-    /**
-     * Amostra a mídia de hover *atrás* do voltar (object-fit: cover) e
-     * troca para texto claro quando o contraste do preto cair.
-     * Token evita aplicar o resultado de um hover que já saiu.
-     */
-    function bindHoverContrast(btn: HTMLElement) {
-        if (btn.dataset.contrastBound === "true") {
-            return;
-        }
-        btn.dataset.contrastBound = "true";
-
-        let contrastToken = 0;
-
-        function clearContrast() {
-            contrastToken += 1;
-            btn.removeAttribute("data-hover-bg");
-            btn.classList.remove("return-button--on-dark");
-        }
-
-        async function handlePlay(e: Event) {
-            const src = (e as CustomEvent<{ src: string }>).detail?.src;
-            if (!src) {
-                return;
-            }
-            const token = (contrastToken += 1);
-            const dark = await isHoverBackgroundDark(src, {
-                viewWidth: window.innerWidth,
-                viewHeight: window.innerHeight,
-                region: btn.getBoundingClientRect(),
-            });
-            if (token !== contrastToken) {
-                return;
-            }
-            btn.dataset.hoverBg = dark ? "dark" : "light";
-            btn.classList.toggle("return-button--on-dark", dark);
-        }
-
-        window.addEventListener("video-play", handlePlay);
-        window.addEventListener("video-stop", clearContrast);
-        document.addEventListener("astro:before-preparation", clearContrast);
+        // "voltar" e o player de música dividem o canto e a mesma cor (#81).
+        bindHoverContrast(() =>
+            [btn, document.querySelector("[data-music-player]")].filter(
+                (el): el is HTMLElement => el instanceof HTMLElement
+            )
+        );
     }
 
     initReturnButton();

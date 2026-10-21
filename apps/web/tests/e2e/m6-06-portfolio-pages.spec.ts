@@ -269,7 +269,6 @@ test.describe('Return button contrast on directory hover', () => {
     await page.locator('.video-hover-trigger').first().hover();
 
     await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
-    await expect(btn).toHaveClass(/return-button--on-dark/);
     await expect(btn).toHaveCSS('color', 'rgb(245, 245, 240)');
   });
 
@@ -280,7 +279,7 @@ test.describe('Return button contrast on directory hover', () => {
     await page.locator('.video-hover-trigger').nth(1).hover();
 
     await expect(btn).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
-    await expect(btn).not.toHaveClass(/return-button--on-dark/);
+    await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 
   test('should restore voltar after leaving hover', async ({ page }) => {
@@ -292,7 +291,7 @@ test.describe('Return button contrast on directory hover', () => {
 
     await page.mouse.move(2, 2);
     await expect(btn).not.toHaveAttribute('data-hover-bg', { timeout: 2000 });
-    await expect(btn).not.toHaveClass(/return-button--on-dark/);
+    await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 });
 

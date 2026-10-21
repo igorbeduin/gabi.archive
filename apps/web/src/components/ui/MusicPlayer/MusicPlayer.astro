@@ -28,6 +28,12 @@
 <style lang="scss">
     .music-player {
         pointer-events: auto;
+        transition: color $transition-fast $ease-default;
+
+        // Mesma cor do "voltar" sobre a mídia de hover (lib/hover-contrast.ts, #81).
+        &[data-hover-bg='dark'] {
+            color: $color-text-light;
+        }
 
         &[hidden] {
             display: none;

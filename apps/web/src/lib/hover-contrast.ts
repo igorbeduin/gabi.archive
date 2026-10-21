@@ -1,0 +1,72 @@
+/**
+ * Contraste dos controles do canto superior direito ("voltar" e música) sobre
+ * a mídia de hover das listagens (#81).
+ *
+ * Os dois controles ficam empilhados no mesmo canto, então compartilham uma
+ * única amostra: a união dos retângulos visíveis. Cada controle recebe o
+ * mesmo `data-hover-bg` (`dark` | `light`) e o CSS de cada um decide a cor.
+ */
+
+import { isHoverBackgroundDark } from './hover-luminance';
+
+export type RectLike = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>;
+
+/** Union of the non-empty rects (hidden controls measure 0×0), or null. */
+export function unionRect(rects: readonly RectLike[]): RectLike | null {
+  const visible = rects.filter((r) => r.width > 0 && r.height > 0);
+  if (visible.length === 0) {
+    return null;
+  }
+  const left = Math.min(...visible.map((r) => r.x));
+  const top = Math.min(...visible.map((r) => r.y));
+  const right = Math.max(...visible.map((r) => r.x + r.width));
+  const bottom = Math.max(...visible.map((r) => r.y + r.height));
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * Liga o contraste uma única vez (os controles têm `transition:persist`).
+ * `getTargets` é chamado a cada hover para pegar os nós vivos.
+ * Token evita aplicar o resultado de um hover que já saiu.
+ */
+export function bindHoverContrast(getTargets: () => HTMLElement[]): void {
+  const root = document.documentElement;
+  if (root.dataset.hoverContrastBound === 'true') {
+    return;
+  }
+  root.dataset.hoverContrastBound = 'true';
+
+  let token = 0;
+
+  function clear() {
+    token += 1;
+    for (const el of getTargets()) {
+      el.removeAttribute('data-hover-bg');
+    }
+  }
+
+  async function handlePlay(e: Event) {
+    const src = (e as CustomEvent<{ src: string }>).detail?.src;
+    if (!src) {
+      return;
+    }
+    token += 1;
+    const current = token;
+    const targets = getTargets();
+    const dark = await isHoverBackgroundDark(src, {
+      viewWidth: window.innerWidth,
+      viewHeight: window.innerHeight,
+      region: unionRect(targets.map((el) => el.getBoundingClientRect())),
+    });
+    if (current !== token) {
+      return;
+    }
+    for (const el of targets) {
+      el.dataset.hoverBg = dark ? 'dark' : 'light';
+    }
+  }
+
+  window.addEventListener('video-play', handlePlay);
+  window.addEventListener('video-stop', clear);
+  document.addEventListener('astro:before-preparation', clear);
+}

@@ -27,19 +27,3 @@ export const defaultHomeNavItems: readonly HomeNavItem[] = [
   },
   { href: '/contato', label: 'Contato', haloColor: '#4bf0f6' },
 ];
-
-/**
- * Default HaloTitle / flower-drawer halo (`HaloTitle.styles.scss`).
- * Home is on the drawer but not on the HomeNav board — same pink.
- */
-export const DEFAULT_NAV_HALO_COLOR = '#fdc5f6';
-
-/** Outlier used when that drawer href is the current page. */
-export function haloColorForNavHref(href: string): string {
-  if (href === '/') {
-    return DEFAULT_NAV_HALO_COLOR;
-  }
-  return (
-    defaultHomeNavItems.find((item) => item.href === href)?.haloColor ?? DEFAULT_NAV_HALO_COLOR
-  );
-}

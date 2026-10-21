@@ -167,14 +167,6 @@ video {
     }
 }
 
-// M6-02: sobre o fundo rosa do About Me, o halo rosa padrão do HaloTitle
-// (`#FDC5F6`) some contra a página. O mockup usa halo claro/esbranquiçado
-// ali e mantém rosa nas demais rotas — daí a regra ficar restrita ao menu.
-// O item atual (`--current`) usa a cor do HomeNav e fica de fora.
-body[data-bg-color='pink'] .nav-drawer__link:not(.nav-drawer__link--current) .halo-title {
-    --halo-color: #fdf1fb;
-}
-
 // M6-03: títulos dos Cases (ProjectCard) ficam limpos em repouso e só
 // revelam o halo branco no hover/focus, quando precisam vencer a mídia de
 // fundo. A numeração ao lado ainda usa stroke próprio via `--outline-*`.

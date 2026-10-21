@@ -265,7 +265,7 @@ function canvasSampler(img: HTMLImageElement): {
 }
 
 /**
- * True when voltar should switch to light text (`return-button--on-dark`).
+ * True when voltar should switch to light text (`data-hover-bg="dark"`).
  */
 export async function isHoverBackgroundDark(
   src: string,

@@ -4,11 +4,11 @@
  * ocupa a tela; o Observer do GSAP avança entre seções.
  * Com `prefers-reduced-motion`, cai em rolagem nativa vertical.
  */
-import type { CollectionEntry } from 'astro:content';
+import type { ShowcaseCase } from '@gabi/catalog';
 import ShowcaseMedia from './components/ShowcaseMedia.astro';
 
 interface Props {
-  caseData: CollectionEntry<'showcase'>['data'];
+  caseData: ShowcaseCase;
 }
 
 const { caseData } = Astro.props;

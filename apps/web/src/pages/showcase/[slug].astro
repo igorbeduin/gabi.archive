@@ -1,18 +1,13 @@
 ---
-import { getCollection } from 'astro:content';
 import { resolveMediaUrl } from '@gabi/catalog';
 import Layout from '@layouts/Layout.astro';
 import Showcase from '@pages-content/Showcase/Showcase.astro';
 
-export async function getStaticPaths() {
-  const cases = await getCollection('showcase');
-  return cases.map((entry) => ({
-    params: { slug: entry.data.slug },
-    props: { caseData: entry.data },
-  }));
+// Lido na requisição (ADR 011): só existe o case listado em db.json.
+const caseData = await Astro.locals.db.showcase(Astro.params.slug ?? '');
+if (!caseData) {
+  return Astro.rewrite('/404');
 }
-
-const { caseData } = Astro.props;
 const firstImage = caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src;
 const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
 ---

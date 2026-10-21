@@ -1,15 +1,9 @@
 ---
-import { loadAllShowcaseCases } from '@gabi/catalog/fetch';
-
 interface Props {
   category: 'branding' | 'trabalhos';
 }
 
 const { category } = Astro.props;
-const cases = await loadAllShowcaseCases();
-const bySlug = Object.fromEntries(
-  cases.filter((entry) => entry.category === category).map((entry) => [entry.slug, entry])
-);
 const title = category === 'branding' ? 'Branding' : 'Trabalhos';
 const subtitle =
   category === 'branding'
@@ -50,7 +44,6 @@ const subtitle =
   </div>
 
   <div class="board__toast" data-toast role="status"></div>
-  <script type="application/json" data-ssg-cases is:inline set:html={JSON.stringify(bySlug)} />
 </div>
 
 <script>

@@ -5,10 +5,9 @@
  * sistema do About (`DynamicTitle` claro). A prancha não mostra "Clientes" /
  * "Branding" — só as listas e "Estudos Trabalhos".
  */
-import { fetchSiteConfig } from '@gabi/catalog/fetch';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
-const { about } = await fetchSiteConfig();
+const { about } = await Astro.locals.db.site();
 ---
 
 <section class="contato-panel" tabindex="0">

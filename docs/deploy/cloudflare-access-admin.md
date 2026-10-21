@@ -12,7 +12,7 @@ This round: **no custom domain**. Allowlist starts with the operator Gmail (`Bed
 
 | Resource | Name |
 | :--- | :--- |
-| Pages (public) | `gabi-archive` → `https://gabi-archive.pages.dev` |
+| Worker (public, ADR 011) | `gabi-archive` → `https://gabi-archive.beduinigor.workers.dev` |
 | Pages (admin) | `gabi-archive-admin` → `https://gabi-archive-admin.pages.dev` |
 | R2 bucket | `gabi-archive-media` (public read via `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`) |
 | Zero Trust team | `gabi-archive` — login host `https://gabi-archive.cloudflareaccess.com` |
@@ -26,13 +26,13 @@ Admin production env (set on the Pages project, both Production and Preview):
 | Name | Value |
 | :--- | :--- |
 | `PUBLIC_MEDIA_BASE_URL` | `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` |
-| `PUBLIC_SITE_ORIGIN` | `https://gabi-archive.pages.dev` |
+| `PUBLIC_SITE_ORIGIN` | `https://gabi-archive.beduinigor.workers.dev` |
 | `REQUIRE_CF_ACCESS` | `1` |
 | `CF_ACCESS_TEAM_DOMAIN` | `gabi-archive.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | AUD tag of the `gabi-archive-admin` Access app (Zero Trust → Applications → app → Additional settings) |
 | Binding `R2_BUCKET` | bucket `gabi-archive-media` |
 
-On the **public** Pages project (`gabi-archive`), set `PUBLIC_MEDIA_MANIFEST_BASE` to `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/catalogs` and **rebuild** so listing pages read the JSON the admin saved (`archive.manifest.json`, `branding.manifest.json`, `trabalhos.manifest.json`). Bytes of media already use the public R2 URL; new keys appear on the next web build. Automatic rebuild (deploy hook) is out of this round.
+The public site renders every page per request in its Worker and reads these documents through its R2 binding (ADR 011): a save in the admin shows up on the next visit, without a rebuild.
 
 The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`. All sit behind Access.
 
@@ -107,7 +107,7 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 
 | Check | Expected |
 | :--- | :--- |
-| Incognito `https://gabi-archive.pages.dev/admin` | After the public site's Access login (pre-launch, see `cloudflare-access-web.md`), **404** — not the Home fallback. |
+| Incognito `https://gabi-archive.beduinigor.workers.dev/admin` | After the public site's Access login (pre-launch, see `cloudflare-access-web.md`), **404** — not the Home fallback. |
 | Incognito `https://gabi-archive-admin.pages.dev/admin` | Redirect to Google |
 | Google account **not** in the allowlist | Blocked |
 | Logged in as `Beduinigor@gmail.com` | Admin dashboard (Acervo / Branding / Trabalhos) |
@@ -119,15 +119,9 @@ The three `CF_ACCESS_*`/`REQUIRE_CF_ACCESS` values live in `apps/admin/wrangler.
 
 Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploads with `npm run pages:dev -w @gabi/admin` (Wrangler) when you need Functions.
 
-## Git connect (public project only)
+## Public site deploy
 
-`gabi-archive` is connected to GitHub. After this monorepo, production Git builds must run at the **repository root** (workspaces) and publish `apps/web/dist`:
-
-| Field | Value |
-| :--- | :--- |
-| Root directory | *(empty / repo root)* |
-| Build command | `npm run pages:build` |
-| Build output directory | `apps/web/dist` |
+Since ADR 011 the public site is the Worker `gabi-archive`, deployed by `.github/workflows/deploy-web.yml` (called by `CI` after `quality` + `e2e` on pushes to `main` that touch the site). The old Pages project `gabi-archive` and its Git connect are retired.
 
 The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the reusable GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role: it runs `npm ci` + `npm run pages:deploy:admin`, uploading `dist/` and the Functions to `gabi-archive-admin`. Project, URL, Access app, R2 binding and variables stay as they are.
 

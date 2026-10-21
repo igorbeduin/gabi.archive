@@ -2,6 +2,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import cloudflare from '@astrojs/cloudflare';
 import { defineConfig } from 'astro/config';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -9,6 +10,12 @@ const stylesDir = path.resolve(__dirname, '../../packages/styles');
 
 export default defineConfig({
   site: 'https://gabi.archive',
+  // Todas as páginas são renderizadas por requisição no Worker, lendo o banco
+  // do R2 (ADR 011).
+  output: 'server',
+  // Vitest (jsdom) carrega este config via getViteConfig; o plugin Vite da
+  // Cloudflare rejeita esse ambiente, então os testes unitários ficam sem ele.
+  adapter: process.env.VITEST ? undefined : cloudflare(),
   vite: {
     resolve: {
       alias: {

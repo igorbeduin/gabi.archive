@@ -43,10 +43,11 @@ export function getManifestBaseUrl(): string {
 }
 
 /**
- * Resolve a storage key to a public URL.
+ * Resolve a storage key to a public URL. Content media lives only in R2
+ * (#48): there is no site-relative `/images/` fallback.
  * - Absolute http(s) keys pass through.
- * - With `baseUrl`: `${base}/${key}` (falls back to `/images/${key}` if baseUrl is explicitly empty string).
- * - Default: Cloudflare R2 public bucket URL (from `getMediaBaseUrl()`).
+ * - With a non-empty `baseUrl`: `${base}/${key}`.
+ * - Otherwise: the public R2 bucket (`getMediaBaseUrl()`).
  */
 export function resolveMediaUrl(key: string, baseUrl?: string): string {
   const trimmed = key.trim();
@@ -56,15 +57,8 @@ export function resolveMediaUrl(key: string, baseUrl?: string): string {
   if (/^https?:\/\//i.test(trimmed)) {
     return trimmed;
   }
-  const normalized = trimmed.replace(/^\/+/, '');
-  const cleanKey = normalized.startsWith('images/') ? normalized.slice(7) : normalized;
-
-  if (baseUrl !== undefined) {
-    const base = baseUrl.replace(/\/+$/, '');
-    return base ? `${base}/${cleanKey}` : `/images/${cleanKey}`;
-  }
-
-  const base = getMediaBaseUrl();
+  const cleanKey = trimmed.replace(/^\/+/, '');
+  const base = (baseUrl?.trim() || getMediaBaseUrl()).replace(/\/+$/, '');
   return `${base}/${cleanKey}`;
 }
 

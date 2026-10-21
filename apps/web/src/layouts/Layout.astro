@@ -2,7 +2,6 @@
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
 import { getMediaBaseUrl } from '@gabi/catalog';
-import { fetchSiteConfig } from '@gabi/catalog/fetch';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
 import MusicPlayer from '@ui/MusicPlayer/MusicPlayer.astro';
 import NavMenu from '@ui/NavMenu/NavMenu.astro';
@@ -29,8 +28,8 @@ const { title, description, image, type, bgColor = 'light', navSection } = Astro
 const currentPath = Astro.url.pathname;
 const navCurrent = resolveNavCurrent(currentPath, navSection);
 const mediaBaseUrl = getMediaBaseUrl();
-// Configuração do site vem do banco de mídia (ADR 010), não de literais.
-const { site } = await fetchSiteConfig();
+// Configuração do site vem do banco de mídia (ADR 010), lida na requisição (ADR 011).
+const { site } = await Astro.locals.db.site();
 const htmlLang = site.locale.replace('_', '-');
 ---
 

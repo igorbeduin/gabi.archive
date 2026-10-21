@@ -33,7 +33,7 @@ packages/catalog  @gabi/catalog — Zod, fetchCatalog, resolveMediaUrl, manifest
 packages/styles                 — _variables.scss / _typography.scss
 ```
 
-Root scripts: `dev:web`, `dev:admin`, `pages:deploy:web`, `pages:deploy:admin`.
+Root scripts: `dev:web`, `dev:admin`, `deploy:web` (Worker, ADR 011), `pages:deploy:admin`.
 
 ### 2. Two Pages projects
 
@@ -79,7 +79,7 @@ Admin uses `AdminLayout.astro` (noindex, no NavMenu / GSAP / locked viewport). L
 ## Consequences
 
 - Public e2e asserts `GET /admin` → 404.
-- Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`.
+- ~~Git connect on `gabi-archive` must build from the repo root (`npm run pages:build`) and publish `apps/web/dist`.~~ Superseded by ADR 011: the public site is the Worker `gabi-archive`, deployed by `deploy-web.yml`.
 - Admin deploys from GitHub Actions (`.github/workflows/deploy-admin.yml`, since 20/10/2026), called by `CI` on pushes to `main` that touch the admin, after `quality` and `e2e` pass: the project was created by Direct Upload, which Cloudflare cannot switch to Git integration.
 - Out of scope: custom domain, Gabi’s email on the policy, complete Access JWT JWKS validation.
 

@@ -3,10 +3,9 @@
  * Painel institucional de `/about` (fundo rosa). Conteúdo em `site.json`
  * no banco de mídia (ADR 010) — prancha 03 / M6-05.
  */
-import { fetchSiteConfig } from '@gabi/catalog/fetch';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
-const { about } = await fetchSiteConfig();
+const { about } = await Astro.locals.db.site();
 ---
 
 <section class="about-panel" tabindex="0">

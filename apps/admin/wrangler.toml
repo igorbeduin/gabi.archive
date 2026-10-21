@@ -11,7 +11,7 @@ REQUIRE_CF_ACCESS = "1"
 CF_ACCESS_TEAM_DOMAIN = "gabi-archive.cloudflareaccess.com"
 CF_ACCESS_AUD = "d10bf7c3a539e4ff54f32d535ecf2cac4c29fc3d170b44c88147f5f3d6937e27"
 PUBLIC_MEDIA_BASE_URL = "https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev"
-PUBLIC_SITE_ORIGIN = "https://gabi-archive.pages.dev"
+PUBLIC_SITE_ORIGIN = "https://gabi-archive.beduinigor.workers.dev"
 
 [[r2_buckets]]
 binding = "R2_BUCKET"

@@ -1,0 +1,38 @@
+# Deploy do portfólio (Worker `gabi-archive`, ADR 011).
+#
+# O adapter do Astro não publica mais no Cloudflare Pages: o site é um Worker
+# com assets estáticos, em https://gabi-archive.beduinigor.workers.dev, atrás
+# do Cloudflare Access até o lançamento. Build com CLOUDFLARE_ENV=production
+# (binding R2_BUCKET) + `wrangler deploy`.
+#
+# Roda chamado pelo CI (push na main que mexe no site, depois de quality e
+# e2e) ou manualmente pela aba Actions.
+#
+# Secrets: CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit + Workers Scripts:
+# Edit) e CLOUDFLARE_ACCOUNT_ID.
+name: Deploy web
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+      - run: npm ci
+      - run: npm run deploy:web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

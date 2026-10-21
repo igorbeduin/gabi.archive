@@ -6,13 +6,13 @@
  * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
  * Layout persists in localStorage (`gabi:colagens`).
  */
-import { colagensBackgroundEntry, fetchCatalog, listColagensEntries } from '@gabi/catalog/fetch';
+import { colagensBackgroundEntry, listColagensEntries } from '@gabi/catalog/fetch';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
 import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
 import './Colagens.styles.scss';
 
-const manifest = await fetchCatalog('colagens');
+const manifest = await Astro.locals.db.catalog('colagens');
 const pieces = listColagensEntries(manifest);
 const background = colagensBackgroundEntry(manifest);
 

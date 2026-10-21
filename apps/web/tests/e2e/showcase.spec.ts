@@ -133,3 +133,16 @@ test.describe('Showcase Route', () => {
     });
   });
 });
+
+test.describe('Showcase rendered per request (ADR 011)', () => {
+  test('an unknown slug answers a real 404', async ({ page }) => {
+    const response = await page.goto('/showcase/nao-existe-este-case');
+    expect(response?.status()).toBe(404);
+    await expect(page.locator('.not-found__title')).toBeVisible();
+  });
+
+  test('an unknown route answers a real 404', async ({ page }) => {
+    const response = await page.goto('/rota-que-nao-existe');
+    expect(response?.status()).toBe(404);
+  });
+});

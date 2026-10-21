@@ -1,4 +1,5 @@
 import {
+  DB_DOCUMENT,
   type DirectoryItem,
   type DirectoryManifest,
   parseDirectoryManifest,
@@ -7,6 +8,7 @@ import {
   type ShowcaseCase,
   type ShowcaseMediaItem,
 } from '@gabi/catalog';
+import { httpDbReader } from '@gabi/catalog/fetch';
 import {
   type CatalogName,
   deleteShowcase,
@@ -97,14 +99,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     | 'trabalhos';
   const catalogName = category as CatalogName;
 
-  const casesNode = root.querySelector('[data-ssg-cases]');
-  const embeddedCases = (JSON.parse(casesNode?.textContent || '{}') || {}) as Record<
-    string,
-    ShowcaseCase
-  >;
-
   let manifest: DirectoryManifest | null = null;
-  const cases: Record<string, ShowcaseCase> = { ...embeddedCases };
+  // Loaded from R2 with the manifest (no build-time copy): a case missing here
+  // would be saved back as an empty one.
+  let cases: Record<string, ShowcaseCase> = {};
   let selectedId: string | null = null;
   let search = '';
   let dirty = false;
@@ -355,9 +353,28 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     showToast(root, 'Anexo enviado.');
   }
 
+  /** Every case of the board, straight from R2. A read error aborts the load (404 = no case yet). */
+  async function loadCases(current: DirectoryManifest): Promise<Record<string, ShowcaseCase>> {
+    const read = httpDbReader();
+    const slugs = current.order
+      .map((id) => current.items[id]?.slug)
+      .filter((slug): slug is string => Boolean(slug));
+    const entries = await Promise.all(
+      slugs.map(async (slug) => {
+        const data = await read(DB_DOCUMENT.showcase(slug));
+        return [slug, data == null ? null : parseShowcaseCase(data)] as const;
+      })
+    );
+    return Object.fromEntries(
+      entries.filter((entry): entry is readonly [string, ShowcaseCase] => entry[1] !== null)
+    );
+  }
+
   async function loadFromR2() {
     try {
-      manifest = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
+      const loaded = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
+      cases = await loadCases(loaded);
+      manifest = loaded;
       setR2Status(true);
       markDirty(false);
       renderList();

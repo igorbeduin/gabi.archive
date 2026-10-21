@@ -126,11 +126,17 @@ Cada PNG vira uma peça arrastável (`colagens/<id>`, sem extensão, mais `.webp
 | `--out=DIR` | Escreve os objetos numa pasta local em vez do bucket. Serve para conferir os derivados antes de publicar, e para rodar o pipeline inteiro sem credencial. |
 | `--only=projetos` / `--only=archive` / `--only=colagens` | Ingere só uma das pastas. Colagens não entra no ingest sem `--only=colagens`. |
 | `--mode=merge` | Mantém no catálogo o que a pasta não descreve. O default, `replace`, publica exatamente o conteúdo da pasta. |
+| `--allow-remove` | Confirma, com `--push`, um `replace` que tira Cases das listagens (Cases sem pasta em `projetos/`). Sem ele o ingest lista os Cases e recusa publicar (#46). |
+| `--offline` | Lê o estado anterior do mirror local em vez do R2. Não combina com `--push`. |
 | `--category=trabalhos` | Categoria das pastas que não declaram uma. |
 | `--max-width=2400` | Largura máxima publicada; acima disso o ingest reamostra. |
 | `--bucket=NOME` | Outro bucket (default `gabi-archive-media`). |
 
-Em `replace`, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
+O **estado anterior** (listagens, cases, Acervo, colagens e música) vem do **R2**, pela URL pública (`PUBLIC_MEDIA_MANIFEST_BASE`), não do mirror (#46). Sem `db.json` nessa URL o ingest para (URL errada não vira "banco vazio"). O `db.json` publicado é montado com o que foi ingerido por cima do estado do R2, então `--only=archive` não derruba Cases salvos só pelo admin. `--bucket` exige `PUBLIC_MEDIA_MANIFEST_BASE` desse bucket. Os documentos têm `max-age=60`: espere um minuto depois de salvar no admin antes de ingerir.
+
+O que ainda **não** é preservado (#91): em `replace`, itens do Acervo e das colagens sem arquivo na pasta saem do catálogo; e reingerir a pasta de um projeto sobrescreve título, descrição e alts editados no admin para esse Case. Em `merge`, Cases criados no admin (id `projeto-…`) são mantidos.
+
+No Acervo e nas colagens, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
 
 ## Credenciais
 

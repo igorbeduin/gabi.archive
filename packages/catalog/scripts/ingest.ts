@@ -10,22 +10,34 @@
  * Writes the git mirror under `packages/catalog/db` and, with `--push`, the
  * objects and documents to R2.
  *
+ * The previous state (titles, alts and tooltips edited in the admin) is read
+ * from R2 — the source of truth — not from the mirror (#46). `--offline`
+ * reads the mirror instead and cannot be combined with `--push`.
+ *
+ * In `replace` mode, Cases listed today without a folder in `projetos/` leave
+ * the listings; `--push` refuses that unless `--allow-remove` is given.
+ *
  * Usage:
  *   npm run db:ingest -- [--only=projetos|archive|colagens] [--mode=replace|merge]
  *                        [--category=branding|trabalhos] [--projetos=DIR]
  *                        [--archive=DIR] [--colagens=DIR] [--max-width=2400]
- *                        [--push] [--prune] [--out=DIR] [--dry-run] [--bucket=NAME]
+ *                        [--push] [--prune] [--allow-remove] [--offline]
+ *                        [--out=DIR] [--dry-run] [--bucket=NAME]
  */
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { httpDbReader } from '../src/db-client.ts';
 import { DB_DOCUMENT } from '../src/db-paths.ts';
+import { buildDatabaseIndex } from '../src/ingest/build-index.ts';
 import { mimeOf } from '../src/ingest/media-kind.ts';
 import { planArchive } from '../src/ingest/plan-archive.ts';
 import { planColagens } from '../src/ingest/plan-colagens.ts';
 import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
+import { type PreviousState, readPreviousState } from '../src/ingest/previous-state.ts';
 import type { PlannedAsset } from '../src/ingest/types.ts';
 import { type ProjectMeta, parseArchiveSidecar, parseProjectMeta } from '../src/ingest/types.ts';
+import { getManifestBaseUrl } from '../src/resolve-url.ts';
 import {
   DEFAULT_MAX_WIDTH,
   directoryExists,
@@ -39,8 +51,6 @@ import {
   readMirrorCases,
   readMirrorColagens,
   readMirrorDirectory,
-  readMirrorJson,
-  reindexMirror,
   removeMirrorJson,
   writeMirrorJson,
 } from './lib/mirror.ts';
@@ -71,6 +81,8 @@ type Args = {
   push: boolean;
   prune: boolean;
   dryRun: boolean;
+  allowRemove: boolean;
+  offline: boolean;
   bucket?: string;
   /** Writes the planned objects to a folder instead of the bucket. */
   out?: string;
@@ -105,6 +117,8 @@ function parseArgs(argv: string[]): Args {
     push: argv.includes('--push'),
     prune: argv.includes('--prune'),
     dryRun: argv.includes('--dry-run'),
+    allowRemove: argv.includes('--allow-remove'),
+    offline: argv.includes('--offline'),
     bucket: flag(argv, 'bucket'),
     out: flag(argv, 'out') ? path.resolve(flag(argv, 'out') as string) : undefined,
   };
@@ -260,8 +274,30 @@ async function uploadDocuments(documents: [string, unknown][], args: Args): Prom
   }
 }
 
+async function readMirrorState(): Promise<PreviousState> {
+  return {
+    directories: {
+      branding: (await readMirrorDirectory('branding')) || undefined,
+      trabalhos: (await readMirrorDirectory('trabalhos')) || undefined,
+    },
+    cases: await readMirrorCases(),
+    archive: (await readMirrorArchive()) || undefined,
+    colagens: (await readMirrorColagens()) || undefined,
+  };
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  if (args.offline && args.push) {
+    throw new Error('--offline lê o mirror local, que pode estar atrás do R2; não use com --push.');
+  }
+  if (args.bucket && !args.offline && !process.env.PUBLIC_MEDIA_MANIFEST_BASE) {
+    // O estado é lido pela URL pública do bucket padrão; publicar em outro
+    // bucket partiria do estado errado.
+    throw new Error(
+      '--bucket exige PUBLIC_MEDIA_MANIFEST_BASE apontando para os catalogs/ desse bucket.'
+    );
+  }
   const warnings: string[] = [];
   const assets: PlannedAsset[] = [];
   const documents: [string, unknown][] = [];
@@ -275,6 +311,14 @@ async function main(): Promise<void> {
   const doArchive = args.only === 'both' || args.only === 'archive';
   const doColagens = args.only === 'colagens';
 
+  const previous = args.offline ? await readMirrorState() : await readPreviousState(httpDbReader());
+  // O que o ingest vai publicar, sobre o estado atual: o db.json sai daqui,
+  // não do mirror (#46).
+  const next: PreviousState = { ...previous, directories: { ...previous.directories } };
+  console.log(
+    `  estado anterior: ${args.offline ? 'mirror local (--offline)' : `R2 (${getManifestBaseUrl()})`}`
+  );
+
   if (doProjects) {
     if (!(await directoryExists(args.projetosDir))) {
       console.log(`  projetos: pasta ausente (${args.projetosDir}) — nada a fazer`);
@@ -286,17 +330,30 @@ async function main(): Promise<void> {
         }
       }
 
-      const previousCases = await readMirrorCases();
       const plan = planProjects({
         projects: collected.map((entry) => entry.source),
         defaultCategory: args.category,
         mode: args.mode,
-        previous: {
-          branding: (await readMirrorDirectory('branding')) || undefined,
-          trabalhos: (await readMirrorDirectory('trabalhos')) || undefined,
-        },
-        previousCases,
+        previous: previous.directories,
+        previousCases: previous.cases,
       });
+
+      next.directories = plan.manifests;
+      next.cases = Object.fromEntries(plan.cases.map((entry) => [entry.slug, entry]));
+
+      if (plan.removedCases.length > 0) {
+        console.log(
+          `  Cases que saem das listagens (${plan.removedCases.length}): ${plan.removedCases.join(', ')}`
+        );
+        if (args.push && !args.allowRemove) {
+          const list = `${plan.removedCases.length} Case(s) do ar (${plan.removedCases.join(', ')})`;
+          throw new Error(
+            args.mode === 'merge'
+              ? `o merge tiraria ${list}: confira as pastas sem mídia/capa nos avisos, ou use --allow-remove para confirmar.`
+              : `o replace tiraria ${list}. Use --mode=merge para mantê-los, ou --allow-remove para confirmar a remoção.`
+          );
+        }
+      }
 
       warnings.push(...plan.warnings);
       assets.push(...plan.assets);
@@ -335,7 +392,7 @@ async function main(): Promise<void> {
       const plan = planArchive({
         files,
         sidecar: sidecarRaw ? parseArchiveSidecar(sidecarRaw) : undefined,
-        previous: (await readMirrorArchive()) || undefined,
+        previous: previous.archive,
         mode: args.mode,
       });
 
@@ -343,6 +400,7 @@ async function main(): Promise<void> {
       assets.push(...plan.assets);
       droppedKeys.push(...plan.droppedKeys);
       documents.push([DB_DOCUMENT.catalog('archive'), plan.manifest]);
+      next.archive = plan.manifest;
       console.log(`  archive: ${plan.manifest.order.length} peças`);
     }
   }
@@ -357,7 +415,7 @@ async function main(): Promise<void> {
       }
       const plan = planColagens({
         files,
-        previous: (await readMirrorColagens()) || undefined,
+        previous: previous.colagens,
         mode: args.mode,
       });
 
@@ -365,6 +423,7 @@ async function main(): Promise<void> {
       assets.push(...plan.assets);
       droppedKeys.push(...plan.droppedKeys);
       documents.push([DB_DOCUMENT.catalog('colagens'), plan.manifest]);
+      next.colagens = plan.manifest;
       console.log(
         `  colagens: ${plan.manifest.order.length} peças${plan.manifest.background ? ' + fundo' : ''}`
       );
@@ -376,21 +435,30 @@ async function main(): Promise<void> {
     return;
   }
 
+  const { archive, colagens, music } = next;
+  const { branding, trabalhos } = next.directories;
+  if (!archive || !branding || !trabalhos) {
+    throw new Error('o banco não tem um dos catálogos archive/branding/trabalhos');
+  }
+  const index = buildDatabaseIndex({
+    archive,
+    branding,
+    trabalhos,
+    colagens: colagens ?? { version: 1, catalog: 'colagens', order: [], items: {} },
+    music,
+    cases: Object.values(next.cases),
+    generatedBy: 'db:ingest',
+  });
+  documents.push([DB_DOCUMENT.index, index]);
+  console.log(
+    `  índice: ${index.projects.length} cases, acervo ${index.catalogs.archive.count}, colagens ${index.catalogs.colagens?.count ?? 0}`
+  );
+
   if (!args.dryRun) {
     for (const [documentPath, data] of documents) {
       await writeMirrorJson(documentPath, data);
     }
-    const index = await reindexMirror('db:ingest');
-    documents.push([DB_DOCUMENT.index, index]);
     console.log(`\nMirror atualizado: ${documents.length} documentos`);
-
-    // The ingest never writes the configuration, and the site cannot build
-    // without it — better to say so here than to fail at build time.
-    if (!(await readMirrorJson(DB_DOCUMENT.site))) {
-      warnings.push(
-        `${DB_DOCUMENT.site} ausente no mirror — traga do bucket com "npm run db:pull"`
-      );
-    }
   }
 
   if (args.out && !args.dryRun) {

@@ -363,24 +363,37 @@ describe('planProjects', () => {
     expect(plan.manifests.branding.order).toEqual(['langart', 'langart-2']);
   });
 
-  it('refuses a merge that would list the same slug in Branding and Trabalhos (#61)', () => {
-    // Langart moved to trabalhos/, while the old Branding entry is kept by the merge.
+  it('moves a folder to the other listing in merge instead of duplicating the slug', () => {
+    // Langart moved to trabalhos/: the folder wins over the old Branding entry.
     const previous = planProjects({
       projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
     });
+    const plan = planProjects({
+      projects: [
+        project({
+          dirName: 'Langart',
+          relPath: 'trabalhos/Langart',
+          category: 'trabalhos',
+          files: [file('capa.jpg')],
+        }),
+      ],
+      previous: previous.manifests,
+      mode: 'merge',
+    });
+    expect(plan.manifests.trabalhos.order).toEqual(['langart']);
+    expect(plan.manifests.branding.order).toEqual([]);
+  });
+
+  it('refuses a merge that keeps a slug already in both listings (#61)', () => {
+    const branding = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
+    }).manifests.branding;
+    const trabalhos = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
+      defaultCategory: 'trabalhos',
+    }).manifests.trabalhos;
     expect(() =>
-      planProjects({
-        projects: [
-          project({
-            dirName: 'Langart',
-            relPath: 'trabalhos/Langart',
-            category: 'trabalhos',
-            files: [file('capa.jpg')],
-          }),
-        ],
-        previous: previous.manifests,
-        mode: 'merge',
-      })
+      planProjects({ projects: [], previous: { branding, trabalhos }, mode: 'merge' })
     ).toThrow(/duas listagens.*langart/);
   });
 
@@ -401,6 +414,113 @@ describe('planProjects', () => {
     });
     expect(plan.manifests.trabalhos.order).toEqual(['langart']);
     expect(plan.manifests.branding.order).toEqual([]);
+  });
+
+  it('lists the Cases a replace takes off the listings, and none in merge (#46)', () => {
+    const previous = planProjects({
+      projects: [
+        project({ dirName: 'Langart', files: [file('capa.jpg')] }),
+        project({ dirName: 'Catarine', files: [file('capa.jpg')] }),
+        project({
+          dirName: 'A Leste',
+          relPath: 'trabalhos/A Leste',
+          category: 'trabalhos',
+          files: [file('capa.jpg')],
+        }),
+      ],
+    });
+    const onlyLangart = [project({ dirName: 'Langart', files: [file('capa.jpg')] })];
+
+    const replace = planProjects({ projects: onlyLangart, previous: previous.manifests });
+    expect(replace.removedCases).toEqual(['a-leste', 'catarine']);
+
+    const merge = planProjects({
+      projects: onlyLangart,
+      previous: previous.manifests,
+      mode: 'merge',
+    });
+    expect(merge.removedCases).toEqual([]);
+  });
+
+  it('keeps admin-created Cases (id ≠ slug) in merge (#46)', () => {
+    const previous = {
+      branding: {
+        version: 1 as const,
+        catalog: 'directory' as const,
+        category: 'branding' as const,
+        order: ['projeto-abc'],
+        items: {
+          'projeto-abc': {
+            id: 'projeto-abc',
+            slug: 'aurora',
+            title: 'Aurora',
+            category: 'branding' as const,
+            hover: { key: 'hover/aurora.jpg' },
+          },
+        },
+      },
+    };
+    const previousCases = {
+      aurora: {
+        title: 'Aurora',
+        slug: 'aurora',
+        category: 'branding' as const,
+        media: [
+          { type: 'image' as const, src: 'showcase/aurora-01.jpg', alt: 'Aurora', fullWidth: true },
+        ],
+      },
+    };
+    const plan = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
+      previous,
+      previousCases,
+      mode: 'merge',
+    });
+
+    expect(plan.manifests.branding.order).toEqual(['langart', 'projeto-abc']);
+    expect(plan.cases.map((entry) => entry.slug)).toContain('aurora');
+    expect(plan.droppedKeys).not.toContain('showcase/aurora-01.jpg');
+    expect(plan.removedCases).toEqual([]);
+  });
+
+  it('keeps the R2 item when a folder with the same slug is skipped in merge', () => {
+    const previous = planProjects({
+      projects: [project({ dirName: 'Aurora', files: [file('capa.jpg')] })],
+    }).manifests;
+    const adminItem = { ...previous.branding.items.aurora, id: 'projeto-abc' };
+    const plan = planProjects({
+      // Pasta sem mídia: é pulada e não pode tomar o slug do item do admin.
+      projects: [project({ dirName: 'Aurora', files: [] })],
+      previous: {
+        branding: {
+          ...previous.branding,
+          order: ['projeto-abc'],
+          items: { 'projeto-abc': adminItem },
+        },
+      },
+      mode: 'merge',
+    });
+    expect(plan.manifests.branding.order).toEqual(['projeto-abc']);
+    expect(plan.removedCases).toEqual([]);
+  });
+
+  it('lets a folder replace the admin item with the same slug in merge', () => {
+    const previous = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
+    }).manifests;
+    const adminItem = { ...previous.branding.items.langart, id: 'projeto-abc' };
+    const plan = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
+      previous: {
+        branding: {
+          ...previous.branding,
+          order: ['projeto-abc'],
+          items: { 'projeto-abc': adminItem },
+        },
+      },
+      mode: 'merge',
+    });
+    expect(plan.manifests.branding.order).toEqual(['langart']);
   });
 
   it('reports the media of projects the folders no longer describe', () => {

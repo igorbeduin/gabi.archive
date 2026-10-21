@@ -44,7 +44,7 @@ npm run pages:deploy:admin
 Banco de mídia (ADR 010) — detalhes em [`docs/deploy/media-database.md`](./docs/deploy/media-database.md):
 
 ```bash
-npm run db:ingest    # projetos/ + archive/ → mirror (--push publica no R2: NÃO usar até a #46)
+npm run db:ingest    # projetos/ + archive/ → mirror, partindo do R2 (--push: rode antes com --dry-run e leia o resumo; ainda há perdas em replace, ver #91)
 npm run db:push      # NÃO usar: publica o mirror inteiro e sobrescreve edições feitas no admin
 npm run db:pull      # traz do R2 o que o painel salvou
 npm run db:reindex   # reconstrói db.json a partir do mirror

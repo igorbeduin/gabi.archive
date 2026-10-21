@@ -1,11 +1,11 @@
-import { type CatalogName, DB_DOCUMENT, dbObjectKey } from './db-paths';
+import { type CatalogName, DB_DOCUMENT, dbObjectKey } from './db-paths.ts';
 import {
   type DatabaseIndex,
   parseDatabaseIndex,
   parseSiteConfig,
   type SiteConfig,
-} from './db-schemas';
-import { getManifestBaseUrl } from './resolve-url';
+} from './db-schemas.ts';
+import { getManifestBaseUrl } from './resolve-url.ts';
 import {
   type ArchiveManifest,
   type ColagensManifest,
@@ -17,7 +17,7 @@ import {
   parseMusicManifest,
   parseShowcaseCase,
   type ShowcaseCase,
-} from './schemas';
+} from './schemas.ts';
 
 /**
  * Reader of the media database (ADR 010, ADR 011). R2 is the only source:

@@ -15,14 +15,22 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export function showToast(root: HTMLElement, message: string): void {
+const toastTimers = new WeakMap<HTMLElement, number>();
+
+/** `durationMs` maior para avisos que a pessoa precisa ler (ex.: o que falhou no save). */
+export function showToast(root: HTMLElement, message: string, durationMs = 2600): void {
   const toast = root.querySelector('[data-toast]');
   if (!(toast instanceof HTMLElement)) {
     return;
   }
+  // Um toast anterior não pode esconder este antes da hora.
+  window.clearTimeout(toastTimers.get(toast));
   toast.textContent = message;
   toast.classList.add('is-visible');
-  window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
+  toastTimers.set(
+    toast,
+    window.setTimeout(() => toast.classList.remove('is-visible'), durationMs)
+  );
 }
 
 export function moveId(order: string[], id: string, dir: -1 | 1): string[] {

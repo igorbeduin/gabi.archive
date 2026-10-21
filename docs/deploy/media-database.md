@@ -132,9 +132,11 @@ Cada PNG vira uma peça arrastável (`colagens/<id>`, sem extensão, mais `.webp
 | `--max-width=2400` | Largura máxima publicada; acima disso o ingest reamostra. |
 | `--bucket=NOME` | Outro bucket (default `gabi-archive-media`). |
 
-O **estado anterior** (manifestos, cases, Acervo e colagens) vem do **R2**, pela URL pública (`PUBLIC_MEDIA_MANIFEST_BASE`), não do mirror: o que o admin salvou é o ponto de partida (#46). O resumo mostra a origem (`estado anterior: R2 (…)`) e, em `replace`, os Cases que sairiam do ar.
+O **estado anterior** (listagens, cases, Acervo, colagens e música) vem do **R2**, pela URL pública (`PUBLIC_MEDIA_MANIFEST_BASE`), não do mirror (#46). Sem `db.json` nessa URL o ingest para (URL errada não vira "banco vazio"). O `db.json` publicado é montado com o que foi ingerido por cima do estado do R2, então `--only=archive` não derruba Cases salvos só pelo admin. `--bucket` exige `PUBLIC_MEDIA_MANIFEST_BASE` desse bucket. Os documentos têm `max-age=60`: espere um minuto depois de salvar no admin antes de ingerir.
 
-Em `replace`, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
+O que ainda **não** é preservado (#91): em `replace`, itens do Acervo e das colagens sem arquivo na pasta saem do catálogo; e reingerir a pasta de um projeto sobrescreve título, descrição e alts editados no admin para esse Case. Em `merge`, Cases criados no admin (id `projeto-…`) são mantidos.
+
+No Acervo e nas colagens, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
 
 ## Credenciais
 

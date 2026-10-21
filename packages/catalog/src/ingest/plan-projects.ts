@@ -265,7 +265,10 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
 
     if (mode === 'merge' && previous?.[category]) {
       for (const id of previous[category].order) {
-        if (!categoryItems[id] && previous[category].items[id]) {
+        const kept = previous[category].items[id];
+        // Itens do admin têm id ≠ slug (`projeto-<ts>`): a pasta com o mesmo
+        // slug substitui o item, em vez de duplicar o slug na listagem.
+        if (!categoryItems[id] && kept && !takenSlugs.has(kept.slug)) {
           categoryItems[id] = previous[category].items[id];
           order.push(id);
         }
@@ -292,11 +295,18 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     );
   }
 
+  // Cases são indexados por slug; `items` é indexado por id (≠ slug nos itens
+  // criados no admin).
+  const listedNow = new Set(
+    CATEGORIES.flatMap((category) =>
+      Object.values(manifests[category].items).map((item) => item.slug)
+    )
+  );
+
   if (mode === 'merge' && previousCases) {
     const publishedSlugs = new Set(cases.map((entry) => entry.slug));
     for (const [slug, entry] of Object.entries(previousCases)) {
-      const stillListed = CATEGORIES.some((category) => slug in manifests[category].items);
-      if (!publishedSlugs.has(slug) && stillListed) {
+      if (!publishedSlugs.has(slug) && listedNow.has(slug)) {
         cases.push(entry);
       }
     }
@@ -313,8 +323,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     }
   }
   for (const entry of Object.values(previousCases || {})) {
-    const stillListed = CATEGORIES.some((category) => entry.slug in manifests[category].items);
-    if (stillListed) {
+    if (listedNow.has(entry.slug)) {
       continue;
     }
     for (const item of entry.media) {
@@ -324,11 +333,6 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     }
   }
 
-  const listedNow = new Set(
-    CATEGORIES.flatMap((category) =>
-      Object.values(manifests[category].items).map((item) => item.slug)
-    )
-  );
   const removedCases = new Set<string>();
   for (const category of CATEGORIES) {
     for (const item of Object.values(previous?.[category]?.items ?? {})) {

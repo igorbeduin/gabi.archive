@@ -9,8 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
  * #46 — roda o `db:ingest` de verdade contra um "R2" HTTP local: o estado
- * anterior vem do bucket (não do mirror) e o replace que tiraria Cases do ar
- * só publica com --allow-remove.
+ * anterior e o db.json vêm do bucket (não do mirror), e o replace que tiraria
+ * Cases do ar só publica com --allow-remove.
  */
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE_DB = path.join(PACKAGE_DIR, 'db');
@@ -26,6 +26,7 @@ function bucketDocuments(): Map<string, unknown> {
   for (const name of ['branding', 'trabalhos', 'archive', 'colagens']) {
     docs.set(`${name}.manifest.json`, read(`${name}.manifest.json`));
   }
+  docs.set('db.json', read('db.json'));
   const trabalhos = docs.get('trabalhos.manifest.json') as {
     order: string[];
     items: Record<string, unknown>;
@@ -51,6 +52,7 @@ let server: Server;
 let baseUrl = '';
 let work = '';
 let projetos = '';
+let archiveDir = '';
 let mirror = '';
 
 beforeAll(async () => {
@@ -68,6 +70,9 @@ beforeAll(async () => {
   projetos = path.join(work, 'projetos');
   mkdirSync(path.join(projetos, 'Langart'), { recursive: true });
   writeFileSync(path.join(projetos, 'Langart', 'capa.png'), TINY_PNG);
+  archiveDir = path.join(work, 'archive');
+  mkdirSync(archiveDir, { recursive: true });
+  writeFileSync(path.join(archiveDir, 'flor.png'), TINY_PNG);
   // Mirror local velho: não conhece "so-no-r2".
   mirror = path.join(work, 'db');
   cpSync(FIXTURE_DB, mirror, { recursive: true });
@@ -78,21 +83,26 @@ afterAll(async () => {
   rmSync(work, { recursive: true, force: true });
 });
 
-function ingest(...extra: string[]): Promise<{ status: number | null; out: string }> {
+function run(
+  args: string[],
+  env: Record<string, string | undefined> = {}
+): Promise<{ status: number | null; out: string }> {
   return new Promise((resolve) => {
+    const childEnv: Record<string, string | undefined> = {
+      ...process.env,
+      PUBLIC_MEDIA_MANIFEST_BASE: baseUrl,
+      GABI_DB_DIR: mirror,
+      ...env,
+    };
+    for (const [key, value] of Object.entries(childEnv)) {
+      if (value === undefined) {
+        delete childEnv[key];
+      }
+    }
     const child = spawn(
       process.execPath,
-      [
-        '--experimental-strip-types',
-        'scripts/ingest.ts',
-        '--only=projetos',
-        `--projetos=${projetos}`,
-        ...extra,
-      ],
-      {
-        cwd: PACKAGE_DIR,
-        env: { ...process.env, PUBLIC_MEDIA_MANIFEST_BASE: baseUrl, GABI_DB_DIR: mirror },
-      }
+      ['--experimental-strip-types', 'scripts/ingest.ts', ...args],
+      { cwd: PACKAGE_DIR, env: childEnv }
     );
     let out = '';
     child.stdout.on('data', (chunk) => {
@@ -105,10 +115,14 @@ function ingest(...extra: string[]): Promise<{ status: number | null; out: strin
   });
 }
 
+function ingest(...extra: string[]) {
+  return run(['--only=projetos', `--projetos=${projetos}`, ...extra]);
+}
+
 describe('db:ingest (#46)', () => {
   it('reads the previous state from R2, not from the mirror', async () => {
     const { status, out } = await ingest('--mode=merge', '--dry-run');
-    expect(status).toBe(0);
+    expect(status, out).toBe(0);
     expect(out).toContain(`estado anterior: R2 (${baseUrl})`);
     // Merge mantém o que o R2 lista, inclusive o case que o mirror não conhece.
     expect(out).toContain('projetos: 3 em branding, 4 em trabalhos');
@@ -116,7 +130,7 @@ describe('db:ingest (#46)', () => {
 
   it('lists the Cases a replace would take down', async () => {
     const { status, out } = await ingest('--dry-run');
-    expect(status).toBe(0);
+    expect(status, out).toBe(0);
     expect(out).toContain(
       'Cases que saem das listagens (6): a-leste, catarine-camargo, djs-gostosas, fylhas-do-dragao, leticia-piercer, so-no-r2'
     );
@@ -128,9 +142,41 @@ describe('db:ingest (#46)', () => {
     expect(out).toContain('--allow-remove');
   });
 
+  it('publishes with --allow-remove, or with merge, without tripping the guard', async () => {
+    expect((await ingest('--push', '--allow-remove', '--dry-run')).status).toBe(0);
+    expect((await ingest('--mode=merge', '--push', '--dry-run')).status).toBe(0);
+  });
+
   it('refuses --offline with --push', async () => {
     const { status, out } = await ingest('--offline', '--push', '--dry-run');
     expect(status).toBe(1);
     expect(out).toContain('--offline');
+  });
+
+  it('refuses a wrong base URL instead of treating the bucket as empty', async () => {
+    const { status, out } = await run(['--only=projetos', `--projetos=${projetos}`, '--dry-run'], {
+      PUBLIC_MEDIA_MANIFEST_BASE: `${baseUrl}/errado`,
+    });
+    expect(status).toBe(1);
+    expect(out).toContain('db.json');
+  });
+
+  it('refuses --bucket without the matching manifest base', async () => {
+    const { status, out } = await run(
+      ['--only=projetos', `--projetos=${projetos}`, '--bucket=outro', '--dry-run'],
+      { PUBLIC_MEDIA_MANIFEST_BASE: undefined }
+    );
+    expect(status).toBe(1);
+    expect(out).toContain('--bucket exige PUBLIC_MEDIA_MANIFEST_BASE');
+  });
+
+  it('builds db.json from R2 even when ingesting only the Acervo', async () => {
+    const { status, out } = await run(['--only=archive', `--archive=${archiveDir}`]);
+    expect(status, out).toBe(0);
+    const index = JSON.parse(readFileSync(path.join(mirror, 'db.json'), 'utf8'));
+    // O case salvo só pelo admin continua no índice publicado.
+    expect(index.projects.map((project: { slug: string }) => project.slug)).toContain('so-no-r2');
+    expect(index.catalogs.trabalhos.count).toBe(4);
+    expect(index.catalogs.archive.count).toBe(1);
   });
 });

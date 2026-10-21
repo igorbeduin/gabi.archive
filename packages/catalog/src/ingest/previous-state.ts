@@ -1,12 +1,14 @@
-import type { DbReader } from '../db-client.ts';
+import { DbDocumentMissingError, type DbReader } from '../db-client.ts';
 import { DB_DOCUMENT, type DirectoryCategory } from '../db-paths.ts';
 import {
   type ArchiveManifest,
   type ColagensManifest,
   type DirectoryManifest,
+  type MusicManifest,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
+  parseMusicManifest,
   parseShowcaseCase,
   type ShowcaseCase,
 } from '../schemas.ts';
@@ -22,48 +24,49 @@ export type PreviousState = {
   cases: Record<string, ShowcaseCase>;
   archive?: ArchiveManifest;
   colagens?: ColagensManifest;
+  /** Só o admin grava; entra no `db.json` que o ingest publica. */
+  music?: MusicManifest;
 };
 
 const CATEGORIES: readonly DirectoryCategory[] = ['branding', 'trabalhos'];
 
 /**
- * Lê o estado anterior por um `DbReader` (`httpDbReader()` nos CLIs).
- * Documento ausente = catálogo vazio; erro de leitura propaga, porque ingerir
- * sem saber o estado atual é o que apaga edições do admin.
+ * Lê o banco inteiro por um `DbReader` (`httpDbReader()` nos CLIs): todos os
+ * catálogos entram no `db.json` que o ingest publica, mesmo com `--only`.
+ *
+ * Sem `db.json` a leitura é recusada: um bucket "vazio" quase sempre é uma URL
+ * errada, e tratar isso como banco vazio faria o replace apagar tudo.
+ * Catálogo ausente = vazio; erro de leitura propaga, porque ingerir sem saber
+ * o estado atual é o que apaga edições do admin.
  */
-export async function readPreviousState(
-  read: DbReader,
-  catalogs: { projects: boolean; archive: boolean; colagens: boolean }
-): Promise<PreviousState> {
+export async function readPreviousState(read: DbReader): Promise<PreviousState> {
+  if ((await read(DB_DOCUMENT.index)) == null) {
+    throw new DbDocumentMissingError(DB_DOCUMENT.index);
+  }
+
   const state: PreviousState = { directories: {}, cases: {} };
-
-  if (catalogs.projects) {
-    for (const category of CATEGORIES) {
-      const raw = await read(DB_DOCUMENT.catalog(category));
-      if (raw != null) {
-        state.directories[category] = parseDirectoryManifest(raw);
-      }
+  for (const category of CATEGORIES) {
+    const raw = await read(DB_DOCUMENT.catalog(category));
+    if (raw != null) {
+      state.directories[category] = parseDirectoryManifest(raw);
     }
-    const slugs = CATEGORIES.flatMap((category) =>
-      Object.values(state.directories[category]?.items ?? {}).map((item) => item.slug)
-    );
-    for (const slug of slugs) {
-      const raw = await read(DB_DOCUMENT.showcase(slug));
-      if (raw != null) {
-        state.cases[slug] = parseShowcaseCase(raw);
-      }
+  }
+  const slugs = CATEGORIES.flatMap((category) =>
+    Object.values(state.directories[category]?.items ?? {}).map((item) => item.slug)
+  );
+  for (const slug of slugs) {
+    const raw = await read(DB_DOCUMENT.showcase(slug));
+    if (raw != null) {
+      state.cases[slug] = parseShowcaseCase(raw);
     }
   }
 
-  if (catalogs.archive) {
-    const raw = await read(DB_DOCUMENT.catalog('archive'));
-    state.archive = raw == null ? undefined : parseArchiveManifest(raw);
-  }
-
-  if (catalogs.colagens) {
-    const raw = await read(DB_DOCUMENT.catalog('colagens'));
-    state.colagens = raw == null ? undefined : parseColagensManifest(raw);
-  }
+  const archive = await read(DB_DOCUMENT.catalog('archive'));
+  state.archive = archive == null ? undefined : parseArchiveManifest(archive);
+  const colagens = await read(DB_DOCUMENT.catalog('colagens'));
+  state.colagens = colagens == null ? undefined : parseColagensManifest(colagens);
+  const music = await read(DB_DOCUMENT.catalog('music'));
+  state.music = music == null ? undefined : parseMusicManifest(music);
 
   return state;
 }

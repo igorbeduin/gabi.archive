@@ -225,3 +225,38 @@ export function parseMusicManifest(data: unknown): MusicManifest {
 export function parseShowcaseCase(data: unknown): ShowcaseCase {
   return ShowcaseCaseSchema.parse(data);
 }
+
+/**
+ * O céu (`colagem12`) deixou de ser o fundo do palco e virou peça (#34, ADR 010).
+ * Manifestos antigos ainda trazem `background`: ele vira um item comum (id =
+ * último segmento da chave), no fim da ordem, e o campo sai. Site, admin e
+ * ingest leem por aqui, então o próximo save do admin já grava sem `background`.
+ */
+export function migrateColagensBackground(manifest: ColagensManifest): ColagensManifest {
+  const { background, ...rest } = manifest;
+  if (!background) {
+    return manifest;
+  }
+  const id = background.key.split('/').pop() || 'colagem12';
+  if (rest.items[id]) {
+    return rest;
+  }
+  return {
+    ...rest,
+    order: [...rest.order, id],
+    items: {
+      ...rest.items,
+      [id]: {
+        id,
+        key: background.key,
+        alt: background.alt,
+        width: background.width,
+        height: background.height,
+        ...(background.ext ? { ext: background.ext } : {}),
+        z: 0,
+        rotation: 0,
+        scale: 1,
+      },
+    },
+  };
+}

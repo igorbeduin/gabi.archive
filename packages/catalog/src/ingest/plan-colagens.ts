@@ -1,4 +1,4 @@
-import type { ColagensItem, ColagensManifest } from '../schemas.ts';
+import { type ColagensItem, type ColagensManifest, migrateColagensBackground } from '../schemas.ts';
 import {
   type BaseImageExt,
   baseImageExtOf,
@@ -9,12 +9,6 @@ import {
 } from './media-kind.ts';
 import { compareNatural, prettifyName, slugify, uniqueKey } from './names.ts';
 import type { PlannedAsset, SourceFile } from './types.ts';
-
-/**
- * `colagem12` is the pixelated sky of the stage, not a sticker. The public
- * page reads it from `manifest.background`; everything else is a piece.
- */
-export const COLAGENS_BACKGROUND_ID = 'colagem12';
 
 export type ColagensPlanOptions = {
   files: SourceFile[];
@@ -31,10 +25,6 @@ export type ColagensPlan = {
 
 function stem(file: SourceFile): string {
   return file.fileName.replace(/\.[a-z0-9]+$/i, '');
-}
-
-function isBackgroundFile(file: SourceFile): boolean {
-  return slugify(stem(file)) === COLAGENS_BACKGROUND_ID;
 }
 
 function objectKeys(key: string, ext: BaseImageExt | undefined): string[] {
@@ -72,10 +62,12 @@ function fallbackExt(ext: string | undefined): BaseImageExt | undefined {
  * (`colagens/<id>`), same contract as the Acervo.
  */
 export function planColagens(options: ColagensPlanOptions): ColagensPlan {
-  const { files, previous, mode = 'replace' } = options;
+  const { files, mode = 'replace' } = options;
   const warnings: string[] = [];
   const assets: PlannedAsset[] = [];
-  const takenIds = new Set<string>([COLAGENS_BACKGROUND_ID]);
+  const takenIds = new Set<string>();
+  // Manifesto antigo com `background`: o céu volta como peça (#34).
+  const previous = options.previous && migrateColagensBackground(options.previous);
   const items: Record<string, ColagensItem> = {};
 
   const usable = files.filter((file) => {
@@ -87,37 +79,9 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
   });
 
   const ordered = [...usable].sort((a, b) => compareNatural(a.relPath, b.relPath));
-  const backgroundFiles = ordered.filter(isBackgroundFile);
-  const pieceFiles = ordered.filter((file) => !isBackgroundFile(file));
-
-  if (backgroundFiles.length > 1) {
-    warnings.push(
-      `colagens: more than one "${COLAGENS_BACKGROUND_ID}" file; using "${backgroundFiles[0]?.relPath}"`
-    );
-  }
-
-  const backgroundFile = backgroundFiles[0];
-  let background = mode === 'merge' ? previous?.background : undefined;
-
-  if (backgroundFile) {
-    const baseExt = baseImageExtOf(backgroundFile.fileName);
-    const key = `colagens/${COLAGENS_BACKGROUND_ID}`;
-    if (!backgroundFile.width || !backgroundFile.height) {
-      warnings.push(`colagens: could not measure "${backgroundFile.relPath}"; using 1×1`);
-    }
-    background = {
-      key,
-      alt: previous?.background?.alt || 'Céu',
-      width: backgroundFile.width || 1,
-      height: backgroundFile.height || 1,
-      ext: baseExt,
-    };
-    pushImageAssets(assets, backgroundFile, key, baseExt);
-  }
-
   const order: string[] = [];
 
-  for (const file of pieceFiles) {
+  for (const file of ordered) {
     const id = uniqueKey(slugify(stem(file)), takenIds);
     const inherited = previous?.items[id];
     const baseExt = baseImageExtOf(file.fileName);
@@ -157,16 +121,7 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
       nextKeys.add(key);
     }
   }
-  if (background) {
-    for (const key of objectKeys(background.key, fallbackExt(background.ext))) {
-      nextKeys.add(key);
-    }
-  }
-
-  const previousEntries = [
-    ...(previous ? previous.order.map((id) => previous.items[id]) : []),
-    previous?.background,
-  ];
+  const previousEntries = previous ? previous.order.map((id) => previous.items[id]) : [];
   const droppedKeys = previousEntries
     .flatMap((entry) => {
       if (!entry) {
@@ -182,7 +137,6 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
       catalog: 'colagens',
       order,
       items,
-      ...(background ? { background } : {}),
     },
     assets,
     droppedKeys: [...new Set(droppedKeys)],

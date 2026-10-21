@@ -424,9 +424,7 @@ async function main(): Promise<void> {
       droppedKeys.push(...plan.droppedKeys);
       documents.push([DB_DOCUMENT.catalog('colagens'), plan.manifest]);
       next.colagens = plan.manifest;
-      console.log(
-        `  colagens: ${plan.manifest.order.length} peças${plan.manifest.background ? ' + fundo' : ''}`
-      );
+      console.log(`  colagens: ${plan.manifest.order.length} peças`);
     }
   }
 

@@ -25,9 +25,7 @@ export {
 export { crossDirectorySlugConflicts, directorySlugs } from './directory-slugs';
 export {
   type ArchiveEntry,
-  type ColagensBackgroundEntry,
   type ColagensEntry,
-  colagensBackgroundEntry,
   type DirectoryEntry,
   listArchiveEntries,
   listColagensEntries,
@@ -71,6 +69,7 @@ export {
   MusicModeSchema,
   type MusicTrack,
   MusicTrackSchema,
+  migrateColagensBackground,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,

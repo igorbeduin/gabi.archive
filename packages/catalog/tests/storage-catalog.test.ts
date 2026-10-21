@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  colagensBackgroundEntry,
   DEFAULT_R2_MEDIA_BASE,
   getManifestBaseUrl,
   getMediaBaseUrl,
@@ -8,6 +7,7 @@ import {
   listArchiveEntries,
   listColagensEntries,
   listDirectoryEntries,
+  migrateColagensBackground,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
@@ -279,7 +279,11 @@ describe('materialize lists', () => {
     });
 
     const entries = listColagensEntries(manifest);
-    expect(entries.map((entry) => entry.id)).toEqual(['b', 'a']);
+    // O `background` antigo (céu) entra como peça comum, no fim (#34).
+    expect(entries.map((entry) => entry.id)).toEqual(['b', 'a', 'colagem12']);
+    expect(entries[2]?.src).toBe(
+      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/colagem12.png'
+    );
     expect(entries[1]).toMatchObject({ rotation: -8, scale: 1.2 });
     expect(entries[1].src).toBe(
       'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/a.png'
@@ -287,11 +291,31 @@ describe('materialize lists', () => {
     expect(entries[0].src).toBe(
       'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/b.png'
     );
-    expect(colagensBackgroundEntry(manifest)?.src).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/colagem12.png'
-    );
     expect(listColagensEntries(manifest, 'https://cdn.example')[1].src).toBe(
       'https://cdn.example/colagens/a.png'
     );
+  });
+
+  it('migrateColagensBackground turns the old sky backdrop into a piece (#34)', () => {
+    const legacy = parseColagensManifest({
+      version: 1,
+      catalog: 'colagens',
+      order: ['a'],
+      items: { a: { id: 'a', key: 'colagens/a', alt: 'A', width: 1, height: 1 } },
+      background: { key: 'colagens/colagem12', alt: 'Céu', width: 1080, height: 1080, ext: 'png' },
+    });
+    const migrated = migrateColagensBackground(legacy);
+    expect(migrated.background).toBeUndefined();
+    expect(migrated.order).toEqual(['a', 'colagem12']);
+    expect(migrated.items.colagem12).toMatchObject({
+      key: 'colagens/colagem12',
+      ext: 'png',
+      z: 0,
+      rotation: 0,
+      scale: 1,
+    });
+    expect(parseColagensManifest(migrated)).toEqual(migrated);
+    // Já migrado ou sem fundo: nada muda.
+    expect(migrateColagensBackground(migrated)).toBe(migrated);
   });
 });

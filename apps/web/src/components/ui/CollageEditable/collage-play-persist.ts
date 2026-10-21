@@ -5,7 +5,12 @@
  * collage dumps) never collide.
  */
 
-export const COLAGENS_STORAGE_KEY = 'gabi:colagens';
+/**
+ * `:v2` desde as bandejas (#34): o palco mudou de quadrado para 16:9, então o
+ * arranjo salvo antes não vale mais. A chave antiga é apagada no init.
+ */
+export const COLAGENS_STORAGE_KEY = 'gabi:colagens:v2';
+export const COLAGENS_LEGACY_STORAGE_KEYS = ['gabi:colagens'] as const;
 
 /** Debounce for high-frequency inputs (wheel). Pointerup saves immediately. */
 export const PLAY_PERSIST_DEBOUNCE_MS = 300;

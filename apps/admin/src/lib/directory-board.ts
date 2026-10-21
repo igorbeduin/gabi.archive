@@ -33,6 +33,7 @@ import {
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
+import { isCleanSave, partialSaveMessage, writeDirectoryCases } from '@lib/directory-save';
 import {
   extFromFile,
   mediaTypeFromFile,
@@ -611,6 +612,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           );
         }
         await putCatalog(catalogName, current);
+        const showcases = new Map<string, ShowcaseCase>();
         for (const id of current.order) {
           const item = current.items[id];
           if (!item) {
@@ -624,16 +626,31 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             videoPreview: item.hover.key,
           });
           cases[item.slug] = showcase;
-          await putShowcase(item.slug, showcase);
+          showcases.set(item.slug, showcase);
         }
-        for (const slug of pendingCaseDeletes) {
-          // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
-          if (!(slug in cases) && !otherSlugs.has(slug)) {
-            await deleteShowcase(slug);
+        // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
+        const deletes = [...pendingCaseDeletes].filter(
+          (slug) => !(slug in cases) && !otherSlugs.has(slug)
+        );
+        const result = await writeDirectoryCases(
+          { putShowcase, deleteShowcase, reindexDatabase },
+          current,
+          showcases,
+          deletes
+        );
+        // Só sai da fila o que de fato saiu do bucket.
+        for (const slug of deletes) {
+          if (!result.failedDeletes.includes(slug)) {
+            pendingCaseDeletes.delete(slug);
           }
         }
+        if (!isCleanSave(result)) {
+          // A board continua suja: salvar de novo regrava tudo.
+          renderList();
+          showToast(root, partialSaveMessage(result));
+          return;
+        }
         pendingCaseDeletes.clear();
-        await reindexDatabase();
         markDirty(false);
         renderList();
         showToast(root, SAVED_TOAST);

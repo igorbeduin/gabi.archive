@@ -22,6 +22,7 @@ export {
   type SiteConfig,
   SiteConfigSchema,
 } from './db-schemas';
+export { crossDirectorySlugConflicts, directorySlugs } from './directory-slugs';
 export {
   type ArchiveEntry,
   type ColagensBackgroundEntry,

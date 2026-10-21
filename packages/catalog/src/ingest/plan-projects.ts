@@ -1,4 +1,5 @@
 import type { DirectoryCategory } from '../db-paths.ts';
+import { crossDirectorySlugConflicts } from '../directory-slugs.ts';
 import type {
   DirectoryItem,
   DirectoryManifest,
@@ -273,6 +274,16 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       order,
       items: categoryItems,
     };
+  }
+
+  // `takenSlugs` só cobre as pastas desta rodada; no merge, um item mantido de
+  // uma listagem pode ter o slug de uma pasta que agora é da outra (#61).
+  const conflicts = crossDirectorySlugConflicts(manifests.branding, manifests.trabalhos);
+  if (conflicts.length > 0) {
+    throw new Error(
+      `slug nas duas listagens (Branding e Trabalhos dividem showcase/<slug>.json): ${conflicts.join(', ')}. ` +
+        'Renomeie a pasta (ou "slug" no projeto.json) ou remova o projeto da outra listagem pelo admin.'
+    );
   }
 
   if (mode === 'merge' && previousCases) {

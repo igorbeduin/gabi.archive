@@ -384,6 +384,11 @@
   font: inherit;
 }
 
+// Slug recusado (já usado nesta ou na outra listagem, #61).
+.inspector__label input[aria-invalid='true'] {
+  border-color: $color-accent;
+}
+
 .inspector__hint {
   font-size: 0.75rem;
   color: rgba(245, 245, 240, 0.45);

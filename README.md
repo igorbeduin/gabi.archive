@@ -20,7 +20,7 @@ O porquê de cada escolha está nos ADRs, não aqui. Comece pelo [ADR 001](./doc
 
 ## Pré-requisitos
 
-- **Node.js >= 22.12.0** (exigido pelo Astro 7; fixado em `engines` no `package.json`)
+- **Node.js >= 22.22.0** (exigido pelo Astro 7.4; `engines` no `package.json`; CI e deploy usam o `.node-version`, 24.18)
 - npm
 
 ```bash

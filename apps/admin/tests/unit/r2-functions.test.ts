@@ -566,7 +566,10 @@ describe('POST /api/media/upload cache (#49)', () => {
     });
     assert.equal(res.status, 200);
     assert.deepEqual(puts[0]?.options, {
-      httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=31536000, immutable' },
+      httpMetadata: {
+        contentType: 'image/png',
+        cacheControl: 'public, max-age=31536000, immutable',
+      },
     });
   });
 });

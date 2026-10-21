@@ -18,6 +18,38 @@ export const STAGE_WIDTH = 1600;
 export const STAGE_HEIGHT = 900;
 
 /**
+ * Prancheta (#35): folha branca 2:3 no centro da prancha, em px do palco
+ * (página 15: x 577→1022, y 115→785). É a área que a exportação (#36) salva.
+ */
+export const SHEET = { x: 577, y: 115, width: 446, height: 669 } as const;
+
+/** O mesmo retângulo em % do palco (para o CSS). */
+export const SHEET_PCT = {
+  left: (SHEET.x / STAGE_WIDTH) * 100,
+  top: (SHEET.y / STAGE_HEIGHT) * 100,
+  width: (SHEET.width / STAGE_WIDTH) * 100,
+  height: (SHEET.height / STAGE_HEIGHT) * 100,
+} as const;
+
+export type Rect = { x: number; y: number; width: number; height: number };
+
+/**
+ * Converte um retângulo medido na tela (ex.: `getBoundingClientRect()` de uma
+ * peça) para coordenadas da prancheta, em frações da folha (0 = borda
+ * esquerda/superior, 1 = direita/inferior; fora da folha dá < 0 ou > 1). Como
+ * palco e folha escalam juntos, o resultado não muda ao redimensionar a janela.
+ * Base da exportação (#36).
+ */
+export function toSheetCoords(rect: Rect, sheet: Rect): Rect {
+  return {
+    x: (rect.x - sheet.x) / sheet.width,
+    y: (rect.y - sheet.y) / sheet.height,
+    width: rect.width / sheet.width,
+    height: rect.height / sheet.height,
+  };
+}
+
+/**
  * Recorte visível dentro do PNG: deslocamento e tamanho, em px do arquivo, e o
  * tamanho do arquivo em que foi medido (`src`). Se o admin trocar o arquivo
  * por outro de tamanho diferente, o recorte não vale mais e a imagem inteira
@@ -188,9 +220,10 @@ const REFERENCE: Record<string, Placement> = {
     z: 16,
     trim: { x: 39, y: 38, w: 274, h: 248, src: { w: 362, h: 312 } },
   },
+  // Encostado na prancheta, acima do hint/"recomeçar" que ficam sob a folha.
   'colagem-16': {
-    cx: 996,
-    cy: 765,
+    cx: 1010,
+    cy: 742,
     width: 192,
     rotation: 0,
     z: 17,

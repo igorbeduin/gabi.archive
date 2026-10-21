@@ -47,7 +47,7 @@ test.describe('Colagens playground', () => {
     await expect(page.getByRole('button', { name: 'recomeçar' })).toBeVisible();
 
     const srcs = await page
-      .locator('.colagens__board img')
+      .locator('.colagens__board [data-colagens-piece] img')
       .evaluateAll((els) => els.map((el) => el.getAttribute('src') || ''));
     expect(srcs.length).toBe(pieceIds.length);
     for (const src of srcs) {
@@ -264,5 +264,113 @@ test.describe('Colagens playground', () => {
     );
     await page.reload();
     expect(await page.evaluate(() => localStorage.getItem('gabi:colagens'))).toBeNull();
+  });
+
+  test('the sheet: white 2:3 card, star pin and a title that does not block (#35)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/colagens');
+    const sheet = page.locator('[data-colagens-sheet]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    expect(
+      Number.parseFloat(await sheet.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))
+    ).toBeGreaterThan(10);
+    const box = (await sheet.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    expect(box.width / box.height).toBeCloseTo(2 / 3, 1);
+    expect(box.x + box.width / 2).toBeCloseTo(800, -1);
+
+    const pin = page.locator('.colagens__pin');
+    const pinBox = (await pin.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    expect(pinBox.x + pinBox.width / 2).toBeCloseTo(box.x + box.width / 2, -1);
+    expect(Math.abs(pinBox.y + pinBox.height / 2 - box.y)).toBeLessThan(pinBox.height);
+
+    const title = page.locator('.colagens__title');
+    await expect(title).toHaveAttribute('aria-label', 'Faça Uma Colagem');
+    await expect(title).toHaveCSS('pointer-events', 'none');
+    // A primeira linha cruza a borda esquerda da folha; a última, a direita.
+    const first = (await page.locator('.colagens__title-line--1').boundingBox()) as typeof box;
+    const last = (await page.locator('.colagens__title-line--3').boundingBox()) as typeof box;
+    expect(first.x).toBeLessThan(box.x);
+    expect(first.x + first.width).toBeGreaterThan(box.x);
+    expect(last.x).toBeLessThan(box.x + box.width);
+    expect(last.x + last.width).toBeGreaterThan(box.x + box.width);
+    // Clicar sobre o título não acerta o título.
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('.colagens__title') !== null,
+      [first.x + first.width / 2, first.y + first.height / 2]
+    );
+    expect(hit).toBe(false);
+  });
+
+  test('a piece dropped on the sheet stays on top and keeps its sheet coordinates on resize (#35)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/colagens');
+    await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+    await page.reload();
+    const piece = page.locator('[data-colagens-piece="colagem-05"]');
+    const visual = piece.locator('[data-colagens-visual]');
+    const sheet = page.locator('[data-colagens-sheet]');
+    const sheetBox = (await sheet.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    const grab = (await visual.boundingBox()) as typeof sheetBox;
+    // Arrasta para o meio da folha.
+    await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sheetBox.x + sheetBox.width / 2, sheetBox.y + sheetBox.height / 2, {
+      steps: 8,
+    });
+    await page.mouse.up();
+
+    const inSheet = async () =>
+      page.evaluate(() => {
+        const s = (
+          document.querySelector('[data-colagens-sheet]') as HTMLElement
+        ).getBoundingClientRect();
+        const p = (
+          document.querySelector('[data-colagens-piece="colagem-05"]') as HTMLElement
+        ).getBoundingClientRect();
+        const cx = p.left + p.width / 2;
+        const cy = p.top + p.height / 2;
+        const hit = document.elementFromPoint(cx, cy)?.closest('[data-colagens-piece]');
+        return {
+          x: (p.left - s.left) / s.width,
+          y: (p.top - s.top) / s.height,
+          w: p.width / s.width,
+          onTop: (hit as HTMLElement | null)?.dataset.colagensPiece === 'colagem-05',
+        };
+      });
+    const before = await inSheet();
+    expect(before.onTop).toBe(true);
+    expect(before.x).toBeGreaterThan(0.1);
+    expect(before.x).toBeLessThan(0.9);
+
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.waitForTimeout(200);
+    const after = await inSheet();
+    expect(after.x).toBeCloseTo(before.x, 2);
+    expect(after.y).toBeCloseTo(before.y, 2);
+    expect(after.w).toBeCloseTo(before.w, 2);
   });
 });

@@ -541,3 +541,32 @@ describe('GET /api/media/orphans (#60)', () => {
     assert.deepEqual((await readJson(res)).orphans, ['archive/velho.jpg']);
   });
 });
+
+describe('POST /api/media/upload cache (#49)', () => {
+  it('stores media with the long immutable Cache-Control, like the ingest', async () => {
+    const puts: { key: string; options: unknown }[] = [];
+    const bucket = {
+      async put(key: string, _value: unknown, options?: unknown) {
+        puts.push({ key, options });
+      },
+      async get() {
+        return null;
+      },
+      async delete() {},
+      async list() {
+        return { objects: [] };
+      },
+    } as R2BucketLike;
+    const form = new FormData();
+    form.append('file', new File(['x'], 'a.png', { type: 'image/png' }));
+    form.append('key', 'archive/a-123.png');
+    const res = await onRequestPost({
+      request: new Request('https://admin.test/api/media/upload', { method: 'POST', body: form }),
+      env: { R2_BUCKET: bucket },
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(puts[0]?.options, {
+      httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=31536000, immutable' },
+    });
+  });
+});

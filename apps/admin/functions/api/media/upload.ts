@@ -31,7 +31,9 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     await bucket.put(key, await file.arrayBuffer(), {
       httpMetadata: {
         contentType: file.type || 'application/octet-stream',
-        cacheControl: 'public, max-age=3600',
+        // Chaves versionadas (`<slug>-<stamp>.<ext>`) nunca são reescritas, e o
+        // admin apaga o que sai (#60): o mesmo cache longo do ingest (#49).
+        cacheControl: 'public, max-age=31536000, immutable',
       },
     });
 

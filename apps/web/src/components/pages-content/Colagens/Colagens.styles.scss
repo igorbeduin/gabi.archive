@@ -51,7 +51,24 @@
   color: $color-text-dark;
 }
 
+.colagens__actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+
 .colagens__reset {
+  &:disabled,
+  &[data-state='busy'] {
+    cursor: progress;
+    opacity: 0.4;
+  }
+
+  &[data-state='error'] {
+    color: $color-accent;
+    opacity: 1;
+  }
+
   pointer-events: auto;
   margin: 0;
   padding: 0.15rem 0.35rem;

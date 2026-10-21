@@ -386,4 +386,53 @@ test.describe('Colagens playground', () => {
     expect(reloaded.x).toBeCloseTo(before.x, 2);
     expect(reloaded.y).toBeCloseTo(before.y, 2);
   });
+
+  test('salvar imagem downloads the sheet as a 2000×3000 PNG with the pieces on it (#36)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/colagens');
+    await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+    await page.reload();
+
+    // Leva o céu (azul, opaco) para o meio da folha.
+    const visual = page.locator('[data-colagens-piece="colagem12"] [data-colagens-visual]');
+    const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    const grab = (await visual.boundingBox()) as typeof sheet;
+    await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sheet.x + sheet.width / 2, sheet.y + sheet.height / 2, { steps: 8 });
+    await page.mouse.up();
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'salvar imagem' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^gabi-archive-colagem-\d{4}-\d{2}-\d{2}\.png$/);
+    const path = await download.path();
+
+    const { default: sharp } = await import('sharp');
+    const { data, info } = await sharp(path)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([2000, 3000]);
+    const pixel = (x: number, y: number) => {
+      const i = (y * info.width + x) * 4;
+      return [data[i], data[i + 1], data[i + 2], data[i + 3]];
+    };
+    // Canto arredondado recortado (transparente); folha branca perto da borda.
+    expect(pixel(2, 2)[3]).toBe(0);
+    expect(pixel(1000, 2900)).toEqual([255, 255, 255, 255]);
+    // O céu no meio da folha: pixel azulado, não branco (imagem do R2 desenhada, sem "tainted canvas").
+    const [r, g, b] = pixel(1000, 1500);
+    expect(b).toBeGreaterThan(r as number);
+    expect([r, g, b]).not.toEqual([255, 255, 255]);
+  });
 });

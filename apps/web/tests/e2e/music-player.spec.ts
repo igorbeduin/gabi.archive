@@ -128,6 +128,38 @@ test.describe('Music player (#39)', () => {
     await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 
+  test('stays dark on a light hover (leticia)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'directory hover is desktop-only');
+    await mockMusic(page, MANIFEST);
+    await page.goto('/branding');
+    await expect(player(page)).toBeVisible();
+
+    await page.locator('.video-hover-trigger').nth(1).hover();
+    await expect(player(page)).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
+    await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
+  });
+
+  test('keeps following voltar after a client-side navigation', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'drawer navigation and hover are desktop-only here');
+    await mockMusic(page, MANIFEST);
+    await page.goto('/trabalhos');
+    await expect(player(page)).toBeVisible();
+
+    await page.locator('#nav-trigger').click();
+    await page.locator('.nav-drawer__link[href="/branding"]').click();
+    await expect(page).toHaveURL(/\/branding/);
+
+    await page.locator('.video-hover-trigger').first().hover();
+    await expect(player(page)).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
+    await expect(page.locator('#return-button')).toHaveAttribute('data-hover-bg', 'dark');
+    await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
+
+    await page.mouse.move(2, 2);
+    await expect(player(page)).not.toHaveAttribute('data-hover-bg', { timeout: 2000 });
+    await expect(page.locator('#return-button')).not.toHaveAttribute('data-hover-bg');
+  });
+
+  // Regression guard: /contato is light by inheritance (body.bg-dark), not by #81.
   test('uses light text on /contato', async ({ page }) => {
     await mockMusic(page, MANIFEST);
     await page.goto('/contato');

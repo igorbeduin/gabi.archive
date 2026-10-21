@@ -9,6 +9,10 @@
 
 import { isHoverBackgroundDark } from './hover-luminance';
 
+// O módulo é singleton; o `<html>` perde os atributos na View Transition,
+// então a trava não pode morar no dataset dele.
+let bound = false;
+
 export type RectLike = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>;
 
 /** Union of the non-empty rects (hidden controls measure 0×0), or null. */
@@ -30,11 +34,10 @@ export function unionRect(rects: readonly RectLike[]): RectLike | null {
  * Token evita aplicar o resultado de um hover que já saiu.
  */
 export function bindHoverContrast(getTargets: () => HTMLElement[]): void {
-  const root = document.documentElement;
-  if (root.dataset.hoverContrastBound === 'true') {
+  if (bound) {
     return;
   }
-  root.dataset.hoverContrastBound = 'true';
+  bound = true;
 
   let token = 0;
 
@@ -61,6 +64,8 @@ export function bindHoverContrast(getTargets: () => HTMLElement[]): void {
     if (current !== token) {
       return;
     }
+    // O player escondido fica fora da amostra (0×0), mas recebe o atributo:
+    // se a playlist carregar no meio do hover, ele já aparece na cor certa.
     for (const el of targets) {
       el.dataset.hoverBg = dark ? 'dark' : 'light';
     }

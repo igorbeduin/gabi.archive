@@ -172,7 +172,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 1. Ler `docs/agents/issue-tracker.md`.
 2. Rodar `gh issue list --state open --label ready-for-agent --search "-label:on-hold"` e `gh pr list --state open`.
 3. Se ambos vazios, parar. Não vasculhar o arquivo histórico em busca de `[ ]`.
-4. Ler a issue **com os comentários** (`gh issue view N --comments`): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
+4. Ler a issue **com os comentários** (`gh issue view N --json title,body,labels,comments`; o `--comments` quebra no `gh` 2.63): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
 
 ### Como executar uma issue
 

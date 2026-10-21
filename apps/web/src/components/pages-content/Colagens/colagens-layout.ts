@@ -5,8 +5,10 @@
  * 1600×900): cada peça diz onde fica o **desenho visível** (centro e largura,
  * em px da prancha) e o giro. Os PNGs são recortes sobre telas maiores, com
  * margem transparente (`colagem1`…`colagem11` são 1080×1080), então o recorte
- * visível de cada um (medido com `sharp().trim()`) converte o desenho em caixa
- * do `<img>`.
+ * visível de cada um (medido com `sharp().trim()`) vira a caixa da peça: o
+ * `<img>` entra recortado dentro dela (`crop`). Assim arrastar, girar e os
+ * controles (girar/escala) ficam presos ao desenho, não à margem transparente,
+ * que nas bandejas cobriria as peças vizinhas.
  *
  * O palco é 16:9 e cabe na viewport; tudo sai em % dele. O centro (36–64 %)
  * fica livre para a prancheta (#35).
@@ -15,8 +17,13 @@
 export const STAGE_WIDTH = 1600;
 export const STAGE_HEIGHT = 900;
 
-/** Recorte visível dentro do PNG: deslocamento e tamanho, em px do arquivo. */
-type Trim = { x: number; y: number; w: number; h: number };
+/**
+ * Recorte visível dentro do PNG: deslocamento e tamanho, em px do arquivo, e o
+ * tamanho do arquivo em que foi medido (`src`). Se o admin trocar o arquivo
+ * por outro de tamanho diferente, o recorte não vale mais e a imagem inteira
+ * passa a contar como desenho.
+ */
+type Trim = { x: number; y: number; w: number; h: number; src: { w: number; h: number } };
 
 type Placement = {
   /** Centro do desenho visível na prancha (px). */
@@ -31,7 +38,7 @@ type Placement = {
 };
 
 export type PieceLayout = {
-  /** % da largura do palco. */
+  /** Caixa do desenho visível: % da largura do palco. */
   left: number;
   /** % da altura do palco. */
   top: number;
@@ -39,6 +46,8 @@ export type PieceLayout = {
   width: number;
   rotation: number;
   z: number;
+  /** Recorte do `<img>` dentro da caixa (em % da caixa) e proporção da caixa. */
+  crop: { left: number; top: number; width: number; aspect: number };
 };
 
 /**
@@ -54,7 +63,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 150,
     rotation: 6,
     z: 1,
-    trim: { x: 0, y: 0, w: 1080, h: 1080 },
+    trim: { x: 0, y: 0, w: 1080, h: 1080, src: { w: 1080, h: 1080 } },
   },
   colagem9: {
     cx: 410,
@@ -62,7 +71,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 180,
     rotation: -3,
     z: 2,
-    trim: { x: 71, y: 377, w: 939, h: 327 },
+    trim: { x: 71, y: 377, w: 939, h: 327, src: { w: 1080, h: 1080 } },
   },
   colagem6: {
     cx: 197,
@@ -70,7 +79,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 165,
     rotation: 0,
     z: 3,
-    trim: { x: 232, y: 190, w: 616, h: 735 },
+    trim: { x: 232, y: 190, w: 616, h: 735, src: { w: 1080, h: 1080 } },
   },
   colagem1: {
     cx: 400,
@@ -78,7 +87,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 200,
     rotation: -2,
     z: 4,
-    trim: { x: 259, y: 112, w: 539, h: 796 },
+    trim: { x: 259, y: 112, w: 539, h: 796, src: { w: 1080, h: 1080 } },
   },
   'colagem-05': {
     cx: 78,
@@ -86,7 +95,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 113,
     rotation: 0,
     z: 5,
-    trim: { x: 24, y: 17, w: 221, h: 219 },
+    trim: { x: 24, y: 17, w: 221, h: 219, src: { w: 266, h: 257 } },
   },
   colagem4: {
     cx: 176,
@@ -94,7 +103,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 255,
     rotation: -4,
     z: 6,
-    trim: { x: 122, y: 0, w: 834, h: 1080 },
+    trim: { x: 122, y: 0, w: 834, h: 1080, src: { w: 1080, h: 1080 } },
   },
   'colagem-14': {
     cx: 497,
@@ -102,7 +111,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 85,
     rotation: 0,
     z: 7,
-    trim: { x: 36, y: 1, w: 162, h: 301 },
+    trim: { x: 36, y: 1, w: 162, h: 301, src: { w: 237, h: 310 } },
   },
   colagem5: {
     cx: 160,
@@ -110,7 +119,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 180,
     rotation: 0,
     z: 8,
-    trim: { x: 97, y: 21, w: 745, h: 1053 },
+    trim: { x: 97, y: 21, w: 745, h: 1053, src: { w: 1080, h: 1080 } },
   },
   colagem10: {
     cx: 424,
@@ -118,41 +127,42 @@ const REFERENCE: Record<string, Placement> = {
     width: 182,
     rotation: -3,
     z: 9,
-    trim: { x: 211, y: 314, w: 658, h: 429 },
+    trim: { x: 211, y: 314, w: 658, h: 429, src: { w: 1080, h: 1080 } },
   },
   // Bandeja direita
+  // Sapatilhas por cima da foto verde, como na prancha.
   colagem11: {
     cx: 1175,
     cy: 160,
     width: 106,
     rotation: 0,
-    z: 10,
-    trim: { x: 348, y: 324, w: 384, h: 438 },
+    z: 11,
+    trim: { x: 348, y: 324, w: 384, h: 438, src: { w: 1080, h: 1080 } },
   },
   colagem3: {
     cx: 1207,
     cy: 357,
     width: 250,
     rotation: -3,
-    z: 11,
-    trim: { x: 135, y: 0, w: 810, h: 1080 },
+    z: 10,
+    trim: { x: 135, y: 0, w: 810, h: 1080, src: { w: 1080, h: 1080 } },
   },
-  // Um pouco abaixo da prancha: o canto superior direito tem "voltar" e música.
+  // Abaixo da prancha: o canto superior direito tem "voltar" e música.
   'colagem-02': {
     cx: 1449,
-    cy: 165,
+    cy: 220,
     width: 182,
     rotation: 0,
     z: 12,
-    trim: { x: 22, y: 33, w: 348, h: 261 },
+    trim: { x: 22, y: 33, w: 348, h: 261, src: { w: 435, h: 323 } },
   },
   colagem7: {
     cx: 1465,
-    cy: 317,
+    cy: 362,
     width: 150,
     rotation: 0,
     z: 13,
-    trim: { x: 161, y: 67, w: 758, h: 947 },
+    trim: { x: 161, y: 67, w: 758, h: 947, src: { w: 1080, h: 1080 } },
   },
   colagem8: {
     cx: 1105,
@@ -160,7 +170,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 86,
     rotation: 15,
     z: 14,
-    trim: { x: 346, y: 401, w: 394, h: 281 },
+    trim: { x: 346, y: 401, w: 394, h: 281, src: { w: 1080, h: 1080 } },
   },
   colagem2: {
     cx: 1400,
@@ -168,7 +178,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 265,
     rotation: 5,
     z: 15,
-    trim: { x: 135, y: 0, w: 810, h: 1080 },
+    trim: { x: 135, y: 0, w: 810, h: 1080, src: { w: 1080, h: 1080 } },
   },
   'colagem-10': {
     cx: 1489,
@@ -176,7 +186,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 142,
     rotation: 0,
     z: 16,
-    trim: { x: 39, y: 38, w: 274, h: 248 },
+    trim: { x: 39, y: 38, w: 274, h: 248, src: { w: 362, h: 312 } },
   },
   'colagem-16': {
     cx: 996,
@@ -184,7 +194,7 @@ const REFERENCE: Record<string, Placement> = {
     width: 192,
     rotation: 0,
     z: 17,
-    trim: { x: 45, y: 19, w: 365, h: 291 },
+    trim: { x: 45, y: 19, w: 365, h: 291, src: { w: 455, h: 342 } },
   },
 };
 
@@ -192,21 +202,34 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Caixa do `<img>` (em % do palco) que põe o desenho visível onde a referência mostra. */
+/** Caixa do desenho visível (em % do palco) onde a referência mostra, e o recorte do PNG. */
 export function placeFromReference(
   placement: Placement,
   natural: { width: number; height: number }
 ): PieceLayout {
-  const { trim } = placement;
+  const trim =
+    placement.trim.src.w === natural.width && placement.trim.src.h === natural.height
+      ? placement.trim
+      : { x: 0, y: 0, w: natural.width, h: natural.height };
   const scale = placement.width / trim.w;
   const visibleLeft = placement.cx - placement.width / 2;
   const visibleTop = placement.cy - (trim.h * scale) / 2;
   return {
-    left: round(((visibleLeft - trim.x * scale) / STAGE_WIDTH) * 100),
-    top: round(((visibleTop - trim.y * scale) / STAGE_HEIGHT) * 100),
-    width: round(((natural.width * scale) / STAGE_WIDTH) * 100),
+    left: round((visibleLeft / STAGE_WIDTH) * 100),
+    top: round((visibleTop / STAGE_HEIGHT) * 100),
+    width: round((placement.width / STAGE_WIDTH) * 100),
     rotation: placement.rotation,
     z: placement.z,
+    crop: cropOf(trim, natural),
+  };
+}
+
+function cropOf(trim: Trim | Omit<Trim, 'src'>, natural: { width: number; height: number }) {
+  return {
+    left: round((-trim.x / trim.w) * 100),
+    top: round((-trim.y / trim.h) * 100),
+    width: round((natural.width / trim.w) * 100),
+    aspect: trim.w / trim.h,
   };
 }
 
@@ -214,7 +237,7 @@ export function placeFromReference(
  * Peça sem lugar na referência (nova no catálogo): fila na base das bandejas,
  * alternando esquerda e direita, por cima das outras.
  */
-function fallbackLayout(slot: number): PieceLayout {
+function fallbackLayout(slot: number, natural: { width: number; height: number }): PieceLayout {
   const side = slot % 2 === 0 ? 0 : 1;
   const column = Math.floor(slot / 2) % 4;
   const row = Math.floor(slot / 8);
@@ -224,6 +247,7 @@ function fallbackLayout(slot: number): PieceLayout {
     width: 7,
     rotation: 0,
     z: 30 + slot,
+    crop: cropOf({ x: 0, y: 0, w: natural.width, h: natural.height }, natural),
   };
 }
 
@@ -236,8 +260,19 @@ export function colagensLayout(
     const placement = REFERENCE[piece.id];
     layouts.set(
       piece.id,
-      placement ? placeFromReference(placement, piece) : fallbackLayout(slot++)
+      placement ? placeFromReference(placement, piece) : fallbackLayout(slot++, piece)
     );
   }
   return layouts;
 }
+
+/**
+ * Topo da pilha para o `bringToFront` (`data-colagens-stack-top`): a próxima
+ * peça agarrada fica acima de todas, inclusive das que caíram na fila.
+ */
+export function colagensStackTop(layouts: ReadonlyMap<string, PieceLayout>): number {
+  return Math.max(20, ...[...layouts.values()].map((layout) => layout.z));
+}
+
+/** Ids com lugar na referência (para os testes). */
+export const REFERENCE_IDS = Object.keys(REFERENCE);

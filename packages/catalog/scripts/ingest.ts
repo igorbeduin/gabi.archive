@@ -5,7 +5,7 @@
  *   projetos/<Projeto>/…  → one Branding (or Trabalhos) listing entry + one
  *                           Showcase page per folder
  *   archive/…             → the whole Acervo gallery
- *   colagens/…            → stickers for /colagens (`colagem12` is the backdrop)
+ *   colagens/…            → pieces for /colagens (`colagem12`, the sky, is a piece too)
  *
  * Writes the git mirror under `packages/catalog/db` and, with `--push`, the
  * objects and documents to R2.

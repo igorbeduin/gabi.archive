@@ -88,6 +88,19 @@
   position: absolute;
 }
 
+// Caixa do desenho visível; o PNG (com margem transparente) entra recortado,
+// para os controles e o arraste ficarem presos ao desenho (#34).
+.colagens__crop {
+  position: relative;
+  display: block;
+  width: 100%;
+
+  img {
+    position: absolute;
+    max-width: none;
+  }
+}
+
 @media (max-width: $bp-tablet) {
   .colagens__chrome {
     width: min(42rem, calc(100% - 2rem));

@@ -315,6 +315,13 @@ describe('materialize lists', () => {
       scale: 1,
     });
     expect(parseColagensManifest(migrated)).toEqual(migrated);
+    // Chave com extensão: id sem a extensão.
+    expect(
+      migrateColagensBackground({
+        ...legacy,
+        background: { ...legacy.background, key: 'colagens/colagem12.png' } as never,
+      }).order
+    ).toContain('colagem12');
     // Já migrado ou sem fundo: nada muda.
     expect(migrateColagensBackground(migrated)).toBe(migrated);
   });

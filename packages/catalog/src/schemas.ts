@@ -237,7 +237,7 @@ export function migrateColagensBackground(manifest: ColagensManifest): ColagensM
   if (!background) {
     return manifest;
   }
-  const id = background.key.split('/').pop() || 'colagem12';
+  const id = (background.key.split('/').pop() || 'colagem12').replace(/\.[^.]+$/, '');
   if (rest.items[id]) {
     return rest;
   }

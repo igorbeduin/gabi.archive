@@ -12,12 +12,13 @@ import { listColagensEntries } from '@gabi/catalog/fetch';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
 import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
-import { colagensLayout, type PieceLayout } from './colagens-layout';
+import { colagensLayout, colagensStackTop, type PieceLayout } from './colagens-layout';
 import './Colagens.styles.scss';
 
 const manifest = await Astro.locals.db.catalog('colagens');
 const pieces = listColagensEntries(manifest);
 const layouts = colagensLayout(pieces);
+const stackTop = colagensStackTop(layouts);
 
 function pieceStyle(layout: PieceLayout): string {
   return `left:${layout.left}%;top:${layout.top}%;width:${layout.width}%;z-index:${layout.z}`;
@@ -35,7 +36,12 @@ function pieceStyle(layout: PieceLayout): string {
     </button>
   </div>
   <div class="colagens__board">
-    <div class="collage" role="region" aria-label="Colagem interativa">
+    <div
+      class="collage"
+      role="region"
+      aria-label="Colagem interativa"
+      data-colagens-stack-top={stackTop}
+    >
       {
         pieces.map((piece, index) => {
           const layout = layouts.get(piece.id) as PieceLayout;
@@ -49,7 +55,12 @@ function pieceStyle(layout: PieceLayout): string {
           >
             <RotateComposition slot="chrome" id={piece.id} />
             <ResizeComposition slot="chrome" id={piece.id} scale={piece.scale} />
+            <span
+              class="colagens__crop"
+              style={`aspect-ratio:${layout.crop.aspect}`}
+            >
             <img
+              style={`left:${layout.crop.left}%;top:${layout.crop.top}%;width:${layout.crop.width}%`}
               src={piece.src}
               alt={piece.alt}
               width={piece.width}
@@ -58,6 +69,7 @@ function pieceStyle(layout: PieceLayout): string {
               loading={index === 0 ? 'eager' : 'lazy'}
               fetchpriority={index === 0 ? 'high' : undefined}
             />
+            </span>
           </DragComposition>
           );
         })

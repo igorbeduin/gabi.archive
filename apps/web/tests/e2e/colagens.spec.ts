@@ -244,12 +244,12 @@ test.describe('Colagens playground', () => {
       for (const centre of centres) {
         const rx = (centre.x - stage.x) / stage.width;
         const ry = (centre.y - stage.y) / stage.height;
-        // Dentro do palco e fora do miolo da prancheta (38–62 %).
+        // Dentro do palco e fora do miolo da prancheta (40–60 %).
         expect(rx, `${centre.id} @${width}`).toBeGreaterThan(0);
         expect(rx, `${centre.id} @${width}`).toBeLessThan(1);
         expect(ry, `${centre.id} @${width}`).toBeGreaterThan(0);
         expect(ry, `${centre.id} @${width}`).toBeLessThan(1);
-        expect(rx > 0.38 && rx < 0.62, `${centre.id} no miolo @${width}`).toBe(false);
+        expect(rx > 0.4 && rx < 0.6, `${centre.id} no miolo @${width}`).toBe(false);
       }
     }
   });

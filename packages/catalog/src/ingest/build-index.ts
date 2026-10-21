@@ -7,6 +7,7 @@ import type {
   MusicManifest,
   ShowcaseCase,
 } from '../schemas.ts';
+import { migrateColagensBackground } from '../schemas.ts';
 
 export type BuildIndexInput = {
   archive: ArchiveManifest;
@@ -50,7 +51,8 @@ export function buildDatabaseIndex(input: BuildIndexInput): DatabaseIndex {
       },
       colagens: {
         path: DB_DOCUMENT.catalog('colagens'),
-        count: input.colagens.order.length,
+        // O céu de um manifesto antigo (`background`) conta como peça (#34).
+        count: migrateColagensBackground(input.colagens).order.length,
         updatedAt: generatedAt,
       },
       ...(input.music

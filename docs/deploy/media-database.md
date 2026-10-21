@@ -138,6 +138,65 @@ O que ainda **não** é preservado (#91): em `replace`, itens do Acervo e das co
 
 No Acervo e nas colagens, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
 
+## Configuração do bucket (#49)
+
+Bucket R2 **`gabi-archive-media`**, conta `370d5c101aea1e534bbffe2ef0c7850c`. Estado conferido em 21/10/2026 com `wrangler r2 bucket cors list` e `curl -I`.
+
+### Acesso público
+
+As mídias (e os documentos, para dev/E2E/CLIs) saem por **`https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`**. O site em produção lê os documentos pelo binding (ADR 011); as **imagens** continuam vindo do r2.dev, direto do navegador.
+
+O r2.dev é o endereço de desenvolvimento do R2: tem rate limit, não passa por regras de cache da CDN e a Cloudflare não o recomenda para produção. **Decisão (21/10/2026): fica até o lançamento.** O domínio próprio do bucket (e do site) entra no lançamento, com os passos humanos na **#97**. Até lá não há nada a configurar.
+
+### CORS
+
+Política atual (única regra):
+
+```json
+[
+  {
+    "allowed_origins": ["*"],
+    "allowed_methods": ["GET", "HEAD"],
+    "allowed_headers": ["*"],
+    "exposed_headers": [],
+    "max_age_seconds": 86400
+  }
+]
+```
+
+É a política desejada: leitura pública de qualquer origem, sem escrita (a escrita é só pelo binding do admin e pela API S3 dos CLIs, que não usam CORS).
+
+**Armadilha conhecida (#40):** o R2 só manda `Access-Control-Allow-Origin` e `Vary: Origin` quando a requisição traz `Origin`. Uma resposta sem `Origin` (um `<img>` comum) fica no cache do navegador sem esses headers, e um `<img crossorigin>` ou um `<canvas>` (amostra de luminância do voltar, exportação da prancheta, #36) que vier depois recebe essa cópia e falha. O código contorna com `crossOrigin = 'anonymous'` e, se o carregamento falhar, a variante estável `?cors=1` (`hoverSrcCandidates` em `apps/web/src/lib/hover-background-media.ts`). Toda leitura nova de mídia em canvas deve usar o mesmo caminho.
+
+### Cache-Control por tipo de objeto
+
+| Objeto | Quem grava | `Cache-Control` | Por quê |
+| :--- | :--- | :--- | :--- |
+| Mídia (`archive/`, `hover/`, `showcase/`, `colagens/`, `music/`, `videos/`…) via ingest ou upload manual | `db:ingest --push` (`MEDIA_CACHE_CONTROL` em `packages/catalog/scripts/lib/r2.ts`) | `public, max-age=31536000, immutable` | A chave muda quando o arquivo muda |
+| Mídia enviada pelo admin | `POST /api/media/upload` (`apps/admin/functions/api/media/upload.ts`) | `public, max-age=31536000, immutable` (até 21/10/2026: `max-age=3600`) | Chaves versionadas (`<slug>-<stamp>.<ext>`) nunca são reescritas, e o admin apaga o que sai (#60) |
+| Documentos (`catalogs/*.json`) | Admin (`putDocument` em `apps/admin/functions/lib/bucket.ts`) e ingest (`DOCUMENT_CACHE_CONTROL`) | `public, max-age=60` | Mudam a cada save; quem lê pela URL pública pode ver a versão de até 1 min atrás. O site em produção lê pelo binding e não passa por esse cache |
+
+Objetos enviados pelo admin antes de 21/10/2026 continuam com `max-age=3600` (o header é gravado no upload). Não há por que regravá-los.
+
+### Como conferir
+
+```bash
+B=https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev
+
+# Mídia: immutable, e CORS só aparece com Origin
+curl -sI "$B/hover/langart.jpg" | grep -iE 'cache-control|access-control|vary'
+curl -sI -H 'Origin: https://gabi-archive.beduinigor.workers.dev' "$B/hover/langart.jpg" \
+  | grep -iE 'cache-control|access-control|vary'
+
+# Documento: max-age=60
+curl -sI "$B/catalogs/db.json" | grep -i cache-control
+
+# Política CORS do bucket
+npx wrangler r2 bucket cors list gabi-archive-media
+```
+
+Esperado: a mídia responde `Cache-Control: public, max-age=31536000, immutable`; com `Origin`, também `Access-Control-Allow-Origin: *` e `Vary: Origin`; o `db.json` responde `public, max-age=60`.
+
 ## Credenciais
 
 Escrever no R2 precisa de `CLOUDFLARE_API_TOKEN` com escopo de escrita em R2 (mais `CLOUDFLARE_ACCOUNT_ID`), no `.env` da raiz. Sem token os CLIs caem no Wrangler, que funciona depois de `npm run cf:login` mas sobe um objeto por processo — lento para centenas de arquivos.

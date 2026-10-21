@@ -126,9 +126,13 @@ Cada PNG vira uma peça arrastável (`colagens/<id>`, sem extensão, mais `.webp
 | `--out=DIR` | Escreve os objetos numa pasta local em vez do bucket. Serve para conferir os derivados antes de publicar, e para rodar o pipeline inteiro sem credencial. |
 | `--only=projetos` / `--only=archive` / `--only=colagens` | Ingere só uma das pastas. Colagens não entra no ingest sem `--only=colagens`. |
 | `--mode=merge` | Mantém no catálogo o que a pasta não descreve. O default, `replace`, publica exatamente o conteúdo da pasta. |
+| `--allow-remove` | Confirma, com `--push`, um `replace` que tira Cases das listagens (Cases sem pasta em `projetos/`). Sem ele o ingest lista os Cases e recusa publicar (#46). |
+| `--offline` | Lê o estado anterior do mirror local em vez do R2. Não combina com `--push`. |
 | `--category=trabalhos` | Categoria das pastas que não declaram uma. |
 | `--max-width=2400` | Largura máxima publicada; acima disso o ingest reamostra. |
 | `--bucket=NOME` | Outro bucket (default `gabi-archive-media`). |
+
+O **estado anterior** (manifestos, cases, Acervo e colagens) vem do **R2**, pela URL pública (`PUBLIC_MEDIA_MANIFEST_BASE`), não do mirror: o que o admin salvou é o ponto de partida (#46). O resumo mostra a origem (`estado anterior: R2 (…)`) e, em `replace`, os Cases que sairiam do ar.
 
 Em `replace`, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
 

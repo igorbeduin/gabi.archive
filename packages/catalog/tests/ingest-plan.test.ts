@@ -403,6 +403,32 @@ describe('planProjects', () => {
     expect(plan.manifests.branding.order).toEqual([]);
   });
 
+  it('lists the Cases a replace takes off the listings, and none in merge (#46)', () => {
+    const previous = planProjects({
+      projects: [
+        project({ dirName: 'Langart', files: [file('capa.jpg')] }),
+        project({ dirName: 'Catarine', files: [file('capa.jpg')] }),
+        project({
+          dirName: 'A Leste',
+          relPath: 'trabalhos/A Leste',
+          category: 'trabalhos',
+          files: [file('capa.jpg')],
+        }),
+      ],
+    });
+    const onlyLangart = [project({ dirName: 'Langart', files: [file('capa.jpg')] })];
+
+    const replace = planProjects({ projects: onlyLangart, previous: previous.manifests });
+    expect(replace.removedCases).toEqual(['a-leste', 'catarine']);
+
+    const merge = planProjects({
+      projects: onlyLangart,
+      previous: previous.manifests,
+      mode: 'merge',
+    });
+    expect(merge.removedCases).toEqual([]);
+  });
+
   it('reports the media of projects the folders no longer describe', () => {
     const first = planProjects({
       projects: [project({ dirName: 'Velho', files: [file('capa.jpg'), file('01.jpg')] })],

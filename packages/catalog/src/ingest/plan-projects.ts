@@ -51,6 +51,11 @@ export type ProjectPlan = {
   cases: ShowcaseCase[];
   assets: PlannedAsset[];
   droppedKeys: string[];
+  /**
+   * Slugs listados antes (em `previous`) que saem das listagens: no `replace`,
+   * os Cases sem pasta em `projetos/` (#46). O CLI exige `--allow-remove`.
+   */
+  removedCases: string[];
   warnings: string[];
 };
 
@@ -319,5 +324,26 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     }
   }
 
-  return { manifests, cases, assets, droppedKeys: [...droppedKeys], warnings };
+  const listedNow = new Set(
+    CATEGORIES.flatMap((category) =>
+      Object.values(manifests[category].items).map((item) => item.slug)
+    )
+  );
+  const removedCases = new Set<string>();
+  for (const category of CATEGORIES) {
+    for (const item of Object.values(previous?.[category]?.items ?? {})) {
+      if (!listedNow.has(item.slug)) {
+        removedCases.add(item.slug);
+      }
+    }
+  }
+
+  return {
+    manifests,
+    cases,
+    assets,
+    droppedKeys: [...droppedKeys],
+    removedCases: [...removedCases].sort(),
+    warnings,
+  };
 }

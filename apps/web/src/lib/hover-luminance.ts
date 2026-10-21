@@ -7,11 +7,8 @@
  * WCAG contrast of dark vs light text against that sample.
  */
 
-import {
-  hoverSrcCandidates,
-  matchesHoverImageSrc,
-  rememberHoverCorsFallback,
-} from './hover-background-media';
+import { loadCorsImage } from './cors-image';
+import { matchesHoverImageSrc } from './hover-background-media';
 
 const SAMPLE_SIZE = 16;
 const REGION_PAD_PX = 8;
@@ -163,40 +160,6 @@ export function resolveSampleRegion(
   return { x: Math.max(0, viewWidth - w), y: 0, w, h };
 }
 
-function loadOne(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`hover-luminance: failed to load ${url}`));
-    img.src = url;
-  });
-}
-
-async function loadImage(src: string): Promise<HTMLImageElement> {
-  const candidates = hoverSrcCandidates(src);
-  let lastError: unknown;
-  for (let index = 0; index < candidates.length; index += 1) {
-    const url = candidates[index];
-    if (!url) {
-      continue;
-    }
-    try {
-      return await loadOne(url);
-    } catch (error) {
-      lastError = error;
-      if (index === 0 && candidates.length > 1) {
-        rememberHoverCorsFallback(src);
-      }
-    }
-  }
-
-  // Content media lives only in R2 (#48): no local /images/ fallback.
-  throw lastError instanceof Error
-    ? lastError
-    : new Error(`hover-luminance: failed to load ${src}`);
-}
-
 function existingHoverImage(src: string): HTMLImageElement | null {
   if (typeof document === 'undefined') {
     return null;
@@ -278,7 +241,7 @@ export async function isHoverBackgroundDark(
   }
 
   try {
-    const img = existingHoverImage(src) ?? (await loadImage(src));
+    const img = existingHoverImage(src) ?? (await loadCorsImage(src));
     const luma = sampleCoverLuminance(img, canvasSampler(img), options);
     const dark = prefersLightText(luma);
     cache.set(key, dark);

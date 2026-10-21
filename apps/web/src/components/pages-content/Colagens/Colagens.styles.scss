@@ -51,6 +51,12 @@
   color: $color-text-dark;
 }
 
+.colagens__actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+
 .colagens__reset {
   pointer-events: auto;
   margin: 0;

@@ -38,9 +38,14 @@ function pieceStyle(layout: PieceLayout): string {
     <p class="colagens__hint">
       (° ｡ * Arraste as peças, gire e coloque por cima * ｡ °)
     </p>
-    <button type="button" class="colagens__reset" data-colagens-reset>
-      recomeçar
-    </button>
+    <div class="colagens__actions">
+      <button type="button" class="colagens__reset" data-colagens-reset>
+        recomeçar
+      </button>
+      <button type="button" class="colagens__reset" data-colagens-export>
+        salvar imagem
+      </button>
+    </div>
   </div>
   <div class="colagens__board">
     <div class="colagens__sheet" data-colagens-sheet style={sheetStyle} aria-hidden="true">
@@ -106,10 +111,17 @@ function pieceStyle(layout: PieceLayout): string {
     COLAGENS_STORAGE_KEY,
     clearCollagePlayPersist,
   } from '../../ui/CollageEditable/collage-play-persist';
+  import { loadCorsImage } from '../../../lib/cors-image';
   import {
     initColagensCompositions,
     resetColagensCompositions,
   } from '../../ui/DragComposition/colagens-compositions';
+  import {
+    deliverPng,
+    exportFileName,
+    planFromDom,
+    renderExportPng,
+  } from './colagens-export';
 
   let disposePlayground: (() => void) | undefined;
 
@@ -133,8 +145,31 @@ function pieceStyle(layout: PieceLayout): string {
     };
     resetBtn?.addEventListener('click', onReset);
 
+    // Exportar a prancheta como PNG (#36).
+    const exportBtn = root.querySelector<HTMLButtonElement>('[data-colagens-export]');
+    const onExport = async () => {
+      const plan = planFromDom(root);
+      if (!plan || !exportBtn || exportBtn.disabled) {
+        return;
+      }
+      exportBtn.disabled = true;
+      exportBtn.dataset.state = 'busy';
+      try {
+        const blob = await renderExportPng(plan, loadCorsImage);
+        await deliverPng(blob, exportFileName());
+        exportBtn.dataset.state = 'done';
+      } catch (err) {
+        console.error('colagens: exportação falhou', err);
+        exportBtn.dataset.state = 'error';
+      } finally {
+        exportBtn.disabled = false;
+      }
+    };
+    exportBtn?.addEventListener('click', onExport);
+
     const cleanup = () => {
       resetBtn?.removeEventListener('click', onReset);
+      exportBtn?.removeEventListener('click', onExport);
       unbind();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposePlayground === cleanup) {

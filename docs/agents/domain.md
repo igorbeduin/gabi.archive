@@ -19,7 +19,7 @@ Se `CONTEXT.md` não existir, não inventar um; avisar. Os ADRs **já existem** 
 ├── PROJECT_HUB.md          ← índice; não é backlog
 ├── docs/
 │   ├── agents/             ← tracker, labels, estas regras
-│   ├── architecture/       ← ADRs 001–009 (não é docs/adr/)
+│   ├── architecture/       ← ADRs 001–011 (não é docs/adr/)
 │   ├── specs/              ← specs históricas por milestone
 │   ├── history/            ← backlog antigo congelado
 │   ├── deploy/

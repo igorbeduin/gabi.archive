@@ -83,7 +83,7 @@ Guarde a referência num `dispose` de módulo e chame-a no início da próxima `
 
 Scripts de componentes rodam a cada `astro:page-load`. Se um listener é adicionado a um nó que já existe, ele será adicionado de novo. Use uma marca no dataset (`data-hover-bound`, `data-load-bound`) ou registre o listener uma única vez na inicialização.
 
-Componentes com `transition:persist` (`NavMenu`, `ReturnButton`, `GlobalBackgroundVideo`, `MusicPlayer`) inicializam **uma vez só** e não devem registrar listeners dentro de handlers de `astro:page-load`.
+Componentes com `transition:persist` (`NavMenu`, `ReturnButton`, `GlobalBackgroundMedia`, `MusicPlayer`) inicializam **uma vez só** e não devem registrar listeners dentro de handlers de `astro:page-load`.
 
 ### Estilo
 
@@ -143,7 +143,7 @@ Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar te
 - Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
 - Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
 - Backlog antigo congelado → `docs/history/milestones-archive.md`
-- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 010)
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 011)
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
 - Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`

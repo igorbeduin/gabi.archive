@@ -127,3 +127,18 @@ Duas diferenças em relação aos outros catálogos, alinhadas à decisão de qu
 - **O admin apaga os bytes.** Remover ou trocar uma faixa na board `/admin/music` apaga o objeto antigo do bucket depois do save (`DELETE /api/media`), porque nada publicado aponta para ele.
 
 O manifesto não tem cópia no mirror. `db.json` lista `catalogs.music` só quando o manifesto existe.
+
+## Atualização 21/10/2026 — catálogo `colagens` (#12, #25, #52)
+
+O `/colagens` tem catálogo próprio desde o PR #18/#25: `catalogs/colagens.manifest.json`, bytes em `colagens/`.
+
+- **Contrato.** `version: 1`, `catalog: 'colagens'`, `order` e `items`, como o Acervo. Cada **peça** tem `id`, `key` (sem extensão, mesmo contrato do Acervo: o fallback vem de `ext`, e `<key>.avif`/`.webp` ao lado), `alt`, `width`, `height` e `ext?`, mais `z`, `rotation` e `scale` (defaults `0`, `0`, `1`). O campo opcional `background` (mesma forma, sem `id`) é o fundo do palco e não entra em `order`. Leitura no site: `listColagensEntries` e `colagensBackgroundEntry` (`@gabi/catalog`), com `Astro.locals.db.catalog('colagens')` a cada requisição (ADR 011).
+- **Ids estáveis.** O id vem do nome do arquivo (`colagem7.png` → `colagem7`), nunca do título. A disposição inicial (`DEFAULT_LAYOUT` em `Colagens.astro`) e o que o visitante arrumou são guardados por id, então trocar o arquivo de uma peça mantém a posição dela.
+- **Quem escreve.** O ingest (`npm run db:ingest -- --only=colagens`, pasta `colagens/`; não roda sem `--only`) e a board `/admin/colagens`, que edita peças (arquivo, alt, ordem, remoção) mas **não** o `background`. O admin apaga do bucket a peça removida ou trocada (#60).
+- **Persistência local, não no banco.** O arranjo que o visitante monta (posição, rotação, escala, camada) fica só no navegador, em `localStorage` `gabi:colagens` (`COLAGENS_STORAGE_KEY`), e "recomeçar" volta ao padrão. Não há escrita de visitante no R2.
+
+### Reversão: o céu não é o fundo
+
+Em 22/09/2026 (#11, commit `215fc10`) o céu pixelado `colagem12` virou o palco 1:1 da página: o ingest separa `colagem12` como `background` (`COLAGENS_BACKGROUND_ID` em `plan-colagens.ts`) e o site pinta o palco com ele. **Essa decisão foi revertida em 20/10/2026** pela referência da Gabi (página 15 de `portfoliodigital 2.pdf`): o centro do `/colagens` é uma **prancheta branca** (#35), as peças ficam em **bandejas** nas laterais (#34) e o céu é uma **peça comum**.
+
+Até a #34 ser entregue o código ainda trata `colagem12` como fundo. A #34 remove esse tratamento (o `background` deixa de ser gravado e lido; o campo pode sair do schema) e **atualiza esta seção** quando entrar. Não reintroduzir "céu como palco".

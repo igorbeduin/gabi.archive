@@ -6,33 +6,61 @@ Documento de domínio. Termos daqui são os termos oficiais em issues, PRs, cód
 
 Portfólio digital da Gabi, designer gráfica e artista multimídia. Dois apps no mesmo git:
 
-- `apps/web` — site público, SSG no Cloudflare Pages (`gabi-archive`)
-- `apps/admin` — painel de mídia, outro projeto Pages (`gabi-archive-admin`), atrás de Cloudflare Access + Google
+- `apps/web` — site público, renderizado por requisição num **Worker** da Cloudflare (`gabi-archive`, ADR 011)
+- `apps/admin` — painel de mídia, projeto Pages separado (`gabi-archive-admin`), atrás do Cloudflare Access
 
-O site público **não** serve `/admin`.
+O site público **não** serve `/admin`. Topologia e deploy: `docs/deploy/README.md`.
 
-O traço definidor é a **viewport travada**: em quase todas as telas não há rolagem nativa. O **Showcase** avança entre blocos de mídia com o `Observer` do GSAP. O **Archive** rola na horizontal. Com `prefers-reduced-motion`, o Showcase cai em rolagem nativa vertical.
+O traço definidor é a **viewport travada**: em quase todas as telas não há rolagem nativa. O **Showcase** avança entre blocos de mídia com o `Observer` do GSAP. O **Archive** rola na horizontal. Com `prefers-reduced-motion`, os dois caem em rolagem nativa.
+
+## Princípios de conteúdo (decididos em 20/10/2026)
+
+- **O R2 é a única fonte** do banco e da mídia de conteúdo (Acervo, cases, hover, colagens, vídeos, música). Nada de conteúdo é lido do disco (#48).
+- **Assets estáticos da interface ficam no build** (`apps/web/public/`: ícones, fontes, flor do menu, GIFs e peças da Home, favicons).
+- **O admin é o dono do ciclo de vida das mídias**: o que sai de um documento salvo sai do bucket; o deploy não controla mídia (#60).
 
 ## Glossário
 
-- **Case / Project**: cada trabalho de design da Gabi. No código: variáveis `project`, componente `ProjectCard`.
-- **Showcase (Trabalho de Destaque)**: detalhe imersivo de um Case — cada mídia é uma seção de viewport navegada por Observer (rolagem nativa só com reduced-motion). Código: `ShowcaseLayout`, rota `/showcase/[slug]`. Conteúdo: `apps/web/src/content/showcase/*.json`.
-- **Archive (Acervo)**: galeria de experimentos e artes menores, scroll horizontal finito. Código: `ArchiveGallery`, `ArchiveItem`.
-- **Directory (Diretório)**: nome genérico das listagens de Cases — **Branding** e **Trabalhos Selecionados**. Mesma mecânica de hover; Branding alinhado à direita (sufixo `.01`); Trabalhos à esquerda (prefixo `01.`). Classe CSS `.directory`.
-- **Branding**: diretório de identidade visual. Também `category: 'branding'`.
+### Páginas e listagens
+
+- **Case / Project**: cada trabalho de design da Gabi. No código: `project`, componente `ProjectCard`.
+- **Showcase (Trabalho de Destaque)**: detalhe imersivo de um Case — cada mídia é uma seção de viewport navegada por Observer. Código: `pages-content/Showcase/` (`Showcase.astro`, `ShowcaseMedia.astro`), rota `/showcase/[slug]`. Conteúdo: documento `catalogs/showcase/<slug>.json` no R2, lido por requisição; só vira página o slug listado no `db.json`.
+- **Archive (Acervo)**: galeria de experimentos e artes menores, scroll horizontal finito. Código: `pages-content/Archive/Archive.astro`, `ui/ArchiveItem`. "Archive" não se traduz.
+- **Lightbox do Acervo**: visualização ampliada de uma peça do Acervo ao clicar, com fundo borrado (#32). Código: `ArchiveLightbox` (`pages-content/Archive/components/`).
+- **Directory (Diretório)**: nome genérico das listagens de Cases — **Branding** e **Trabalhos Selecionados**. Mesma mecânica de hover; Branding alinhado à direita (sufixo `.01`), Trabalhos à esquerda (prefixo `01.`). Classe CSS `.directory`. Um slug não pode estar nas duas listagens (#61).
+- **Branding**: diretório de identidade visual. Também `category: 'branding'`. Não se traduz.
 - **Trabalhos (Trabalhos Selecionados)**: demais projetos de destaque. Também `category: 'trabalhos'`.
-- **Floating Nav / NavMenu**: menu flutuante (ícone de flor). Código: `NavMenu`, `NavDrawer`. O `NavDrawer` **não** é uma gaveta: é uma barra horizontal de cinco rótulos à direita da flor.
+- **Colagens**: brincadeira de montar colagem em `/colagens`. O visitante arrasta, gira e redimensiona **peças** (`DragComposition` + `RotateComposition` + `ResizeComposition`; não usa `CollageEditable`). O arranjo fica só no navegador (`localStorage` `gabi:colagens`); "recomeçar" volta ao padrão. Catálogo `colagens` no R2 (ADR 010, seção do catálogo `colagens`).
+- **Peça (de colagem)**: cada recorte arrastável do `/colagens`, um item do catálogo `colagens` com id estável vindo do nome do arquivo (`colagem7`). O céu (`colagem12`) é uma peça comum, **não** o fundo (decisão de 20/10/2026, ver ADR 010).
+- **Prancheta**: folha branca 2:3 no centro do `/colagens`, onde o visitante monta a colagem e que a exportação salva como PNG. Decidida em 20/10/2026, entregue pela #35 (exportação: #36).
+- **Bandeja**: cada uma das duas faixas laterais do `/colagens` onde as peças começam, fora da prancheta. Decidida em 20/10/2026, entregue pela #34.
+
+### Interface compartilhada
+
+- **Floating Nav / NavMenu**: menu flutuante (ícone de flor). Código: `NavMenu`, `NavDrawer`. O `NavDrawer` **não** é uma gaveta: é uma barra horizontal de sete rótulos à direita da flor (Home, About me, Archive, Colagens, Branding, Trabalhos / Selecionados, Contato).
+- **Voltar**: controle do canto superior direito (fora da Home). Código: `ReturnButton`.
+- **Música / Music Player**: controle "música on/off" abaixo do voltar, que toca a playlist do site inteiro sem reiniciar ao trocar de rota. Código: `MusicPlayer` (`transition:persist`). Faixas no catálogo `music`, geridas só no admin (`/admin/music`). Sobre mídia de hover escura, segue a cor do voltar (#81).
 - **Dynamic Title**: primeira letra em fonte pixelada, restante na fonte base. Código: `DynamicTitle`.
-- **Background Player**: camada de mídia em tela cheia no hover. Código: `GlobalBackgroundVideo` / `GlobalBackgroundMedia`. O nome diz "video", mas o meio atual é GIF em `<img>`. Ver ADR 007.
-- **Hover Area / Trigger**: textos que ativam o Background Player. Código: `VideoHoverTrigger`. Nome histórico da PoC: `VideoHoverArea` (não existe mais).
+- **Background Player**: camada de mídia em tela cheia no hover das listagens. Código: `GlobalBackgroundMedia` (persistido como `global-video-player`). O meio atual é imagem/GIF em `<img>`. Ver ADR 007.
+- **Hover Area / Trigger**: textos que ativam o Background Player. Código: `VideoHoverTrigger`.
 - **Viewport travado**: `100vw` × `100dvh` com `overflow: hidden`, no `Layout.astro`. Usa `dvh`, não `vh`.
-- **Catalog (Catálogo)**: manifesto versionado de uma listagem (Acervo ou Diretório). Metadados + ordem; não contém bytes de imagem. ADR 008.
-- **Manifest (Manifesto)**: JSON em `packages/catalog/db/*.manifest.json` com `version`, `order: string[]` e `items`.
-- **Storage key**: id de objeto no storage (path R2), ex. `archive/projetopessoal-camisetacavalo.png`. Páginas não hardcodam a URL final.
-- **Media base URL**: prefixo `PUBLIC_MEDIA_BASE_URL`. Vazio na simulação ⇒ URLs site-relative sob `/images/…`.
+
+### Banco de mídia (ADR 010, ADR 011)
+
+- **Banco**: os documentos JSON do prefixo `catalogs/` do bucket R2 `gabi-archive-media`, lidos pelo site a cada requisição.
+- **Índice (`db.json`)**: documento raiz do banco; lista os catálogos e os cases publicados. O admin o refaz a cada save (reindex).
+- **Catalog (Catálogo)**: manifesto de uma coleção — `archive`, `branding`, `trabalhos`, `colagens`, `music`. Metadados + ordem; não contém bytes.
+- **Manifest (Manifesto)**: o JSON de um catálogo, `catalogs/<nome>.manifest.json`, com `version`, `order: string[]` e `items`.
+- **Configuração do site (`site.json`)**: SEO padrão e o conteúdo de `/about` e `/contato`.
+- **Storage key**: id de objeto no bucket, ex. `archive/projetopessoal-camisetacavalo` (Acervo, sem extensão + campo `ext`) ou `hover/langart.jpg`. Páginas não hardcodam a URL final.
+- **Media base URL**: prefixo público das mídias (`PUBLIC_MEDIA_BASE_URL`; padrão: o `r2.dev` do bucket). Não existe mais fallback local `/images/…`.
+- **Mirror (`packages/catalog/db/`)**: cópia versionada do banco usada **só como fixture** de testes e CLIs. Não é fonte nem fallback.
+- **Ingest**: `npm run db:ingest`, que transforma as pastas de origem da Gabi (`projetos/`, `archive/`, `colagens/`) em documentos e objetos, partindo do estado do R2 (#46).
+- **Órfão**: objeto sob um prefixo de mídia que nenhum documento do banco usa. O save do admin apaga os que ele mesmo gera; `/admin/limpeza` limpa os antigos (#60).
 
 ## Fora deste arquivo
 
-- Como achar trabalho: `docs/agents/issue-tracker.md`
+- Como achar e executar trabalho: `docs/agents/issue-tracker.md` e `AGENTS.md`
 - Porquês técnicos: `docs/architecture/`
+- Deploy e variáveis: `docs/deploy/README.md`
 - História do roadmap antigo: `docs/history/milestones-archive.md`

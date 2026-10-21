@@ -180,7 +180,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 - Valide localmente (lint, typecheck, unit, build e os E2E relevantes) antes do PR. Commit e PR em português; PR com "Por quê / O que muda / Validação" e `Closes #N`.
 - **Prova do comportamento:** toda solução vem com o melhor teste possível para provar o comportamento pedido — E2E quando é algo visível no site ou no admin, unitário para lógica pura, os dois quando couber. O teste precisa falhar sem a correção. O "Validação" do PR diz qual teste prova o quê.
 - **Code review por outro agente:** todo PR passa por um review de outro agente (sem contexto da implementação, lendo a issue, o `AGENTS.md` e o diff) antes de pedir o merge. Achados relevantes são corrigidos na mesma branch; os descartados ficam justificados no PR.
-- Espere o CI do PR ficar verde e corrija na mesma branch. **Merge (squash) só com aprovação do usuário.** Depois do merge, confira o CI da `main`, que publica site e/ou admin.
+- Espere o CI do PR ficar verde e corrija na mesma branch. **Com o review tratado e o CI verde, o agente faz o merge (squash) sozinho**, sem pedir aprovação (decisão do usuário, 21/10/2026). Depois do merge, confira o CI da `main`, que publica site e/ou admin.
 - Escopo maior ou diferente do descrito: pare e pergunte.
 - Ações fora do repositório (dashboard Cloudflare, R2, secrets, Access, apagar algo) só com confirmação explícita do usuário.
 - Verificação no navegador: MCP **Chrome DevTools** (`mcp__chrome-devtools__*`).

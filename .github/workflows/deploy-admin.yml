@@ -36,6 +36,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Lido no build (links "Ver Acervo"); o [vars] do wrangler.toml só
+          # Lido no build (links "Ver no site"); o [vars] do wrangler.toml só
           # chega nas Functions.
           PUBLIC_SITE_ORIGIN: https://gabi-archive.beduinigor.workers.dev

@@ -52,9 +52,13 @@
     max-height: none;
     width: 100vw;
     height: 100dvh;
-    background: rgb(10 10 10 / 0.55);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    // Só borra o que está atrás (#32): sem tinta escura. Blur estático não é
+    // movimento, então vale também com prefers-reduced-motion.
+    background: transparent;
+    // Prefixo antes do padrão: na ordem inversa o minificador descarta o
+    // `backdrop-filter` e o Chrome fica sem blur.
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
     color: $color-text-dark;
     z-index: calc(#{$nav-z-index} + 50);
 
@@ -176,11 +180,10 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
+  // Sem backdrop-filter, um véu claro separa a peça da fila (nunca preto).
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .archive-lightbox {
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-      background: rgb(10 10 10 / 0.72);
+      background: rgba($color-bg-light, 0.9);
     }
   }
 </style>

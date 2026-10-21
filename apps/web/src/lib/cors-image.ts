@@ -20,7 +20,24 @@ function loadOne(url: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function loadCorsImage(src: string): Promise<HTMLImageElement> {
+const cache = new Map<string, Promise<HTMLImageElement>>();
+
+/**
+ * Uma carga por `src` na sessão (pré-carregar antes do toque deixa o
+ * compartilhar do celular dentro da janela de gesto do usuário, #36). Falha
+ * não fica no cache.
+ */
+export function loadCorsImage(src: string): Promise<HTMLImageElement> {
+  let pending = cache.get(src);
+  if (!pending) {
+    pending = loadUncached(src);
+    cache.set(src, pending);
+    pending.catch(() => cache.delete(src));
+  }
+  return pending;
+}
+
+async function loadUncached(src: string): Promise<HTMLImageElement> {
   const candidates = hoverSrcCandidates(src);
   let lastError: unknown;
   for (let index = 0; index < candidates.length; index += 1) {

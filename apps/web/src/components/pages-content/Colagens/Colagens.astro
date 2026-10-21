@@ -147,29 +147,77 @@ function pieceStyle(layout: PieceLayout): string {
 
     // Exportar a prancheta como PNG (#36).
     const exportBtn = root.querySelector<HTMLButtonElement>('[data-colagens-export]');
+    const exportLabel = exportBtn?.textContent?.trim() || 'salvar imagem';
+    let labelTimer: number | undefined;
+    const setExportState = (state: 'idle' | 'busy' | 'error') => {
+      if (!exportBtn) {
+        return;
+      }
+      window.clearTimeout(labelTimer);
+      if (idleId !== undefined) {
+        if (typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(idleId);
+        }
+        window.clearTimeout(idleId);
+      }
+      exportBtn.dataset.state = state;
+      exportBtn.disabled = state === 'busy';
+      exportBtn.setAttribute('aria-busy', String(state === 'busy'));
+      exportBtn.textContent =
+        state === 'busy' ? 'salvando…' : state === 'error' ? 'não deu, tente de novo' : exportLabel;
+      if (state === 'error') {
+        labelTimer = window.setTimeout(() => setExportState('idle'), 4000);
+      }
+    };
+    // Pré-carrega (em cache) as imagens do que está na folha: no celular, o
+    // compartilhar precisa rodar logo depois do toque.
+    const preload = () => {
+      const plan = planFromDom(root);
+      for (const layer of plan?.layers ?? []) {
+        loadCorsImage(layer.src).catch(() => undefined);
+      }
+    };
     const onExport = async () => {
       const plan = planFromDom(root);
       if (!plan || !exportBtn || exportBtn.disabled) {
         return;
       }
-      exportBtn.disabled = true;
-      exportBtn.dataset.state = 'busy';
+      setExportState('busy');
       try {
         const blob = await renderExportPng(plan, loadCorsImage);
         await deliverPng(blob, exportFileName());
-        exportBtn.dataset.state = 'done';
+        setExportState('idle');
       } catch (err) {
         console.error('colagens: exportação falhou', err);
-        exportBtn.dataset.state = 'error';
-      } finally {
-        exportBtn.disabled = false;
+        setExportState('error');
       }
     };
     exportBtn?.addEventListener('click', onExport);
+    exportBtn?.addEventListener('pointerenter', preload);
+    exportBtn?.addEventListener('focus', preload);
+    exportBtn?.addEventListener('touchstart', preload, { passive: true });
+    // Em tela de toque, já deixa todas as peças carregadas com CORS no ócio.
+    let idleId: number | undefined;
+    if (window.matchMedia?.('(pointer: coarse)').matches) {
+      const preloadAll = () => {
+        for (const img of root.querySelectorAll<HTMLImageElement>('[data-colagens-piece] img')) {
+          loadCorsImage(img.currentSrc || img.src).catch(() => undefined);
+        }
+      };
+      // requestIdleCallback não existe no Safari: cai para um timeout.
+      idleId =
+        typeof window.requestIdleCallback === 'function'
+          ? window.requestIdleCallback(preloadAll)
+          : window.setTimeout(preloadAll, 1500);
+    }
 
     const cleanup = () => {
       resetBtn?.removeEventListener('click', onReset);
       exportBtn?.removeEventListener('click', onExport);
+      exportBtn?.removeEventListener('pointerenter', preload);
+      exportBtn?.removeEventListener('focus', preload);
+      exportBtn?.removeEventListener('touchstart', preload);
+      window.clearTimeout(labelTimer);
       unbind();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposePlayground === cleanup) {

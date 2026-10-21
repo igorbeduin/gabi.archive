@@ -43,6 +43,9 @@ export type ExportContext = Pick<
   | 'restore'
   | 'beginPath'
   | 'roundRect'
+  | 'moveTo'
+  | 'arcTo'
+  | 'closePath'
   | 'clip'
   | 'fillRect'
   | 'translate'
@@ -54,6 +57,20 @@ export type ExportContext = Pick<
 export function exportFileName(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `gabi-archive-colagem-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.png`;
+}
+
+/** `roundRect` só existe a partir do Safari 16 / Firefox 112: senão, arcos. */
+function roundedRect(ctx: ExportContext, w: number, h: number, r: number): void {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(0, 0, w, h, r);
+    return;
+  }
+  ctx.moveTo(r, 0);
+  ctx.arcTo(w, 0, w, h, r);
+  ctx.arcTo(w, h, 0, h, r);
+  ctx.arcTo(0, h, 0, 0, r);
+  ctx.arcTo(0, 0, w, 0, r);
+  ctx.closePath();
 }
 
 /**
@@ -69,7 +86,7 @@ export function drawExport(
   const H = EXPORT_HEIGHT;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(0, 0, W, H, plan.radius * W);
+  roundedRect(ctx, W, H, plan.radius * W);
   ctx.clip();
   ctx.fillStyle = SHEET_COLOR;
   ctx.fillRect(0, 0, W, H);
@@ -158,6 +175,16 @@ export function planFromDom(root: ParentNode): ExportPlan | null {
       width: img.offsetWidth,
       height: img.offsetHeight,
     };
+    // Peça inteira fora da folha (nas bandejas) não entra: nem carrega a imagem.
+    const drawn = (visual ?? crop).getBoundingClientRect();
+    if (
+      drawn.right <= sheetRect.left ||
+      drawn.left >= sheetRect.right ||
+      drawn.bottom <= sheetRect.top ||
+      drawn.top >= sheetRect.bottom
+    ) {
+      return;
+    }
     const z = Number.parseInt(getComputedStyle(el).zIndex, 10);
     pieces.push({
       z: Number.isFinite(z) ? z : 0,
@@ -177,15 +204,25 @@ export function planFromDom(root: ParentNode): ExportPlan | null {
   return { radius: Number.isFinite(radius) ? radius : 0, layers };
 }
 
-/** Carrega cada imagem do plano uma vez (com CORS) e desenha num canvas novo. */
+/**
+ * Carrega cada imagem do plano uma vez (com CORS) e desenha num canvas novo.
+ * Uma imagem que falha não derruba a exportação: a peça fica de fora.
+ */
 export async function renderExportPng(
   plan: ExportPlan,
   loadImage: (src: string) => Promise<CanvasImageSource>
 ): Promise<Blob> {
   const sources = [...new Set(plan.layers.map((layer) => layer.src))];
-  const loaded = await Promise.all(
+  const settled = await Promise.allSettled(
     sources.map(async (src) => [src, await loadImage(src)] as const)
   );
+  const loaded = settled.flatMap((result) => {
+    if (result.status === 'fulfilled') {
+      return [result.value];
+    }
+    console.error('colagens: peça fora da exportação', result.reason);
+    return [];
+  });
   const canvas = document.createElement('canvas');
   canvas.width = EXPORT_WIDTH;
   canvas.height = EXPORT_HEIGHT;
@@ -195,10 +232,16 @@ export async function renderExportPng(
   }
   drawExport(ctx, plan, new Map(loaded));
   return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('colagens: falha ao gerar o PNG'))),
-      EXPORT_TYPE
-    );
+    canvas.toBlob((blob) => {
+      // Libera o buffer de ~24 MB logo (Safari segura o canvas por mais tempo).
+      canvas.width = 0;
+      canvas.height = 0;
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('colagens: falha ao gerar o PNG'));
+      }
+    }, EXPORT_TYPE);
   });
 }
 

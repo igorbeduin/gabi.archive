@@ -8,6 +8,7 @@ import {
   type ExportContext,
   type ExportPlan,
   exportFileName,
+  planFromDom,
   renderExportPng,
 } from '../../src/components/pages-content/Colagens/colagens-export';
 
@@ -25,6 +26,9 @@ function recordingContext() {
     restore: record('restore'),
     beginPath: record('beginPath'),
     roundRect: record('roundRect'),
+    moveTo: record('moveTo'),
+    arcTo: record('arcTo'),
+    closePath: record('closePath'),
     clip: record('clip'),
     fillRect: record('fillRect'),
     translate: record('translate'),
@@ -113,13 +117,15 @@ describe('renderExportPng (#36)', () => {
 
   it('renders on a fixed 2000×3000 canvas and encodes image/png, loading each source once', async () => {
     const { ctx } = recordingContext();
+    const size: number[] = [];
     const canvas = {
       width: 0,
       height: 0,
       getContext: () => ctx,
-      toBlob: vi.fn((cb: (blob: Blob | null) => void, type: string) =>
-        cb(new Blob(['x'], { type }))
-      ),
+      toBlob: vi.fn((cb: (blob: Blob | null) => void, type: string) => {
+        size.push(canvas.width, canvas.height);
+        cb(new Blob(['x'], { type }));
+      }),
     };
     const realCreate = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) =>
@@ -130,8 +136,9 @@ describe('renderExportPng (#36)', () => {
       { ...plan, layers: [...plan.layers, ...plan.layers.slice(2)] },
       load
     );
-    expect(canvas.width).toBe(2000);
-    expect(canvas.height).toBe(3000);
+    expect(size).toEqual([2000, 3000]);
+    // Liberado depois de gerar o PNG.
+    expect(canvas.width).toBe(0);
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), EXPORT_TYPE);
     expect(blob.type).toBe('image/png');
     expect(load).toHaveBeenCalledTimes(3);
@@ -145,37 +152,148 @@ describe('exportFileName', () => {
 });
 
 describe('deliverPng (#36)', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
-  function setPointer(coarse: boolean) {
-    window.matchMedia = ((query: string) => ({
+  function touch(coarse: boolean, share: (data: unknown) => Promise<void>) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
       matches: coarse && query.includes('coarse'),
-    })) as never;
+    }));
+    vi.stubGlobal('navigator', { ...navigator, canShare: () => true, share });
   }
 
+  function mockDownload() {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    return vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  }
+
+  const png = () => new Blob(['x'], { type: 'image/png' });
+
   it('opens the share sheet on a touch device that can share files', async () => {
-    setPointer(true);
-    const share = vi.fn(async () => undefined);
-    Object.assign(navigator, { canShare: () => true, share });
-    const result = await deliverPng(new Blob(['x'], { type: 'image/png' }), 'a.png');
-    expect(result).toBe('shared');
-    const files = (share.mock.calls[0] as unknown as [{ files: File[] }])[0].files;
+    const share = vi.fn(async (_data: unknown) => undefined);
+    touch(true, share);
+    expect(await deliverPng(png(), 'a.png')).toBe('shared');
+    const [[data]] = share.mock.calls as unknown as [[{ files: File[] }]];
+    const files = data.files;
     expect(files[0]?.name).toBe('a.png');
     expect(files[0]?.type).toBe('image/png');
   });
 
+  it('treats a cancelled share as done, without downloading', async () => {
+    touch(true, async () => {
+      throw new DOMException('cancel', 'AbortError');
+    });
+    const click = mockDownload();
+    expect(await deliverPng(png(), 'a.png')).toBe('shared');
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it('falls back to download when sharing fails (e.g. lost user activation)', async () => {
+    touch(true, async () => {
+      throw new DOMException('no gesture', 'NotAllowedError');
+    });
+    const click = mockDownload();
+    expect(await deliverPng(png(), 'a.png')).toBe('downloaded');
+    expect(click).toHaveBeenCalled();
+  });
+
   it('downloads on desktop, even when the browser could share', async () => {
-    setPointer(false);
     const share = vi.fn();
-    Object.assign(navigator, { canShare: () => true, share });
-    URL.createObjectURL = vi.fn(() => 'blob:x');
-    URL.revokeObjectURL = vi.fn();
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => undefined);
-    const result = await deliverPng(new Blob(['x'], { type: 'image/png' }), 'a.png');
-    expect(result).toBe('downloaded');
+    touch(false, share);
+    const click = mockDownload();
+    expect(await deliverPng(png(), 'a.png')).toBe('downloaded');
     expect(share).not.toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
+  });
+});
+
+describe('renderExportPng with a failed image (#36)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('still exports, leaving out the piece whose image failed', async () => {
+    const { ctx, calls } = recordingContext();
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+      toBlob: (cb: (blob: Blob | null) => void, type: string) => cb(new Blob(['x'], { type })),
+    };
+    const realCreate = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) =>
+      tag === 'canvas' ? (canvas as unknown as HTMLCanvasElement) : realCreate(tag)
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const load = async (src: string) => {
+      if (src === 'baixo') {
+        throw new Error('404');
+      }
+      return src.toUpperCase() as unknown as CanvasImageSource;
+    };
+    const blob = await renderExportPng(plan, load);
+    expect(blob.type).toBe('image/png');
+    expect(calls.filter((c) => c[0] === 'drawImage').map((c) => c[1])).toEqual(['PIN', 'CIMA']);
+    expect(canvas.width).toBe(0);
+  });
+});
+
+describe('planFromDom (#36)', () => {
+  function rect(x: number, y: number, w: number, h: number) {
+    return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h } as DOMRect;
+  }
+
+  function piece(id: string, z: string, box: [number, number, number, number]) {
+    const el = document.createElement('div');
+    el.dataset.colagensPiece = id;
+    el.dataset.rotation = '0';
+    el.dataset.scale = '1';
+    el.style.zIndex = z;
+    el.innerHTML = `<div data-colagens-visual><span class="colagens__crop"><img src="https://media.test/${id}.png"></span></div>`;
+    el.getBoundingClientRect = () => rect(...box);
+    const visual = el.querySelector<HTMLElement>('[data-colagens-visual]') as HTMLElement;
+    visual.getBoundingClientRect = () => rect(...box);
+    const img = el.querySelector('img') as HTMLImageElement;
+    const crop = img.parentElement as HTMLElement;
+    for (const [node, w, h] of [
+      [crop, box[2], box[3]],
+      [img, box[2], box[3]],
+    ] as const) {
+      Object.defineProperty(node, 'offsetWidth', { value: w });
+      Object.defineProperty(node, 'offsetHeight', { value: h });
+    }
+    return el;
+  }
+
+  it('orders pieces by z-index, then DOM order, after the pin; drops pieces off the sheet', () => {
+    const root = document.createElement('div');
+    const sheet = document.createElement('div');
+    sheet.dataset.colagensSheet = '';
+    sheet.getBoundingClientRect = () => rect(100, 100, 200, 300);
+    sheet.innerHTML = '<img class="colagens__pin" src="https://media.test/pin.png">';
+    (sheet.querySelector('img') as HTMLImageElement).getBoundingClientRect = () =>
+      rect(190, 90, 20, 20);
+    root.append(
+      sheet,
+      piece('topo', '30', [120, 120, 50, 50]),
+      piece('base', '5', [150, 150, 50, 50]),
+      piece('meio-a', '10', [130, 200, 50, 50]),
+      piece('meio-b', '10', [160, 260, 50, 50]),
+      piece('bandeja', '40', [0, 0, 50, 50])
+    );
+    document.body.append(root);
+    const plan = planFromDom(root);
+    root.remove();
+    expect(plan?.layers.map((layer) => layer.src.split('/').pop())).toEqual([
+      'pin.png',
+      'base.png',
+      'meio-a.png',
+      'meio-b.png',
+      'topo.png',
+    ]);
+    // Frações da folha: "base" começa em (150-100)/200 = 0.25, (150-100)/300.
+    expect(plan?.layers[1]?.box.x).toBeCloseTo(0.25);
+    expect(plan?.layers[1]?.box.y).toBeCloseTo(50 / 300);
   });
 });

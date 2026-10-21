@@ -139,6 +139,6 @@ O `/colagens` tem catálogo próprio desde o PR #18/#25: `catalogs/colagens.mani
 
 ### Reversão: o céu não é o fundo
 
-Em 01/10/2026 (#11, commit `215fc10`) o céu pixelado `colagem12` virou o palco 1:1 da página: o ingest separa `colagem12` como `background` (`COLAGENS_BACKGROUND_ID` em `plan-colagens.ts`) e o site pinta o palco com ele. **Essa decisão foi revertida em 20/10/2026** pela referência da Gabi (página 15 de `portfoliodigital 2.pdf`): o centro do `/colagens` é uma **prancheta branca** (#35), as peças ficam em **bandejas** nas laterais (#34) e o céu é uma **peça comum**.
+Em 22/09/2026 (#11, commit `215fc10`) o céu pixelado `colagem12` virou o palco 1:1 da página: o ingest separa `colagem12` como `background` (`COLAGENS_BACKGROUND_ID` em `plan-colagens.ts`) e o site pinta o palco com ele. **Essa decisão foi revertida em 20/10/2026** pela referência da Gabi (página 15 de `portfoliodigital 2.pdf`): o centro do `/colagens` é uma **prancheta branca** (#35), as peças ficam em **bandejas** nas laterais (#34) e o céu é uma **peça comum**.
 
 Até a #34 ser entregue o código ainda trata `colagem12` como fundo. A #34 remove esse tratamento (o `background` deixa de ser gravado e lido; o campo pode sair do schema) e **atualiza esta seção** quando entrar. Não reintroduzir "céu como palco".

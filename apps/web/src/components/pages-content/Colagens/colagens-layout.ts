@@ -38,7 +38,8 @@ export type Rect = { x: number; y: number; width: number; height: number };
  * peça) para coordenadas da prancheta, em frações da folha (0 = borda
  * esquerda/superior, 1 = direita/inferior; fora da folha dá < 0 ou > 1). Como
  * palco e folha escalam juntos, o resultado não muda ao redimensionar a janela.
- * Base da exportação (#36).
+ * Base da exportação (#36). Use o retângulo da caixa da peça: o giro e a
+ * escala ficam no `[data-colagens-visual]` e precisam ser aplicados à parte.
  */
 export function toSheetCoords(rect: Rect, sheet: Rect): Rect {
   return {

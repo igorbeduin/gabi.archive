@@ -299,7 +299,8 @@ test.describe('Colagens playground', () => {
     expect(Math.abs(pinBox.y + pinBox.height / 2 - box.y)).toBeLessThan(pinBox.height);
 
     const title = page.locator('.colagens__title');
-    await expect(title).toHaveAttribute('aria-label', 'Faça Uma Colagem');
+    // Nome acessível do título visível (o DynamicTitle duplica o texto no DOM).
+    await expect(page.getByRole('heading', { level: 2, name: 'Faça Uma Colagem' })).toBeVisible();
     await expect(title).toHaveCSS('pointer-events', 'none');
     // A primeira linha cruza a borda esquerda da folha; a última, a direita.
     const first = (await page.locator('.colagens__title-line--1').boundingBox()) as typeof box;
@@ -308,12 +309,12 @@ test.describe('Colagens playground', () => {
     expect(first.x + first.width).toBeGreaterThan(box.x);
     expect(last.x).toBeLessThan(box.x + box.width);
     expect(last.x + last.width).toBeGreaterThan(box.x + box.width);
-    // Clicar sobre o título não acerta o título.
-    const hit = await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x, y)?.closest('.colagens__title') !== null,
-      [first.x + first.width / 2, first.y + first.height / 2]
+    // As peças ficam numa camada acima do título: arrastar por cima dele funciona.
+    const zTitle = Number(await title.evaluate((el) => getComputedStyle(el).zIndex));
+    const zPieces = Number(
+      await page.locator('.colagens .collage').evaluate((el) => getComputedStyle(el).zIndex)
     );
-    expect(hit).toBe(false);
+    expect(zPieces).toBeGreaterThan(zTitle);
   });
 
   test('a piece dropped on the sheet stays on top and keeps its sheet coordinates on resize (#35)', async ({
@@ -372,5 +373,17 @@ test.describe('Colagens playground', () => {
     expect(after.x).toBeCloseTo(before.x, 2);
     expect(after.y).toBeCloseTo(before.y, 2);
     expect(after.w).toBeCloseTo(before.w, 2);
+
+    // Mexer no tamanho (teclado) depois do resize não move a peça, nem no reload.
+    const slider = piece.locator('[data-colagens-scale]');
+    await slider.focus();
+    await page.keyboard.press('ArrowUp');
+    const scaled = await inSheet();
+    expect(scaled.x).toBeCloseTo(before.x, 2);
+    expect(scaled.y).toBeCloseTo(before.y, 2);
+    await page.reload();
+    const reloaded = await inSheet();
+    expect(reloaded.x).toBeCloseTo(before.x, 2);
+    expect(reloaded.y).toBeCloseTo(before.y, 2);
   });
 });

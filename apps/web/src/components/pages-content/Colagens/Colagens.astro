@@ -46,7 +46,7 @@ function pieceStyle(layout: PieceLayout): string {
     <div class="colagens__sheet" data-colagens-sheet style={sheetStyle} aria-hidden="true">
       <img class="colagens__pin" src="/images/alfinete-estrela.png" alt="" width="117" height="113" draggable="false" />
     </div>
-    <p class="colagens__title" aria-label={TITLE_LINES.join(' ')}>
+    <h2 class="colagens__title">
       {
         TITLE_LINES.map((line, index) => (
           <DynamicTitle
@@ -57,7 +57,7 @@ function pieceStyle(layout: PieceLayout): string {
           />
         ))
       }
-    </p>
+    </h2>
     <div
       class="collage"
       role="region"

@@ -94,7 +94,7 @@
   position: absolute;
   z-index: 0;
   background-color: $color-sheet;
-  border-radius: 1.9cqw;
+  border-radius: 1.9cqw; // ~30px na prancha de 1600px
   pointer-events: none;
 }
 
@@ -103,9 +103,9 @@
   position: absolute;
   top: 0;
   left: 50%;
-  width: 11%;
+  width: 11%; // ~50px numa folha de 446px
   height: auto;
-  transform: translate(-50%, -45%);
+  transform: translate(-50%, -45%); // pendurado na borda de cima
   user-select: none;
 }
 
@@ -116,19 +116,22 @@
   inset: 0;
   z-index: 1;
   margin: 0;
+  font-weight: inherit;
   pointer-events: none;
   user-select: none;
   color: $color-text-dark;
 
   .dynamic-title__pixel,
   .dynamic-title__display {
-    font-size: 5.9cqw;
+    font-size: 5.9cqw; // ~94px na prancha de 1600px
   }
 }
 
 .colagens__title-line {
   position: absolute;
 
+  // Posições da página 15 (px na prancha 1600×900): "Make" começa em x≈390,
+  // o "A" fica no centro (y≈415), "Collage" termina em x≈1210.
   &--1 {
     left: 24.4%;
     top: 23%;

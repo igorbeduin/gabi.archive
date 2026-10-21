@@ -1,0 +1,82 @@
+# Deploy — índice
+
+Topologia do gabi.archive na Cloudflare: o que existe, como cada parte é publicada e de onde vem cada variável. As outras páginas de `docs/deploy/` detalham um tema e apontam para cá.
+
+Estado conferido em 21/10/2026 (`wrangler pages project list`, `wrangler deployments list`, repositório).
+
+## O que existe
+
+| Peça | Tipo | URL | Config no repo | Publica como |
+| :--- | :--- | :--- | :--- | :--- |
+| **Site** (`apps/web`) | Worker `gabi-archive` com assets estáticos, SSR (ADR 011) | `https://gabi-archive.beduinigor.workers.dev` | `apps/web/wrangler.jsonc` (env `production`) | GitHub Actions → `deploy-web.yml` → `npm run deploy:web` (`astro build` com `CLOUDFLARE_ENV=production` + `wrangler deploy`) |
+| **Admin** (`apps/admin`) | Pages `gabi-archive-admin`, Direct Upload (sem Git) + Pages Functions | `https://gabi-archive-admin.pages.dev/admin` | `apps/admin/wrangler.toml` | GitHub Actions → `deploy-admin.yml` → `npm run pages:deploy:admin` (`astro build` + `wrangler pages deploy dist --branch=main`) |
+| **Banco + mídia** | Bucket R2 `gabi-archive-media` | Leitura pública por `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` | — | Escrito só pelo admin (e pelo `db:ingest --push`). Ver [`media-database.md`](./media-database.md) e a #49 (configuração do bucket) |
+| Pages antigo `gabi-archive` | Pages **ligado ao Git** | `https://gabi-archive.pages.dev` | — | **Legado.** Ainda builda a cada push (integração Git do dashboard), mas não é mais o site. Remoção adiada: #82, que espera a #69. Não aponte nada para ele |
+
+Os dois apps ficam atrás do **Cloudflare Access** (Zero Trust, policy `Igor + Gabi`): o admin sempre ([`cloudflare-access-admin.md`](./cloudflare-access-admin.md)), o site até o lançamento ([`cloudflare-access-web.md`](./cloudflare-access-web.md)).
+
+## Quando publica
+
+```text
+PR para main ──► CI: quality + e2e            (não publica nada)
+push na main ──► CI: quality + e2e ──► changes ──► deploy-web   (se mudou apps/web ou compartilhado)
+                                              └──► deploy-admin (se mudou apps/admin, apps/web/public ou compartilhado)
+```
+
+- O filtro está no job `changes` de `.github/workflows/ci.yml`. "Compartilhado" = `packages/`, `package.json`/`package-lock.json`, `.node-version` e o próprio `ci.yml`.
+- **Sem previews por PR.** Nenhum dos dois workflows publica branch. O Access do site já cobre as preview URLs do Worker (`*-gabi-archive.beduinigor.workers.dev`) caso um dia elas sejam usadas.
+- **Deploy manual:** Actions → `Deploy web` / `Deploy admin` → *Run workflow* (`workflow_dispatch`). Localmente, `npm run deploy:web` / `npm run pages:deploy:admin` com `CLOUDFLARE_API_TOKEN` no ambiente.
+- **Conteúdo não precisa de deploy.** O site lê o banco do R2 a cada requisição (ADR 011): o que o admin salva aparece na próxima visita. Deploy só é necessário para mudanças de código.
+
+## Segredos do GitHub Actions
+
+| Segredo | Valor | Usado por |
+| :--- | :--- | :--- |
+| `CLOUDFLARE_API_TOKEN` | Account API Token com **Pages: Edit** + **Workers Scripts: Edit**. Expira em **20/10/2027**; cópia no Bitwarden do Igor ("Cloudflare API Token"). Não escreve no R2 | `deploy-web.yml`, `deploy-admin.yml` |
+| `CLOUDFLARE_ACCOUNT_ID` | `370d5c101aea1e534bbffe2ef0c7850c` | os dois |
+
+## Variáveis por projeto
+
+"Build" = lida pelo Astro/Vite no `astro build` e embutida no código. "Runtime" = lida pelo Worker/Functions a cada requisição.
+
+### Site (Worker `gabi-archive`)
+
+| Variável / binding | Quando | Origem | Valor em produção | Efeito |
+| :--- | :--- | :--- | :--- | :--- |
+| `R2_BUCKET` (binding) | Runtime | `wrangler.jsonc` → `env.production` | `gabi-archive-media` | Leitura do banco. Sem binding (dev, E2E) o site lê pela URL pública |
+| `CLOUDFLARE_ENV` | Build | `apps/web/package.json` (`build:production`) | `production` | Faz o adapter usar o env `production` do `wrangler.jsonc` |
+| `PUBLIC_MEDIA_BASE_URL` | Build | não definida no CI | default = r2.dev acima | Base das URLs de mídia |
+| `PUBLIC_MEDIA_MANIFEST_BASE` | Build | não definida | default = `${PUBLIC_MEDIA_BASE_URL}/catalogs` | Base dos documentos quando não há binding |
+| `PUBLIC_DEBUG` | Build | não definida | off | Botão Debug da Home; `/?debug=1` liga em runtime (`AGENTS.md`) |
+| `PUBLIC_PERF` | Build | não definida | off | Instrumentação de performance da Home (`lib/home-perf.ts`) |
+
+O `wrangler.jsonc` não declara `vars` nem segredos para o Worker.
+
+### Admin (Pages `gabi-archive-admin`)
+
+| Variável / binding | Quando | Origem | Valor em produção | Efeito |
+| :--- | :--- | :--- | :--- | :--- |
+| `R2_BUCKET` (binding) | Runtime (Functions) | `wrangler.toml` | `gabi-archive-media` | Leitura e escrita do banco e da mídia |
+| `REQUIRE_CF_ACCESS` | Runtime | `wrangler.toml` `[vars]` | `1` | Functions recusam requisição sem JWT do Access |
+| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | Runtime | `wrangler.toml` `[vars]` | team `gabi-archive.cloudflareaccess.com`, AUD do app | Validação do JWT (#47). Recriou o app do Access → atualize o AUD |
+| `PUBLIC_SITE_ORIGIN` | Build e runtime | `deploy-admin.yml` (build) e `wrangler.toml` | `https://gabi-archive.beduinigor.workers.dev` | Links "Ver no site" do admin |
+| `PUBLIC_MEDIA_BASE_URL` | Build e runtime | `wrangler.toml` | r2.dev acima | Prévias de mídia no admin |
+
+Nada é definido no dashboard do Pages: o `wrangler pages deploy` publica as `[vars]` do `wrangler.toml`.
+
+### Pages antigo `gabi-archive` (legado)
+
+Levantado em 20/10/2026: Production **sem variáveis**; Preview `NODE_VERSION` e `PUBLIC_MEDIA_BASE_URL`. `GABI_DB_SOURCE` nunca existiu no dashboard, e `CFP_PASSWORD` foi removida em 20/10/2026 (o gate de senha saiu no #43).
+
+## Histórico que evita retrabalho
+
+- **22/09/2026 — Workers com Git removidos.** Havia Workers ligados ao repositório pelo Workers Builds que falhavam em todo build e não serviam para nada (o deploy era pelo Pages). Foram apagados. O Worker `gabi-archive` atual (ADR 011) é outra coisa: publicado **pelo GitHub Actions**. **Não ligue o Git a ele** pelo dashboard (Workers Builds), ou cada push passa a ter dois deploys concorrentes, um deles sem os testes do CI.
+- **20/10/2026 — senha pré-lançamento removida** (`CFP_PASSWORD`, `docs/deploy/cloudflare-pages-password.md`). A proteção do site é o Access.
+- **21/10/2026 — site saiu do Pages para Worker** (ADR 011, #79/#80). O Pages `gabi-archive` ficou só por causa da comparação da #69.
+
+## Onde ler mais
+
+- [`media-database.md`](./media-database.md) — banco no R2, ingest, admin e limpeza de mídia.
+- [`cloudflare-access-admin.md`](./cloudflare-access-admin.md) — Access e Google no admin, APIs de escrita.
+- [`cloudflare-access-web.md`](./cloudflare-access-web.md) — Access do site até o lançamento.
+- ADRs [009](../architecture/009-admin-monorepo-and-cloudflare-access.md) (admin separado), [010](../architecture/010-r2-media-database.md) (banco no R2) e [011](../architecture/011-ssr-edge-r2-runtime.md) (SSR na borda).

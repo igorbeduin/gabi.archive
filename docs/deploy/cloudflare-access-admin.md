@@ -34,7 +34,7 @@ Admin production env (set on the Pages project, both Production and Preview):
 
 The public site renders every page per request in its Worker and reads these documents through its R2 binding (ADR 011): a save in the admin shows up on the next visit, without a rebuild.
 
-The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`. All sit behind Access.
+The admin loads those same JSON files at runtime (no rebuild needed to see a save). Write APIs: `POST /api/media/upload`, `DELETE /api/media`, `POST /api/media/prune`, `PUT /api/catalogs/:name`, `PUT /api/showcase/:slug`, `DELETE /api/showcase/:slug`, `PUT /api/config/site`, `POST /api/db/reindex`; read-only `GET /api/catalogs/:name` and `GET /api/media/orphans`. All sit behind Access. Deploy topology and variables: [`README.md`](./README.md).
 
 ## 1. Pages project and deploy
 

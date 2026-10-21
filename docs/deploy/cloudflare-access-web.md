@@ -1,5 +1,7 @@
 # Site público pré-lançamento — Cloudflare Access
 
+Topologia de deploy e variáveis: [`README.md`](./README.md).
+
 Até o lançamento, o portfólio (`apps/web`, Worker `gabi-archive`, ADR 011) fica atrás de um app do **Cloudflare Access**, igual ao painel (ver [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). No lançamento o app é removido e o site fica público.
 
 **Estado (20/10/2026):** app `gabi-archive` criado e ativo; o site, os previews e todas as rotas respondem 302 para o login.

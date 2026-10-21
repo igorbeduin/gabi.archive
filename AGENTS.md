@@ -147,6 +147,7 @@ Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar te
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
 - Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`
+- Topologia de deploy, gatilhos, segredos e variáveis por projeto → `docs/deploy/README.md`
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
 - Proteção pré-lançamento do portfólio (Cloudflare Access) → `docs/deploy/cloudflare-access-web.md`
 - Procedência das imagens temporárias → `docs/placeholders-credits.md` (gerado; não editar à mão)

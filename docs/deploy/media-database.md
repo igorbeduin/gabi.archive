@@ -1,6 +1,6 @@
 # Banco de mídia: como operar
 
-Runbook do banco descrito no [ADR 010](../architecture/010-r2-media-database.md). A fonte de verdade é o prefixo `catalogs/` do bucket R2 `gabi-archive-media`; `packages/catalog/db/` é o espelho versionado.
+Runbook do banco descrito no [ADR 010](../architecture/010-r2-media-database.md). Topologia de deploy e variáveis: [`README.md`](./README.md). A fonte de verdade é o prefixo `catalogs/` do bucket R2 `gabi-archive-media`; `packages/catalog/db/` é o espelho versionado.
 
 ## Publicar conteúdo novo
 
@@ -177,6 +177,6 @@ Os navegadores bloqueiam áudio com som antes de uma interação. O player tenta
 | Projeto novo não aparece no site | O `db.json` não lista o case (o site só publica slugs do índice): salve a board no admin ou rode `npm run db:reindex -- --push`. |
 | `/showcase/<slug>` dá 404 | O case não está indexado, ou o slug não está em nenhum manifesto de Directory. |
 | Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
-| Site publica conteúdo velho | O build caiu no mirror porque o bucket não respondeu. Use `GABI_DB_SOURCE=remote` no Pages para falhar em vez de servir desatualizado. |
+| Site mostra conteúdo velho | O site lê o R2 a cada requisição (ADR 011); os documentos têm `max-age=60`, então espere um minuto. Se continuar, confira se o save terminou com "Salvo no R2". |
 | `db:check` reclama de contagem | `npm run db:reindex`. |
-| Build reclama de `site.json` | O ingest nunca escreve a configuração. Traga com `npm run db:pull` (ou commite a que está no mirror). |
+| Página dá erro 500 falando de `site.json` | O documento sumiu do bucket ou está inválido. O site precisa dele em toda página; restaure pelo admin ou suba a versão do mirror conferindo antes. |

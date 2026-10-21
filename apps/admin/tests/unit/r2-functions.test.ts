@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].ts';
 import { onRequestPost as onReindexPost } from '../../functions/api/db/reindex.ts';
@@ -350,8 +351,10 @@ function listingBucket(objects: Record<string, { body: string; uploaded?: Date }
     async put(key: string, value: string) {
       store.set(key, { body: String(value), uploaded: new Date() });
     },
-    async delete(key: string) {
-      store.delete(key);
+    async delete(key: string | string[]) {
+      for (const each of Array.isArray(key) ? key : [key]) {
+        store.delete(each);
+      }
     },
     async list(options?: { prefix?: string }) {
       return {
@@ -428,6 +431,106 @@ describe('POST /api/media/prune (#60)', () => {
     });
     assert.equal(res.status, 500);
     assert.equal(bucket.has('archive/velho.jpg'), true);
+  });
+});
+
+describe('prune protects every kind of reference (#60)', () => {
+  function fullDb() {
+    const doc = (value: unknown) => ({ body: JSON.stringify(value), uploaded: OLD });
+    const objects = dbObjects() as Record<string, { body: string; uploaded?: Date }>;
+    objects['catalogs/branding.manifest.json'] = doc({
+      version: 1,
+      catalog: 'directory',
+      category: 'branding',
+      order: ['projeto-abc'],
+      items: {
+        'projeto-abc': {
+          id: 'projeto-abc',
+          slug: 'aurora',
+          title: 'Aurora',
+          category: 'branding',
+          hover: { key: 'hover/aurora-1.jpg' },
+        },
+      },
+    });
+    objects['catalogs/showcase/aurora.json'] = doc({
+      title: 'Aurora',
+      slug: 'aurora',
+      category: 'branding',
+      media: [{ type: 'video', src: 'videos/aurora.mp4', alt: '', fullWidth: true }],
+    });
+    // Case tirado da listagem (fora do ar), mas guardado: a mídia dele fica.
+    objects['catalogs/showcase/guardado.json'] = doc({
+      title: 'Guardado',
+      slug: 'guardado',
+      category: 'trabalhos',
+      media: [{ type: 'gif', src: 'showcase/guardado.gif', alt: '', fullWidth: true }],
+    });
+    objects['catalogs/colagens.manifest.json'] = doc({
+      version: 1,
+      catalog: 'colagens',
+      order: ['p'],
+      items: { p: { id: 'p', key: 'colagens/p', alt: '', width: 1, height: 1 } },
+    });
+    objects['catalogs/music.manifest.json'] = doc({
+      version: 1,
+      catalog: 'music',
+      mode: 'loop',
+      order: ['t'],
+      items: { t: { id: 't', key: 'music/t.mp3', title: 'T', ext: 'mp3' } },
+    });
+    return objects;
+  }
+
+  it('keeps hover, case media (listed or parked), colagens and music', async () => {
+    const keys = [
+      'hover/aurora-1.jpg',
+      'videos/aurora.mp4',
+      'showcase/guardado.gif',
+      'colagens/p.jpg',
+      'music/t.mp3',
+      'archive/velho.jpg',
+    ];
+    const res = await onPrunePost({
+      request: pruneRequest(keys),
+      env: { R2_BUCKET: listingBucket(fullDb()) },
+    });
+    const body = await readJson(res);
+    assert.deepEqual(body.deleted, ['archive/velho.jpg']);
+    assert.deepEqual(
+      (body.kept as string[]).sort(),
+      keys.filter((k) => k !== 'archive/velho.jpg').sort()
+    );
+  });
+
+  it('deletes nothing when a case document is unreadable or a listing is missing', async () => {
+    const broken = fullDb();
+    broken['catalogs/showcase/quebrado.json'] = { body: '{"slug": 1}', uploaded: OLD };
+    const noBranding = fullDb();
+    delete noBranding['catalogs/branding.manifest.json'];
+    for (const objects of [broken, noBranding]) {
+      const bucket = listingBucket(objects) as R2BucketLike & { has(key: string): boolean };
+      const res = await onPrunePost({
+        request: pruneRequest(['archive/velho.jpg']),
+        env: { R2_BUCKET: bucket },
+      });
+      assert.equal(res.status, 500);
+      assert.equal(bucket.has('archive/velho.jpg'), true);
+    }
+  });
+
+  it('keeps the share image when site.json points at the bucket', async () => {
+    const objects = fullDb();
+    const site = JSON.parse(
+      readFileSync(new URL('../../../../packages/catalog/db/site.json', import.meta.url), 'utf8')
+    );
+    site.site.ogImage = 'branding/og.jpg';
+    objects['catalogs/site.json'] = { body: JSON.stringify(site), uploaded: OLD };
+    const res = await onPrunePost({
+      request: pruneRequest(['branding/og.jpg']),
+      env: { R2_BUCKET: listingBucket(objects) },
+    });
+    assert.deepEqual((await readJson(res)).kept, ['branding/og.jpg']);
   });
 });
 

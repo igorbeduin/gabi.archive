@@ -2,7 +2,6 @@ import type { DirectoryCategory } from './db-paths.ts';
 import {
   type ArchiveManifest,
   archiveFormatsOf,
-  archiveKeyHasExt,
   type ColagensManifest,
   DEFAULT_IMAGE_FORMATS,
   type DirectoryManifest,
@@ -26,9 +25,11 @@ export type MediaState = {
   cases?: Iterable<ShowcaseCase>;
   colagens?: ColagensManifest;
   music?: MusicManifest;
+  /** `site.json` → `site.ogImage`. */
+  ogImage?: string;
 };
 
-const STILL_EXT = /\.(jpe?g|png|webp|avif)$/i;
+const HAS_EXT = /\.[a-z0-9]{2,5}$/i;
 
 function isExternal(key: string): boolean {
   return /^(https?:|\/)/i.test(key);
@@ -38,14 +39,19 @@ function stemOf(key: string): string {
   return key.replace(/\.[^/.]+$/, '');
 }
 
-/** Fallback com extensão + os derivados do mesmo stem. */
-function addStillWithExt(keys: Set<string>, key: string, formats: readonly string[]): void {
-  keys.add(key);
-  if (STILL_EXT.test(key)) {
-    for (const format of formats) {
-      keys.add(`${stemOf(key)}.${format}`);
-    }
+/**
+ * Fallback do `<picture>` de uma imagem de case (`ShowcaseMedia`): a extensão
+ * real da chave, jpeg conta como jpg, o resto vira png.
+ */
+export function showcaseFallbackExt(src: string): 'jpg' | 'png' | 'webp' | 'avif' {
+  const ext = src.toLowerCase().split('.').pop();
+  if (ext === 'jpg' || ext === 'jpeg') {
+    return 'jpg';
   }
+  if (ext === 'webp' || ext === 'avif') {
+    return ext;
+  }
+  return 'png';
 }
 
 export function mediaObjectKeys(state: MediaState): Set<string> {
@@ -55,47 +61,52 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
       fn(key);
     }
   };
+  /** A chave como está + `<stem>.<fallback>` + `<stem>.<derivado>` (o que o `ResponsiveImage` pede). */
+  const still = (key: string, fallbacks: readonly string[], formats: readonly string[]) => {
+    if (HAS_EXT.test(key)) {
+      keys.add(key);
+    }
+    const stem = stemOf(key);
+    for (const ext of [...fallbacks, ...formats]) {
+      keys.add(`${stem}.${ext}`);
+    }
+  };
 
+  // Acervo (`ArchiveItem`): tira a extensão da chave e pede `<stem>.<ext ?? jpg>`.
   for (const item of Object.values(state.archive?.items ?? {})) {
-    add(item.key, (key) => {
-      if (archiveKeyHasExt(key)) {
-        addStillWithExt(keys, key, archiveFormatsOf(item));
-        return;
-      }
-      keys.add(`${key}.${item.ext || 'jpg'}`);
-      for (const format of archiveFormatsOf(item)) {
-        keys.add(`${key}.${format}`);
-      }
-    });
+    add(item.key, (key) => still(key, [item.ext ?? 'jpg'], archiveFormatsOf(item)));
   }
 
+  // Hover e videoPreview: a chave como está; os derivados do ingest por garantia.
   for (const manifest of Object.values(state.directories ?? {})) {
     for (const item of Object.values(manifest?.items ?? {})) {
-      add(item.hover.key, (key) => addStillWithExt(keys, key, DEFAULT_IMAGE_FORMATS));
+      add(item.hover.key, (key) => still(key, [], DEFAULT_IMAGE_FORMATS));
     }
   }
 
+  // Cases (`ShowcaseMedia`): imagem pede `<stem>.<fallbackExt>` + formats; vídeo e gif, a chave.
   for (const entry of state.cases ?? []) {
-    add(entry.videoPreview, (key) => addStillWithExt(keys, key, DEFAULT_IMAGE_FORMATS));
+    add(entry.videoPreview, (key) => still(key, [], DEFAULT_IMAGE_FORMATS));
     for (const item of entry.media) {
       add(item.src, (key) =>
         item.type === 'image'
-          ? addStillWithExt(keys, key, imageFormatsOf(item.formats))
+          ? still(key, [showcaseFallbackExt(key)], imageFormatsOf(item.formats))
           : keys.add(key)
       );
     }
   }
 
+  // Colagens (`resolveCatalogImageUrl`): chave com extensão vale como está;
+  // sem extensão, `<key>.<ext ?? jpg>` (e png/derivados por garantia).
   const colagens = state.colagens;
   for (const piece of [...Object.values(colagens?.items ?? {}), colagens?.background]) {
     add(piece?.key, (key) => {
-      if (STILL_EXT.test(key)) {
-        addStillWithExt(keys, key, DEFAULT_IMAGE_FORMATS);
+      if (HAS_EXT.test(key)) {
+        still(key, [], DEFAULT_IMAGE_FORMATS);
         return;
       }
-      keys.add(`${key}.${piece?.ext === 'jpg' || piece?.ext === 'png' ? piece.ext : 'png'}`);
-      for (const format of DEFAULT_IMAGE_FORMATS) {
-        keys.add(`${key}.${format}`);
+      for (const ext of [piece?.ext ?? 'jpg', 'png', ...DEFAULT_IMAGE_FORMATS]) {
+        keys.add(`${key}.${ext}`);
       }
     });
   }
@@ -104,11 +115,8 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
     add(track.key, (key) => keys.add(key));
   }
 
-  return keys;
-}
+  // Imagem de compartilhamento (`SeoHead`), quando é chave do bucket.
+  add(state.ogImage, (key) => keys.add(key));
 
-/** Objetos que `before` usava e `after` não usa mais: o que um save pode apagar. */
-export function droppedMediaKeys(before: MediaState, after: MediaState): string[] {
-  const kept = mediaObjectKeys(after);
-  return [...mediaObjectKeys(before)].filter((key) => !kept.has(key)).sort();
+  return keys;
 }

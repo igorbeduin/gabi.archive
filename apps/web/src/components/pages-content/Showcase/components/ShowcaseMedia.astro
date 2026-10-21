@@ -1,6 +1,6 @@
 ---
 import type { ShowcaseCase } from '@gabi/catalog';
-import { resolveMediaUrl } from '@gabi/catalog';
+import { resolveMediaUrl, showcaseFallbackExt } from '@gabi/catalog';
 import ResponsiveImage from '@ui/ResponsiveImage/ResponsiveImage.astro';
 
 type ShowcaseMedia = ShowcaseCase['media'][number];
@@ -10,18 +10,6 @@ interface Props {
 }
 
 const { media } = Astro.props;
-
-/** Fallback do `<picture>`: a extensão real da chave (jpeg conta como jpg). */
-function fallbackExt(src: string): 'jpg' | 'png' | 'webp' | 'avif' {
-  const ext = src.toLowerCase().split('.').pop();
-  if (ext === 'jpg' || ext === 'jpeg') {
-    return 'jpg';
-  }
-  if (ext === 'webp' || ext === 'avif') {
-    return ext;
-  }
-  return 'png';
-}
 ---
 
 {
@@ -49,7 +37,7 @@ function fallbackExt(src: string): 'jpg' | 'png' | 'webp' | 'avif' {
               alt={item.alt}
               width={item.width}
               height={item.height}
-              ext={fallbackExt(item.src)}
+              ext={showcaseFallbackExt(item.src)}
               formats={item.formats}
               class="showcase-media__image"
             />

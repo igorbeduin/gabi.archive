@@ -1,8 +1,17 @@
 import { fetchOrphanMedia, pruneMedia } from '@lib/admin-api';
 import { escapeHtml, showToast } from '@lib/board-ui';
 
-/** O endpoint de prune aceita até 1000 chaves por chamada. */
-const BATCH = 1000;
+/** Lotes menores que o limite do prune (1000), para caber nas leituras + delete. */
+const BATCH = 500;
+
+function byPrefix(keys: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const key of keys) {
+    const prefix = key.split('/')[0] ?? key;
+    counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
+  }
+  return [...counts].map(([prefix, n]) => `${prefix}/: ${n}`).join('\n');
+}
 
 /**
  * Limpeza única dos órfãos acumulados (#60): lista o que o banco não usa e
@@ -47,7 +56,8 @@ export function mountMediaCleanup(root: HTMLElement): void {
   }
 
   async function prune() {
-    if (!window.confirm(`Apagar ${orphans.length} arquivo(s) do bucket? Não dá para desfazer.`)) {
+    const question = `Apagar ${orphans.length} arquivo(s) do bucket? Não dá para desfazer.\n\n${byPrefix(orphans)}`;
+    if (!window.confirm(question)) {
       return;
     }
     busy = true;

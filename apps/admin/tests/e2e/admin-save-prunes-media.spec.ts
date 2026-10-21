@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
 
@@ -149,5 +152,38 @@ test.describe('Admin save prunes removed media (#60)', () => {
     expect(calls.prunes).toHaveLength(2);
     expect(calls.prunes[1]).toEqual(calls.prunes[0]);
     await expect(saveBtn).toBeDisabled();
+  });
+
+  test('Colagens: replacing a piece + save prunes the old file', async ({ page }) => {
+    const calls = await openBoard(page, '/admin/colagens');
+    await page.locator('.board__card [data-action="select"]').first().click();
+    await page
+      .locator('[data-field="file"]')
+      .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    await save(page);
+    expect(calls.prunes[0]).toContain('colagens/colagem-02.png');
+  });
+
+  test('Branding: removing an attachment from a case + save prunes it', async ({ page }) => {
+    const langart = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../../packages/catalog/db/showcase/langart.json'
+      ),
+      'utf8'
+    );
+    await page.route('**/catalogs/showcase/langart.json', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: langart })
+    );
+    const calls = await openBoard(page, '/admin/branding');
+    await page
+      .locator('.board__card', { hasText: 'Langart' })
+      .locator('[data-action="select"]')
+      .first()
+      .click();
+    await page.locator('[data-action="remove-media"]').first().click();
+    await save(page);
+    expect(calls.prunes[0]).toContain('showcase/langart.png');
   });
 });

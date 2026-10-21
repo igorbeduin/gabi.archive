@@ -24,7 +24,8 @@ export interface R2BucketLike {
   ): Promise<unknown>;
   get(key: string): Promise<R2ObjectBodyLike | null>;
   list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<R2ListResultLike>;
-  delete(key: string): Promise<void>;
+  /** O binding R2 aceita até 1000 chaves numa chamada. */
+  delete(key: string | string[]): Promise<void>;
 }
 
 export interface Env {

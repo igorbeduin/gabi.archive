@@ -38,22 +38,19 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   try {
     const referenced = await referencedMediaKeys(bucket);
-    const deleted: string[] = [];
-    const kept: string[] = [];
-    const failed: string[] = [];
-    for (const key of new Set(keys)) {
-      if (referenced.has(key)) {
-        kept.push(key);
-        continue;
-      }
-      try {
-        await bucket.delete(key);
-        deleted.push(key);
-      } catch {
-        failed.push(key);
-      }
+    const unique = [...new Set(keys)];
+    const kept = unique.filter((key) => referenced.has(key));
+    const unused = unique.filter((key) => !referenced.has(key));
+    if (unused.length === 0) {
+      return json({ deleted: [], kept, failed: [] });
     }
-    return json({ deleted, kept, failed });
+    try {
+      // Uma chamada só (delete de várias chaves do binding), não uma por chave.
+      await bucket.delete(unused);
+      return json({ deleted: unused, kept, failed: [] });
+    } catch {
+      return json({ deleted: [], kept, failed: unused });
+    }
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 500);
   }

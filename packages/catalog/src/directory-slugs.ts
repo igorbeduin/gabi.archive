@@ -1,4 +1,4 @@
-import type { DirectoryManifest } from './schemas';
+import type { DirectoryManifest } from './schemas.ts';
 
 /**
  * Branding e Trabalhos guardam o case no mesmo caminho

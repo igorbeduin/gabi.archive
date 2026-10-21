@@ -12,6 +12,7 @@ import {
 } from '@gabi/catalog';
 import { httpDbReader } from '@gabi/catalog/fetch';
 import {
+  AdminApiError,
   type CatalogName,
   deleteShowcase,
   fetchCatalogFromR2,
@@ -377,8 +378,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     );
   }
 
-  async function fetchOtherListing(): Promise<DirectoryManifest> {
-    return parseDirectoryManifest(await fetchCatalogFromR2(otherCategory as CatalogName));
+  /** A outra listagem no R2; null quando ela ainda não existe (404). */
+  async function fetchOtherListing(): Promise<DirectoryManifest | null> {
+    try {
+      return parseDirectoryManifest(await fetchCatalogFromR2(otherCategory as CatalogName));
+    } catch (err) {
+      if (err instanceof AdminApiError && err.status === 404) {
+        return null;
+      }
+      throw err;
+    }
   }
 
   /** Slug já usado por outro projeto desta board ou da outra listagem. */
@@ -585,7 +594,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       try {
         parseDirectoryManifest(current);
         // A outra board pode ter salvo depois que esta abriu: confere no R2.
-        let other: DirectoryManifest;
+        let other: DirectoryManifest | null;
         try {
           other = await fetchOtherListing();
         } catch {
@@ -601,7 +610,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             `Slug já usado em ${otherLabel}: ${conflicts.join(', ')}. Troque o slug antes de salvar.`
           );
         }
-        await putCatalog(catalogName, current);
         await putCatalog(catalogName, current);
         for (const id of current.order) {
           const item = current.items[id];
@@ -619,7 +627,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           await putShowcase(item.slug, showcase);
         }
         for (const slug of pendingCaseDeletes) {
-          if (!(slug in cases)) {
+          // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
+          if (!(slug in cases) && !otherSlugs.has(slug)) {
             await deleteShowcase(slug);
           }
         }
@@ -693,15 +702,15 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const nextSlug = slugify(field.value);
       const takenBy = nextSlug && nextSlug !== previous ? slugTakenBy(nextSlug, item.id) : null;
       if (takenBy) {
+        // Mantém o último slug válido: o case não pode sobrescrever o de outro
+        // projeto. O campo volta para ele ao sair (listener de `change`).
+        if (!field.hasAttribute('aria-invalid')) {
+          showToast(root, `O slug "${nextSlug}" já é usado em ${takenBy}.`);
+        }
         field.setAttribute('aria-invalid', 'true');
-      } else {
-        field.removeAttribute('aria-invalid');
-      }
-      if (takenBy) {
-        // Mantém o último slug válido: o case não pode sobrescrever o de outro projeto.
-        showToast(root, `O slug "${nextSlug}" já é usado em ${takenBy}.`);
         return;
       }
+      field.removeAttribute('aria-invalid');
       if (nextSlug !== previous) {
         const moved = cases[previous];
         if (moved) {
@@ -739,6 +748,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const card = listEl.querySelector(`[data-item="${CSS.escape(id)}"]`);
       card?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
       syncBulkToolbar();
+      return;
+    }
+
+    if (field.dataset.field === 'slug') {
+      // Slug recusado: o campo mostra o que vai ser salvo de fato.
+      const item = selectedId && manifest ? manifest.items[selectedId] : null;
+      if (item && field.hasAttribute('aria-invalid')) {
+        field.value = item.slug;
+        field.removeAttribute('aria-invalid');
+      }
       return;
     }
 

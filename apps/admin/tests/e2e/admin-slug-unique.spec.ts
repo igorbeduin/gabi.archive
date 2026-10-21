@@ -11,15 +11,19 @@ import { mockCatalogApi } from './fixtures/catalog-mock';
 const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');
 const TRABALHOS = JSON.parse(readFileSync(join(DB_DIR, 'trabalhos.manifest.json'), 'utf8'));
 
-type Puts = { catalogs: string[]; showcase: string[] };
+type Puts = { catalogs: string[]; showcase: string[]; showcaseDeletes: string[] };
 
 async function mockWrites(page: Page): Promise<Puts> {
-  const puts: Puts = { catalogs: [], showcase: [] };
+  const puts: Puts = { catalogs: [], showcase: [], showcaseDeletes: [] };
   const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
   await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
   await page.route('**/api/showcase/*', async (route) => {
+    const path = decodeURIComponent(new URL(route.request().url()).pathname);
     if (route.request().method() === 'PUT') {
-      puts.showcase.push(decodeURIComponent(new URL(route.request().url()).pathname));
+      puts.showcase.push(path);
+    }
+    if (route.request().method() === 'DELETE') {
+      puts.showcaseDeletes.push(path);
     }
     await route.fulfill(ok);
   });
@@ -32,6 +36,36 @@ async function mockWrites(page: Page): Promise<Puts> {
     await route.fallback();
   });
   return puts;
+}
+
+function trabalhosWith(slug: string) {
+  const listing = structuredClone(TRABALHOS);
+  listing.order.push(slug);
+  listing.items[slug] = {
+    id: slug,
+    slug,
+    title: slug,
+    category: 'trabalhos',
+    hover: { key: `hover/${slug}.jpg` },
+  };
+  return listing;
+}
+
+async function serveTrabalhos(page: Page, status: number, body?: unknown) {
+  await page.route('**/api/catalogs/trabalhos', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status,
+          contentType: 'application/json',
+          body: JSON.stringify(body ?? { error: 'Catálogo não encontrado.' }),
+        })
+      : route.fallback()
+  );
+}
+
+async function save(page: Page) {
+  await page.locator('[data-action="save"]').click();
+  await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
 }
 
 async function openLangart(page: Page) {
@@ -55,13 +89,54 @@ test.describe('Admin: slug único entre Branding e Trabalhos (#61)', () => {
     await expect(slug).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('[data-toast]')).toContainText('"a-leste" já é usado em Trabalhos');
 
-    // O case continua no slug válido: o save não toca showcase/a-leste.json.
+    // Ao sair do campo, ele volta ao slug válido; a recusa não suja a board,
+    // então não há save que leve o case para a-leste.
+    await slug.press('Tab');
+    await expect(slug).toHaveValue('langart');
+    await expect(slug).not.toHaveAttribute('aria-invalid');
+    await expect(page.locator('[data-action="save"]')).toBeDisabled();
+    expect(puts.catalogs).toEqual([]);
+    expect(puts.showcase).toEqual([]);
+  });
+
+  test('aceita um slug livre depois de uma recusa', async ({ page }) => {
+    await mockCatalogApi(page);
+    const puts = await mockWrites(page);
+    await openLangart(page);
+
+    const slug = page.locator('[data-field="slug"]');
+    await slug.fill('a-leste');
+    await expect(slug).toHaveAttribute('aria-invalid', 'true');
     await slug.fill('langart-studio');
     await expect(slug).not.toHaveAttribute('aria-invalid');
-    await page.locator('[data-action="save"]').click();
-    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    await save(page);
     expect(puts.showcase).toContain('/api/showcase/langart-studio');
-    expect(puts.showcase).not.toContain('/api/showcase/a-leste');
+  });
+
+  test('remover um projeto não apaga o case que Trabalhos ainda usa', async ({ page }) => {
+    // Conflito antigo no R2: Trabalhos também lista "langart".
+    await mockCatalogApi(page, { trabalhos: trabalhosWith('langart') });
+    const puts = await mockWrites(page);
+    await page.goto('/admin/branding');
+    const card = page.locator('.board__card', { hasText: 'Langart' }).first();
+    await card.locator('[data-action="bulk-toggle"]').check();
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.locator('[data-action="bulk-delete"]').click();
+
+    await save(page);
+    expect(puts.showcaseDeletes).not.toContain('/api/showcase/langart');
+  });
+
+  test('salva normalmente quando Trabalhos ainda não existe no R2 (404)', async ({ page }) => {
+    await mockCatalogApi(page);
+    const puts = await mockWrites(page);
+    await serveTrabalhos(page, 404);
+    await openLangart(page);
+    await page.locator('[data-field="slug"]').fill('a-leste');
+    await expect(page.locator('[data-field="slug"]')).not.toHaveAttribute('aria-invalid');
+
+    await save(page);
+    expect(puts.showcase).toContain('/api/showcase/a-leste');
   });
 
   test('o slug gerado pelo título pula os slugs de Trabalhos', async ({ page }) => {
@@ -81,24 +156,7 @@ test.describe('Admin: slug único entre Branding e Trabalhos (#61)', () => {
     await page.locator('[data-field="slug"]').fill('estudio-novo');
 
     // Outra aba salvou Trabalhos com o mesmo slug depois que esta board abriu.
-    const stale = structuredClone(TRABALHOS);
-    stale.order.push('estudio-novo');
-    stale.items['estudio-novo'] = {
-      id: 'estudio-novo',
-      slug: 'estudio-novo',
-      title: 'Estúdio Novo',
-      category: 'trabalhos',
-      hover: { key: 'hover/estudio-novo.jpg' },
-    };
-    await page.route('**/api/catalogs/trabalhos', (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(stale),
-          })
-        : route.fallback()
-    );
+    await serveTrabalhos(page, 200, trabalhosWith('estudio-novo'));
 
     await page.locator('[data-action="save"]').click();
     await expect(page.locator('[data-toast]')).toContainText(

@@ -363,6 +363,46 @@ describe('planProjects', () => {
     expect(plan.manifests.branding.order).toEqual(['langart', 'langart-2']);
   });
 
+  it('refuses a merge that would list the same slug in Branding and Trabalhos (#61)', () => {
+    // Langart moved to trabalhos/, while the old Branding entry is kept by the merge.
+    const previous = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
+    });
+    expect(() =>
+      planProjects({
+        projects: [
+          project({
+            dirName: 'Langart',
+            relPath: 'trabalhos/Langart',
+            category: 'trabalhos',
+            files: [file('capa.jpg')],
+          }),
+        ],
+        previous: previous.manifests,
+        mode: 'merge',
+      })
+    ).toThrow(/duas listagens.*langart/);
+  });
+
+  it('allows the same move in replace mode, which drops the old entry', () => {
+    const previous = planProjects({
+      projects: [project({ dirName: 'Langart', files: [file('capa.jpg')] })],
+    });
+    const plan = planProjects({
+      projects: [
+        project({
+          dirName: 'Langart',
+          relPath: 'trabalhos/Langart',
+          category: 'trabalhos',
+          files: [file('capa.jpg')],
+        }),
+      ],
+      previous: previous.manifests,
+    });
+    expect(plan.manifests.trabalhos.order).toEqual(['langart']);
+    expect(plan.manifests.branding.order).toEqual([]);
+  });
+
   it('reports the media of projects the folders no longer describe', () => {
     const first = planProjects({
       projects: [project({ dirName: 'Velho', files: [file('capa.jpg'), file('01.jpg')] })],

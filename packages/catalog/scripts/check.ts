@@ -6,9 +6,11 @@
  * Usage: npm run db:check -- [--remote]
  *   --remote also probes each media URL with a HEAD request.
  */
-import { DB_DOCUMENT } from '../src/db-paths.ts';
+import { DB_DOCUMENT, type DirectoryCategory } from '../src/db-paths.ts';
+import { crossDirectorySlugConflicts } from '../src/directory-slugs.ts';
 import { DERIVATIVE_EXTS, extOf } from '../src/ingest/media-kind.ts';
 import { getMediaBaseUrl, resolveMediaUrl } from '../src/resolve-url.ts';
+import type { DirectoryManifest } from '../src/schemas.ts';
 import { archiveFormatsOf, archiveKeyHasExt, imageFormatsOf } from '../src/schemas.ts';
 import {
   readMirrorArchive,
@@ -80,8 +82,10 @@ async function main(): Promise<void> {
     }
   }
 
+  const directories: Partial<Record<DirectoryCategory, DirectoryManifest>> = {};
   for (const category of ['branding', 'trabalhos'] as const) {
     const manifest = await readMirrorDirectory(category);
+    directories[category] = manifest ?? undefined;
     if (!manifest) {
       fail(`${DB_DOCUMENT.catalog(category)} ausente no mirror`);
       continue;
@@ -96,6 +100,13 @@ async function main(): Promise<void> {
       }
       mediaUrls.add(resolveMediaUrl(item.hover.key));
     }
+  }
+
+  // Os dois manifestos dividem showcase/<slug>.json (#61).
+  for (const slug of crossDirectorySlugConflicts(directories.branding, directories.trabalhos)) {
+    fail(
+      `slug "${slug}" em branding e trabalhos: as duas listagens gravam ${DB_DOCUMENT.showcase(slug)}`
+    );
   }
 
   const colagens = await readMirrorColagens();

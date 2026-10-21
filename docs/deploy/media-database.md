@@ -42,7 +42,7 @@ projetos/
 
 | Derivação | Regra |
 | :--- | :--- |
-| Slug | Nome da pasta, sem o prefixo numérico, slugificado. Colisão ganha `-2`. |
+| Slug | Nome da pasta, sem o prefixo numérico, slugificado. Colisão ganha `-2`. Único entre Branding e Trabalhos (as duas gravam `showcase/<slug>.json`): ingest em `merge`, `db:check` e o save do admin recusam slug repetido (#61). |
 | Título | Nome da pasta sem o prefixo. Nomes em minúsculas com `_`/`-` são convertidos ("langart_studio" → "Langart Studio"). |
 | Categoria | `projeto.json`, senão a pasta de agrupamento (`branding/` ou `trabalhos/`), senão `--category` (default `branding`). |
 | Ordem | Prefixo numérico da pasta (`01-`, `02_`, `3.`), senão `order` no `projeto.json`, senão alfabética por título. |

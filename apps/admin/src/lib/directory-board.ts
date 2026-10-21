@@ -1,7 +1,9 @@
 import {
+  crossDirectorySlugConflicts,
   DB_DOCUMENT,
   type DirectoryItem,
   type DirectoryManifest,
+  directorySlugs,
   parseDirectoryManifest,
   parseShowcaseCase,
   resolveMediaImageUrl,
@@ -10,6 +12,7 @@ import {
 } from '@gabi/catalog';
 import { httpDbReader } from '@gabi/catalog/fetch';
 import {
+  AdminApiError,
   type CatalogName,
   deleteShowcase,
   fetchCatalogFromR2,
@@ -98,6 +101,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     | 'branding'
     | 'trabalhos';
   const catalogName = category as CatalogName;
+  // Branding e Trabalhos dividem `showcase/<slug>.json`: um slug não pode
+  // existir nas duas listagens (#61).
+  const otherCategory = category === 'branding' ? 'trabalhos' : 'branding';
+  const otherLabel = otherCategory === 'branding' ? 'Branding' : 'Trabalhos';
+  let otherSlugs = new Set<string>();
 
   let manifest: DirectoryManifest | null = null;
   // Loaded from R2 with the manifest (no build-time copy): a case missing here
@@ -370,9 +378,34 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     );
   }
 
+  /** A outra listagem no R2; null quando ela ainda não existe (404). */
+  async function fetchOtherListing(): Promise<DirectoryManifest | null> {
+    try {
+      return parseDirectoryManifest(await fetchCatalogFromR2(otherCategory as CatalogName));
+    } catch (err) {
+      if (err instanceof AdminApiError && err.status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  /** Slug já usado por outro projeto desta board ou da outra listagem. */
+  function slugTakenBy(slug: string, itemId: string): string | null {
+    if (otherSlugs.has(slug)) {
+      return otherLabel;
+    }
+    const sameBoard = Object.values(manifest?.items ?? {}).some(
+      (entry) => entry.id !== itemId && entry.slug === slug
+    );
+    return sameBoard ? 'outro projeto desta lista' : null;
+  }
+
   async function loadFromR2() {
     try {
       const loaded = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
+      // Sem a outra listagem a board ainda abre; o save confere de novo.
+      otherSlugs = directorySlugs(await fetchOtherListing().catch(() => null));
       cases = await loadCases(loaded);
       manifest = loaded;
       setR2Status(true);
@@ -483,7 +516,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
 
     if (action === 'new') {
-      const taken = new Set(Object.keys(manifest.items));
+      const taken = new Set([...Object.keys(manifest.items), ...otherSlugs]);
       const id = uniqueId(`projeto-${Date.now().toString(36)}`, taken);
       const item: DirectoryItem = {
         id,
@@ -560,6 +593,23 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       markDirty(dirty);
       try {
         parseDirectoryManifest(current);
+        // A outra board pode ter salvo depois que esta abriu: confere no R2.
+        let other: DirectoryManifest | null;
+        try {
+          other = await fetchOtherListing();
+        } catch {
+          throw new Error(`Não consegui ler ${otherLabel} para conferir os slugs. Tente de novo.`);
+        }
+        otherSlugs = directorySlugs(other);
+        const conflicts =
+          category === 'branding'
+            ? crossDirectorySlugConflicts(current, other)
+            : crossDirectorySlugConflicts(other, current);
+        if (conflicts.length > 0) {
+          throw new Error(
+            `Slug já usado em ${otherLabel}: ${conflicts.join(', ')}. Troque o slug antes de salvar.`
+          );
+        }
         await putCatalog(catalogName, current);
         for (const id of current.order) {
           const item = current.items[id];
@@ -577,7 +627,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           await putShowcase(item.slug, showcase);
         }
         for (const slug of pendingCaseDeletes) {
-          if (!(slug in cases)) {
+          // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
+          if (!(slug in cases) && !otherSlugs.has(slug)) {
             await deleteShowcase(slug);
           }
         }
@@ -621,6 +672,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           Object.values(manifest.items)
             .filter((entry) => entry.id !== item.id)
             .flatMap((entry) => [entry.id, entry.slug])
+            .concat([...otherSlugs])
         );
         const nextSlug = uniqueId(slugify(field.value), taken);
         if (nextSlug !== item.slug) {
@@ -648,6 +700,17 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (field.dataset.field === 'slug') {
       const previous = item.slug;
       const nextSlug = slugify(field.value);
+      const takenBy = nextSlug && nextSlug !== previous ? slugTakenBy(nextSlug, item.id) : null;
+      if (takenBy) {
+        // Mantém o último slug válido: o case não pode sobrescrever o de outro
+        // projeto. O campo volta para ele ao sair (listener de `change`).
+        if (!field.hasAttribute('aria-invalid')) {
+          showToast(root, `O slug "${nextSlug}" já é usado em ${takenBy}.`);
+        }
+        field.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      field.removeAttribute('aria-invalid');
       if (nextSlug !== previous) {
         const moved = cases[previous];
         if (moved) {
@@ -685,6 +748,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const card = listEl.querySelector(`[data-item="${CSS.escape(id)}"]`);
       card?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
       syncBulkToolbar();
+      return;
+    }
+
+    if (field.dataset.field === 'slug') {
+      // Slug recusado: o campo mostra o que vai ser salvo de fato.
+      const item = selectedId && manifest ? manifest.items[selectedId] : null;
+      if (item && field.hasAttribute('aria-invalid')) {
+        field.value = item.slug;
+        field.removeAttribute('aria-invalid');
+      }
       return;
     }
 

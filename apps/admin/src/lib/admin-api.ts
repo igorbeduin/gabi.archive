@@ -28,6 +28,16 @@ async function readError(res: Response): Promise<string> {
   return `${res.status} ${res.statusText}`;
 }
 
+/** Erro HTTP da API do admin, com o status para quem precisa distinguir 404. */
+export class AdminApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
 async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
   const res = await fetch(url, {
     credentials: 'include',
@@ -39,7 +49,7 @@ async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
-    throw new Error(await readError(res));
+    throw new AdminApiError(await readError(res), res.status);
   }
   return (await res.json()) as T;
 }

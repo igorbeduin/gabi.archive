@@ -1,21 +1,6 @@
-import type { DirectoryManifest, ShowcaseCase } from '@gabi/catalog';
-import { describe, expect, it } from 'vitest';
+import type { ShowcaseCase } from '@gabi/catalog';
+import { describe, expect, it, vi } from 'vitest';
 import { isCleanSave, partialSaveMessage, writeDirectoryCases } from '../../src/lib/directory-save';
-
-function listing(slugs: string[]): DirectoryManifest {
-  return {
-    version: 1,
-    catalog: 'directory',
-    category: 'branding',
-    order: slugs,
-    items: Object.fromEntries(
-      slugs.map((slug) => [
-        slug,
-        { id: slug, slug, title: slug, category: 'branding', hover: { key: `hover/${slug}.jpg` } },
-      ])
-    ),
-  };
-}
 
 function showcases(slugs: string[]): Map<string, ShowcaseCase> {
   return new Map(
@@ -51,23 +36,19 @@ function recorder(fail: { put?: string[]; del?: string[]; reindex?: boolean } = 
 }
 
 describe('writeDirectoryCases (#62)', () => {
+  // Os erros são logados para diagnóstico; não poluir a saída do teste.
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
   it('writes every case, deletes, then reindexes', async () => {
     const { calls, writes } = recorder();
-    const result = await writeDirectoryCases(writes, listing(['a', 'b']), showcases(['a', 'b']), [
-      'old',
-    ]);
+    const result = await writeDirectoryCases(writes, showcases(['a', 'b']), ['old']);
     expect(calls).toEqual(['put a', 'put b', 'delete old', 'reindex']);
     expect(isCleanSave(result)).toBe(true);
   });
 
   it('keeps going after a failed case and still reindexes', async () => {
     const { calls, writes } = recorder({ put: ['a'], del: ['old'] });
-    const result = await writeDirectoryCases(
-      writes,
-      listing(['a', 'b', 'c']),
-      showcases(['a', 'b', 'c']),
-      ['old', 'gone']
-    );
+    const result = await writeDirectoryCases(writes, showcases(['a', 'b', 'c']), ['old', 'gone']);
     expect(calls).toEqual(['put a', 'put b', 'put c', 'delete old', 'delete gone', 'reindex']);
     expect(result).toEqual({ failedPuts: ['a'], failedDeletes: ['old'], reindexFailed: false });
     expect(isCleanSave(result)).toBe(false);
@@ -78,7 +59,7 @@ describe('writeDirectoryCases (#62)', () => {
 
   it('reports a failed reindex', async () => {
     const { writes } = recorder({ reindex: true });
-    const result = await writeDirectoryCases(writes, listing(['a']), showcases(['a']), []);
+    const result = await writeDirectoryCases(writes, showcases(['a']), []);
     expect(result.reindexFailed).toBe(true);
     expect(partialSaveMessage(result)).toContain('o índice (db.json) não foi atualizado');
   });

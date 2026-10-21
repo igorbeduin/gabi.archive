@@ -629,17 +629,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           showcases.set(item.slug, showcase);
         }
         // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
-        const deletes = [...pendingCaseDeletes].filter(
-          (slug) => !(slug in cases) && !otherSlugs.has(slug)
-        );
+        const queued = [...pendingCaseDeletes];
+        const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
         const result = await writeDirectoryCases(
           { putShowcase, deleteShowcase, reindexDatabase },
-          current,
           showcases,
           deletes
         );
-        // Só sai da fila o que de fato saiu do bucket.
-        for (const slug of deletes) {
+        // Sai da fila o que saiu do bucket e o que não deve ser apagado (voltou
+        // à lista ou é da outra listagem); fica só o delete que falhou.
+        for (const slug of queued) {
           if (!result.failedDeletes.includes(slug)) {
             pendingCaseDeletes.delete(slug);
           }
@@ -647,10 +646,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         if (!isCleanSave(result)) {
           // A board continua suja: salvar de novo regrava tudo.
           renderList();
-          showToast(root, partialSaveMessage(result));
+          showToast(root, partialSaveMessage(result), 10000);
           return;
         }
-        pendingCaseDeletes.clear();
         markDirty(false);
         renderList();
         showToast(root, SAVED_TOAST);

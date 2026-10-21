@@ -1,4 +1,4 @@
-import type { DirectoryManifest, ShowcaseCase } from '@gabi/catalog';
+import type { ShowcaseCase } from '@gabi/catalog';
 
 /**
  * Gravações do save de uma board de Directory (Branding / Trabalhos), depois
@@ -21,24 +21,20 @@ export type DirectorySaveResult = {
   reindexFailed: boolean;
 };
 
+/** `showcases` na ordem da listagem (um Map preserva a ordem de inserção). */
 export async function writeDirectoryCases(
   writes: DirectoryWrites,
-  manifest: DirectoryManifest,
   showcases: ReadonlyMap<string, ShowcaseCase>,
   deletes: Iterable<string>
 ): Promise<DirectorySaveResult> {
   const failedPuts: string[] = [];
   const failedDeletes: string[] = [];
 
-  for (const id of manifest.order) {
-    const slug = manifest.items[id]?.slug;
-    const showcase = slug ? showcases.get(slug) : undefined;
-    if (!slug || !showcase) {
-      continue;
-    }
+  for (const [slug, showcase] of showcases) {
     try {
       await writes.putShowcase(slug, showcase);
-    } catch {
+    } catch (err) {
+      console.error(`save: case ${slug} não gravado`, err);
       failedPuts.push(slug);
     }
   }
@@ -46,7 +42,8 @@ export async function writeDirectoryCases(
   for (const slug of deletes) {
     try {
       await writes.deleteShowcase(slug);
-    } catch {
+    } catch (err) {
+      console.error(`save: case ${slug} não removido`, err);
       failedDeletes.push(slug);
     }
   }
@@ -54,7 +51,8 @@ export async function writeDirectoryCases(
   let reindexFailed = false;
   try {
     await writes.reindexDatabase();
-  } catch {
+  } catch (err) {
+    console.error('save: reindex falhou', err);
     reindexFailed = true;
   }
 

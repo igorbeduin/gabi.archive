@@ -61,3 +61,53 @@ test('falha num case: reindexa, mostra o case e deixa salvar de novo', async ({ 
   expect(calls).toContain('PUT leticia-piercer');
   await expect(saveBtn).toBeDisabled();
 });
+
+test('delete que falha fica na fila e só ele é tentado de novo', async ({ page }) => {
+  await mockCatalogApi(page);
+  const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
+  const deletes: string[] = [];
+  let failLangart = true;
+
+  await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
+  await page.route('**/api/showcase/*', async (route) => {
+    const slug = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+    if (route.request().method() === 'DELETE') {
+      deletes.push(slug);
+      if (failLangart && slug === 'langart') {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        return;
+      }
+    }
+    await route.fulfill(ok);
+  });
+  await page.route('**/api/catalogs/*', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill(ok);
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.goto('/admin/branding');
+  for (const title of ['Langart', 'Leticia']) {
+    await page
+      .locator('.board__card', { hasText: title })
+      .locator('[data-action="bulk-toggle"]')
+      .first()
+      .check();
+  }
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.locator('[data-action="bulk-delete"]').click();
+
+  const saveBtn = page.locator('[data-action="save"]');
+  await saveBtn.click();
+  await expect(page.locator('[data-toast]')).toContainText('cases não removidos: langart');
+  expect(deletes.sort()).toEqual(['langart', 'leticia-piercer']);
+  await expect(saveBtn).toBeEnabled();
+
+  failLangart = false;
+  deletes.length = 0;
+  await saveBtn.click();
+  await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+  expect(deletes).toEqual(['langart']);
+});

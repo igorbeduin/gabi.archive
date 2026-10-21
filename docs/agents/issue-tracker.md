@@ -50,21 +50,17 @@ Criar uma GitHub issue (não escrever TODO em markdown).
 PRs são a forma de entregar trabalho:
 
 - Branch a partir de `main`, Conventional Commits, um PR por unidade lógica.
-- Body do PR liga a issue com `Fixes #N` (ou `Refs #N` se não fechar).
+- Body do PR liga a issue com `Closes #N` (ou `Refs #N` se não fechar).
 - PR sem issue só é aceitável para o trabalho já em voo (ex.: PR #4) ou chore trivial (typo).
 - GitHub compartilha numeração entre issues e PRs. `#42` pode ser os dois: tentar `gh pr view 42` e cair para `gh issue view 42`.
 
 ## Fluxo de entrega
 
-As regras de execução (worktree a partir de `origin/main`, um PR por issue, prova por teste, review por outro agente, merge) estão no `AGENTS.md`, em "Como executar uma issue". O caminho completo de uma issue:
+Como executar uma issue (worktree, PR, prova por teste, review por outro agente, CI, merge pelo agente, conferência da `main`) está no `AGENTS.md`, em **"Como executar uma issue"**: é a fonte única dessas regras. Este arquivo só acrescenta o que fica em volta delas:
 
-1. **Triagem** — nasce `needs-triage` + tipo; o dono decide e ela vira `ready-for-agent`, `ready-for-human`, `needs-info`, `on-hold` ou `wontfix` (`triage-labels.md`). Decisões vão para a issue na hora.
-2. **Branch** — `fix/N-…`, `feat/N-…`, `docs/N-…` a partir de `origin/main`, num worktree.
-3. **PR** — em português, "Por quê / O que muda / Validação", `Closes #N`. O "Validação" diz qual teste prova o comportamento.
-4. **Review por outro agente** — sem contexto da implementação, lendo issue, `AGENTS.md` e diff. Achados corrigidos na mesma branch; os descartados, justificados num comentário do PR. Correção de achado bloqueante passa por uma segunda rodada.
-5. **CI verde** — `quality` e `e2e` (abaixo).
-6. **Merge** — squash, feito pelo próprio agente quando 4 e 5 estão ok (decisão do usuário, 21/10/2026). Nenhum humano precisa aprovar.
-7. **Deploy** — o push na `main` dispara o CI de novo e, se `quality` e `e2e` passarem, o deploy do que mudou (`docs/deploy/README.md`). Confira esse run: o trabalho só termina com a `main` verde.
+- **Antes:** a issue passa pela triagem (`triage-labels.md`). Decisões tomadas numa conversa vão para a issue na hora.
+- **No review:** quando a correção de um achado bloqueante muda o código de forma relevante, ela passa por uma segunda rodada do mesmo revisor antes do merge.
+- **Depois do merge:** o push na `main` roda o CI de novo e publica o que mudou (`docs/deploy/README.md`).
 
 Achado fora do escopo durante o trabalho vira issue nova (`needs-triage`, com contexto completo), não um "aproveito e corrijo".
 
@@ -92,6 +88,7 @@ O que já é automático (workflows padrão do Projects v2, todos ligados):
 | Evento | Efeito |
 | :--- | :--- |
 | Issue adicionada ao quadro | Status **Todo** |
+| PR ligado à issue (`Closes #N` no corpo) | Issue vai para **In Progress** |
 | Issue ou PR fechado / PR mergeado | Status **Done** |
 | Sub-issue de uma issue do quadro | Entra no quadro sozinha |
 | Status mudado para Done no quadro | Fecha a issue ("Auto-close issue") |
@@ -99,7 +96,7 @@ O que já é automático (workflows padrão do Projects v2, todos ligados):
 O que é manual:
 
 - **Adicionar a issue ao quadro** depois de criar (`gh project item-add`, aviso do `gh` 2.63 acima). Sem isso ela fica fora do quadro.
-- **Mover para In Progress** ao começar uma issue (opcional para agentes; o PR aberto com `Closes #N` já aparece ligado à issue):
+- **Mover para In Progress sem PR** (trabalho longo antes de abrir o PR), se quiser que o quadro mostre:
 
   ```bash
   gh project item-edit --project-id <id> --id <item-id> --field-id <status-field-id> --single-select-option-id <in-progress-id>

@@ -44,8 +44,8 @@ npm run pages:deploy:admin
 Banco de mídia (ADR 010) — detalhes em [`docs/deploy/media-database.md`](./docs/deploy/media-database.md):
 
 ```bash
-npm run db:ingest    # projetos/ + archive/ → mirror (+ --push publica no R2)
-npm run db:push      # publica o mirror no R2
+npm run db:ingest    # projetos/ + archive/ → mirror (--push publica no R2: NÃO usar até a #46)
+npm run db:push      # NÃO usar: publica o mirror inteiro e sobrescreve edições feitas no admin
 npm run db:pull      # traz do R2 o que o painel salvou
 npm run db:reindex   # reconstrói db.json a partir do mirror
 npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
@@ -110,7 +110,7 @@ Código Node que lê o banco: `import { fetchCatalog, fetchSiteConfig } from '@g
 
 ### Banco de mídia (ADR 010)
 
-A fonte de verdade é o prefixo `catalogs/` do bucket `gabi-archive-media`. `packages/catalog/db/` espelha esse prefixo um para um, é versionado e serve de fallback quando o R2 não responde.
+A fonte de verdade é o prefixo `catalogs/` do bucket `gabi-archive-media`, e o **R2 é a única fonte** de mídia de conteúdo e do banco (#48): nada de conteúdo é lido do disco; só os assets estáticos da UI ficam em `apps/web/public/`. O site lê o banco a cada requisição no Worker (ADR 011). `packages/catalog/db/` é só **fixture de teste** (mocks do E2E do admin e CLIs), não é fallback e não é publicado. O **admin é o dono do ciclo de vida das mídias** (#60).
 
 | Documento | Papel |
 | :--- | :--- |
@@ -124,7 +124,7 @@ Regras:
 
 - **Não** edite ordem nem URLs dentro de `archive.astro`, `branding.astro` ou `trabalhos.astro`; as páginas só leem via `fetchCatalog`.
 - **Reordenar** = reordenar ids em `order`. **Inserir/remover** = `items` + `order`. Ou, melhor, mexer nas pastas de origem e rodar `npm run db:ingest`.
-- Mexeu no mirror à mão? Rode `npm run db:reindex` (senão `db.json` mente) e valide com `npm run db:check`.
+- Conteúdo muda pelo admin (que grava no R2 e reindexa o `db.json`), não pelo mirror.
 - Um case só vira página se estiver em algum manifesto de Directory — é assim que se mantém um projeto fora do ar.
 - Toda imagem parada tem o fallback (`<stem>.jpg`/`.png`/`.webp`/`.avif`, campo `ext`) e os derivados listados em `formats` (`avif`, `webp`). O `ResponsiveImage` só emite `<source>` para o que está em `formats`, porque uma fonte com 404 quebra a imagem. Sem `formats` = os dois, que é o que o ingest gera — exceto chave do Acervo com extensão (upload do admin antes do #41), que é o único objeto. O admin sobe fallback + `.webp` (canvas) e grava `formats` com o que subiu. Upload manual no bucket precisa acertar `formats` à mão.
 - As chaves do Acervo são **sem extensão** (`archive/ph-flor-01`); o formato do fallback vive no campo `ext`.
@@ -169,8 +169,27 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 ### Como achar a próxima tarefa
 
 1. Ler `docs/agents/issue-tracker.md`.
-2. Rodar `gh issue list --state open --label ready-for-agent` e `gh pr list --state open`.
+2. Rodar `gh issue list --state open --label ready-for-agent --search "-label:on-hold"` e `gh pr list --state open`.
 3. Se ambos vazios, parar. Não vasculhar o arquivo histórico em busca de `[ ]`.
+4. Ler a issue **com os comentários** (`gh issue view N --comments`): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
+
+### Como executar uma issue
+
+- **A issue é a especificação.** Tudo o que for preciso para executá-la está nela (corpo + comentários) ou em docs que ela aponta. Se faltar algo, pergunte ao usuário e registre a resposta na issue antes de seguir.
+- Uma issue = uma branch = um PR. Trabalhe num **worktree** a partir de `origin/main` (`git worktree add -b fix/N-… ../gabi.archive-N origin/main`); não use o checkout principal, que pode ter trabalho do usuário.
+- Valide localmente (lint, typecheck, unit, build e os E2E relevantes) antes do PR. Commit e PR em português; PR com "Por quê / O que muda / Validação" e `Closes #N`.
+- Espere o CI do PR ficar verde e corrija na mesma branch. **Merge (squash) só com aprovação do usuário.** Depois do merge, confira o CI da `main`, que publica site e/ou admin.
+- Escopo maior ou diferente do descrito: pare e pergunte.
+- Ações fora do repositório (dashboard Cloudflare, R2, secrets, Access, apagar algo) só com confirmação explícita do usuário.
+- Verificação no navegador: MCP **Chrome DevTools** (`mcp__chrome-devtools__*`).
+
+### Armadilhas conhecidas
+
+- Node: `.node-version` (24.18); o Astro 7.4 exige >= 22.22.
+- `astro dev`/`astro preview` dentro de um agente sobem em background (ver acima); o mesmo `env -u …` vale para os E2E do site.
+- O hook `rtk` filtra saída de lint/diff/teste: use `rtk proxy <cmd>` para ver a saída crua.
+- E2E instáveis conhecidos: `TiltOnScroll` da Home, re-init do scroll do Acervo, `admin-save-keeps-media` e `admin-still-upload` na suíte inteira. Rode isolado antes de concluir que quebrou.
+- O adapter do Cloudflare acrescenta bindings sozinho; ao mexer em `astro.config.mjs` ou `wrangler.jsonc`, confira `apps/web/dist/server/wrangler.json` (KV de sessão e Images estão desligados de propósito: o token do CI não tem essas permissões).
 
 ## O que não tocar
 

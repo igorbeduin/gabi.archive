@@ -28,6 +28,8 @@ Admin production env (set on the Pages project, both Production and Preview):
 | `PUBLIC_MEDIA_BASE_URL` | `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` |
 | `PUBLIC_SITE_ORIGIN` | `https://gabi-archive.pages.dev` |
 | `REQUIRE_CF_ACCESS` | `1` |
+| `CF_ACCESS_TEAM_DOMAIN` | `gabi-archive.cloudflareaccess.com` |
+| `CF_ACCESS_AUD` | AUD tag of the `gabi-archive-admin` Access app (Zero Trust → Applications → app → Additional settings) |
 | Binding `R2_BUCKET` | bucket `gabi-archive-media` |
 
 On the **public** Pages project (`gabi-archive`), set `PUBLIC_MEDIA_MANIFEST_BASE` to `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/catalogs` and **rebuild** so listing pages read the JSON the admin saved (`archive.manifest.json`, `branding.manifest.json`, `trabalhos.manifest.json`). Bytes of media already use the public R2 URL; new keys appear on the next web build. Automatic rebuild (deploy hook) is out of this round.
@@ -110,6 +112,10 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 | Google account **not** in the allowlist | Blocked |
 | Logged in as `Beduinigor@gmail.com` | Admin dashboard (Acervo / Branding / Trabalhos) |
 | `POST /api/media/upload` without Access cookie | Access login or **401** from `REQUIRE_CF_ACCESS` — never an anonymous R2 `put` |
+| Request with a forged or other-app `Cf-Access-Jwt-Assertion` | **403** (signature, `aud`, `iss` and expiry checked in `_middleware`) |
+| `POST /api/media/upload` or `DELETE /api/media` with a `catalogs/…` key | **400**: media routes only take media prefixes; documents go through `/api/catalogs`, `/api/showcase`, `/api/config` |
+
+The three `CF_ACCESS_*`/`REQUIRE_CF_ACCESS` values live in `apps/admin/wrangler.toml` (none is a secret). If the Access app is recreated, its AUD changes: update `CF_ACCESS_AUD` or every API call answers 403. With `REQUIRE_CF_ACCESS` on and the team domain or AUD missing, the Functions answer **500** instead of letting requests through.
 
 Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploads with `npm run pages:dev -w @gabi/admin` (Wrangler) when you need Functions.
 

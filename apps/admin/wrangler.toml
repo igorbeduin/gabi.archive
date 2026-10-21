@@ -1,4 +1,4 @@
-# Cloudflare Pages — painel admin (Access + Google no hostname pages.dev)
+# Cloudflare Pages — painel admin (Access no hostname pages.dev)
 # Deploy: npm run pages:deploy -w @gabi/admin
 name = "gabi-archive-admin"
 compatibility_date = "2025-08-08"
@@ -6,6 +6,10 @@ pages_build_output_dir = "./dist"
 
 [vars]
 REQUIRE_CF_ACCESS = "1"
+# JWT do Access validado no _middleware (#47). Não são segredos: o AUD
+# identifica o app `gabi-archive-admin` no Zero Trust.
+CF_ACCESS_TEAM_DOMAIN = "gabi-archive.cloudflareaccess.com"
+CF_ACCESS_AUD = "d10bf7c3a539e4ff54f32d535ecf2cac4c29fc3d170b44c88147f5f3d6937e27"
 PUBLIC_MEDIA_BASE_URL = "https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev"
 PUBLIC_SITE_ORIGIN = "https://gabi-archive.pages.dev"
 

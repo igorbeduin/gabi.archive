@@ -1,5 +1,5 @@
 import { type Env, errorMessage, getBucket, json, R2_BINDING_MISSING_ERROR } from '../lib/bucket';
-import { isSafeR2ObjectKey } from '../lib/safe-r2-key';
+import { isSafeMediaKey } from '../lib/safe-r2-key';
 
 export async function onRequestDelete(context: { request: Request; env: Env }): Promise<Response> {
   const { request, env } = context;
@@ -19,7 +19,7 @@ export async function onRequestDelete(context: { request: Request; env: Env }): 
       }
     }
 
-    if (!isSafeR2ObjectKey(key)) {
+    if (!isSafeMediaKey(key)) {
       return json({ error: 'Chave de objeto inválida.' }, 400);
     }
 

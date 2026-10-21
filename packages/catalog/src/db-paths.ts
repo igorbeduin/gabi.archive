@@ -59,16 +59,26 @@ export function isCatalogName(value: string): value is CatalogName {
 
 const WRITABLE_PREFIXES = [`${DB_PREFIX}/`, ...MEDIA_PREFIXES];
 
+function hasSafeKeyShape(key: string): boolean {
+  if (!key || key.length > 512) {
+    return false;
+  }
+  return !(key.includes('..') || key.includes('\\') || key.startsWith('/') || key.includes('\0'));
+}
+
 /**
  * Accepts only database object keys for writes.
  * Rejects path traversal, absolute paths, and keys outside the known prefixes.
  */
 export function isSafeR2ObjectKey(key: string): boolean {
-  if (!key || key.length > 512) {
-    return false;
-  }
-  if (key.includes('..') || key.includes('\\') || key.startsWith('/') || key.includes('\0')) {
-    return false;
-  }
-  return WRITABLE_PREFIXES.some((prefix) => key.startsWith(prefix));
+  return hasSafeKeyShape(key) && WRITABLE_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+/**
+ * Keys the media routes (upload / delete) may touch: binaries only. The JSON
+ * documents under `catalogs/` go through their own routes, which validate the
+ * schema (#47).
+ */
+export function isSafeMediaKey(key: string): boolean {
+  return hasSafeKeyShape(key) && MEDIA_PREFIXES.some((prefix) => key.startsWith(prefix));
 }

@@ -307,3 +307,30 @@ describe('music catalog (#39)', () => {
     assert.equal(store.has('music/lullaby-abc.mp3'), false);
   });
 });
+
+describe('media routes only touch media prefixes (#47)', () => {
+  it('DELETE refuses database documents', async () => {
+    const store = new Map<string, string>([['catalogs/db.json', '{}']]);
+    const res = await onRequestDelete({
+      request: new Request('https://admin.test/api/media?key=catalogs%2Fdb.json', {
+        method: 'DELETE',
+      }),
+      env: { R2_BUCKET: memoryBucket(store) },
+    });
+    assert.equal(res.status, 400);
+    assert.equal(store.has('catalogs/db.json'), true);
+  });
+
+  it('upload refuses database documents', async () => {
+    const store = new Map<string, string>();
+    const form = new FormData();
+    form.append('file', new File(['{}'], 'db.json', { type: 'application/json' }));
+    form.append('key', 'catalogs/archive.manifest.json');
+    const res = await onRequestPost({
+      request: new Request('https://admin.test/api/media/upload', { method: 'POST', body: form }),
+      env: { R2_BUCKET: memoryBucket(store) },
+    });
+    assert.equal(res.status, 400);
+    assert.equal(store.size, 0);
+  });
+});

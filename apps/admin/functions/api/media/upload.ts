@@ -5,7 +5,7 @@ import {
   json,
   R2_BINDING_MISSING_ERROR,
 } from '../../lib/bucket';
-import { isSafeR2ObjectKey } from '../../lib/safe-r2-key';
+import { isSafeMediaKey } from '../../lib/safe-r2-key';
 
 export async function onRequestPost(context: { request: Request; env: Env }): Promise<Response> {
   const { request, env } = context;
@@ -19,7 +19,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       return json({ error: 'Nenhum arquivo enviado.' }, 400);
     }
 
-    if (!key || !isSafeR2ObjectKey(key)) {
+    if (!key || !isSafeMediaKey(key)) {
       return json({ error: 'Chave de objeto inválida.' }, 400);
     }
 

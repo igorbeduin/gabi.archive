@@ -1,1 +1,1 @@
-export { isSafeR2ObjectKey } from '@gabi/catalog';
+export { isSafeMediaKey, isSafeR2ObjectKey } from '@gabi/catalog';

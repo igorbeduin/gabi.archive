@@ -143,7 +143,7 @@ Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar te
 - Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
 - Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
 - Backlog antigo congelado → `docs/history/milestones-archive.md`
-- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 011)
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 012)
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
 - Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`
@@ -170,7 +170,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 ### Como achar a próxima tarefa
 
 1. Ler `docs/agents/issue-tracker.md`.
-2. Rodar `gh issue list --state open --label ready-for-agent --search "-label:on-hold"` e `gh pr list --state open`.
+2. Rodar `gh issue list --state open --label ready-for-agent --search "-label:on-hold -label:needs-info -label:agent-blocked"` e `gh pr list --state open`.
 3. Se ambos vazios, parar. Não vasculhar o arquivo histórico em busca de `[ ]`.
 4. Ler a issue **com os comentários** (`gh issue view N --json title,body,labels,comments`; o `--comments` quebra no `gh` 2.63): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
 
@@ -185,6 +185,15 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 - Escopo maior ou diferente do descrito: pare e pergunte.
 - Ações fora do repositório (dashboard Cloudflare, R2, secrets, Access, apagar algo) só com confirmação explícita do usuário.
 - Verificação no navegador: MCP **Chrome DevTools** (`mcp__chrome-devtools__*`).
+
+#### Modo autônomo (sem humano presente)
+
+Quando o agente roda sozinho (execução agendada do épico #100), as regras acima valem com estas trocas onde elas dizem "pergunte ao usuário" ou "pare e pergunte":
+
+- **Falta informação ou o escopo é maior/diferente:** comente a pergunta na issue (o que falta, as opções, o que você recomendaria), troque `ready-for-agent` → `needs-info`, remova `agent-wip` e siga para a próxima issue. Não chute uma decisão de produto.
+- **Achado que não bloqueia a issue atual:** abra uma issue nova autocontida, linkada à atual ("Relacionada a #N"), e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage`.
+- **Ações fora do repositório** continuam exigindo confirmação humana: vira `needs-info` com a pergunta.
+- A trava (`agent-wip`), o limite de tentativas (`agent-blocked`) e o modelo de fila estão em `docs/agents/triage-labels.md` e no ADR 012.
 
 ### Armadilhas conhecidas
 

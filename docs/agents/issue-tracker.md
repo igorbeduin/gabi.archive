@@ -27,7 +27,7 @@ Se `gh issue list --state open` e `gh pr list --state open` estiverem vazios, **
 - **Criar**: `gh issue create --title "..." --body "..." --label needs-triage` e depois `gh project item-add` (acima). Body em heredoc.
 - **Ler**: `gh issue view NUMERO --json title,body,labels,comments` (ver o aviso do `gh` 2.63 acima)
 - **Listar abertas**: `gh issue list --state open --json number,title,body,labels --jq '[.[] | {number, title, labels: [.labels[].name]}]'`
-- **Próxima tarefa para agente**: `gh issue list --state open --label ready-for-agent --search "-label:on-hold"`
+- **Próxima tarefa para agente**: `gh issue list --state open --label ready-for-agent --search "-label:on-hold -label:needs-info -label:agent-blocked"`
 - **PRs abertos**: `gh pr list --state open`
 - **Comentar**: `gh issue comment NUMERO --body "..."`
 - **Label**: `gh issue edit NUMERO --add-label "..."` / `--remove-label "..."`

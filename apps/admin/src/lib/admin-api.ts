@@ -85,6 +85,21 @@ export async function deleteMedia(key: string): Promise<void> {
   await requestJson(`/api/media?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
 }
 
+export type PruneResult = { deleted: string[]; kept: string[]; failed: string[] };
+
+/**
+ * Apaga as mídias que o banco atual não usa mais (`POST /api/media/prune`).
+ * O servidor confere a referência no bucket: chave ainda usada fica (#60).
+ */
+export async function pruneMedia(keys: string[]): Promise<PruneResult> {
+  return requestJson('/api/media/prune', { method: 'POST', body: JSON.stringify({ keys }) });
+}
+
+/** Objetos de mídia sem referência no banco, com mais de 24 h (`GET /api/media/orphans`). */
+export async function fetchOrphanMedia(): Promise<{ orphans: string[] }> {
+  return requestJson('/api/media/orphans', { method: 'GET' });
+}
+
 export async function putShowcase(slug: string, showcaseCase: ShowcaseCase): Promise<void> {
   const parsed = parseShowcaseCase(showcaseCase);
   await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, {

@@ -1,0 +1,82 @@
+import type { ArchiveManifest } from '@gabi/catalog';
+import { describe, expect, it, vi } from 'vitest';
+import { createMediaJanitor } from '../../src/lib/media-janitor';
+
+function archive(keys: Record<string, string>): ArchiveManifest {
+  return {
+    version: 1,
+    catalog: 'archive',
+    order: Object.keys(keys),
+    items: Object.fromEntries(
+      Object.entries(keys).map(([id, key]) => [
+        id,
+        {
+          id,
+          key,
+          alt: '',
+          title: '',
+          date: '',
+          width: 1,
+          height: 1,
+          ext: 'jpg',
+          formats: ['webp'],
+        },
+      ])
+    ),
+  };
+}
+
+describe('createMediaJanitor (#60)', () => {
+  it('prunes, after the save, the media the saved state no longer uses', async () => {
+    const prune = vi.fn(async (keys: string[]) => ({ deleted: keys, kept: [], failed: [] }));
+    const janitor = createMediaJanitor(prune);
+    janitor.reset({ archive: archive({ a: 'archive/a-1', b: 'archive/b-1' }) });
+
+    const left = await janitor.afterSave({
+      archive: archive({ a: 'archive/a-2', b: 'archive/b-1' }),
+    });
+    expect(prune).toHaveBeenCalledWith(['archive/a-1.jpg', 'archive/a-1.webp']);
+    expect(left).toEqual([]);
+  });
+
+  it('also prunes a file uploaded and replaced before the save', async () => {
+    const prune = vi.fn(async (keys: string[]) => ({ deleted: keys, kept: [], failed: [] }));
+    const janitor = createMediaJanitor(prune);
+    janitor.reset({ archive: archive({ a: 'archive/a-1' }) });
+    janitor.track('archive/a-2.jpg');
+    janitor.track('archive/a-3.jpg');
+
+    await janitor.afterSave({ archive: archive({ a: 'archive/a-3' }) });
+    expect(prune.mock.calls[0]?.[0]).toEqual([
+      'archive/a-1.jpg',
+      'archive/a-1.webp',
+      'archive/a-2.avif',
+      'archive/a-2.jpg',
+      'archive/a-2.webp',
+      // Derivado possível do upload que o estado salvo não usa (formats: webp).
+      'archive/a-3.avif',
+    ]);
+  });
+
+  it('does not call the server when nothing left the document', async () => {
+    const prune = vi.fn();
+    const janitor = createMediaJanitor(prune);
+    janitor.reset({ archive: archive({ a: 'archive/a-1' }) });
+    expect(await janitor.afterSave({ archive: archive({ a: 'archive/a-1' }) })).toEqual([]);
+    expect(prune).not.toHaveBeenCalled();
+  });
+
+  it('keeps what failed and retries it on the next save', async () => {
+    const prune = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('503'))
+      .mockImplementation(async (keys: string[]) => ({ deleted: keys, kept: [], failed: [] }));
+    const janitor = createMediaJanitor(prune);
+    janitor.reset({ archive: archive({ a: 'archive/a-1' }) });
+    const next = { archive: archive({ a: 'archive/a-2' }) };
+
+    expect(await janitor.afterSave(next)).toEqual(['archive/a-1.jpg', 'archive/a-1.webp']);
+    expect(await janitor.afterSave(next)).toEqual([]);
+    expect(prune).toHaveBeenLastCalledWith(['archive/a-1.jpg', 'archive/a-1.webp']);
+  });
+});

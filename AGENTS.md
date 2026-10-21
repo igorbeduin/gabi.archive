@@ -190,7 +190,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 - Node: `.node-version` (24.18); o Astro 7.4 exige >= 22.22.
 - `astro dev`/`astro preview` dentro de um agente sobem em background (ver acima); o mesmo `env -u …` vale para os E2E do site.
 - O hook `rtk` filtra saída de lint/diff/teste: use `rtk proxy <cmd>` para ver a saída crua.
-- E2E instáveis conhecidos: `TiltOnScroll` da Home, re-init do scroll do Acervo, `admin-save-keeps-media` e `admin-still-upload` na suíte inteira. Rode isolado antes de concluir que quebrou.
+- E2E instáveis conhecidos: `TiltOnScroll` da Home, re-init do scroll do Acervo, `admin-save-prunes-media` e `admin-still-upload` na suíte inteira. Rode isolado antes de concluir que quebrou.
 - O adapter do Cloudflare acrescenta bindings sozinho; ao mexer em `astro.config.mjs` ou `wrangler.jsonc`, confira `apps/web/dist/server/wrangler.json` (KV de sessão e Images estão desligados de propósito: o token do CI não tem essas permissões).
 
 ## O que não tocar

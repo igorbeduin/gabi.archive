@@ -4,8 +4,22 @@ import {
   parseColagensManifest,
   resolveMediaImageUrl,
 } from '@gabi/catalog';
-import { fetchCatalogFromR2, putCatalog, reindexDatabase, uploadMedia } from '@lib/admin-api';
-import { escapeHtml, moveId, SAVED_TOAST, showToast, uniqueId } from '@lib/board-ui';
+import {
+  fetchCatalogFromR2,
+  pruneMedia,
+  putCatalog,
+  reindexDatabase,
+  uploadMedia,
+} from '@lib/admin-api';
+import {
+  escapeHtml,
+  leftoverMediaToast,
+  moveId,
+  SAVED_TOAST,
+  showToast,
+  uniqueId,
+} from '@lib/board-ui';
+import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, extFromFile, readImageSize, slugify } from '@lib/media-keys';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -39,6 +53,7 @@ function colagensObjectKey(id: string, file: File): string {
 export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   let loadError = false;
   let manifest: ColagensManifest = emptyManifest();
+  const janitor = createMediaJanitor(pruneMedia);
   let selectedId: string | null = null;
   let search = '';
   let dirty = false;
@@ -64,6 +79,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   async function loadCatalog() {
     try {
       manifest = parseColagensManifest(await fetchCatalogFromR2('colagens'));
+      janitor.reset({ colagens: manifest });
       loadError = false;
     } catch {
       loadError = true;
@@ -165,6 +181,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     const key = colagensObjectKey(item.id, file);
     const size = await readImageSize(file);
     await uploadMedia(file, key);
+    janitor.track(key);
     item.key = key;
     item.width = size.width;
     item.height = size.height;
@@ -280,9 +297,15 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
         parseColagensManifest(manifest);
         await putCatalog('colagens', manifest);
         await reindexDatabase();
-        markDirty(false);
+        // Só depois do documento novo gravado: o que saiu dele sai do bucket.
+        const leftover = await janitor.afterSave({ colagens: manifest });
+        markDirty(leftover.length > 0);
         renderList();
-        showToast(root, SAVED_TOAST);
+        showToast(
+          root,
+          leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
+          leftover.length ? 10000 : undefined
+        );
       } catch (err) {
         showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
       } finally {

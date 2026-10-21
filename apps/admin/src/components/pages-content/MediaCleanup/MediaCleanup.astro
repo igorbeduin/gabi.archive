@@ -1,0 +1,47 @@
+<div class="board" data-media-cleanup>
+  <header class="board__toolbar">
+    <div class="board__heading">
+      <h1>Limpeza</h1>
+      <p>
+        Arquivos do bucket que nenhum catálogo usa (enviados há mais de 24 h). Sobras de saves
+        antigos, antes de o admin apagar o que sai. Salve ou feche as outras abas do admin antes
+        de limpar: um upload ainda não salvo aparece aqui.
+      </p>
+    </div>
+    <div class="board__status">
+      <span class="board__badge" data-total-count>–</span>
+    </div>
+    <div class="board__tools">
+      <button type="button" class="board__btn" data-action="scan">Procurar órfãos</button>
+      <button type="button" class="board__btn board__btn--danger" data-action="prune" disabled>
+        Apagar
+      </button>
+    </div>
+  </header>
+
+  <div class="board__body">
+    <ul class="cleanup__list" data-list></ul>
+  </div>
+
+  <div class="board__toast" data-toast role="status"></div>
+</div>
+
+<script>
+  import { mountMediaCleanup } from '@lib/media-cleanup';
+
+  const root = document.querySelector('[data-media-cleanup]');
+  if (root instanceof HTMLElement) {
+    mountMediaCleanup(root);
+  }
+</script>
+
+<style>
+  .cleanup__list {
+    margin: 0;
+    padding: 0 0 0 1.2rem;
+    font-family: ui-monospace, monospace;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    overflow: auto;
+  }
+</style>

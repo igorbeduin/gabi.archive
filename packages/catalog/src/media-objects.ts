@@ -1,0 +1,122 @@
+import type { DirectoryCategory } from './db-paths.ts';
+import {
+  type ArchiveManifest,
+  archiveFormatsOf,
+  type ColagensManifest,
+  DEFAULT_IMAGE_FORMATS,
+  type DirectoryManifest,
+  imageFormatsOf,
+  type MusicManifest,
+  type ShowcaseCase,
+} from './schemas.ts';
+
+/**
+ * Objetos do bucket que um estado do banco usa (#60): o fallback de cada
+ * imagem e os derivados que o `ResponsiveImage` pode pedir.
+ *
+ * É um **superconjunto** de propósito. Uma chave a mais aqui só impede que um
+ * objeto seja apagado; uma chave a menos apagaria mídia no ar. Por isso o
+ * hover e as peças de colagem sem `formats` contam os derivados do ingest
+ * (`.avif`/`.webp`) mesmo quando o upload do admin não os criou.
+ */
+export type MediaState = {
+  archive?: ArchiveManifest;
+  directories?: Partial<Record<DirectoryCategory, DirectoryManifest>>;
+  cases?: Iterable<ShowcaseCase>;
+  colagens?: ColagensManifest;
+  music?: MusicManifest;
+  /** `site.json` → `site.ogImage`. */
+  ogImage?: string;
+};
+
+const HAS_EXT = /\.[a-z0-9]{2,5}$/i;
+
+function isExternal(key: string): boolean {
+  return /^(https?:|\/)/i.test(key);
+}
+
+function stemOf(key: string): string {
+  return key.replace(/\.[^/.]+$/, '');
+}
+
+/**
+ * Fallback do `<picture>` de uma imagem de case (`ShowcaseMedia`): a extensão
+ * real da chave, jpeg conta como jpg, o resto vira png.
+ */
+export function showcaseFallbackExt(src: string): 'jpg' | 'png' | 'webp' | 'avif' {
+  const ext = src.toLowerCase().split('.').pop();
+  if (ext === 'jpg' || ext === 'jpeg') {
+    return 'jpg';
+  }
+  if (ext === 'webp' || ext === 'avif') {
+    return ext;
+  }
+  return 'png';
+}
+
+export function mediaObjectKeys(state: MediaState): Set<string> {
+  const keys = new Set<string>();
+  const add = (key: string | undefined, fn: (key: string) => void) => {
+    if (key && !isExternal(key)) {
+      fn(key);
+    }
+  };
+  /** A chave como está + `<stem>.<fallback>` + `<stem>.<derivado>` (o que o `ResponsiveImage` pede). */
+  const still = (key: string, fallbacks: readonly string[], formats: readonly string[]) => {
+    if (HAS_EXT.test(key)) {
+      keys.add(key);
+    }
+    const stem = stemOf(key);
+    for (const ext of [...fallbacks, ...formats]) {
+      keys.add(`${stem}.${ext}`);
+    }
+  };
+
+  // Acervo (`ArchiveItem`): tira a extensão da chave e pede `<stem>.<ext ?? jpg>`.
+  for (const item of Object.values(state.archive?.items ?? {})) {
+    add(item.key, (key) => still(key, [item.ext ?? 'jpg'], archiveFormatsOf(item)));
+  }
+
+  // Hover e videoPreview: a chave como está; os derivados do ingest por garantia.
+  for (const manifest of Object.values(state.directories ?? {})) {
+    for (const item of Object.values(manifest?.items ?? {})) {
+      add(item.hover.key, (key) => still(key, [], DEFAULT_IMAGE_FORMATS));
+    }
+  }
+
+  // Cases (`ShowcaseMedia`): imagem pede `<stem>.<fallbackExt>` + formats; vídeo e gif, a chave.
+  for (const entry of state.cases ?? []) {
+    add(entry.videoPreview, (key) => still(key, [], DEFAULT_IMAGE_FORMATS));
+    for (const item of entry.media) {
+      add(item.src, (key) =>
+        item.type === 'image'
+          ? still(key, [showcaseFallbackExt(key)], imageFormatsOf(item.formats))
+          : keys.add(key)
+      );
+    }
+  }
+
+  // Colagens (`resolveCatalogImageUrl`): chave com extensão vale como está;
+  // sem extensão, `<key>.<ext ?? jpg>` (e png/derivados por garantia).
+  const colagens = state.colagens;
+  for (const piece of [...Object.values(colagens?.items ?? {}), colagens?.background]) {
+    add(piece?.key, (key) => {
+      if (HAS_EXT.test(key)) {
+        still(key, [], DEFAULT_IMAGE_FORMATS);
+        return;
+      }
+      for (const ext of [piece?.ext ?? 'jpg', 'png', ...DEFAULT_IMAGE_FORMATS]) {
+        keys.add(`${key}.${ext}`);
+      }
+    });
+  }
+
+  for (const track of Object.values(state.music?.items ?? {})) {
+    add(track.key, (key) => keys.add(key));
+  }
+
+  // Imagem de compartilhamento (`SeoHead`), quando é chave do bucket.
+  add(state.ogImage, (key) => keys.add(key));
+
+  return keys;
+}

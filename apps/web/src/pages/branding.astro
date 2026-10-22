@@ -1,8 +1,9 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import { ui } from '@lib/i18n';
 import Branding from '@pages-content/Branding/Branding.astro';
 ---
 
-<Layout title="Branding">
+<Layout title={ui(Astro.locals.locale).pageTitles.branding}>
   <Branding />
 </Layout>

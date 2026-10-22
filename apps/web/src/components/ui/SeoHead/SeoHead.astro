@@ -4,6 +4,7 @@
  * banco de mídia — ADR 010. O Layout resolve o documento e passa aqui.
  */
 import { type ResolvedSiteConfig, resolveMediaUrl } from '@gabi/catalog';
+import { LOCALES, localizePath, ogLocaleOf } from '../../../lib/i18n';
 
 interface Props {
   title: string;
@@ -18,7 +19,17 @@ interface Props {
 const { title, site, description, image, type = 'website', noindex = false } = Astro.props;
 
 const pageDescription = description || site.description;
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const { locale } = Astro.locals;
+// Canonical na versão do idioma da página; alternates para cada idioma e o
+// `x-default` na URL sem prefixo, que escolhe o idioma pelo navegador (#70).
+const pathname = Astro.url.pathname;
+const canonicalURL = new URL(localizePath(pathname, locale), Astro.site);
+const alternates = LOCALES.map((l) => ({
+  hreflang: l,
+  href: new URL(localizePath(pathname, l), Astro.site).toString(),
+}));
+const xDefault = new URL(localizePath(pathname, 'pt'), Astro.site).toString();
+const ogLocale = ogLocaleOf(locale, site.locale);
 const fullTitle = site.titleTemplate.includes('%s')
   ? site.titleTemplate.replace('%s', title)
   : `${title} | ${site.name}`;
@@ -50,6 +61,8 @@ const jsonLd = {
 <title>{fullTitle}</title>
 <meta name="description" content={pageDescription} />
 <link rel="canonical" href={canonicalURL} />
+{!noindex && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+{!noindex && <link rel="alternate" hreflang="x-default" href={xDefault} />}
 {noindex && <meta name="robots" content="noindex, nofollow" />}
 
 <meta property="og:title" content={fullTitle} />
@@ -58,7 +71,10 @@ const jsonLd = {
 <meta property="og:url" content={canonicalURL} />
 <meta property="og:type" content={type} />
 <meta property="og:site_name" content={site.name} />
-<meta property="og:locale" content={site.locale} />
+<meta property="og:locale" content={ogLocale} />
+{LOCALES.filter((l) => l !== locale).map((l) => (
+  <meta property="og:locale:alternate" content={ogLocaleOf(l, site.locale)} />
+))}
 
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={fullTitle} />

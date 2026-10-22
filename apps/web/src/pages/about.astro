@@ -1,8 +1,9 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import { ui } from '@lib/i18n';
 import About from '@pages-content/About/About.astro';
 ---
 
-<Layout title="About Me" bgColor="pink">
+<Layout title={ui(Astro.locals.locale).pageTitles.about} bgColor="pink">
   <About />
 </Layout>

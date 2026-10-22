@@ -1,8 +1,9 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import { ui } from '@lib/i18n';
 import Trabalhos from '@pages-content/Trabalhos/Trabalhos.astro';
 ---
 
-<Layout title="Trabalhos Selecionados">
+<Layout title={ui(Astro.locals.locale).pageTitles.trabalhos}>
   <Trabalhos />
 </Layout>

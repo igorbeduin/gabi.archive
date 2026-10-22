@@ -48,6 +48,16 @@ describe('localized schemas', () => {
     expect(() => parseShowcaseCase({ ...base, title: { pt: '', en: 'Langart' } })).toThrow();
   });
 
+  it('accept an empty en on required fields (it reads as pt)', () => {
+    const base = fixture('showcase/langart.json');
+    const parsed = parseShowcaseCase({ ...base, title: { pt: 'Langart', en: '' } });
+    expect(localize(parsed.title, 'en')).toBe('Langart');
+    const site = fixture('site.json');
+    expect(() =>
+      parseSiteConfig({ ...site, site: { ...site.site, description: { pt: 'x', en: '' } } })
+    ).not.toThrow();
+  });
+
   it('parse every current document unchanged (nothing in R2 breaks)', () => {
     const site = fixture('site.json');
     expect(parseSiteConfig(site)).toEqual(site);

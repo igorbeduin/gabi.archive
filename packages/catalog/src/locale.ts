@@ -24,10 +24,14 @@ export type Localized<T> = T | LocalizedObject<T>;
 
 /**
  * Only for leaf values that are never objects (strings, string arrays): an
- * object value would be ambiguous with `{ pt, en }`.
+ * object value would be ambiguous with `{ pt, en }`. `en` takes its own schema
+ * so a required `pt` (`min(1)`) still accepts an empty `en`, which reads as `pt`.
  */
-export function localized<T extends z.ZodType<string | string[]>>(schema: T) {
-  return z.union([schema, z.object({ pt: schema, en: schema.optional() }).strict()]);
+export function localized<T extends z.ZodType<string | string[]>, E extends z.ZodType = T>(
+  schema: T,
+  en: E = schema as unknown as E
+) {
+  return z.union([schema, z.object({ pt: schema, en: en.optional() }).strict()]);
 }
 
 export const LocalizedTextSchema = localized(z.string());

@@ -147,7 +147,7 @@ export const ShowcaseMediaItemSchema = z.object({
 });
 
 export const ShowcaseCaseSchema = z.object({
-  title: localized(z.string().min(1)),
+  title: localized(z.string().min(1), z.string()),
   slug: z.string().min(1),
   category: z.enum(['branding', 'trabalhos']),
   description: LocalizedTextSchema.optional(),

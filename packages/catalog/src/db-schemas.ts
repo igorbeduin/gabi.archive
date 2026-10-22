@@ -86,12 +86,12 @@ export const SiteConfigSchema = z.object({
   site: z.object({
     name: z.string().min(1),
     /** `%s` is replaced by the page title. */
-    titleTemplate: localized(z.string().min(1)),
-    description: localized(z.string().min(1)),
+    titleTemplate: localized(z.string().min(1), z.string()),
+    description: localized(z.string().min(1), z.string()),
     locale: z.string().min(1),
     author: z.object({
       name: z.string().min(1),
-      jobTitle: localized(z.string().min(1)),
+      jobTitle: localized(z.string().min(1), z.string()),
     }),
     /** Storage key or site-relative path of the default Open Graph image. */
     ogImage: z.string().min(1),

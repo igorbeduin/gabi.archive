@@ -24,6 +24,8 @@ Uma issue nova nasce com `needs-triage` + um tipo. Só entra na fila do agente d
 - `agent-wip` — **trava**: uma execução do agente está com essa issue (ou o PR dela) em andamento. Outra execução não pega a issue. Ao terminar o trabalho na issue (merge, `needs-info`, `agent-blocked`), a execução remove a label **por último**, depois do relatório; ao deixar o trabalho para a próxima execução retomar, mantém a label.
 - `agent-blocked` — o agente fez **3 execuções sem avanço** na issue. Sai da fila até um humano olhar; o último comentário do agente diz o motivo.
 
+**Quando roda:** de hora em hora, por agendamento, e também quando uma issue fica pronta (workflow `Agent wake`). Ver [`agent-wake.md`](./agent-wake.md).
+
 **De volta à fila:** quando um humano responde a pergunta de uma issue `needs-info` (ou resolve o motivo de `agent-blocked`), ele registra a resposta na issue e troca a label de volta para `ready-for-agent`.
 
 ## A fila e o grafo de issues

@@ -30,7 +30,7 @@ O estado entre execuções vive em comentários com marcas HTML (invisíveis na 
 ## 1. Há algo em andamento?
 
 1. Liste o que está travado: `gh issue list --state open --label agent-wip --json number,labels` e `gh pr list --state open --label agent-wip --json number,headRefName,isDraft,body`.
-2. Para cada issue travada (`agent-wip`), ache o PR dela, com ou sem a label: `gh pr list --state open --search "Closes #N in:body" --json number,headRefName` (e, se vazio, branch `*/N-*`).
+2. Para cada issue travada (`agent-wip`), ache o PR dela, com ou sem a label: `gh pr list --state open --search "#N in:body" --json number,headRefName,body` dá só **candidatos** (a busca do GitHub é frouxa); fique apenas com o PR cujo corpo tem exatamente `Closes #N` / `Fixes #N` / `Resolves #N` (regex `(?i)\b(closes|fixes|resolves) #N\b`). Sem nenhum, procure pela branch `*/N-*` (`gh pr list --state open --json number,headRefName`). Um PR com `agent-wip` cuja issue não tem mais a label entra nesta lista pela issue do `Closes #N` dele.
 3. **Outra execução ainda pode estar nela:** se a última atividade do agente na issue tem **menos de 3 horas**, não toque: encerre sem comentar ("em andamento por outra execução" no log).
 4. Se a issue travada tem `needs-info` ou `agent-blocked`: remova `agent-wip` **da issue e do PR**, e encerre (nada a fazer até um humano).
 5. Senão, **retome a de menor número** (execução anterior caiu no meio): escreva um novo `agent-claim` com o horário atual e siga para o passo 4 com o PR que achou, ou para o passo 4 do zero se não houver PR. Ao recriar o worktree, parta da **branch remota existente** (`git worktree add ../gabi.archive-N origin/<branch>`), não de `origin/main`.
@@ -76,7 +76,7 @@ Se o CI da `main` falhar depois do merge: abra um bug com o link do run e a caus
 Uma execução **avança** quando faz pelo menos um destes: abre o PR; faz o CI do PR passar de vermelho para verde; trata os findings do review (commit + `agent-review` atualizado); faz o merge; ou leva a issue a `needs-info` com uma pergunta concreta. Empurrar uma tentativa que continua vermelha **não** é avanço.
 
 - **CI ainda rodando** (sem resultado) não é avanço nem fracasso: encerre com relatório "aguardando CI" sem mexer no contador.
-- O contador `sem avanço` começa em **0** na primeira execução de uma issue, volta a **0** quando a execução avança, e volta a **0** quando há comentário humano ou troca de label feita por humano depois do último relatório (ex.: alguém tirou `agent-blocked`).
+- O contador `sem avanço` começa em **0** na primeira execução de uma issue, volta a **0** quando a execução avança, e volta a **0** quando há comentário humano ou troca de label feita por humano depois do último relatório (ex.: alguém tirou `agent-blocked`). Como o agente pode comentar com a conta do dono, "comentário humano" é o que **não** tem nenhuma marca `<!-- agent-… -->` e foi feito depois do último `agent-run`.
 - Se esta execução não avançou e o contador chega a **3 ou mais**: aplique `agent-blocked`, remova `agent-wip` da issue e do PR, e diga no relatório por que travou e o que um humano precisa fazer.
 
 ## 7. Relatório

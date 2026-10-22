@@ -29,6 +29,13 @@ describe('resolveNavCurrent', () => {
     expect(resolveNavCurrent('/contato')).toBe('/contato');
   });
 
+  it('maps /en routes to the same locale-free item (#70)', () => {
+    expect(resolveNavCurrent('/en')).toBe('/');
+    expect(resolveNavCurrent('/en/')).toBe('/');
+    expect(resolveNavCurrent('/en/archive')).toBe('/archive');
+    expect(resolveNavCurrent('/en/showcase/langart', 'branding')).toBe('/branding');
+  });
+
   it('treats nested paths as the parent drawer item', () => {
     expect(resolveNavCurrent('/about/bio')).toBe('/about');
     expect(resolveNavCurrent('/archive/anything')).toBe('/archive');
@@ -94,5 +101,17 @@ describe('applyDrawerCurrentState', () => {
     expect(about.classList.contains(NAV_CURRENT_CLASS)).toBe(false);
     expect(archive.hasAttribute('href')).toBe(false);
     expect(archive.classList.contains(NAV_CURRENT_CLASS)).toBe(true);
+  });
+
+  it('restores the localized URL from data-nav-link (#70)', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `
+      <a data-nav-href="/about" data-nav-link="/en/about">About</a>
+      <a data-nav-href="/archive" data-nav-link="/en/archive" href="/en/archive">Archive</a>
+    `;
+    document.body.appendChild(root);
+    applyDrawerCurrentState(root, '/archive');
+    const about = root.querySelector('[data-nav-href="/about"]') as HTMLElement;
+    expect(about.getAttribute('href')).toBe('/en/about');
   });
 });

@@ -1,11 +1,15 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import { ui } from '@lib/i18n';
+
+// `/en/…` inexistente (ou case sem documento) responde em inglês (#70).
+const t = ui(Astro.locals.locale).notFound;
 ---
 
-<Layout title="Não encontrado" bgColor="dark">
+<Layout title={t.title} bgColor="dark" noindex>
   <section class="not-found">
     <p class="not-found__code">404</p>
-    <h1 class="not-found__title">Esta página não existe.</h1>
+    <h1 class="not-found__title">{t.heading}</h1>
   </section>
 </Layout>
 

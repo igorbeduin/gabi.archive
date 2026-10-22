@@ -1,11 +1,11 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import { ui } from '@lib/i18n';
 import Colagens from '@pages-content/Colagens/Colagens.astro';
+
+const t = ui(Astro.locals.locale);
 ---
 
-<Layout
-  title="Colagens"
-  description="Monte uma colagem: arraste, gire e empilhe as peças de Gabi."
->
+<Layout title={t.pageTitles.colagens} description={t.colagens.description}>
   <Colagens />
 </Layout>

@@ -10,6 +10,7 @@
  * (`COLAGENS_STORAGE_KEY`).
  */
 import { listColagensEntries } from '@gabi/catalog/fetch';
+import { ui } from '@lib/i18n';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
@@ -24,8 +25,9 @@ const stackTop = colagensStackTop(layouts);
 
 const sheetStyle = `left:${SHEET_PCT.left}%;top:${SHEET_PCT.top}%;width:${SHEET_PCT.width}%;height:${SHEET_PCT.height}%`;
 
-/** Título da prancheta, uma palavra por linha (#35). PT; o EN entra com o i18n (#70). */
-const TITLE_LINES = ['Faça', 'Uma', 'Colagem'] as const;
+const t = ui(Astro.locals.locale).colagens;
+/** Título da prancheta, uma palavra por linha (#35), no idioma da página (#70). */
+const TITLE_LINES = t.titleLines;
 
 function pieceStyle(layout: PieceLayout): string {
   return `left:${layout.left}%;top:${layout.top}%;width:${layout.width}%;z-index:${layout.z}`;
@@ -33,17 +35,23 @@ function pieceStyle(layout: PieceLayout): string {
 ---
 
 <section class="colagens" id="colagens" aria-labelledby="colagens-heading">
-  <h1 id="colagens-heading" class="visually-hidden">Colagens</h1>
+  <h1 id="colagens-heading" class="visually-hidden">{t.heading}</h1>
   <div class="colagens__chrome">
     <p class="colagens__hint">
-      (° ｡ * Arraste as peças, gire e coloque por cima * ｡ °)
+      {t.hint}
     </p>
     <div class="colagens__actions">
       <button type="button" class="colagens__reset" data-colagens-reset>
-        recomeçar
+        {t.reset}
       </button>
-      <button type="button" class="colagens__reset" data-colagens-export>
-        salvar imagem
+      <button
+        type="button"
+        class="colagens__reset"
+        data-colagens-export
+        data-label-busy={t.saving}
+        data-label-error={t.saveError}
+      >
+        {t.save}
       </button>
     </div>
   </div>
@@ -66,7 +74,7 @@ function pieceStyle(layout: PieceLayout): string {
     <div
       class="collage"
       role="region"
-      aria-label="Colagem interativa"
+      aria-label={t.region}
       data-colagens-stack-top={stackTop}
     >
       {
@@ -164,7 +172,11 @@ function pieceStyle(layout: PieceLayout): string {
       exportBtn.disabled = state === 'busy';
       exportBtn.setAttribute('aria-busy', String(state === 'busy'));
       exportBtn.textContent =
-        state === 'busy' ? 'salvando…' : state === 'error' ? 'não deu, tente de novo' : exportLabel;
+        state === 'busy'
+          ? (exportBtn.dataset.labelBusy ?? 'salvando…')
+          : state === 'error'
+            ? (exportBtn.dataset.labelError ?? 'não deu, tente de novo')
+            : exportLabel;
       if (state === 'error') {
         labelTimer = window.setTimeout(() => setExportState('idle'), 4000);
       }

@@ -3,11 +3,13 @@ import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
 import { getMediaBaseUrl, localizeDocument } from '@gabi/catalog';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
+import LocaleSwitch from '@ui/LocaleSwitch/LocaleSwitch.astro';
 import MusicPlayer from '@ui/MusicPlayer/MusicPlayer.astro';
 import NavMenu from '@ui/NavMenu/NavMenu.astro';
 import PixelTrailLayer from '@ui/PixelTrailLayer/PixelTrailLayer.astro';
 import ReturnButton from '@ui/ReturnButton/ReturnButton.astro';
 import SeoHead from '@ui/SeoHead/SeoHead.astro';
+import { htmlLangOf, ui } from '../lib/i18n';
 import { type NavSection, resolveNavCurrent } from '../lib/nav-current';
 
 interface Props {
@@ -21,16 +23,19 @@ interface Props {
    * `trabalhos` so the flower drawer disables the parent item.
    */
   navSection?: NavSection;
+  /** Fora dos buscadores (404): `noindex` e sem alternates de idioma. */
+  noindex?: boolean;
 }
 
-const { title, description, image, type, bgColor = 'light', navSection } = Astro.props;
+const { title, description, image, type, bgColor = 'light', navSection, noindex } = Astro.props;
 
 const currentPath = Astro.url.pathname;
 const navCurrent = resolveNavCurrent(currentPath, navSection);
 const mediaBaseUrl = getMediaBaseUrl();
 // Configuração do site vem do banco de mídia (ADR 010), lida na requisição (ADR 011).
 const { site } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
-const htmlLang = site.locale.replace('_', '-');
+const htmlLang = htmlLangOf(Astro.locals.locale, site.locale);
+const t = ui(Astro.locals.locale);
 ---
 
 <html lang={htmlLang}>
@@ -53,7 +58,14 @@ const htmlLang = site.locale.replace('_', '-');
             <link rel="preconnect" href={mediaBaseUrl} crossorigin />
         )}
 
-        <SeoHead title={title} site={site} description={description} image={image} type={type} />
+        <SeoHead
+            title={title}
+            site={site}
+            description={description}
+            image={image}
+            type={type}
+            noindex={noindex}
+        />
         <ClientRouter />
         <slot name="head" />
         {/* Early perf install so marks cover GIF/Halo/PixelTrail islands. */}
@@ -69,7 +81,7 @@ const htmlLang = site.locale.replace('_', '-');
         data-nav-current={navCurrent || undefined}
         data-bg-color={bgColor}
     >
-        <a href="#main-content" class="skip-link">Pular para o conteúdo</a>
+        <a href="#main-content" class="skip-link">{t.skipLink}</a>
         
         <nav transition:persist="nav-menu" class="global-nav">
             <NavMenu bgColor={bgColor} currentHref={navCurrent} />
@@ -77,6 +89,7 @@ const htmlLang = site.locale.replace('_', '-');
 
         <div transition:persist="return-button" class="global-return">
             <ReturnButton />
+            <LocaleSwitch />
         </div>
 
         <div transition:persist="music-player" class="global-music">
@@ -137,12 +150,17 @@ const htmlLang = site.locale.replace('_', '-');
 
     .global-return {
         right: $gutter;
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
     }
 
     // Home: hide flower + return before client JS (avoids ~2s flash).
     // `data-path` is SSR'd on <body>; View Transitions update it on navigate.
     // NavMenu/ReturnButton scripts still toggle `--hidden` for persist sync.
-    body[data-path='/'] {
+    body[data-path='/'],
+    body[data-path='/en'],
+    body[data-path='/en/'] {
         :global(.nav-menu-wrapper),
         :global(.return-button) {
             opacity: 0;

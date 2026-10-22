@@ -4,11 +4,13 @@ interface Props {
   slug: string;
 }
 
+import { localizePath } from '../../../lib/i18n';
+
 const { videoSrc, slug } = Astro.props;
 ---
 
 <a
-  href={`/showcase/${slug}`}
+  href={localizePath(`/showcase/${slug}`, Astro.locals.locale)}
   class="video-hover-trigger"
   data-video-src={videoSrc}
 >
@@ -16,6 +18,7 @@ const { videoSrc, slug } = Astro.props;
 </a>
 
 <script>
+  import { stripLocale } from '../../../lib/i18n';
   import { hideVideoHover, showVideoHover } from '../../../lib/video-hover';
 
   // O timer é compartilhado por todos os triggers (src/lib/video-hover.ts):
@@ -168,7 +171,7 @@ const { videoSrc, slug } = Astro.props;
 
   document.addEventListener('astro:page-load', () => {
     cancelPendingSiblingRestore();
-    const path = window.location.pathname;
+    const path = stripLocale(window.location.pathname);
     if (path === '/branding' || path === '/trabalhos') {
       initVideoHoverTriggers();
     }

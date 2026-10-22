@@ -57,7 +57,9 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Mirror (`packages/catalog/db/`)**: cópia versionada do banco usada **só como fixture** de testes e CLIs. Não é fonte nem fallback.
 - **Ingest**: `npm run db:ingest`, que transforma as pastas de origem da Gabi (`projetos/`, `archive/`, `colagens/`) em documentos e objetos, partindo do estado do R2 (#46).
 - **Campo bilíngue**: valor do banco que tem versão PT e EN (`{ pt, en? }`), ou só a string antiga, que vale como PT. EN ausente ou vazio mostra o PT. Quais campos traduzem e como ler: ADR 013.
-- **Idioma (locale)**: `pt` (padrão, sem prefixo de URL) ou `en` (`/en/*`, #70). No código: `Locale`, `Astro.locals.locale`.
+- **Idioma (locale)**: `pt` (padrão, sem prefixo de URL) ou `en` (`/en/*`, mesmos slugs, #70). No código: `Locale`, `Astro.locals.locale`; strings de UI em `apps/web/src/lib/i18n.ts`. Primeira visita segue o navegador; a escolha manual fica no cookie `gabi-locale` (ADR 014).
+- **Seletor de idioma**: "PT · EN" no canto superior direito, junto ao **voltar** (`LocaleSwitch`). Leva para a mesma página no outro idioma, recarregando.
+- **Rótulos EN do menu**: Home, About me, Archive, Collages, Branding, Selected / Works, Contact. **Archive** e **Branding** não traduzem em nenhum idioma (#33).
 - **Órfão**: objeto sob um prefixo de mídia que nenhum documento do banco usa. O save do admin apaga os que ele mesmo gera; `/admin/limpeza` limpa os antigos (#60).
 
 ## Fora deste arquivo

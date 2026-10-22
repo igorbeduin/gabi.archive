@@ -76,6 +76,7 @@ const { caseData } = Astro.props;
 <script>
   import { gsap } from 'gsap';
   import { Observer } from 'gsap/Observer';
+  import { stripLocale } from '../../../lib/i18n';
 
   gsap.registerPlugin(Observer);
 
@@ -180,7 +181,7 @@ const { caseData } = Astro.props;
   }
 
   document.addEventListener('astro:page-load', () => {
-    if (window.location.pathname.startsWith('/showcase/')) {
+    if (stripLocale(window.location.pathname).startsWith('/showcase/')) {
       initShowcaseAnimations();
     }
   });

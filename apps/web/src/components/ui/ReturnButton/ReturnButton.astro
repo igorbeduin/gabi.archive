@@ -1,15 +1,18 @@
 ---
+import { localizePath, ui } from '../../../lib/i18n';
 
+const { locale } = Astro.locals;
+const t = ui(locale);
 ---
 
 <a
-    href="/"
+    href={localizePath('/', locale)}
     class="return-button"
     id="return-button"
-    aria-label="Voltar"
+    aria-label={t.returnButton.label}
 >
     <span class="return-button__arrow" aria-hidden="true"></span>
-    <span class="return-button__text">voltar</span>
+    <span class="return-button__text">{t.returnButton.text}</span>
 </a>
 
 <style lang="scss">
@@ -60,6 +63,7 @@
 
 <script>
     import { bindHoverContrast } from "../../../lib/hover-contrast";
+    import { isHomePath } from "../../../lib/i18n";
 
     function initReturnButton() {
         const btn = document.getElementById("return-button");
@@ -69,7 +73,7 @@
 
         function updateVisibility() {
             // Visível em qualquer rota que não seja a Home.
-            const isHome = window.location.pathname === "/";
+            const isHome = isHomePath(window.location.pathname);
             btn?.classList.toggle("return-button--hidden", isHome);
         }
 
@@ -80,15 +84,20 @@
                 e.preventDefault();
                 window.history.back();
             }
-            // Sem histórico suficiente: deixa o <a href="/"> seguir normalmente.
+            // Sem histórico suficiente: deixa o link para a Home seguir normalmente.
         }
 
         btn.addEventListener("click", handleClick);
         updateVisibility();
         document.addEventListener("astro:page-load", updateVisibility);
-        // "voltar" e o player de música dividem o canto e a mesma cor (#81).
+        // "voltar", o seletor de idioma e o player de música dividem o canto
+        // e a mesma cor (#81).
         bindHoverContrast(() =>
-            [btn, document.querySelector("[data-music-player]")].filter(
+            [
+                btn,
+                document.querySelector("[data-locale-switch]"),
+                document.querySelector("[data-music-player]"),
+            ].filter(
                 (el): el is HTMLElement => el instanceof HTMLElement
             )
         );

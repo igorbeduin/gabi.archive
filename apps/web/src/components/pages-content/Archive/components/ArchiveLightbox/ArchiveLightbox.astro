@@ -4,19 +4,22 @@
  * mas a descrição quebra linha (sem truncar). Fecha no X, backdrop ou Escape.
  * O `<dialog>` nativo cobre focus trap leve via showModal().
  */
+import { ui } from '../../../../../lib/i18n';
+
+const t = ui(Astro.locals.locale);
 ---
 
 <dialog
   class="archive-lightbox"
   data-archive-lightbox
-  aria-label="Detalhe do item do acervo"
+  aria-label={t.archive.lightbox}
 >
   <div class="archive-lightbox__shell">
     <button
       type="button"
       class="archive-lightbox__close"
       data-archive-lightbox-close
-      aria-label="Fechar"
+      aria-label={t.archive.close}
     >
       <img src="/images/icon-close.png" alt="" width="36" height="36" />
     </button>

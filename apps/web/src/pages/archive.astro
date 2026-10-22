@@ -1,8 +1,9 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import { ui } from '@lib/i18n';
 import Archive from '@pages-content/Archive/Archive.astro';
 ---
 
-<Layout title="Archive">
+<Layout title={ui(Astro.locals.locale).pageTitles.archive}>
   <Archive />
 </Layout>

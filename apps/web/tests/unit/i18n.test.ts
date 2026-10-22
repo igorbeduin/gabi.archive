@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { homeNavItems } from '../../src/lib/home-nav';
+import {
+  htmlLangOf,
+  isHomePath,
+  localeFromPath,
+  localeRedirect,
+  localizePath,
+  ogLocaleOf,
+  preferredLocale,
+  stripLocale,
+  UI,
+} from '../../src/lib/i18n';
+
+describe('locale paths', () => {
+  it('reads the locale from the URL prefix', () => {
+    expect(localeFromPath('/')).toBe('pt');
+    expect(localeFromPath('/about')).toBe('pt');
+    expect(localeFromPath('/en')).toBe('en');
+    expect(localeFromPath('/en/')).toBe('en');
+    expect(localeFromPath('/en/showcase/langart')).toBe('en');
+    // Not a prefix: a PT slug that starts with "en".
+    expect(localeFromPath('/entrevista')).toBe('pt');
+  });
+
+  it('strips and adds the prefix keeping the slug', () => {
+    expect(stripLocale('/en')).toBe('/');
+    expect(stripLocale('/en/archive')).toBe('/archive');
+    expect(stripLocale('/archive')).toBe('/archive');
+    expect(localizePath('/', 'en')).toBe('/en');
+    expect(localizePath('/showcase/langart', 'en')).toBe('/en/showcase/langart');
+    expect(localizePath('/en/about', 'pt')).toBe('/about');
+    expect(localizePath('/en/about', 'en')).toBe('/en/about');
+    expect(localizePath('/en', 'pt')).toBe('/');
+  });
+
+  it('knows the Home in both locales', () => {
+    expect(isHomePath('/')).toBe(true);
+    expect(isHomePath('/en')).toBe(true);
+    expect(isHomePath('/en/')).toBe(true);
+    expect(isHomePath('/about')).toBe(false);
+    expect(isHomePath('/en/about')).toBe(false);
+  });
+});
+
+describe('preferredLocale', () => {
+  it('uses the highest-weighted language', () => {
+    expect(preferredLocale('pt-BR,pt;q=0.9,en;q=0.8')).toBe('pt');
+    expect(preferredLocale('en-US,en;q=0.9,pt;q=0.8')).toBe('en');
+    expect(preferredLocale('en;q=0.5,pt-PT;q=0.9')).toBe('pt');
+    expect(preferredLocale('fr-FR,fr;q=0.9')).toBe('en');
+    expect(preferredLocale('PT')).toBe('pt');
+  });
+
+  it('says nothing for an absent or wildcard header', () => {
+    expect(preferredLocale(null)).toBeNull();
+    expect(preferredLocale('')).toBeNull();
+    expect(preferredLocale('*')).toBeNull();
+    expect(preferredLocale('en;q=0')).toBeNull();
+  });
+});
+
+describe('localeRedirect', () => {
+  it('sends a non-Portuguese first visit to the same page in /en', () => {
+    expect(localeRedirect({ pathname: '/', acceptLanguage: 'en-US' })).toBe('/en');
+    expect(
+      localeRedirect({ pathname: '/showcase/langart', search: '?x=1', acceptLanguage: 'de' })
+    ).toBe('/en/showcase/langart?x=1');
+  });
+
+  it('keeps Portuguese browsers and visitors without a language on PT', () => {
+    expect(localeRedirect({ pathname: '/about', acceptLanguage: 'pt-BR' })).toBeNull();
+    expect(localeRedirect({ pathname: '/about' })).toBeNull();
+  });
+
+  it('respects the saved choice over the browser', () => {
+    expect(localeRedirect({ pathname: '/about', cookie: 'pt', acceptLanguage: 'en' })).toBeNull();
+    expect(localeRedirect({ pathname: '/about', cookie: 'en', acceptLanguage: 'pt-BR' })).toBe(
+      '/en/about'
+    );
+    // Unknown cookie values fall back to the browser.
+    expect(localeRedirect({ pathname: '/', cookie: 'fr', acceptLanguage: 'en' })).toBe('/en');
+  });
+
+  it('never redirects an /en URL or internal paths', () => {
+    expect(localeRedirect({ pathname: '/en/about', cookie: 'pt' })).toBeNull();
+    expect(localeRedirect({ pathname: '/_server-islands/x', acceptLanguage: 'en' })).toBeNull();
+  });
+});
+
+describe('UI strings', () => {
+  it('has the same keys in PT and EN', () => {
+    const keys = (value: unknown, prefix = ''): string[] =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.entries(value).flatMap(([k, v]) => keys(v, `${prefix}${k}.`))
+        : [prefix];
+    expect(keys(UI.en).sort()).toEqual(keys(UI.pt).sort());
+  });
+
+  it('does not translate Archive and Branding', () => {
+    expect(UI.en.nav.archive.label).toBe('Archive');
+    expect(UI.en.nav.branding.label).toBe('Branding');
+    expect(UI.pt.nav.archive.label).toBe('Archive');
+    expect(UI.pt.nav.branding.label).toBe('Branding');
+  });
+
+  it('builds the Home menu with localized labels and URLs', () => {
+    const en = homeNavItems('en');
+    expect(en.map((i) => i.href)).toEqual([
+      '/en/about',
+      '/en/archive',
+      '/en/colagens',
+      '/en/branding',
+      '/en/trabalhos',
+      '/en/contato',
+    ]);
+    expect(en.find((i) => i.href === '/en/trabalhos')).toMatchObject({
+      label: 'Selected',
+      stackedLabel: 'Works',
+    });
+    expect(homeNavItems('pt').find((i) => i.href === '/trabalhos')).toMatchObject({
+      label: 'Trabalhos',
+      stackedLabel: 'Selecionados',
+    });
+  });
+
+  it('derives html lang and og:locale', () => {
+    expect(htmlLangOf('pt', 'pt_BR')).toBe('pt-BR');
+    expect(htmlLangOf('en', 'pt_BR')).toBe('en');
+    expect(ogLocaleOf('pt', 'pt_BR')).toBe('pt_BR');
+    expect(ogLocaleOf('en', 'pt_BR')).toBe('en_US');
+  });
+});

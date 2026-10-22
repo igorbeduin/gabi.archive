@@ -4,6 +4,7 @@
  *
  * Overlay de navegação aberto pelo NavMenu.
  * Links: Home, About Me, Archive, Colagens, Branding, Trabalhos Selecionados, Contato
+ * (rótulos e URLs no idioma da página: `lib/i18n.ts`, #70).
  * Cada link usa HaloTitle (DynamicTitle + halo).
  *
  * "Trabalhos / Selecionados" reusa o empilhamento da Home
@@ -13,7 +14,8 @@
  * as cores por rota do HomeNav ficam só na Home. Cores em
  * `NavDrawer.styles.scss`.
  */
-import { NAV_CURRENT_CLASS, resolveNavCurrent } from '../../../lib/nav-current';
+import { localizePath, type NavKey, ui } from '../../../lib/i18n';
+import { NAV_CURRENT_CLASS, type NavDrawerHref, resolveNavCurrent } from '../../../lib/nav-current';
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
 import './NavDrawer.styles.scss';
 
@@ -25,26 +27,31 @@ interface Props {
 const { currentHref: currentHrefProp } = Astro.props;
 const currentHref = currentHrefProp ?? resolveNavCurrent(Astro.url.pathname);
 
-const navLinks: ReadonlyArray<{
-  href: string;
-  label: string;
-  stackedLabel?: string;
-}> = [
-  { href: '/', label: 'Home' },
-  { href: '/about', label: 'About me' },
-  { href: '/archive', label: 'Archive' },
-  { href: '/colagens', label: 'Colagens' },
-  { href: '/branding', label: 'Branding' },
-  { href: '/trabalhos', label: 'Trabalhos', stackedLabel: 'Selecionados' },
-  { href: '/contato', label: 'Contato' },
+const { locale } = Astro.locals;
+const t = ui(locale);
+
+const navItems: ReadonlyArray<{ href: NavDrawerHref; key: NavKey }> = [
+  { href: '/', key: 'home' },
+  { href: '/about', key: 'about' },
+  { href: '/archive', key: 'archive' },
+  { href: '/colagens', key: 'colagens' },
+  { href: '/branding', key: 'branding' },
+  { href: '/trabalhos', key: 'trabalhos' },
+  { href: '/contato', key: 'contato' },
 ];
+const navLinks = navItems.map(({ href, key }) => ({
+  href,
+  link: localizePath(href, locale),
+  label: t.nav[key].label,
+  stackedLabel: t.nav[key].stacked,
+}));
 ---
 
 <div
   class="nav-drawer"
   id="nav-drawer"
   role="dialog"
-  aria-label="Menu de navegação"
+  aria-label={t.navMenu.dialog}
   inert
 >
   <nav>
@@ -55,8 +62,9 @@ const navLinks: ReadonlyArray<{
           return (
             <li class="nav-drawer__item">
               <a
-                href={isCurrent ? undefined : link.href}
+                href={isCurrent ? undefined : link.link}
                 data-nav-href={link.href}
+                data-nav-link={link.link}
                 class:list={[
                   'nav-drawer__link',
                   { 'nav-drawer__link--stacked': Boolean(link.stackedLabel) },

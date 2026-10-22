@@ -1,8 +1,9 @@
 ---
 import Layout from '@layouts/Layout.astro';
+import { ui } from '@lib/i18n';
 import Home from '@pages-content/Home/Home.astro';
 ---
 
-<Layout title="Home">
+<Layout title={ui(Astro.locals.locale).pageTitles.home}>
   <Home />
 </Layout>

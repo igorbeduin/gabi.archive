@@ -8,7 +8,11 @@
  *
  * The drawer is `transition:persist`ed, so callers apply this both at SSR
  * and again on `astro:page-load` from `body[data-nav-current]`.
+ *
+ * Hrefs here are locale-free (`/about`); `/en/about` maps to the same item
+ * (#70). Each drawer link carries its real URL in `data-nav-link`.
  */
+import { stripLocale } from './i18n';
 
 export const NAV_DRAWER_HREFS = [
   '/',
@@ -42,7 +46,7 @@ export function isNavSection(value: string | null | undefined): value is NavSect
  * Empty string = no item is current (unknown route).
  */
 export function resolveNavCurrent(pathname: string, section?: string | null): NavDrawerHref | '' {
-  const path = normalizePathname(pathname);
+  const path = normalizePathname(stripLocale(normalizePathname(pathname)));
 
   if (path === '/') {
     return '/';
@@ -70,6 +74,7 @@ export function applyDrawerCurrentState(root: ParentNode, currentHref: string): 
 
   for (const el of links) {
     const href = el.dataset.navHref ?? '';
+    const link = el.dataset.navLink ?? href;
     const isCurrent = href !== '' && href === currentHref;
 
     el.classList.toggle(NAV_CURRENT_CLASS, isCurrent);
@@ -80,7 +85,7 @@ export function applyDrawerCurrentState(root: ParentNode, currentHref: string): 
       el.setAttribute('aria-current', 'page');
       el.setAttribute('tabindex', '-1');
     } else {
-      el.setAttribute('href', href);
+      el.setAttribute('href', link);
       el.removeAttribute('aria-disabled');
       el.removeAttribute('aria-current');
       el.removeAttribute('tabindex');

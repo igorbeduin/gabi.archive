@@ -4,6 +4,7 @@
  * Ordem/grafias: `packages/catalog/db/branding.manifest.json`.
  */
 import { listDirectoryEntries } from '@gabi/catalog/fetch';
+import { ui } from '@lib/i18n';
 import ProjectCard from '@ui/ProjectCard/ProjectCard.astro';
 
 const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'));
@@ -19,7 +20,7 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
 
 <h1 class="visually-hidden">Branding</h1>
 
-<section class="directory directory--right" aria-label="Cases de Branding">
+<section class="directory directory--right" aria-label={ui(Astro.locals.locale).directory.branding}>
   {
     projects.map((p, i) => (
       <ProjectCard

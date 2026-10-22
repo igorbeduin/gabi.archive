@@ -70,6 +70,9 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4325',
     trace: 'on-first-retry',
+    // Navegador em português: sem isto o `Accept-Language` en-US do Playwright
+    // redireciona a primeira visita para `/en` (#70). `i18n.spec.ts` troca.
+    locale: 'pt-BR',
   },
   projects,
   webServer: {

@@ -1,0 +1,270 @@
+/**
+ * Site i18n (#70, ADR 014): PT without prefix, EN under `/en`, same slugs.
+ *
+ * Pure helpers (no `astro:*` imports) so the middleware, the components and
+ * the client scripts share them. Database content is translated by
+ * `localizeDocument` (ADR 013); this file holds only UI strings.
+ */
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@gabi/catalog';
+
+export { DEFAULT_LOCALE, LOCALES, type Locale };
+
+/** Manual choice from the PT/EN switch. Wins over `Accept-Language`. */
+export const LOCALE_COOKIE = 'gabi-locale';
+/** One year, in seconds. */
+export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+const EN_PREFIX = '/en';
+
+/** `'pt'` / `'en'`, or `null` for anything else (cookie values, data attributes). */
+export function toLocaleOrNull(value: string | null | undefined): Locale | null {
+  return value === 'pt' || value === 'en' ? value : null;
+}
+
+/** `/en` and `/en/…` are English; everything else is Portuguese. */
+export function localeFromPath(pathname: string): Locale {
+  return pathname === EN_PREFIX || pathname.startsWith(`${EN_PREFIX}/`) ? 'en' : 'pt';
+}
+
+/** Path without the locale prefix: `/en/about` → `/about`, `/en` → `/`. */
+export function stripLocale(pathname: string): string {
+  if (localeFromPath(pathname) === 'pt') {
+    return pathname || '/';
+  }
+  return pathname.slice(EN_PREFIX.length) || '/';
+}
+
+/** Same page in `locale`: `localizePath('/about', 'en')` → `/en/about`. */
+export function localizePath(pathname: string, locale: Locale): string {
+  const base = stripLocale(pathname);
+  // Sem locale (Storybook, sem middleware) vale o padrão.
+  if (locale !== 'en') {
+    return base;
+  }
+  return base === '/' ? EN_PREFIX : `${EN_PREFIX}${base}`;
+}
+
+/** Home in any locale (`/`, `/en`, `/en/`). */
+export function isHomePath(pathname: string): boolean {
+  return stripLocale(pathname).replace(/\/+$/, '') === '';
+}
+
+/**
+ * Locale the browser prefers, from `Accept-Language`: the highest-weighted
+ * tag decides (Portuguese → `pt`, any other language → `en`). `null` when the
+ * header says nothing usable (absent, empty, only `*`).
+ */
+export function preferredLocale(acceptLanguage: string | null | undefined): Locale | null {
+  if (!acceptLanguage) {
+    return null;
+  }
+  let best: { tag: string; q: number } | null = null;
+  for (const part of acceptLanguage.split(',')) {
+    const [rawTag, ...params] = part.trim().split(';');
+    const tag = rawTag?.trim().toLowerCase() ?? '';
+    if (!tag || tag === '*') {
+      continue;
+    }
+    const qParam = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
+    const q = qParam ? Number(qParam.slice(2)) : 1;
+    if (!Number.isFinite(q) || q <= 0) {
+      continue;
+    }
+    // Ties keep the first tag, as listed by the browser.
+    if (!best || q > best.q) {
+      best = { tag, q };
+    }
+  }
+  if (!best) {
+    return null;
+  }
+  return best.tag === 'pt' || best.tag.startsWith('pt-') ? 'pt' : 'en';
+}
+
+/**
+ * Server-side redirect for a request to an unprefixed (PT) page: to `/en/…`
+ * when the saved choice is EN, or, with no saved choice, when the browser is
+ * not Portuguese. An explicit `/en/…` URL is never redirected back.
+ * Returns the target path (+ query) or `null`.
+ */
+export function localeRedirect(input: {
+  pathname: string;
+  search?: string;
+  cookie?: string | null;
+  acceptLanguage?: string | null;
+}): string | null {
+  if (localeFromPath(input.pathname) !== DEFAULT_LOCALE || input.pathname.startsWith('/_')) {
+    return null;
+  }
+  const target = toLocaleOrNull(input.cookie) ?? preferredLocale(input.acceptLanguage);
+  if (target !== 'en') {
+    return null;
+  }
+  return `${localizePath(input.pathname, 'en')}${input.search ?? ''}`;
+}
+
+/** `<html lang>`: the site's own regional tag in PT (`pt_BR` → `pt-BR`), `en` in EN. */
+export function htmlLangOf(locale: Locale, siteLocale: string): string {
+  return locale === 'en' ? 'en' : siteLocale.replace('_', '-');
+}
+
+/** `og:locale`: the site's tag in PT, `en_US` in EN. */
+export function ogLocaleOf(locale: Locale, siteLocale: string): string {
+  return locale === 'en' ? 'en_US' : siteLocale;
+}
+
+/** A menu item: `stacked` is the second line under `label` (Trabalhos / Selecionados). */
+export type NavLabel = { label: string; stacked?: string };
+
+export type NavKey =
+  | 'home'
+  | 'about'
+  | 'archive'
+  | 'colagens'
+  | 'branding'
+  | 'trabalhos'
+  | 'contato';
+
+export type UiStrings = {
+  nav: Record<NavKey, NavLabel>;
+  navMenu: { open: string; dialog: string; main: string };
+  returnButton: { text: string; label: string };
+  skipLink: string;
+  localeSwitch: { label: string; names: Record<Locale, string> };
+  pageTitles: Record<NavKey, string>;
+  notFound: { title: string; heading: string };
+  home: { hint: string; collage: string };
+  colagens: {
+    description: string;
+    heading: string;
+    hint: string;
+    reset: string;
+    save: string;
+    saving: string;
+    saveError: string;
+    titleLines: readonly string[];
+    region: string;
+  };
+  archive: { region: string; lightbox: string; close: string };
+  directory: { branding: string; trabalhos: string };
+  about: { clients: string; branding: string; studies: string; work: string };
+  music: { play: string; pause: string; word: string; waiting: string };
+};
+
+/**
+ * UI strings. "Archive" and "Branding" are names in the design vocabulary and
+ * never translate (#33). EN texts are drafts for Gabi to review.
+ */
+export const UI: Record<Locale, UiStrings> = {
+  pt: {
+    nav: {
+      home: { label: 'Home' },
+      about: { label: 'About me' },
+      archive: { label: 'Archive' },
+      colagens: { label: 'Colagens' },
+      branding: { label: 'Branding' },
+      trabalhos: { label: 'Trabalhos', stacked: 'Selecionados' },
+      contato: { label: 'Contato' },
+    },
+    navMenu: {
+      open: 'Abrir menu de navegação',
+      dialog: 'Menu de navegação',
+      main: 'Navegação principal',
+    },
+    returnButton: { text: 'voltar', label: 'Voltar' },
+    skipLink: 'Pular para o conteúdo',
+    localeSwitch: { label: 'Idioma', names: { pt: 'Português', en: 'English' } },
+    pageTitles: {
+      home: 'Home',
+      about: 'About Me',
+      archive: 'Archive',
+      colagens: 'Colagens',
+      branding: 'Branding',
+      trabalhos: 'Trabalhos Selecionados',
+      contato: 'Contato',
+    },
+    notFound: { title: 'Não encontrado', heading: 'Esta página não existe.' },
+    home: {
+      hint: '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+      collage: 'Colagem da Home',
+    },
+    colagens: {
+      description: 'Monte uma colagem: arraste, gire e empilhe as peças de Gabi.',
+      heading: 'Colagens',
+      hint: '(° ｡ * Arraste as peças, gire e coloque por cima * ｡ °)',
+      reset: 'recomeçar',
+      save: 'salvar imagem',
+      saving: 'salvando…',
+      saveError: 'não deu, tente de novo',
+      titleLines: ['Faça', 'Uma', 'Colagem'],
+      region: 'Colagem interativa',
+    },
+    archive: { region: 'Acervo', lightbox: 'Detalhe do item do acervo', close: 'Fechar' },
+    directory: { branding: 'Cases de Branding', trabalhos: 'Trabalhos selecionados' },
+    about: { clients: 'Clientes', branding: 'Branding', studies: 'Estudos', work: 'Trabalhos' },
+    music: {
+      play: 'Tocar música',
+      pause: 'Pausar música',
+      word: 'música',
+      waiting: 'clique para tocar',
+    },
+  },
+  en: {
+    nav: {
+      home: { label: 'Home' },
+      about: { label: 'About me' },
+      archive: { label: 'Archive' },
+      colagens: { label: 'Collages' },
+      branding: { label: 'Branding' },
+      trabalhos: { label: 'Selected', stacked: 'Works' },
+      contato: { label: 'Contact' },
+    },
+    navMenu: {
+      open: 'Open navigation menu',
+      dialog: 'Navigation menu',
+      main: 'Main navigation',
+    },
+    returnButton: { text: 'back', label: 'Back' },
+    skipLink: 'Skip to content',
+    localeSwitch: { label: 'Language', names: { pt: 'Português', en: 'English' } },
+    pageTitles: {
+      home: 'Home',
+      about: 'About Me',
+      archive: 'Archive',
+      colagens: 'Collages',
+      branding: 'Branding',
+      trabalhos: 'Selected Works',
+      contato: 'Contact',
+    },
+    notFound: { title: 'Not found', heading: 'This page does not exist.' },
+    home: {
+      hint: '(° ｡ * Feel free to explore every section * ｡ °)',
+      collage: 'Home collage',
+    },
+    colagens: {
+      description: "Make a collage: drag, rotate and stack Gabi's pieces.",
+      heading: 'Collages',
+      hint: '(° ｡ * Drag the pieces, rotate them and stack them up * ｡ °)',
+      reset: 'start over',
+      save: 'save image',
+      saving: 'saving…',
+      saveError: 'that failed, try again',
+      titleLines: ['Make', 'A', 'Collage'],
+      region: 'Interactive collage',
+    },
+    archive: { region: 'Archive', lightbox: 'Archive item detail', close: 'Close' },
+    directory: { branding: 'Branding cases', trabalhos: 'Selected works' },
+    about: { clients: 'Clients', branding: 'Branding', studies: 'Studies', work: 'Work' },
+    music: {
+      play: 'Play music',
+      pause: 'Pause music',
+      word: 'music',
+      waiting: 'click to play',
+    },
+  },
+};
+
+/** Strings of `locale`; PT when it is missing (Storybook renders without the middleware). */
+export function ui(locale: Locale | undefined): UiStrings {
+  return UI[locale ?? DEFAULT_LOCALE] ?? UI[DEFAULT_LOCALE];
+}

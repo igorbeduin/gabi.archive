@@ -4,9 +4,11 @@
  * Ordem: `packages/catalog/db/trabalhos.manifest.json`.
  */
 import { listDirectoryEntries } from '@gabi/catalog/fetch';
+import { ui } from '@lib/i18n';
 import ProjectCard from '@ui/ProjectCard/ProjectCard.astro';
 
 const projects = listDirectoryEntries(await Astro.locals.db.catalog('trabalhos'));
+const t = ui(Astro.locals.locale);
 ---
 
 <Fragment>
@@ -17,9 +19,9 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('trabalhos')
   }
 </Fragment>
 
-<h1 class="visually-hidden">Trabalhos Selecionados</h1>
+<h1 class="visually-hidden">{t.pageTitles.trabalhos}</h1>
 
-<section class="directory directory--left" aria-label="Trabalhos selecionados">
+<section class="directory directory--left" aria-label={t.directory.trabalhos}>
   {
     projects.map((p, i) => (
       <ProjectCard

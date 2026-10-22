@@ -24,6 +24,12 @@ export default defineConfig({
   // O site não usa sessões; sem isto o adapter cria um binding KV `SESSION`
   // e o deploy precisa de permissão de KV.
   session: false,
+  // PT sem prefixo, EN em `/en/*` com os mesmos slugs (#70, ADR 014).
+  i18n: {
+    defaultLocale: 'pt',
+    locales: ['pt', 'en'],
+    routing: { prefixDefaultLocale: false },
+  },
   vite: {
     resolve: {
       alias: {

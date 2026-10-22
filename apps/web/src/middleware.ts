@@ -1,6 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
-import { toLocale } from '@gabi/catalog';
 import {
   bucketDbReader,
   createDb,
@@ -8,6 +7,7 @@ import {
   DbUnavailableError,
   httpDbReader,
 } from '@gabi/catalog/fetch';
+import { LOCALE_COOKIE, localeFromPath, localeRedirect } from './lib/i18n';
 
 /**
  * One database reader per request (ADR 011): the R2 binding in production,
@@ -15,14 +15,44 @@ import {
  * memoised for this request only.
  */
 export const onRequest = defineMiddleware(async (context, next) => {
+  // First visit (or a saved EN choice) on a PT page: answer with the EN page
+  // before rendering anything, so there is no flash (#70, ADR 014).
+  if (context.request.method === 'GET' || context.request.method === 'HEAD') {
+    const target = localeRedirect({
+      pathname: context.url.pathname,
+      search: context.url.search,
+      cookie: context.cookies.get(LOCALE_COOKIE)?.value,
+      acceptLanguage: context.request.headers.get('accept-language'),
+    });
+    if (target) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: target,
+          vary: 'Accept-Language, Cookie',
+          'cache-control': 'private, no-store',
+        },
+      });
+    }
+  }
+
   // Only the `production` environment binds the bucket (wrangler.jsonc).
   const bucket = env.R2_BUCKET;
   context.locals.db = createDb(bucket ? bucketDbReader(bucket) : httpDbReader());
-  // `pt` until the Astro i18n config exists (#70); then `/en/*` reads English.
-  context.locals.locale = toLocale(context.currentLocale);
+  // From the URL the visitor asked for: a rewrite to `/404` keeps the locale.
+  context.locals.locale = localeFromPath(context.originPathname ?? context.url.pathname);
 
   try {
-    return await next();
+    const response = await next();
+    // Sem prefixo, a mesma URL pode responder EN (redirect) ou PT conforme o
+    // navegador e o cookie: nenhum cache compartilhado pode guardar o PT.
+    if (context.locals.locale === 'pt' && !context.url.pathname.startsWith('/_')) {
+      response.headers.append('vary', 'Accept-Language, Cookie');
+      if (!response.headers.has('cache-control')) {
+        response.headers.set('cache-control', 'private');
+      }
+    }
+    return response;
   } catch (err) {
     if (err instanceof DbUnavailableError || err instanceof DbDocumentMissingError) {
       console.error(err);

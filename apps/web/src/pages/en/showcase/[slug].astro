@@ -1,0 +1,25 @@
+---
+// Mesmo case em inglês (#70, ADR 014). Cópia de `pages/showcase/[slug].astro`:
+// `Astro.rewrite` só funciona na própria página, não num componente importado.
+import { localizeDocument, resolveMediaUrl } from '@gabi/catalog';
+import Layout from '@layouts/Layout.astro';
+import Showcase from '@pages-content/Showcase/Showcase.astro';
+
+const stored = await Astro.locals.db.showcase(Astro.params.slug ?? '');
+if (!stored) {
+  return Astro.rewrite('/404');
+}
+const caseData = localizeDocument(stored, Astro.locals.locale);
+const firstImage = caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src;
+const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
+---
+
+<Layout
+  title={caseData.title}
+  description={caseData.description}
+  image={ogImage}
+  type="article"
+  navSection={caseData.category}
+>
+  <Showcase caseData={caseData} />
+</Layout>

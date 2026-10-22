@@ -8,6 +8,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE_DB = path.join(PACKAGE_DIR, 'db');
 
+/**
+ * Cada teste faz `spawnSync` do `check.ts` (uma inicialização do Node), o que sob
+ * carga passa dos 5 s padrão do Vitest (#113, #133).
+ */
+const CLI_TIMEOUT = 30_000;
+
 const dirs: string[] = [];
 
 function copyFixture(): string {
@@ -31,7 +37,7 @@ afterEach(() => {
   }
 });
 
-describe('db:check (#61)', () => {
+describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
   it('passes on the fixture database', () => {
     const result = runCheck(copyFixture());
     expect(result.stderr).not.toContain('erro:');

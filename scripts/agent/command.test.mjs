@@ -172,4 +172,46 @@ describe('/work-next-issue (#103)', () => {
       /Na nuvem só `gh api repos\/…` funciona; não use GraphQL nem `gh issue\/pr` de alto nível/
     );
   });
+
+  it('validates locally with Biome only and by exit code, never by empty output (#123)', () => {
+    const run = command.split(/^## /m).find((s) => s.startsWith('4. '));
+    const commands = agents.slice(
+      agents.indexOf('## Comandos'),
+      agents.indexOf('## Regras obrigatórias')
+    );
+    const pitfalls = agents.slice(
+      agents.indexOf('### Armadilhas conhecidas'),
+      agents.indexOf('## O que não tocar')
+    );
+    for (const [where, text] of [
+      ['roteiro, passo 4', run],
+      ['AGENTS.md, Comandos', commands],
+    ]) {
+      assert.match(text, /só Biome/, `${where}: Biome como única ferramenta`);
+      assert.match(text, /npm run lint:fix/, `${where}: como corrigir formatação`);
+      assert.match(text, /não\W*(?:use|usa) Prettier nem ESLint/, where);
+      assert.match(text, /código de saída/, `${where}: julgar pelo código de saída`);
+      assert.match(text, /nunca pela saída vazia/, where);
+      assert.match(text, /echo "exit=\$\?"/, `${where}: exemplo com o código visível`);
+      assert.match(text, /rtk proxy/, where);
+      assert.match(text, /`npm ci`/, `${where}: npm ci também`);
+      assert.match(text, /background/, `${where}: comandos em background também`);
+      assert.match(
+        text,
+        /`package-lock\.json` é o mesmo/,
+        `${where}: node_modules de outro checkout`
+      );
+    }
+    assert.match(pitfalls, /só Biome/);
+    assert.match(pitfalls, /código de saída/);
+    // O projeto não ganhou Prettier/ESLint pelo caminho.
+    const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+    assert.ok(deps['@biomejs/biome'], 'Biome é dependência');
+    assert.deepEqual(
+      Object.keys(deps).filter((d) => /prettier|eslint/.test(d)),
+      [],
+      'sem Prettier nem ESLint'
+    );
+    assert.equal(pkg.scripts.lint, 'biome check .');
+  });
 });

@@ -194,9 +194,11 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 
 Quando o agente roda sozinho (execução agendada do épico #100), as regras acima valem com estas trocas onde elas dizem "pergunte ao usuário" ou "pare e pergunte":
 
-- **Falta informação ou o escopo é maior/diferente:** comente a pergunta na issue (o que falta, as opções, o que você recomendaria), troque `ready-for-agent` → `needs-info`, remova `agent-wip` e encerre a execução (uma issue por execução: a próxima pega outra). Não chute uma decisão de produto.
+- **Falta informação ou o escopo é maior/diferente:** comente a pergunta na issue (o que falta, as opções, o que você recomendaria), troque `ready-for-agent` → `needs-info`, escreva o relatório e, por último, remova `agent-wip` (uma issue por execução: a próxima pega outra). Não chute uma decisão de produto.
 - **Achado que não bloqueia a issue atual:** abra uma issue nova autocontida, linkada à atual ("Relacionada a #N"), e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage` + o tipo (`feat`/`chore`).
 - **Ações fora do repositório** continuam exigindo confirmação humana: vira `needs-info` com a pergunta.
+- **Ação que um humano precisa fazer depois** (escrita no R2, dashboard, conferência manual) e que não impede entregar a issue: vira issue nova autocontida `ready-for-human` + tipo, "Relacionada a #N", no quadro, e o relatório cita o número dela. Nunca fica só no texto do relatório.
+- **A trava sai por último:** limpeza → relatório → remover `agent-wip`. Depois de escrever o próprio `agent-claim`, a execução relê os comentários e recua se houver outro claim anterior de menos de 3 horas (empate entre execuções simultâneas).
 - A trava (`agent-wip`), o limite de tentativas (`agent-blocked`) e o modelo de fila estão em `docs/agents/triage-labels.md` e no ADR 012.
 - **Uma execução** do agente autônomo = o comando `/work-next-issue` (`.claude/commands/work-next-issue.md`): retoma o que está em andamento ou pega a próxima issue (`npm run -s agent:next-issue`), leva até o merge ou até precisar de humano, e termina com relatório na issue.
 

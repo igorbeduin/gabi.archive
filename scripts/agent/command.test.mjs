@@ -24,7 +24,9 @@ describe('/work-next-issue (#103)', () => {
   });
 
   it('points to docs and files that exist', () => {
-    const paths = [...command.matchAll(/`((?:docs|scripts)\/[^`\s]+|AGENTS\.md)`/g)].map((m) => m[1]);
+    const paths = [...command.matchAll(/`((?:docs|scripts)\/[^`\s]+|AGENTS\.md)`/g)].map(
+      (m) => m[1]
+    );
     assert.ok(paths.length >= 3);
     for (const path of paths) {
       assert.ok(existsSync(join(ROOT, path)), path);

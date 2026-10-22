@@ -2,9 +2,12 @@ import {
   type ArchiveItem,
   type ArchiveManifest,
   imageFormatsOf,
+  type LocalizedText,
+  localize,
   parseArchiveManifest,
   resolveMediaImageUrl,
   resolveMediaUrl,
+  setLocalized,
 } from '@gabi/catalog';
 import {
   fetchCatalogFromR2,
@@ -28,6 +31,9 @@ import {
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
+
+/** The admin edits Portuguese; English (ADR 013) is kept as is until #72. */
+const pt = (value: LocalizedText) => localize(value, 'pt');
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
   const el = root.querySelector(selector);
@@ -55,7 +61,7 @@ function previewMarkup(item: ArchiveItem, emptyLabel: string): string {
   if (!src) {
     return `<div class="board__card-empty">${emptyLabel}</div>`;
   }
-  const alt = escapeHtml(item.alt || item.title);
+  const alt = escapeHtml(pt(item.alt) || pt(item.title));
   const img = `<img src="${escapeHtml(src)}" alt="${alt}" />`;
   if (KEY_HAS_EXT.test(item.key)) {
     return img;
@@ -161,7 +167,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       if (!q) {
         return true;
       }
-      return [item.title, item.date, item.client || '', item.id, item.alt]
+      return [pt(item.title), item.date, item.client || '', item.id, pt(item.alt)]
         .join(' ')
         .toLowerCase()
         .includes(q);
@@ -186,12 +192,12 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         }
         const selected = id === selectedId ? ' is-selected' : '';
         const bulkClass = bulkSelected.has(id) ? ' is-bulk-selected' : '';
-        const title = item.title || item.id;
+        const title = pt(item.title) || item.id;
         return `<article class="board__card${selected}${bulkClass}" data-item="${escapeHtml(id)}">
           <input type="checkbox" class="board__card-check" data-action="bulk-toggle" data-id="${escapeHtml(id)}" aria-label="Selecionar ${escapeHtml(title)}"${bulkSelected.has(id) ? ' checked' : ''} />
           <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
             ${previewMarkup(item, 'Sem arquivo')}
-            <h2 class="board__card-title" data-item-title>${escapeHtml(item.title || item.id)}</h2>
+            <h2 class="board__card-title" data-item-title>${escapeHtml(pt(item.title) || item.id)}</h2>
             <p class="board__card-meta">${escapeHtml(item.date || '')}</p>
           </button>
           <div class="board__card-actions">
@@ -225,7 +231,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
       </label>
       <label class="inspector__label">Título
-        <input type="text" data-field="title" value="${escapeHtml(item.title)}" />
+        <input type="text" data-field="title" value="${escapeHtml(pt(item.title))}" />
       </label>
       <label class="inspector__label">Data
         <input type="text" data-field="date" value="${escapeHtml(item.date)}" />
@@ -234,7 +240,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         <input type="text" data-field="client" value="${escapeHtml(item.client || '')}" />
       </label>
       <label class="inspector__label">Alt
-        <input type="text" data-field="alt" value="${escapeHtml(item.alt)}" />
+        <input type="text" data-field="alt" value="${escapeHtml(pt(item.alt))}" />
       </label>
       <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
       <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
@@ -262,8 +268,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     item.height = size.height;
     item.ext = ext;
     item.formats = formats;
-    if (!item.alt) {
-      item.alt = item.title;
+    if (!pt(item.alt)) {
+      item.alt = setLocalized(item.alt, 'pt', pt(item.title));
     }
     markDirty();
     renderList();
@@ -332,7 +338,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       if (ids.length === 0) {
         return;
       }
-      const titles = ids.map((entry) => current.items[entry]?.title || entry);
+      const titles = ids.map(
+        (entry) => (current.items[entry] && pt(current.items[entry].title)) || entry
+      );
       const heading = ids.length === 1 ? 'Apagar 1 item?' : `Apagar ${ids.length} itens?`;
       const preview = titles.slice(0, 8).join('\n');
       const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
@@ -409,7 +417,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       if (!item) {
         return;
       }
-      if (!window.confirm(`Apagar “${item.title || item.id}”?`)) {
+      if (!window.confirm(`Apagar “${pt(item.title) || item.id}”?`)) {
         return;
       }
       const items = { ...manifest.items };
@@ -484,14 +492,14 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
 
     const name = field.dataset.field;
     if (name === 'title') {
-      item.title = field.value;
-      if (!item.alt) {
-        item.alt = field.value;
+      item.title = setLocalized(item.title, 'pt', field.value);
+      if (!pt(item.alt)) {
+        item.alt = setLocalized(item.alt, 'pt', field.value);
       }
       markDirty();
       const titleNode = listEl.querySelector(`[data-item="${item.id}"] [data-item-title]`);
       if (titleNode) {
-        titleNode.textContent = item.title;
+        titleNode.textContent = pt(item.title);
       }
       return;
     }
@@ -506,7 +514,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
     if (name === 'alt') {
-      item.alt = field.value;
+      item.alt = setLocalized(item.alt, 'pt', field.value);
       markDirty();
       return;
     }

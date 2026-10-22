@@ -4,11 +4,13 @@ import {
   type DirectoryItem,
   type DirectoryManifest,
   directorySlugs,
+  localize,
   parseDirectoryManifest,
   parseShowcaseCase,
   resolveMediaImageUrl,
   type ShowcaseCase,
   type ShowcaseMediaItem,
+  setLocalized,
 } from '@gabi/catalog';
 import { httpDbReader } from '@gabi/catalog/fetch';
 import {
@@ -267,9 +269,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           ${
             media.type === 'video'
               ? `<span class="inspector__media-kind">vídeo</span>`
-              : `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(media.alt)}" />`
+              : `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(localize(media.alt, 'pt'))}" />`
           }
-          <input type="text" data-field="media-alt" data-index="${index}" value="${escapeHtml(media.alt)}" aria-label="Alt da mídia" />
+          <input type="text" data-field="media-alt" data-index="${index}" value="${escapeHtml(localize(media.alt, 'pt'))}" aria-label="Alt da mídia" />
           <button type="button" data-action="remove-media" data-index="${index}">Remover</button>
         </li>`;
       })
@@ -630,9 +632,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           if (!item) {
             continue;
           }
+          const stored = caseFor(item);
           const showcase = parseShowcaseCase({
-            ...caseFor(item),
-            title: item.title || item.slug,
+            ...stored,
+            // the listing title is the Portuguese one: an English title stays (ADR 013)
+            title: setLocalized(stored.title, 'pt', item.title || item.slug),
             slug: item.slug,
             category: item.category,
             videoPreview: item.hover.key,
@@ -699,7 +703,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (field.dataset.field === 'title') {
       item.title = field.value;
       const showcase = caseFor(item);
-      showcase.title = field.value || item.slug;
+      showcase.title = setLocalized(showcase.title, 'pt', field.value || item.slug);
       if (item.hover.key.endsWith('/pending.jpg')) {
         const taken = new Set(
           Object.values(manifest.items)
@@ -761,7 +765,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const index = Number(field.dataset.index);
       const showcase = caseFor(item);
       if (showcase.media[index]) {
-        showcase.media[index].alt = field.value;
+        showcase.media[index].alt = setLocalized(showcase.media[index].alt, 'pt', field.value);
         markDirty();
       }
     }

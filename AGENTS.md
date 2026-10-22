@@ -49,6 +49,7 @@ npm run db:push      # NÃO usar: publica o mirror inteiro e sobrescreve ediçõ
 npm run db:pull      # traz do R2 o que o painel salvou
 npm run db:reindex   # reconstrói db.json a partir do mirror
 npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
+npm run db:migrate-locales  # campos traduzíveis → { pt, en? } (ADR 013); lê do R2, só grava com --push
 ```
 
 `npm run storybook` e `dev:*` não terminam sozinhos. Em automação, prefira `npm run build:web` / `build:admin`.
@@ -127,6 +128,7 @@ Regras:
 - Conteúdo muda pelo admin (que grava no R2 e reindexa o `db.json`), não pelo mirror.
 - Um case só vira página se estiver em algum manifesto de Directory — é assim que se mantém um projeto fora do ar.
 - Toda imagem parada tem o fallback (`<stem>.jpg`/`.png`/`.webp`/`.avif`, campo `ext`) e os derivados listados em `formats` (`avif`, `webp`). O `ResponsiveImage` só emite `<source>` para o que está em `formats`, porque uma fonte com 404 quebra a imagem. Sem `formats` = os dois, que é o que o ingest gera — exceto chave do Acervo com extensão (upload do admin antes do #41), que é o único objeto. O admin sobe fallback + `.webp` (canvas) e grava `formats` com o que subiu. Upload manual no bucket precisa acertar `formats` à mão.
+- Campos traduzíveis (ADR 013) são `string` (só PT, formato antigo) ou `{ pt, en? }`; `en` vazio cai no `pt`. Páginas leem com `localizeDocument(doc, Astro.locals.locale)`; o admin escreve com `setLocalized`, que não apaga o outro idioma.
 - As chaves do Acervo são **sem extensão** (`archive/ph-flor-01`); o formato do fallback vive no campo `ext`.
 - Escrita no bucket só acontece no `apps/admin`, atrás do Access. O portfólio **não** deve voltar a servir `/admin`.
 
@@ -143,7 +145,7 @@ Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar te
 - Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
 - Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
 - Backlog antigo congelado → `docs/history/milestones-archive.md`
-- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 012)
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 013)
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
 - Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`

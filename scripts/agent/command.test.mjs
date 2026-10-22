@@ -82,17 +82,30 @@ describe('/work-next-issue (#103)', () => {
 
   it('removes the lock only after the cleanup and the report (#116)', () => {
     const section = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `));
-    const merge = section(5).split('\n').filter((l) => /^\d+\. /.test(l));
+    const merge = section(5)
+      .split('\n')
+      .filter((l) => /^\d+\. /.test(l));
     const cleanup = merge.findIndex((l) => /limpe worktree/i.test(l));
     const report = merge.findIndex((l) => /relatório/i.test(l));
     const unlock = merge.findIndex((l) => /remova `agent-wip`/i.test(l));
-    assert.ok(cleanup >= 0 && report >= 0 && unlock >= 0, 'passo 5 tem limpeza, relatório e destrava');
-    assert.ok(cleanup < report && report < unlock && unlock === merge.length - 1, 'ordem do passo 5');
+    assert.ok(
+      cleanup >= 0 && report >= 0 && unlock >= 0,
+      'passo 5 tem limpeza, relatório e destrava'
+    );
+    assert.ok(
+      cleanup < report && report < unlock && unlock === merge.length - 1,
+      'ordem do passo 5'
+    );
     // Nos outros caminhos que terminam a issue (needs-info, agent-blocked), o relatório vem antes.
     for (const n of [4, 6]) {
-      for (const line of section(n).split('\n').filter((l) => /remov\w* `agent-wip`/i.test(l))) {
+      for (const line of section(n)
+        .split('\n')
+        .filter((l) => /remov\w* `agent-wip`/i.test(l))) {
         const at = line.search(/remov\w* `agent-wip`/i);
-        assert.ok(line.slice(0, at).includes('relatório'), `passo ${n}: relatório antes da destrava`);
+        assert.ok(
+          line.slice(0, at).includes('relatório'),
+          `passo ${n}: relatório antes da destrava`
+        );
       }
     }
     assert.match(command, /\*\*A trava sai por último\.\*\*/);

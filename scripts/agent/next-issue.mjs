@@ -22,9 +22,9 @@ query($owner: String!, $name: String!, $cursor: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number
-        labels(first: 50) { nodes { name } }
-        subIssues(first: 100) { nodes { number state } }
-        blockedBy(first: 100) { nodes { number state } }
+        labels(first: 50) { totalCount nodes { name } }
+        subIssues(first: 100) { totalCount nodes { number state } }
+        blockedBy(first: 100) { totalCount nodes { number state repository { nameWithOwner } } }
       }
     }
   }
@@ -32,7 +32,24 @@ query($owner: String!, $name: String!, $cursor: String) {
 
 function flag(name) {
   const index = process.argv.indexOf(`--${name}`);
-  return index >= 0 ? process.argv[index + 1] : undefined;
+  if (index < 0) {
+    return undefined;
+  }
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith('--')) {
+    throw new Error(`--${name} precisa de um caminho de arquivo`);
+  }
+  return value;
+}
+
+/** As conexões aninhadas não são paginadas: falhar alto em vez de truncar. */
+function complete(connection, size, what, number) {
+  if (connection.totalCount > size) {
+    throw new Error(
+      `#${number}: mais de ${size} ${what}; paginar a consulta antes de confiar na ordem`
+    );
+  }
+  return connection.nodes;
 }
 
 function repoSlug() {
@@ -68,9 +85,15 @@ function fetchOpenIssues(slug = repoSlug()) {
     for (const node of page.nodes) {
       issues.push({
         number: node.number,
-        labels: node.labels.nodes.map((label) => label.name),
-        subIssues: node.subIssues.nodes,
-        blockedBy: node.blockedBy.nodes,
+        labels: complete(node.labels, 50, 'labels', node.number).map((label) => label.name),
+        subIssues: complete(node.subIssues, 100, 'sub-issues', node.number),
+        blockedBy: complete(node.blockedBy, 100, 'bloqueadoras', node.number).map((blocker) => ({
+          number: blocker.number,
+          state: blocker.state,
+          ...(blocker.repository.nameWithOwner.toLowerCase() === slug.toLowerCase()
+            ? {}
+            : { foreign: blocker.repository.nameWithOwner }),
+        })),
       });
     }
     cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;

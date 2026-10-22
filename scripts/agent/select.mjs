@@ -3,8 +3,10 @@
  * Mesma entrada, mesma saída: nada de rede nem relógio aqui.
  *
  * Entrada: as issues **abertas** do repositório, cada uma com
- *   { number, labels: string[], subIssues: {number, state}[], blockedBy: {number, state}[] }
- * (`state` em maiúsculas, como o GraphQL devolve: OPEN | CLOSED).
+ *   { number, labels: string[], subIssues: {number, state}[], blockedBy: {number, state, foreign?}[] }
+ * (`state` em maiúsculas, como o GraphQL devolve: OPEN | CLOSED). `foreign`
+ * (`owner/repo`) marca uma bloqueadora de outro repositório: ela bloqueia, mas
+ * não entra no grafo local (o número dela não é uma issue daqui).
  */
 
 /** P0 > P1 > P2 > P3; sem label `P*` = P2. */
@@ -13,6 +15,11 @@ const DEFAULT_RANK = 2;
 
 /** Labels que tiram a issue da fila (`docs/agents/triage-labels.md`). */
 export const EXCLUDING_LABELS = ['on-hold', 'needs-info', 'agent-blocked'];
+
+/** Trava de uma execução em andamento: a rotina retoma antes de pedir outra. */
+export const LOCK_LABEL = 'agent-wip';
+
+const ref = (node) => (node.foreign ? `${node.foreign}#${node.number}` : `#${node.number}`);
 
 export function priorityRank(labels) {
   const ranks = labels.map((label) => PRIORITIES.indexOf(label)).filter((rank) => rank >= 0);
@@ -87,6 +94,7 @@ function transitiveDependents(start, dependents) {
  *   next: number | null,
  *   order: { number: number, effectivePriority: string, ownPriority: string, unblocks: number, reason: string }[],
  *   skipped: { number: number, reason: string }[],
+ *   locked: number[],
  *   cycles: number[][],
  * }}
  */
@@ -99,7 +107,7 @@ export function selectNextIssue(issues) {
   const dependents = new Map();
   for (const issue of issues) {
     const open = (issue.blockedBy ?? [])
-      .filter((node) => isOpen(node) && byNumber.has(node.number))
+      .filter((node) => isOpen(node) && !node.foreign && byNumber.has(node.number))
       .map((node) => node.number);
     dependsOn.set(issue.number, open);
     for (const blocker of open) {
@@ -112,6 +120,7 @@ export function selectNextIssue(issues) {
 
   const ranked = [];
   const skipped = [];
+  const locked = [];
   for (const number of numbers) {
     const issue = byNumber.get(number);
     const labels = issue.labels ?? [];
@@ -125,6 +134,10 @@ export function selectNextIssue(issues) {
       skip(`label ${excluded}`);
       continue;
     }
+    if (labels.includes(LOCK_LABEL)) {
+      locked.push(number);
+      continue;
+    }
     if (inCycle.has(number)) {
       skip('ciclo de dependências');
       continue;
@@ -134,9 +147,9 @@ export function selectNextIssue(issues) {
       skip(`sub-issues abertas: ${openChildren.map((n) => `#${n}`).join(', ')}`);
       continue;
     }
-    const openBlockers = (issue.blockedBy ?? []).filter(isOpen).map((node) => node.number);
+    const openBlockers = (issue.blockedBy ?? []).filter(isOpen).map(ref);
     if (openBlockers.length > 0) {
-      skip(`bloqueada por ${openBlockers.map((n) => `#${n}`).join(', ')}`);
+      skip(`bloqueada por ${openBlockers.join(', ')}`);
       continue;
     }
 
@@ -155,8 +168,11 @@ export function selectNextIssue(issues) {
   const order = ranked.map((item, position) => {
     const parts = [`prioridade efetiva ${PRIORITIES[item.effective]}`];
     if (item.effective < item.own) {
-      const heir = [...item.downstream].find(
-        (n) => priorityRank(byNumber.get(n)?.labels ?? []) === item.effective
+      // Menor número entre os dependentes com essa prioridade: não depende da ordem de entrada.
+      const heir = Math.min(
+        ...[...item.downstream].filter(
+          (n) => priorityRank(byNumber.get(n)?.labels ?? []) === item.effective
+        )
       );
       parts.push(`herdada de #${heir}`);
     }
@@ -170,5 +186,5 @@ export function selectNextIssue(issues) {
     };
   });
 
-  return { next: order[0]?.number ?? null, order, skipped, cycles };
+  return { next: order[0]?.number ?? null, order, skipped, locked, cycles };
 }

@@ -10,7 +10,11 @@ function issue(number, { labels = [], blockedBy = [], subIssues = [], ready = tr
   return {
     number,
     labels: ready ? ['ready-for-agent', ...labels] : labels,
-    blockedBy: blockedBy.map(([n, state = OPEN]) => ({ number: n, state })),
+    blockedBy: blockedBy.map(([n, state = OPEN, foreign]) => ({
+      number: n,
+      state,
+      ...(foreign ? { foreign } : {}),
+    })),
     subIssues: subIssues.map(([n, state = OPEN]) => ({ number: n, state })),
   };
 }
@@ -109,19 +113,62 @@ describe('selectNextIssue (#102)', () => {
     );
   });
 
-  it('is deterministic: input order does not matter', () => {
+  it('is deterministic: input order does not matter, reasons included', () => {
     const issues = [
       issue(3, { labels: ['P1'] }),
       issue(1, { blockedBy: [[3]] }),
       issue(2, { labels: ['P0'] }),
+      // #10 (P3) bloqueia duas P0: o motivo cita a de menor número.
+      issue(10, { labels: ['P3'] }),
+      issue(13, { labels: ['P0'], blockedBy: [[10]], ready: false }),
+      issue(11, { labels: ['P0'], blockedBy: [[10]], ready: false }),
     ];
     const a = selectNextIssue(issues);
     const b = selectNextIssue([...issues].reverse());
     assert.deepEqual(a, b);
-    assert.equal(a.next, 2);
+    assert.equal(a.next, 10);
+    assert.match(a.order[0].reason, /herdada de #11,/);
   });
 
   it('returns null when nothing is ready', () => {
-    assert.deepEqual(selectNextIssue([]), { next: null, order: [], skipped: [], cycles: [] });
+    assert.deepEqual(selectNextIssue([]), {
+      next: null,
+      order: [],
+      skipped: [],
+      locked: [],
+      cycles: [],
+    });
+  });
+
+  it('reports a cycle even when its members are not in the agent queue, and blocks what sits behind it', () => {
+    // #1 ↔ #2 em ciclo (fora da fila); #3 depende de #2; #4 é de quem o ciclo depende.
+    const result = selectNextIssue([
+      issue(1, { ready: false, blockedBy: [[2]] }),
+      issue(2, { ready: false, blockedBy: [[1], [4]] }),
+      issue(3, { blockedBy: [[2]] }),
+      issue(4, { labels: ['P3'] }),
+    ]);
+    assert.deepEqual(result.cycles, [[1, 2]]);
+    assert.deepEqual(result.skipped, [{ number: 3, reason: 'bloqueada por #2' }]);
+    // #4 destrava o ciclo e o que vem atrás dele.
+    assert.deepEqual(order(result), [4]);
+    assert.equal(result.order[0].unblocks, 3);
+  });
+
+  it('keeps an issue locked by a running execution (agent-wip) out of the order, in locked', () => {
+    const result = selectNextIssue([issue(1, { labels: ['agent-wip', 'P0'] }), issue(2)]);
+    assert.equal(result.next, 2);
+    assert.deepEqual(result.locked, [1]);
+  });
+
+  it('a blocker from another repository blocks but does not join the local graph', () => {
+    const result = selectNextIssue([
+      issue(1, { blockedBy: [[2, OPEN, 'outra/org']] }),
+      issue(2, { labels: ['P3'] }),
+    ]);
+    assert.deepEqual(result.skipped, [{ number: 1, reason: 'bloqueada por outra/org#2' }]);
+    // O #2 local não herda nada do #1 (a bloqueadora era outra issue #2).
+    assert.equal(result.order[0].unblocks, 0);
+    assert.equal(result.order[0].effectivePriority, 'P3');
   });
 });

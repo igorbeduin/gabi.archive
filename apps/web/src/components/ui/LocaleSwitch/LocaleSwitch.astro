@@ -73,7 +73,13 @@ const pathname = Astro.url.pathname;
 </style>
 
 <script>
-    import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, localizePath, toLocaleOrNull } from '../../../lib/i18n';
+    import {
+        LOCALE_COOKIE,
+        LOCALE_COOKIE_MAX_AGE,
+        localeFromPath,
+        localizePath,
+        toLocaleOrNull,
+    } from '../../../lib/i18n';
 
     // Persistido: o script roda uma vez; os hrefs seguem a rota a cada navegação.
     function syncHrefs() {
@@ -102,6 +108,21 @@ const pathname = Astro.url.pathname;
         if (option) {
             // biome-ignore lint/suspicious/noDocumentCookie: cookie simples, lido pelo middleware no servidor.
             document.cookie = `${LOCALE_COOKIE}=${option}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE}; samesite=lax`;
+        }
+    });
+
+    // Navegação do ClientRouter que troca de idioma (Voltar até uma entrada de
+    // antes da troca, link entre idiomas) vira carga completa: os
+    // persistidos não podem ficar no idioma antigo (ADR 014).
+    document.addEventListener('astro:before-preparation', (event) => {
+        if (localeFromPath(event.to.pathname) !== localeFromPath(event.from.pathname)) {
+            event.preventDefault();
+            // No Voltar/Avançar a entrada do histórico já é a de destino.
+            if (event.navigationType === 'traverse') {
+                window.location.replace(event.to.href);
+            } else {
+                window.location.assign(event.to.href);
+            }
         }
     });
 

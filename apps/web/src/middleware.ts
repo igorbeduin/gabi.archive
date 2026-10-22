@@ -43,7 +43,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.locale = localeFromPath(context.originPathname ?? context.url.pathname);
 
   try {
-    return await next();
+    const response = await next();
+    // Sem prefixo, a mesma URL pode responder EN (redirect) ou PT conforme o
+    // navegador e o cookie: nenhum cache compartilhado pode guardar o PT.
+    if (context.locals.locale === 'pt' && !context.url.pathname.startsWith('/_')) {
+      response.headers.append('vary', 'Accept-Language, Cookie');
+      if (!response.headers.has('cache-control')) {
+        response.headers.set('cache-control', 'private');
+      }
+    }
+    return response;
   } catch (err) {
     if (err instanceof DbUnavailableError || err instanceof DbDocumentMissingError) {
       console.error(err);

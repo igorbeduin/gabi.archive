@@ -136,4 +136,61 @@ test.describe('primeira visita e escolha manual', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await context.close();
   });
+
+  test('Voltar depois de trocar o idioma traz menu e "voltar" no idioma da página', async ({
+    page,
+  }) => {
+    await page.goto('/en/archive');
+    await page.locator('[data-locale-switch] [data-locale-option="pt"]').click();
+    await page.waitForURL((url) => url.pathname === '/archive');
+    await expect(page.locator('#return-button')).toHaveAttribute('aria-label', 'Voltar');
+
+    await page.goBack();
+    await page.waitForURL((url) => url.pathname === '/en/archive');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#return-button')).toHaveAttribute('aria-label', 'Back');
+    await expect(page.locator('#nav-drawer a[data-nav-href="/about"]')).toHaveAttribute(
+      'href',
+      '/en/about'
+    );
+  });
+});
+
+test.describe('navegação no cliente em inglês', () => {
+  test('menu da flor leva a outra rota EN sem perder o idioma dos persistidos', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
+    await page.goto('/en/about');
+    await page.locator('#nav-trigger').click();
+    await page.locator('#nav-drawer a[data-nav-href="/contato"]').click();
+    await page.waitForURL((url) => url.pathname === '/en/contato');
+    await expect(page).toHaveTitle('Contact | gabi.archive');
+    await expect(page.locator('#return-button')).toHaveAttribute('aria-label', 'Back');
+    await expect(page.locator('#nav-drawer a[data-nav-href="/contato"]')).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await expect(page.locator('#nav-drawer a[data-nav-href="/about"]')).toHaveAttribute(
+      'href',
+      '/en/about'
+    );
+    await expect(page.locator('[data-locale-switch] [data-locale-option="pt"]')).toHaveAttribute(
+      'href',
+      '/contato'
+    );
+  });
+
+  test('lightbox do Acervo em inglês', async ({ page }) => {
+    await page.goto('/en/archive');
+    await expect(page.locator('[data-archive-lightbox]')).toHaveAttribute(
+      'aria-label',
+      'Archive item detail'
+    );
+    await expect(page.locator('[data-archive-lightbox-close]')).toHaveAttribute(
+      'aria-label',
+      'Close'
+    );
+  });
 });

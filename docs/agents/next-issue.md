@@ -26,6 +26,7 @@ Precisa do `gh` autenticado com leitura do repositório. Repositório: `GITHUB_R
 - `order`: todas as prontas, na ordem, com o motivo da posição (prioridade efetiva e de onde veio, quantas destrava, prioridade própria).
 - `skipped`: as da fila do agente que ficaram de fora e por quê (label `on-hold`/`needs-info`/`agent-blocked`, sub-issues abertas, bloqueio, ciclo). Issues sem `ready-for-agent` nem aparecem.
 - `locked`: issues com `agent-wip` (uma execução em andamento). Ficam fora da `order`; a rotina (#103) retoma uma issue travada antes de pedir outra.
+- Quem consome: a rotina `/work-next-issue` (`.claude/commands/work-next-issue.md`).
 - `cycles`: ciclos de "blocked by" entre issues abertas. A rotina (#103) aplica `needs-triage` e comenta.
 
 ## Como o grafo precisa estar registrado

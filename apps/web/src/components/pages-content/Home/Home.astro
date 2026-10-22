@@ -1,4 +1,5 @@
 ---
+import { ui } from '@lib/i18n';
 import CollageEditable from '../../ui/CollageEditable/CollageEditable.astro';
 import { COLLAGE_IMAGE_CONFIG } from '../../ui/CollageEditable/collage-editable-config';
 import CenterPortraitGif from './components/CenterPortraitGif/CenterPortraitGif.astro';
@@ -21,6 +22,7 @@ import StarKeychain from './components/StarKeychain/StarKeychain.astro';
  * Stickers run in play mode (drag/rotate/stack) inside the collage section.
  */
 const publicDebug = import.meta.env.PUBLIC_DEBUG === 'true';
+const t = ui(Astro.locals.locale);
 const debugToolsVisible = publicDebug || import.meta.env.DEV;
 ---
 
@@ -44,7 +46,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
         id="home-collage-stage"
         data-home-collage-stage
         role="region"
-        aria-label="Colagem da Home"
+        aria-label={t.home.collage}
       >
         <CollageEditable id="main" class="collage__main-img" config={COLLAGE_IMAGE_CONFIG}>
           <CenterPortraitGif />
@@ -83,7 +85,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     </HomeSection>
 
     <HomeSection id="hint">
-      <HomeNavHint />
+      <HomeNavHint text={t.home.hint} />
     </HomeSection>
 
     <HomeSection id="nav">

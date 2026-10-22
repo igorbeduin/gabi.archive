@@ -1,5 +1,6 @@
 ---
-import { defaultHomeNavItems, type HomeNavItem } from '@lib/home-nav';
+import { type HomeNavItem, homeNavItems } from '@lib/home-nav';
+import { ui } from '@lib/i18n';
 /**
  * HomeNav — barra de menu da Home: links com HaloTitle.
  *
@@ -54,7 +55,7 @@ interface Props {
 }
 
 const {
-  items = defaultHomeNavItems,
+  items = homeNavItems(Astro.locals.locale),
   trabalhosLineHeight = 0.94,
   trabalhosStackedOffset = -1,
   itemSize = 'xl',
@@ -84,7 +85,7 @@ const navStyle = [
   */}
 <nav
   class={navClass}
-  aria-label="Navegação principal"
+  aria-label={ui(Astro.locals.locale).navMenu.main}
   data-nav-size={size}
   style={navStyle}
 >

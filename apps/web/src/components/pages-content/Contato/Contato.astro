@@ -6,13 +6,15 @@
  * "Branding" — só as listas e "Estudos Trabalhos".
  */
 import { localizeDocument } from '@gabi/catalog';
+import { ui } from '@lib/i18n';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
 const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
+const t = ui(Astro.locals.locale);
 ---
 
 <section class="contato-panel" tabindex="0">
-  <h1 class="visually-hidden">Contato</h1>
+  <h1 class="visually-hidden">{t.pageTitles.contato}</h1>
 
   <div class="contato-panel__manifesto">
     {about.manifesto.map((block) =>
@@ -35,7 +37,7 @@ const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.lo
   <div class="contato-panel__rule" aria-hidden="true" />
 
   <div class="contato-panel__clients">
-    <ul class="contato-panel__list" aria-label="Clientes">
+    <ul class="contato-panel__list" aria-label={t.about.clients}>
       {about.clients.map((client) => (
         <li>{client}</li>
       ))}
@@ -52,9 +54,9 @@ const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.lo
     </div>
 
     <div class="contato-panel__trajectory">
-      <DynamicTitle text="Estudos" tag="h2" size="2xl" class="contato-panel__heading" />
+      <DynamicTitle text={t.about.studies} tag="h2" size="2xl" class="contato-panel__heading" />
       <DynamicTitle
-        text="Trabalhos"
+        text={t.about.work}
         tag="h2"
         size="2xl"
         class="contato-panel__heading contato-panel__heading--stacked"

@@ -7,6 +7,7 @@
  * Sem contorno/halo no trigger — os outliers coloridos ficam nos links
  * do drawer (HaloTitle), não na flor.
  */
+import { ui } from '../../../lib/i18n';
 import NavDrawer from '../NavDrawer/NavDrawer.astro';
 
 interface Props {
@@ -18,13 +19,14 @@ interface Props {
 
 const { bgColor = 'light', currentHref } = Astro.props;
 const useLightFlower = bgColor === 'dark' || bgColor === 'pink';
+const t = ui(Astro.locals.locale);
 ---
 
 <div class="nav-menu-wrapper">
     <button
         class:list={['nav-trigger', { 'nav-trigger--light': useLightFlower }]}
         id="nav-trigger"
-        aria-label="Abrir menu de navegação"
+        aria-label={t.navMenu.open}
         aria-expanded="false"
         aria-controls="nav-drawer"
     >
@@ -35,6 +37,7 @@ const useLightFlower = bgColor === 'dark' || bgColor === 'pink';
 
 <script>
     import { gsap } from "gsap";
+    import { isHomePath } from "../../../lib/i18n";
     import { applyDrawerCurrentState } from "../../../lib/nav-current";
 
     function initNavMenu() {
@@ -160,7 +163,7 @@ const useLightFlower = bgColor === 'dark' || bgColor === 'pink';
         function syncHomeVisibility() {
             // O mockup não mostra a flor na Home: a navegação ali é feita
             // pelos rótulos coloridos do rodapé (ver M6-05).
-            const isHome = window.location.pathname === '/';
+            const isHome = isHomePath(window.location.pathname);
 
             if (isOpen && isHome) {
                 closeDrawer();

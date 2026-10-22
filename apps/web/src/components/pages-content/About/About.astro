@@ -4,9 +4,11 @@
  * no banco de mídia (ADR 010) — prancha 03 / M6-05.
  */
 import { localizeDocument } from '@gabi/catalog';
+import { ui } from '@lib/i18n';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
 const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
+const t = ui(Astro.locals.locale);
 ---
 
 <section class="about-panel" tabindex="0">
@@ -33,7 +35,7 @@ const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.lo
   <div class="about-panel__rule" aria-hidden="true" />
 
   <div class="about-panel__clients">
-    <DynamicTitle text="Clientes" tag="h2" size="2xl" class="about-panel__heading" />
+    <DynamicTitle text={t.about.clients} tag="h2" size="2xl" class="about-panel__heading" />
     <ul class="about-panel__list">
       {about.clients.map((client) => (
         <li>{client}</li>
@@ -52,9 +54,9 @@ const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.lo
     </div>
 
     <div class="about-panel__trajectory">
-      <DynamicTitle text="Estudos" tag="h2" size="2xl" class="about-panel__heading" />
+      <DynamicTitle text={t.about.studies} tag="h2" size="2xl" class="about-panel__heading" />
       <DynamicTitle
-        text="Trabalhos"
+        text={t.about.work}
         tag="h2"
         size="2xl"
         class="about-panel__heading about-panel__heading--stacked"

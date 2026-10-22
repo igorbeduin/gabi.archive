@@ -121,9 +121,14 @@ export function mountMusicPlayer(root: HTMLElement): void {
     }
     const playing = next === 'playing';
     button.setAttribute('aria-pressed', String(playing));
-    button.setAttribute('aria-label', playing ? 'Pausar música' : 'Tocar música');
+    // Rótulos no idioma da página vêm do SSR (`data-label-*`, #70).
+    const { labelPlay, labelPause, labelWaiting } = root.dataset;
+    button.setAttribute(
+      'aria-label',
+      playing ? (labelPause ?? 'Pausar música') : (labelPlay ?? 'Tocar música')
+    );
     if (label) {
-      label.textContent = STATE_LABELS[next];
+      label.textContent = next === 'waiting' && labelWaiting ? labelWaiting : STATE_LABELS[next];
     }
   }
 

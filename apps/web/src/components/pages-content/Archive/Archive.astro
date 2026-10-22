@@ -1,5 +1,6 @@
 ---
 import { listArchiveEntries } from '@gabi/catalog/fetch';
+import { ui } from '@lib/i18n';
 import ArchiveItem from '../../ui/ArchiveItem/ArchiveItem.astro';
 import ArchiveLightbox from './components/ArchiveLightbox/ArchiveLightbox.astro';
 
@@ -27,7 +28,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
   id="archive-gallery"
   tabindex="0"
   role="region"
-  aria-label="Acervo"
+  aria-label={ui(Astro.locals.locale).archive.region}
 >
   <div class="archive-gallery__track" data-archive-track>
     <div class="archive-gallery__set" data-archive-set>

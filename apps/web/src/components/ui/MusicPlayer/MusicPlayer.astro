@@ -7,12 +7,23 @@
  * runtime (`lib/music-player.ts`); sem faixas, ou com o R2 fora do ar, o
  * controle continua escondido.
  */
+import { ui } from '../../../lib/i18n';
+
+const t = ui(Astro.locals.locale).music;
 ---
 
-<div class="music-player" data-music-player data-state="hidden" hidden>
-    <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label="Tocar música">
+<div
+    class="music-player"
+    data-music-player
+    data-state="hidden"
+    data-label-play={t.play}
+    data-label-pause={t.pause}
+    data-label-waiting={t.waiting}
+    hidden
+>
+    <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label={t.play}>
         <span class="music-player__bars" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="music-player__text">música <span data-music-state-label>off</span></span>
+        <span class="music-player__text">{t.word} <span data-music-state-label>off</span></span>
     </button>
 </div>
 

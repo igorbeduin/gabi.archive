@@ -101,9 +101,13 @@ describe('/work-next-issue (#103)', () => {
 
   it('backs off when another run claimed the issue first (#116)', () => {
     const pick = command.split(/^## /m).find((s) => s.startsWith('2. '));
-    assert.match(pick, /Confira o empate/);
-    assert.match(pick, /releia os comentários/);
-    assert.match(pick, /`agent-claim` com horário \*\*anterior\*\* ao seu/);
+    // Item próprio da lista: o passo 1.5 o cita como "passo 2.4".
+    assert.match(pick, /^4\. \*\*Confira o empate\*\*/m);
+    // Ordem pelo relógio do GitHub (created_at), não pelo horário escrito por cada máquina.
+    assert.match(pick, /gh api repos\/\{owner\}\/\{repo\}\/issues\/N\/comments/);
+    assert.match(pick, /compare o `created_at`, nunca o horário escrito na marca/);
+    // Claims de execuções que já terminaram (antes do último relatório) não contam.
+    assert.match(pick, /depois do último `<!-- agent-run -->`/);
     assert.match(pick, /\*\*recue\*\*/);
     // Retomar uma issue travada também escreve claim: precisa da mesma conferência.
     assert.match(command, /novo `agent-claim` com o horário atual, faça a conferência de empate/);

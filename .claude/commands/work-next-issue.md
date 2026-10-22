@@ -43,7 +43,8 @@ Sem nada em andamento:
 
 1. `npm run -s agent:next-issue`. **Se o comando falhar** (gh sem autenticação, rede, erro de paginação do próprio script): não escolha issue por julgamento (ADR 012), não comente, encerre com o erro no log.
 2. `next` é `null` → nada pronto: encerre sem comentar.
-3. Senão a issue é `next`. **Trave:** `gh issue edit N --add-label agent-wip` e comente `<!-- agent-claim: <agora> -->` (pode ser a primeira linha de um comentário curto: "Pegando esta issue."). 4. **Confira o empate** (duas execuções podem começar quase juntas e as duas verem a fila livre): logo depois de escrever o seu `agent-claim`, releia os comentários da issue (`gh issue view N --json comments`). Se houver outro `agent-claim` com horário **anterior** ao seu e de **menos de 3 horas** atrás (horário igual: vale a ordem dos comentários), a issue é da outra execução: **recue** sem tocar em mais nada — apague o seu comentário de claim (`gh api -X DELETE repos/{owner}/{repo}/issues/comments/<id>`) ou, se não conseguir, comente que recuou —, não mexa em `agent-wip` e encerre sem relatório ("recuou: empate com outra execução" no log). Não pegue outra issue nesta execução.
+3. Senão a issue é `next`. **Trave:** `gh issue edit N --add-label agent-wip` e comente `<!-- agent-claim: <agora> -->` (pode ser a primeira linha de um comentário curto: "Pegando esta issue.").
+4. **Confira o empate** (duas execuções podem começar quase juntas e as duas verem a fila livre): logo depois de escrever o seu `agent-claim`, liste os comentários da issue pelo REST, que traz o relógio do GitHub e o id numérico: `gh api repos/{owner}/{repo}/issues/N/comments --paginate --jq '.[] | {id, created_at, body}'`. Contam só os `agent-claim` publicados **depois do último `<!-- agent-run -->`** da issue (os anteriores são de execuções que já terminaram) e com `created_at` de **menos de 3 horas**. Se algum deles foi publicado **antes** do seu — compare o `created_at`, nunca o horário escrito na marca (o relógio de cada máquina pode divergir); `created_at` igual: vale a ordem da lista —, a issue é da outra execução: **recue** sem tocar em mais nada — apague o seu comentário de claim (`gh api -X DELETE repos/{owner}/{repo}/issues/comments/<id>`, com o `id` numérico dessa listagem) ou, se não conseguir, comente que recuou —, não mexa em `agent-wip` e encerre sem relatório ("recuou: empate com outra execução" no log). Não pegue outra issue nesta execução.
 5. Antes de criar branch, confira se já existe PR aberto para ela (passo 1.2) e continue nele se existir.
 
 ## 3. Ciclos de dependência
@@ -98,7 +99,7 @@ Termine toda execução que trabalhou numa issue com um comentário curto nela (
 - Bloqueio / pergunta: <se houver>
 ```
 
-**A trava sai por último.** Em todo caminho que termina o trabalho numa issue (merge, `needs-info`, `agent-blocked`, ou deixar para a próxima execução retomar), a ordem é: limpeza → relatório `<!-- agent-run -->` → remover `agent-wip` da issue e do PR. Sem `agent-wip`, outra sessão entende que a execução terminou. Ao deixar trabalho para a próxima execução retomar, **mantenha** `agent-wip`: é por ela que o passo 1 acha a issue.
+**A trava sai por último.** Em todo caminho que termina o trabalho numa issue (merge, `needs-info`, `agent-blocked`), a ordem é: limpeza → relatório `<!-- agent-run -->` → remover `agent-wip` da issue e do PR. Sem `agent-wip`, outra sessão entende que a execução terminou. Ao deixar trabalho para a próxima execução retomar, **mantenha** `agent-wip`: é por ela que o passo 1 acha a issue.
 
 Seja curto: o detalhe fica nos commits e no PR. Execuções que encerraram sem trabalhar numa issue (fila vazia, outra execução em andamento, erro do `next-issue`) não comentam; deixam o motivo no log.
 

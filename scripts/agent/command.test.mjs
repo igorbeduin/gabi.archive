@@ -179,14 +179,17 @@ describe('/work-next-issue (#103)', () => {
       agents.indexOf('## Comandos'),
       agents.indexOf('## Regras obrigatórias')
     );
-    const pitfalls = agents.slice(agents.indexOf('### Armadilhas conhecidas'));
+    const pitfalls = agents.slice(
+      agents.indexOf('### Armadilhas conhecidas'),
+      agents.indexOf('## O que não tocar')
+    );
     for (const [where, text] of [
       ['roteiro, passo 4', run],
       ['AGENTS.md, Comandos', commands],
     ]) {
       assert.match(text, /só Biome/, `${where}: Biome como única ferramenta`);
       assert.match(text, /npm run lint:fix/, `${where}: como corrigir formatação`);
-      assert.match(text, /não use Prettier nem ESLint|não\*\* usa Prettier nem ESLint/, where);
+      assert.match(text, /não\W*(?:use|usa) Prettier nem ESLint/, where);
       assert.match(text, /código de saída/, `${where}: julgar pelo código de saída`);
       assert.match(text, /nunca pela saída vazia/, where);
       assert.match(text, /echo "exit=\$\?"/, `${where}: exemplo com o código visível`);

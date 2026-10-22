@@ -194,6 +194,7 @@ Quando o agente roda sozinho (execução agendada do épico #100), as regras aci
 - **Achado que não bloqueia a issue atual:** abra uma issue nova autocontida, linkada à atual ("Relacionada a #N"), e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage`.
 - **Ações fora do repositório** continuam exigindo confirmação humana: vira `needs-info` com a pergunta.
 - A trava (`agent-wip`), o limite de tentativas (`agent-blocked`) e o modelo de fila estão em `docs/agents/triage-labels.md` e no ADR 012.
+- **Uma execução** do agente autônomo = o comando `/work-next-issue` (`.claude/commands/work-next-issue.md`): retoma o que está em andamento ou pega a próxima issue (`npm run -s agent:next-issue`), leva até o merge ou até precisar de humano, e termina com relatório na issue.
 
 ### Armadilhas conhecidas
 

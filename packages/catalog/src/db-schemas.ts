@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  LocalizedLinesSchema,
+  type LocalizedPaths,
+  LocalizedTextSchema,
+  localized,
+  type Resolved,
+} from './locale.ts';
 
 /**
  * Schemas of the two documents introduced by ADR 010: the database index
@@ -50,24 +57,25 @@ export const DatabaseIndexSchema = z.object({
 
 const AboutBlockSchema = z.object({
   kind: z.enum(['paragraph', 'staggered']),
-  lines: z.array(z.string()),
+  /** Whole block per locale: a translation rarely breaks into the same lines. */
+  lines: LocalizedLinesSchema,
 });
 
 const AboutJobSchema = z.object({
-  title: z.string(),
-  period: z.string(),
-  role: z.string().nullable().optional(),
+  title: LocalizedTextSchema,
+  period: LocalizedTextSchema,
+  role: LocalizedTextSchema.nullable().optional(),
 });
 
 /** Copy shared by `/about` and `/contato`. */
 export const AboutContentSchema = z.object({
   manifesto: z.array(AboutBlockSchema),
-  clients: z.array(z.string()),
-  branding: z.array(z.string()),
+  clients: z.array(LocalizedTextSchema),
+  branding: z.array(LocalizedTextSchema),
   trajectory: z.array(AboutJobSchema),
   footer: z.object({
-    location: z.string(),
-    role: z.string(),
+    location: LocalizedTextSchema,
+    role: LocalizedTextSchema,
   }),
 });
 
@@ -78,12 +86,12 @@ export const SiteConfigSchema = z.object({
   site: z.object({
     name: z.string().min(1),
     /** `%s` is replaced by the page title. */
-    titleTemplate: z.string().min(1),
-    description: z.string().min(1),
+    titleTemplate: localized(z.string().min(1), z.string()),
+    description: localized(z.string().min(1), z.string()),
     locale: z.string().min(1),
     author: z.object({
       name: z.string().min(1),
-      jobTitle: z.string().min(1),
+      jobTitle: localized(z.string().min(1), z.string()),
     }),
     /** Storage key or site-relative path of the default Open Graph image. */
     ogImage: z.string().min(1),
@@ -91,11 +99,28 @@ export const SiteConfigSchema = z.object({
   about: AboutContentSchema,
 });
 
+/** Translatable fields of `site.json` (ADR 013), for `normalizeLocalized` and the migration. */
+export const SITE_LOCALIZED_PATHS: LocalizedPaths = [
+  'site.titleTemplate',
+  'site.description',
+  'site.author.jobTitle',
+  'about.manifesto.*.lines',
+  'about.clients.*',
+  'about.branding.*',
+  'about.trajectory.*.title',
+  'about.trajectory.*.period',
+  'about.trajectory.*.role',
+  'about.footer.location',
+  'about.footer.role',
+];
+
 export type DbDocumentRef = z.infer<typeof DbDocumentRefSchema>;
 export type DbProjectRef = z.infer<typeof DbProjectRefSchema>;
 export type DatabaseIndex = z.infer<typeof DatabaseIndexSchema>;
 export type AboutContent = z.infer<typeof AboutContentSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
+/** `site.json` read in one locale (`localizeDocument`). */
+export type ResolvedSiteConfig = Resolved<SiteConfig>;
 
 export function parseDatabaseIndex(data: unknown): DatabaseIndex {
   const index = DatabaseIndexSchema.parse(data);

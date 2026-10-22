@@ -213,6 +213,26 @@ npm run db:check
 git add packages/catalog/db && git commit
 ```
 
+## Campos em dois idiomas (ADR 013, #71)
+
+Textos que o site mostra em PT e EN — `site.json` (SEO, `/about`, `/contato`), `title`/`alt` do Acervo e `title`/`description`/`alt` dos cases — aceitam dois formatos:
+
+```json
+"title": "Cartaz da exposição"
+"title": { "pt": "Cartaz da exposição", "en": "Exhibition poster" }
+```
+
+A string sozinha vale como PT, e um `en` ausente ou vazio mostra o PT. O admin ainda edita só o PT (os campos EN chegam na #72) e preserva o EN que já estiver no documento.
+
+Para deixar todo o banco no formato `{ pt }`:
+
+```bash
+npm run db:migrate-locales          # dry-run: lê do R2 e lista quantos campos mudam por documento
+npm run db:migrate-locales -- --push  # grava no R2 (precisa de credencial; feche o admin antes)
+```
+
+O script lê sempre do R2, nunca do mirror, valida cada documento antes e depois e não grava o que já está migrado. Depois do `--push`, `npm run db:pull` traz o resultado para o mirror.
+
 ## Mídia removida ou trocada no admin (#60)
 
 O admin é o dono do ciclo de vida das mídias. Ao salvar uma board (Acervo, Branding, Trabalhos, Colagens, Música), o que saiu do documento — item removido, arquivo trocado, hover novo, anexo apagado, ou um upload trocado antes do save — **sai do bucket logo depois** de o documento novo estar gravado (`POST /api/media/prune`). O servidor relê o banco no R2 e não apaga chave que ainda esteja em uso (por outra board ou por um save concorrente). Se o banco não puder ser lido, nada é apagado.

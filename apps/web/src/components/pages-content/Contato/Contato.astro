@@ -5,9 +5,10 @@
  * sistema do About (`DynamicTitle` claro). A prancha não mostra "Clientes" /
  * "Branding" — só as listas e "Estudos Trabalhos".
  */
+import { localizeDocument } from '@gabi/catalog';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
-const { about } = await Astro.locals.db.site();
+const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
 ---
 
 <section class="contato-panel" tabindex="0">

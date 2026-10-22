@@ -45,7 +45,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Hover Area / Trigger**: textos que ativam o Background Player. Código: `VideoHoverTrigger`.
 - **Viewport travado**: `100vw` × `100dvh` com `overflow: hidden`, no `Layout.astro`. Usa `dvh`, não `vh`.
 
-### Banco de mídia (ADR 010, ADR 011)
+### Banco de mídia (ADR 010, ADR 011, ADR 013)
 
 - **Banco**: os documentos JSON do prefixo `catalogs/` do bucket R2 `gabi-archive-media`, lidos pelo site a cada requisição.
 - **Índice (`db.json`)**: documento raiz do banco; lista os catálogos e os cases publicados. O admin o refaz a cada save (reindex).
@@ -56,6 +56,8 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Media base URL**: prefixo público das mídias (`PUBLIC_MEDIA_BASE_URL`; padrão: o `r2.dev` do bucket). Não existe mais fallback local `/images/…`.
 - **Mirror (`packages/catalog/db/`)**: cópia versionada do banco usada **só como fixture** de testes e CLIs. Não é fonte nem fallback.
 - **Ingest**: `npm run db:ingest`, que transforma as pastas de origem da Gabi (`projetos/`, `archive/`, `colagens/`) em documentos e objetos, partindo do estado do R2 (#46).
+- **Campo bilíngue**: valor do banco que tem versão PT e EN (`{ pt, en? }`), ou só a string antiga, que vale como PT. EN ausente ou vazio mostra o PT. Quais campos traduzem e como ler: ADR 013.
+- **Idioma (locale)**: `pt` (padrão, sem prefixo de URL) ou `en` (`/en/*`, #70). No código: `Locale`, `Astro.locals.locale`.
 - **Órfão**: objeto sob um prefixo de mídia que nenhum documento do banco usa. O save do admin apaga os que ele mesmo gera; `/admin/limpeza` limpa os antigos (#60).
 
 ## Fora deste arquivo

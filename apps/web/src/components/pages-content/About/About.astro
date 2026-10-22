@@ -3,9 +3,10 @@
  * Painel institucional de `/about` (fundo rosa). Conteúdo em `site.json`
  * no banco de mídia (ADR 010) — prancha 03 / M6-05.
  */
+import { localizeDocument } from '@gabi/catalog';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
-const { about } = await Astro.locals.db.site();
+const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
 ---
 
 <section class="about-panel" tabindex="0">

@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
+import { toLocale } from '@gabi/catalog';
 import {
   bucketDbReader,
   createDb,
@@ -17,6 +18,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Only the `production` environment binds the bucket (wrangler.jsonc).
   const bucket = env.R2_BUCKET;
   context.locals.db = createDb(bucket ? bucketDbReader(bucket) : httpDbReader());
+  // `pt` until the Astro i18n config exists (#70); then `/en/*` reads English.
+  context.locals.locale = toLocale(context.currentLocale);
 
   try {
     return await next();

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type LocalizedPaths, LocalizedTextSchema, localized, type Resolved } from './locale.ts';
 
 /**
  * Optimized derivatives stored next to a still's fallback (`<stem>.avif`,
@@ -19,8 +20,8 @@ export function imageFormatsOf(formats?: readonly ImageFormat[]): readonly Image
 export const ArchiveItemSchema = z.object({
   id: z.string().min(1),
   key: z.string().min(1),
-  alt: z.string(),
-  title: z.string(),
+  alt: LocalizedTextSchema,
+  title: LocalizedTextSchema,
   date: z.string(),
   client: z.string().optional(),
   width: z.number().positive(),
@@ -138,7 +139,7 @@ export const MusicManifestSchema = z.object({
 export const ShowcaseMediaItemSchema = z.object({
   type: z.enum(['image', 'video', 'gif']),
   src: z.string().min(1),
-  alt: z.string(),
+  alt: LocalizedTextSchema,
   fullWidth: z.boolean().default(true),
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
@@ -146,13 +147,17 @@ export const ShowcaseMediaItemSchema = z.object({
 });
 
 export const ShowcaseCaseSchema = z.object({
-  title: z.string().min(1),
+  title: localized(z.string().min(1), z.string()),
   slug: z.string().min(1),
   category: z.enum(['branding', 'trabalhos']),
-  description: z.string().optional(),
+  description: LocalizedTextSchema.optional(),
   media: z.array(ShowcaseMediaItemSchema),
   videoPreview: z.string().optional(),
 });
+
+/** Translatable fields (ADR 013), for `normalizeLocalized` and the migration. */
+export const ARCHIVE_LOCALIZED_PATHS: LocalizedPaths = ['items.*.title', 'items.*.alt'];
+export const SHOWCASE_LOCALIZED_PATHS: LocalizedPaths = ['title', 'description', 'media.*.alt'];
 
 export type ArchiveItem = z.infer<typeof ArchiveItemSchema>;
 export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
@@ -166,6 +171,8 @@ export type MusicMode = z.infer<typeof MusicModeSchema>;
 export type MusicManifest = z.infer<typeof MusicManifestSchema>;
 export type ShowcaseMediaItem = z.infer<typeof ShowcaseMediaItemSchema>;
 export type ShowcaseCase = z.infer<typeof ShowcaseCaseSchema>;
+/** A case read in one locale (`localizeDocument`). */
+export type ResolvedShowcaseCase = Resolved<ShowcaseCase>;
 
 function assertOrderIdsExist(
   order: string[],

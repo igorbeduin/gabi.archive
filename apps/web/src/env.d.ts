@@ -27,6 +27,8 @@ declare namespace App {
   interface Locals {
     /** Media database for this request (ADR 011). */
     db: import('@gabi/catalog/fetch').Db;
+    /** Locale of this request (ADR 013); read bilingual documents with `localizeDocument`. */
+    locale: import('@gabi/catalog').Locale;
   }
 }
 

@@ -117,7 +117,7 @@ describe('/work-next-issue (#103)', () => {
     // Item próprio da lista: o passo 1.5 o cita como "passo 2.4".
     assert.match(pick, /^4\. \*\*Confira o empate\*\*/m);
     // Ordem pelo relógio do GitHub (created_at), não pelo horário escrito por cada máquina.
-    assert.match(pick, /gh api repos\/\{owner\}\/\{repo\}\/issues\/N\/comments/);
+    assert.match(pick, /gh api repos\/igorbeduin\/gabi\.archive\/issues\/N\/comments/);
     assert.match(pick, /compare o `created_at`, nunca o horário escrito na marca/);
     // Claims de execuções que já terminaram (antes do último relatório) não contam.
     assert.match(pick, /depois do último `<!-- agent-run -->`/);
@@ -136,8 +136,40 @@ describe('/work-next-issue (#103)', () => {
   });
 
   it('guards the merge on finished, green checks of the PR and the CI of the merge commit', () => {
-    assert.match(command, /gh pr checks <PR> --watch --fail-fast/);
-    assert.match(command, /`quality` e `e2e` têm de aparecer como `SUCCESS`/);
-    assert.match(command, /gh run list --workflow ci\.yml --commit <sha>/);
+    const merge = command.split(/^## /m).find((s) => s.startsWith('5. '));
+    assert.match(merge, /lista vazia = o CI nem começou, espere/);
+    assert.match(merge, /todos com `status` `completed`/);
+    assert.match(merge, /`quality` e `e2e` têm de aparecer com `conclusion` `success`/);
+    assert.match(merge, /runs do `ci\.yml` com `head_sha=<sha>`/);
+    assert.match(command, /check-runs/);
+    assert.match(command, /pulls\/PR\/merge -f merge_method=squash/);
+  });
+
+  it('talks to GitHub only through REST: GraphQL is 403 in the cloud (#124)', () => {
+    // Comandos de alto nível que usam GraphQL por baixo (ou dependem dele para achar o repo).
+    const highLevel =
+      /\bgh (?:issue|pr|repo|run) [a-z]|\bgh api graphql\b|\bgh \w+ (?:view|list) [^`]*--json\b/g;
+    assert.deepEqual(command.match(highLevel) ?? [], [], 'roteiro sem gh issue/pr/repo/run');
+    for (const banned of [
+      'gh issue edit',
+      'gh pr merge',
+      'gh pr checks',
+      'gh pr view --json',
+      'gh repo view',
+    ]) {
+      assert.ok(!command.includes(banned), banned);
+    }
+    // Todo `gh api` do roteiro aponta para a REST do repositório, sem depender de {owner}/{repo}.
+    const calls = [...command.matchAll(/`gh api ([^`]+)`/g)].map((m) => m[1]);
+    assert.ok(calls.length >= 10, 'tabela de comandos REST');
+    for (const call of calls) {
+      assert.match(call, /'?repos\/igorbeduin\/gabi\.archive\//, call);
+    }
+    assert.match(command, /na nuvem do Claude Code o GraphQL do GitHub responde 403/i);
+    const autonomous = agents.slice(agents.indexOf('#### Modo autônomo'));
+    assert.match(
+      autonomous,
+      /Na nuvem só `gh api repos\/…` funciona; não use GraphQL nem `gh issue\/pr` de alto nível/
+    );
   });
 });

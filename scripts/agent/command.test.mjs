@@ -224,8 +224,12 @@ describe('/work-next-issue (#103)', () => {
     assert.equal(commands.length, 2, 'roteiro e AGENTS.md citam o comando de retomada');
 
     const tmp = mkdtempSync(join(tmpdir(), 'resume-worktree-'));
+    // Sem GIT_DIR/GIT_WORK_TREE herdados (ex.: de um hook) nem a config do usuário.
+    const inherited = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))
+    );
     const env = {
-      ...process.env,
+      ...inherited,
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_AUTHOR_NAME: 'agent',
@@ -253,7 +257,14 @@ describe('/work-next-issue (#103)', () => {
           .split(' ')
           .slice(1);
         git(clone, ...args);
-        assert.match(git(clone, 'worktree', 'list'), new RegExp(`${dir} +\\w+ \\[fix/1-x\\]`), cmd);
+        const entry = git(clone, 'worktree', 'list', '--porcelain')
+          .split('\n\n')
+          .find((block) => block.startsWith(`worktree ${dir}\n`));
+        assert.match(
+          entry ?? '',
+          /^branch refs\/heads\/fix\/1-x$/m,
+          `${cmd}: worktree na branch local`
+        );
         git(dir, 'commit', '-q', '--allow-empty', '-m', `retomada ${i}`);
         git(dir, 'push', '-q');
         assert.equal(

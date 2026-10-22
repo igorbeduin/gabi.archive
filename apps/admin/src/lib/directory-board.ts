@@ -274,8 +274,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
               : `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(localize(media.alt, 'pt'))}" />`
           }
           <div class="inspector__media-alts">
-            <input type="text" data-field="media-alt" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'pt'))}" aria-label="Alt da mídia (PT)" />
-            <input type="text" data-field="media-alt-en" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'en'))}" placeholder="${EN_FALLBACK_HINT}" aria-label="Alt da mídia (EN)" />
+            <label><span class="inspector__locale">PT</span>
+              <input type="text" data-field="media-alt" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'pt'))}" aria-label="Alt da mídia (PT)" />
+            </label>
+            <label><span class="inspector__locale">EN</span>
+              <input type="text" data-field="media-alt-en" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'en'))}" placeholder="${EN_FALLBACK_HINT}" aria-label="Alt da mídia (EN)" />
+            </label>
           </div>
           <button type="button" data-action="remove-media" data-index="${index}">Remover</button>
         </li>`;

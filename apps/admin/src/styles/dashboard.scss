@@ -375,7 +375,8 @@
   color: rgba(245, 245, 240, 0.7);
 }
 
-.inspector__label input {
+.inspector__label input,
+.inspector__media-alts input {
   padding: 0.45rem 0.55rem;
   border: 1px solid rgba(245, 245, 240, 0.16);
   background: #111;
@@ -393,6 +394,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.5rem;
+}
+
+.inspector__locales > *,
+.inspector__locales input {
+  min-width: 0;
 }
 
 .inspector__locale {
@@ -441,6 +447,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+  min-width: 0;
+}
+
+.inspector__media-alts label {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.inspector__media-alts input {
   min-width: 0;
 }
 

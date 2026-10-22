@@ -21,9 +21,16 @@ permissions: {}
 
 jobs:
   wake:
+    # Filtro no job, não só no passo: um job pulado não entra no grupo de
+    # concurrency, então outra label (P2, bug…) não cancela o disparo pendente.
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'ready-for-agent') ||
+      (github.event.action == 'unlabeled' &&
+       contains(fromJSON('["on-hold","needs-info","agent-blocked"]'), github.event.label.name) &&
+       contains(github.event.issue.labels.*.name, 'ready-for-agent'))
     runs-on: ubuntu-latest
-    # Rajada de labels na mesma issue → um disparo só: o run novo cancela o que
-    # ainda espera no debounce.
+    # Rajada de mudanças relevantes na mesma issue → um disparo só: o run novo
+    # cancela o que ainda espera no debounce.
     concurrency:
       group: agent-wake-${{ github.event.issue.number }}
       cancel-in-progress: true

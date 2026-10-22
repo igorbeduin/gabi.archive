@@ -131,6 +131,25 @@ describe('agent-wake.yml (#118)', () => {
     }
   });
 
+  it('filters at job level, so unrelated labels never cancel a pending fire', () => {
+    const jobIf = workflow.match(/^ {4}if: >-\n((?: {6}.*\n)+)/m);
+    assert.ok(jobIf, 'if: no job');
+    const expr = jobIf[1].replace(/\s+/g, ' ');
+    assert.ok(
+      expr.includes(
+        "(github.event.action == 'labeled' && github.event.label.name == 'ready-for-agent')"
+      )
+    );
+    assert.ok(expr.includes("github.event.action == 'unlabeled'"));
+    assert.ok(
+      expr.includes(
+        `contains(fromJSON('["on-hold","needs-info","agent-blocked"]'), github.event.label.name)`
+      )
+    );
+    assert.ok(expr.includes("contains(github.event.issue.labels.*.name, 'ready-for-agent')"));
+    assert.ok(workflow.indexOf('    if: >-') < workflow.indexOf('    concurrency:'));
+  });
+
   it('needs no repo access and debounces per issue', () => {
     assert.match(workflow, /^permissions: \{\}$/m);
     assert.match(workflow, /types: \[labeled, unlabeled\]/);

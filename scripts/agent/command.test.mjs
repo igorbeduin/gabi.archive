@@ -80,6 +80,44 @@ describe('/work-next-issue (#103)', () => {
     assert.match(command, /chega a \*\*3 ou mais\*\*/);
   });
 
+  it('removes the lock only after the cleanup and the report (#116)', () => {
+    const section = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `));
+    const merge = section(5).split('\n').filter((l) => /^\d+\. /.test(l));
+    const cleanup = merge.findIndex((l) => /limpe worktree/i.test(l));
+    const report = merge.findIndex((l) => /relatório/i.test(l));
+    const unlock = merge.findIndex((l) => /remova `agent-wip`/i.test(l));
+    assert.ok(cleanup >= 0 && report >= 0 && unlock >= 0, 'passo 5 tem limpeza, relatório e destrava');
+    assert.ok(cleanup < report && report < unlock && unlock === merge.length - 1, 'ordem do passo 5');
+    // Nos outros caminhos que terminam a issue (needs-info, agent-blocked), o relatório vem antes.
+    for (const n of [4, 6]) {
+      for (const line of section(n).split('\n').filter((l) => /remov\w* `agent-wip`/i.test(l))) {
+        const at = line.search(/remov\w* `agent-wip`/i);
+        assert.ok(line.slice(0, at).includes('relatório'), `passo ${n}: relatório antes da destrava`);
+      }
+    }
+    assert.match(command, /\*\*A trava sai por último\.\*\*/);
+    assert.match(agents, /A trava sai por último/);
+  });
+
+  it('backs off when another run claimed the issue first (#116)', () => {
+    const pick = command.split(/^## /m).find((s) => s.startsWith('2. '));
+    assert.match(pick, /Confira o empate/);
+    assert.match(pick, /releia os comentários/);
+    assert.match(pick, /`agent-claim` com horário \*\*anterior\*\* ao seu/);
+    assert.match(pick, /\*\*recue\*\*/);
+    // Retomar uma issue travada também escreve claim: precisa da mesma conferência.
+    assert.match(command, /novo `agent-claim` com o horário atual, faça a conferência de empate/);
+  });
+
+  it('turns a pending human action into a ready-for-human issue cited in the report (#116)', () => {
+    const run = command.split(/^## /m).find((s) => s.startsWith('4. '));
+    assert.match(run, /Ação que um humano precisa fazer depois/);
+    assert.match(run, /`ready-for-human` \+ o tipo/);
+    assert.match(command, /^- Ação humana: <#M/m);
+    const autonomous = agents.slice(agents.indexOf('#### Modo autônomo'));
+    assert.match(autonomous, /`ready-for-human` \+ tipo/);
+  });
+
   it('guards the merge on finished, green checks of the PR and the CI of the merge commit', () => {
     assert.match(command, /gh pr checks <PR> --watch --fail-fast/);
     assert.match(command, /`quality` e `e2e` têm de aparecer como `SUCCESS`/);

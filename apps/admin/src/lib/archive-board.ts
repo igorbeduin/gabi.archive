@@ -21,6 +21,7 @@ import {
   clearSelection,
   escapeHtml,
   leftoverMediaToast,
+  localizedInputs,
   moveId,
   SAVED_TOAST,
   selectVisible,
@@ -32,7 +33,7 @@ import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
 
-/** The admin edits Portuguese; English (ADR 013) is kept as is until #72. */
+/** Card, busca e preenchimento automático do alt seguem o português (ADR 013). */
 const pt = (value: LocalizedText) => localize(value, 'pt');
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -230,18 +231,14 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       <label class="inspector__label">Arquivo
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
       </label>
-      <label class="inspector__label">Título
-        <input type="text" data-field="title" value="${escapeHtml(pt(item.title))}" />
-      </label>
+      ${localizedInputs('title', 'Título', item.title)}
       <label class="inspector__label">Data
         <input type="text" data-field="date" value="${escapeHtml(item.date)}" />
       </label>
       <label class="inspector__label">Cliente
         <input type="text" data-field="client" value="${escapeHtml(item.client || '')}" />
       </label>
-      <label class="inspector__label">Alt
-        <input type="text" data-field="alt" value="${escapeHtml(pt(item.alt))}" />
-      </label>
+      ${localizedInputs('alt', 'Alt', item.alt)}
       <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
       <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
     </form>`;
@@ -515,6 +512,16 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
     if (name === 'alt') {
       item.alt = setLocalized(item.alt, 'pt', field.value);
+      markDirty();
+      return;
+    }
+    if (name === 'title-en') {
+      item.title = setLocalized(item.title, 'en', field.value);
+      markDirty();
+      return;
+    }
+    if (name === 'alt-en') {
+      item.alt = setLocalized(item.alt, 'en', field.value);
       markDirty();
       return;
     }

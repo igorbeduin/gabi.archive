@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   bulkDeleteLabel,
   clearSelection,
+  EN_FALLBACK_HINT,
+  localizedInputs,
   selectVisible,
+  storedText,
   toggleInSet,
 } from '../../src/lib/board-ui';
 
@@ -63,5 +66,25 @@ describe('bulkDeleteLabel', () => {
     expect(bulkDeleteLabel(0)).toBe('Apagar 0 itens');
     expect(bulkDeleteLabel(1)).toBe('Apagar 1 item');
     expect(bulkDeleteLabel(2)).toBe('Apagar 2 itens');
+  });
+});
+
+describe('storedText', () => {
+  it('reads the stored text of each locale without falling back to PT', () => {
+    expect(storedText('Cartaz', 'pt')).toBe('Cartaz');
+    expect(storedText('Cartaz', 'en')).toBe('');
+    expect(storedText({ pt: 'Cartaz' }, 'en')).toBe('');
+    expect(storedText({ pt: 'Cartaz', en: 'Poster' }, 'en')).toBe('Poster');
+    expect(storedText({ pt: 'Cartaz', en: 'Poster' }, 'pt')).toBe('Cartaz');
+    expect(storedText(undefined, 'pt')).toBe('');
+  });
+});
+
+describe('localizedInputs', () => {
+  it('renders PT and EN side by side, the empty EN hinting the PT fallback', () => {
+    const html = localizedInputs('title', 'Título', { pt: 'Cartaz "A"' });
+
+    expect(html).toContain('data-field="title" value="Cartaz &quot;A&quot;"');
+    expect(html).toContain(`data-field="title-en" value="" placeholder="${EN_FALLBACK_HINT}"`);
   });
 });

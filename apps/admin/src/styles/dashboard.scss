@@ -389,6 +389,18 @@
   border-color: $color-accent;
 }
 
+.inspector__locales {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.inspector__locale {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: rgba(245, 245, 240, 0.45);
+}
+
 .inspector__hint {
   font-size: 0.75rem;
   color: rgba(245, 245, 240, 0.45);
@@ -423,6 +435,13 @@
   gap: 0.45rem;
   align-items: center;
   margin-bottom: 0.45rem;
+}
+
+.inspector__media-alts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
 }
 
 .inspector__media img {

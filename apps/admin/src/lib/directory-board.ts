@@ -28,12 +28,14 @@ import {
 import {
   bulkDeleteLabel,
   clearSelection,
+  EN_FALLBACK_HINT,
   escapeHtml,
   leftoverMediaToast,
   moveId,
   SAVED_TOAST,
   selectVisible,
   showToast,
+  storedText,
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
@@ -271,7 +273,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
               ? `<span class="inspector__media-kind">vídeo</span>`
               : `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(localize(media.alt, 'pt'))}" />`
           }
-          <input type="text" data-field="media-alt" data-index="${index}" value="${escapeHtml(localize(media.alt, 'pt'))}" aria-label="Alt da mídia" />
+          <div class="inspector__media-alts">
+            <input type="text" data-field="media-alt" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'pt'))}" aria-label="Alt da mídia (PT)" />
+            <input type="text" data-field="media-alt-en" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'en'))}" placeholder="${EN_FALLBACK_HINT}" aria-label="Alt da mídia (EN)" />
+          </div>
           <button type="button" data-action="remove-media" data-index="${index}">Remover</button>
         </li>`;
       })
@@ -288,9 +293,15 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       <label class="inspector__label">Fundo de hover
         <input type="file" accept="image/*,video/mp4,video/webm" data-field="hover-file" />
       </label>
-      <label class="inspector__label">Título
-        <input type="text" data-field="title" value="${escapeHtml(item.title)}" />
-      </label>
+      <div class="inspector__locales">
+        <label class="inspector__label"><span>Título <span class="inspector__locale">PT</span></span>
+          <input type="text" data-field="title" value="${escapeHtml(item.title)}" />
+        </label>
+        <label class="inspector__label"><span>Título <span class="inspector__locale">EN</span></span>
+          <input type="text" data-field="title-en" value="${escapeHtml(storedText(showcase.title, 'en'))}" placeholder="${EN_FALLBACK_HINT}" />
+        </label>
+      </div>
+      <p class="inspector__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>
       <label class="inspector__label">Slug
         <input type="text" data-field="slug" value="${escapeHtml(item.slug)}" />
       </label>
@@ -734,6 +745,13 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
+    if (field.dataset.field === 'title-en') {
+      const showcase = caseFor(item);
+      showcase.title = setLocalized(showcase.title, 'en', field.value);
+      markDirty();
+      return;
+    }
+
     if (field.dataset.field === 'slug') {
       const previous = item.slug;
       const nextSlug = slugify(field.value);
@@ -766,6 +784,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const showcase = caseFor(item);
       if (showcase.media[index]) {
         showcase.media[index].alt = setLocalized(showcase.media[index].alt, 'pt', field.value);
+        markDirty();
+      }
+      return;
+    }
+
+    if (field.dataset.field === 'media-alt-en') {
+      const index = Number(field.dataset.index);
+      const showcase = caseFor(item);
+      if (showcase.media[index]) {
+        showcase.media[index].alt = setLocalized(showcase.media[index].alt, 'en', field.value);
         markDirty();
       }
     }

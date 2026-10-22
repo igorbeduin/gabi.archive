@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
 
 /**
- * #71 / ADR 013 — o admin ainda só edita o português (#72 traz os campos EN).
+ * #71 / ADR 013 — os campos EN são editados ao lado (#72, `admin-i18n-edit`).
  * Editar o PT de um campo bilíngue não pode apagar o inglês que está no banco.
  */
 const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');

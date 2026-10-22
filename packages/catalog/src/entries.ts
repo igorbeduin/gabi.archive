@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, type Locale, localize } from './locale.ts';
 import { resolveMediaUrl } from './resolve-url';
 import type { ArchiveManifest, ColagensManifest, DirectoryManifest, ImageFormat } from './schemas';
 import { archiveFormatsOf, migrateColagensBackground } from './schemas';
@@ -31,13 +32,17 @@ export type ColagensEntry = {
   z: number;
 };
 
-export function listArchiveEntries(manifest: ArchiveManifest, baseUrl?: string): ArchiveEntry[] {
+export function listArchiveEntries(
+  manifest: ArchiveManifest,
+  baseUrl?: string,
+  locale: Locale = DEFAULT_LOCALE
+): ArchiveEntry[] {
   return manifest.order.map((id) => {
     const item = manifest.items[id];
     return {
       src: resolveMediaUrl(item.key, baseUrl),
-      alt: item.alt,
-      title: item.title,
+      alt: localize(item.alt, locale),
+      title: localize(item.title, locale),
       date: item.date,
       client: item.client,
       width: item.width,

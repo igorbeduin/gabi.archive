@@ -15,7 +15,8 @@
     "db:push": "node --experimental-strip-types scripts/push.ts",
     "db:pull": "node --experimental-strip-types scripts/pull.ts",
     "db:reindex": "node --experimental-strip-types scripts/reindex.ts",
-    "db:check": "node --experimental-strip-types scripts/check.ts"
+    "db:check": "node --experimental-strip-types scripts/check.ts",
+    "db:migrate-locales": "node --experimental-strip-types scripts/migrate-locales.ts"
   },
   "dependencies": {
     "zod": "^4.4.3"

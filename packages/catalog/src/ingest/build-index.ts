@@ -1,5 +1,6 @@
 import { DB_DOCUMENT, MEDIA_PREFIXES } from '../db-paths.ts';
 import type { DatabaseIndex } from '../db-schemas.ts';
+import { DEFAULT_LOCALE, localize } from '../locale.ts';
 import type {
   ArchiveManifest,
   ColagensManifest,
@@ -71,7 +72,7 @@ export function buildDatabaseIndex(input: BuildIndexInput): DatabaseIndex {
         slug: entry.slug,
         category: entry.category,
         path: DB_DOCUMENT.showcase(entry.slug),
-        title: entry.title,
+        title: localize(entry.title, DEFAULT_LOCALE),
         updatedAt: generatedAt,
       })),
     mediaPrefixes: [...MEDIA_PREFIXES],

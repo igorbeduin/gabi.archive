@@ -19,6 +19,8 @@ export {
   DbProjectRefSchema,
   parseDatabaseIndex,
   parseSiteConfig,
+  type ResolvedSiteConfig,
+  SITE_LOCALIZED_PATHS,
   type SiteConfig,
   SiteConfigSchema,
 } from './db-schemas';
@@ -31,6 +33,28 @@ export {
   listColagensEntries,
   listDirectoryEntries,
 } from './entries';
+export {
+  DEFAULT_LOCALE,
+  isLocale,
+  isLocalizedObject,
+  LOCALES,
+  type Locale,
+  type Localized,
+  type LocalizedLines,
+  LocalizedLinesSchema,
+  type LocalizedObject,
+  type LocalizedPaths,
+  type LocalizedText,
+  LocalizedTextSchema,
+  localize,
+  localizeDocument,
+  localized,
+  normalizeLocalized,
+  type Resolved,
+  setLocalized,
+  toLocale,
+  toLocalizedObject,
+} from './locale';
 export { type MediaState, mediaObjectKeys, showcaseFallbackExt } from './media-objects';
 export {
   DEFAULT_R2_MEDIA_BASE,
@@ -42,6 +66,7 @@ export {
 } from './resolve-url';
 export { isSafeMediaKey, isSafeR2ObjectKey } from './safe-r2-key';
 export {
+  ARCHIVE_LOCALIZED_PATHS,
   type ArchiveItem,
   ArchiveItemSchema,
   type ArchiveManifest,
@@ -75,6 +100,8 @@ export {
   parseDirectoryManifest,
   parseMusicManifest,
   parseShowcaseCase,
+  type ResolvedShowcaseCase,
+  SHOWCASE_LOCALIZED_PATHS,
   type ShowcaseCase,
   ShowcaseCaseSchema,
   type ShowcaseMediaItem,

@@ -172,9 +172,9 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 ### Como achar a próxima tarefa
 
 1. Ler `docs/agents/issue-tracker.md`.
-2. Rodar `gh issue list --state open --label ready-for-agent --search "-label:on-hold -label:needs-info -label:agent-blocked"` e `gh pr list --state open`.
+2. Rodar `npm run -s agent:next-issue` (a fila em ordem) e listar os PRs abertos (`gh api 'repos/igorbeduin/gabi.archive/pulls?state=open' --jq '.[].number'`). Só REST: na nuvem do Claude Code o GraphQL (e `gh issue`/`gh pr`) responde 403.
 3. Se ambos vazios, parar. Não vasculhar o arquivo histórico em busca de `[ ]`.
-4. Ler a issue **com os comentários** (`gh issue view N --json title,body,labels,comments`; o `--comments` quebra no `gh` 2.63): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
+4. Ler a issue **com os comentários** (`gh api repos/igorbeduin/gabi.archive/issues/N --jq .body` e `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[].body'`): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
 
 ### Como executar uma issue
 
@@ -199,6 +199,7 @@ Quando o agente roda sozinho (execução agendada do épico #100), as regras aci
 - **Ações fora do repositório** continuam exigindo confirmação humana: vira `needs-info` com a pergunta.
 - **Ação que um humano precisa fazer depois** (escrita no R2, dashboard, conferência manual) e que não impede entregar a issue: vira issue nova autocontida `ready-for-human` + tipo, "Relacionada a #N", no quadro, e o relatório cita o número dela. Nunca fica só no texto do relatório.
 - **A trava sai por último:** limpeza → relatório → remover `agent-wip`. Depois de escrever o próprio `agent-claim`, a execução relê os comentários e recua se houver outro claim anterior de menos de 3 horas (empate entre execuções simultâneas).
+- **GitHub só pela REST:** na nuvem do Claude Code o GraphQL responde 403 (e com ele os comandos de alto nível `gh issue`/`gh pr`/`gh repo`). Na nuvem só `gh api repos/…` funciona; não use GraphQL nem `gh issue/pr` de alto nível. Os comandos REST de cada passo estão no roteiro (`.claude/commands/work-next-issue.md`, "GitHub só pela REST").
 - A trava (`agent-wip`), o limite de tentativas (`agent-blocked`) e o modelo de fila estão em `docs/agents/triage-labels.md` e no ADR 012.
 - **Uma execução** do agente autônomo = o comando `/work-next-issue` (`.claude/commands/work-next-issue.md`): retoma o que está em andamento ou pega a próxima issue (`npm run -s agent:next-issue`), leva até o merge ou até precisar de humano, e termina com relatório na issue.
 

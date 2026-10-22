@@ -4,7 +4,7 @@
  *
  * Entrada: as issues **abertas** do repositório, cada uma com
  *   { number, labels: string[], subIssues: {number, state}[], blockedBy: {number, state, foreign?}[] }
- * (`state` em maiúsculas, como o GraphQL devolve: OPEN | CLOSED). `foreign`
+ * (`state` em maiúsculas: OPEN | CLOSED; a coleta normaliza o da REST). `foreign`
  * (`owner/repo`) marca uma bloqueadora de outro repositório: ela bloqueia, mas
  * não entra no grafo local (o número dela não é uma issue daqui).
  */

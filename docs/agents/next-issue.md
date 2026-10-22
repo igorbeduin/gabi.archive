@@ -3,12 +3,12 @@
 Script que escolhe, de forma determinística, a próxima issue que o agente autônomo pega (#102). A regra está no ADR 012 e o modelo de fila em [`triage-labels.md`](./triage-labels.md); aqui fica como usar.
 
 ```bash
-npm run -s agent:next-issue                   # lê o GitHub (gh api graphql), só leitura; -s = só o JSON
+npm run -s agent:next-issue                   # lê o GitHub pela REST (gh api repos/…), só leitura; -s = só o JSON
 npm run -s agent:next-issue -- --dump fila.json  # também salva o snapshot lido
 npm run -s agent:next-issue -- --input fila.json # roda sobre um snapshot (depurar uma escolha)
 ```
 
-Precisa do `gh` autenticado com leitura do repositório. Repositório: `GITHUB_REPOSITORY` ou o do clone atual. Para ler o JSON em outro programa use `npm run -s` (sem `-s` o npm imprime o cabeçalho do script antes) ou `node scripts/agent/next-issue.mjs`.
+Precisa do `gh` autenticado com leitura do repositório. Repositório: `GITHUB_REPOSITORY` ou o do remote `origin` do git (não usa `gh repo view`). Só REST, porque na nuvem do Claude Code o GraphQL responde 403 (#124). Para ler o JSON em outro programa use `npm run -s` (sem `-s` o npm imprime o cabeçalho do script antes) ou `node scripts/agent/next-issue.mjs`.
 
 ## Saída
 
@@ -36,4 +36,5 @@ O script só enxerga relações **nativas** do GitHub: dependências ("Mark as b
 ## Código
 
 - `scripts/agent/select.mjs` — núcleo puro (grafo → ordem), testado em `scripts/agent/select.test.mjs` (`npm run test:agent`, também roda no `npm test`).
-- `scripts/agent/next-issue.mjs` — coleta via GraphQL e imprime o JSON. A lista de issues é paginada; labels, sub-issues e bloqueadoras de cada issue vêm numa página só (50/100/100) e o script **falha** se alguma passar disso, em vez de truncar. Bloqueadora de outro repositório bloqueia, mas não entra no grafo local.
+- `scripts/agent/collect.mjs` — coleta pela REST (`GET …/issues?state=open`, sem os PRs; `…/issues/{n}/sub_issues` e `…/issues/{n}/dependencies/blocked_by` só quando o resumo da listagem diz que a issue tem alguma). Todas as listas são paginadas (100 por página). Bloqueadora de outro repositório bloqueia, mas não entra no grafo local. Testado com respostas simuladas em `scripts/agent/collect.test.mjs`.
+- `scripts/agent/next-issue.mjs` — descobre o repositório, chama a coleta e imprime o JSON.

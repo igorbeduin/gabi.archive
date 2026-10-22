@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { fetchOpenIssues, slugFromRemote } from './collect.mjs';
+import { selectNextIssue } from './select.mjs';
+
+const SLUG = 'igorbeduin/gabi.archive';
+const REPO_URL = `https://api.github.com/repos/${SLUG}`;
+
+const issue = (number, labels = [], { subs = 0, blockers = 0, ...rest } = {}) => ({
+  number,
+  state: 'open',
+  repository_url: REPO_URL,
+  labels: labels.map((name) => ({ name })),
+  sub_issues_summary: { total: subs },
+  issue_dependencies_summary: { total_blocked_by: blockers },
+  ...rest,
+});
+
+/** `gh api` simulado: só aceita caminhos REST conhecidos e registra as chamadas. */
+function fakeApi(routes) {
+  const calls = [];
+  const api = (path) => {
+    calls.push(path);
+    assert.match(path, /^repos\//, `só REST: ${path}`);
+    const [route, query] = path.split('?');
+    const page = Number(new URLSearchParams(query).get('page') ?? 1);
+    assert.ok(route in routes, `rota inesperada: ${route}`);
+    const all = routes[route];
+    return all.slice((page - 1) * 100, page * 100);
+  };
+  return { api, calls };
+}
+
+describe('coleta REST (#124)', () => {
+  it('reads owner/repo from ssh, https and proxy remotes', () => {
+    assert.equal(slugFromRemote('git@github.com:igorbeduin/gabi.archive.git\n'), SLUG);
+    assert.equal(slugFromRemote('https://github.com/igorbeduin/gabi.archive'), SLUG);
+    assert.equal(slugFromRemote('https://github.com/igorbeduin/gabi.archive.git'), SLUG);
+    assert.equal(slugFromRemote('http://proxy@127.0.0.1:8080/git/igorbeduin/gabi.archive'), SLUG);
+  });
+
+  it('paginates issues, drops PRs and fetches relations only when the summary has any', () => {
+    const many = Array.from({ length: 120 }, (_, i) => issue(1000 + i, ['needs-triage']));
+    const { api, calls } = fakeApi({
+      [`repos/${SLUG}/issues`]: [
+        issue(10, ['ready-for-agent', 'P1'], { blockers: 1 }),
+        issue(11, ['ready-for-agent', 'P0'], { pull_request: { url: 'x' } }),
+        issue(12, ['ready-for-agent'], { subs: 2 }),
+        issue(13, ['ready-for-agent', 'P2']),
+        issue(14, ['ready-for-agent'], { blockers: 1 }),
+        ...many,
+      ],
+      [`repos/${SLUG}/issues/10/dependencies/blocked_by`]: [
+        { number: 13, state: 'open', repository_url: REPO_URL },
+      ],
+      [`repos/${SLUG}/issues/12/sub_issues`]: [
+        { number: 20, state: 'closed', repository_url: REPO_URL },
+        { number: 21, state: 'open', repository_url: REPO_URL },
+      ],
+      [`repos/${SLUG}/issues/14/dependencies/blocked_by`]: [
+        { number: 5, state: 'open', repository_url: 'https://api.github.com/repos/other/repo' },
+      ],
+    });
+
+    const issues = fetchOpenIssues(SLUG, api);
+
+    assert.equal(issues.length, 4 + many.length, 'as duas páginas, sem o PR #11');
+    assert.ok(
+      calls.some((path) => /[?&]page=2\b/.test(path)),
+      'pediu a 2ª página'
+    );
+    assert.deepEqual(issues.slice(0, 4), [
+      {
+        number: 10,
+        labels: ['ready-for-agent', 'P1'],
+        subIssues: [],
+        blockedBy: [{ number: 13, state: 'OPEN' }],
+      },
+      {
+        number: 12,
+        labels: ['ready-for-agent'],
+        subIssues: [
+          { number: 20, state: 'CLOSED' },
+          { number: 21, state: 'OPEN' },
+        ],
+        blockedBy: [],
+      },
+      { number: 13, labels: ['ready-for-agent', 'P2'], subIssues: [], blockedBy: [] },
+      {
+        number: 14,
+        labels: ['ready-for-agent'],
+        subIssues: [],
+        blockedBy: [{ number: 5, state: 'OPEN', foreign: 'other/repo' }],
+      },
+    ]);
+    // Sem resumo positivo, nenhuma chamada extra por issue.
+    assert.equal(calls.filter((path) => /\/issues\/1\d{3}\//.test(path)).length, 0);
+
+    // A saída serve ao núcleo: #13 destrava #10 (P1), #12 tem sub-issue aberta, #14 está bloqueada.
+    const result = selectNextIssue(issues);
+    assert.equal(result.next, 13);
+    assert.deepEqual(
+      result.skipped.map((s) => s.number),
+      [10, 12, 14]
+    );
+  });
+
+  it('drops an issue repeated across pages (page-number pagination shifts)', () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => issue(200 - i));
+    // Uma issue nova entrou entre as páginas: a última da 1ª página volta no topo da 2ª.
+    const { api } = fakeApi({ [`repos/${SLUG}/issues`]: [...page1, issue(101), issue(100)] });
+    const numbers = fetchOpenIssues(SLUG, api).map((i) => i.number);
+    assert.equal(numbers.length, 101);
+    assert.equal(new Set(numbers).size, numbers.length);
+  });
+
+  it('next-issue.mjs does not call GraphQL nor `gh repo view` (403 in the cloud)', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+    const source = ['scripts/agent/next-issue.mjs', 'scripts/agent/collect.mjs']
+      .map((path) => readFileSync(join(root, path), 'utf8'))
+      .join('\n')
+      // Comentários podem explicar por que não usar.
+      .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    assert.doesNotMatch(source, /graphql/i);
+    assert.doesNotMatch(source, /'repo',\s*'view'|repo view/);
+  });
+});

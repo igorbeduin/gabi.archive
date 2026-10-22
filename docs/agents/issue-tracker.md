@@ -11,6 +11,8 @@ Quadro: GitHub Project **gabi.archive** (Projects v2, número 1). Ver "Project b
 
 Com um `gh` mais novo, que não consulta Projects classic, as formas diretas voltam a funcionar. Atualizar o `gh` é tarefa humana.
 
+**Na nuvem do Claude Code** o GraphQL do GitHub responde 403: os comandos `gh issue`/`gh pr`/`gh repo` abaixo não funcionam lá, só `gh api repos/…` (REST). O agente autônomo usa só a REST; os equivalentes estão em `.claude/commands/work-next-issue.md` ("GitHub só pela REST").
+
 ## Regra: issues autocontidas
 
 Uma issue `ready-for-agent` precisa permitir que um agente sem nenhum contexto de conversa a execute: problema, aceite, decisões já tomadas, dependências/bloqueios, arquivos e referências (com caminho), e o que **não** fazer. Decisão tomada numa conversa (escopo, abordagem, valores) vai para a issue — corpo ou comentário — no mesmo momento. Regras gerais do projeto ficam no `AGENTS.md`, não repetidas em cada issue.
@@ -75,7 +77,7 @@ Achado fora do escopo durante o trabalho vira issue nova (`needs-triage`, com co
 | `changes` | só push | Filtro de caminhos que decide quais deploys rodam |
 | `deploy-web` / `deploy-admin` | só push, depois de `quality` + `e2e` | `deploy-web.yml` (Worker) e `deploy-admin.yml` (Pages) |
 
-**O que bloqueia o merge:** `quality` e `e2e` verdes no último commit do PR. Isso é **convenção**, não trava do GitHub: branch protection em repositório privado exige plano pago (ver `AGENTS.md`, "O que não tocar"). A única trava técnica é o hook local `.githooks/pre-push`, que impede push direto na `main`. Por isso o agente confere `gh pr checks` antes de qualquer merge.
+**O que bloqueia o merge:** `quality` e `e2e` verdes no último commit do PR. Isso é **convenção**, não trava do GitHub: branch protection em repositório privado exige plano pago (ver `AGENTS.md`, "O que não tocar"). A única trava técnica é o hook local `.githooks/pre-push`, que impede push direto na `main`. Por isso o agente confere os checks do último commit do PR (`gh api …/commits/<sha>/check-runs`, ver `.claude/commands/work-next-issue.md`) antes de qualquer merge.
 
 E2E instáveis conhecidos estão no `AGENTS.md` ("Armadilhas conhecidas"): rode isolado antes de concluir que quebrou; se for instável de verdade, rode o job de novo, não ignore.
 

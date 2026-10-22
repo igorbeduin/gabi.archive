@@ -12,7 +12,26 @@ Antes de qualquer coisa, leia:
 - `docs/agents/triage-labels.md` — fila, prioridade, `agent-wip`, `agent-blocked`, modelo de grafo.
 - `docs/agents/next-issue.md` — saída do script de seleção.
 
-Use o `gh` do ambiente. No `gh` 2.63, leia issues com `gh issue view N --json title,body,labels,comments` (o `--comments` quebra).
+## GitHub só pela REST
+
+Use o `gh` do ambiente, **só com `gh api repos/igorbeduin/gabi.archive/…`** (REST). Na nuvem do Claude Code o GraphQL do GitHub responde 403, e com ele os comandos de alto nível `gh issue`/`gh pr`/`gh repo`, que o usam por baixo (#124). Não use GraphQL nem `gh issue/pr` de alto nível, nem localmente: o roteiro é um só. Escreva o repositório por extenso (`repos/igorbeduin/gabi.archive`), sem depender de `{owner}/{repo}`.
+
+| Para quê | Comando |
+| :--- | :--- |
+| Ler issue (ou PR) | `gh api repos/igorbeduin/gabi.archive/issues/N --jq '{title, body, labels: [.labels[].name]}'` |
+| Comentários | `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] \| {id, created_at, body}'` |
+| Comentar (issue ou PR) | `gh api -X POST repos/igorbeduin/gabi.archive/issues/N/comments -F body=@arquivo.md` |
+| Pôr / tirar label (issue ou PR) | `gh api -X POST repos/igorbeduin/gabi.archive/issues/N/labels -f 'labels[]=agent-wip'` / `gh api -X DELETE repos/igorbeduin/gabi.archive/issues/N/labels/agent-wip` |
+| Issues com uma label (inclui PRs: têm `pull_request`) | `gh api 'repos/igorbeduin/gabi.archive/issues?state=open&labels=agent-wip&per_page=100' --paginate --jq '.[] \| {number, pr: (.pull_request != null), labels: [.labels[].name]}'` |
+| PRs abertos | `gh api 'repos/igorbeduin/gabi.archive/pulls?state=open&per_page=100' --paginate --jq '.[] \| {number, branch: .head.ref, draft, body, labels: [.labels[].name]}'` |
+| Estado de um PR | `gh api repos/igorbeduin/gabi.archive/pulls/PR --jq '{draft, mergeable, mergeable_state, sha: .head.sha}'` |
+| Abrir PR (já pronto, não rascunho) | `gh api -X POST repos/igorbeduin/gabi.archive/pulls -f title=… -f head=<branch> -f base=main -F body=@pr.md --jq .number` |
+| Abrir issue | `gh api -X POST repos/igorbeduin/gabi.archive/issues -f title=… -F body=@issue.md -f 'labels[]=bug' -f 'labels[]=P2' --jq .html_url` |
+| Checks de um commit | `gh api repos/igorbeduin/gabi.archive/commits/<sha>/check-runs --jq '.check_runs[] \| {name, status, conclusion}'` |
+| Merge (squash) | `gh api -X PUT repos/igorbeduin/gabi.archive/pulls/PR/merge -f merge_method=squash --jq .sha` |
+| CI de um commit na `main` | `gh api 'repos/igorbeduin/gabi.archive/actions/workflows/ci.yml/runs?head_sha=<sha>' --jq '.workflow_runs[] \| {id, status, conclusion, html_url}'` |
+
+Nas células da tabela, `\|` é um `|` comum do `jq`. Não há `--watch` na REST: para esperar CI, repita a consulta espaçada (alguns minutos) até `status` ser `completed`.
 
 ## Marcas nos comentários
 
@@ -29,8 +48,8 @@ O estado entre execuções vive em comentários com marcas HTML (invisíveis na 
 
 ## 1. Há algo em andamento?
 
-1. Liste o que está travado: `gh issue list --state open --label agent-wip --json number,labels` e `gh pr list --state open --label agent-wip --json number,headRefName,isDraft,body`.
-2. Para cada issue travada (`agent-wip`), ache o PR dela, com ou sem a label: `gh pr list --state open --search "#N in:body" --json number,headRefName,body` dá só **candidatos** (a busca do GitHub é frouxa); fique apenas com o PR cujo corpo tem exatamente `Closes #N` / `Fixes #N` / `Resolves #N` (regex `(?i)\b(closes|fixes|resolves) #N\b`). Sem nenhum, procure pela branch `*/N-*` (`gh pr list --state open --json number,headRefName`). Um PR com `agent-wip` cuja issue não tem mais a label entra nesta lista pela issue do `Closes #N` dele.
+1. Liste o que está travado: issues e PRs abertos com `agent-wip` (a listagem de issues com `labels=agent-wip` traz os dois; os PRs têm `pull_request`).
+2. Para cada issue travada (`agent-wip`), ache o PR dela, com ou sem a label, na lista de PRs abertos: fique apenas com o PR cujo corpo tem exatamente `Closes #N` / `Fixes #N` / `Resolves #N` (regex `(?i)\b(closes|fixes|resolves) #N\b`). Sem nenhum, procure pela branch `*/N-*` (campo `branch` da mesma lista). Um PR com `agent-wip` cuja issue não tem mais a label entra nesta lista pela issue do `Closes #N` dele.
 3. **Outra execução ainda pode estar nela:** se a última atividade do agente na issue tem **menos de 3 horas**, não toque: encerre sem comentar ("em andamento por outra execução" no log).
 4. Se a issue travada tem `needs-info` ou `agent-blocked`: remova `agent-wip` **da issue e do PR**, e encerre (nada a fazer até um humano).
 5. Senão, **retome a de menor número** (execução anterior caiu no meio): escreva um novo `agent-claim` com o horário atual, faça a conferência de empate (passo 2.4) e siga para o passo 4 com o PR que achou, ou para o passo 4 do zero se não houver PR. Ao recriar o worktree, parta da **branch remota existente** (`git worktree add ../gabi.archive-N origin/<branch>`), não de `origin/main`.
@@ -43,8 +62,8 @@ Sem nada em andamento:
 
 1. `npm run -s agent:next-issue`. **Se o comando falhar** (gh sem autenticação, rede, erro de paginação do próprio script): não escolha issue por julgamento (ADR 012), não comente, encerre com o erro no log.
 2. `next` é `null` → nada pronto: encerre sem comentar.
-3. Senão a issue é `next`. **Trave:** `gh issue edit N --add-label agent-wip` e comente `<!-- agent-claim: <agora> -->` (pode ser a primeira linha de um comentário curto: "Pegando esta issue.").
-4. **Confira o empate** (duas execuções podem começar quase juntas e as duas verem a fila livre): logo depois de escrever o seu `agent-claim`, liste os comentários da issue pelo REST, que traz o relógio do GitHub e o id numérico: `gh api repos/{owner}/{repo}/issues/N/comments --paginate --jq '.[] | {id, created_at, body}'`. Contam só os `agent-claim` publicados **depois do último `<!-- agent-run -->`** da issue (os anteriores são de execuções que já terminaram) e com `created_at` de **menos de 3 horas**. Se algum deles foi publicado **antes** do seu — compare o `created_at`, nunca o horário escrito na marca (o relógio de cada máquina pode divergir); `created_at` igual: vale a ordem da lista —, a issue é da outra execução: **recue** sem tocar em mais nada — apague o seu comentário de claim (`gh api -X DELETE repos/{owner}/{repo}/issues/comments/<id>`, com o `id` numérico dessa listagem) ou, se não conseguir, comente que recuou —, não mexa em `agent-wip` e encerre sem relatório ("recuou: empate com outra execução" no log). Não pegue outra issue nesta execução.
+3. Senão a issue é `next`. **Trave:** ponha a label `agent-wip` na issue e comente `<!-- agent-claim: <agora> -->` (pode ser a primeira linha de um comentário curto: "Pegando esta issue.").
+4. **Confira o empate** (duas execuções podem começar quase juntas e as duas verem a fila livre): logo depois de escrever o seu `agent-claim`, liste os comentários da issue pelo REST, que traz o relógio do GitHub e o id numérico: `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] | {id, created_at, body}'`. Contam só os `agent-claim` publicados **depois do último `<!-- agent-run -->`** da issue (os anteriores são de execuções que já terminaram) e com `created_at` de **menos de 3 horas**. Se algum deles foi publicado **antes** do seu — compare o `created_at`, nunca o horário escrito na marca (o relógio de cada máquina pode divergir); `created_at` igual: vale a ordem da lista —, a issue é da outra execução: **recue** sem tocar em mais nada — apague o seu comentário de claim (`gh api -X DELETE repos/igorbeduin/gabi.archive/issues/comments/<id>`, com o `id` numérico dessa listagem) ou, se não conseguir, comente que recuou —, não mexa em `agent-wip` e encerre sem relatório ("recuou: empate com outra execução" no log). Não pegue outra issue nesta execução.
 5. Antes de criar branch, confira se já existe PR aberto para ela (passo 1.2) e continue nele se existir.
 
 ## 3. Ciclos de dependência
@@ -58,7 +77,7 @@ Siga `AGENTS.md`, "Como executar uma issue", inteiro: a issue (corpo + comentár
 - Aplique `agent-wip` também no PR (é por ela que a próxima execução acha o PR).
 - **Review:** ao terminar o review por outro agente, comente no PR `<!-- agent-review: ok -->` ou `<!-- agent-review: findings -->` com o resumo e o que foi corrigido/descartado. Se o subagente de review **não puder rodar**, não faça merge: relate e conte como sem avanço.
 - **Falta informação, o escopo é maior/diferente, ou precisa de ação fora do repositório** (dashboard, R2, secrets, apagar algo): comente a pergunta na issue (o que falta, as opções, a sua recomendação), troque `ready-for-agent` → `needs-info`, escreva o relatório (passo 7) e, por último, remova `agent-wip` da issue e do PR. Não chute decisão de produto. A próxima execução pega outra issue.
-- **Achado que não bloqueia esta issue:** abra uma issue nova autocontida, com "Relacionada a #N", e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage` + o tipo (`feat` ou `chore`). Adicione ao quadro (`gh project item-add 1 --owner igorbeduin --url <url>`) se o token tiver o escopo `project`; se não, siga sem.
+- **Achado que não bloqueia esta issue:** abra uma issue nova autocontida, com "Relacionada a #N", e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage` + o tipo (`feat` ou `chore`). Adicione ao quadro (`gh project item-add 1 --owner igorbeduin --url <url>`, que é GraphQL: só funciona fora da nuvem e com o escopo `project`); se falhar, siga sem.
 - **Ação que um humano precisa fazer depois** (ex.: rodar uma escrita no R2, configurar algo no dashboard, conferir um deploy) e que não impede entregar esta issue: não deixe só no texto do relatório. Abra uma issue nova **autocontida** (o que fazer, comandos exatos, por quê, como conferir) com `ready-for-human` + o tipo, "Relacionada a #N", adicione ao quadro como acima e cite o número dela no relatório (campo "Ação humana"). Se a ação é necessária para concluir **esta** issue, o caminho é o `needs-info` acima.
 - **Uma issue por execução.** Se o trabalho não couber, deixe tudo empurrado e consistente e encerre: a próxima execução retoma pelo passo 1.
 
@@ -66,10 +85,10 @@ Siga `AGENTS.md`, "Como executar uma issue", inteiro: a issue (corpo + comentár
 
 Só com o review registrado (`agent-review`, findings tratados) e **o CI do último commit do PR concluído e verde** — não há branch protection; quem garante é você:
 
-1. PR em rascunho → `gh pr ready <PR>`. PR em conflito ou atrás da `main` → atualize a branch (merge/rebase de `origin/main`), valide de novo e espere o CI desse commit.
-2. `gh pr checks <PR> --watch --fail-fast` tem de sair com código 0, **e** `quality` e `e2e` têm de aparecer como `SUCCESS` em `gh pr view <PR> --json statusCheckRollup` (lista vazia = o CI nem começou: espere). `SKIPPED` dos jobs de deploy em PR é normal.
-3. `gh pr merge <PR> --squash` (regra de auto-merge do `AGENTS.md`; revisão na #99). Guarde o SHA do merge (`gh pr view <PR> --json mergeCommit`).
-4. Acompanhe **o CI desse commit** na `main`: `gh run list --workflow ci.yml --commit <sha> --json databaseId` (repita até aparecer) e `gh run watch <id> --exit-status`. É ele que publica site e/ou admin.
+1. Confira o estado do PR (`mergeable: null` = o GitHub ainda calcula: consulte de novo). `draft: true` → a REST comum não tira de rascunho: use a rota `…/pulls/<PR>/ccr/…` que a mensagem do 403 do GraphQL indica; se não der, é ação humana (`needs-info`). Por isso abra PRs já prontos. `mergeable_state` `dirty` (conflito) ou `behind` → atualize a branch (merge/rebase de `origin/main`), valide de novo e espere o CI desse commit.
+2. Nos checks do último commit do PR (`head.sha`): lista vazia = o CI nem começou, espere; todos com `status` `completed`; nenhum `conclusion` fora de `success`, `skipped` ou `neutral`; **e** `quality` e `e2e` têm de aparecer com `conclusion` `success`. `skipped` dos jobs de deploy em PR é normal.
+3. Merge squash pela REST (regra de auto-merge do `AGENTS.md`; revisão na #99). A resposta traz o SHA do merge (`.sha`): guarde.
+4. Acompanhe **o CI desse commit** na `main` pelos runs do `ci.yml` com `head_sha=<sha>` (repita até aparecer e até `completed`); tem de terminar com `conclusion` `success`. É ele que publica site e/ou admin.
 5. Limpe worktree e branch desta issue.
 6. Escreva o relatório (passo 7).
 7. **Por último**, remova `agent-wip` da issue e do PR (o `Closes #N` já fechou a issue).

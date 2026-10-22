@@ -1,3 +1,5 @@
+import { isLocalizedObject, type Locale, type LocalizedText } from '@gabi/catalog';
+
 /**
  * Toast de save. O site lê o banco a cada requisição (ADR 011), então o save
  * já está no ar; os arquivos removidos ou trocados saem do bucket logo depois
@@ -18,6 +20,38 @@ export function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** Placeholder do campo EN vazio: o site mostra o português (ADR 013). */
+export const EN_FALLBACK_HINT = 'usa o PT';
+
+/**
+ * O texto gravado em `locale`, sem cair no PT como o `localize`: o campo EN
+ * do admin mostra o que está no banco, e vazio quando ainda não há tradução.
+ */
+export function storedText(value: LocalizedText | undefined, locale: Locale): string {
+  if (value === undefined) {
+    return '';
+  }
+  if (!isLocalizedObject(value)) {
+    return locale === 'pt' ? value : '';
+  }
+  return (locale === 'pt' ? value.pt : value.en) ?? '';
+}
+
+/**
+ * Um campo traduzível do inspector: PT em `data-field="<field>"` e EN ao lado
+ * em `data-field="<field>-en"` (#72).
+ */
+export function localizedInputs(field: string, label: string, value: LocalizedText): string {
+  return `<div class="inspector__locales">
+        <label class="inspector__label"><span>${escapeHtml(label)} <span class="inspector__locale">PT</span></span>
+          <input type="text" data-field="${escapeHtml(field)}" value="${escapeHtml(storedText(value, 'pt'))}" />
+        </label>
+        <label class="inspector__label"><span>${escapeHtml(label)} <span class="inspector__locale">EN</span></span>
+          <input type="text" data-field="${escapeHtml(field)}-en" value="${escapeHtml(storedText(value, 'en'))}" placeholder="${EN_FALLBACK_HINT}" />
+        </label>
+      </div>`;
 }
 
 const toastTimers = new WeakMap<HTMLElement, number>();

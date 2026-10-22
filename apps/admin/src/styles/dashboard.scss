@@ -375,7 +375,8 @@
   color: rgba(245, 245, 240, 0.7);
 }
 
-.inspector__label input {
+.inspector__label input,
+.inspector__media-alts input {
   padding: 0.45rem 0.55rem;
   border: 1px solid rgba(245, 245, 240, 0.16);
   background: #111;
@@ -387,6 +388,23 @@
 // Slug recusado (já usado nesta ou na outra listagem, #61).
 .inspector__label input[aria-invalid='true'] {
   border-color: $color-accent;
+}
+
+.inspector__locales {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.inspector__locales > *,
+.inspector__locales input {
+  min-width: 0;
+}
+
+.inspector__locale {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: rgba(245, 245, 240, 0.45);
 }
 
 .inspector__hint {
@@ -423,6 +441,24 @@
   gap: 0.45rem;
   align-items: center;
   margin-bottom: 0.45rem;
+}
+
+.inspector__media-alts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.inspector__media-alts label {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.inspector__media-alts input {
+  min-width: 0;
 }
 
 .inspector__media img {

@@ -222,7 +222,7 @@ Textos que o site mostra em PT e EN — `site.json` (SEO, `/about`, `/contato`),
 "title": { "pt": "Cartaz da exposição", "en": "Exhibition poster" }
 ```
 
-A string sozinha vale como PT, e um `en` ausente ou vazio mostra o PT. O admin ainda edita só o PT (os campos EN chegam na #72) e preserva o EN que já estiver no documento.
+A string sozinha vale como PT, e um `en` ausente ou vazio mostra o PT. O admin edita PT e EN lado a lado (#72): EN vazio aparece como "usa o PT" e não grava nada (apagar um EN existente volta o campo a `{ pt }`); editar um idioma preserva o outro. Hoje são o título e o alt das peças do Acervo e o título e o alt das mídias de cada case; o `site.json` ainda não tem tela no admin (#130).
 
 Para deixar todo o banco no formato `{ pt }`:
 

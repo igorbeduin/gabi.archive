@@ -37,7 +37,7 @@ Todo campo traduzível é `Localized<T> = T | { pt: T; en?: T }`, com `T` = `str
 - **Linhas do manifesto** (`about.manifesto[].lines`) são traduzidas **em bloco** (`{ pt: string[], en: string[] }`), não linha a linha: a tradução quase nunca quebra nas mesmas linhas.
 - **O que não traduz:** nomes próprios e chaves (`slug`, `key`, `site.name`, título da listagem de Directory, `date`, `client`), e `site.locale`, que a #70 deriva do idioma da página.
 - **Mapa dos campos:** `SITE_LOCALIZED_PATHS`, `ARCHIVE_LOCALIZED_PATHS`, `SHOWCASE_LOCALIZED_PATHS` (caminhos com `*` para listas e registros). A leitura não precisa deles (o formato `{ pt, en? }` se reconhece sozinho); a migração precisa, porque uma string não diz se é traduzível.
-- **Escrita no admin até a #72:** `setLocalized(value, 'pt', texto)` troca o PT e mantém o EN; um valor antigo continua string enquanto ninguém traduzir. O `title` do índice (`db.json`) é sempre o PT.
+- **Escrita no admin:** `setLocalized(value, locale, texto)` troca um idioma e mantém o outro; um valor antigo continua string enquanto ninguém traduzir, e apagar o EN volta o campo a `{ pt }`. Desde a #72 o inspector mostra PT e EN lado a lado (`localizedInputs` em `apps/admin/src/lib/board-ui.ts`), com o EN vazio como "usa o PT". O `title` do índice (`db.json`) e o da listagem de Directory são sempre o PT.
 - **Migração:** `npm run db:migrate-locales` lê os documentos **do R2** (nunca do mirror), converte cada valor antigo em `{ pt }`, valida antes e depois e mostra quantos campos mudam por documento. Só grava com `--push`. Rodar de novo não muda nada.
 
 ## Consequências

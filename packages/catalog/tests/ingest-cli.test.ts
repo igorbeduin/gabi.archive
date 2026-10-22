@@ -119,7 +119,13 @@ function ingest(...extra: string[]) {
   return run(['--only=projetos', `--projetos=${projetos}`, ...extra]);
 }
 
-describe('db:ingest (#46)', () => {
+/**
+ * Cada teste faz `spawn` do CLI (uma inicialização do Node + leitura do "R2"),
+ * o que sob carga passa dos 5 s padrão do Vitest (#113).
+ */
+const CLI_TIMEOUT = 30_000;
+
+describe('db:ingest (#46)', { timeout: CLI_TIMEOUT }, () => {
   it('reads the previous state from R2, not from the mirror', async () => {
     const { status, out } = await ingest('--mode=merge', '--dry-run');
     expect(status, out).toBe(0);
@@ -142,9 +148,14 @@ describe('db:ingest (#46)', () => {
     expect(out).toContain('--allow-remove');
   });
 
-  it('publishes with --allow-remove, or with merge, without tripping the guard', async () => {
-    expect((await ingest('--push', '--allow-remove', '--dry-run')).status).toBe(0);
-    expect((await ingest('--mode=merge', '--push', '--dry-run')).status).toBe(0);
+  it('publishes a replace with --allow-remove without tripping the guard', async () => {
+    const { status, out } = await ingest('--push', '--allow-remove', '--dry-run');
+    expect(status, out).toBe(0);
+  });
+
+  it('publishes a merge without tripping the guard', async () => {
+    const { status, out } = await ingest('--mode=merge', '--push', '--dry-run');
+    expect(status, out).toBe(0);
   });
 
   it('refuses --offline with --push', async () => {

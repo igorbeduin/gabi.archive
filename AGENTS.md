@@ -30,8 +30,9 @@ npm run build:web
 npm run build:admin
 npm run preview     # serve dist do web (exige build:web)
 npm run storybook   # Storybook do web em localhost:6006
-npm run lint
-npm run lint:fix
+npm run lint        # Biome (biome check .): lint + formatação
+npm run lint:fix    # Biome com --write: corrige lint e formatação
+npm run format      # Biome, só formatação
 npm run typecheck
 npm test            # Vitest em todos os workspaces
 npm run test:e2e        # Playwright do portfólio
@@ -61,6 +62,10 @@ Antes de dar qualquer trabalho por concluído:
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build:web && npm run build:admin && npm run test:e2e
 ```
+
+**Lint e formatação são só Biome** (`biome.json`). O projeto **não** usa Prettier nem ESLint: não rode `npx prettier`/`npx eslint` nem leve em conta o que eles dizem. Formatação errada se corrige com `npm run lint:fix`.
+
+**A validação vale pelo código de saída, nunca pela saída vazia.** Rode cada comando de forma que o código fique visível (ex.: `npm run lint; echo "exit=$?"`) e só siga com `exit=0`. Com o hook `rtk` ativo, rode a validação com `rtk proxy <cmd>`; fora da máquina do usuário (na nuvem, por exemplo) o `rtk` não existe e o comando roda direto. O mesmo vale para o `npm ci` e para comandos em background: confira o código de saída e o fim do log antes de seguir. Se o `npm ci` falhar no worktree, relate no PR em vez de seguir validando com dependências erradas, e não reaproveite o `node_modules` de outro checkout sem conferir que o `package-lock.json` é o mesmo.
 
 ## Regras obrigatórias
 
@@ -182,7 +187,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 - Uma issue = uma branch = um PR, num **worktree** próprio criado do checkout principal: `git fetch` e `git worktree add -b fix/N-… ../gabi.archive-N origin/main` (ao retomar uma branch que já existe no remoto, parta de `origin/<branch>`). Não edite nem troque de branch no checkout principal.
 - **Checkout principal** (`~/Coding/gabi.archive`): é o ponto de partida padrão (onde o agente e o usuário abrem a sessão) e fica na `main`, atualizado e limpo, sem stashes nem branches parados. Na `main` e limpo, o agente pode rodar `git pull --ff-only`. Se estiver em outra branch, sujo ou com stashes, não mexa nem descarte: relate ao usuário (no modo autônomo, no relatório da execução) e siga no worktree.
 - Depois do merge, remova o worktree e a branch local **desta** issue; é rotina e não precisa de confirmação. Não remova worktrees de outras issues: podem estar em andamento.
-- Valide localmente (lint, typecheck, unit, build e os E2E relevantes) antes do PR. Commit e PR em português; PR com "Por quê / O que muda / Validação" e `Closes #N`.
+- Valide localmente (lint, typecheck, unit, build e os E2E relevantes) antes do PR, julgando cada comando pelo código de saída (ver "Comandos"). Commit e PR em português; PR com "Por quê / O que muda / Validação" e `Closes #N`.
 - **Prova do comportamento:** toda solução vem com o melhor teste possível para provar o comportamento pedido — E2E quando é algo visível no site ou no admin, unitário para lógica pura, os dois quando couber. O teste precisa falhar sem a correção. O "Validação" do PR diz qual teste prova o quê.
 - **Code review por outro agente:** todo PR passa por um review de outro agente (sem contexto da implementação, lendo a issue, o `AGENTS.md` e o diff) antes de pedir o merge. Achados relevantes são corrigidos na mesma branch; os descartados ficam justificados no PR.
 - Espere o CI do PR ficar verde e corrija na mesma branch. **Com o review tratado e o CI verde, o agente faz o merge (squash) sozinho**, sem pedir aprovação (decisão do usuário, 21/10/2026). Depois do merge, confira o CI da `main`, que publica site e/ou admin.
@@ -207,7 +212,8 @@ Quando o agente roda sozinho (execução agendada do épico #100), as regras aci
 
 - Node: `.node-version` (24.18); o Astro 7.4 exige >= 22.22.
 - `astro dev`/`astro preview` dentro de um agente sobem em background (ver acima); o mesmo `env -u …` vale para os E2E do site.
-- O hook `rtk` filtra saída de lint/diff/teste: use `rtk proxy <cmd>` para ver a saída crua.
+- O hook `rtk` filtra saída de lint/diff/teste e já escondeu erro de formatação que depois quebrou o job `quality` do CI (#98, #122): use `rtk proxy <cmd>` e julgue pelo código de saída, não pela saída vazia.
+- Lint e formatação são só Biome (`npm run lint`, `npm run lint:fix`, `npm run format`). Prettier e ESLint não fazem parte do projeto: avisos deles não valem.
 - E2E instáveis conhecidos: `TiltOnScroll` da Home, re-init do scroll do Acervo, `admin-save-prunes-media` e `admin-still-upload` na suíte inteira. Rode isolado antes de concluir que quebrou.
 - O adapter do Cloudflare acrescenta bindings sozinho; ao mexer em `astro.config.mjs` ou `wrangler.jsonc`, confira `apps/web/dist/server/wrangler.json` (KV de sessão e Images estão desligados de propósito: o token do CI não tem essas permissões).
 

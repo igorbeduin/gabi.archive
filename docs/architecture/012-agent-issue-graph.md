@@ -1,6 +1,6 @@
 # ADR 012: grafo de issues e seleção da próxima tarefa do agente autônomo
 
-**Status:** aceita (21/10/2026) · Issues: #100 (épico), #101, #102 · Relacionada: #99 (auto-merge)
+**Status:** aceita (21/10/2026) · Issues: #100 (épico), #101, #102, #103 · Relacionada: #99 (auto-merge)
 
 ## Contexto
 
@@ -33,7 +33,7 @@ Grafo nativo do GitHub, lido por um script determinístico (`scripts/agent/next-
 2. Prontas: todas as dependências fechadas.
 3. Prioridade efetiva = a maior entre a própria (`P0` > `P1` > `P2` > `P3`; sem label = `P2`) e a de todas as issues abertas que dependem dela, direta ou transitivamente — uma `P3` que bloqueia uma `P0` anda como `P0`.
 4. Ordem: prioridade efetiva → quantidade de issues abertas que ela destrava (transitivo) → prioridade própria → número da issue.
-5. Ciclo de dependências: as issues do ciclo saem da fila e o ciclo é reportado para triagem humana.
+5. Ciclo de dependências: as issues do ciclo saem da fila; a rotina aplica `needs-triage` e comenta o ciclo para um humano resolver.
 
 ### Execução
 

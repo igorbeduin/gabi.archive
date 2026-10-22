@@ -161,7 +161,7 @@ GitHub Issues + PRs de `igorbeduin/gabi.archive`, via `gh`. Ver `docs/agents/iss
 
 ### Triage labels
 
-Cinco papéis (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) mais tipo (`bug`/`feat`/`chore`/`docs`/`content`). Ver `docs/agents/triage-labels.md`.
+Cinco papéis (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) mais tipo (`bug`/`feat`/`chore`/`docs`/`content`). Ver `docs/agents/triage-labels.md`. Prioridade (`P0`–`P3`) e as labels do agente autônomo (`agent-wip`, `agent-blocked`) também estão lá.
 
 ### Domain docs
 

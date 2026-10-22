@@ -1,13 +1,14 @@
 ---
-import { resolveMediaUrl } from '@gabi/catalog';
+import { localizeDocument, resolveMediaUrl } from '@gabi/catalog';
 import Layout from '@layouts/Layout.astro';
 import Showcase from '@pages-content/Showcase/Showcase.astro';
 
 // Lido na requisição (ADR 011): só existe o case listado em db.json.
-const caseData = await Astro.locals.db.showcase(Astro.params.slug ?? '');
-if (!caseData) {
+const stored = await Astro.locals.db.showcase(Astro.params.slug ?? '');
+if (!stored) {
   return Astro.rewrite('/404');
 }
+const caseData = localizeDocument(stored, Astro.locals.locale);
 const firstImage = caseData.media.find((m) => m.type === 'image' || m.type === 'gif')?.src;
 const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
 ---

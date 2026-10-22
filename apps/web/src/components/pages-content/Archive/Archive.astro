@@ -7,7 +7,11 @@ import ArchiveLightbox from './components/ArchiveLightbox/ArchiveLightbox.astro'
  * Acervo via catálogo async no build (ADR 008 / Milestone 9).
  * Designer edita `packages/catalog/db/archive.manifest.json` (order + items).
  */
-const items = listArchiveEntries(await Astro.locals.db.catalog('archive')).map((item) => ({
+const items = listArchiveEntries(
+  await Astro.locals.db.catalog('archive'),
+  undefined,
+  Astro.locals.locale
+).map((item) => ({
   ...item,
   ext: item.ext ?? ('jpg' as const),
 }));

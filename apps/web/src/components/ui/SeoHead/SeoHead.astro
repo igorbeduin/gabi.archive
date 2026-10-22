@@ -3,11 +3,12 @@
  * Defaults (nome, descrição, autoria, imagem de OG) vêm de `site.json` no
  * banco de mídia — ADR 010. O Layout resolve o documento e passa aqui.
  */
-import { resolveMediaUrl, type SiteConfig } from '@gabi/catalog';
+import { type ResolvedSiteConfig, resolveMediaUrl } from '@gabi/catalog';
 
 interface Props {
   title: string;
-  site: SiteConfig['site'];
+  /** Already in the page's locale (`localizeDocument`). */
+  site: ResolvedSiteConfig['site'];
   description?: string;
   image?: string;
   type?: 'website' | 'article';

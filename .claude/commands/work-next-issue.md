@@ -22,7 +22,7 @@ Use o `gh` do ambiente, **só com `gh api repos/igorbeduin/gabi.archive/…`** (
 | Comentários | `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] \| {id, created_at, body}'` |
 | Comentar (issue ou PR) | `gh api -X POST repos/igorbeduin/gabi.archive/issues/N/comments -F body=@arquivo.md` |
 | Pôr / tirar label (issue ou PR) | `gh api -X POST repos/igorbeduin/gabi.archive/issues/N/labels -f 'labels[]=agent-wip'` / `gh api -X DELETE repos/igorbeduin/gabi.archive/issues/N/labels/agent-wip` |
-| Issues com uma label (inclui PRs: têm `pull_request`) | `gh api 'repos/igorbeduin/gabi.archive/issues?state=open&labels=agent-wip&per_page=100' --jq '.[] \| {number, pr: (.pull_request != null), labels: [.labels[].name]}'` |
+| Issues com uma label (inclui PRs: têm `pull_request`) | `gh api 'repos/igorbeduin/gabi.archive/issues?state=open&labels=agent-wip&per_page=100' --paginate --jq '.[] \| {number, pr: (.pull_request != null), labels: [.labels[].name]}'` |
 | PRs abertos | `gh api 'repos/igorbeduin/gabi.archive/pulls?state=open&per_page=100' --paginate --jq '.[] \| {number, branch: .head.ref, draft, body, labels: [.labels[].name]}'` |
 | Estado de um PR | `gh api repos/igorbeduin/gabi.archive/pulls/PR --jq '{draft, mergeable, mergeable_state, sha: .head.sha}'` |
 | Abrir PR (já pronto, não rascunho) | `gh api -X POST repos/igorbeduin/gabi.archive/pulls -f title=… -f head=<branch> -f base=main -F body=@pr.md --jq .number` |

@@ -108,6 +108,15 @@ describe('coleta REST (#124)', () => {
     );
   });
 
+  it('drops an issue repeated across pages (page-number pagination shifts)', () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => issue(200 - i));
+    // Uma issue nova entrou entre as páginas: a última da 1ª página volta no topo da 2ª.
+    const { api } = fakeApi({ [`repos/${SLUG}/issues`]: [...page1, issue(101), issue(100)] });
+    const numbers = fetchOpenIssues(SLUG, api).map((i) => i.number);
+    assert.equal(numbers.length, 101);
+    assert.equal(new Set(numbers).size, numbers.length);
+  });
+
   it('next-issue.mjs does not call GraphQL nor `gh repo view` (403 in the cloud)', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const source = ['scripts/agent/next-issue.mjs', 'scripts/agent/collect.mjs']

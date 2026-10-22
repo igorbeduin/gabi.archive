@@ -37,7 +37,9 @@ function repoSlug() {
   return slugFromRemote(execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }));
 }
 
-const ghApi = (path) => JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8' }));
+// A listagem REST traz o corpo de cada issue: 100 por página passa fácil do 1 MB padrão.
+const ghApi = (path) =>
+  JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
 
 function main() {
   const input = flag('input');

@@ -46,8 +46,10 @@ const toNode = (issue, slug) => ({
 /** Issues abertas (sem PRs) com labels, sub-issues e bloqueadoras. */
 export function fetchOpenIssues(slug, api) {
   const base = `repos/${slug}/issues`;
+  // Paginação por número: uma issue aberta/fechada entre páginas pode repetir um item.
+  const seen = new Set();
   return paginate(api, `${base}?state=open`)
-    .filter((issue) => !issue.pull_request)
+    .filter((issue) => !issue.pull_request && !seen.has(issue.number) && seen.add(issue.number))
     .map((issue) => {
       // Os resumos vêm na listagem: só busca as relações de quem tem alguma.
       const hasSubIssues = (issue.sub_issues_summary?.total ?? 1) > 0;

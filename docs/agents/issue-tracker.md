@@ -77,7 +77,7 @@ Achado fora do escopo durante o trabalho vira issue nova (`needs-triage`, com co
 | `changes` | só push | Filtro de caminhos que decide quais deploys rodam |
 | `deploy-web` / `deploy-admin` | só push, depois de `quality` + `e2e` | `deploy-web.yml` (Worker) e `deploy-admin.yml` (Pages) |
 
-**O que bloqueia o merge:** `quality` e `e2e` verdes no último commit do PR. Isso é **convenção**, não trava do GitHub: branch protection em repositório privado exige plano pago (ver `AGENTS.md`, "O que não tocar"). A única trava técnica é o hook local `.githooks/pre-push`, que impede push direto na `main`. Por isso o agente confere `gh pr checks` antes de qualquer merge.
+**O que bloqueia o merge:** `quality` e `e2e` verdes no último commit do PR. Isso é **convenção**, não trava do GitHub: branch protection em repositório privado exige plano pago (ver `AGENTS.md`, "O que não tocar"). A única trava técnica é o hook local `.githooks/pre-push`, que impede push direto na `main`. Por isso o agente confere os checks do último commit do PR (`gh api …/commits/<sha>/check-runs`, ver `.claude/commands/work-next-issue.md`) antes de qualquer merge.
 
 E2E instáveis conhecidos estão no `AGENTS.md` ("Armadilhas conhecidas"): rode isolado antes de concluir que quebrou; se for instável de verdade, rode o job de novo, não ignore.
 

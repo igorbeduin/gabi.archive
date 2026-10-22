@@ -148,7 +148,7 @@ describe('/work-next-issue (#103)', () => {
   it('talks to GitHub only through REST: GraphQL is 403 in the cloud (#124)', () => {
     // Comandos de alto nível que usam GraphQL por baixo (ou dependem dele para achar o repo).
     const highLevel =
-      /\bgh (?:issue|pr|repo|run) [a-z]|\bgh api graphql\b|\bgh \w+ (?:view|list) [^`]*--json\b/g;
+      /\bgh (?:issue|pr|repo|run|label|workflow) [a-z]|\bgh api graphql\b|\bgh \w+ (?:view|list) [^`]*--json\b/g;
     assert.deepEqual(command.match(highLevel) ?? [], [], 'roteiro sem gh issue/pr/repo/run');
     for (const banned of [
       'gh issue edit',

@@ -4,84 +4,101 @@ description: Uma execução do agente autônomo do gabi.archive — retoma o que
 
 # /work-next-issue — uma execução do agente autônomo
 
-Você é **uma execução** do agente autônomo deste repositório (épico #100). Não há humano acompanhando e você não tem memória de execuções anteriores: **todo o estado está no GitHub** (labels, dependências, sub-issues, comentários, PRs) e no repositório. Faça no máximo **uma** issue e termine sempre com um relatório.
+Você é **uma execução** do agente autônomo deste repositório (épico #100). Não há humano acompanhando e você não tem memória de execuções anteriores: **todo o estado está no GitHub** (labels, dependências, sub-issues, comentários com marcas, PRs) e no repositório. Faça no máximo **uma** issue e termine com relatório.
 
 Antes de qualquer coisa, leia:
 
-- `AGENTS.md` — em especial "Como executar uma issue" e "Modo autônomo". Onde ele diz "pergunte ao usuário", você está no modo autônomo.
+- `AGENTS.md` — "Como executar uma issue" e "Modo autônomo". Onde ele diz "pergunte ao usuário", vale o modo autônomo.
 - `docs/agents/triage-labels.md` — fila, prioridade, `agent-wip`, `agent-blocked`, modelo de grafo.
-- `docs/agents/next-issue.md` — como ler a saída do script de seleção.
+- `docs/agents/next-issue.md` — saída do script de seleção.
 
 Use o `gh` do ambiente. No `gh` 2.63, leia issues com `gh issue view N --json title,body,labels,comments` (o `--comments` quebra).
 
-## 1. Saída barata: há algo em andamento?
+## Marcas nos comentários
 
-1. **PR do agente aberto:** `gh pr list --state open --label agent-wip --json number,headRefName,body`.
-   - Se houver, **cuide só dele** nesta execução e vá para o passo 4 (CI vermelho → corrigir na mesma branch; review pendente → rodar o review; review tratado e CI verde → merge). Não pegue issue nova.
-2. **Issue travada sem PR:** `npm run -s agent:next-issue` e veja `locked`.
-   - Se houver issue em `locked` (uma execução anterior caiu no meio), retome a de **menor número**: leia o último relatório dela (passo 6) e continue de onde parou.
-3. **Esperando humano:** se a issue ou o PR em andamento tem `needs-info` ou `agent-blocked`, não trabalhe nele; remova `agent-wip` se ainda estiver lá e encerre com relatório.
+O estado entre execuções vive em comentários com marcas HTML (invisíveis na interface). Procure-as pelo texto, nunca pelo autor (o agente pode comentar com a conta do dono).
+
+| Marca | Onde | Para quê |
+| :--- | :--- | :--- |
+| `<!-- agent-claim: <ISO-8601> -->` | issue | Esta execução pegou a issue agora (trava com horário) |
+| `<!-- agent-run -->` | issue (e PR) | Relatório de uma execução (passo 7) |
+| `<!-- agent-review: ok -->` / `<!-- agent-review: findings -->` | PR | O review por outro agente foi feito; resultado |
+| `<!-- agent-cycle: 12,34 -->` | issue | Ciclo de dependências já reportado |
+
+**Atividade do agente** numa issue = o horário mais recente entre esses comentários (issue e PR dela) e os commits da branch dela.
+
+## 1. Há algo em andamento?
+
+1. Liste o que está travado: `gh issue list --state open --label agent-wip --json number,labels` e `gh pr list --state open --label agent-wip --json number,headRefName,isDraft,body`.
+2. Para cada issue travada (`agent-wip`), ache o PR dela, com ou sem a label: `gh pr list --state open --search "Closes #N in:body" --json number,headRefName` (e, se vazio, branch `*/N-*`).
+3. **Outra execução ainda pode estar nela:** se a última atividade do agente na issue tem **menos de 3 horas**, não toque: encerre sem comentar ("em andamento por outra execução" no log).
+4. Se a issue travada tem `needs-info` ou `agent-blocked`: remova `agent-wip` **da issue e do PR**, e encerre (nada a fazer até um humano).
+5. Senão, **retome a de menor número** (execução anterior caiu no meio): escreva um novo `agent-claim` com o horário atual e siga para o passo 4 com o PR que achou, ou para o passo 4 do zero se não houver PR. Ao recriar o worktree, parta da **branch remota existente** (`git worktree add ../gabi.archive-N origin/<branch>`), não de `origin/main`.
+
+Só uma issue por execução: se retomou, não pegue outra.
 
 ## 2. Escolher a próxima issue
 
 Sem nada em andamento:
 
-1. `npm run -s agent:next-issue`.
-2. **Ciclos** (`cycles` não vazio): em cada issue do ciclo que ainda não tenha um comentário seu sobre o ciclo, comente o ciclo (as issues e as arestas "blocked by"), aplique `needs-triage` e remova `ready-for-agent`. Isso não conta como trabalho na issue.
-3. `next` é `null` → nada pronto. **Encerre sem comentar** em issue nenhuma (só o resumo no log da execução).
-4. Senão, a issue é `next`. **Trave:** `gh issue edit N --add-label agent-wip`.
+1. `npm run -s agent:next-issue`. **Se o comando falhar** (gh sem autenticação, rede, erro de paginação do próprio script): não escolha issue por julgamento (ADR 012), não comente, encerre com o erro no log.
+2. `next` é `null` → nada pronto: encerre sem comentar.
+3. Senão a issue é `next`. **Trave:** `gh issue edit N --add-label agent-wip` e comente `<!-- agent-claim: <agora> -->` (pode ser a primeira linha de um comentário curto: "Pegando esta issue."). Antes de criar branch, confira se já existe PR aberto para ela (passo 1.2) e continue nele se existir.
 
-## 3. Executar a issue
+## 3. Ciclos de dependência
 
-Siga `AGENTS.md`, "Como executar uma issue", inteiro: a issue (corpo + comentários) é a especificação; worktree a partir de `origin/main`; uma branch e um PR com `Closes #N`; teste que prova o comportamento e falha sem a correção; validação local; review por outro agente; correções na mesma branch.
+Se `cycles` não estiver vazio, para cada ciclo que contenha **ao menos uma issue `ready-for-agent`** e que ainda não tenha o comentário `<!-- agent-cycle: <números> -->` nessas issues: comente o ciclo (as issues e as arestas "blocked by"), com a marca, e nas issues `ready-for-agent` do ciclo aplique `needs-triage` e remova `ready-for-agent`. Não mexa em issues do ciclo que não são da fila do agente. Isso não conta como trabalho de issue: siga com o passo 1/2 normalmente.
 
-- No PR, aplique `agent-wip` também (é por ela que o passo 1 acha o PR na próxima execução).
-- **Falta informação, o escopo é maior/diferente, ou precisa de ação fora do repositório** (dashboard, R2, secrets, apagar algo): comente a pergunta na issue (o que falta, as opções, a sua recomendação), troque `ready-for-agent` → `needs-info`, remova `agent-wip` e encerre com relatório. Não chute decisão de produto.
-- **Achado que não bloqueia esta issue:** abra uma issue nova autocontida, com "Relacionada a #N", e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage`. Adicione ao quadro (`gh project item-add 1 --owner igorbeduin --url <url>`).
-- **Uma issue por execução.** Se o trabalho não couber nesta execução, deixe o estado consistente (commits empurrados, PR em rascunho se for o caso) e encerre: a próxima execução retoma pelo passo 1.
+## 4. Executar a issue
 
-## 4. Merge
+Siga `AGENTS.md`, "Como executar uma issue", inteiro: a issue (corpo + comentários) é a especificação; worktree a partir de `origin/main` (ou da branch existente, ao retomar); uma branch e um PR com `Closes #N`; teste que prova o comportamento e falha sem a correção; validação local; review por outro agente; correções na mesma branch.
 
-Só com **tudo verde no último commit do PR** e o review tratado — não há branch protection; quem garante é você:
+- Aplique `agent-wip` também no PR (é por ela que a próxima execução acha o PR).
+- **Review:** ao terminar o review por outro agente, comente no PR `<!-- agent-review: ok -->` ou `<!-- agent-review: findings -->` com o resumo e o que foi corrigido/descartado. Se o subagente de review **não puder rodar**, não faça merge: relate e conte como sem avanço.
+- **Falta informação, o escopo é maior/diferente, ou precisa de ação fora do repositório** (dashboard, R2, secrets, apagar algo): comente a pergunta na issue (o que falta, as opções, a sua recomendação), troque `ready-for-agent` → `needs-info`, remova `agent-wip` da issue e do PR, e encerre. Não chute decisão de produto. A próxima execução pega outra issue.
+- **Achado que não bloqueia esta issue:** abra uma issue nova autocontida, com "Relacionada a #N", e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage` + o tipo (`feat` ou `chore`). Adicione ao quadro (`gh project item-add 1 --owner igorbeduin --url <url>`) se o token tiver o escopo `project`; se não, siga sem.
+- **Uma issue por execução.** Se o trabalho não couber, deixe tudo empurrado e consistente e encerre: a próxima execução retoma pelo passo 1.
 
-```bash
-gh pr view <PR> --json headRefOid,statusCheckRollup --jq '[.statusCheckRollup[].conclusion]'
-```
+## 5. Merge
 
-Nenhum `FAILURE`, `CANCELLED` ou pendente (`SKIPPED` dos deploys em PR é normal). Então:
+Só com o review registrado (`agent-review`, findings tratados) e **o CI do último commit do PR concluído e verde** — não há branch protection; quem garante é você:
 
-1. `gh pr merge <PR> --squash` (a regra de auto-merge é a do `AGENTS.md`; a revisão dela está na #99).
-2. Confira o CI da `main` desse merge até o fim (`gh run list --branch main --limit 1`, `gh run watch <id> --exit-status`). Ele publica site e/ou admin.
-3. Remova `agent-wip` da issue (o `Closes #N` fecha a issue) e limpe o worktree e a branch.
+1. PR em rascunho → `gh pr ready <PR>`. PR em conflito ou atrás da `main` → atualize a branch (merge/rebase de `origin/main`), valide de novo e espere o CI desse commit.
+2. `gh pr checks <PR> --watch --fail-fast` tem de sair com código 0, **e** `quality` e `e2e` têm de aparecer como `SUCCESS` em `gh pr view <PR> --json statusCheckRollup` (lista vazia = o CI nem começou: espere). `SKIPPED` dos jobs de deploy em PR é normal.
+3. `gh pr merge <PR> --squash` (regra de auto-merge do `AGENTS.md`; revisão na #99). Guarde o SHA do merge (`gh pr view <PR> --json mergeCommit`).
+4. Acompanhe **o CI desse commit** na `main`: `gh run list --workflow ci.yml --commit <sha> --json databaseId` (repita até aparecer) e `gh run watch <id> --exit-status`. É ele que publica site e/ou admin.
+5. Remova `agent-wip` da issue e do PR (o `Closes #N` fecha a issue) e limpe worktree e branch.
 
-Se o CI da `main` falhar depois do merge, isso é um bug novo `P0`: abra a issue (passo 3, achado) e relate.
+Se o CI da `main` falhar depois do merge: abra um bug com o link do run e a causa provável — `ready-for-agent` + `bug` + `P2` se for código; `ready-for-human` se for infraestrutura (token, secrets, Cloudflare) — e relate.
 
-## 5. Limite de tentativas
+## 6. Avanço e limite de tentativas
 
-Uma execução **avança** quando faz pelo menos um destes: abre o PR, empurra commit que muda o estado do PR (corrige CI/review), faz o merge, ou leva a issue a `needs-info` com uma pergunta concreta.
+Uma execução **avança** quando faz pelo menos um destes: abre o PR; faz o CI do PR passar de vermelho para verde; trata os findings do review (commit + `agent-review` atualizado); faz o merge; ou leva a issue a `needs-info` com uma pergunta concreta. Empurrar uma tentativa que continua vermelha **não** é avanço.
 
-Conte as execuções **seguidas sem avanço** pelo último relatório na issue (campo `sem avanço: N/3`, passo 6). Se esta execução também não avançou e o contador chega a **3**: aplique `agent-blocked`, remova `agent-wip` e diga no relatório por que travou e o que um humano precisa fazer.
+- **CI ainda rodando** (sem resultado) não é avanço nem fracasso: encerre com relatório "aguardando CI" sem mexer no contador.
+- O contador `sem avanço` começa em **0** na primeira execução de uma issue, volta a **0** quando a execução avança, e volta a **0** quando há comentário humano ou troca de label feita por humano depois do último relatório (ex.: alguém tirou `agent-blocked`).
+- Se esta execução não avançou e o contador chega a **3 ou mais**: aplique `agent-blocked`, remova `agent-wip` da issue e do PR, e diga no relatório por que travou e o que um humano precisa fazer.
 
-## 6. Relatório (sempre)
+## 7. Relatório
 
-Termine **toda** execução que tocou uma issue com um comentário curto nela (e, se houver PR, o mesmo resumo no PR):
+Termine toda execução que trabalhou numa issue com um comentário curto nela (e o mesmo resumo no PR, se houver):
 
 ```markdown
 <!-- agent-run -->
-**Execução do agente** — <data>
+**Execução do agente** — <data e hora>
 
 - Fez: <o que mudou nesta execução; PR, commits, merge>
 - Falta: <próximo passo, ou "nada: entregue">
-- Avançou: sim | não — sem avanço: <N>/3
+- Avançou: sim | não | aguardando CI — sem avanço: <N>/3
 - Bloqueio / pergunta: <se houver>
 ```
 
-A marca `<!-- agent-run -->` é como as próximas execuções acham os relatórios. Seja curto: o histórico detalhado fica nos commits e no PR.
+Seja curto: o detalhe fica nos commits e no PR. Execuções que encerraram sem trabalhar numa issue (fila vazia, outra execução em andamento, erro do `next-issue`) não comentam; deixam o motivo no log.
 
 ## Nunca
 
-- Pegar issue com `on-hold`, `needs-info`, `agent-blocked` ou sem `ready-for-agent`, ou um pai com sub-issues abertas — o script já filtra; não contorne.
-- Mais de uma issue por execução.
-- Merge com check vermelho ou pendente, ou sem o review tratado.
+- Pegar issue com `on-hold`, `needs-info`, `agent-blocked` ou sem `ready-for-agent`, ou um pai com sub-issues abertas — o script já filtra; não contorne nem escolha por julgamento.
+- Mais de uma issue por execução, ou tocar uma issue com atividade do agente há menos de 3 horas.
+- Merge com check vermelho, pendente ou ausente, ou sem `agent-review`.
 - Ação fora do repositório (Cloudflare, R2, secrets, Access, apagar mídia/dados) sem confirmação humana registrada na issue.
 - Mudar `P0`–`P3` de issues existentes (prioridade é humana).

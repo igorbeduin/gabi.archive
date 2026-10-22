@@ -3,46 +3,86 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { EXCLUDING_LABELS, LOCK_LABEL } from './select.mjs';
+import { EXCLUDING_LABELS, LOCK_LABEL, PRIORITIES } from './select.mjs';
 
 /**
- * A rotina `/work-next-issue` (#103) é texto: este teste impede que ela cite
- * script, doc ou label que não existe mais (renomeado, apagado).
+ * A rotina `/work-next-issue` (#103) é texto que um agente sem supervisão
+ * segue: este teste impede que ela cite script, doc, seção ou label que não
+ * existe, e que perca as marcas de que as execuções dependem.
  */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const command = readFileSync(join(ROOT, '.claude/commands/work-next-issue.md'), 'utf8');
-const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-const triage = readFileSync(join(ROOT, 'docs/agents/triage-labels.md'), 'utf8');
+const read = (path) => readFileSync(join(ROOT, path), 'utf8');
+const command = read('.claude/commands/work-next-issue.md');
+const pkg = JSON.parse(read('package.json'));
+const triage = read('docs/agents/triage-labels.md');
+const agents = read('AGENTS.md');
+
+/** Labels que a fila conhece: as documentadas em triage-labels.md e as do script. */
+const knownLabels = new Set([
+  ...[...triage.matchAll(/`([a-z]+(?:-[a-z]+)+|P[0-3])`/g)].map((m) => m[1]),
+  LOCK_LABEL,
+  ...EXCLUDING_LABELS,
+  ...PRIORITIES,
+  'bug',
+  'feat',
+  'chore',
+]);
+const LABEL_LIKE = /^(?:agent|ready|needs|on)-[a-z-]+$|^P[0-3]$/;
+/** Nomes das marcas de comentário (`agent-claim`, `agent-run`…): não são labels. */
+const MARKERS = new Set([...command.matchAll(/<!-- (agent-[a-z]+)/g)].map((m) => m[1]));
 
 describe('/work-next-issue (#103)', () => {
   it('only runs npm scripts that exist', () => {
-    const scripts = [...command.matchAll(/npm run -s ([\w:-]+)/g)].map((m) => m[1]);
+    const scripts = [...command.matchAll(/npm run (?:-s )?([\w:-]+)/g)].map((m) => m[1]);
     assert.ok(scripts.includes('agent:next-issue'));
     for (const name of scripts) {
       assert.ok(pkg.scripts[name], `npm script ${name}`);
     }
   });
 
-  it('points to docs and files that exist', () => {
-    const paths = [...command.matchAll(/`((?:docs|scripts)\/[^`\s]+|AGENTS\.md)`/g)].map(
+  it('points to files and AGENTS.md sections that exist', () => {
+    const paths = [...command.matchAll(/`((?:docs|scripts|\.claude)\/[^`\s]+|AGENTS\.md)`/g)].map(
       (m) => m[1]
     );
     assert.ok(paths.length >= 3);
     for (const path of paths) {
       assert.ok(existsSync(join(ROOT, path)), path);
     }
+    for (const section of ['Como executar uma issue', 'Modo autônomo']) {
+      assert.ok(command.includes(section), `comando cita "${section}"`);
+      assert.ok(agents.includes(section), `AGENTS.md tem "${section}"`);
+    }
   });
 
-  it('uses the labels the queue documents and the selection script knows', () => {
+  it('every label it applies or checks is a label the queue knows (no typos)', () => {
+    const cited = [...command.matchAll(/`([^`\s]+)`/g)]
+      .map((m) => m[1])
+      .filter((t) => LABEL_LIKE.test(t) && !MARKERS.has(t));
+    assert.ok(cited.includes(LOCK_LABEL) && cited.includes('agent-blocked'));
+    for (const label of cited) {
+      assert.ok(knownLabels.has(label), `label desconhecida: ${label}`);
+    }
     for (const label of [LOCK_LABEL, ...EXCLUDING_LABELS, 'ready-for-agent', 'needs-triage']) {
-      assert.ok(command.includes(`\`${label}\``), `comando cita ${label}`);
       assert.ok(triage.includes(label), `triage-labels documenta ${label}`);
     }
   });
 
-  it('ends every run with the agent-run report marker and the 3-run limit', () => {
-    assert.ok(command.includes('<!-- agent-run -->'));
-    assert.match(command, /sem avanço: <N>\/3/);
-    assert.match(command, /\*\*3\*\*/);
+  it('keeps the state markers and the report fields the next runs parse', () => {
+    for (const marker of [
+      '<!-- agent-claim:',
+      '<!-- agent-run -->',
+      '<!-- agent-review:',
+      '<!-- agent-cycle:',
+    ]) {
+      assert.ok(command.includes(marker), marker);
+    }
+    assert.match(command, /- Avançou: sim \| não \| aguardando CI — sem avanço: <N>\/3/);
+    assert.match(command, /chega a \*\*3 ou mais\*\*/);
+  });
+
+  it('guards the merge on finished, green checks of the PR and the CI of the merge commit', () => {
+    assert.match(command, /gh pr checks <PR> --watch --fail-fast/);
+    assert.match(command, /`quality` e `e2e` têm de aparecer como `SUCCESS`/);
+    assert.match(command, /gh run list --workflow ci\.yml --commit <sha>/);
   });
 });

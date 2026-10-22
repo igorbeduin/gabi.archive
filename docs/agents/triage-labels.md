@@ -17,7 +17,7 @@ Uma issue nova nasce com `needs-triage` + um tipo. Só entra na fila do agente d
 
 ## Prioridade
 
-`P0` crítico (produção quebrada ou dado em risco) · `P1` alta · `P2` normal · `P3` baixa. **Sem label `P*` vale `P2`.** A prioridade só ordena a fila; quem decide o que pode ser pego são as labels de triagem e o grafo (abaixo). Classificar as issues é decisão humana: o agente não aplica `P*` por conta própria, exceto na issue que ele mesmo abre (bug achado no caminho → `P2`).
+`P0` crítico (produção quebrada ou dado em risco) · `P1` alta · `P2` normal · `P3` baixa. **Sem label `P*` vale `P2`.** A prioridade só ordena a fila; quem decide o que pode ser pego são as labels de triagem e o grafo (abaixo). Classificar as issues é decisão humana: o agente não aplica `P*` por conta própria, exceto na issue que ele mesmo abre (bug achado no caminho → `P2`, inclusive falha do CI da `main` depois de um merge seu).
 
 ## Labels do agente autônomo (#100)
 

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -213,5 +215,58 @@ describe('/work-next-issue (#103)', () => {
       'sem Prettier nem ESLint'
     );
     assert.equal(pkg.scripts.lint, 'biome check .');
+  });
+
+  it('resumes a remote branch on a local branch, not a detached HEAD (#121)', () => {
+    // Os comandos de retomada que o roteiro e o AGENTS.md mandam rodar.
+    const resume = /`(git worktree add [^`]*origin\/<branch>)`/g;
+    const commands = [...command.matchAll(resume), ...agents.matchAll(resume)].map((m) => m[1]);
+    assert.equal(commands.length, 2, 'roteiro e AGENTS.md citam o comando de retomada');
+
+    const tmp = mkdtempSync(join(tmpdir(), 'resume-worktree-'));
+    const env = {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'agent',
+      GIT_AUTHOR_EMAIL: 'agent@example.com',
+      GIT_COMMITTER_NAME: 'agent',
+      GIT_COMMITTER_EMAIL: 'agent@example.com',
+    };
+    const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' });
+    try {
+      // Remoto com a branch de uma execução anterior, e um clone novo (a próxima execução).
+      const remote = join(tmp, 'remote.git');
+      git(tmp, 'init', '-q', '--bare', '-b', 'main', remote);
+      const seed = join(tmp, 'seed');
+      git(tmp, 'clone', '-q', remote, seed);
+      git(seed, 'commit', '-q', '--allow-empty', '-m', 'base');
+      git(seed, 'push', '-q', 'origin', 'HEAD:main', 'HEAD:refs/heads/fix/1-x');
+      const clone = join(tmp, 'clone');
+      git(tmp, 'clone', '-q', remote, clone);
+
+      commands.forEach((cmd, i) => {
+        const dir = join(tmp, `gabi.archive-${i}`);
+        const args = cmd
+          .replaceAll('<branch>', 'fix/1-x')
+          .replace('../gabi.archive-N', dir)
+          .split(' ')
+          .slice(1);
+        git(clone, ...args);
+        assert.match(git(clone, 'worktree', 'list'), new RegExp(`${dir} +\\w+ \\[fix/1-x\\]`), cmd);
+        git(dir, 'commit', '-q', '--allow-empty', '-m', `retomada ${i}`);
+        git(dir, 'push', '-q');
+        assert.equal(
+          git(remote, 'rev-parse', 'fix/1-x'),
+          git(dir, 'rev-parse', 'HEAD'),
+          `${cmd}: git push sem argumentos publica a branch`
+        );
+        // Libera a branch local para o próximo comando, como numa execução nova.
+        git(clone, 'worktree', 'remove', '--force', dir);
+        git(clone, 'branch', '-q', '-D', 'fix/1-x');
+      });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

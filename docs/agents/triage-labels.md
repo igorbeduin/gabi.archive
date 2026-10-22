@@ -38,5 +38,5 @@ A ordem entre elas vem do grafo nativo do GitHub (decisão de 21/10/2026, ADR 01
 | **Sub-issue** | Decomposição do trabalho | O pai **nunca** é escolhido enquanto tiver filhas abertas |
 | "Relacionada a #N" (texto) | Contexto | Nenhum |
 
-Entre as prontas, a ordem é calculada por script (`scripts/agent/next-issue.mjs`, #102), não por julgamento: prioridade efetiva (a maior entre a issue e tudo o que depende dela, transitivamente) → quantas issues ela destrava → prioridade própria → número da issue.
+Entre as prontas, a ordem é calculada por script (`npm run agent:next-issue`, ver [`next-issue.md`](./next-issue.md)), não por julgamento: prioridade efetiva (a maior entre a issue e tudo o que depende dela, transitivamente) → quantas issues ela destrava → prioridade própria → número da issue.
 

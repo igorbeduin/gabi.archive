@@ -1,0 +1,69 @@
+# Acorda o agente autônomo (#100) quando uma issue fica pronta (#118).
+#
+# As execuções rodam numa tarefa agendada na nuvem do Claude Code (de hora em
+# hora, como reserva). Essas tarefas não aceitam gatilho de issue do GitHub,
+# então este workflow chama o endpoint `/fire` da tarefa quando:
+#   - a label `ready-for-agent` é aplicada; ou
+#   - `on-hold`, `needs-info` ou `agent-blocked` sai de uma issue que tem
+#     `ready-for-agent`.
+#
+# Secrets: CLAUDE_AGENT_FIRE_URL e CLAUDE_AGENT_FIRE_TOKEN (criados na #104).
+# Sem eles o job termina com sucesso e um aviso. Como pausar e o limite de
+# disparos: docs/agents/agent-wake.md.
+name: Agent wake
+
+on:
+  issues:
+    types: [labeled, unlabeled]
+
+# Não lê nem escreve no repositório: só faz uma chamada HTTP.
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    # Rajada de labels na mesma issue → um disparo só: o run novo cancela o que
+    # ainda espera no debounce.
+    concurrency:
+      group: agent-wake-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Debounce
+        run: sleep 30
+      - name: Fire
+        id: fire
+        env:
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          ISSUE: ${{ github.event.issue.number }}
+          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+          FIRE_URL: ${{ secrets.CLAUDE_AGENT_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.CLAUDE_AGENT_FIRE_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "$ACTION:$LABEL" in
+            labeled:ready-for-agent) ;;
+            unlabeled:on-hold | unlabeled:needs-info | unlabeled:agent-blocked)
+              if ! printf '%s' "$ISSUE_LABELS" | grep -q '"ready-for-agent"'; then
+                echo "#$ISSUE sem ready-for-agent: nada a acordar."
+                exit 0
+              fi
+              ;;
+            *)
+              echo "$ACTION $LABEL em #$ISSUE: nada a acordar."
+              exit 0
+              ;;
+          esac
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "::warning::CLAUDE_AGENT_FIRE_URL/CLAUDE_AGENT_FIRE_TOKEN ausentes: o agente não foi acordado (#$ISSUE)."
+            exit 0
+          fi
+          curl --silent --show-error --fail-with-body --max-time 30 \
+            -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H 'anthropic-beta: experimental-cc-routine-2026-04-01' \
+            -H 'anthropic-version: 2023-06-01' \
+            -H 'Content-Type: application/json' \
+            -d "{\"text\": \"issue #$ISSUE ficou pronta\"}"
+          echo
+          echo "Agente acordado por #$ISSUE ($ACTION $LABEL)."

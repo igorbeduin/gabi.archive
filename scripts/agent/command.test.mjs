@@ -139,10 +139,15 @@ describe('/work-next-issue (#103)', () => {
     assert.match(first, /`ready-for-agent` e sem `on-hold`\/`needs-info`\/`agent-blocked`/);
     // É do agente só o PR com as marcas que o próprio agente escreve.
     assert.match(first, /`<!-- agent-run -->` ou `<!-- agent-review:`/);
-    assert.match(first, /Recoloque `agent-wip` na issue e no PR/);
     assert.match(first, /\*\*PR sem essas marcas é de um humano\*\*/);
-    for (const marker of ['<!-- agent-run -->', '<!-- agent-review:']) {
-      assert.ok(MARKERS.has(marker.slice(5).replace(/[ :].*$/, '')), `marca conhecida: ${marker}`);
+    assert.match(first, /basta um sem marca para não tocar/);
+    // A trava só volta ao retomar, depois da conferência das 3 horas (item 3).
+    assert.doesNotMatch(first, /Recoloque `agent-wip`/);
+    const fifth = resume.slice(resume.indexOf('\n5. '));
+    assert.match(fifth, /recoloque `agent-wip` na issue e no PR; escreva um novo `agent-claim`/);
+    // As marcas que identificam o PR do agente são escritas no PR.
+    for (const marker of ['agent-run', 'agent-review']) {
+      assert.match(command, new RegExp(`^\\| \`<!-- ${marker}[^|]*\\| [^|]*\\bPR\\b`, 'm'), marker);
     }
     assert.match(command, /issue `locked` cujo PR aberto não tem marca do agente/);
   });

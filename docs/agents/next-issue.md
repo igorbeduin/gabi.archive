@@ -25,7 +25,7 @@ Precisa do `gh` autenticado com leitura do repositório. Repositório: `GITHUB_R
 - `next`: a issue a pegar, ou `null` se nada está pronto.
 - `order`: todas as prontas, na ordem, com o motivo da posição (prioridade efetiva e de onde veio, quantas destrava, prioridade própria).
 - `skipped`: as da fila do agente que ficaram de fora e por quê (label `on-hold`/`needs-info`/`agent-blocked`, sub-issues abertas, bloqueio, ciclo). Issues sem `ready-for-agent` nem aparecem.
-- `locked`: issues com `agent-wip` (uma execução em andamento). Ficam fora da `order`; a rotina (#103) retoma uma issue travada antes de pedir outra.
+- `locked`: issues com `agent-wip` (uma execução em andamento) **ou** com PR aberto que as fecha (`(?i)\b(closes|fixes|resolves) #N\b` no corpo do PR, #136). Lista de números, como na trama (igorbeduin/trama#14): o motivo é derivado por quem consome. Ficam fora da `order`. A rotina (#103) retoma uma issue travada antes de pedir outra; uma `locked` só por PR (sem `agent-wip`) ela só retoma se o PR é do agente (tem `<!-- agent-run -->` ou `<!-- agent-review:`), senão é de quem abriu o PR.
 - Quem consome: a rotina `/work-next-issue` (`.claude/commands/work-next-issue.md`).
 - `cycles`: ciclos de "blocked by" entre issues abertas. A rotina (#103) aplica `needs-triage` e comenta.
 
@@ -36,5 +36,5 @@ O script só enxerga relações **nativas** do GitHub: dependências ("Mark as b
 ## Código
 
 - `scripts/agent/select.mjs` — núcleo puro (grafo → ordem), testado em `scripts/agent/select.test.mjs` (`npm run test:agent`, também roda no `npm test`).
-- `scripts/agent/collect.mjs` — coleta pela REST (`GET …/issues?state=open`, sem os PRs; `…/issues/{n}/sub_issues` e `…/issues/{n}/dependencies/blocked_by` só quando o resumo da listagem diz que a issue tem alguma). Todas as listas são paginadas (100 por página). Bloqueadora de outro repositório bloqueia, mas não entra no grafo local. Testado com respostas simuladas em `scripts/agent/collect.test.mjs`.
+- `scripts/agent/collect.mjs` — coleta pela REST (`GET …/issues?state=open`, sem os PRs; `GET …/pulls?state=open` para saber que issues os PRs abertos fecham (campo `pullRequests` de cada issue); `…/issues/{n}/sub_issues` e `…/issues/{n}/dependencies/blocked_by` só quando o resumo da listagem diz que a issue tem alguma). Todas as listas são paginadas (100 por página). Bloqueadora de outro repositório bloqueia, mas não entra no grafo local. Testado com respostas simuladas em `scripts/agent/collect.test.mjs`.
 - `scripts/agent/next-issue.mjs` — descobre o repositório, chama a coleta e imprime o JSON.

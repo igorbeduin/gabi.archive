@@ -30,7 +30,7 @@ Uma issue nova nasce com `needs-triage` + um tipo. Só entra na fila do agente d
 
 ## A fila e o grafo de issues
 
-**Pode ser escolhida:** issue aberta com `ready-for-agent` e **sem** `on-hold`, `needs-info` nem `agent-blocked`.
+**Pode ser escolhida:** issue aberta com `ready-for-agent` e **sem** `on-hold`, `needs-info` nem `agent-blocked`. Com `agent-wip` ou com **PR aberto que a fecha** (`Closes #N` / `Fixes #N` / `Resolves #N` no corpo do PR) ela fica travada (`locked`), fora da ordem (#136, mesma regra da trama): o trabalho já é de alguém. O agente só retoma uma travada só por PR se o PR é dele (tem comentário `<!-- agent-run -->` ou `<!-- agent-review:`).
 
 A ordem entre elas vem do grafo nativo do GitHub (decisão de 21/10/2026, ADR 012):
 

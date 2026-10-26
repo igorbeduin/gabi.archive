@@ -43,9 +43,32 @@ const toNode = (issue, slug) => ({
   ...(repoOf(issue).toLowerCase() === slug.toLowerCase() ? {} : { foreign: repoOf(issue) }),
 });
 
-/** Issues abertas (sem PRs) com labels, sub-issues e bloqueadoras. */
+/** Mesma regra do roteiro `/work-next-issue` e da trama: `(?i)\b(closes|fixes|resolves) #N\b`. */
+const CLOSING = /\b(?:closes|fixes|resolves) #(\d+)\b/gi;
+
+/** Números das issues que o corpo de um PR fecha. */
+export function closedIssues(body) {
+  return [...new Set([...String(body ?? '').matchAll(CLOSING)].map((m) => Number(m[1])))];
+}
+
+/** Issue → PRs abertos que a fecham (`#136`): issue com PR aberto sai da fila. */
+function openPullRequestsByIssue(slug, api) {
+  const byIssue = new Map();
+  for (const pr of paginate(api, `repos/${slug}/pulls?state=open`)) {
+    for (const number of closedIssues(pr.body)) {
+      const prs = byIssue.get(number) ?? [];
+      if (!prs.includes(pr.number)) {
+        byIssue.set(number, [...prs, pr.number]);
+      }
+    }
+  }
+  return byIssue;
+}
+
+/** Issues abertas (sem PRs) com labels, sub-issues, bloqueadoras e PRs abertos que as fecham. */
 export function fetchOpenIssues(slug, api) {
   const base = `repos/${slug}/issues`;
+  const pullRequests = openPullRequestsByIssue(slug, api);
   // Paginação por número: uma issue aberta/fechada entre páginas pode repetir um item.
   const seen = new Set();
   return paginate(api, `${base}?state=open`)
@@ -65,6 +88,7 @@ export function fetchOpenIssues(slug, api) {
               toNode(blocker, slug)
             )
           : [],
+        pullRequests: (pullRequests.get(issue.number) ?? []).sort((a, b) => a - b),
       };
     });
 }

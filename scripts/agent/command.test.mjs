@@ -128,6 +128,25 @@ describe('/work-next-issue (#103)', () => {
     assert.match(command, /novo `agent-claim` com o horário atual, faça a conferência de empate/);
   });
 
+  it('resumes an agent PR that lost agent-wip, never a human PR (#136)', () => {
+    const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
+    const first = resume.slice(resume.indexOf('1. '), resume.indexOf('\n2. '));
+    // O passo 1.1 olha também o `locked` do script, não só a label.
+    assert.match(
+      first,
+      /`locked` na saída de `npm run -s agent:next-issue` \*\*sem\*\* `agent-wip`/
+    );
+    assert.match(first, /`ready-for-agent` e sem `on-hold`\/`needs-info`\/`agent-blocked`/);
+    // É do agente só o PR com as marcas que o próprio agente escreve.
+    assert.match(first, /`<!-- agent-run -->` ou `<!-- agent-review:`/);
+    assert.match(first, /Recoloque `agent-wip` na issue e no PR/);
+    assert.match(first, /\*\*PR sem essas marcas é de um humano\*\*/);
+    for (const marker of ['<!-- agent-run -->', '<!-- agent-review:']) {
+      assert.ok(MARKERS.has(marker.slice(5).replace(/[ :].*$/, '')), `marca conhecida: ${marker}`);
+    }
+    assert.match(command, /issue `locked` cujo PR aberto não tem marca do agente/);
+  });
+
   it('turns a pending human action into a ready-for-human issue cited in the report (#116)', () => {
     const run = command.split(/^## /m).find((s) => s.startsWith('4. '));
     assert.match(run, /Ação que um humano precisa fazer depois/);

@@ -4,6 +4,7 @@
  *
  * Entrada: as issues **abertas** do repositório, cada uma com
  *   { number, labels: string[], subIssues: {number, state}[], blockedBy: {number, state, foreign?}[] }
+ *   e, opcional, pullRequests: number[] (PRs abertos que a fecham, #136)
  * (`state` em maiúsculas: OPEN | CLOSED; a coleta normaliza o da REST). `foreign`
  * (`owner/repo`) marca uma bloqueadora de outro repositório: ela bloqueia, mas
  * não entra no grafo local (o número dela não é uma issue daqui).
@@ -134,7 +135,8 @@ export function selectNextIssue(issues) {
       skip(`label ${excluded}`);
       continue;
     }
-    if (labels.includes(LOCK_LABEL)) {
+    // Com PR aberto que a fecha, a issue é de quem abriu o PR (#136): sai da fila.
+    if (labels.includes(LOCK_LABEL) || (issue.pullRequests ?? []).length > 0) {
       locked.push(number);
       continue;
     }

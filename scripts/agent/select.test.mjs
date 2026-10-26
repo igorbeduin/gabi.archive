@@ -6,8 +6,12 @@ const OPEN = 'OPEN';
 const CLOSED = 'CLOSED';
 
 /** Issue aberta da fila do agente, com labels extras e arestas. */
-function issue(number, { labels = [], blockedBy = [], subIssues = [], ready = true } = {}) {
+function issue(
+  number,
+  { labels = [], blockedBy = [], subIssues = [], pullRequests, ready = true } = {}
+) {
   return {
+    ...(pullRequests ? { pullRequests } : {}),
     number,
     labels: ready ? ['ready-for-agent', ...labels] : labels,
     blockedBy: blockedBy.map(([n, state = OPEN, foreign]) => ({
@@ -159,6 +163,19 @@ describe('selectNextIssue (#102)', () => {
     const result = selectNextIssue([issue(1, { labels: ['agent-wip', 'P0'] }), issue(2)]);
     assert.equal(result.next, 2);
     assert.deepEqual(result.locked, [1]);
+  });
+
+  it('locks an issue that an open PR closes, even without agent-wip (#136)', () => {
+    const result = selectNextIssue([
+      issue(1, { labels: ['P0'], pullRequests: [7] }),
+      issue(2, { labels: ['needs-info'], pullRequests: [8] }),
+      issue(3, { labels: ['P1'], pullRequests: [] }),
+      issue(4, { labels: ['P3'] }),
+    ]);
+    assert.deepEqual(order(result), [3, 4]);
+    assert.deepEqual(result.locked, [1], 'lista de números, como na trama');
+    // A label que tira da fila continua valendo antes da trava.
+    assert.deepEqual(result.skipped, [{ number: 2, reason: 'label needs-info' }]);
   });
 
   it('a blocker from another repository blocks but does not join the local graph', () => {

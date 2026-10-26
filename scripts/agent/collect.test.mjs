@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { fetchOpenIssues, slugFromRemote } from './collect.mjs';
+import { closedIssues, fetchOpenIssues, slugFromRemote } from './collect.mjs';
 import { selectNextIssue } from './select.mjs';
 
 const SLUG = 'igorbeduin/gabi.archive';
@@ -63,6 +63,7 @@ describe('coleta REST (#124)', () => {
       [`repos/${SLUG}/issues/14/dependencies/blocked_by`]: [
         { number: 5, state: 'open', repository_url: 'https://api.github.com/repos/other/repo' },
       ],
+      [`repos/${SLUG}/pulls`]: [],
     });
 
     const issues = fetchOpenIssues(SLUG, api);
@@ -78,6 +79,7 @@ describe('coleta REST (#124)', () => {
         labels: ['ready-for-agent', 'P1'],
         subIssues: [],
         blockedBy: [{ number: 13, state: 'OPEN' }],
+        pullRequests: [],
       },
       {
         number: 12,
@@ -87,13 +89,21 @@ describe('coleta REST (#124)', () => {
           { number: 21, state: 'OPEN' },
         ],
         blockedBy: [],
+        pullRequests: [],
       },
-      { number: 13, labels: ['ready-for-agent', 'P2'], subIssues: [], blockedBy: [] },
+      {
+        number: 13,
+        labels: ['ready-for-agent', 'P2'],
+        subIssues: [],
+        blockedBy: [],
+        pullRequests: [],
+      },
       {
         number: 14,
         labels: ['ready-for-agent'],
         subIssues: [],
         blockedBy: [{ number: 5, state: 'OPEN', foreign: 'other/repo' }],
+        pullRequests: [],
       },
     ]);
     // Sem resumo positivo, nenhuma chamada extra por issue.
@@ -111,10 +121,59 @@ describe('coleta REST (#124)', () => {
   it('drops an issue repeated across pages (page-number pagination shifts)', () => {
     const page1 = Array.from({ length: 100 }, (_, i) => issue(200 - i));
     // Uma issue nova entrou entre as páginas: a última da 1ª página volta no topo da 2ª.
-    const { api } = fakeApi({ [`repos/${SLUG}/issues`]: [...page1, issue(101), issue(100)] });
+    const { api } = fakeApi({
+      [`repos/${SLUG}/issues`]: [...page1, issue(101), issue(100)],
+      [`repos/${SLUG}/pulls`]: [],
+    });
     const numbers = fetchOpenIssues(SLUG, api).map((i) => i.number);
     assert.equal(numbers.length, 101);
     assert.equal(new Set(numbers).size, numbers.length);
+  });
+
+  it('reads which issues an open PR closes, with the same regex as the routine (#136)', () => {
+    assert.deepEqual(closedIssues('Closes #12'), [12]);
+    assert.deepEqual(closedIssues('fixes #3, RESOLVES #4 e closes #3'), [3, 4]);
+    assert.deepEqual(closedIssues('Relacionada a #5; closes #50abc; closes#6; closes #'), []);
+    assert.deepEqual(closedIssues(null), []);
+  });
+
+  it('marks issues closed by open PRs (paginated) and locks them in the queue (#136)', () => {
+    const otherPrs = Array.from({ length: 100 }, (_, i) => ({
+      number: 500 + i,
+      body: 'Relacionada a #30',
+    }));
+    const { api, calls } = fakeApi({
+      [`repos/${SLUG}/issues`]: [
+        issue(30, ['ready-for-agent', 'P0']),
+        issue(31, ['ready-for-agent', 'P1']),
+        issue(32, ['ready-for-agent', 'P3']),
+        issue(40, ['ready-for-agent'], { pull_request: { url: 'x' } }),
+      ],
+      [`repos/${SLUG}/pulls`]: [
+        ...otherPrs,
+        { number: 41, body: 'Por quê…\n\nCloses #31' },
+        { number: 40, body: 'Fixes #30' },
+        { number: 42, body: null },
+      ],
+    });
+
+    const issues = fetchOpenIssues(SLUG, api);
+
+    assert.ok(
+      calls.some((path) => /^repos\/[^?]+\/pulls\?state=open&per_page=100&page=2$/.test(path)),
+      'pediu a 2ª página dos PRs abertos'
+    );
+    assert.deepEqual(
+      issues.map((i) => [i.number, i.pullRequests]),
+      [
+        [30, [40]],
+        [31, [41]],
+        [32, []],
+      ]
+    );
+    const result = selectNextIssue(issues);
+    assert.equal(result.next, 32, 'a P0 e a P1 têm PR aberto: sobra a P3');
+    assert.deepEqual(result.locked, [30, 31]);
   });
 
   it('next-issue.mjs does not call GraphQL nor `gh repo view` (403 in the cloud)', () => {

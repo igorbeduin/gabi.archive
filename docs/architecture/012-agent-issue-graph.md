@@ -34,10 +34,16 @@ Grafo nativo do GitHub, lido por um script determinístico (`scripts/agent/next-
 3. Prioridade efetiva = a maior entre a própria (`P0` > `P1` > `P2` > `P3`; sem label = `P2`) e a de todas as issues abertas que dependem dela, direta ou transitivamente — uma `P3` que bloqueia uma `P0` anda como `P0`.
 4. Ordem: prioridade efetiva → quantidade de issues abertas que ela destrava (transitivo) → prioridade própria → número da issue.
 5. Ciclo de dependências: as issues do ciclo saem da fila; a rotina aplica `needs-triage` e comenta o ciclo para um humano resolver.
+6. Travadas (`locked`, fora da ordem): com `agent-wip` ou com PR aberto que as fecha (`Closes/Fixes/Resolves #N` no corpo). Decisão de 23/10/2026 (#136): a regra é a mesma da trama (igorbeduin/trama#14), para que a "Próxima do agente" que a trama mostra seja a que o agente pega.
 
 ### Execução
 
 Uma issue por vez, com trava (`agent-wip`) e limite de 3 execuções sem avanço (`agent-blocked`). Precisa de humano → pergunta na issue + `needs-info` + segue para a próxima. Detalhes operacionais em `docs/agents/triage-labels.md` e na rotina `/work-next-issue` (#103).
+
+### Estado da implementação
+
+- Seleção: `scripts/agent/select.mjs` (núcleo puro) e `scripts/agent/collect.mjs` (coleta REST de issues, sub-issues, dependências e PRs abertos), via `npm run agent:next-issue` (#102, #124). Trava por PR aberto desde a #136.
+- Execução: rotina `/work-next-issue` (#103). No passo 1 ela também retoma uma issue `locked` só por PR quando o PR é do agente (marcas `agent-run`/`agent-review`); PR sem marca é de um humano e não é tocado (#136).
 
 ## Consequências
 

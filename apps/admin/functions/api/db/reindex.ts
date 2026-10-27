@@ -10,6 +10,7 @@ import {
   buildDatabaseIndex,
   DB_DOCUMENT,
   dbObjectKey,
+  directorySlugs,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
@@ -73,8 +74,9 @@ export async function onRequestPost(context: { env: Env }): Promise<Response> {
     ]);
 
     // Only listed projects are indexed: a case document left behind by a
-    // deletion must not become a public /showcase page.
-    const listed = new Set([...branding.order, ...trabalhos.order]);
+    // deletion must not become a public /showcase page. Compare slugs, not the
+    // `order` ids: a project created in the admin keeps `projeto-<ts>` as id (#89).
+    const listed = new Set([...directorySlugs(branding), ...directorySlugs(trabalhos)]);
     const cases = [];
     for (const key of await listShowcaseKeys(bucket)) {
       const object = await bucket.get(key);

@@ -1,6 +1,7 @@
 export {
   DB_DOCUMENT,
   dbObjectKey,
+  directorySlugs,
   mediaObjectKeys,
   parseArchiveManifest,
   parseColagensManifest,

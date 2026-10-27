@@ -298,6 +298,50 @@ describe('music catalog (#39)', () => {
     assert.equal(withMusic.catalogs.music.count, 1);
   });
 
+  it('reindex indexes a listed case by its slug, not by its item id (#89)', async () => {
+    const directory = (category: string, items: Record<string, string>) =>
+      JSON.stringify({
+        version: 1,
+        catalog: 'directory',
+        category,
+        order: Object.keys(items),
+        items: Object.fromEntries(
+          Object.entries(items).map(([id, slug]) => [
+            id,
+            { id, slug, title: slug, category, hover: { key: `showcase/${slug}/hover` } },
+          ])
+        ),
+      });
+    const caseDocument = (slug: string) => JSON.stringify({ ...showcaseCase, title: slug, slug });
+    const store = new Map<string, string>([
+      ['catalogs/archive.manifest.json', JSON.stringify({ ...archiveManifest })],
+      // Created in the admin: the id stays `projeto-<ts>` while the slug follows the title.
+      [
+        'catalogs/branding.manifest.json',
+        directory('branding', { 'projeto-abc': 'estudio-aurora' }),
+      ],
+      ['catalogs/trabalhos.manifest.json', directory('trabalhos', {})],
+      ['catalogs/showcase/estudio-aurora.json', caseDocument('estudio-aurora')],
+      // A leftover case whose slug matches a listed id must stay out.
+      ['catalogs/showcase/projeto-abc.json', caseDocument('projeto-abc')],
+    ]);
+    const bucket: R2BucketLike = {
+      ...memoryBucket(store),
+      async list(options) {
+        const prefix = options?.prefix ?? '';
+        const keys = [...store.keys()].filter((key) => key.startsWith(prefix));
+        return { objects: keys.map((key) => ({ key })) };
+      },
+    };
+
+    assert.equal((await onReindexPost({ env: { R2_BUCKET: bucket } })).status, 200);
+    const index = JSON.parse(store.get('catalogs/db.json') || '{}');
+    assert.deepEqual(
+      index.projects.map((project: { slug: string }) => project.slug),
+      ['estudio-aurora']
+    );
+  });
+
   it('DELETE media removes a music object', async () => {
     const store = new Map<string, string>([['music/lullaby-abc.mp3', 'bytes']]);
     const res = await onRequestDelete({

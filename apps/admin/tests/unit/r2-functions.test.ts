@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].ts';
+import { onRequestPost as onCheckPost } from '../../functions/api/db/check.ts';
 import { onRequestPost as onReindexPost } from '../../functions/api/db/reindex.ts';
 import { onRequestGet as onOrphansGet } from '../../functions/api/media/orphans.ts';
 import { onRequestPost as onPrunePost } from '../../functions/api/media/prune.ts';
@@ -10,6 +11,7 @@ import { onRequestDelete } from '../../functions/api/media.ts';
 import { onRequestPut as onShowcasePut } from '../../functions/api/showcase/[slug].ts';
 import type { R2BucketLike } from '../../functions/lib/bucket.ts';
 import { fetchCatalogFromR2 } from '../../src/lib/admin-api.ts';
+import { documentVersion, STALE_DOCUMENT_ERROR } from '../../src/lib/document-version.ts';
 
 const BINDING_ERROR = 'Binding R2 ausente neste ambiente.';
 
@@ -615,5 +617,175 @@ describe('POST /api/media/upload cache (#49)', () => {
         cacheControl: 'public, max-age=31536000, immutable',
       },
     });
+  });
+});
+
+/**
+ * Bucket com etag e `onlyIf.etagMatches`, como o R2: o put condicional que não
+ * casa devolve null e não grava. `beforePut` simula outra aba salvando entre a
+ * leitura e a escrita.
+ */
+function versionedBucket(store: Store, beforePut?: () => void): R2BucketLike {
+  const etags = new Map<string, number>();
+  let next = 1;
+  const write = (key: string, value: string) => {
+    store.set(key, value);
+    etags.set(key, next++);
+  };
+  for (const key of store.keys()) {
+    etags.set(key, next++);
+  }
+  return {
+    async get(key: string) {
+      const value = store.get(key);
+      if (value === undefined) {
+        return null;
+      }
+      return {
+        etag: String(etags.get(key)),
+        text: async () => value,
+        json: async () => JSON.parse(value) as unknown,
+      };
+    },
+    async put(key: string, value: unknown, options?: unknown) {
+      beforePut?.();
+      const match = (options as { onlyIf?: { etagMatches?: string } } | undefined)?.onlyIf
+        ?.etagMatches;
+      if (match !== undefined && String(etags.get(key)) !== match) {
+        return null;
+      }
+      write(key, String(value));
+      return {};
+    },
+    async delete(key: string) {
+      store.delete(key);
+    },
+    async list() {
+      return { objects: [] };
+    },
+  } as R2BucketLike;
+}
+
+function putArchive(store: Store, base: string | undefined, bucket = versionedBucket(store)) {
+  return onRequestPut({
+    request: new Request('https://admin.test/api/catalogs/archive', {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        ...(base === undefined ? {} : { 'x-base-version': base }),
+      },
+      body: JSON.stringify(archiveManifest),
+    }),
+    env: { R2_BUCKET: bucket },
+    params: { name: 'archive' },
+  });
+}
+
+describe('save from a stale tab (#93)', () => {
+  const key = 'catalogs/archive.manifest.json';
+  const newer = { ...archiveManifest, order: [], items: {} };
+
+  it('documentVersion ignores key order and whitespace', async () => {
+    const a = await documentVersion({ b: 1, a: { d: [1, 2], c: 'x' } });
+    const b = await documentVersion(JSON.parse('{ "a": { "c": "x", "d": [1, 2] }, "b": 1 }'));
+    assert.equal(a, b);
+    assert.notEqual(a, await documentVersion({ b: 1, a: { d: [2, 1], c: 'x' } }));
+  });
+
+  it('PUT catalog refuses when R2 holds another version and writes nothing', async () => {
+    const loaded = JSON.stringify(archiveManifest);
+    const store: Store = new Map([[key, JSON.stringify(newer, null, 2)]]);
+    const res = await putArchive(store, await documentVersion(JSON.parse(loaded)));
+    assert.equal(res.status, 409);
+    assert.equal((await readJson(res)).error, STALE_DOCUMENT_ERROR);
+    assert.deepEqual(JSON.parse(store.get(key) ?? ''), newer);
+  });
+
+  it('PUT catalog writes when R2 still holds the loaded version, and returns the new one', async () => {
+    const store: Store = new Map([[key, JSON.stringify(newer, null, 2)]]);
+    const res = await putArchive(store, await documentVersion(newer));
+    assert.equal(res.status, 200);
+    const body = await readJson(res);
+    assert.equal(body.version, await documentVersion(archiveManifest));
+    assert.deepEqual(JSON.parse(store.get(key) ?? ''), archiveManifest);
+  });
+
+  it('PUT catalog refuses "none" when the document now exists, and accepts it when absent', async () => {
+    const existing: Store = new Map([[key, JSON.stringify(newer)]]);
+    assert.equal((await putArchive(existing, 'none')).status, 409);
+    const empty: Store = new Map();
+    assert.equal((await putArchive(empty, 'none')).status, 200);
+    assert.equal(empty.has(key), true);
+  });
+
+  it('PUT catalog loses a write that lands between the check and the put', async () => {
+    const store: Store = new Map([[key, JSON.stringify(newer)]]);
+    let raced = false;
+    const bucket = versionedBucket(store, () => {
+      if (!raced) {
+        raced = true;
+        // A outra aba grava o mesmo conteúdo: o etag muda e o put condicional perde.
+        bucket.put(key, JSON.stringify(newer));
+      }
+    });
+    const res = await putArchive(store, await documentVersion(newer), bucket);
+    assert.equal(res.status, 409);
+    assert.deepEqual(JSON.parse(store.get(key) ?? ''), newer);
+  });
+
+  it('PUT without the header still writes (callers that do not track versions)', async () => {
+    const store: Store = new Map([[key, JSON.stringify(newer)]]);
+    assert.equal((await putArchive(store, undefined)).status, 200);
+    assert.deepEqual(JSON.parse(store.get(key) ?? ''), archiveManifest);
+  });
+
+  it('PUT showcase refuses a stale case', async () => {
+    const caseKey = 'catalogs/showcase/langart.json';
+    const store: Store = new Map([[caseKey, JSON.stringify({ ...showcaseCase, media: [] })]]);
+    const stale = await documentVersion({ ...showcaseCase, title: 'Antigo' });
+    const res = await onShowcasePut({
+      request: new Request('https://admin.test/api/showcase/langart', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'x-base-version': stale },
+        body: JSON.stringify({ ...showcaseCase, title: 'Novo' }),
+      }),
+      env: { R2_BUCKET: versionedBucket(store) },
+      params: { slug: 'langart' },
+    });
+    assert.equal(res.status, 409);
+    assert.equal(JSON.parse(store.get(caseKey) ?? '').title, 'Langart');
+  });
+
+  it('POST /api/db/check lists the documents that changed', async () => {
+    const store: Store = new Map([
+      [key, JSON.stringify(newer)],
+      ['catalogs/showcase/langart.json', JSON.stringify(showcaseCase)],
+    ]);
+    const check = (documents: Record<string, string | null>) =>
+      onCheckPost({
+        request: new Request('https://admin.test/api/db/check', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ documents }),
+        }),
+        env: { R2_BUCKET: versionedBucket(store) },
+      });
+
+    const fresh = await check({
+      'archive.manifest.json': await documentVersion(newer),
+      'showcase/langart.json': await documentVersion(showcaseCase),
+      'showcase/novo.json': null,
+    });
+    assert.deepEqual(await readJson(fresh), { stale: [] });
+
+    const stale = await check({
+      'archive.manifest.json': await documentVersion(archiveManifest),
+      'showcase/langart.json': null,
+    });
+    assert.deepEqual(await readJson(stale), {
+      stale: ['archive.manifest.json', 'showcase/langart.json'],
+    });
+
+    assert.equal((await check({ '../site.json': null })).status, 400);
   });
 });

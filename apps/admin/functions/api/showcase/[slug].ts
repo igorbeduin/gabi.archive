@@ -3,9 +3,13 @@ import {
   errorMessage,
   getBucket,
   json,
-  putDocument,
   R2_BINDING_MISSING_ERROR,
 } from '../../lib/bucket';
+import {
+  putDocumentIfUnchanged,
+  readBaseVersion,
+  STALE_DOCUMENT_ERROR,
+} from '../../lib/document-version';
 import { DB_DOCUMENT, dbObjectKey, parseShowcaseCase } from '../../lib/parse-catalog';
 import { isSafeR2ObjectKey } from '../../lib/safe-r2-key';
 
@@ -63,8 +67,11 @@ export async function onRequestPut(context: {
       return json({ error: R2_BINDING_MISSING_ERROR }, 503);
     }
 
-    await putDocument(bucket, key, parsed);
-    return json({ success: true, key });
+    const version = await putDocumentIfUnchanged(bucket, key, parsed, readBaseVersion(request));
+    if (version === null) {
+      return json({ error: STALE_DOCUMENT_ERROR }, 409);
+    }
+    return json({ success: true, key, version });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 400);
   }

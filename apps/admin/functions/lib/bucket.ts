@@ -1,6 +1,8 @@
 export const R2_BINDING_MISSING_ERROR = 'Binding R2 ausente neste ambiente.';
 
 export interface R2ObjectBodyLike {
+  /** Etag do objeto; o put com `onlyIf.etagMatches` usa (#93). */
+  etag?: string;
   json<T = unknown>(): Promise<T>;
   text(): Promise<string>;
 }

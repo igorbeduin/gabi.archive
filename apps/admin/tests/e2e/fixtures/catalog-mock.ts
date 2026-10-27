@@ -71,4 +71,8 @@ export async function mockCatalogApi(
 
   await page.route('**/catalogs/*.manifest.json', fulfillCatalog);
   await page.route('**/api/catalogs/*', fulfillCatalog);
+  // Conferência de versão do save de Branding/Trabalhos (#93): nada mudou no R2.
+  await page.route('**/api/db/check', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{"stale":[]}' })
+  );
 }

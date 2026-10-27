@@ -15,6 +15,8 @@ import {
 import { httpDbReader } from '@gabi/catalog/fetch';
 import {
   AdminApiError,
+  assertUnchanged,
+  type BaseVersion,
   type CatalogName,
   deleteShowcase,
   fetchCatalogFromR2,
@@ -40,6 +42,7 @@ import {
   uniqueId,
 } from '@lib/board-ui';
 import { isCleanSave, partialSaveMessage, writeDirectoryCases } from '@lib/directory-save';
+import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import {
   extFromFile,
@@ -119,6 +122,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   // Loaded from R2 with the manifest (no build-time copy): a case missing here
   // would be saved back as an empty one.
   let cases: Record<string, ShowcaseCase> = {};
+  /**
+   * Versões que esta aba carregou ou salvou por último (#93): o manifesto e
+   * cada case, pelo slug no R2. Slug sem entrada = case que não existia.
+   */
+  let manifestVersion: BaseVersion = null;
+  let caseVersions = new Map<string, BaseVersion>();
   let selectedId: string | null = null;
   let search = '';
   let dirty = false;
@@ -333,7 +342,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
     const remote = await fetchShowcaseFromR2(item.slug);
     if (remote && !dirty && selectedId === id) {
-      cases[item.slug] = remote;
+      cases[item.slug] = remote.showcase;
+      caseVersions.set(item.slug, remote.version);
       renderInspector();
     }
   }
@@ -390,8 +400,14 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     showToast(root, 'Anexo enviado.');
   }
 
-  /** Every case of the board, straight from R2. A read error aborts the load (404 = no case yet). */
-  async function loadCases(current: DirectoryManifest): Promise<Record<string, ShowcaseCase>> {
+  /**
+   * Every case of the board, straight from R2, with its version (#93). A read
+   * error aborts the load (404 = no case yet).
+   */
+  async function loadCases(current: DirectoryManifest): Promise<{
+    cases: Record<string, ShowcaseCase>;
+    versions: Map<string, BaseVersion>;
+  }> {
     const read = httpDbReader();
     const slugs = current.order
       .map((id) => current.items[id]?.slug)
@@ -399,12 +415,21 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const entries = await Promise.all(
       slugs.map(async (slug) => {
         const data = await read(DB_DOCUMENT.showcase(slug));
-        return [slug, data == null ? null : parseShowcaseCase(data)] as const;
+        if (data == null) {
+          return { slug, showcase: null, version: null };
+        }
+        return { slug, showcase: parseShowcaseCase(data), version: await documentVersion(data) };
       })
     );
-    return Object.fromEntries(
-      entries.filter((entry): entry is readonly [string, ShowcaseCase] => entry[1] !== null)
-    );
+    const loaded: Record<string, ShowcaseCase> = {};
+    const versions = new Map<string, BaseVersion>();
+    for (const entry of entries) {
+      versions.set(entry.slug, entry.version);
+      if (entry.showcase) {
+        loaded[entry.slug] = entry.showcase;
+      }
+    }
+    return { cases: loaded, versions };
   }
 
   /** A outra listagem no R2; null quando ela ainda não existe (404). */
@@ -432,11 +457,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
   async function loadFromR2() {
     try {
-      const loaded = parseDirectoryManifest(await fetchCatalogFromR2(catalogName));
+      const raw = await fetchCatalogFromR2(catalogName);
+      const loaded = parseDirectoryManifest(raw);
+      const loadedVersion = await documentVersion(raw);
       // Sem a outra listagem a board ainda abre; o save confere de novo.
       otherSlugs = directorySlugs(await fetchOtherListing().catch(() => null));
-      cases = await loadCases(loaded);
+      const stored = await loadCases(loaded);
+      cases = stored.cases;
+      caseVersions = stored.versions;
       manifest = loaded;
+      manifestVersion = loadedVersion;
       janitor.reset(mediaState(loaded));
       setR2Status(true);
       markDirty(false);
@@ -640,7 +670,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             `Slug já usado em ${otherLabel}: ${conflicts.join(', ')}. Troque o slug antes de salvar.`
           );
         }
-        await putCatalog(catalogName, current);
         const showcases = new Map<string, ShowcaseCase>();
         for (const id of current.order) {
           const item = current.items[id];
@@ -659,11 +688,31 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           cases[item.slug] = showcase;
           showcases.set(item.slug, showcase);
         }
+        // Outra aba pode ter salvo (e apagado mídias) depois que esta carregou:
+        // nada é gravado se o manifesto ou algum case mudou no R2 (#93).
+        const bases: Record<string, BaseVersion> = {
+          [DB_DOCUMENT.catalog(catalogName)]: manifestVersion,
+        };
+        for (const slug of showcases.keys()) {
+          bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
+        }
+        await assertUnchanged(bases);
+        manifestVersion = await putCatalog(catalogName, current, manifestVersion);
         // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
         const queued = [...pendingCaseDeletes];
         const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
         const result = await writeDirectoryCases(
-          { putShowcase, deleteShowcase, reindexDatabase },
+          {
+            putShowcase: async (slug, showcase) => {
+              const base = caseVersions.get(slug) ?? null;
+              caseVersions.set(slug, await putShowcase(slug, showcase, base));
+            },
+            deleteShowcase: async (slug) => {
+              await deleteShowcase(slug);
+              caseVersions.set(slug, null);
+            },
+            reindexDatabase,
+          },
           showcases,
           deletes
         );

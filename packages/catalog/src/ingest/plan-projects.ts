@@ -7,6 +7,7 @@ import type {
   ShowcaseCase,
   ShowcaseMediaItem,
 } from '../schemas.ts';
+import { declaredOver, savedOrDerived } from './inherit.ts';
 import {
   baseImageExtOf,
   DERIVATIVE_EXTS,
@@ -174,8 +175,16 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     // vem do Case salvo (R2, editado no admin); o nome da pasta é o último recurso.
     const saved = previousCases?.[slug];
     const savedItem = previousItems.get(slug);
-    const caseTitle = project.meta?.title || saved?.title || prettifyName(rest) || rest;
+    const caseTitle = project.meta?.title
+      ? declaredOver(saved?.title, project.meta.title)
+      : saved?.title || prettifyName(rest) || rest;
     const title = localize(caseTitle, 'pt') || prettifyName(rest) || rest;
+    /** Títulos com que o ingest pode ter gerado os alts salvos (para reconhecê-los). */
+    const derivedTitles = [
+      saved && localize(saved.title, 'pt'),
+      savedItem?.title,
+      prettifyName(rest) || rest,
+    ].filter((entry): entry is string => Boolean(entry));
     const category = project.meta?.category || project.category || defaultCategory;
 
     const media = project.files.filter((file) => isSupportedMedia(file.fileName));
@@ -212,7 +221,14 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
         key: coverKey,
         ...(cover.width ? { width: cover.width } : {}),
         ...(cover.height ? { height: cover.height } : {}),
-        alt: savedItem?.hover.alt || `${title} — prévia`,
+        alt: localize(
+          savedOrDerived(
+            savedItem?.hover.alt,
+            derivedTitles.map((before) => `${before} — prévia`),
+            `${title} — prévia`
+          ),
+          'pt'
+        ),
       },
     };
     ordered[category].push({
@@ -250,14 +266,24 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       caseMedia.push({
         type: kind,
         src: key,
-        alt: entry.alt || savedAlts.get(key) || altFor(title, entry.file, index),
+        alt: entry.alt
+          ? declaredOver(savedAlts.get(key), entry.alt)
+          : savedOrDerived(
+              savedAlts.get(key),
+              derivedTitles.map((before) => altFor(before, entry.file, index)),
+              altFor(title, entry.file, index)
+            ),
         fullWidth: entry.fullWidth ?? true,
         ...(entry.file.width ? { width: entry.file.width } : {}),
         ...(entry.file.height ? { height: entry.file.height } : {}),
       });
     });
 
-    const description = project.meta?.description ?? project.description ?? saved?.description;
+    const declaredDescription = project.meta?.description ?? project.description;
+    const description =
+      declaredDescription === undefined
+        ? saved?.description
+        : declaredOver(saved?.description, declaredDescription);
     cases.push({
       title: caseTitle,
       slug,

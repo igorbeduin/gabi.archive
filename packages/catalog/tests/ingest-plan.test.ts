@@ -131,7 +131,9 @@ describe('planArchive', () => {
     });
 
     expect(plan.manifest.items.flor.title).toEqual({ pt: 'Flor de Maio', en: 'May Flower' });
-    expect(plan.manifest.items.cavalo.title).toBe('Cavalo da pasta');
+    // O sidecar vence no PT; o EN do admin fica, e o alt derivado acompanha.
+    expect(plan.manifest.items.cavalo.title).toEqual({ pt: 'Cavalo da pasta', en: 'Saved horse' });
+    expect(plan.manifest.items.cavalo.alt).toBe('Cavalo da pasta');
   });
 
   it('lists the items a replace takes off the Acervo, and none in merge (#91)', () => {
@@ -538,12 +540,36 @@ describe('planProjects', () => {
       previousCases: { langart: saved },
     });
 
+    // A pasta só declara PT: o EN traduzido no admin fica (ADR 013).
     expect(plan.cases[0]).toMatchObject({
-      title: 'Da pasta',
+      title: { pt: 'Da pasta', en: 'From the admin' },
       description: 'Do descricao.txt',
       media: [{ alt: 'Alt da pasta' }],
     });
     expect(plan.manifests.branding.items.langart.title).toBe('Da pasta');
+  });
+
+  it('regenerates the alts the ingest derived when projeto.json renames the Case (#91)', () => {
+    const files = () => [file('capa.jpg'), file('IMG_0001.jpg'), file('IMG_0002.jpg')];
+    const before = planProjects({ projects: [project({ dirName: 'Langart', files: files() })] });
+    const saved = parseShowcaseCase(before.cases[0]);
+    // Derivado, mas traduzido no admin; o segundo foi reescrito à mão.
+    saved.media[0].alt = { pt: 'Langart — imagem 1', en: 'Langart — image 1' };
+    saved.media[1].alt = 'Escrito no admin';
+
+    const plan = planProjects({
+      projects: [
+        project({ dirName: 'Langart', meta: { title: 'Langart Estúdio' }, files: files() }),
+      ],
+      previous: before.manifests,
+      previousCases: { langart: saved },
+    });
+
+    expect(plan.cases[0].media.map((item) => item.alt)).toEqual([
+      { pt: 'Langart Estúdio — imagem 1', en: 'Langart — image 1' },
+      'Escrito no admin',
+    ]);
+    expect(plan.manifests.branding.items.langart.hover.alt).toBe('Langart Estúdio — prévia');
   });
 
   it('keeps admin-created Cases (id ≠ slug) in merge (#46)', () => {

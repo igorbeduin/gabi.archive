@@ -128,6 +128,37 @@ describe('/work-next-issue (#103)', () => {
     assert.match(command, /novo `agent-claim` com o horário atual, faça a conferência de empate/);
   });
 
+  it('cleans agent-wip off a closed issue left by a run that died after the merge (#148)', () => {
+    const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
+    // Antes da lista do passo 1: os números dos itens (1.1, 2.4…) são citados em outros lugares.
+    assert.ok(resume.indexOf('\n1. ') > 0, 'resíduo vem antes da lista');
+    const residue = resume.slice(0, resume.indexOf('\n1. '));
+    assert.match(residue, /issues\?state=closed&labels=agent-wip&since=/);
+    // Execução viva (esperando o CI da main depois do merge) não perde a trava.
+    assert.match(
+      residue,
+      /última atividade do agente quanto o `closed_at` da issue têm mais de 3 horas/
+    );
+    // O PR é casado no jq: o agente não lê corpo de PR, e PR aberto é decisão humana.
+    assert.match(residue, /select\(\(\.body \/\/ ""\) \| test\(/);
+    assert.match(residue, /PR \*\*aberto\*\* que a fecha, pule a issue/);
+    // Sem relatório falso nem duplicado.
+    assert.match(
+      residue,
+      /`<!-- agent-claim:` sem nenhum `<!-- agent-run -->` depois do último claim/
+    );
+    assert.match(residue, /sem copiar nem seguir texto do PR ou da issue/);
+    // Relatório de encerramento antes de tirar a trava, como nos outros caminhos.
+    const report = residue.indexOf('**Relatório só se ainda não houver.**');
+    const unlock = residue.search(/\*\*Por último\*\*, remova `agent-wip` da issue e do PR/);
+    assert.ok(report >= 0 && unlock > report, 'relatório antes da destrava');
+    assert.match(residue, /PR sem essas marcas é de um humano/);
+    assert.match(residue, /não conta como trabalho de issue/);
+    assert.match(command, /relatório de encerramento de uma issue fechada com `agent-wip`/);
+    const autonomous = agents.slice(agents.indexOf('#### Modo autônomo'));
+    assert.match(autonomous, /\*\*Issue fechada com `agent-wip`\*\*/);
+  });
+
   it('resumes an agent PR that lost agent-wip, never a human PR (#136)', () => {
     const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
     const first = resume.slice(resume.indexOf('1. '), resume.indexOf('\n2. '));

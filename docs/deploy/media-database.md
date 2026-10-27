@@ -256,6 +256,10 @@ Se a remoção falhar, o save continua valendo: o toast lista o que ficou, a boa
 
 **Órfãos antigos** (de antes do #60, ou de um save que fechou a aba no meio): **`/admin/limpeza`** lista os objetos sob os prefixos de mídia sem referência no banco e enviados há mais de 24 h (`GET /api/media/orphans`), e apaga depois de confirmar. Não precisa de token: usa o binding R2 das Functions do admin.
 
+## Sobre e contato (#130)
+
+Os textos de `/about`, `/contato` e os defaults de SEO (`catalogs/site.json`) se editam em **`/admin/site`** ("Sobre e contato", #130): manifesto, trajetória, clientes/branding, rodapé e SEO, com PT e EN lado a lado (EN vazio usa o PT, ADR 013). O save confere a versão como as boards (#93) e recusa se o `site.json` mudou no R2 desde que a tela carregou. O site lê o documento a cada requisição: não precisa de deploy.
+
 ## Música do site (#39)
 
 As faixas do player global são geridas só pelo painel, em **`/admin/music`**: enviar `.mp3`/`.ogg` (a duração é lida do arquivo), reordenar, editar título, artista e crédito/licença, escolher o modo (playlist em loop, aleatória, uma faixa em loop) e apagar. Salvar grava `catalogs/music.manifest.json`, reindexa o `db.json` e apaga do bucket os arquivos removidos ou trocados. O site lê o manifesto em runtime: não precisa de deploy nem de `db:pull`, e não há pasta de origem nem cópia no mirror.

@@ -1,0 +1,35 @@
+---
+import { isR2Active } from '@gabi/catalog';
+
+const hasR2 = isR2Active();
+---
+
+<div class="board" data-site-board>
+  <header class="board__toolbar">
+    <div class="board__heading">
+      <h1>Sobre e contato</h1>
+      <p>Textos de /about, /contato e SEO. EN vazio usa o PT.</p>
+    </div>
+    <div class="board__status">
+      <span class={`board__badge board__badge--r2 ${hasR2 ? 'is-connected' : ''}`} data-r2-status>
+        {hasR2 ? 'R2 Conectado' : 'R2 off'}
+      </span>
+    </div>
+    <div class="board__tools">
+      <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
+    </div>
+  </header>
+
+  <div class="site-form" data-site-form></div>
+
+  <div class="board__toast" data-toast role="status"></div>
+</div>
+
+<script>
+  import { mountSiteBoard } from '@lib/site-board';
+
+  const root = document.querySelector('[data-site-board]');
+  if (root instanceof HTMLElement) {
+    void mountSiteBoard(root);
+  }
+</script>

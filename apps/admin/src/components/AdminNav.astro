@@ -44,6 +44,13 @@ const siteHref = publicHref('/');
       Música
     </a>
     <a
+      href="/admin/site"
+      data-nav="site"
+      class:list={['admin-nav__link', path === '/admin/site' && 'is-active']}
+    >
+      Sobre e contato
+    </a>
+    <a
       href="/admin/limpeza"
       data-nav="limpeza"
       class:list={['admin-nav__link', path === '/admin/limpeza' && 'is-active']}

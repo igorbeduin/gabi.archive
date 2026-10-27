@@ -376,6 +376,7 @@
 }
 
 .inspector__label input,
+.inspector__label textarea,
 .inspector__media-alts input {
   padding: 0.45rem 0.55rem;
   border: 1px solid rgba(245, 245, 240, 0.16);
@@ -386,7 +387,8 @@
 }
 
 // Slug recusado (já usado nesta ou na outra listagem, #61).
-.inspector__label input[aria-invalid='true'] {
+.inspector__label input[aria-invalid='true'],
+.inspector__label textarea[aria-invalid='true'] {
   border-color: $color-accent;
 }
 
@@ -397,7 +399,8 @@
 }
 
 .inspector__locales > *,
-.inspector__locales input {
+.inspector__locales input,
+.inspector__locales textarea {
   min-width: 0;
 }
 
@@ -541,4 +544,54 @@
   .board__tools {
     margin-left: 0;
   }
+}
+
+// Sobre e contato (#130): um formulário só, em seções, em vez de lista + inspector.
+.site-form {
+  overflow: auto;
+  padding: 1.25rem 1.5rem 3rem;
+}
+
+.site-form__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 960px;
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid rgba(245, 245, 240, 0.08);
+}
+
+.site-form__section h2 {
+  font-family: $font-display;
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+
+.site-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid rgba(245, 245, 240, 0.1);
+  border-radius: 6px;
+}
+
+.site-form__group legend {
+  padding: 0 0.3rem;
+  font-size: 0.78rem;
+  color: rgba(245, 245, 240, 0.58);
+}
+
+.site-form .inspector__locales {
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.site-form textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.site-form .board__btn {
+  align-self: flex-start;
 }

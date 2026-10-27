@@ -11,7 +11,7 @@ This app is one of the two writers of the media database ([ADR 010](../../docs/a
 | `POST /api/media/upload` / `DELETE /api/media` | Binários sob os prefixos de mídia |
 | `PUT /api/catalogs/:name` | `catalogs/{archive,branding,trabalhos}.manifest.json` |
 | `PUT /api/showcase/:slug` / `DELETE /api/showcase/:slug` | `catalogs/showcase/<slug>.json` |
-| `GET` / `PUT /api/config/site` | `catalogs/site.json` |
+| `GET` / `PUT /api/config/site` | `catalogs/site.json` (tela `/admin/site`, #130) |
 | `POST /api/db/reindex` | `catalogs/db.json` |
 
 Saving a board rebuilds the index, and that matters: the public build enumerates the cases through `db.json`, so a save without reindex writes to the bucket and shows up nowhere. Reindex needs the R2 binding because it **lists** the bucket — the public site only has HTTP.

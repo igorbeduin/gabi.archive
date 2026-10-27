@@ -31,6 +31,7 @@ acao: <uma linha, imperativo, o que o dono faz>
 - **Issue `ready-for-human`** (aberta pelo dono ou pelo agente) só é autocontida com o bloco: `evento: sua-vez` e a ação em uma linha. O template "Tarefa humana" (`.github/ISSUE_TEMPLATE/human.yml`) já traz o campo.
 - **Pergunta do agente** ao aplicar `needs-info`: o comentário da pergunta (marca `<!-- agent-note -->`) termina com o bloco `evento: pergunta` e a pergunta em uma linha na `acao:`.
 - Escrito nessa hora e **não muda depois**: editar o bloco não reenvia o aviso.
+- `acao:` vazia não vale: o campo do template já vem preenchido e o GitHub aceita enviá-lo assim; complete a linha antes de a issue ficar `ready-for-human`.
 
 ## O que conta como trabalho vivo
 

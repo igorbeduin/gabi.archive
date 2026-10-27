@@ -1,5 +1,5 @@
 name: Tarefa humana
-description: Algo que só o dono pode fazer (dashboard, R2, secrets, conferência manual)
+description: Algo que só o dono pode fazer (dashboard, R2, secrets, conferência manual); troque a label de tipo se não for chore
 title: "chore: "
 labels: ["ready-for-human", "chore"]
 body:
@@ -25,6 +25,7 @@ body:
         Complete só a linha `acao:` (imperativo, uma linha) e não mexa no resto: é o bloco
         `notify` que a trama lê para avisar o dono (formato em docs/agents/issue-tracker.md).
         Escrito agora, sem mudar depois.
+      # O espaço depois de `acao:` é de propósito: o dono escreve logo em seguida.
       value: |
         <!-- notify
         evento: sua-vez

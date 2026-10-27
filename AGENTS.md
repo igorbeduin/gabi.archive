@@ -153,6 +153,7 @@ Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar te
 - Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 014)
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
+- E2E na nuvem do Claude Code (navegador, fixture, `@r2-media`) → `docs/agents/cloud-e2e.md`
 - Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`
 - Topologia de deploy, gatilhos, segredos e variáveis por projeto → `docs/deploy/README.md`
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
@@ -216,6 +217,7 @@ Quando o agente roda sozinho (execução agendada do épico #100), as regras aci
 - O hook `rtk` filtra saída de lint/diff/teste e já escondeu erro de formatação que depois quebrou o job `quality` do CI (#98, #122): use `rtk proxy <cmd>` e julgue pelo código de saída, não pela saída vazia.
 - Lint e formatação são só Biome (`npm run lint`, `npm run lint:fix`, `npm run format`). Prettier e ESLint não fazem parte do projeto: avisos deles não valem.
 - Site bilíngue (ADR 014): página nova precisa do par em `apps/web/src/pages/en/`, texto de UI vai para `apps/web/src/lib/i18n.ts` e código de cliente compara caminhos com `stripLocale`/`isHomePath`. Os E2E do site rodam com `locale: 'pt-BR'`; sem isso o navegador en-US do Playwright é redirecionado para `/en`.
+- **E2E na nuvem do Claude Code:** o Chromium da versão fixada não existe, o CDN do Playwright e o R2 público são bloqueados. Rode com o Chromium de `/opt/pw-browsers` numa config local fora do commit (`apps/*/playwright.cloud.config.ts`, no `.gitignore`), o site com o banco do fixture e sem os testes `@r2-media`, que medem a mídia real do R2 e ficam para o CI. Receita e motivo: [`docs/agents/cloud-e2e.md`](./docs/agents/cloud-e2e.md).
 - E2E instáveis conhecidos: `TiltOnScroll` da Home, re-init do scroll do Acervo, `admin-save-prunes-media` e `admin-still-upload` na suíte inteira. Rode isolado antes de concluir que quebrou.
 - O adapter do Cloudflare acrescenta bindings sozinho; ao mexer em `astro.config.mjs` ou `wrangler.jsonc`, confira `apps/web/dist/server/wrangler.json` (KV de sessão e Images estão desligados de propósito: o token do CI não tem essas permissões).
 

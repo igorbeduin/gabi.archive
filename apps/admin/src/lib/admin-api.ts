@@ -10,6 +10,7 @@ import {
   parseDirectoryManifest,
   parseMusicManifest,
   parseShowcaseCase,
+  parseSiteConfig,
   type ShowcaseCase,
   type SiteConfig,
 } from '@gabi/catalog';
@@ -147,11 +148,34 @@ export async function deleteShowcase(slug: string): Promise<void> {
   await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, { method: 'DELETE' });
 }
 
-export async function putSiteConfig(config: SiteConfig): Promise<{ storedInR2: boolean }> {
-  return requestJson('/api/config/site', {
+/** Como `putCatalog`: grava o `site.json` só se o R2 ainda tem a versão `base` (#93, #130). */
+export async function putSiteConfig(config: SiteConfig, base: BaseVersion): Promise<BaseVersion> {
+  const parsed = parseSiteConfig(config);
+  const res = await requestJson<{ version?: string }>('/api/config/site', {
     method: 'PUT',
-    body: JSON.stringify(config),
+    headers: baseVersionHeader(base),
+    body: JSON.stringify(parsed),
   });
+  return res.version ?? (await documentVersion(parsed));
+}
+
+/** O `site.json` do R2 e a versão dele (#93); `null` quando ainda não foi publicado. */
+export async function fetchSiteConfigFromR2(): Promise<{
+  config: SiteConfig;
+  version: string;
+} | null> {
+  const res = await fetch('/api/config/site', {
+    credentials: 'include',
+    headers: { accept: 'application/json' },
+  });
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new AdminApiError(await readError(res), res.status);
+  }
+  const raw: unknown = await res.json();
+  return { config: parseSiteConfig(raw), version: await documentVersion(raw) };
 }
 
 /**

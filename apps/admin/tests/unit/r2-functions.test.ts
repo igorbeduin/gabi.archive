@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].ts';
+import {
+  onRequestGet as onSiteGet,
+  onRequestPut as onSitePut,
+} from '../../functions/api/config/site.ts';
 import { onRequestPost as onCheckPost } from '../../functions/api/db/check.ts';
 import { onRequestPost as onReindexPost } from '../../functions/api/db/reindex.ts';
 import { onRequestGet as onOrphansGet } from '../../functions/api/media/orphans.ts';
@@ -754,6 +758,53 @@ describe('save from a stale tab (#93)', () => {
     });
     assert.equal(res.status, 409);
     assert.equal(JSON.parse(store.get(caseKey) ?? '').title, 'Langart');
+  });
+
+  it('PUT site.json refuses a stale tab and writes from a fresh one (#130)', async () => {
+    const siteKey = 'catalogs/site.json';
+    const site = JSON.parse(
+      readFileSync(new URL('../../../../packages/catalog/db/site.json', import.meta.url), 'utf8')
+    );
+    const newer = { ...site, about: { ...site.about, clients: ['Outra aba, Brasil'] } };
+    const store: Store = new Map([[siteKey, JSON.stringify(newer, null, 2)]]);
+    const bucket = versionedBucket(store);
+    const putSite = async (base: string) =>
+      onSitePut({
+        request: new Request('https://admin.test/api/config/site', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json', 'x-base-version': base },
+          body: JSON.stringify(site),
+        }),
+        env: { R2_BUCKET: bucket },
+      });
+
+    const stale = await putSite(await documentVersion(site));
+    assert.equal(stale.status, 409);
+    assert.equal((await readJson(stale)).error, STALE_DOCUMENT_ERROR);
+    assert.deepEqual(JSON.parse(store.get(siteKey) ?? ''), newer);
+
+    // A versão que a tela calcula do GET bate com a da Function.
+    const loaded = await readJson(await onSiteGet({ env: { R2_BUCKET: bucket } }));
+    const fresh = await putSite(await documentVersion(loaded));
+    assert.equal(fresh.status, 200);
+    assert.equal((await readJson(fresh)).version, await documentVersion(site));
+    assert.deepEqual(JSON.parse(store.get(siteKey) ?? ''), site);
+  });
+
+  it('PUT site.json without the R2 binding returns 503, never storedInR2:false', async () => {
+    const res = await onSitePut({
+      request: new Request('https://admin.test/api/config/site', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: readFileSync(
+          new URL('../../../../packages/catalog/db/site.json', import.meta.url),
+          'utf8'
+        ),
+      }),
+      env: {},
+    });
+    assert.equal(res.status, 503);
+    assert.equal('storedInR2' in (await readJson(res)), false);
   });
 
   it('POST /api/db/check lists the documents that changed', async () => {

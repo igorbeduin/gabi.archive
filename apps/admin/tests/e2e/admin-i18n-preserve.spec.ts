@@ -59,7 +59,7 @@ test('Branding: editar título e alt da mídia em PT mantém o EN do case', asyn
   langart.title = { pt: 'Langart', en: 'Langart (EN)' };
   langart.media[0].alt = { pt: 'Identidade Langart', en: 'Langart identity' };
   await mockCatalogApi(page);
-  await page.route('**/catalogs/showcase/langart.json', (route) =>
+  await page.route('**/catalogs/showcase/langart.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
   );
 

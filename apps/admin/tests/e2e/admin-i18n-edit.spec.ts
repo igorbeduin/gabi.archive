@@ -71,7 +71,7 @@ test('Acervo: edita e salva o título e o alt em EN', async ({ page }) => {
 test('Branding: edita e salva o título do case e o alt da mídia em EN', async ({ page }) => {
   const langart = fixture('showcase/langart.json');
   await mockCatalogApi(page);
-  await page.route('**/catalogs/showcase/langart.json', (route) =>
+  await page.route('**/catalogs/showcase/langart.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
   );
 

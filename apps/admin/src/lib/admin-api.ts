@@ -13,8 +13,14 @@ import {
   type ShowcaseCase,
   type SiteConfig,
 } from '@gabi/catalog';
+import {
+  type BaseVersion,
+  baseVersionHeader,
+  documentVersion,
+  STALE_DOCUMENT_ERROR,
+} from './document-version';
 
-export type { CatalogName };
+export type { BaseVersion, CatalogName };
 
 async function readError(res: Response): Promise<string> {
   try {
@@ -61,10 +67,15 @@ export async function uploadMedia(file: File, key: string): Promise<{ key: strin
   return requestJson('/api/media/upload', { method: 'POST', body: form });
 }
 
+/**
+ * Grava o manifesto se o R2 ainda tem a versão `base` que a board carregou
+ * (#93); senão a API responde 409 e nada é gravado. Devolve a versão nova.
+ */
 export async function putCatalog(
   name: CatalogName,
-  manifest: ArchiveManifest | DirectoryManifest | ColagensManifest | MusicManifest
-): Promise<void> {
+  manifest: ArchiveManifest | DirectoryManifest | ColagensManifest | MusicManifest,
+  base: BaseVersion
+): Promise<BaseVersion> {
   if (name === 'archive') {
     parseArchiveManifest(manifest);
   } else if (name === 'colagens') {
@@ -74,10 +85,27 @@ export async function putCatalog(
   } else {
     parseDirectoryManifest(manifest);
   }
-  await requestJson(`/api/catalogs/${name}`, {
+  const res = await requestJson<{ version?: string }>(`/api/catalogs/${name}`, {
     method: 'PUT',
+    headers: baseVersionHeader(base),
     body: JSON.stringify(manifest),
   });
+  return res.version ?? (await documentVersion(manifest));
+}
+
+/**
+ * Antes de um save que grava vários documentos: recusa (sem gravar nada) se
+ * algum deles mudou no R2 desde que a board carregou (#93). As chaves são
+ * caminhos em `catalogs/` (`DB_DOCUMENT`).
+ */
+export async function assertUnchanged(documents: Record<string, BaseVersion>): Promise<void> {
+  const { stale } = await requestJson<{ stale: string[] }>('/api/db/check', {
+    method: 'POST',
+    body: JSON.stringify({ documents }),
+  });
+  if (stale.length > 0) {
+    throw new AdminApiError(STALE_DOCUMENT_ERROR, 409);
+  }
 }
 
 /** Removes bytes from the bucket (`DELETE /api/media`). */
@@ -100,12 +128,19 @@ export async function fetchOrphanMedia(): Promise<{ orphans: string[] }> {
   return requestJson('/api/media/orphans', { method: 'GET' });
 }
 
-export async function putShowcase(slug: string, showcaseCase: ShowcaseCase): Promise<void> {
+/** Como `putCatalog`: grava o case só se o R2 ainda tem a versão `base` (#93). */
+export async function putShowcase(
+  slug: string,
+  showcaseCase: ShowcaseCase,
+  base: BaseVersion
+): Promise<BaseVersion> {
   const parsed = parseShowcaseCase(showcaseCase);
-  await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, {
+  const res = await requestJson<{ version?: string }>(`/api/showcase/${encodeURIComponent(slug)}`, {
     method: 'PUT',
+    headers: baseVersionHeader(base),
     body: JSON.stringify(parsed),
   });
+  return res.version ?? (await documentVersion(parsed));
 }
 
 export async function deleteShowcase(slug: string): Promise<void> {
@@ -131,14 +166,25 @@ export async function fetchCatalogFromR2(name: CatalogName): Promise<unknown> {
   return requestJson(`/api/catalogs/${name}`, { method: 'GET', credentials: 'include' });
 }
 
-export async function fetchShowcaseFromR2(slug: string): Promise<ShowcaseCase | null> {
+/**
+ * `fetch` para ler documentos pela URL pública sem o cache da borda
+ * (`max-age=60`): a versão que a board guarda precisa ser a de agora, senão o
+ * save logo depois de outro é recusado à toa (#93).
+ */
+export const freshDbFetch: typeof fetch = (input, init) =>
+  fetch(`${String(input)}?fresh=${Date.now()}`, init);
+
+export async function fetchShowcaseFromR2(
+  slug: string
+): Promise<{ showcase: ShowcaseCase; version: string } | null> {
   const url = `${getManifestBaseUrl()}/showcase/${encodeURIComponent(slug)}.json`;
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+  const res = await freshDbFetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
   if (!res.ok) {
     return null;
   }
   try {
-    return parseShowcaseCase(await res.json());
+    const data: unknown = await res.json();
+    return { showcase: parseShowcaseCase(data), version: await documentVersion(data) };
   } catch {
     return null;
   }

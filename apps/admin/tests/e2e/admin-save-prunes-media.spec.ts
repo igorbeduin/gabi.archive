@@ -173,7 +173,7 @@ test.describe('Admin save prunes removed media (#60)', () => {
       ),
       'utf8'
     );
-    await page.route('**/catalogs/showcase/langart.json', (route) =>
+    await page.route('**/catalogs/showcase/langart.json*', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: langart })
     );
     const calls = await openBoard(page, '/admin/branding');

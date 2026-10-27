@@ -5,8 +5,15 @@ import {
   parseMusicManifest,
   resolveMediaUrl,
 } from '@gabi/catalog';
-import { deleteMedia, putCatalog, reindexDatabase, uploadMedia } from '@lib/admin-api';
+import {
+  type BaseVersion,
+  deleteMedia,
+  putCatalog,
+  reindexDatabase,
+  uploadMedia,
+} from '@lib/admin-api';
 import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
+import { documentVersion } from '@lib/document-version';
 import { musicExtFromFile, readAudioDuration, slugify } from '@lib/media-keys';
 
 /**
@@ -61,24 +68,30 @@ function musicObjectKey(id: string, ext: 'mp3' | 'ogg'): string {
   return `music/${slugify(id)}-${Date.now().toString(36)}.${ext}`;
 }
 
-/** GET the manifest. 404 means no track was saved yet, which is not an error. */
-async function loadManifest(): Promise<MusicManifest> {
+/**
+ * GET the manifest and its version (#93). 404 means no track was saved yet,
+ * which is not an error.
+ */
+async function loadManifest(): Promise<{ manifest: MusicManifest; version: BaseVersion }> {
   const res = await fetch('/api/catalogs/music', {
     credentials: 'include',
     headers: { accept: 'application/json' },
   });
   if (res.status === 404) {
-    return emptyManifest();
+    return { manifest: emptyManifest(), version: null };
   }
   if (!res.ok) {
     throw new Error(`${res.status} ${res.statusText}`);
   }
-  return parseMusicManifest(await res.json());
+  const raw: unknown = await res.json();
+  return { manifest: parseMusicManifest(raw), version: await documentVersion(raw) };
 }
 
 export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   let loadError = false;
   let manifest: MusicManifest = emptyManifest();
+  /** Versão do manifesto que esta aba carregou ou salvou por último (#93). */
+  let baseVersion: BaseVersion = null;
   let selectedId: string | null = null;
   let dirty = false;
   let saving = false;
@@ -113,7 +126,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
 
   async function reload() {
     try {
-      manifest = await loadManifest();
+      ({ manifest, version: baseVersion } = await loadManifest());
       loadError = false;
     } catch {
       loadError = true;
@@ -275,7 +288,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     syncControls();
     try {
       parseMusicManifest(manifest);
-      await putCatalog('music', manifest);
+      baseVersion = await putCatalog('music', manifest, baseVersion);
       await reindexDatabase();
       markDirty(false);
 

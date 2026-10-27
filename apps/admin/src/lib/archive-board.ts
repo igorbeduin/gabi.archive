@@ -10,6 +10,7 @@ import {
   setLocalized,
 } from '@gabi/catalog';
 import {
+  type BaseVersion,
   fetchCatalogFromR2,
   pruneMedia,
   putCatalog,
@@ -29,6 +30,7 @@ import {
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
+import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
@@ -108,6 +110,8 @@ function bindBrokenImageFallback(host: HTMLElement) {
 
 export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   let manifest: ArchiveManifest | null = null;
+  /** Versão do manifesto que esta aba carregou ou salvou por último (#93). */
+  let baseVersion: BaseVersion = null;
   const janitor = createMediaJanitor(pruneMedia);
   let selectedId: string | null = null;
   let search = '';
@@ -276,7 +280,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
 
   async function loadFromR2() {
     try {
-      manifest = parseArchiveManifest(await fetchCatalogFromR2('archive'));
+      const raw = await fetchCatalogFromR2('archive');
+      manifest = parseArchiveManifest(raw);
+      baseVersion = await documentVersion(raw);
       janitor.reset({ archive: manifest });
       setR2Status(true);
       markDirty(false);
@@ -450,7 +456,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       markDirty(dirty);
       try {
         parseArchiveManifest(current);
-        await putCatalog('archive', current);
+        baseVersion = await putCatalog('archive', current, baseVersion);
         await reindexDatabase();
         // Só depois do documento novo gravado: o que saiu dele sai do bucket.
         const leftover = await janitor.afterSave({ archive: current });

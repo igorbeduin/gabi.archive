@@ -54,6 +54,27 @@ export function localizedInputs(field: string, label: string, value: LocalizedTe
       </div>`;
 }
 
+/**
+ * Como `localizedInputs`, com textarea: uma linha do texto por linha (#130).
+ * O campo EN fica em `data-field="<field>-en"`.
+ */
+export function localizedTextareas(
+  field: string,
+  label: string,
+  pt: string,
+  en: string,
+  rows = 4
+): string {
+  const area = (name: string, locale: string, value: string, placeholder = '') =>
+    `<label class="inspector__label"><span>${escapeHtml(label)} <span class="inspector__locale">${locale}</span></span>
+          <textarea rows="${rows}" data-field="${escapeHtml(name)}"${placeholder ? ` placeholder="${placeholder}"` : ''}>${escapeHtml(value)}</textarea>
+        </label>`;
+  return `<div class="inspector__locales">
+        ${area(field, 'PT', pt)}
+        ${area(`${field}-en`, 'EN', en, EN_FALLBACK_HINT)}
+      </div>`;
+}
+
 const toastTimers = new WeakMap<HTMLElement, number>();
 
 /** `durationMs` maior para avisos que a pessoa precisa ler (ex.: o que falhou no save). */

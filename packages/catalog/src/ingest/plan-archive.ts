@@ -1,5 +1,7 @@
+import { localize } from '../locale.ts';
 import type { ArchiveItem, ArchiveManifest } from '../schemas.ts';
 import { archiveFormatsOf, archiveKeyHasExt } from '../schemas.ts';
+import { declaredOver, savedOrDerived } from './inherit.ts';
 import {
   baseImageExtOf,
   DERIVATIVE_EXTS,
@@ -27,6 +29,12 @@ export type ArchivePlan = {
   assets: PlannedAsset[];
   /** Object keys the previous catalog had and the new one no longer does. */
   droppedKeys: string[];
+  /**
+   * Ids que o catálogo anterior tinha e o novo não tem: no `replace`, os itens
+   * sem arquivo na pasta (inclusive os enviados pelo admin, #91). O CLI exige
+   * `--allow-remove`.
+   */
+  removedItems: string[];
   warnings: string[];
 };
 
@@ -107,7 +115,7 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     warnings.push(
       'archive: no stills found; keeping the previous catalog (refusing empty replace)'
     );
-    return { manifest: previous, assets: [], droppedKeys: [], warnings };
+    return { manifest: previous, assets: [], droppedKeys: [], removedItems: [], warnings };
   }
 
   const planned = usable.map((file) => {
@@ -135,12 +143,23 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
       warnings.push(`archive: could not measure "${file.relPath}"; using 1×1`);
     }
 
-    const title = entry?.title || parsed.title || inherited?.title || id;
+    // O que a pasta declara (sidecar) vence; senão vale o que o admin salvou.
+    // O título tirado do nome do arquivo é só o último recurso (#91).
+    const title = entry?.title
+      ? declaredOver(inherited?.title, entry.title)
+      : inherited?.title || parsed.title || id;
 
     items[id] = {
       id,
       key: keyBase,
-      alt: entry?.alt || inherited?.alt || title,
+      // Sem alt próprio, o alt é o título: acompanha o título novo (#91).
+      alt: entry?.alt
+        ? declaredOver(inherited?.alt, entry.alt)
+        : savedOrDerived(
+            inherited?.alt,
+            [inherited && localize(inherited.title, 'pt'), parsed.title, id],
+            localize(title, 'pt')
+          ),
       title,
       date: entry?.date ?? (parsed.date || inherited?.date || ''),
       ...(entry?.client || inherited?.client ? { client: entry?.client || inherited?.client } : {}),
@@ -184,6 +203,7 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     manifest: { version: 1, catalog: 'archive', order, items },
     assets,
     droppedKeys: [...new Set(droppedKeys)],
+    removedItems: previous ? previous.order.filter((id) => !items[id]) : [],
     warnings,
   };
 }

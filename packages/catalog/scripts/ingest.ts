@@ -7,15 +7,17 @@
  *   archive/…             → the whole Acervo gallery
  *   colagens/…            → pieces for /colagens (`colagem12`, the sky, is a piece too)
  *
- * Writes the git mirror under `packages/catalog/db` and, with `--push`, the
- * objects and documents to R2.
+ * With `--push`, writes the objects and documents to R2. The local mirror
+ * (`packages/catalog/db`, a versioned test fixture) is written only with
+ * `--offline` or `GABI_DB_DIR` (#91).
  *
  * The previous state (titles, alts and tooltips edited in the admin) is read
  * from R2 — the source of truth — not from the mirror (#46). `--offline`
  * reads the mirror instead and cannot be combined with `--push`.
  *
  * In `replace` mode, Cases listed today without a folder in `projetos/` leave
- * the listings; `--push` refuses that unless `--allow-remove` is given.
+ * the listings, and Acervo/colagens items without a file in the folder leave
+ * the catalog; `--push` refuses that unless `--allow-remove` is given.
  *
  * Usage:
  *   npm run db:ingest -- [--only=projetos|archive|colagens] [--mode=replace|merge]
@@ -274,6 +276,26 @@ async function uploadDocuments(documents: [string, unknown][], args: Args): Prom
   }
 }
 
+/**
+ * Lista o que sai do ar e, com `--push` sem `--allow-remove`, recusa: o admin é
+ * o dono do ciclo de vida das mídias (#60), então a pasta local não tira nada
+ * do ar sem confirmação (#46, #91).
+ */
+function guardRemovals(what: string, removed: string[], args: Args): void {
+  if (removed.length === 0) {
+    return;
+  }
+  console.log(`  ${what} que saem do ar (${removed.length}): ${removed.join(', ')}`);
+  if (args.push && !args.allowRemove) {
+    const list = `${removed.length} ${what} do ar (${removed.join(', ')})`;
+    throw new Error(
+      args.mode === 'merge'
+        ? `o merge tiraria ${list}: confira os avisos, ou use --allow-remove para confirmar.`
+        : `o replace tiraria ${list}. Use --mode=merge para mantê-los, ou --allow-remove para confirmar a remoção.`
+    );
+  }
+}
+
 async function readMirrorState(): Promise<PreviousState> {
   return {
     directories: {
@@ -311,6 +333,8 @@ async function main(): Promise<void> {
   const doArchive = args.only === 'both' || args.only === 'archive';
   const doColagens = args.only === 'colagens';
 
+  // A cópia local é fixture versionada: só é escrita quando alguém pediu (#91).
+  const writesMirror = args.offline || Boolean(process.env.GABI_DB_DIR);
   const previous = args.offline ? await readMirrorState() : await readPreviousState(httpDbReader());
   // O que o ingest vai publicar, sobre o estado atual: o db.json sai daqui,
   // não do mirror (#46).
@@ -341,19 +365,7 @@ async function main(): Promise<void> {
       next.directories = plan.manifests;
       next.cases = Object.fromEntries(plan.cases.map((entry) => [entry.slug, entry]));
 
-      if (plan.removedCases.length > 0) {
-        console.log(
-          `  Cases que saem das listagens (${plan.removedCases.length}): ${plan.removedCases.join(', ')}`
-        );
-        if (args.push && !args.allowRemove) {
-          const list = `${plan.removedCases.length} Case(s) do ar (${plan.removedCases.join(', ')})`;
-          throw new Error(
-            args.mode === 'merge'
-              ? `o merge tiraria ${list}: confira as pastas sem mídia/capa nos avisos, ou use --allow-remove para confirmar.`
-              : `o replace tiraria ${list}. Use --mode=merge para mantê-los, ou --allow-remove para confirmar a remoção.`
-          );
-        }
-      }
+      guardRemovals('Cases', plan.removedCases, args);
 
       warnings.push(...plan.warnings);
       assets.push(...plan.assets);
@@ -365,7 +377,7 @@ async function main(): Promise<void> {
       }
 
       const keptSlugs = new Set(plan.cases.map((entry) => entry.slug));
-      for (const slug of await listMirrorShowcaseSlugs()) {
+      for (const slug of writesMirror ? await listMirrorShowcaseSlugs() : []) {
         if (!keptSlugs.has(slug)) {
           if (!args.dryRun) {
             await removeMirrorJson(DB_DOCUMENT.showcase(slug));
@@ -395,6 +407,7 @@ async function main(): Promise<void> {
         previous: previous.archive,
         mode: args.mode,
       });
+      guardRemovals('peças do Acervo', plan.removedItems, args);
 
       warnings.push(...plan.warnings);
       assets.push(...plan.assets);
@@ -418,6 +431,7 @@ async function main(): Promise<void> {
         previous: previous.colagens,
         mode: args.mode,
       });
+      guardRemovals('colagens', plan.removedItems, args);
 
       warnings.push(...plan.warnings);
       assets.push(...plan.assets);
@@ -452,11 +466,13 @@ async function main(): Promise<void> {
     `  índice: ${index.projects.length} cases, acervo ${index.catalogs.archive.count}, colagens ${index.catalogs.colagens?.count ?? 0}`
   );
 
-  if (!args.dryRun) {
+  if (writesMirror && !args.dryRun) {
     for (const [documentPath, data] of documents) {
       await writeMirrorJson(documentPath, data);
     }
     console.log(`\nMirror atualizado: ${documents.length} documentos`);
+  } else if (!writesMirror) {
+    console.log('\nMirror local intocado (só com --offline ou GABI_DB_DIR).');
   }
 
   if (args.out && !args.dryRun) {

@@ -1,5 +1,13 @@
 import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -45,7 +53,27 @@ function bucketDocuments(): Map<string, unknown> {
     category: 'trabalhos',
     media: [],
   });
+  // Título e descrição editados no admin para um Case que tem pasta (#91).
+  docs.set('showcase/langart.json', {
+    title: { pt: 'Langart do admin', en: 'Langart (admin)' },
+    slug: 'langart',
+    category: 'branding',
+    description: 'Descrição do admin',
+    media: [],
+  });
   return docs;
+}
+
+/** Conteúdo de cada arquivo de uma pasta, por caminho relativo. */
+function snapshot(dir: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const full = path.join(entry.parentPath, entry.name);
+      files.set(path.relative(dir, full), readFileSync(full, 'utf8'));
+    }
+  }
+  return files;
 }
 
 let server: Server;
@@ -138,7 +166,7 @@ describe('db:ingest (#46)', { timeout: CLI_TIMEOUT }, () => {
     const { status, out } = await ingest('--dry-run');
     expect(status, out).toBe(0);
     expect(out).toContain(
-      'Cases que saem das listagens (6): a-leste, catarine-camargo, djs-gostosas, fylhas-do-dragao, leticia-piercer, so-no-r2'
+      'Cases que saem do ar (6): a-leste, catarine-camargo, djs-gostosas, fylhas-do-dragao, leticia-piercer, so-no-r2'
     );
   });
 
@@ -189,5 +217,57 @@ describe('db:ingest (#46)', { timeout: CLI_TIMEOUT }, () => {
     expect(index.projects.map((project: { slug: string }) => project.slug)).toContain('so-no-r2');
     expect(index.catalogs.trabalhos.count).toBe(4);
     expect(index.catalogs.archive.count).toBe(1);
+  });
+
+  it('keeps the title and description saved in the admin for a folder still present (#91)', async () => {
+    const { status, out } = await ingest();
+    expect(status, out).toBe(0);
+    const langart = JSON.parse(readFileSync(path.join(mirror, 'showcase/langart.json'), 'utf8'));
+    expect(langart.title).toEqual({ pt: 'Langart do admin', en: 'Langart (admin)' });
+    expect(langart.description).toBe('Descrição do admin');
+  });
+
+  it('lists the Acervo items a replace takes down and refuses to push them (#91)', async () => {
+    const listed = await run(['--only=archive', `--archive=${archiveDir}`, '--dry-run']);
+    expect(listed.status, listed.out).toBe(0);
+    expect(listed.out).toContain('peças do Acervo que saem do ar (49)');
+
+    const refused = await run(['--only=archive', `--archive=${archiveDir}`, '--push', '--dry-run']);
+    expect(refused.status).toBe(1);
+    expect(refused.out).toContain('--allow-remove');
+
+    const allowed = await run([
+      '--only=archive',
+      `--archive=${archiveDir}`,
+      '--push',
+      '--allow-remove',
+      '--dry-run',
+    ]);
+    expect(allowed.status, allowed.out).toBe(0);
+  });
+
+  it('leaves the versioned fixture alone without --offline or GABI_DB_DIR (#91)', async () => {
+    const before = snapshot(FIXTURE_DB);
+    try {
+      const { status, out } = await run(['--only=archive', `--archive=${archiveDir}`], {
+        GABI_DB_DIR: undefined,
+      });
+      expect(status, out).toBe(0);
+      expect(out).toContain('Mirror local intocado');
+      expect(snapshot(FIXTURE_DB)).toEqual(before);
+    } finally {
+      // Sem a correção o CLI reescreve a fixture: devolve o que estava lá.
+      const after = snapshot(FIXTURE_DB);
+      for (const rel of after.keys()) {
+        if (!before.has(rel)) {
+          rmSync(path.join(FIXTURE_DB, rel));
+        }
+      }
+      for (const [rel, content] of before) {
+        if (after.get(rel) !== content) {
+          writeFileSync(path.join(FIXTURE_DB, rel), content);
+        }
+      }
+    }
   });
 });

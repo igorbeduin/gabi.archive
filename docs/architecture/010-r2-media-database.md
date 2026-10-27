@@ -80,7 +80,7 @@ archive/
 
 Regras derivadas: slug e id vêm do **nome do arquivo/pasta**, nunca do título, para que editar texto não mova chaves de objeto; a ordem vem do prefixo numérico (ou de `order`), com desempate por título; a capa tem que ser imagem, porque o fundo de hover é um `<img>` (item 7.7 segue aberto); pasta sem imagem é reportada e pulada.
 
-`npm run db:ingest` mede cada imagem com Sharp, reamostra o que passa de `--max-width` (default 2400), gera `.webp` e `.avif`, escreve o mirror e, com `--push`, publica objetos e documentos. `--mode=replace` (default) publica exatamente o que a pasta tem — é o que "substituir todas as imagens do acervo" quer dizer — preservando metadados editados à mão quando o id continua o mesmo. `--mode=merge` mantém o que a pasta não descreve.
+`npm run db:ingest` mede cada imagem com Sharp, reamostra o que passa de `--max-width` (default 2400), gera `.webp` e `.avif` e, com `--push`, publica objetos e documentos (o mirror local só é escrito com `--offline` ou `GABI_DB_DIR`, #91). `--mode=replace` (default) publica exatamente o que a pasta tem — é o que "substituir todas as imagens do acervo" quer dizer — preservando metadados editados à mão quando o id continua o mesmo; o que sairia do ar exige `--allow-remove` (#46, #91). `--mode=merge` mantém o que a pasta não descreve.
 
 ### 4. Quem escreve o quê
 

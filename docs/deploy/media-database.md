@@ -139,11 +139,13 @@ O **estado anterior** (listagens, cases, Acervo, colagens e música) vem do **R2
 | Campo | 1º (declarado na pasta) | 2º (salvo no R2) | 3º (derivado) |
 | :--- | :--- | :--- | :--- |
 | Título do Case | `title` do `projeto.json` | título do Case (inclusive `{ pt, en }`) | nome da pasta |
-| Descrição do Case | `description` do `projeto.json`, senão `descricao.txt` | descrição do Case | — |
+| Descrição do Case | `description` do `projeto.json`, senão o primeiro parágrafo de `descricao.txt` / `descrição.txt` / `description.txt` / `README.md` | descrição do Case | — |
 | Alt de mídia do Case | `alt` em `media` do `projeto.json` | alt da mídia com a mesma chave (`showcase/<slug>-NN`, posicional) | nome do arquivo |
 | Alt do hover | — | alt do hover na listagem | "Título — prévia" |
 | Título / alt no Acervo | sidecar (`archive.json`) | item com o mesmo `id` | nome do arquivo |
 | Alt nas colagens | — | item com o mesmo `id` | nome do arquivo |
+
+A pasta só declara PT: um valor declarado substitui o PT salvo e mantém o EN traduzido no admin (como o `setLocalized` do admin, ADR 013). Um alt salvo igual ao que o ingest geraria do título antigo (ou do nome do arquivo/pasta) é tratado como derivado e acompanha o título novo, mantendo o EN; um alt reescrito no admin fica.
 
 A chave das mídias de um Case é posicional: inserir um arquivo no meio da pasta desloca os alts salvos das posições seguintes. Renomear o arquivo de origem do Acervo ou das colagens muda o `id`, e o item renomeado não herda nada.
 

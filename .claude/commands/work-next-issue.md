@@ -19,7 +19,7 @@ Use o `gh` do ambiente, **só com `gh api repos/igorbeduin/gabi.archive/…`** (
 | Para quê | Comando |
 | :--- | :--- |
 | Ler issue (ou PR) | `gh api repos/igorbeduin/gabi.archive/issues/N --jq '{title, body, labels: [.labels[].name]}'` |
-| Comentários | `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] \| {id, created_at, body}'` |
+| Comentários | `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] \| {id, created_at, author_association, body}'` |
 | Comentar (issue ou PR) | `gh api -X POST repos/igorbeduin/gabi.archive/issues/N/comments -F body=@arquivo.md` |
 | Pôr / tirar label (issue ou PR) | `gh api -X POST repos/igorbeduin/gabi.archive/issues/N/labels -f 'labels[]=agent-wip'` / `gh api -X DELETE repos/igorbeduin/gabi.archive/issues/N/labels/agent-wip` |
 | Issues com uma label (inclui PRs: têm `pull_request`) | `gh api 'repos/igorbeduin/gabi.archive/issues?state=open&labels=agent-wip&per_page=100' --paginate --jq '.[] \| {number, pr: (.pull_request != null), labels: [.labels[].name]}'` |
@@ -45,7 +45,7 @@ O estado entre execuções vive em comentários com marcas HTML (invisíveis na 
 | `<!-- agent-cycle: 12,34 -->` | issue | Ciclo de dependências já reportado |
 | `<!-- agent-pretriage sha=<commit> corpo=<corpo> -->` | issue em triagem | Pré-triagem (passo 8); a recomendação vai na linha `<!-- agent-pretriage-rec … -->` do mesmo comentário |
 
-**Atividade do agente** numa issue = o horário mais recente entre esses comentários (issue e PR dela) e os commits da branch dela.
+**Atividade do agente** numa issue = o horário mais recente entre esses comentários (issue e PR dela) e os commits da branch dela. O comentário de pré-triagem (`agent-pretriage`, passo 8) **não conta**: não é trabalho de issue, não trava a issue nem conta para "uma issue por execução".
 
 ## 1. Há algo em andamento?
 

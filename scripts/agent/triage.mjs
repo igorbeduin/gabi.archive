@@ -88,19 +88,22 @@ export function needsPretriage(comments, digest) {
  * Recebe os nós de `fetchOpenIssues`; devolve da mais antiga para a mais nova.
  */
 export function triageCandidates(issues) {
-  return issues
-    .filter((issue) => {
-      if (issue.labels.includes('needs-triage')) {
-        return true;
-      }
-      return (
-        !issue.labels.some((label) => FLOW_LABELS.includes(label)) &&
-        issue.subIssues.length === 0 &&
-        !issue.blockedBy.some((blocker) => blocker.state === 'OPEN') &&
-        issue.pullRequests.length === 0
-      );
-    })
-    .sort((a, b) => a.number - b.number);
+  return (
+    issues
+      .filter((issue) => {
+        if (issue.labels.includes('needs-triage')) {
+          return true;
+        }
+        return (
+          !issue.labels.some((label) => FLOW_LABELS.includes(label)) &&
+          issue.subIssues.length === 0 &&
+          !issue.blockedBy.some((blocker) => blocker.state === 'OPEN') &&
+          issue.pullRequests.length === 0
+        );
+      })
+      // Número = ordem de criação no repositório (a trama ordena por `createdAt`; só difere em issue transferida).
+      .sort((a, b) => a.number - b.number)
+  );
 }
 
 /** Todas as páginas dos comentários de uma issue. */

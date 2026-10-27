@@ -387,10 +387,9 @@ test.describe('Colagens playground', () => {
     expect(reloaded.y).toBeCloseTo(before.y, 2);
   });
 
-  test('salvar imagem downloads the sheet as a 2000×3000 PNG with the pieces on it (#36)', async ({
-    page,
-    isMobile,
-  }) => {
+  test('salvar imagem downloads the sheet as a 2000×3000 PNG with the pieces on it (#36)', {
+    tag: '@r2-media',
+  }, async ({ page, isMobile }) => {
     test.skip(isMobile, 'desktop only until the mobile layout of #105');
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto('/colagens');

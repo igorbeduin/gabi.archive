@@ -110,7 +110,10 @@ test.describe('Music player (#39)', () => {
     expect(await page.evaluate(() => localStorage.getItem('gabi-music'))).toBe('paused');
   });
 
-  test('follows voltar to light text on a dark hover (#81)', async ({ page, isMobile }) => {
+  test('follows voltar to light text on a dark hover (#81)', { tag: '@r2-media' }, async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile, 'directory hover is desktop-only');
     await mockMusic(page, MANIFEST);
     await page.goto('/branding');
@@ -139,7 +142,10 @@ test.describe('Music player (#39)', () => {
     await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 
-  test('keeps following voltar after a client-side navigation', async ({ page, isMobile }) => {
+  test('keeps following voltar after a client-side navigation', { tag: '@r2-media' }, async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile, 'drawer navigation and hover are desktop-only here');
     await mockMusic(page, MANIFEST);
     await page.goto('/trabalhos');

@@ -43,6 +43,8 @@ projetos/
 /playwright/.auth/
 apps/*/test-results/
 apps/*/playwright-report/
+# Config local dos E2E na nuvem do Claude Code (docs/agents/cloud-e2e.md)
+apps/*/playwright.cloud.config.ts
 
 # Admin brand assets copied from apps/web at predev/prebuild
 apps/admin/public/

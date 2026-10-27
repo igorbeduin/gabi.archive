@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page, Route } from '@playwright/test';
@@ -39,6 +39,24 @@ function catalogNameFromUrl(url: string): string | null {
   return null;
 }
 
+async function fulfillShowcase(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') {
+    await route.continue();
+    return;
+  }
+  const file = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+  const path = join(MANIFESTS_DIR, 'showcase', file);
+  if (!/^[\w-]+\.json$/.test(file) || !existsSync(path)) {
+    await route.fulfill({ status: 404, body: 'missing' });
+    return;
+  }
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: readFileSync(path, 'utf8'),
+  });
+}
+
 /** Intercept public R2 manifests and the authenticated catalog API with local JSON. */
 export async function mockCatalogApi(
   page: Page,
@@ -71,6 +89,9 @@ export async function mockCatalogApi(
 
   await page.route('**/catalogs/*.manifest.json', fulfillCatalog);
   await page.route('**/api/catalogs/*', fulfillCatalog);
+  // Casos de Branding/Trabalhos (`showcase/<slug>.json`) também do fixture, nunca do
+  // R2 público (#145). Specs que precisam de outro conteúdo registram a própria rota depois.
+  await page.route('**/catalogs/showcase/*.json*', fulfillShowcase);
   // Conferência de versão do save de Branding/Trabalhos (#93): nada mudou no R2.
   await page.route('**/api/db/check', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '{"stale":[]}' })

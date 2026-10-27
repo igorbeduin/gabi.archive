@@ -1,0 +1,34 @@
+name: Tarefa humana
+description: Algo que só o dono pode fazer (dashboard, R2, secrets, conferência manual)
+title: "chore: "
+labels: ["ready-for-human", "chore"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: O que fazer, comandos exatos, por quê. A issue precisa ser autocontida.
+    validations:
+      required: true
+  - type: textarea
+    id: accept
+    attributes:
+      label: Aceite
+      description: Como conferir que foi feito.
+    validations:
+      required: true
+  - type: textarea
+    id: notify
+    attributes:
+      label: Quando for a sua vez, o que fazer (uma linha)
+      description: >-
+        Complete só a linha `acao:` (imperativo, uma linha) e não mexa no resto: é o bloco
+        `notify` que a trama lê para avisar o dono (formato em docs/agents/issue-tracker.md).
+        Escrito agora, sem mudar depois.
+      value: |
+        <!-- notify
+        evento: sua-vez
+        acao: 
+        -->
+    validations:
+      required: true

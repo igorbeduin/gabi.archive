@@ -293,6 +293,46 @@ describe('/work-next-issue (#103)', () => {
     assert.match(autonomous, /\*\*sem mudar labels\*\*/);
   });
 
+  it('writes the notify block on human issues and on agent questions, as in trama (#152)', () => {
+    const tracker = read('docs/agents/issue-tracker.md');
+    const template = read('.github/ISSUE_TEMPLATE/human.yml');
+    // O formato é um só (o da trama): roteiro e guia de issues trazem o mesmo bloco.
+    const block =
+      '<!-- notify\nevento: sua-vez\nacao: <uma linha, imperativo, o que o dono faz>\n-->';
+    const indented = block.replaceAll('\n', '\n  ');
+    assert.ok(tracker.includes(block), 'issue-tracker.md: formato do bloco');
+    assert.ok(command.includes(indented), 'roteiro: formato do bloco');
+
+    // Template de tarefa humana: o campo já vem com o bloco, só falta a linha `acao:`.
+    assert.match(template, /^labels: \[[^\]]*"ready-for-human"/m);
+    assert.match(template, /label: Quando for a sua vez, o que fazer \(uma linha\)/);
+    assert.match(
+      template,
+      /value: \|\n {8}<!-- notify\n {8}evento: sua-vez\n {8}acao: ?\n {8}-->\n/
+    );
+
+    // Roteiro: needs-info pergunta com `agent-note` + `evento: pergunta`; ready-for-human com `sua-vez`.
+    const run = command.split(/^## /m).find((s) => s.startsWith('4. '));
+    const ask = run.split('\n').find((l) => l.includes('→ `needs-info`'));
+    assert.match(ask, /começa com `<!-- agent-note -->`/);
+    assert.match(
+      ask,
+      /\*\*termina\*\* com o bloco `notify` de `evento: pergunta`, a pergunta em uma linha/
+    );
+    assert.match(run, /Toda issue `ready-for-human` que você abre[^\n]*`evento: sua-vez`/);
+    assert.match(run, /Escreva o bloco nessa hora e não o mude depois/);
+    assert.match(command, /^\| `<!-- agent-note -->` \| issue \|/m);
+    const mainCi = command.split(/^## /m).find((s) => s.startsWith('5. '));
+    assert.match(mainCi, /`ready-for-human` \(com o bloco `notify` de `evento: sua-vez`\)/);
+
+    // AGENTS.md (modo autônomo) e o guia de criação de issues.
+    const autonomous = agents.slice(agents.indexOf('#### Modo autônomo'));
+    assert.match(autonomous, /bloco `notify` de `evento: pergunta`/);
+    assert.match(autonomous, /`ready-for-human` \+ tipo[^\n]*bloco `notify` de `evento: sua-vez`/);
+    assert.match(tracker, /`evento: pergunta`/);
+    assert.match(tracker, /\.github\/ISSUE_TEMPLATE\/human\.yml/);
+  });
+
   it('resumes a remote branch on a local branch, not a detached HEAD (#121)', () => {
     // Os comandos de retomada que o roteiro e o AGENTS.md mandam rodar.
     const resume = /`(git worktree add [^`]*origin\/<branch>)`/g;

@@ -43,6 +43,7 @@ O estado entre execuções vive em comentários com marcas HTML (invisíveis na 
 | `<!-- agent-run -->` | issue (e PR) | Relatório de uma execução (passo 7) |
 | `<!-- agent-review: ok -->` / `<!-- agent-review: findings -->` | PR | O review por outro agente foi feito; resultado |
 | `<!-- agent-cycle: 12,34 -->` | issue | Ciclo de dependências já reportado |
+| `<!-- agent-note -->` | issue | Pergunta do agente ao aplicar `needs-info` (passo 4); termina com o bloco `notify` |
 | `<!-- agent-pretriage sha=<commit> corpo=<corpo> -->` | issue em triagem | Pré-triagem (passo 8); a recomendação vai na linha `<!-- agent-pretriage-rec … -->` do mesmo comentário |
 
 **Atividade do agente** numa issue = o horário mais recente entre esses comentários (issue e PR dela) e os commits da branch dela. O comentário de pré-triagem (`agent-pretriage`, passo 8) **não conta**: não é trabalho de issue, não trava a issue nem conta para "uma issue por execução".
@@ -79,9 +80,19 @@ Siga `AGENTS.md`, "Como executar uma issue", inteiro: a issue (corpo + comentár
 - **Validação local pelo código de saída.** Lint e formatação são só Biome (`npm run lint`, `npm run lint:fix`, `npm run format`); não use Prettier nem ESLint. Julgue cada comando pelo código de saída (ex.: `npm run lint; echo "exit=$?"`), nunca pela saída vazia; com o hook `rtk` ativo, rode com `rtk proxy` (na nuvem o `rtk` não existe e o comando roda direto). Vale também para o `npm ci` e para comandos em background: confira o código de saída e o fim do log antes de seguir. Se o `npm ci` falhar no worktree, relate no PR em vez de validar com dependências erradas; não reaproveite o `node_modules` de outro checkout sem conferir que o `package-lock.json` é o mesmo.
 - Aplique `agent-wip` também no PR (é por ela que a próxima execução acha o PR).
 - **Review:** ao terminar o review por outro agente, comente no PR `<!-- agent-review: ok -->` ou `<!-- agent-review: findings -->` com o resumo e o que foi corrigido/descartado. Se o subagente de review **não puder rodar**, não faça merge: relate e conte como sem avanço.
-- **Falta informação, o escopo é maior/diferente, ou precisa de ação fora do repositório** (dashboard, R2, secrets, apagar algo): comente a pergunta na issue (o que falta, as opções, a sua recomendação), troque `ready-for-agent` → `needs-info`, escreva o relatório (passo 7) e, por último, remova `agent-wip` da issue e do PR. Não chute decisão de produto. A próxima execução pega outra issue.
+- **Falta informação, o escopo é maior/diferente, ou precisa de ação fora do repositório** (dashboard, R2, secrets, apagar algo): comente a pergunta na issue num comentário que começa com `<!-- agent-note -->` (o que falta, as opções, a sua recomendação) e **termina** com o bloco `notify` de `evento: pergunta`, a pergunta em uma linha (formato abaixo), troque `ready-for-agent` → `needs-info`, escreva o relatório (passo 7) e, por último, remova `agent-wip` da issue e do PR. Não chute decisão de produto. A próxima execução pega outra issue.
 - **Achado que não bloqueia esta issue:** abra uma issue nova autocontida, com "Relacionada a #N", e continue. Bug → `ready-for-agent` + `bug` + `P2`; ideia/melhoria → `needs-triage` + o tipo (`feat` ou `chore`). Adicione ao quadro (`gh project item-add 1 --owner igorbeduin --url <url>`, que é GraphQL: só funciona fora da nuvem e com o escopo `project`); se falhar, siga sem.
 - **Ação que um humano precisa fazer depois** (ex.: rodar uma escrita no R2, configurar algo no dashboard, conferir um deploy) e que não impede entregar esta issue: não deixe só no texto do relatório. Abra uma issue nova **autocontida** (o que fazer, comandos exatos, por quê, como conferir) com `ready-for-human` + o tipo, "Relacionada a #N", adicione ao quadro como acima e cite o número dela no relatório (campo "Ação humana"). Se a ação é necessária para concluir **esta** issue, o caminho é o `needs-info` acima.
+- **Bloco `notify`** (#152): a trama avisa o dono por push com um modelo fixo mais a ação escrita aqui, sem IA. Toda issue `ready-for-human` que você abre (inclusive a do CI da `main`, passo 5) traz no corpo `evento: sua-vez`; a pergunta do `needs-info` termina com `evento: pergunta`. Escreva o bloco nessa hora e não o mude depois. Formato idêntico ao da trama (`docs/agents/issue-tracker.md`, "Bloco `notify`"):
+
+  ```
+  <!-- notify
+  evento: sua-vez
+  acao: <uma linha, imperativo, o que o dono faz>
+  -->
+  ```
+
+  Na pergunta: `evento: pergunta` e `acao: <a pergunta, em uma linha>`.
 - **Uma issue por execução.** Se o trabalho não couber, deixe tudo empurrado e consistente e encerre: a próxima execução retoma pelo passo 1.
 
 ## 5. Merge
@@ -96,7 +107,7 @@ Só com o review registrado (`agent-review`, findings tratados) e **o CI do últ
 6. Escreva o relatório (passo 7).
 7. **Por último**, remova `agent-wip` da issue e do PR (o `Closes #N` já fechou a issue).
 
-Se o CI da `main` falhar depois do merge: abra um bug com o link do run e a causa provável — `ready-for-agent` + `bug` + `P2` se for código; `ready-for-human` se for infraestrutura (token, secrets, Cloudflare) — e relate.
+Se o CI da `main` falhar depois do merge: abra um bug com o link do run e a causa provável — `ready-for-agent` + `bug` + `P2` se for código; `ready-for-human` (com o bloco `notify` de `evento: sua-vez`) se for infraestrutura (token, secrets, Cloudflare) — e relate.
 
 ## 6. Avanço e limite de tentativas
 

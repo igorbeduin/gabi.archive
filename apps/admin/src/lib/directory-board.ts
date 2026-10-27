@@ -21,6 +21,7 @@ import {
   deleteShowcase,
   fetchCatalogFromR2,
   fetchShowcaseFromR2,
+  freshDbFetch,
   pruneMedia,
   putCatalog,
   putShowcase,
@@ -42,7 +43,7 @@ import {
   uniqueId,
 } from '@lib/board-ui';
 import { isCleanSave, partialSaveMessage, writeDirectoryCases } from '@lib/directory-save';
-import { documentVersion } from '@lib/document-version';
+import { documentVersion, STALE_DOCUMENT_ERROR } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import {
   extFromFile,
@@ -408,7 +409,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     cases: Record<string, ShowcaseCase>;
     versions: Map<string, BaseVersion>;
   }> {
-    const read = httpDbReader();
+    const read = httpDbReader(undefined, freshDbFetch);
     const slugs = current.order
       .map((id) => current.items[id]?.slug)
       .filter((slug): slug is string => Boolean(slug));
@@ -693,7 +694,15 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         const bases: Record<string, BaseVersion> = {
           [DB_DOCUMENT.catalog(catalogName)]: manifestVersion,
         };
+        // Slug que a board não carregou (renomeado, projeto novo): vale o que
+        // o R2 tem agora, como antes do #93; um case deixado lá por um rename
+        // antigo não pode travar o save para sempre.
+        const read = httpDbReader(undefined, freshDbFetch);
         for (const slug of showcases.keys()) {
+          if (!caseVersions.has(slug)) {
+            const data = await read(DB_DOCUMENT.showcase(slug));
+            caseVersions.set(slug, data == null ? null : await documentVersion(data));
+          }
           bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
         }
         await assertUnchanged(bases);
@@ -701,11 +710,19 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
         const queued = [...pendingCaseDeletes];
         const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
+        // Case que outra aba gravou entre a conferência e o PUT: salvar de novo
+        // não resolve, só recarregar.
+        let staleCase = false;
         const result = await writeDirectoryCases(
           {
             putShowcase: async (slug, showcase) => {
               const base = caseVersions.get(slug) ?? null;
-              caseVersions.set(slug, await putShowcase(slug, showcase, base));
+              try {
+                caseVersions.set(slug, await putShowcase(slug, showcase, base));
+              } catch (err) {
+                staleCase ||= err instanceof AdminApiError && err.status === 409;
+                throw err;
+              }
             },
             deleteShowcase: async (slug) => {
               await deleteShowcase(slug);
@@ -726,7 +743,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         if (!isCleanSave(result)) {
           // A board continua suja: salvar de novo regrava tudo.
           renderList();
-          showToast(root, partialSaveMessage(result), 10000);
+          showToast(
+            root,
+            staleCase ? `Lista salva, mas ${STALE_DOCUMENT_ERROR}` : partialSaveMessage(result),
+            10000
+          );
           return;
         }
         // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.

@@ -39,7 +39,7 @@ async function openBoard(page: Page, path: string): Promise<Writes> {
   });
   await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
   // O case público vem do R2; aqui fica sem documento remoto.
-  await page.route('**/catalogs/showcase/*.json', (route) =>
+  await page.route('**/catalogs/showcase/*.json*', (route) =>
     route.fulfill({ status: 404, body: '' })
   );
   const capturePut = async (route: import('@playwright/test').Route) => {

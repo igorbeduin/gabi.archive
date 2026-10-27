@@ -166,11 +166,19 @@ export async function fetchCatalogFromR2(name: CatalogName): Promise<unknown> {
   return requestJson(`/api/catalogs/${name}`, { method: 'GET', credentials: 'include' });
 }
 
+/**
+ * `fetch` para ler documentos pela URL pública sem o cache da borda
+ * (`max-age=60`): a versão que a board guarda precisa ser a de agora, senão o
+ * save logo depois de outro é recusado à toa (#93).
+ */
+export const freshDbFetch: typeof fetch = (input, init) =>
+  fetch(`${String(input)}?fresh=${Date.now()}`, init);
+
 export async function fetchShowcaseFromR2(
   slug: string
 ): Promise<{ showcase: ShowcaseCase; version: string } | null> {
   const url = `${getManifestBaseUrl()}/showcase/${encodeURIComponent(slug)}.json`;
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+  const res = await freshDbFetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
   if (!res.ok) {
     return null;
   }

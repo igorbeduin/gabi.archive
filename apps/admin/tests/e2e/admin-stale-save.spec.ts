@@ -83,7 +83,7 @@ async function mockR2(page: Page): Promise<R2> {
   await page.route('**/catalogs/*.manifest.json', (route) =>
     serve(route, new URL(route.request().url()).pathname.split('/').pop() ?? '')
   );
-  await page.route('**/catalogs/showcase/*.json', (route) =>
+  await page.route('**/catalogs/showcase/*.json*', (route) =>
     serve(route, `showcase/${new URL(route.request().url()).pathname.split('/').pop()}`)
   );
   await page.route('**/api/catalogs/*', async (route) => {
@@ -206,6 +206,37 @@ test.describe('Save from a stale tab (#93)', () => {
     await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
     expect(r2.refused).toEqual([]);
     expect(r2.written[0]).toBe('branding.manifest.json');
-    expect(r2.written.length).toBeGreaterThan(1);
+    expect(r2.written).toContain('showcase/catarine-camargo.json');
+
+    // O save seguinte parte das versões que esta aba gravou (manifesto e cases).
+    const firstRound = r2.written.length;
+    await page.locator('[data-toast]').evaluate((el) => {
+      el.textContent = '';
+    });
+    await removeFirstAndSave(page);
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    expect(r2.refused).toEqual([]);
+    expect(r2.written.length).toBeGreaterThan(firstRound);
+  });
+
+  test('Branding: a case saved by another tab between the check and its PUT → reload message', async ({
+    page,
+  }) => {
+    const r2 = await mockR2(page);
+    // A outra aba grava o case logo depois da conferência, no meio do save.
+    await page.route('**/api/catalogs/*', async (route) => {
+      if (route.request().method() === 'PUT') {
+        otherTabSaves(r2, 'showcase/catarine-camargo.json');
+      }
+      await route.fallback();
+    });
+    await page.goto('/admin/branding');
+    await expect(page.locator('[data-list] [data-action="select"]').first()).toBeVisible();
+
+    await removeFirstAndSave(page);
+    await expect(page.locator('[data-toast]')).toContainText(STALE_DOCUMENT_ERROR);
+    await expect(page.locator('[data-toast]')).not.toContainText('Salve de novo');
+    expect(r2.refused).toEqual(['showcase/catarine-camargo.json']);
+    expect(r2.sideEffects).not.toContain('prune');
   });
 });

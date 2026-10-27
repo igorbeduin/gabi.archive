@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DB_DOCUMENT } from '../../src/db-paths.ts';
 import { type DatabaseIndex, parseDatabaseIndex, parseSiteConfig } from '../../src/db-schemas.ts';
+import { directorySlugs } from '../../src/directory-slugs.ts';
 import { buildDatabaseIndex } from '../../src/ingest/build-index.ts';
 import {
   type ArchiveManifest,
@@ -100,7 +101,7 @@ export async function readMirrorIndex(): Promise<DatabaseIndex | null> {
   return raw ? parseDatabaseIndex(raw) : null;
 }
 
-/** Rebuilds `db.json` from whatever the mirror currently holds. */
+/** Rebuilds `db.json` from the mirror, indexing only the cases a Directory lists. */
 export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex> {
   const archive = await readMirrorArchive();
   const branding = await readMirrorDirectory('branding');
@@ -114,7 +115,10 @@ export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex>
     order: [],
     items: {},
   };
-  const cases = Object.values(await readMirrorCases());
+  // Same rule as the admin reindex: a case left behind by a removal must not
+  // become a public /showcase page, so only listed slugs are indexed (#140).
+  const listed = new Set([...directorySlugs(branding), ...directorySlugs(trabalhos)]);
+  const cases = Object.values(await readMirrorCases()).filter((entry) => listed.has(entry.slug));
   const index = buildDatabaseIndex({
     archive,
     branding,

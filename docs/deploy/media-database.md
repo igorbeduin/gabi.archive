@@ -9,7 +9,7 @@ Runbook do banco descrito no [ADR 010](../architecture/010-r2-media-database.md)
 # 2. Veja o que sairia, sem escrever nada
 npm run db:ingest -- --dry-run
 
-# 3. Escreva o mirror e publique tudo no R2
+# 3. Publique tudo no R2 (o mirror local só é escrito com --offline ou GABI_DB_DIR)
 npm run db:ingest -- --push
 
 # 4. Confira, inclusive as URLs de mídia
@@ -121,22 +121,33 @@ Cada PNG vira uma peça arrastável (`colagens/<id>`, sem extensão, mais `.webp
 | Opção | Efeito |
 | :--- | :--- |
 | `--dry-run` | Planeja e imprime; não escreve nada. |
-| `--push` | Publica objetos e documentos no R2 (além do mirror). |
+| `--push` | Publica objetos e documentos no R2. |
 | `--prune` | Com `--push`, apaga os objetos que ficaram órfãos. Sem ele, os órfãos ficam (item 7.8). |
 | `--out=DIR` | Escreve os objetos numa pasta local em vez do bucket. Serve para conferir os derivados antes de publicar, e para rodar o pipeline inteiro sem credencial. |
 | `--only=projetos` / `--only=archive` / `--only=colagens` | Ingere só uma das pastas. Colagens não entra no ingest sem `--only=colagens`. |
 | `--mode=merge` | Mantém no catálogo o que a pasta não descreve. O default, `replace`, publica exatamente o conteúdo da pasta. |
-| `--allow-remove` | Confirma, com `--push`, um `replace` que tira Cases das listagens (Cases sem pasta em `projetos/`). Sem ele o ingest lista os Cases e recusa publicar (#46). |
-| `--offline` | Lê o estado anterior do mirror local em vez do R2. Não combina com `--push`. |
+| `--allow-remove` | Confirma, com `--push`, o que sai do ar: Cases sem pasta em `projetos/` (#46) e, em `replace`, peças do Acervo e colagens sem arquivo na pasta, inclusive as enviadas pelo admin (#91). Sem ele o ingest lista o que sairia e recusa publicar. |
+| `--offline` | Lê o estado anterior do mirror local em vez do R2, e grava o resultado nele. Não combina com `--push`. |
 | `--category=trabalhos` | Categoria das pastas que não declaram uma. |
 | `--max-width=2400` | Largura máxima publicada; acima disso o ingest reamostra. |
 | `--bucket=NOME` | Outro bucket (default `gabi-archive-media`). |
 
 O **estado anterior** (listagens, cases, Acervo, colagens e música) vem do **R2**, pela URL pública (`PUBLIC_MEDIA_MANIFEST_BASE`), não do mirror (#46). Sem `db.json` nessa URL o ingest para (URL errada não vira "banco vazio"). O `db.json` publicado é montado com o que foi ingerido por cima do estado do R2, então `--only=archive` não derruba Cases salvos só pelo admin. `--bucket` exige `PUBLIC_MEDIA_MANIFEST_BASE` desse bucket. Os documentos têm `max-age=60`: espere um minuto depois de salvar no admin antes de ingerir.
 
-O que ainda **não** é preservado (#91): em `replace`, itens do Acervo e das colagens sem arquivo na pasta saem do catálogo; e reingerir a pasta de um projeto sobrescreve título, descrição e alts editados no admin para esse Case. Em `merge`, Cases criados no admin (id `projeto-…`) são mantidos.
+**Precedência dos metadados (#91):** o que a pasta declara **explicitamente** vence; o que ela não declara vem do estado salvo no R2 (as edições do admin); o valor derivado do nome do arquivo ou da pasta só vale quando não há nenhum dos dois. Em `replace` e em `merge`:
 
-No Acervo e nas colagens, metadados editados à mão (título, alt, cliente) sobrevivem quando o `id` continua o mesmo — renomear o arquivo de origem, não.
+| Campo | 1º (declarado na pasta) | 2º (salvo no R2) | 3º (derivado) |
+| :--- | :--- | :--- | :--- |
+| Título do Case | `title` do `projeto.json` | título do Case (inclusive `{ pt, en }`) | nome da pasta |
+| Descrição do Case | `description` do `projeto.json`, senão `descricao.txt` | descrição do Case | — |
+| Alt de mídia do Case | `alt` em `media` do `projeto.json` | alt da mídia com a mesma chave (`showcase/<slug>-NN`, posicional) | nome do arquivo |
+| Alt do hover | — | alt do hover na listagem | "Título — prévia" |
+| Título / alt no Acervo | sidecar (`archive.json`) | item com o mesmo `id` | nome do arquivo |
+| Alt nas colagens | — | item com o mesmo `id` | nome do arquivo |
+
+A chave das mídias de um Case é posicional: inserir um arquivo no meio da pasta desloca os alts salvos das posições seguintes. Renomear o arquivo de origem do Acervo ou das colagens muda o `id`, e o item renomeado não herda nada.
+
+O ingest só escreve a cópia local (`packages/catalog/db`, fixture de teste versionada) com `--offline` ou com `GABI_DB_DIR` definido (a pasta do mirror); no modo normal, que lê do R2, ela fica intocada (#91).
 
 ## Configuração do bucket (#49)
 

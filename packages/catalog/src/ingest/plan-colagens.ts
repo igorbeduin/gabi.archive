@@ -20,6 +20,8 @@ export type ColagensPlan = {
   manifest: ColagensManifest;
   assets: PlannedAsset[];
   droppedKeys: string[];
+  /** Ids que saem do catálogo (peças sem arquivo na pasta, no `replace`, #91). */
+  removedItems: string[];
   warnings: string[];
 };
 
@@ -140,6 +142,7 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
     },
     assets,
     droppedKeys: [...new Set(droppedKeys)],
+    removedItems: previous ? previous.order.filter((id) => !items[id]) : [],
     warnings,
   };
 }

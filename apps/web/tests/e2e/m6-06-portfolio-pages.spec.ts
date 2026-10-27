@@ -259,7 +259,7 @@ test.describe('Directory sibling hide on hover', () => {
   });
 });
 
-test.describe('Return button contrast on directory hover', () => {
+test.describe('Return button contrast on directory hover', { tag: '@r2-media' }, () => {
   test('should switch voltar to light text on a dark hover (langart)', async ({ page }) => {
     await page.goto('/branding');
 

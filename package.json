@@ -14,12 +14,14 @@
     "dev": "npm run dev -w @gabi/web",
     "dev:web": "npm run dev -w @gabi/web",
     "dev:admin": "npm run dev -w @gabi/admin",
+    "dev:all": "concurrently -k -n web,admin -c auto \"npm:dev:web\" \"npm:dev:admin\"",
     "build": "npm run build -w @gabi/web",
     "build:web": "npm run build -w @gabi/web",
     "build:admin": "npm run build -w @gabi/admin",
     "preview": "npm run preview -w @gabi/web",
     "test": "npm run test --workspaces --if-present && npm run test:agent",
     "test:agent": "node --test \"scripts/agent/*.test.mjs\"",
+    "test:dev-all": "node --test scripts/dev-all.test.mjs",
     "test:e2e": "npm run test:e2e -w @gabi/web --",
     "test:e2e:admin": "npm run test:e2e -w @gabi/admin --",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -49,6 +51,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.6",
+    "concurrently": "10.0.6",
     "typescript": "^6.0.3",
     "wrangler": "^4.151.3"
   }

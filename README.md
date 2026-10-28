@@ -60,6 +60,7 @@ Na **raiz** do repositório (workspaces). `npm run dev` sobe o portfólio.
 | :--- | :--- |
 | `npm run dev:web` | Portfólio em `localhost:4321` |
 | `npm run dev:admin` | Painel em `localhost:4322` (sem Access) |
+| `npm run dev:all` | Portfólio e painel juntos, com saída prefixada (`[web]`, `[admin]`); Ctrl+C encerra os dois |
 | `npm run build:web` / `build:admin` | Compila `apps/web/dist` ou `apps/admin/dist` |
 | `npm run preview` | Serve o dist do web — exige `build:web` anterior |
 | `npm run lint` | Verifica lint e formatação com Biome |
@@ -69,6 +70,7 @@ Na **raiz** do repositório (workspaces). `npm run dev` sobe o portfólio.
 | `npm test` | Vitest em todos os workspaces que tiverem o script |
 | `npm run test:e2e` | Playwright do portfólio (`apps/web`) |
 | `npm run test:e2e:admin` | Playwright do painel (`apps/admin`) |
+| `npm run test:dev-all` | Confere que `dev:all` sobe as duas portas e que o Ctrl+C libera as duas (manual, fora do CI) |
 | `npm run catalogs:check` | Apelido de `db:check`: valida o banco de mídia |
 | `npm run storybook` | Storybook do web em `localhost:6006` |
 | `npm run deploy:web` | Build de produção + `wrangler deploy` do Worker `gabi-archive` (ADR 011; normalmente feito pelo CI) |

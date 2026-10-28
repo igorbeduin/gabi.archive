@@ -26,6 +26,7 @@ Use os scripts do `package.json` **na raiz**. **Não invente comandos.**
 ```bash
 npm run dev:web     # portfólio em localhost:4321
 npm run dev:admin   # painel em localhost:4322 (sem Access)
+npm run dev:all     # os dois juntos, saída prefixada; Ctrl+C encerra os dois
 npm run build:web
 npm run build:admin
 npm run preview     # serve dist do web (exige build:web)
@@ -53,7 +54,7 @@ npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
 npm run db:migrate-locales  # campos traduzíveis → { pt, en? } (ADR 013); lê do R2, só grava com --push
 ```
 
-`npm run storybook` e `dev:*` não terminam sozinhos. Em automação, prefira `npm run build:web` / `build:admin`.
+`npm run storybook` e `dev:*` não terminam sozinhos (o `npm run test:dev-all` confere que o Ctrl+C do `dev:all` libera as duas portas; rode-o à mão quando mexer no script). Dentro de um agente, rode o `dev:all` com o mesmo `env -u …` do E2E abaixo: sem ele o `astro dev` vira daemon, o `concurrently` termina e os servidores continuam nas portas (`npx astro dev stop` em `apps/web` e `apps/admin` libera). Em automação, prefira `npm run build:web` / `build:admin`.
 
 **E2E do admin rodando dentro de um agente:** o `astro dev` detecta agentes (`AI_AGENT`, `CLAUDECODE`…) e sobe como daemon em background, e o `webServer` do Playwright acusa "exited early". Rode `env -u AI_AGENT -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_AGENT_SDK_VERSION npm run test:e2e:admin` e, ao final, `npx astro dev stop` em `apps/admin` para liberar a porta 4326.
 

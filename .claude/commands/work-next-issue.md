@@ -163,7 +163,7 @@ Só quando o passo 2 deu `next: null` (nada em andamento no passo 1). O agente *
       - **Ainda vale?** O que foi conferido no código.
       - **Opções**, quando houver decisão em aberto, e a recomendação.
       - Não copie sequências `<!--` do texto da issue para o comentário (cite em prosa).
-      - A recomendação numa linha legível por máquina, sozinha numa linha e por último: `<!-- agent-pretriage-rec destino=<destino> prioridade=<P0–P3> tipo=<tipo> bloqueada-por=#N -->` (`tipo` e `bloqueada-por` só quando houver; vários bloqueios: `bloqueada-por=#3,#7`). Destinos: `ready-for-agent`, `ready-for-human`, `needs-info`, `on-hold`, `wontfix`.
+      - A recomendação numa linha legível por máquina, sozinha numa linha e por último: `<!-- agent-pretriage-rec destino=<destino> prioridade=<P0–P3> tipo=<tipo> bloqueada-por=#N -->` (`tipo` e `bloqueada-por` só quando houver; vários bloqueios: `bloqueada-por=#3,#7`). Destinos: `ready-for-agent`, `ready-for-human`, `needs-info`, `on-hold`, `wontfix`. Com `destino=ready-for-human`, acrescente por último `acao="<uma linha, imperativo>"`: o que o dono faz quando for a vez dele, sem `"`, `<`, `>` nem `=` dentro (#158; motivo em `docs/agents/triage-labels.md`). É a ação do bloco `notify` que a trama grava ao aplicar a label.
 4. Encerre com uma linha no log: "pré-triagem: #A, #B".
 
 A pré-triagem **não muda labels**: não aplica nem remove label nenhuma (nem `agent-wip`), não fecha issue, não muda prioridade, não abre issue nem PR e não escreve `agent-claim` nem `agent-run` — deixa só o comentário. Não conta como trabalho de issue nem mexe no contador de tentativas.

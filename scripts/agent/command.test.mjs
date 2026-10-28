@@ -348,6 +348,19 @@ describe('/work-next-issue (#103)', () => {
         '<!-- agent-pretriage-rec destino=ready-for-agent prioridade=P2 tipo=bug bloqueada-por=#12,#15 -->'
       )
     );
+    // Destino humano leva a ação do bloco notify, no mesmo formato da trama (#158).
+    assert.match(
+      pre,
+      /Com `destino=ready-for-human`, acrescente por último `acao="<uma linha, imperativo>"`/
+    );
+    assert.match(triage, /^\| `acao` \| Só com `destino=ready-for-human`, e então obrigatório/m);
+    // `>` fecha o comentário para o leitor da trama; `=` injetaria outro campo.
+    assert.match(pre, /sem `"`, `<`, `>` nem `=` dentro/);
+    assert.match(triage, /sem `"`, `<`, `>` nem `=` dentro/);
+    assert.match(
+      triage,
+      /^<!-- agent-pretriage-rec destino=ready-for-human prioridade=P2 tipo=chore acao="[^"<>=\n]+" -->$/m
+    );
     for (const destino of [
       'ready-for-agent',
       'ready-for-human',

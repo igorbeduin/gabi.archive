@@ -66,6 +66,12 @@ A primeira linha é a marca; a recomendação vai numa linha própria, no corpo 
 <!-- agent-pretriage-rec destino=ready-for-agent prioridade=P2 tipo=bug bloqueada-por=#12,#15 -->
 ```
 
+Com destino humano, a linha leva a ação sugerida:
+
+```markdown
+<!-- agent-pretriage-rec destino=ready-for-human prioridade=P2 tipo=chore acao="Configure o domínio próprio do bucket no dashboard da Cloudflare" -->
+```
+
 | Campo | Valores |
 | :--- | :--- |
 | `sha` | Commit curto da `main` em que o código foi conferido. |
@@ -74,5 +80,6 @@ A primeira linha é a marca; a recomendação vai numa linha própria, no corpo 
 | `prioridade` | `P0` a `P3`. |
 | `tipo` | `bug`, `feat`, `chore` ou `docs` (opcional). |
 | `bloqueada-por` | `#N` ou `#N,#M` (opcional). |
+| `acao` | Só com `destino=ready-for-human`, e então obrigatório: `acao="<uma linha, imperativo>"`, o que o dono faz quando for a vez dele, entre aspas duplas e por último na linha, sem `"`, `<`, `>` nem `=` dentro (#158): `>` faz o leitor da trama perder a linha inteira, e `=` deixaria um texto da ação sobrescrever outro campo. Escreva "Cloudflare, R2, Settings" em vez de "Cloudflare > R2 > Settings". Leitores extraem `acao="…"` antes de dividir o resto por espaço. A visão Triagem da trama pré-preenche com ela o bloco `notify` (`evento: sua-vez`) que grava no comentário de decisão (igorbeduin/trama#121). |
 
 Vale a **última** linha `<!-- agent-pretriage-rec … -->` que ocupa uma linha inteira (uma citada no meio do texto não vale). Marca sem `corpo=` (escrita à mão) conta como pré-triagem velha: a próxima execução com a fila vazia pré-tria de novo.

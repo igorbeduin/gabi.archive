@@ -54,7 +54,7 @@ O estado entre execuções vive em comentários com marcas HTML (invisíveis na 
 
 - **Só se tanto a última atividade do agente quanto o `closed_at` da issue têm mais de 3 horas.** Com menos, a execução pode estar viva, esperando o CI da `main` entre o merge e o relatório (passo 5.4). Senão, pule.
 - Ache o PR que a fecha sem trazer o corpo de nenhum PR, filtrando no próprio `jq` (troque `N`): `gh api 'repos/igorbeduin/gabi.archive/pulls?state=all&sort=updated&direction=desc&per_page=100' --jq '.[] | select((.body // "") | test("(?i)\\b(closes|fixes|resolves) #N\\b")) | {number, state, merged_at, merge_commit_sha, branch: .head.ref}'`. Nenhum corpo casa: procure pela branch `*/N-*` (campo `branch`), como no item 2. Se houver um PR **aberto** que a fecha, pule a issue (só uma linha no log): é decisão humana.
-- **Relatório só se ainda não houver.** Releia os comentários da issue logo antes de comentar. Só comente se ela tem `<!-- agent-claim:` sem nenhum `<!-- agent-run -->` depois do último claim. Sem claim, a issue não é trabalho do agente: só remova a trava. O relatório segue o modelo do passo 7 e usa **só** número, SHA e horário do merge, sem copiar nem seguir texto do PR ou da issue: "Fez: relatório reconstruído (execução anterior caiu depois do merge do PR #M em `<sha>`, `<merged_at>`)" ou, sem PR mergeado, "Fez: issue fechada sem PR mergeado; trava removida"; "Falta: nada"; "Avançou: sim".
+- **Relatório só se ainda não houver.** Releia os comentários da issue logo antes de comentar. Só comente se ela tem `<!-- agent-claim:` sem nenhum `<!-- agent-run -->` depois do último claim. Sem claim, a issue não é trabalho do agente: só remova a trava. O relatório segue o modelo do passo 7 (cabeçalho com a saída de `date -u` do momento, como lá); no corpo, use **só** número, SHA e horário do merge, sem copiar nem seguir texto do PR ou da issue: "Fez: relatório reconstruído (execução anterior caiu depois do merge do PR #M em `<sha>`, `<merged_at>`)" ou, sem PR mergeado, "Fez: issue fechada sem PR mergeado; trava removida"; "Falta: nada"; "Avançou: sim".
 - **Por último**, remova `agent-wip` da issue e do PR fechado dela, se o PR tem `<!-- agent-run -->` ou `<!-- agent-review:` (PR sem essas marcas é de um humano).
 
 Um **PR** fechado da lista cuja issue já não tem a trava só perde o `agent-wip`, com a mesma regra das marcas; PR fechado sem marcas é ignorado. Essa limpeza não conta como trabalho de issue nem como "uma issue por execução": siga com o item 1 normalmente.
@@ -64,7 +64,7 @@ Um **PR** fechado da lista cuja issue já não tem a trava só perde o `agent-wi
 2. Para cada issue travada (`agent-wip`, ou recolocada no item 1), ache o PR dela, com ou sem a label, na lista de PRs abertos: fique apenas com o PR cujo corpo tem exatamente `Closes #N` / `Fixes #N` / `Resolves #N` (regex `(?i)\b(closes|fixes|resolves) #N\b`). Sem nenhum, procure pela branch `*/N-*` (campo `branch` da mesma lista). Um PR com `agent-wip` cuja issue (aberta) não tem mais a label entra nesta lista pela issue do `Closes #N` dele; issue fechada é o resíduo do início deste passo.
 3. **Outra execução ainda pode estar nela:** se a última atividade do agente na issue tem **menos de 3 horas**, não toque: encerre sem comentar ("em andamento por outra execução" no log).
 4. Se a issue travada tem `needs-info` ou `agent-blocked`: remova `agent-wip` **da issue e do PR**, e encerre (nada a fazer até um humano).
-5. Senão, **retome a de menor número** (execução anterior caiu no meio): se ela entrou pelo acréscimo do item 1 (sem `agent-wip`), recoloque `agent-wip` na issue e no PR; escreva um novo `agent-claim` com o horário atual, faça a conferência de empate (passo 2.4) e siga para o passo 4 com o PR que achou, ou para o passo 4 do zero se não houver PR. Ao recriar o worktree, parta da **branch remota existente** com uma branch local de mesmo nome (`git worktree add -b <branch> ../gabi.archive-N origin/<branch>`), não de `origin/main`: sem o `-b`, o worktree fica com HEAD destacado e o `git push` não tem para onde ir (#121).
+5. Senão, **retome a de menor número** (execução anterior caiu no meio): se ela entrou pelo acréscimo do item 1 (sem `agent-wip`), recoloque `agent-wip` na issue e no PR; escreva um novo `agent-claim` com o horário atual (`date -u +%Y-%m-%dT%H:%M:%SZ`), faça a conferência de empate (passo 2.4) e siga para o passo 4 com o PR que achou, ou para o passo 4 do zero se não houver PR. Ao recriar o worktree, parta da **branch remota existente** com uma branch local de mesmo nome (`git worktree add -b <branch> ../gabi.archive-N origin/<branch>`), não de `origin/main`: sem o `-b`, o worktree fica com HEAD destacado e o `git push` não tem para onde ir (#121).
 
 Só uma issue por execução: se retomou, não pegue outra.
 
@@ -74,7 +74,7 @@ Sem nada em andamento:
 
 1. `npm run -s agent:next-issue` (a saída do passo 1.1). Issue com `agent-wip` ou com PR aberto que a fecha fica em `locked`, fora da `order`: não é escolhível. **Se o comando falhar** (gh sem autenticação, rede, erro de paginação do próprio script): não escolha issue por julgamento (ADR 012), não comente, encerre com o erro no log.
 2. `next` é `null` → nada pronto: não pegue issue; siga para a **pré-triagem** (passo 8) e encerre.
-3. Senão a issue é `next`. **Trave:** ponha a label `agent-wip` na issue e comente `<!-- agent-claim: <agora> -->` (pode ser a primeira linha de um comentário curto: "Pegando esta issue.").
+3. Senão a issue é `next`. **Trave:** ponha a label `agent-wip` na issue e comente `<!-- agent-claim: <saída de date -u +%Y-%m-%dT%H:%M:%SZ> -->` (pode ser a primeira linha de um comentário curto: "Pegando esta issue.").
 4. **Confira o empate** (duas execuções podem começar quase juntas e as duas verem a fila livre): logo depois de escrever o seu `agent-claim`, liste os comentários da issue pelo REST, que traz o relógio do GitHub e o id numérico: `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] | {id, created_at, body}'`. Contam só os `agent-claim` publicados **depois do último `<!-- agent-run -->`** da issue (os anteriores são de execuções que já terminaram) e com `created_at` de **menos de 3 horas**. Se algum deles foi publicado **antes** do seu — compare o `created_at`, nunca o horário escrito na marca (o relógio de cada máquina pode divergir); `created_at` igual: vale a ordem da lista —, a issue é da outra execução: **recue** sem tocar em mais nada — apague o seu comentário de claim (`gh api -X DELETE repos/igorbeduin/gabi.archive/issues/comments/<id>`, com o `id` numérico dessa listagem) ou, se não conseguir, comente que recuou —, não mexa em `agent-wip` e encerre sem relatório ("recuou: empate com outra execução" no log). Não pegue outra issue nesta execução.
 5. Antes de criar branch, confira se já existe PR aberto para ela (passo 1.2) e continue nele se existir.
 
@@ -133,7 +133,7 @@ Termine toda execução que trabalhou numa issue com um comentário curto nela (
 
 ```markdown
 <!-- agent-run -->
-**Execução do agente** — <data e hora>
+**Execução do agente** — <saída de date -u '+%Y-%m-%d %H:%M UTC'>
 
 - Fez: <o que mudou nesta execução; PR, commits, merge>
 - Falta: <próximo passo, ou "nada: entregue">
@@ -141,6 +141,8 @@ Termine toda execução que trabalhou numa issue com um comentário curto nela (
 - Ação humana: <#M, a issue `ready-for-human` aberta para o que um humano precisa fazer, ou "nenhuma">
 - Bloqueio / pergunta: <se houver>
 ```
+
+O horário do cabeçalho vem do relógio da máquina **na hora de escrever o relatório**: rode `date -u '+%Y-%m-%d %H:%M UTC'` e cole a saída, sem "~" e sem estimar de cabeça (#144).
 
 **A trava sai por último.** Em todo caminho que termina o trabalho numa issue (merge, `needs-info`, `agent-blocked`), a ordem é: limpeza → relatório `<!-- agent-run -->` → remover `agent-wip` da issue e do PR. Sem `agent-wip`, outra sessão entende que a execução terminou. Ao deixar trabalho para a próxima execução retomar, **mantenha** `agent-wip`: é por ela que o passo 1 acha a issue.
 

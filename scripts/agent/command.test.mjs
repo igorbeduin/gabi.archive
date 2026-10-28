@@ -125,7 +125,10 @@ describe('/work-next-issue (#103)', () => {
     assert.match(pick, /depois do último `<!-- agent-run -->`/);
     assert.match(pick, /\*\*recue\*\*/);
     // Retomar uma issue travada também escreve claim: precisa da mesma conferência.
-    assert.match(command, /novo `agent-claim` com o horário atual, faça a conferência de empate/);
+    assert.match(
+      command,
+      /novo `agent-claim` com o horário atual \(`date -u [^`]+`\), faça a conferência de empate/
+    );
   });
 
   it('cleans agent-wip off a closed issue left by a run that died after the merge (#148)', () => {
@@ -181,6 +184,19 @@ describe('/work-next-issue (#103)', () => {
       assert.match(command, new RegExp(`^\\| \`<!-- ${marker}[^|]*\\| [^|]*\\bPR\\b`, 'm'), marker);
     }
     assert.match(command, /issue `locked` cujo PR aberto não tem marca do agente/);
+  });
+
+  it('takes the report time from the clock, never from an estimate (#144)', () => {
+    const report = command.split(/^## /m).find((s) => s.startsWith('7. '));
+    assert.match(
+      report,
+      /^\*\*Execução do agente\*\* — <saída de date -u '\+%Y-%m-%d %H:%M UTC'>$/m
+    );
+    assert.match(report, /rode `date -u '\+%Y-%m-%d %H:%M UTC'` e cole a saída, sem "~"/);
+    assert.doesNotMatch(report, /<data e hora>/);
+    // O horário da marca de claim também vem do relógio.
+    assert.match(command, /`<!-- agent-claim: <saída de date -u \+%Y-%m-%dT%H:%M:%SZ> -->`/);
+    assert.doesNotMatch(command, /agent-claim: <agora>/);
   });
 
   it('turns a pending human action into a ready-for-human issue cited in the report (#116)', () => {

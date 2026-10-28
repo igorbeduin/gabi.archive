@@ -221,7 +221,7 @@ Quando o agente roda sozinho (execução agendada do épico #100), as regras aci
 - Lint e formatação são só Biome (`npm run lint`, `npm run lint:fix`, `npm run format`). Prettier e ESLint não fazem parte do projeto: avisos deles não valem.
 - Site bilíngue (ADR 014): página nova precisa do par em `apps/web/src/pages/en/`, texto de UI vai para `apps/web/src/lib/i18n.ts` e código de cliente compara caminhos com `stripLocale`/`isHomePath`. Os E2E do site rodam com `locale: 'pt-BR'`; sem isso o navegador en-US do Playwright é redirecionado para `/en`.
 - **E2E na nuvem do Claude Code:** o Chromium da versão fixada não existe, o CDN do Playwright e o R2 público são bloqueados. Rode com o Chromium de `/opt/pw-browsers` numa config local fora do commit (`apps/*/playwright.cloud.config.ts`, no `.gitignore`), o site com o banco do fixture e sem os testes `@r2-media`, que medem a mídia real do R2 e ficam para o CI. Receita e motivo: [`docs/agents/cloud-e2e.md`](./docs/agents/cloud-e2e.md).
-- E2E instáveis conhecidos: `TiltOnScroll` da Home, re-init do scroll do Acervo, `admin-save-prunes-media` e `admin-still-upload` na suíte inteira. Rode isolado antes de concluir que quebrou.
+- E2E instáveis conhecidos: re-init do scroll do Acervo, `admin-save-prunes-media` e `admin-still-upload` na suíte inteira. Rode isolado antes de concluir que quebrou. (O `TiltOnScroll` da Home saiu da lista: o teste dispara o wheel na própria página até o tween assentar, #167.)
 - O adapter do Cloudflare acrescenta bindings sozinho; ao mexer em `astro.config.mjs` ou `wrangler.jsonc`, confira `apps/web/dist/server/wrangler.json` (KV de sessão e Images estão desligados de propósito: o token do CI não tem essas permissões).
 
 ## O que não tocar

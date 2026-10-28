@@ -1,5 +1,30 @@
 import { expect, test } from '@playwright/test';
 
+/**
+ * Wheel contínuo dentro da página (a cada 30 ms) até chamar o retorno (#167). O `ScrollObserver`
+ * volta a `idle` 150 ms depois do último wheel, e o tween do tilt leva 0,45 s: um wheel por volta
+ * do `expect.poll` passa pelo Playwright e, sob carga, deixa o intervalo passar de 150 ms, o que
+ * reinicia o tween antes de ele assentar. Com o intervalo na página, a latência do teste não conta
+ * (e, numa trava curta da página, o intervalo vence antes do timer de `idle`, que é agendado depois:
+ * comportamento do agendador de timers, não uma garantia).
+ */
+async function keepWheeling(page: import('@playwright/test').Page, deltaY: number) {
+  await page.evaluate((dy) => {
+    const w = window as unknown as { __wheelTimer?: number };
+    const fire = () =>
+      window.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true })
+      );
+    fire();
+    w.__wheelTimer = window.setInterval(fire, 30);
+  }, deltaY);
+  return () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __wheelTimer?: number };
+      window.clearInterval(w.__wheelTimer);
+    });
+}
+
 async function wheelEvent(page: import('@playwright/test').Page, deltaY: number) {
   await page.evaluate((dy) => {
     window.dispatchEvent(
@@ -66,40 +91,38 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(tilt).toHaveAttribute('data-scroll-tilt', 'idle');
     await expect(tilt).toHaveAttribute('data-tilt-bound', 'true');
 
-    // Keep wheeling while asserting — ScrollObserver idle (~150ms) resets tilt.
-    await expect
-      .poll(
-        async () => {
-          await wheelEvent(page, 120);
-          const state = await tilt.evaluate((el) => {
-            const tiltAttr = el.getAttribute('data-scroll-tilt');
-            // GSAP writes the var on the inline style; fall back to computed.
-            const raw =
-              el.style.getPropertyValue('--tilt-on-scroll-tilt').trim() ||
-              getComputedStyle(el).getPropertyValue('--tilt-on-scroll-tilt').trim() ||
-              '0';
-            const tiltAmt = Number.parseFloat(raw);
-            const opacity = Number.parseFloat(getComputedStyle(el).opacity);
-            return {
-              tiltAttr,
-              tiltAmt: Number.isFinite(tiltAmt) ? tiltAmt : 0,
-              opacity: Number.isFinite(opacity) ? opacity : 1,
-              transform: getComputedStyle(el).transform,
-            };
-          });
-          const rotated =
-            state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
-          // Default fade 0.55 → at tilt≈1 opacity ≈ 0.45; require a clear drop.
-          const faded = state.opacity < 0.7;
-          // Require a settled tilt sample (attr or mid-tween amount).
-          return (state.tiltAttr === 'down' || state.tiltAmt > 0.5) && rotated && faded
-            ? 'tilted'
-            : 'idle';
-        },
-        // Sob carga (suíte paralela) o intervalo entre wheels cresce; 3s era apertado.
-        { timeout: 8000 }
-      )
-      .toBe('tilted');
+    // Wheel contínuo na própria página até o tween assentar (#167); só então mede, numa amostra.
+    const stopWheeling = await keepWheeling(page, 120);
+    try {
+      await expect
+        .poll(
+          () =>
+            tilt.evaluate((el) => {
+              // GSAP writes the var on the inline style; fall back to computed.
+              const raw =
+                el.style.getPropertyValue('--tilt-on-scroll-tilt').trim() ||
+                getComputedStyle(el).getPropertyValue('--tilt-on-scroll-tilt').trim() ||
+                '0';
+              const tiltAmt = Number.parseFloat(raw);
+              const transform = getComputedStyle(el).transform;
+              const opacity = Number.parseFloat(getComputedStyle(el).opacity);
+              const rotated = transform !== 'none' && transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+              // Assentado: direção `down`, tilt no fim do tween, girado e com o fade aplicado
+              // (fade padrão 0.55 → opacidade ≈ 0.45 com tilt 1).
+              return el.getAttribute('data-scroll-tilt') === 'down' &&
+                tiltAmt >= 0.95 &&
+                rotated &&
+                opacity < 0.7
+                ? 'tilted'
+                : 'idle';
+            }),
+          { timeout: 8000 }
+        )
+        .toBe('tilted');
+    } finally {
+      // Não deixa um erro ao parar (página fechada) esconder o erro do poll.
+      await stopWheeling().catch(() => {});
+    }
 
     const origin = await tilt.evaluate((el) => getComputedStyle(el).transformOrigin);
     // Center of the box — both axes near 50% of the element size (px values).

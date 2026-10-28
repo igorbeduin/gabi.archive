@@ -47,5 +47,38 @@ describe('reindexMirror', () => {
 
     const written = JSON.parse(readFileSync(path.join(work, 'db.json'), 'utf8'));
     expect(written.projects.map((project: { slug: string }) => project.slug)).toEqual(slugs);
+    // O fixture não tem music.manifest.json: sem playlist, sem entrada.
+    expect(index.catalogs.music).toBeUndefined();
+  });
+
+  it('indexa o catálogo music quando o mirror tem a playlist, como o reindex do admin (#155)', async () => {
+    const musicPath = path.join(work, 'music.manifest.json');
+    writeFileSync(
+      musicPath,
+      JSON.stringify({
+        version: 1,
+        catalog: 'music',
+        order: ['happy-lullaby'],
+        items: {
+          'happy-lullaby': {
+            id: 'happy-lullaby',
+            key: 'music/happy-lullaby-abc.mp3',
+            title: 'Happy Lullaby',
+            ext: 'mp3',
+          },
+        },
+      })
+    );
+    try {
+      const { reindexMirror } = await import('../scripts/lib/mirror.ts');
+      const index = await reindexMirror('test');
+
+      expect(index.catalogs.music).toMatchObject({ path: 'music.manifest.json', count: 1 });
+      const written = JSON.parse(readFileSync(path.join(work, 'db.json'), 'utf8'));
+      expect(written.catalogs.music).toMatchObject({ path: 'music.manifest.json', count: 1 });
+    } finally {
+      // O mirror temporário é compartilhado: o outro teste espera um mirror sem playlist.
+      rmSync(musicPath, { force: true });
+    }
   });
 });

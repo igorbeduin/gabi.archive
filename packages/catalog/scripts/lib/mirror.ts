@@ -10,9 +10,11 @@ import {
   type ArchiveManifest,
   type ColagensManifest,
   type DirectoryManifest,
+  type MusicManifest,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
+  parseMusicManifest,
   parseShowcaseCase,
   type ShowcaseCase,
 } from '../../src/schemas.ts';
@@ -79,6 +81,12 @@ export async function readMirrorColagens(): Promise<ColagensManifest | null> {
   return raw ? parseColagensManifest(raw) : null;
 }
 
+/** No music manifest until the first track is saved (#39): `null`, as in the admin. */
+export async function readMirrorMusic(): Promise<MusicManifest | null> {
+  const raw = await readMirrorJson(DB_DOCUMENT.catalog('music'));
+  return raw ? parseMusicManifest(raw) : null;
+}
+
 export async function readMirrorCases(): Promise<Record<string, ShowcaseCase>> {
   const slugs = await listMirrorShowcaseSlugs();
   const cases: Record<string, ShowcaseCase> = {};
@@ -115,6 +123,8 @@ export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex>
     order: [],
     items: {},
   };
+  // Same input as the admin reindex: without it `db:reindex` drops `catalogs.music` (#155).
+  const music = (await readMirrorMusic()) ?? undefined;
   // Same rule as the admin reindex: a case left behind by a removal must not
   // become a public /showcase page, so only listed slugs are indexed (#140).
   const listed = new Set([...directorySlugs(branding), ...directorySlugs(trabalhos)]);
@@ -124,6 +134,7 @@ export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex>
     branding,
     trabalhos,
     colagens,
+    music,
     cases,
     generatedBy,
   });

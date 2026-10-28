@@ -56,5 +56,10 @@
     "concurrently": "10.0.6",
     "typescript": "^6.0.3",
     "wrangler": "^4.151.3"
+  },
+  "overrides": {
+    "miniflare": {
+      "undici": "^7.30.1"
+    }
   }
 }

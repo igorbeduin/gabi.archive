@@ -18,12 +18,12 @@ Os dois apps ficam atrás do **Cloudflare Access** (Zero Trust, policy `Igor + G
 ## Quando publica
 
 ```text
-PR para main ──► CI: quality + e2e            (não publica nada)
-push na main ──► CI: quality + e2e ──► changes ──► deploy-web   (se mudou apps/web ou compartilhado)
-                                              └──► deploy-admin (se mudou apps/admin, apps/web/public ou compartilhado)
+PR para main ──► CI: quality (plano) + e2e            (não publica nada)
+push na main ──► CI: quality (plano) + e2e ──► deploy-web   (se mudou apps/web ou compartilhado)
+                                        └──► deploy-admin (se mudou apps/admin, apps/web/public ou compartilhado)
 ```
 
-- O filtro está no job `changes` de `.github/workflows/ci.yml`. "Compartilhado" = `packages/`, `package.json`/`package-lock.json`, `.node-version` e o próprio `ci.yml`.
+- O filtro está no plano do CI (`scripts/ci/plan.mjs`, primeiro passo do job `quality`, #164); antes era o job `changes`. "Compartilhado" = `packages/`, `package.json`/`package-lock.json`, `.node-version` e o próprio `ci.yml`.
 - **Sem previews por PR.** Nenhum dos dois workflows publica branch (os previews que aparecem no Pages antigo vêm da integração Git legada, acima). O Access do site já cobre as preview URLs do Worker (`*-gabi-archive.beduinigor.workers.dev`) caso um dia elas sejam usadas.
 - **Deploy manual:** Actions → `Deploy web` / `Deploy admin` → *Run workflow* (`workflow_dispatch`). Localmente, `npm run deploy:web` / `npm run pages:deploy:admin` com `CLOUDFLARE_API_TOKEN` no ambiente.
 - **Conteúdo não precisa de deploy.** O site lê o banco do R2 a cada requisição (ADR 011): o que o admin salva aparece na próxima visita. Deploy só é necessário para mudanças de código.

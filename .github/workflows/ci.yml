@@ -6,76 +6,105 @@ on:
     branches: [main]
 permissions:
   contents: read
+  # O plano (scripts/ci/plan.mjs, #164) lê o PR que gerou o commit e os jobs do run do ci.yml no
+  # head dele (API do Actions).
+  pull-requests: read
+  actions: read
+# Push novo num PR cancela o CI anterior do mesmo PR. Na main, um CI por vez, na ordem dos pushes,
+# sem cancelar o que roda: um commit mais novo nunca publica antes de um mais velho (#164). O GitHub
+# guarda só um run esperando por grupo: com três pushes seguidos, o do meio é cancelado. O seguinte
+# cobre o commit dele (o diff dos deploys é contra o último verde da main, scripts/ci/plan.mjs).
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || 'ci-main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   quality:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.node-version'
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run catalogs:check
-      - run: npm run build:web
-      - run: npm run build:admin
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.node-version'
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build:web
-      - run: npm run test:e2e -w @gabi/web -- --project=chromium
-      - run: npm run test:e2e:admin
-  # Push na main → deploy do que mudou, só depois de quality e e2e passarem:
-  # admin (deploy-admin.yml, Pages) e site (deploy-web.yml, Worker; ADR 011).
-  changes:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
-      admin: ${{ steps.diff.outputs.admin }}
-      web: ${{ steps.diff.outputs.web }}
+      verified: ${{ steps.plan.outputs.verified }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+      admin: ${{ steps.plan.outputs.admin }}
+      web: ${{ steps.plan.outputs.web }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - id: diff
+      # Push na main com o tree igual ao head de um PR cuja CI do ci.yml passou → só o deploy.
+      # Qualquer outro push (o de lote, sem PR; tree diferente; falha da API) → tudo, com E2E.
+      # PR só de documentação ou roteiro → sem E2E. Também decide os deploys pelo diff (o antigo
+      # job `changes`).
+      - id: plan
         env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          # Sem o commit anterior (force push, primeiro push) faz os dois deploys.
-          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "admin=true" >> "$GITHUB_OUTPUT"
-            echo "web=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-          shared='packages/|package(-lock)?\.json$|\.node-version$|\.github/workflows/ci\.yml$'
-          if echo "$files" | grep -qE "^(apps/admin/|apps/web/public/|\.github/workflows/deploy-admin\.yml$|$shared)"; then
-            echo "admin=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "admin=false" >> "$GITHUB_OUTPUT"
-          fi
-          if echo "$files" | grep -qE "^(apps/web/|\.github/workflows/deploy-web\.yml$|$shared)"; then
-            echo "web=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "web=false" >> "$GITHUB_OUTPUT"
-          fi
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/plan.mjs
+      - if: steps.plan.outputs.verified != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+      - if: steps.plan.outputs.verified != 'true'
+        run: npm ci
+      - if: steps.plan.outputs.verified != 'true'
+        run: npm run lint
+      - if: steps.plan.outputs.verified != 'true'
+        run: npm run typecheck
+      - if: steps.plan.outputs.verified != 'true'
+        run: npm test
+      - if: steps.plan.outputs.verified != 'true'
+        run: npm run catalogs:check
+      - if: steps.plan.outputs.verified != 'true'
+        run: npm run build:web
+      - if: steps.plan.outputs.verified != 'true'
+        run: npm run build:admin
+  e2e:
+    needs: quality
+    if: needs.quality.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+      - run: npm ci
+      # Navegador do Playwright em cache pela versão dele; com cache, só as dependências do sistema
+      # (#164). Um PR só lê o cache salvo na main (num push que rodou o E2E) ou no próprio PR.
+      - id: playwright
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npm run build:web
+      - run: npm run test:e2e -w @gabi/web -- --project=chromium
+      - run: npm run test:e2e:admin
+  # Push na main → deploy do que mudou (admin: deploy-admin.yml, Pages; site: deploy-web.yml,
+  # Worker; ADR 011), só com o quality verde e o E2E verde ou pulado pelo plano (push verificado
+  # por PR). `!cancelled()` em vez de `always()`: um cancelamento manual não publica.
   deploy-admin:
-    needs: [quality, e2e, changes]
-    if: needs.changes.outputs.admin == 'true'
+    needs: [quality, e2e]
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.quality.result == 'success' &&
+      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') &&
+      needs.quality.outputs.admin == 'true'
     uses: ./.github/workflows/deploy-admin.yml
     secrets: inherit
   deploy-web:
-    needs: [quality, e2e, changes]
-    if: needs.changes.outputs.web == 'true'
+    needs: [quality, e2e]
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.quality.result == 'success' &&
+      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') &&
+      needs.quality.outputs.web == 'true'
     uses: ./.github/workflows/deploy-web.yml
     secrets: inherit

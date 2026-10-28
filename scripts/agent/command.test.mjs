@@ -233,7 +233,14 @@ describe('/work-next-issue (#103)', () => {
     const merge = command.split(/^## /m).find((s) => s.startsWith('5. '));
     assert.match(merge, /lista vazia = o CI nem começou, espere/);
     assert.match(merge, /todos com `status` `completed`/);
-    assert.match(merge, /`quality` e `e2e` têm de aparecer com `conclusion` `success`/);
+    assert.match(merge, /`quality` tem de aparecer com `conclusion` `success`/);
+    // Run da main descartado pela fila de concorrência: vale o verde de um commit posterior (#164).
+    assert.match(merge, /`cancelled` só vale quando a fila da `main` o descartou \(#164\)/);
+    // e2e `skipped` só quando o plano do CI o pulou (#164), nunca qualquer skipped.
+    assert.match(
+      merge,
+      /`e2e` com `success` ou `skipped`\. Com `quality` verde, o `e2e` só fica `skipped` quando o plano do CI o pulou/
+    );
     assert.match(merge, /runs do `ci\.yml` com `head_sha=<sha>`/);
     assert.match(command, /check-runs/);
     assert.match(command, /pulls\/PR\/merge -f merge_method=squash/);

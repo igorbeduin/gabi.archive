@@ -5,8 +5,9 @@
 # do Cloudflare Access até o lançamento. Build com CLOUDFLARE_ENV=production
 # (binding R2_BUCKET) + `wrangler deploy`.
 #
-# Roda chamado pelo CI (push na main que mexe no site, depois de quality e
-# e2e) ou manualmente pela aba Actions.
+# Roda chamado pelo CI (push na main que mexe no site, depois do quality verde
+# e do e2e verde, ou pulado pelo plano quando o push é igual a um PR que passou;
+# scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions.
 #
 # Secrets: CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit + Workers Scripts:
 # Edit) e CLOUDFLARE_ACCOUNT_ID.

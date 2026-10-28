@@ -5,8 +5,9 @@
 # Git connect do portfólio: build + `wrangler pages deploy` com as Functions.
 # Projeto, URL, app do Access, binding R2 e variáveis ficam no dashboard.
 #
-# Roda chamado pelo CI (push na main que mexe no admin, depois de quality e
-# e2e) ou manualmente pela aba Actions.
+# Roda chamado pelo CI (push na main que mexe no admin, depois do quality verde
+# e do e2e verde, ou pulado pelo plano quando o push é igual a um PR que passou;
+# scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions.
 #
 # Secrets: CLOUDFLARE_API_TOKEN (só Cloudflare Pages: Edit) e
 # CLOUDFLARE_ACCOUNT_ID. Ver docs/deploy/cloudflare-access-admin.md.

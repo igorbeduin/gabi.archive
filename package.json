@@ -20,7 +20,7 @@
     "build:admin": "npm run build -w @gabi/admin",
     "preview": "npm run preview -w @gabi/web",
     "test": "npm run test --workspaces --if-present && npm run test:agent",
-    "test:agent": "node --test \"scripts/agent/*.test.mjs\"",
+    "test:agent": "node --test \"scripts/agent/*.test.mjs\" \"scripts/ci/*.test.mjs\"",
     "test:dev-all": "node --test scripts/dev-all.test.mjs",
     "test:e2e": "npm run test:e2e -w @gabi/web --",
     "test:e2e:admin": "npm run test:e2e -w @gabi/admin --",

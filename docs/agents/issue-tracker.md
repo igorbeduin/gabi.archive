@@ -92,12 +92,17 @@ Achado fora do escopo durante o trabalho vira issue nova (`needs-triage`, com co
 
 | Job | Quando | O que faz |
 | :--- | :--- | :--- |
-| `quality` | PR e push | `npm ci`, `lint`, `typecheck`, `npm test` (unit de todos os workspaces), `catalogs:check` (= `db:check` na fixture), `build:web`, `build:admin` |
-| `e2e` | PR e push | Playwright do site (só Chromium) contra o build, e Playwright do admin |
-| `changes` | só push | Filtro de caminhos que decide quais deploys rodam |
-| `deploy-web` / `deploy-admin` | só push, depois de `quality` + `e2e` | `deploy-web.yml` (Worker) e `deploy-admin.yml` (Pages) |
+| `quality` | PR e push | Primeiro o **plano** (`scripts/ci/plan.mjs`, #164); depois `npm ci`, `lint`, `typecheck`, `npm test` (unit de todos os workspaces), `catalogs:check` (= `db:check` na fixture), `build:web`, `build:admin` |
+| `e2e` | PR e push, depois do `quality`, quando o plano pede | Playwright do site (só Chromium) contra o build, e Playwright do admin; navegador em cache pela versão do Playwright (um PR só lê o cache salvo na `main` ou no próprio PR) |
+| `deploy-web` / `deploy-admin` | só push, com `quality` verde e `e2e` verde ou pulado pelo plano (push verificado por PR) | `deploy-web.yml` (Worker) e `deploy-admin.yml` (Pages), conforme o diff |
 
-**O que bloqueia o merge:** `quality` e `e2e` verdes no último commit do PR. Isso é **convenção**, não trava do GitHub: branch protection em repositório privado exige plano pago (ver `AGENTS.md`, "O que não tocar"). A única trava técnica é o hook local `.githooks/pre-push`, que impede push direto na `main`. Por isso o agente confere os checks do último commit do PR (`gh api …/commits/<sha>/check-runs`, ver `.claude/commands/work-next-issue.md`) antes de qualquer merge.
+**O plano (#164)** economiza minutos sem perder garantia:
+- **Push na `main` igual a um PR verde:** quando o `tree` do commit é igual ao do head de um PR mergeado e o run mais recente do `ci.yml` nesse head (lido pela API do Actions) terminou com `quality` e `e2e` verdes, os passos de validação do `quality` e o `e2e` são pulados, e só o deploy roda. Um `e2e` pulado no PR só vale quando o push não faz deploy.
+- **Qualquer outro push** (o de lote, sem PR; `tree` diferente; falha da API): roda tudo, inclusive o `e2e`.
+- **PR só de documentação ou roteiro** (`.md` da raiz, `docs/`, `.claude/`, `scripts/agent/`; nada de `apps/` nem `packages/`): o `e2e` é pulado.
+- **Concorrência:** um push novo num PR cancela o CI anterior do mesmo PR; na `main`, um CI por vez, na ordem dos pushes. O GitHub descarta um run da `main` que esperava quando chega outro (três pushes seguidos): o seguinte cobre o commit dele, porque os deploys são decididos pelo diff contra o último commit da `main` com o CI verde.
+
+**O que bloqueia o merge:** `quality` verde e `e2e` verde (ou `skipped` pelo plano) no último commit do PR. Isso é **convenção**, não trava do GitHub: branch protection em repositório privado exige plano pago (ver `AGENTS.md`, "O que não tocar"). A única trava técnica é o hook local `.githooks/pre-push`, que impede push direto na `main`. Por isso o agente confere os checks do último commit do PR (`gh api …/commits/<sha>/check-runs`, ver `.claude/commands/work-next-issue.md`) antes de qualquer merge.
 
 E2E instáveis conhecidos estão no `AGENTS.md` ("Armadilhas conhecidas"): rode isolado antes de concluir que quebrou; se for instável de verdade, rode o job de novo, não ignore.
 

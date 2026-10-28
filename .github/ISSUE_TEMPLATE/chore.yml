@@ -7,7 +7,7 @@ body:
     id: context
     attributes:
       label: Contexto
-      description: O que precisa mudar e por quê.
+      description: "O que precisa mudar e por quê. Número, limite ou formato de fonte externa: traga conferido, com URL e data."
     validations:
       required: true
   - type: textarea

@@ -7,7 +7,7 @@ body:
     id: context
     attributes:
       label: Contexto
-      description: O que deveria acontecer e por quê. Usar termos de CONTEXT.md.
+      description: "O que deveria acontecer e por quê. Usar termos de CONTEXT.md. Número, limite ou formato de fonte externa: traga conferido, com URL e data."
     validations:
       required: true
   - type: textarea

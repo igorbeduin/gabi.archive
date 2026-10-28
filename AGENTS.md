@@ -194,6 +194,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 - **Code review por outro agente:** todo PR passa por um review de outro agente (sem contexto da implementação, lendo a issue, o `AGENTS.md` e o diff) antes de pedir o merge. Achados relevantes são corrigidos na mesma branch; os descartados ficam justificados no PR.
 - Espere o CI do PR ficar verde e corrija na mesma branch. **Com o review tratado e o CI verde, o agente faz o merge (squash) sozinho**, sem pedir aprovação (decisão do usuário, 21/10/2026). Depois do merge, confira o CI da `main`, que publica site e/ou admin.
 - Escopo maior ou diferente do descrito: pare e pergunte.
+- **Dados de fonte externa** (número, limite ou formato de documentação oficial) vêm conferidos na issue (corpo ou comentário do dono), com URL e data (`docs/agents/issue-tracker.md`, "Fontes externas", #150). Não busque a página para confirmar; se o dado não veio, peça (`needs-info`).
 - Ações fora do repositório (dashboard Cloudflare, R2, secrets, Access, apagar algo) só com confirmação explícita do usuário.
 - Verificação no navegador: MCP **Chrome DevTools** (`mcp__chrome-devtools__*`).
 

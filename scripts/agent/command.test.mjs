@@ -186,6 +186,27 @@ describe('/work-next-issue (#103)', () => {
     assert.match(command, /issue `locked` cujo PR aberto não tem marca do agente/);
   });
 
+  it('uses external data verified in the issue, never fetches it to confirm (#150)', () => {
+    const run = command.split(/^## /m).find((s) => s.startsWith('4. '));
+    assert.match(run, /\*\*Dado de fonte externa\*\*/);
+    assert.match(run, /Não busque a página para confirmar/);
+    assert.match(run, /é falta de informação \(item abaixo\), não estimativa/);
+    const tracker = read('docs/agents/issue-tracker.md');
+    assert.match(tracker, /### Fontes externas: conferidas por quem escreve a issue/);
+    assert.match(tracker, /com a URL da página e a data da conferência/);
+    assert.match(tracker, /A URL é citação para quem lê, não link para o agente abrir/);
+    assert.match(agents, /\*\*Dados de fonte externa\*\*/);
+    for (const kind of ['bug', 'feat', 'chore']) {
+      const template = read(`.github/ISSUE_TEMPLATE/${kind}.yml`);
+      // Entre aspas: o `: ` sem aspas quebra o YAML e o GitHub esconde o template.
+      assert.match(
+        template,
+        /description: ".*Número, limite ou formato de fonte externa: traga conferido, com URL e data\."/,
+        kind
+      );
+    }
+  });
+
   it('takes the report time from the clock, never from an estimate (#144)', () => {
     const report = command.split(/^## /m).find((s) => s.startsWith('7. '));
     assert.match(

@@ -485,3 +485,40 @@ describe('/work-next-issue (#103)', () => {
     }
   });
 });
+
+describe('validações de segurança no roteiro (#175)', async () => {
+  const { GUARDS, PERIMETER } = await import('./security.ts');
+  const run = command.split(/^## /m).find((s) => s.startsWith('4. '));
+  /** Os caminhos entre crases de um item do passo 4 ("Perímetro", "Regras e guardas…"). */
+  const listed = (label) => {
+    const line = run.split('\n').find((l) => l.startsWith(`- **${label}** — `)) ?? '';
+    const head = line.split(':')[0];
+    return [...head.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  };
+
+  it('as listas do roteiro são as mesmas do scripts/agent/security.ts', () => {
+    assert.deepEqual(listed('Perímetro'), [...PERIMETER]);
+    assert.deepEqual(listed('Regras e guardas do agente'), [...GUARDS]);
+  });
+
+  it('agent:risk, agent:checks e review de segurança estão no roteiro, no merge e no relatório', () => {
+    assert.equal(pkg.scripts['agent:risk'], 'node scripts/agent/risk.ts');
+    assert.equal(pkg.scripts['agent:checks'], 'node scripts/agent/checks.ts');
+    assert.match(run, /`npm run -s agent:checks` tem de sair com \*\*código 0\*\*/);
+    assert.match(run, /\*\*Review de segurança em todo PR:\*\*/);
+    assert.match(command, /\| `<!-- agent-security: ok sha=<sha> -->`/);
+    const merge = command.split(/^## /m).find((s) => s.startsWith('5. '));
+    assert.match(merge, /\*\*com o review de segurança `ok` no `head\.sha`\*\*/);
+    assert.match(command, /- Segurança: risco <baixo \| médio \| alto> \(`agent:risk`\)/);
+    assert.match(
+      command,
+      /sem `agent-security` `ok` no `head\.sha` ou com o `agent:checks` reprovado/
+    );
+    // Segredo de várias linhas sai com o arquivo inteiro, nunca só a linha acusada.
+    assert.match(run, /tire \*\*o arquivo inteiro\*\* do diff/);
+    assert.match(run, /\*\*Nunca\*\* ponha o arquivo acusado no `\.gitignore`/);
+    assert.doesNotMatch(run, /git rm --cached/);
+    assert.ok(existsSync(join(ROOT, 'docs/security/threat-model.md')));
+    assert.match(agents, /\*\*Review de segurança em todo PR\*\* \(#175/);
+  });
+});

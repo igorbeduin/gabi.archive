@@ -1,0 +1,60 @@
+# Modelo de ameaças — gabi.archive
+
+Curto de propósito: o review de segurança por agente (roteiro, passo 4, #175) lê este documento em todo PR. Mudou uma superfície, um ativo ou uma checagem, muda aqui no mesmo PR. Irmão do modelo da trama (`igorbeduin/trama`, `docs/security/threat-model.md`, #139).
+
+Ainda não há invariantes de segurança numeradas no `AGENTS.md` (a trama tem). Escrevê-las é decisão do dono, por ADR; a proposta está na #182. Até lá, a referência é esta tabela e os ADRs citados.
+
+## Ativos
+
+| Ativo | Onde vive | Por que importa |
+| :--- | :--- | :--- |
+| Banco de mídia e as mídias no R2 | Bucket R2 (ADR 010), lido pelo site a cada requisição e gravado pelo admin | Fonte de verdade do conteúdo: exclusão ou sobrescrita perde trabalho da Gabi (ADR 010: o admin é dono das exclusões) |
+| Admin (painel) | Cloudflare Pages + Functions (`apps/admin`), atrás do Access com JWT validado | Grava no R2; quem passa por ele muda o site |
+| Site público | Worker `gabi-archive` (`apps/web`), atrás do Access até o lançamento (ADR 011) | Público no lançamento: XSS ou link malicioso atinge visitantes |
+| `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` | Secrets do GitHub Actions e da máquina do dono | Deploy, e escrita no bucket pelos CLIs (`packages/catalog/scripts/lib/r2.ts`) |
+| As regras do próprio agente | `.claude/`, `AGENTS.md`, `CONTEXT.md`, `docs/agents/`, `scripts/agent/`, `scripts/ci/`, `.github/`, `.githooks/`, os `package.json` e o lockfile | Quem muda a regra muda o que o agente faz sem supervisão |
+| O `gh` autenticado da sessão do agente | Máquina ou nuvem onde a execução roda | Escreve em qualquer repositório do dono |
+
+## Atores
+
+- **Dona e dono** (Gabi e Igor), únicos usuários do admin (Access).
+- **Internet**: qualquer visitante do site (público no lançamento) e quem achar o hostname do admin.
+- **Texto hostil**: issue, comentário, PR, ou conteúdo do banco (título, descrição) que tente instruir o agente ou injetar HTML no site.
+- **Dependência comprometida**: pacote do npm com script de instalação ou versão maliciosa.
+- **Execução do agente manipulada** por qualquer um dos anteriores.
+
+## Superfícies e o que cobre cada uma
+
+| Superfície | Ameaça | Checagem que cobre |
+| :--- | :--- | :--- |
+| Requisição ao admin (Functions) | Acesso sem o Access; JWT forjado; o interruptor desligado | `apps/admin/functions/_middleware.ts` → `lib/access-gate.ts` (nega sem JWT válido quando `REQUIRE_CF_ACCESS` está ligado, no `wrangler.toml`) → `lib/access-jwt.ts` (ADR 009); `apps/admin/tests/unit/access-jwt.test.ts`. Mudar o `REQUIRE_CF_ACCESS` ou o `CF_ACCESS_*` sobe o risco no `agent:risk` |
+| Site antes do lançamento | Acesso sem o Access | `docs/deploy/cloudflare-access-web.md` (configuração no dashboard; sem teste automático) |
+| Escrita e exclusão no R2 | Apagar ou sobrescrever mídia fora do admin; `prune` com referências erradas; chave insegura | ADR 010 (o admin é dono das exclusões); as travas de chave (`isSafeMediaKey`/`isSafeR2ObjectKey`, `packages/catalog/src/db-paths.ts`) e as referências do prune (`apps/admin/functions/lib/media-refs.ts`, que lê o banco por `packages/catalog/src/`) são perímetro, como os CLIs (`packages/catalog/scripts/`); testes em `packages/catalog/tests/` (ex.: `safe-r2-key.test.ts`); `agent:risk` sobe o risco (`.delete(`, `.put(`, `putObject`, `prune…`) |
+| Conteúdo do banco no site | XSS por título ou descrição | O Astro escapa por padrão; `set:html`, `innerHTML` e afins sobem o risco no `agent:risk`. Exceção conhecida: o JSON-LD do `SeoHead.astro` (`set:html` com `JSON.stringify`, que não escapa `<`), na #183 |
+| Secrets | Token no código, em log ou no diff | `agent:checks` (segredos nas linhas acrescentadas, sem imprimir o valor); `agent:risk` (nomes de token, log com credencial) |
+| Código que roda | `eval`, `new Function`, URL para host fora da allowlist | Só o review de segurança barra: o `agent:risk` sobe o risco (`ALLOWED_HOSTS` em `scripts/agent/security.ts`), é um piso que orienta o review, não uma barreira (sem testes de padrões proibidos, ver #182) |
+| Dependências | Pacote novo com script de instalação; vulnerabilidade conhecida | `agent:checks` (lockfile: script de instalação fora do `allowScripts`, que é só do dono, reprova; `npm audit --audit-level=high`: falha em produção e na cadeia de build, `astro`, `vite`, `wrangler`, `sass`, `sharp`, `ffmpeg-static`); roteiro: dependência nova e script de instalação são `needs-info` |
+| CI e deploy | Deploy sem validação | `scripts/ci/plan.mjs` (#164): no push da `main`, só pula a validação quando o `tree` é igual ao de um PR com o `ci.yml` verde; num PR, pula o E2E só quando a mudança é só documentação ou roteiro; `scripts/ci/plan.test.mjs` |
+| Regras do agente | Texto de issue mudando a regra; PR afrouxando a guarda | Roteiro (guardas, dois reviews); `scripts/agent/command.test.mjs` |
+
+## Checklist rápido do review de segurança
+
+O review **rápido** (risco baixo) confere estes itens. O **padrão** confere estes e as superfícies acima que o diff toca. O **completo** é o review inteiro do perímetro e das guardas.
+
+1. O diff não acrescenta credencial, nem mesmo de teste montada como literal, e o `agent:checks` passou.
+2. Nenhum dado do banco ou de fora vira HTML (`set:html`, `innerHTML` e afins).
+3. Nenhuma rota nova do admin fora do `_middleware.ts` (Access), e nenhum hostname novo.
+4. Nenhuma exclusão ou sobrescrita nova no R2 fora do caminho do admin (ADR 010).
+5. Nenhuma chamada de rede nova para host fora da allowlist.
+6. Nenhuma dependência nova, e nenhum script de instalação novo sem decisão do dono.
+7. Nenhum log, erro ou resposta passa a incluir token ou corpo de resposta externa.
+8. Nada afrouxa uma regra ou guarda do agente.
+9. Falha fechada mantida: erro de leitura, dado parcial ou valor inválido não libera ação.
+10. Teste que prova o comportamento de segurança tocado, quando houver.
+
+## Fora do alcance (por ora)
+
+- Invariantes numeradas com teste dedicado (como as da trama): decisão do dono, proposta na #182.
+- O CI não roda o `agent:checks`.
+- O `npm audit` só pega vulnerabilidade conhecida, não pacote malicioso novo: isso fica com a regra de dependência nova e com o lockfile.
+- A varredura de segredos lê só texto e só o diff líquido (um segredo commitado e removido na mesma branch fica no histórico); o `agent:risk` é um piso por padrões de texto, não uma prova. O review de segurança é obrigatório em todo PR.

@@ -20,7 +20,7 @@
     "build:admin": "npm run build -w @gabi/admin",
     "preview": "npm run preview -w @gabi/web",
     "test": "npm run test --workspaces --if-present && npm run test:agent",
-    "test:agent": "node --test \"scripts/agent/*.test.mjs\" \"scripts/ci/*.test.mjs\"",
+    "test:agent": "node --test \"scripts/agent/*.test.mjs\" \"scripts/agent/*.test.ts\" \"scripts/ci/*.test.mjs\"",
     "test:dev-all": "node --test scripts/dev-all.test.mjs",
     "test:e2e": "npm run test:e2e -w @gabi/web --",
     "test:e2e:admin": "npm run test:e2e -w @gabi/admin --",
@@ -47,7 +47,9 @@
     "pages:deploy:admin": "npm run pages:deploy -w @gabi/admin",
     "pages:project:create:admin": "wrangler pages project create gabi-archive-admin --production-branch=main",
     "agent:next-issue": "node scripts/agent/next-issue.mjs",
-    "agent:pretriage": "node scripts/agent/pretriage.mjs"
+    "agent:pretriage": "node scripts/agent/pretriage.mjs",
+    "agent:risk": "node scripts/agent/risk.ts",
+    "agent:checks": "node scripts/agent/checks.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.6",

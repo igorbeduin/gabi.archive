@@ -1,0 +1,567 @@
+// Validações de segurança de toda execução do agente (#175, irmã da trama#139): risco do diff e
+// checagens locais.
+// Puro (sem git, sem rede): os CLIs `agent:risk` e `agent:checks` leem o diff e o `npm audit` e
+// chamam estas funções. As listas de perímetro e de guardas são as do roteiro
+// (`.claude/commands/work-next-issue.md`, passo 4); `scripts/agent/command.test.mjs` confere que
+// batem.
+
+export type RiskLevel = 'baixo' | 'médio' | 'alto';
+
+/**
+ * Perímetro (roteiro, passo 4, "Perímetro"): o site público, o admin (Access + JWT, grava no R2),
+ * os CLIs do catálogo que mexem no bucket, as configurações de deploy e os testes que os cobrem.
+ */
+export const PERIMETER = [
+  'apps/web/src/',
+  'apps/web/astro.config.mjs',
+  'apps/web/wrangler.jsonc',
+  'apps/web/tests/',
+  'apps/admin/src/',
+  'apps/admin/functions/',
+  'apps/admin/astro.config.mjs',
+  'apps/admin/wrangler.toml',
+  'apps/admin/tests/',
+  'packages/catalog/scripts/',
+  // Travas de chave do R2 (`isSafeR2ObjectKey`), referências do prune e leitura do banco pelo site.
+  'packages/catalog/src/',
+  'packages/catalog/tests/',
+  'scripts/agent/security.test.ts',
+] as const;
+
+/** Regras e guardas do agente (roteiro, passo 4, "Regras e guardas do agente"). */
+export const GUARDS = [
+  '.claude/',
+  'AGENTS.md',
+  'CLAUDE.md',
+  'docs/agents/',
+  'docs/architecture/',
+  'docs/security/',
+  '.github/',
+  '.githooks/',
+  'package.json',
+  'package-lock.json',
+  'apps/web/package.json',
+  'apps/admin/package.json',
+  'packages/catalog/package.json',
+  'packages/styles/package.json',
+  'CONTEXT.md',
+  // Pôr um arquivo no .gitignore tira ele da varredura de segredos (#175).
+  '.gitignore',
+  'docs/deploy/',
+  'scripts/agent/',
+  'scripts/ci/',
+  'apps/web/playwright.config.ts',
+  'apps/admin/playwright.config.ts',
+  'apps/web/vitest.config.ts',
+  'apps/admin/vitest.config.ts',
+  'packages/catalog/vitest.config.ts',
+  'biome.json',
+  'tsconfig*.json',
+  'apps/web/tsconfig.json',
+  'apps/admin/tsconfig.json',
+  'packages/catalog/tsconfig.json',
+  '.node-version',
+  '.npmrc',
+] as const;
+
+/** Hosts que o código pode citar em URL literal (o resto sobe o risco no `agent:risk`). */
+export const ALLOWED_HOSTS = [
+  'github.com',
+  'api.github.com',
+  'docs.github.com',
+  'api.cloudflare.com',
+  'developers.cloudflare.com',
+  'schema.org',
+  'www.w3.org',
+  // O registro do `npm audit` (o mesmo host do `npm ci`) e os hostnames do próprio projeto.
+  'registry.npmjs.org',
+  'gabi-archive.beduinigor.workers.dev',
+  'gabi-archive-admin.pages.dev',
+  // URL pública do bucket R2 de mídia (ADR 010).
+  'pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev',
+] as const;
+
+/** TLDs e domínios reservados (RFC 2606/6761): não resolvem para fora, servem a testes. */
+const RESERVED_HOST = /(?:^|\.)(?:example|invalid|test|localhost)$|^example\.(?:com|net|org)$/;
+
+function matches(path: string, entry: string): boolean {
+  if (entry.endsWith('/')) {
+    return path.startsWith(entry);
+  }
+  if (entry.includes('*')) {
+    const [head = '', tail = ''] = entry.split('*');
+    return path.startsWith(head) && path.endsWith(tail) && !path.slice(head.length).includes('/');
+  }
+  return path === entry;
+}
+
+export function inPerimeter(path: string): boolean {
+  return PERIMETER.some((entry) => matches(path, entry));
+}
+
+export function inGuards(path: string): boolean {
+  return GUARDS.some((entry) => matches(path, entry));
+}
+
+/** Documentação pura: o único caso de risco baixo fora das listas. Teste é código (roda no CI). */
+function isProse(path: string): boolean {
+  return /\.(?:md|txt)$/i.test(path);
+}
+
+/** Como o arquivo mudou: acrescentado, modificado, apagado, ou link simbólico/arquivo especial. */
+export type ChangeStatus = 'A' | 'M' | 'D' | 'L';
+
+/** Uma mudança do diff: o caminho, como mudou e as linhas acrescentadas (sem o `+`). */
+export interface ChangedFile {
+  path: string;
+  status?: ChangeStatus;
+  added: string[];
+}
+
+interface DiffFile {
+  path: string;
+  lines: { line: number; text: string }[];
+}
+
+/**
+ * Lê um `git diff` unificado (prefixos `a/` e `b/`, `core.quotePath=false`): as linhas
+ * acrescentadas de cada arquivo e o número de cada uma no arquivo novo. Os cabeçalhos (`---`,
+ * `+++`) só valem antes do primeiro `@@`, e cada hunk é lido pelo tamanho que o `@@` declara:
+ * uma linha acrescentada com o texto `++ /dev/null` continua sendo conteúdo. Arquivo apagado,
+ * binário ou só renomeado não tem linhas: a lista de caminhos vem do `--name-status`.
+ */
+export function parseDiff(diff: string): DiffFile[] {
+  const files: DiffFile[] = [];
+  let current: DiffFile | null = null;
+  let header = false;
+  let oldLeft = 0;
+  let newLeft = 0;
+  let line = 0;
+  for (const raw of diff.split('\n')) {
+    if (oldLeft > 0 || newLeft > 0) {
+      if (raw.startsWith('+')) {
+        current?.lines.push({ line, text: raw.slice(1) });
+        line += 1;
+        newLeft -= 1;
+      } else if (raw.startsWith('-')) {
+        oldLeft -= 1;
+      } else if (raw.startsWith(' ') || raw === '') {
+        line += 1;
+        oldLeft -= 1;
+        newLeft -= 1;
+      }
+      // `\ No newline at end of file` não conta.
+      continue;
+    }
+    if (raw.startsWith('diff --git ')) {
+      current = null;
+      header = true;
+      continue;
+    }
+    const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
+    if (hunk) {
+      header = false;
+      oldLeft = hunk[1] === undefined ? 1 : Number(hunk[1]);
+      line = Number(hunk[2]);
+      newLeft = hunk[3] === undefined ? 1 : Number(hunk[3]);
+      continue;
+    }
+    if (header && raw.startsWith('+++ ')) {
+      const target = raw.slice(4).replace(/\t$/, '');
+      current = target === '/dev/null' ? null : { path: target.replace(/^b\//, ''), lines: [] };
+      if (current) {
+        files.push(current);
+      }
+    }
+  }
+  return files;
+}
+
+// --- Segredos ---------------------------------------------------------------------------------
+
+/** Antes do prefixo do token não pode haver letra nem dígito (mas `_` e `-` podem: `X_ghp_…`). */
+const START = '(?<![A-Za-z0-9])';
+
+/**
+ * Padrões de credencial. Só o tipo sai no resultado: o valor nunca é guardado nem impresso.
+ * Os padrões são escritos de forma que este arquivo não case com eles.
+ */
+const SECRET_PATTERNS: { type: string; pattern: RegExp }[] = [
+  { type: 'token do GitHub', pattern: new RegExp(`${START}gh[pousr]_[A-Za-z0-9]{36,}`) },
+  {
+    type: 'PAT fine-grained do GitHub',
+    pattern: new RegExp(`${START}github_pat_[A-Za-z0-9_]{50,}`),
+  },
+  { type: 'token do npm', pattern: new RegExp(`${START}npm_[A-Za-z0-9]{36}`) },
+  { type: 'chave da Anthropic', pattern: new RegExp(`${START}sk-ant-[A-Za-z0-9_-]{20,}`) },
+  { type: 'token do Slack', pattern: new RegExp(`${START}xox[baprs]-[A-Za-z0-9-]{10,}`) },
+  { type: 'chave do Google', pattern: new RegExp(`${START}AIza[0-9A-Za-z_-]{35}`) },
+  { type: 'chave de acesso da AWS', pattern: new RegExp(`${START}AKIA[0-9A-Z]{16}(?![A-Z0-9])`) },
+  { type: 'chave privada', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+  // O fim do bloco também: apagar só o cabeçalho deixaria o corpo e o fim no diff (#175).
+  { type: 'fim de chave privada', pattern: /-----END [A-Z ]*PRIVATE KEY-----/ },
+  {
+    type: 'JWT',
+    pattern: new RegExp(
+      `${START}eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}`
+    ),
+  },
+  { type: 'Bearer literal', pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{24,}/ },
+  {
+    type: 'chave global da Cloudflare',
+    pattern: /X-Auth-Key["'\]]*\s*[:=,]\s*["'`]?[0-9a-f]{37}\b/i,
+  },
+  {
+    // `GITHUB_TOKEN = "…"`, `CF_ANALYTICS_TOKEN=…` (.env), `fireToken: '…'`: nome com token,
+    // secret, senha ou chave, e um valor de 24+ caracteres com ao menos um dígito (o que tira
+    // `process.env.X` e nomes de variável).
+    type: 'credencial atribuída',
+    pattern:
+      /[A-Za-z0-9_]*(?:token|secret|password|passwd|api[_-]?key)[A-Za-z0-9_]*["']?\s*[:=]\s*["'`]?(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}/i,
+  },
+];
+
+export interface SecretFinding {
+  file: string;
+  line: number;
+  type: string;
+}
+
+/** Credenciais nas linhas acrescentadas do diff. Nunca devolve o valor encontrado. */
+export function scanSecrets(diff: string): SecretFinding[] {
+  const findings: SecretFinding[] = [];
+  for (const file of parseDiff(diff)) {
+    for (const { line, text } of file.lines) {
+      for (const { type, pattern } of SECRET_PATTERNS) {
+        if (pattern.test(text)) {
+          findings.push({ file: file.path, line, type });
+        }
+      }
+    }
+  }
+  return findings;
+}
+
+// --- Conteúdo perigoso ------------------------------------------------------------------------
+
+/** Linha acrescentada que, em código, sobe o risco para alto (com o motivo). */
+const DANGEROUS: { why: string; pattern: RegExp }[] = [
+  {
+    why: 'API que interpreta HTML ou código',
+    pattern:
+      /\b(?:innerHTML|outerHTML|insertAdjacentHTML|srcdoc|setHTMLUnsafe|dangerouslySetInnerHTML)\b|\bset:html\b|document\.write|\beval\s*\(|\bnew\s+Function\b/,
+  },
+  {
+    why: 'escrita ou exclusão no R2',
+    pattern: /\.(?:delete|put)\s*\(|\bprune\w*|\bputObject\b|\bdeleteObjects?\b/,
+  },
+  { why: 'CSP afrouxada', pattern: /unsafe-inline|unsafe-eval/ },
+  { why: 'escrita no GitHub', pattern: /\bmethod:\s*["'](?:POST|PUT|PATCH|DELETE)["']/ },
+  {
+    why: 'segredo ou token',
+    pattern:
+      /\b(?:secret|GITHUB_\w*TOKEN|CLOUDFLARE_\w*(?:TOKEN|KEY)|\w*ACCESS_AUD|REQUIRE_CF_ACCESS|CF_ACCESS_\w+)\b|X-Auth-Key/,
+  },
+  {
+    why: 'log que pode levar credencial',
+    pattern: /\bconsole\.\w+\([^)]*\b(?:env|token|secret|authorization|headers)\b/i,
+  },
+  { why: 'ambiente ou processo filho', pattern: /\bprocess\.env\b|\bchild_process\b|\bexecSync\b/ },
+];
+
+/**
+ * Hosts de URL literal (`https://host/...`) num texto. Credencial embutida na URL
+ * (`https://usuário:senha@host`) é pulada: o host devolvido é o de depois do `@`, e o resto
+ * nunca sai daqui.
+ */
+export function literalHosts(text: string): string[] {
+  return [...text.matchAll(/https?:\/\/(?:[^@/\s"'`]*@)?([A-Za-z0-9.-]+)/g)].map((m) =>
+    (m[1] as string).toLowerCase()
+  );
+}
+
+/** Na allowlist, ou um nome reservado que não resolve para fora (`.example`, `.invalid`…). */
+export function allowedHost(host: string): boolean {
+  return (ALLOWED_HOSTS as readonly string[]).includes(host) || RESERVED_HOST.test(host);
+}
+
+// --- Risco ------------------------------------------------------------------------------------
+
+export interface RiskReason {
+  path: string;
+  level: RiskLevel;
+  why: string;
+}
+
+export interface Risk {
+  level: RiskLevel;
+  reasons: RiskReason[];
+  /** Checagens obrigatórias desta execução (todas rodam em `agent:checks`). */
+  checks: string[];
+  /** Profundidade do review de segurança por agente (obrigatório em todo PR). */
+  review: 'rápido' | 'padrão' | 'completo';
+}
+
+const ORDER: Record<RiskLevel, number> = { baixo: 0, médio: 1, alto: 2 };
+
+/** `package.json` de qualquer workspace, ou o lockfile: pedem a checagem do lockfile. */
+export function isManifest(path: string): boolean {
+  return path === 'package.json' || path.endsWith('/package.json') || path === 'package-lock.json';
+}
+
+/**
+ * Classifica o diff pelo caminho (inclusive os apagados) e pelo conteúdo das linhas
+ * acrescentadas. Determinístico. Só documentação (`.md`, `.txt`) fora das listas é risco baixo;
+ * todo o resto (teste, config, `.gitignore`, arquivo novo na raiz) é ao menos médio.
+ */
+export function classifyRisk(files: readonly ChangedFile[]): Risk {
+  // Diff vazio é base errada (ex.: `--base HEAD` depois do commit), não "nada a revisar": completo.
+  if (files.length === 0) {
+    return {
+      level: 'alto',
+      reasons: [{ path: '(nenhum)', level: 'alto', why: 'diff vazio: confira a base' }],
+      checks: ['segredos', 'npm audit', 'review de segurança (padrões só sobem o risco)'],
+      review: 'completo',
+    };
+  }
+  const reasons: RiskReason[] = [];
+  for (const { path, added, status } of files) {
+    const deleted = status === 'D' ? ' (apagado)' : '';
+    if (inPerimeter(path)) {
+      reasons.push({ path, level: 'alto', why: `perímetro${deleted}` });
+    } else if (inGuards(path)) {
+      reasons.push({ path, level: 'alto', why: `regras e guardas do agente${deleted}` });
+    } else if (status === 'L') {
+      reasons.push({ path, level: 'alto', why: 'link simbólico ou arquivo especial' });
+    } else if (isProse(path)) {
+      reasons.push({ path, level: 'baixo', why: `documentação${deleted}` });
+    } else {
+      reasons.push({ path, level: 'médio', why: `código ou configuração${deleted}` });
+    }
+    if (isProse(path)) {
+      continue;
+    }
+    for (const text of added) {
+      for (const { why, pattern } of DANGEROUS) {
+        if (pattern.test(text)) {
+          reasons.push({ path, level: 'alto', why });
+        }
+      }
+      if (literalHosts(text).some((host) => !allowedHost(host))) {
+        // O host não vai no motivo: pode ser parte de algo que não devia ser impresso.
+        reasons.push({ path, level: 'alto', why: 'URL para host fora da allowlist' });
+      }
+    }
+  }
+  const unique = reasons.filter(
+    (reason, index) =>
+      reasons.findIndex((r) => r.path === reason.path && r.why === reason.why) === index
+  );
+  const level = unique.reduce<RiskLevel>(
+    (worst, reason) => (ORDER[reason.level] > ORDER[worst] ? reason.level : worst),
+    'baixo'
+  );
+  // Sem testes de invariantes no gabi (#182): os padrões perigosos só sobem o risco e orientam o
+  // review de segurança, que é a barreira.
+  const checks = ['segredos', 'npm audit', 'review de segurança (padrões só sobem o risco)'];
+  if (files.some(({ path }) => isManifest(path))) {
+    checks.push('lockfile');
+  }
+  return {
+    level,
+    reasons: unique,
+    checks,
+    review: level === 'alto' ? 'completo' : level === 'médio' ? 'padrão' : 'rápido',
+  };
+}
+
+// --- Lockfile ---------------------------------------------------------------------------------
+
+interface LockPackage {
+  version?: string;
+  hasInstallScript?: boolean;
+  dev?: boolean;
+}
+
+interface Lockfile {
+  packages?: Record<string, LockPackage>;
+}
+
+function lockName(key: string): string {
+  const at = key.lastIndexOf('node_modules/');
+  return at < 0 ? key : key.slice(at + 'node_modules/'.length);
+}
+
+/**
+ * Pacotes novos no lockfile e, entre eles, os com script de instalação fora do `allowScripts` do
+ * `package.json` (`nome@versão`). Script não aprovado falha a checagem; pacote novo pede
+ * justificativa no relatório (dependência nova é decisão humana, roteiro "Autoridade").
+ */
+export function checkLockfile(
+  before: Lockfile | null,
+  after: Lockfile,
+  allowScripts: Record<string, boolean>
+): { added: string[]; unapprovedScripts: string[] } {
+  const old = new Set(
+    Object.entries(before?.packages ?? {}).map(([key, pkg]) => `${lockName(key)}@${pkg.version}`)
+  );
+  const added: string[] = [];
+  const unapprovedScripts: string[] = [];
+  for (const [key, pkg] of Object.entries(after.packages ?? {})) {
+    if (key === '') {
+      continue;
+    }
+    const id = `${lockName(key)}@${pkg.version}`;
+    if (old.has(id)) {
+      continue;
+    }
+    added.push(id);
+    // Só pacote novo: os que já estavam no lockfile passaram pela decisão de quando entraram.
+    if (pkg.hasInstallScript && allowScripts[id] !== true) {
+      unapprovedScripts.push(id);
+    }
+  }
+  return {
+    added: [...new Set(added)].sort(),
+    unapprovedScripts: [...new Set(unapprovedScripts)].sort(),
+  };
+}
+
+// --- npm audit --------------------------------------------------------------------------------
+
+interface AuditVulnerability {
+  name: string;
+  severity: 'info' | 'low' | 'moderate' | 'high' | 'critical';
+  isDirect?: boolean;
+  effects?: string[];
+}
+
+export interface AuditReport {
+  auditReportVersion?: number;
+  metadata?: { vulnerabilities?: Record<string, number> };
+  vulnerabilities?: Record<string, AuditVulnerability>;
+}
+
+/**
+ * O relatório tem o formato do `npm audit --json` de hoje (versão 2, com a contagem em
+ * `metadata.vulnerabilities`). Qualquer outra coisa (`{}`, formato antigo, erro) não é "limpo":
+ * quem chama falha fechado.
+ */
+export function isAuditReport(report: unknown): report is AuditReport {
+  if (!report || typeof report !== 'object') {
+    return false;
+  }
+  const r = report as AuditReport;
+  return (
+    r.auditReportVersion === 2 &&
+    typeof r.metadata?.vulnerabilities === 'object' &&
+    r.metadata.vulnerabilities !== null &&
+    typeof r.vulnerabilities === 'object' &&
+    r.vulnerabilities !== null
+  );
+}
+
+/**
+ * Devs da cadeia de build do que vai para produção: `astro build` (site e admin, sobre o `vite`) e
+ * `wrangler deploy` / `wrangler pages deploy` (bundle com esbuild). Vulnerabilidade alta que chega
+ * a eles falha.
+ */
+export const BUILD_TOOLS = ['astro', 'vite', 'wrangler', 'sass', 'sharp', 'ffmpeg-static'] as const;
+
+/**
+ * Runtime local: o `miniflare` simula o Worker na máquina. O que chega ao `wrangler` só passando
+ * por ele vira aviso. No gabi ele também entra na árvore de produção pelo `@cloudflare/vite-plugin`
+ * do `@astrojs/cloudflare`: aí quem pega é o audit de produção, sem perdão.
+ */
+export const DEV_RUNTIME = ['miniflare'] as const;
+
+const GRAVE = new Set(['high', 'critical']);
+
+/**
+ * Diretas que dependem do pacote vulnerável (subindo pelos `effects`), separando as que só se
+ * alcança passando por um runtime local (`DEV_RUNTIME`).
+ */
+function reach(
+  name: string,
+  all: Record<string, AuditVulnerability>,
+  runtime: readonly string[]
+): { build: Set<string>; viaRuntime: Set<string> } {
+  const build = new Set<string>();
+  const viaRuntime = new Set<string>();
+  const walk = (start: string, behindRuntime: boolean) => {
+    const seen = new Set<string>();
+    const queue = [start];
+    while (queue.length > 0) {
+      const current = queue.shift() as string;
+      if (seen.has(current)) {
+        continue;
+      }
+      seen.add(current);
+      if (!behindRuntime && runtime.includes(current)) {
+        walk(current, true);
+        continue;
+      }
+      const vuln = all[current];
+      const effects = vuln?.effects ?? [];
+      if (!vuln || vuln.isDirect || effects.length === 0) {
+        (behindRuntime ? viaRuntime : build).add(current);
+      }
+      queue.push(...effects);
+    }
+  };
+  walk(name, runtime.includes(name));
+  return { build, viaRuntime };
+}
+
+/**
+ * `npm audit --audit-level=high`: falha com vulnerabilidade alta ou crítica numa dependência de
+ * produção (relatório com `--omit=dev`) ou numa de dev que chega a uma ferramenta do build sem
+ * passar só pelo runtime local. As demais altas viram aviso no relatório.
+ */
+export function evaluateAudit(
+  production: AuditReport,
+  full: AuditReport,
+  buildTools: readonly string[] = BUILD_TOOLS,
+  runtime: readonly string[] = DEV_RUNTIME
+): { failures: string[]; warnings: string[] } {
+  const prod = production.vulnerabilities ?? {};
+  const all = full.vulnerabilities ?? {};
+  const failures: string[] = [];
+  const warnings: string[] = [];
+  for (const vuln of Object.values(prod)) {
+    if (GRAVE.has(vuln.severity)) {
+      failures.push(`${vuln.name} (${vuln.severity}, produção)`);
+    }
+  }
+  for (const vuln of Object.values(all)) {
+    if (!GRAVE.has(vuln.severity) || prod[vuln.name]) {
+      continue;
+    }
+    const { build, viaRuntime } = reach(vuln.name, all, runtime);
+    const directs = [...new Set([...build, ...viaRuntime])].sort();
+    if ([...build].some((direct) => buildTools.includes(direct))) {
+      failures.push(`${vuln.name} (${vuln.severity}, dev do build, via ${directs.join(', ')})`);
+    } else {
+      const local = viaRuntime.size > 0 ? `, só pelo runtime local ${runtime.join(', ')}` : '';
+      warnings.push(`${vuln.name} (${vuln.severity}, dev, via ${directs.join(', ')}${local})`);
+    }
+  }
+  return { failures: failures.sort(), warnings: warnings.sort() };
+}
+
+// --- Veredito ---------------------------------------------------------------------------------
+
+export interface ChecksResult {
+  secrets: SecretFinding[];
+  lockfile: { added: string[]; unapprovedScripts: string[] } | null;
+  npmAudit: { failures: string[]; warnings: string[] };
+}
+
+/** `agent:checks` passa só sem segredo, sem script de instalação não aprovado e sem falha no audit. */
+export function verdict({ secrets, lockfile, npmAudit }: ChecksResult): boolean {
+  return (
+    secrets.length === 0 &&
+    (lockfile === null || lockfile.unapprovedScripts.length === 0) &&
+    npmAudit.failures.length === 0
+  );
+}

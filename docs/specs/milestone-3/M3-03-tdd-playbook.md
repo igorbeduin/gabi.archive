@@ -161,7 +161,8 @@ Cenário: Navegação entre seções da Home via wheel
 ### Esqueleto do teste (Playwright)
 
 ```typescript
-import { test, expect } from '@playwright/test';
+// No site, importe de `./fixtures/test` (responde a mídia do R2 localmente, #191), não de `@playwright/test`.
+import { expect, test } from './fixtures/test';
 
 test.describe('Home Navigation (Observer)', () => {
   test('should navigate to next section on wheel down', async ({ page }) => {

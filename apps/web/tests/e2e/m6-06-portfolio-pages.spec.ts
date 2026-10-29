@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './fixtures/test';
 
 /** 16×16 JPEG so hover decode is deterministic in CI (no R2). */
 const HOVER_JPEG_FIXTURE = Buffer.from(

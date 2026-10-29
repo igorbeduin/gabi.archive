@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-media' }, () => {
   test('archive images should load successfully from Cloudflare R2 without broken icons', async ({

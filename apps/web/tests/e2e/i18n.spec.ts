@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 /**
  * Site bilíngue (#70, ADR 014): PT sem prefixo, EN em `/en/*` com os mesmos

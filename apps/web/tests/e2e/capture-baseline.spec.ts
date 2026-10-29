@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { test } from '@playwright/test';
+import { test } from './fixtures/test';
 
 /**
  * Captura o estado renderizado de cada rota para comparação com os mockups do

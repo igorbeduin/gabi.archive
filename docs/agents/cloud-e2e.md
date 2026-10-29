@@ -16,9 +16,9 @@ Se `/opt/pw-browsers/chromium` não existir (o ambiente mudou), confira `ls /opt
 ## Estratégia
 
 1. **Navegador:** uma config local e temporária que só troca o executável do Chromium, `apps/<app>/playwright.cloud.config.ts`. Está no `.gitignore`: **não versione**. Rode só o projeto `chromium` (o mesmo do CI); `Mobile Chrome` também usa Chromium e é opcional.
-2. **Banco do site:** o build aponta o catálogo para o fixture `packages/catalog/db/`, servido por um servidor estático local (`PUBLIC_MEDIA_MANIFEST_BASE`). A mídia continua apontando para o R2 e não carrega.
+2. **Banco do site:** o build aponta o catálogo para o fixture `packages/catalog/db/`, servido por um servidor estático local (`PUBLIC_MEDIA_MANIFEST_BASE`). Desde a #191, o CI faz o mesmo no job `e2e`, e o Playwright sobe esse servidor sozinho (`apps/web/tests/e2e/fixtures/catalog-server.mjs`, porta 4399). A mídia continua apontando para o R2, mas o navegador não chega a pedi-la: o `test` das specs do site (`apps/web/tests/e2e/fixtures/test.ts`, #191) responde a mídia do `r2.dev` com arquivos locais pequenos. Toda spec do site importa `test` e `expect` de `./fixtures/test`, nunca de `@playwright/test` (`apps/web/tests/unit/e2e-r2-fixture.test.ts` barra).
 3. **Admin:** os E2E já usam o fixture (`apps/admin/tests/e2e/fixtures/catalog-mock.ts`, que intercepta manifestos e `showcase/<slug>.json`), sem rede externa.
-4. **Testes que medem a mídia real do R2** (luminância do hover, pixels do PNG da colagem, imagens do Acervo) têm a tag `@r2-media` e ficam de fora na nuvem com `--grep-invert @r2-media`. Só esses: na nuvem, qualquer outra falha é falha. Eles continuam rodando no CI. Teste novo que dependa da mídia real do R2 ganha a mesma tag (`test('…', { tag: '@r2-media' }, …)`).
+4. **Testes que medem a mídia real do R2** (luminância do hover, pixels do PNG da colagem, imagens do Acervo) têm a tag `@r2-media`: só eles pedem a mídia ao R2 de verdade, e ficam de fora na nuvem com `--grep-invert @r2-media`. Só esses: na nuvem, qualquer outra falha é falha. Eles continuam rodando no CI. Teste novo que dependa da mídia real do R2 ganha a mesma tag (`test('…', { tag: '@r2-media' }, …)`).
 
 ## Receita
 
@@ -50,23 +50,20 @@ SCRATCH=<diretório de rascunho da sessão>   # fora do repositório
 (cd apps/admin && $NOAGENT npx playwright test -c playwright.cloud.config.ts; echo "exit=$?"; npx astro dev stop)
 ```
 
-**Site:** sirva o fixture em `http://localhost:4399/catalogs/` (num processo em background que fica de pé durante os testes), faça o build apontando para ele e rode sem os `@r2-media`:
+**Site:** faça o build apontando o banco para o fixture e rode sem os `@r2-media`. O Playwright sobe sozinho o servidor do fixture em `http://localhost:4399/catalogs/` (`apps/web/tests/e2e/fixtures/catalog-server.mjs`, no `webServer`, #191):
 
 ```bash
-mkdir -p "$SCRATCH/catalog-fixture" && ln -sfn "$PWD/packages/catalog/db" "$SCRATCH/catalog-fixture/catalogs"
-npx http-server "$SCRATCH/catalog-fixture" -p 4399 -s --cors   # em background
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4399/catalogs/db.json   # 200
 PUBLIC_MEDIA_MANIFEST_BASE=http://localhost:4399/catalogs npm run build:web; echo "exit=$?"
 (cd apps/web && PLAYWRIGHT_HTML_OPEN=never $NOAGENT npx playwright test -c playwright.cloud.config.ts --project=chromium --grep-invert @r2-media; echo "exit=$?")
 ```
 
-O `http-server` vem instalado globalmente na nuvem. O `PLAYWRIGHT_HTML_OPEN=never` é obrigatório: o site usa o reporter `html`, que fora do CI abre um servidor e trava o comando quando algum teste falha, e o `exit=` nunca aparece.
+O `PLAYWRIGHT_HTML_OPEN=never` é obrigatório: o site usa o reporter `html`, que fora do CI abre um servidor e trava o comando quando algum teste falha, e o `exit=` nunca aparece.
 
 Cuidados:
 
 - O `dist/` desse build aponta para `localhost:4399`: serve só para os E2E. Para outra validação (ex.: o `npm run build:web` do "antes de concluir"), faça o build de novo sem a variável.
-- Para encerrar o `http-server`, mate o processo pelo PID do background, não com `pkill -f` cujo padrão aparece na própria linha de comando (derruba o shell).
+- Para encerrar um servidor de fundo, mate o processo pelo PID, não com `pkill -f` cujo padrão aparece na própria linha de comando (derruba o shell).
 - O `npm run typecheck` (`astro check`) enxerga as `playwright.cloud.config.ts` enquanto elas existem (o Biome não: estão no `.gitignore`). Elas passam no typecheck, mas apague-as antes da validação final se quiser o estado idêntico ao do CI.
 - Anote no PR as contagens (`N passed`) e o `exit=0` de cada suíte, e diga que os `@r2-media` ficaram para o CI.
 
-Resultado de referência (27/10/2026): admin 59 passed; site (`chromium`) 181 passed com 8 `@r2-media` de fora.
+Resultado de referência (27/10/2026): admin 59 passed; site (`chromium`) 181 passed com 8 `@r2-media` de fora. Depois da #191, o site tem mais 4 testes (`r2-offline.spec.ts`), 1 deles `@r2-media`.

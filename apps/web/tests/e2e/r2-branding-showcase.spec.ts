@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
   test('branding directory hover links should resolve valid image URLs and link to showcase', async ({

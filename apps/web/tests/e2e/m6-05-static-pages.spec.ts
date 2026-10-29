@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 test.describe('Home collage adjustments (M6-05)', () => {
   test('chaveiro should not overlap ARTISTA MULTIMÍDIA', async ({ page }) => {

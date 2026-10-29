@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 /** Halo do NavDrawer (#30): branco nos rótulos, rosa (`$color-accent`) no item atual. */
 const DRAWER_HALO = '#ffffff';

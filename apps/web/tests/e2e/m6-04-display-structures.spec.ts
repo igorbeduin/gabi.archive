@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 test.describe('Archive item proportions (M6-04)', () => {
   test('items should keep original aspect ratios, not a fixed 50% height', async ({ page }) => {

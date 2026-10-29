@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 /**
  * Wheel contínuo dentro da página (a cada 30 ms) até chamar o retorno (#167). O `ScrollObserver`

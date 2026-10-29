@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 async function wheelDown(page: import('@playwright/test').Page) {
   await page.evaluate(() => {

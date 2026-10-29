@@ -587,7 +587,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
   const ci = read('.github/workflows/ci.yml');
   /** Comandos `npm`/`npx` dos jobs `quality` e `e2e` do ci.yml, na ordem. */
   const ciCommands = (() => {
-    const jobs = ci.split(/^ {2}(?=[a-z-]+:$)/m);
+    const jobs = ci.split(/^ {2}(?=[a-z0-9-]+:$)/m);
     const body = jobs.filter((j) => /^(quality|e2e):$/m.test(j.split('\n')[0])).join('\n');
     return [...body.matchAll(/run: (np[mx] [^\n]+)/g)]
       .map((m) => m[1].trim())

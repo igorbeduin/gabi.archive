@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 test.describe('Archive lightbox', () => {
   test('clicking an item opens modal with frame, wrapping caption, and closes via X / backdrop / Escape', async ({

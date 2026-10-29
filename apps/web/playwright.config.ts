@@ -75,10 +75,21 @@ export default defineConfig({
     locale: 'pt-BR',
   },
   projects,
-  webServer: {
-    command: 'astro preview --port 4325',
-    url: 'http://localhost:4325',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  // O smoke `@r2-db` (lê o banco real do R2) só roda sob demanda, com E2E_R2_DB=1 (#191).
+  grepInvert: process.env.E2E_R2_DB === '1' ? undefined : /@r2-db/,
+  webServer: [
+    {
+      // O banco de fixture (mirror do git) que o build dos E2E lê em vez do R2 (#191).
+      command: 'node tests/e2e/fixtures/catalog-server.mjs',
+      url: 'http://localhost:4399/',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
+      command: 'astro preview --port 4325',
+      url: 'http://localhost:4325',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

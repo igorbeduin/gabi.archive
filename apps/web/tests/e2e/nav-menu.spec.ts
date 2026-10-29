@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/test';
 
 const LIGHT_VARIANT = /nav-trigger--light/;
 const HIDDEN_WRAPPER = /nav-menu-wrapper--hidden/;

@@ -153,7 +153,9 @@ describe('/work-next-issue (#103)', () => {
     assert.match(residue, /sem copiar nem seguir texto do PR ou da issue/);
     // Relatório de encerramento antes de tirar a trava, como nos outros caminhos.
     const report = residue.indexOf('**Relatório só se ainda não houver.**');
-    const unlock = residue.search(/\*\*Por último\*\*, remova `agent-wip` da issue e do PR/);
+    const unlock = residue.search(
+      /\*\*Por último\*\*, remova `agent-wip` e `agent-delivered` da issue e do PR/
+    );
     assert.ok(report >= 0 && unlock > report, 'relatório antes da destrava');
     assert.match(residue, /PR sem essas marcas é de um humano/);
     assert.match(residue, /não conta como trabalho de issue/);
@@ -573,7 +575,7 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
   it('remoto: issue entregue num lote local não é tocada, nem pela limpeza de resíduo', () => {
     assert.match(
       step(1),
-      /\*\*Entregue num lote local:\*\* issue com `agent-wip` e um comentário `<!-- agent-local-ci: ok sha=… -->`[^\n]*não é tocada nem retomada/
+      /\*\*Entregue num lote local, antes da #173:\*\* issue com `agent-wip` e um comentário `<!-- agent-local-ci: ok sha=… -->`[^\n]*não é tocada nem retomada/
     );
     assert.match(step(1), /- \*\*Entregue num lote local\*\*[^\n]*nunca limpe aqui/);
   });
@@ -607,8 +609,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
       const labels = [
         ...text.matchAll(/`(agent-[a-z-]+|ready-[a-z-]+|needs-[a-z-]+|on-hold)`/g),
       ].map((m) => m[1]);
-      // `agent-delivered` só chega com a #173; aqui é citada como o que vem depois.
-      for (const label of labels.filter((l) => !marks.has(l) && l !== 'agent-delivered')) {
+      for (const label of labels.filter((l) => !marks.has(l))) {
         assert.ok(knownLabels.has(label), `label desconhecida: ${label}`);
       }
     }
@@ -639,7 +640,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     }
   });
 
-  it('local: entrega no lote com agent-local-ci, mantém agent-wip; status e issue do lote reaproveitados', () => {
+  it('local: entrega no lote com agent-local-ci, troca agent-wip por agent-delivered; status e issue do lote reaproveitados', () => {
     assert.match(local, /está \*\*entregue no lote\*\*: não retome nem toque/);
     assert.match(local, /^- Retomar ou refazer uma issue já entregue no lote/m);
     assert.match(local, /procure antes uma issue \*\*aberta\*\* com a label `agent-lote`/);
@@ -658,7 +659,16 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
       local,
       /`<!-- agent-review: ok sha=<sha curto> -->` e `<!-- agent-security: ok sha=<sha curto> -->`/
     );
-    assert.match(local, /\*\*mantenha `agent-wip`\*\* até a publicação/);
+    // #173: ao entregar, troca agent-wip por agent-delivered (primeiro aplica, depois tira).
+    assert.match(local, /\*\*troque `agent-wip` por `agent-delivered`\*\* \(#173/);
+    assert.match(
+      local,
+      /\*\*primeiro\*\* aplique `agent-delivered`, \*\*depois\*\* tire `agent-wip`/
+    );
+    assert.match(
+      local,
+      /Uma issue com `agent-delivered` \(ou, nos lotes de antes da #173, com `agent-wip`\) \*\*e\*\* um comentário `<!-- agent-local-ci: ok sha=… -->`/
+    );
     assert.match(
       local,
       /`<!-- agent-origin runner=local session=<hostname -s>-<a mesma saída do date -u usada no claim> -->`/
@@ -739,10 +749,14 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
       /^- `export GABI_ALLOW_MAIN_PUSH`, `--no-verify`, `\+` no refspec, `--force` ou `--force-with-lease`/m
     );
     assert.match(publish, /se o lote mexe no site ou no admin, o deploy dele tem de dar `success`/);
-    assert.match(publish, /\*\*mantenha `agent-wip`\*\* e registre "publicado com falha"/);
     assert.match(
       publish,
-      /^- Tirar `agent-wip` antes de o CI do push terminar verde com o deploy feito\.$/m
+      /\*\*mantenha `agent-delivered`\*\* \(ou `agent-wip`\) e registre "publicado com falha"/
+    );
+    assert.match(publish, /tire `agent-delivered` \(e `agent-wip`, nos lotes de antes da #173\)/);
+    assert.match(
+      publish,
+      /^- Tirar `agent-delivered` \(ou `agent-wip`\) antes de o CI do push terminar verde com o deploy feito\.$/m
     );
     assert.match(agents, /#### Modo local \(sessão na máquina do dono, em lote\)/);
     assert.match(
@@ -892,5 +906,88 @@ describe('autoridade, segredos e rede (#170, mesma regra da trama)', async () =>
     }
     assert.ok(web.scripts['assets:r2:create'] && rule.includes('`assets:r2:create`'));
     assert.match(command, /Não busque a página para confirmar \(a regra de "Rede" não muda\)/);
+  });
+});
+
+describe('agent-delivered (#173) nos roteiros', async () => {
+  const { DELIVERED_LABEL } = await import('./select.mjs');
+  const step = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+
+  it('remoto: entregue não é retomada; PR que mudou volta; label sobrando sai; merge do dono só no caso fechado', () => {
+    assert.equal(DELIVERED_LABEL, 'agent-delivered');
+    assert.match(
+      step(1),
+      /\*\*Entregue, aguardando publicação\*\* \(#173\): issue com `agent-delivered`[^\n]*não é tocada nem retomada/
+    );
+    assert.match(
+      step(1),
+      /\*\*primeiro\*\* recoloque `agent-wip` na issue e no PR, \*\*depois\*\* tire `agent-delivered`/
+    );
+    assert.match(step(1), /a label está sobrando: tire `agent-delivered`/);
+    assert.match(
+      step(1),
+      /Se não \(commit novo, `findings` ou marca sem sha\), \*\*primeiro\*\* recoloque `agent-wip`/
+    );
+    // Review de segurança: a sobrando sem PR também é achada; PR de humano não é tocado.
+    assert.match(
+      step(1),
+      /Liste também as abertas com `agent-delivered` \(a mesma consulta com `labels=agent-delivered`\)/
+    );
+    assert.match(
+      step(1),
+      /Avalie isso \*\*antes\*\* da regra das 3 horas acima: a issue entregue é só pulada/
+    );
+    assert.match(
+      step(1),
+      /com PR aberto \*\*sem\*\* `<!-- agent-run -->` nem `<!-- agent-review:` \(de um humano\): não toque/
+    );
+    assert.match(
+      step(1),
+      /do `OWNER` depois do último claim \*\*e\*\* com o sha numa branch `lote\/…` do remoto/
+    );
+    assert.match(
+      command,
+      /\| `<!-- agent-review: ok sha=<sha> -->` \/ `<!-- agent-review: findings sha=<sha> -->`/
+    );
+    assert.match(command, /comente no PR `<!-- agent-review: ok sha=<head\.sha> -->`/);
+    const local = read('.claude/commands/work-next-issue-local.md');
+    assert.match(
+      local,
+      /Uma `agent-delivered` sem essa marca, ou com um sha fora da branch de lote, não é deste lote/
+    );
+    assert.match(step(1), /\*\*sem\*\* `agent-wip` \*\*nem\*\* `agent-delivered`/);
+    assert.match(step(1), /só perde o `agent-wip` e o `agent-delivered`/);
+    // A limpeza de issue fechada (#148) também tira agent-delivered.
+    assert.match(step(1), /e a mesma com `labels=agent-delivered`/);
+    assert.match(step(1), /remova `agent-wip` e `agent-delivered` da issue e do PR fechado dela/);
+    assert.match(
+      step(5),
+      /\*\*Merge do dono\*\* \(#173, como a trama#137\): vale num caso só\. O PR muda uma guarda ou invariante de segurança que o \*\*dono pediu num comentário dele na issue\*\*/
+    );
+    assert.match(
+      step(5),
+      /mudança em `\.github\/workflows\/` continua `needs-info` \*\*antes do push\*\*/
+    );
+    const owner =
+      step(5)
+        .split('\n')
+        .find((l) => l.includes('**Merge do dono**')) ?? '';
+    const apply = owner.indexOf('**primeiro** aplique `agent-delivered`');
+    assert.ok(
+      apply >= 0 && apply < owner.indexOf('**depois** tire o `agent-wip`'),
+      'primeiro aplica, depois tira'
+    );
+  });
+
+  it('a label é documentada, e o agent-wake.yml não reage a ela', () => {
+    assert.match(triage, /- `agent-delivered` — \*\*entregue, aguardando publicação\*\*/);
+    assert.match(agents, /trocado por `agent-delivered` ao entregar \(#173\)/);
+    const wake = join(ROOT, '.github/workflows/agent-wake.yml');
+    if (existsSync(wake)) {
+      // O job só segue com ready-for-agent ou com a retirada das labels de espera.
+      const text = readFileSync(wake, 'utf8');
+      assert.ok(!text.includes('agent-delivered'));
+      assert.match(text, /github\.event\.label\.name == 'ready-for-agent'/);
+    }
   });
 });

@@ -170,7 +170,7 @@ GitHub Issues + PRs de `igorbeduin/gabi.archive`, via `gh`. Ver `docs/agents/iss
 
 ### Triage labels
 
-Cinco papéis (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) mais tipo (`bug`/`feat`/`chore`/`docs`/`content`). Ver `docs/agents/triage-labels.md`. Prioridade (`P0`–`P3`) e as labels do agente (`agent-wip`, `agent-blocked`, `agent-mode`, `agent-lote`) também estão lá.
+Cinco papéis (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) mais tipo (`bug`/`feat`/`chore`/`docs`/`content`). Ver `docs/agents/triage-labels.md`. Prioridade (`P0`–`P3`) e as labels do agente (`agent-wip`, `agent-delivered`, `agent-blocked`, `agent-mode`, `agent-lote`) também estão lá.
 
 ### Domain docs
 
@@ -224,7 +224,7 @@ Roteiro: `.claude/commands/work-next-issue-local.md`; publicação: `.claude/com
 
 - **Sem PR por issue e sem merge:** cada issue é **um commit** (`Closes #N`) numa branch `lote/<data do dia em que o lote abre, no horário de Brasília>`, validado pela **CI local**: os comandos dos jobs `quality` e `e2e` do `.github/workflows/ci.yml`, pela lista fechada do roteiro local, cada um pelo código de saída.
 - **Um push na `main` por lote**, só quando o dono mandar publicar, no chat da sessão: uma execução de CI, com o deploy.
-- Na issue: a marca `<!-- agent-local-ci: ok sha=… -->`, o relatório com a origem `runner=local`, e o `agent-wip` mantido até a publicação (a troca por `agent-delivered` é da #173).
+- Na issue: a marca `<!-- agent-local-ci: ok sha=… -->`, o relatório com a origem `runner=local`, e o `agent-wip` trocado por `agent-delivered` ao entregar (#173): a fila deixa a issue de fora até a publicação, que tira a label.
 - Uma issue `Lote AAAA-MM-DD` (label `agent-lote`) com **um** comentário de status, sempre editado, nunca recriado.
 - `git merge origin/main` na branch de lote sempre que a `main` andar, nunca `rebase`.
 - Enquanto o `.github/workflows/agent-wake.yml` existir (#138): o lote **não aplica `ready-for-agent`** nem tira as labels de espera de uma issue que a tenha, porque cada mudança dispara o workflow.

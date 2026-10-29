@@ -176,6 +176,19 @@ describe('coleta REST (#124)', () => {
     assert.deepEqual(result.locked, [30, 31]);
   });
 
+  it('agent-delivered (#173): the delivered issue leaves the queue and goes to locked', () => {
+    const { api } = fakeApi({
+      [`repos/${SLUG}/issues`]: [
+        issue(1, ['ready-for-agent', 'agent-delivered', 'P0']),
+        issue(2, ['ready-for-agent', 'P3']),
+      ],
+      [`repos/${SLUG}/pulls`]: [],
+    });
+    const result = selectNextIssue(fetchOpenIssues(SLUG, api));
+    assert.deepEqual(result.locked, [1]);
+    assert.equal(result.next, 2);
+  });
+
   it('next-issue.mjs does not call GraphQL nor `gh repo view` (403 in the cloud)', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const source = ['scripts/agent/next-issue.mjs', 'scripts/agent/collect.mjs']

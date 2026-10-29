@@ -35,11 +35,11 @@ description: Publica um lote local na main (um push = uma execução de CI, com 
 
 - **Sucesso (CI verde e deploy feito):**
   - as issues com `Closes #N` fecham sozinhas;
-  - em cada issue do lote, comente o sha publicado e tire `agent-wip`;
+  - em cada issue do lote, comente o sha publicado e tire `agent-delivered` (e `agent-wip`, nos lotes de antes da #173);
   - as issues com `Refs #N` continuam abertas: diga no comentário o que falta;
   - atualize o status da issue do lote (editando o mesmo comentário) e feche-a;
   - apague a branch de lote no remoto e o worktree.
-- **Falha, ou deploy pulado de um app que o lote mexe:** **mantenha `agent-wip`** e registre "publicado com falha" no status do lote. As issues com `Closes #N` já fecharam com o push: o commit de correção as cita com `Refs #N`. Corrija num commit na branch de lote e repita a partir do passo 1.1, inclusive os reviews da ponta. Cada push na `main` é mais uma execução de CI. Falha de infraestrutura (token, secrets, Cloudflare, minutos do Actions) e deploy pulado viram issue `ready-for-human`, como no roteiro remoto.
+- **Falha, ou deploy pulado de um app que o lote mexe:** **mantenha `agent-delivered`** (ou `agent-wip`) e registre "publicado com falha" no status do lote. As issues com `Closes #N` já fecharam com o push: o commit de correção as cita com `Refs #N`. Corrija num commit na branch de lote e repita a partir do passo 1.1, inclusive os reviews da ponta. Cada push na `main` é mais uma execução de CI. Falha de infraestrutura (token, secrets, Cloudflare, minutos do Actions) e deploy pulado viram issue `ready-for-human`, como no roteiro remoto.
 
 ## Nunca
 
@@ -49,4 +49,4 @@ description: Publica um lote local na main (um push = uma execução de CI, com 
 - Publicar sem o OK do dono no `git log`.
 - `export GABI_ALLOW_MAIN_PUSH`, `--no-verify`, `+` no refspec, `--force` ou `--force-with-lease`, mais de um refspec, mudar `core.hooksPath` ou editar o `.githooks/pre-push`.
 - `rebase` na branch de lote publicada.
-- Tirar `agent-wip` antes de o CI do push terminar verde com o deploy feito.
+- Tirar `agent-delivered` (ou `agent-wip`) antes de o CI do push terminar verde com o deploy feito.

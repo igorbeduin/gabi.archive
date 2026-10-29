@@ -20,6 +20,9 @@ export const EXCLUDING_LABELS = ['on-hold', 'needs-info', 'agent-blocked'];
 /** Trava de uma execução em andamento: a rotina retoma antes de pedir outra. */
 export const LOCK_LABEL = 'agent-wip';
 
+/** Entregue, aguardando publicação (#173, irmã da trama#137): também sai da fila. */
+export const DELIVERED_LABEL = 'agent-delivered';
+
 const ref = (node) => (node.foreign ? `${node.foreign}#${node.number}` : `#${node.number}`);
 
 export function priorityRank(labels) {
@@ -135,8 +138,13 @@ export function selectNextIssue(issues) {
       skip(`label ${excluded}`);
       continue;
     }
-    // Com PR aberto que a fecha, a issue é de quem abriu o PR (#136): sai da fila.
-    if (labels.includes(LOCK_LABEL) || (issue.pullRequests ?? []).length > 0) {
+    // Com PR aberto que a fecha, a issue é de quem abriu o PR (#136): sai da fila. Entregue
+    // aguardando publicação (agent-delivered, #173) também: o trabalho já está feito.
+    if (
+      labels.includes(LOCK_LABEL) ||
+      labels.includes(DELIVERED_LABEL) ||
+      (issue.pullRequests ?? []).length > 0
+    ) {
       locked.push(number);
       continue;
     }

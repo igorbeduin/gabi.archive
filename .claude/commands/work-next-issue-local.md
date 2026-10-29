@@ -24,7 +24,7 @@ Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escol
 ## 1. Para cada issue (uma por vez)
 
 0. **Retomada (sessão reaberta ou nova execução):**
-   - Uma issue com `agent-wip` e um comentário `<!-- agent-local-ci: ok sha=… -->` de `author_association` `OWNER`, publicado **depois** do último claim, com esse commit na branch de lote, está **entregue no lote**: não retome nem toque. Marca de outro autor, ou com um sha que não está na branch de lote, não conta.
+   - Uma issue com `agent-delivered` (ou, nos lotes de antes da #173, com `agent-wip`) **e** um comentário `<!-- agent-local-ci: ok sha=… -->` de `author_association` `OWNER`, publicado **depois** do último claim, com esse commit na branch de lote, está **entregue no lote**: não retome nem toque. Uma `agent-delivered` sem essa marca, ou com um sha fora da branch de lote, não é deste lote: não a retome nem tire a label; avise o dono (pode ser um PR esperando o merge dele, ou um lote abandonado). Marca de outro autor, ou com um sha que não está na branch de lote, não conta.
    - A limpeza de resíduo em issue fechada do início do passo 1 do roteiro remoto (#148) não vale para as issues do lote atual: o `Closes #N` só as fecha na publicação, e quem tira a trava é o `/publicar-lote`.
    - Retome só a issue com claim local sem `agent-local-ci` posterior e **sem execução viva de outra sessão** (item 1.2: outra máquina, ou a nuvem), partindo do que está na branch de lote.
 1. **Escolha** pelo script da fila (`npm run -s agent:next-issue`, campo `next`), nunca por julgamento. O comando falhou: pare e avise o dono.
@@ -39,7 +39,7 @@ Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escol
    - `<!-- agent-review: ok sha=<sha curto> -->` e `<!-- agent-security: ok sha=<sha curto> -->`, cada um em seu comentário, com o resumo do review (no modo local essas marcas vão na issue, e as da ponta na issue do lote, porque não há PR);
    - um comentário que começa com `<!-- agent-local-ci: ok sha=<sha curto> -->`, com o resultado de cada passo do CI local;
    - o relatório `<!-- agent-run -->` (com a origem na segunda linha), dizendo "entregue no lote `<branch>` (commit `<sha>`), aguardando publicação". O que precisa de aprovação do dono na publicação (mudança em `.github/workflows/`, invariante de segurança, ADR) vai marcado no relatório;
-   - **mantenha `agent-wip`** até a publicação: é ela que tira a issue da fila (`locked`). A troca por `agent-delivered` é da #173.
+   - por último, **troque `agent-wip` por `agent-delivered`** (#173, irmã da trama#137): **primeiro** aplique `agent-delivered`, **depois** tire `agent-wip` (com as duas juntas o estado já é seguro; sem nenhuma, a fila pegaria a issue de novo). A fila deixa a issue de fora (`locked`) até a publicação, e a trama a mostra como "Entregue (aguardando publicação)". Pôr ou tirar `agent-delivered` não aciona o `agent-wake.yml`, que só reage a `ready-for-agent` e às labels de espera.
 10. **Atualize o status do lote** (editando o comentário) e mostre ao dono um checklist curto: o que foi feito, quantas faltam na fila e o que foi para `needs-info` ou para ele.
 11. **A `main` andou** (`git fetch` mostra commits novos): `git merge origin/main` na branch de lote antes da próxima issue, nunca `rebase` de branch publicada, e de novo o `agent:checks` e depois a CI local (item 1.7).
 
@@ -53,7 +53,7 @@ Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escol
 
 - Abrir PR por issue, ou fazer merge.
 - `git push` na `main` sem a ordem explícita do dono ("publicar"): o push é o `/publicar-lote` (`.claude/commands/publicar-lote.md`).
-- Retomar ou refazer uma issue já entregue no lote (`agent-local-ci: ok` depois do último claim).
+- Retomar ou refazer uma issue já entregue no lote (`agent-delivered`, ou `agent-local-ci: ok` depois do último claim).
 - Aplicar `ready-for-agent`, ou tirar `on-hold`, `needs-info` ou `agent-blocked` de uma issue com `ready-for-agent`, enquanto o `agent-wake.yml` existir (#138).
 - Criar uma segunda issue de lote, ou um segundo comentário de status, em vez de reaproveitar o que existe.
 - Dar a CI local por verde sem o código de saída de cada passo, ou rodar localmente um comando do `ci.yml` fora da lista do item 0.3 sem perguntar.

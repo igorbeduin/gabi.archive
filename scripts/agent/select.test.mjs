@@ -188,4 +188,10 @@ describe('selectNextIssue (#102)', () => {
     assert.equal(result.order[0].unblocks, 0);
     assert.equal(result.order[0].effectivePriority, 'P3');
   });
+
+  it('agent-delivered (#173): entregue aguardando publicação sai da fila, em locked', () => {
+    const result = selectNextIssue([issue(1, { labels: ['agent-delivered', 'P0'] }), issue(2)]);
+    assert.deepEqual(result.locked, [1]);
+    assert.equal(result.next, 2);
+  });
 });

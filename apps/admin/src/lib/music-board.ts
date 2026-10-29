@@ -15,6 +15,7 @@ import {
 import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
 import { documentVersion } from '@lib/document-version';
 import { musicExtFromFile, readAudioDuration, slugify } from '@lib/media-keys';
+import { reindexAfterSave } from './index-update';
 
 /**
  * Board of the site-wide player (#39). Unlike the other boards, removing or
@@ -289,7 +290,8 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     try {
       parseMusicManifest(manifest);
       baseVersion = await putCatalog('music', manifest, baseVersion);
-      await reindexDatabase();
+      // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
+      await reindexAfterSave(reindexDatabase);
       markDirty(false);
 
       const live = new Set(Object.values(manifest.items).map((track) => track.key));

@@ -745,7 +745,14 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           renderList();
           showToast(
             root,
-            staleCase ? `Lista salva, mas ${STALE_DOCUMENT_ERROR}` : partialSaveMessage(result),
+            staleCase
+              ? // O conflito não esconde a falha do índice (#204).
+                `Lista salva, mas ${STALE_DOCUMENT_ERROR}${
+                  result.reindexError === null
+                    ? ''
+                    : ` E o índice (db.json) não foi atualizado: ${result.reindexError}.`
+                }`
+              : partialSaveMessage(result),
             10000
           );
           return;

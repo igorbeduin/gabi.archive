@@ -34,6 +34,7 @@ import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
+import { reindexAfterSave } from './index-update';
 
 /** Card, busca e preenchimento automático do alt seguem o português (ADR 013). */
 const pt = (value: LocalizedText) => localize(value, 'pt');
@@ -457,7 +458,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       try {
         parseArchiveManifest(current);
         baseVersion = await putCatalog('archive', current, baseVersion);
-        await reindexDatabase();
+        // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
+        await reindexAfterSave(reindexDatabase);
         // Só depois do documento novo gravado: o que saiu dele sai do bucket.
         const leftover = await janitor.afterSave({ archive: current });
         markDirty(leftover.length > 0);

@@ -1,4 +1,5 @@
 import type { ShowcaseCase } from '@gabi/catalog';
+import { indexUpdateReason } from './index-update';
 
 /**
  * Gravações do save de uma board de Directory (Branding / Trabalhos), depois
@@ -18,7 +19,8 @@ export type DirectorySaveResult = {
   failedPuts: string[];
   /** Slugs cujo case removido continua no bucket. */
   failedDeletes: string[];
-  reindexFailed: boolean;
+  /** Por que o `db.json` não foi atualizado, ou `null` quando foi (#204). */
+  reindexError: string | null;
 };
 
 /** `showcases` na ordem da listagem (um Map preserva a ordem de inserção). */
@@ -48,20 +50,22 @@ export async function writeDirectoryCases(
     }
   }
 
-  let reindexFailed = false;
+  let reindexError: string | null = null;
   try {
     await writes.reindexDatabase();
   } catch (err) {
     console.error('save: reindex falhou', err);
-    reindexFailed = true;
+    reindexError = indexUpdateReason(err);
   }
 
-  return { failedPuts, failedDeletes, reindexFailed };
+  return { failedPuts, failedDeletes, reindexError };
 }
 
 export function isCleanSave(result: DirectorySaveResult): boolean {
   return (
-    result.failedPuts.length === 0 && result.failedDeletes.length === 0 && !result.reindexFailed
+    result.failedPuts.length === 0 &&
+    result.failedDeletes.length === 0 &&
+    result.reindexError === null
   );
 }
 
@@ -74,8 +78,8 @@ export function partialSaveMessage(result: DirectorySaveResult): string {
   if (result.failedDeletes.length > 0) {
     parts.push(`cases não removidos: ${result.failedDeletes.join(', ')}`);
   }
-  if (result.reindexFailed) {
-    parts.push('o índice (db.json) não foi atualizado');
+  if (result.reindexError !== null) {
+    parts.push(`o índice (db.json) não foi atualizado: ${result.reindexError}`);
   }
   return `Lista salva, mas ${parts.join('; ')}. Salve de novo para tentar.`;
 }

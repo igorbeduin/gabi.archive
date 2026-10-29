@@ -50,7 +50,7 @@ describe('writeDirectoryCases (#62)', () => {
     const { calls, writes } = recorder({ put: ['a'], del: ['old'] });
     const result = await writeDirectoryCases(writes, showcases(['a', 'b', 'c']), ['old', 'gone']);
     expect(calls).toEqual(['put a', 'put b', 'put c', 'delete old', 'delete gone', 'reindex']);
-    expect(result).toEqual({ failedPuts: ['a'], failedDeletes: ['old'], reindexFailed: false });
+    expect(result).toEqual({ failedPuts: ['a'], failedDeletes: ['old'], reindexError: null });
     expect(isCleanSave(result)).toBe(false);
     expect(partialSaveMessage(result)).toBe(
       'Lista salva, mas cases não gravados: a; cases não removidos: old. Salve de novo para tentar.'
@@ -60,7 +60,10 @@ describe('writeDirectoryCases (#62)', () => {
   it('reports a failed reindex', async () => {
     const { writes } = recorder({ reindex: true });
     const result = await writeDirectoryCases(writes, showcases(['a']), []);
-    expect(result.reindexFailed).toBe(true);
-    expect(partialSaveMessage(result)).toContain('o índice (db.json) não foi atualizado');
+    expect(result.reindexError).not.toBeNull();
+    // Com o motivo (#204): quem salva Branding fica sabendo que a causa está noutro documento.
+    expect(partialSaveMessage(result)).toBe(
+      `Lista salva, mas o índice (db.json) não foi atualizado: ${result.reindexError}. Salve de novo para tentar.`
+    );
   });
 });

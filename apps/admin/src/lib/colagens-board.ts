@@ -24,6 +24,7 @@ import {
 import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, extFromFile, readImageSize, slugify } from '@lib/media-keys';
+import { reindexAfterSave } from './index-update';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
   const el = root.querySelector(selector);
@@ -305,7 +306,8 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       try {
         parseColagensManifest(manifest);
         baseVersion = await putCatalog('colagens', manifest, baseVersion);
-        await reindexDatabase();
+        // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
+        await reindexAfterSave(reindexDatabase);
         // Só depois do documento novo gravado: o que saiu dele sai do bucket.
         const leftover = await janitor.afterSave({ colagens: manifest });
         markDirty(leftover.length > 0);

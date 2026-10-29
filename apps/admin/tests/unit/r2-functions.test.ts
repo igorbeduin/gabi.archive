@@ -304,6 +304,63 @@ describe('music catalog (#39)', () => {
     assert.equal(withMusic.catalogs.music.count, 1);
   });
 
+  it('reindex falha com o motivo quando as Colagens ou a playlist existem e são inválidas (#204)', async () => {
+    const emptyDirectory = (category: string) =>
+      JSON.stringify({ version: 1, catalog: 'directory', category, order: [], items: {} });
+    const base = () =>
+      new Map<string, string>([
+        ['catalogs/archive.manifest.json', JSON.stringify({ ...archiveManifest })],
+        ['catalogs/branding.manifest.json', emptyDirectory('branding')],
+        ['catalogs/trabalhos.manifest.json', emptyDirectory('trabalhos')],
+        ['catalogs/db.json', JSON.stringify({ marker: 'anterior' })],
+      ]);
+
+    // Ausente: catálogo vazio, como antes.
+    const absent = base();
+    assert.equal((await onReindexPost({ env: { R2_BUCKET: memoryBucket(absent) } })).status, 200);
+    assert.equal(JSON.parse(absent.get('catalogs/db.json') || '{}').catalogs.colagens.count, 0);
+
+    // Inválido: 500 com o motivo, e o índice anterior fica intacto.
+    for (const [key, label] of [
+      [
+        'catalogs/colagens.manifest.json',
+        /documento inválido no bucket \(catalogs\/colagens\.manifest\.json\)/,
+      ],
+      [
+        'catalogs/music.manifest.json',
+        /documento inválido no bucket \(catalogs\/music\.manifest\.json\)/,
+      ],
+    ] as const) {
+      const store = base();
+      store.set(
+        key,
+        JSON.stringify({ version: 1, catalog: 'nao-e-isso', order: ['x'], items: {} })
+      );
+      const res = await onReindexPost({ env: { R2_BUCKET: memoryBucket(store) } });
+      assert.equal(res.status, 500, key);
+      assert.match(((await res.json()) as { error: string }).error, label);
+      assert.equal(store.get('catalogs/db.json'), JSON.stringify({ marker: 'anterior' }), key);
+    }
+
+    // Erro de leitura do R2: também falha, sem regravar o índice.
+    const store = base();
+    store.set('catalogs/colagens.manifest.json', JSON.stringify({}));
+    const inner = memoryBucket(store);
+    const failing: R2BucketLike = {
+      ...inner,
+      get: async (key: string) => {
+        if (key === 'catalogs/colagens.manifest.json') {
+          throw new Error('R2 indisponível');
+        }
+        return inner.get(key);
+      },
+    };
+    const res = await onReindexPost({ env: { R2_BUCKET: failing } });
+    assert.equal(res.status, 500);
+    assert.match(((await res.json()) as { error: string }).error, /R2 indisponível/);
+    assert.equal(store.get('catalogs/db.json'), JSON.stringify({ marker: 'anterior' }));
+  });
+
   it('reindex indexes a listed case by its slug, not by its item id (#89)', async () => {
     const directory = (category: string, items: Record<string, string>) =>
       JSON.stringify({

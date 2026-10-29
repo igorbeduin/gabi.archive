@@ -36,6 +36,29 @@ async function readJson(bucket: R2BucketLike, key: string): Promise<unknown> {
   return object.json();
 }
 
+/**
+ * A document that may not exist yet (#204): only absence becomes `undefined`. One that exists but
+ * is broken JSON or fails the schema fails the reindex with the key and the reason, instead of
+ * indexing 0 in silence. A `bucket.get` that throws also fails it (uncaught here).
+ */
+async function readOptional<T>(
+  bucket: R2BucketLike,
+  key: string,
+  parse: (data: unknown) => T
+): Promise<T | undefined> {
+  const object = await bucket.get(key);
+  if (!object) {
+    return undefined;
+  }
+  try {
+    return parse(await object.json());
+  } catch (err: unknown) {
+    throw new Error(`documento inválido no bucket (${key}): ${errorMessage(err)}`);
+  }
+}
+
+const EMPTY_COLAGENS = { version: 1 as const, catalog: 'colagens' as const, order: [], items: {} };
+
 async function listShowcaseKeys(bucket: R2BucketLike): Promise<string[]> {
   const keys: string[] = [];
   let cursor: string | undefined;
@@ -64,13 +87,14 @@ export async function onRequestPost(context: { env: Env }): Promise<Response> {
       readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('archive'))).then(parseArchiveManifest),
       readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('branding'))).then(parseDirectoryManifest),
       readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('trabalhos'))).then(parseDirectoryManifest),
-      readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('colagens')))
-        .then(parseColagensManifest)
-        .catch(() => ({ version: 1 as const, catalog: 'colagens' as const, order: [], items: {} })),
-      // No music manifest until the first track is saved (#39).
-      readJson(bucket, dbObjectKey(DB_DOCUMENT.catalog('music')))
-        .then(parseMusicManifest)
-        .catch(() => undefined),
+      // No collages yet: an empty catalog. An invalid one fails (#204).
+      readOptional(
+        bucket,
+        dbObjectKey(DB_DOCUMENT.catalog('colagens')),
+        parseColagensManifest
+      ).then((manifest) => manifest ?? EMPTY_COLAGENS),
+      // No music manifest until the first track is saved (#39); an invalid one fails (#204).
+      readOptional(bucket, dbObjectKey(DB_DOCUMENT.catalog('music')), parseMusicManifest),
     ]);
 
     // Only listed projects are indexed: a case document left behind by a

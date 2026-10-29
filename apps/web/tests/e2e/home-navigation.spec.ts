@@ -15,6 +15,14 @@ async function wheelDown(page: import('@playwright/test').Page) {
 }
 
 /**
+ * Espera o Observer do Showcase ligado (#190). A 1ª seção já vem `--active` do SSR, antes do
+ * `astro:page-load` que cria o Observer: sob carga, um wheel antes disso se perdia.
+ */
+async function waitShowcaseBound(page: import('@playwright/test').Page) {
+  await expect(page.locator('.showcase-layout')).toHaveAttribute('data-showcase-bound', 'true');
+}
+
+/**
  * A navegação por seções com Observer saiu da Home e vive no Showcase.
  * Mantemos o arquivo por compatibilidade com a suíte / hub (8.10.2).
  */
@@ -22,6 +30,7 @@ test.describe('Showcase Navigation (Observer)', () => {
   test('should navigate to next section on wheel down', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/showcase/leticia-piercer');
+    await waitShowcaseBound(page);
 
     const firstSection = page.locator('.showcase-section').first();
     const secondSection = page.locator('.showcase-section').nth(1);
@@ -37,6 +46,7 @@ test.describe('Showcase Navigation (Observer)', () => {
   test('should keep exactly one active section under rapid wheel events', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/showcase/leticia-piercer');
+    await waitShowcaseBound(page);
 
     await wheelDown(page);
     await wheelDown(page);
@@ -72,7 +82,7 @@ test.describe('Showcase Navigation (Observer)', () => {
     await page.locator('a[href="/showcase/leticia-piercer"]').first().click();
     await expect(page).toHaveURL(/\/showcase\/leticia-piercer/);
     await expect(page.locator('.showcase-section').first()).toHaveClass(/showcase-section--active/);
-    await page.waitForTimeout(600);
+    await waitShowcaseBound(page);
 
     await wheelDown(page);
     await expect(page.locator('.showcase-section').nth(1)).toHaveClass(/showcase-section--active/, {
@@ -86,7 +96,7 @@ test.describe('Showcase Navigation (Observer)', () => {
     await page.locator('a[href="/showcase/leticia-piercer"]').first().click();
     await expect(page).toHaveURL(/\/showcase\/leticia-piercer/);
     await expect(page.locator('.showcase-section').first()).toHaveClass(/showcase-section--active/);
-    await page.waitForTimeout(600);
+    await waitShowcaseBound(page);
 
     const firstSection = page.locator('.showcase-section').first();
     const secondSection = page.locator('.showcase-section').nth(1);

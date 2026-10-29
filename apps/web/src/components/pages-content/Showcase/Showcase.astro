@@ -164,10 +164,14 @@ const { caseData } = Astro.props;
     // corta os pointermove do Observer.
     const preventNativeDrag = (event: DragEvent) => event.preventDefault();
     root.addEventListener('dragstart', preventNativeDrag);
+    // Observer ligado (#190): a 1ª seção já vem ativa do SSR, então a classe não diz que a
+    // navegação responde. Como o `data-tilt-bound` e o `data-rotate-bound`.
+    root.dataset.showcaseBound = 'true';
 
     // Cleanup colocalizado: o próprio componente ouve before-swap e se remove.
     const cleanup = () => {
       observer.kill();
+      delete root.dataset.showcaseBound;
       root.removeEventListener('dragstart', preventNativeDrag);
       gsap.killTweensOf(sections);
       document.removeEventListener('astro:before-swap', cleanup);

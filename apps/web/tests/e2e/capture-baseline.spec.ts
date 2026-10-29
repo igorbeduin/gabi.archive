@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { test } from './fixtures/test';
+import { expect, test } from './fixtures/test';
 
 /**
  * Captura o estado renderizado de cada rota para comparação com os mockups do
@@ -119,7 +119,9 @@ test.describe('Captura da baseline visual', () => {
     await settle(page);
     await shoot(page, '11a-destaque-primeira-dobra');
 
-    // Seções de viewport via Observer — wheel avança a mídia ativa.
+    // Seções de viewport via Observer — wheel avança a mídia ativa. Só com o Observer ligado
+    // (#190): a 1ª seção já vem ativa do SSR, e um wheel antes disso se perde.
+    await expect(page.locator('.showcase-layout')).toHaveAttribute('data-showcase-bound', 'true');
     await page.evaluate(() => {
       window.dispatchEvent(
         new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })

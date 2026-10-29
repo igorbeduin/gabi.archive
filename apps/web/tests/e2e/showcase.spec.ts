@@ -12,6 +12,11 @@ async function wheelDown(page: import('@playwright/test').Page) {
   });
 }
 
+/** O Observer do Showcase ligado (#190): a 1ª seção já vem `--active` do SSR, antes dele. */
+async function waitShowcaseBound(page: import('@playwright/test').Page) {
+  await expect(page.locator('.showcase-layout')).toHaveAttribute('data-showcase-bound', 'true');
+}
+
 /**
  * Um gesto longo pode avançar mais de uma seção: cada 50px (tolerance) de
  * arrasto depois do fim da animação (~1.1s) dispara outro `onUp`. Sob carga,
@@ -60,6 +65,7 @@ test.describe('Showcase Route', () => {
     const sections = page.locator('.showcase-section');
     await expect(sections).toHaveCount(4);
     await expect(sections.first()).toHaveClass(/showcase-section--active/);
+    await waitShowcaseBound(page);
 
     await wheelDown(page);
     await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
@@ -89,6 +95,7 @@ test.describe('Showcase Route', () => {
 
     const sections = page.locator('.showcase-section');
     await expect(sections.first()).toHaveClass(/showcase-section--active/);
+    await waitShowcaseBound(page);
 
     const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
     await page.mouse.move(width / 2, height * 0.8);
@@ -109,6 +116,7 @@ test.describe('Showcase Route', () => {
 
       const sections = page.locator('.showcase-section');
       await expect(sections.first()).toHaveClass(/showcase-section--active/);
+      await waitShowcaseBound(page);
 
       // Coordenadas relativas à viewport: o projeto Mobile Chrome tem
       // ~393px de largura.

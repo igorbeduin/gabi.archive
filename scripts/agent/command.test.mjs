@@ -1092,7 +1092,7 @@ describe('teto e modelo dos reviews (#174, propostas 6 e 7 da trama#138)', () =>
     assert.match(agents, /até 4 rodadas por revisor/);
   });
 
-  it('modelo mais barato só com risco baixo e sem código de produção; segurança sempre no principal', () => {
+  it('modelo mais barato só com risco baixo e sem código de produção; segurança sempre no principal', async () => {
     const rule =
       run.split('\n').find((l) => l.startsWith('- **Modelo do subagente de review**')) ?? '';
     assert.match(
@@ -1100,16 +1100,15 @@ describe('teto e modelo dos reviews (#174, propostas 6 e 7 da trama#138)', () =>
       /só pode usar um modelo mais barato quando o `agent:risk` dá `baixo` \*\*e\*\* o diff não toca código de produção/
     );
     assert.match(rule, /O review de segurança fica \*\*sempre\*\* no modelo principal/);
-    // A lista de código de produção cobre o perímetro de código do agent:risk (fora testes e docs).
-    for (const path of [
-      'apps/web/src/',
-      'apps/admin/src/',
-      'apps/admin/functions/',
-      'packages/catalog/src/',
-      'packages/catalog/scripts/',
-    ]) {
+    // A lista de código de produção cobre todo o perímetro do agent:risk fora os testes (#209).
+    const { PERIMETER } = await import('./security.ts');
+    for (const path of PERIMETER.filter(
+      (entry) => !/tests\/$|\.test\.ts$/.test(entry) && !/(astro\.config|wrangler)\./.test(entry)
+    )) {
       assert.ok(rule.includes(`\`${path}\``), path);
     }
+    // Os de configuração de deploy, citados de forma genérica.
+    assert.match(rule, /os `astro\.config\.mjs` e os `wrangler\.\*`/);
     assert.match(local, /O modelo do subagente segue a regra do roteiro remoto/);
   });
 });

@@ -8,23 +8,31 @@
 export type RiskLevel = 'baixo' | 'médio' | 'alto';
 
 /**
- * Perímetro (roteiro, passo 4, "Perímetro"): o site público, o admin (Access + JWT, grava no R2),
- * os CLIs do catálogo que mexem no bucket, as configurações de deploy e os testes que os cobrem.
+ * Perímetro (roteiro, passo 4, "Perímetro"): o site público (código, assets servidos e a trava de
+ * deploy da #193), o admin (Access + JWT, grava no R2), os CLIs do catálogo que mexem no bucket, o
+ * mirror que o `db:push` grava no R2, os estilos compilados no site, as configurações de deploy e
+ * os testes que os cobrem (#209). `security.test.ts` confere que todo arquivo rastreado do
+ * repositório está aqui, nas guardas ou na lista de fora da produção.
  */
 export const PERIMETER = [
   'apps/web/src/',
+  'apps/web/public/',
+  'apps/web/scripts/',
   'apps/web/astro.config.mjs',
   'apps/web/wrangler.jsonc',
   'apps/web/tests/',
   'apps/admin/src/',
   'apps/admin/functions/',
+  'apps/admin/scripts/',
   'apps/admin/astro.config.mjs',
   'apps/admin/wrangler.toml',
   'apps/admin/tests/',
   'packages/catalog/scripts/',
+  'packages/catalog/db/',
   // Travas de chave do R2 (`isSafeR2ObjectKey`), referências do prune e leitura do banco pelo site.
   'packages/catalog/src/',
   'packages/catalog/tests/',
+  'packages/styles/',
   'scripts/agent/security.test.ts',
 ] as const;
 
@@ -38,6 +46,8 @@ export const GUARDS = [
   'docs/security/',
   '.github/',
   '.githooks/',
+  // Roda na máquina do agente, com os tokens dela, no `build-storybook` do `agent:quality` (#209).
+  'apps/web/.storybook/',
   'package.json',
   'package-lock.json',
   'apps/web/package.json',

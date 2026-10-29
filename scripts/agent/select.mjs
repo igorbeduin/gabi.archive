@@ -3,11 +3,14 @@
  * Mesma entrada, mesma saída: nada de rede nem relógio aqui.
  *
  * Entrada: as issues **abertas** do repositório, cada uma com
- *   { number, labels: string[], subIssues: {number, state}[], blockedBy: {number, state, foreign?}[] }
+ *   { number, labels: string[], subIssues: {number, state}[],
+ *     blockedBy: {number, state, foreign?, inaccessible?}[] }
  *   e, opcional, pullRequests: number[] (PRs abertos que a fecham, #136)
  * (`state` em maiúsculas: OPEN | CLOSED; a coleta normaliza o da REST). `foreign`
  * (`owner/repo`) marca uma bloqueadora de outro repositório: ela bloqueia, mas
- * não entra no grafo local (o número dela não é uma issue daqui).
+ * não entra no grafo local (o número dela não é uma issue daqui). Uma bloqueadora
+ * `inaccessible` (número 0, aberta) é a que o token não enxerga (#178): também
+ * bloqueia e não entra no grafo local.
  */
 
 /** P0 > P1 > P2 > P3; sem label `P*` = P2. */
@@ -23,7 +26,12 @@ export const LOCK_LABEL = 'agent-wip';
 /** Entregue, aguardando publicação (#173, irmã da trama#137): também sai da fila. */
 export const DELIVERED_LABEL = 'agent-delivered';
 
-const ref = (node) => (node.foreign ? `${node.foreign}#${node.number}` : `#${node.number}`);
+const ref = (node) => {
+  if (node.inaccessible) {
+    return 'bloqueadora inacessível'; // fora do alcance do token (#178, mesmo texto da trama)
+  }
+  return node.foreign ? `${node.foreign}#${node.number}` : `#${node.number}`;
+};
 
 export function priorityRank(labels) {
   const ranks = labels.map((label) => PRIORITIES.indexOf(label)).filter((rank) => rank >= 0);

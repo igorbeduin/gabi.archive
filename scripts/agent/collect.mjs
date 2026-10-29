@@ -43,6 +43,70 @@ const toNode = (issue, slug) => ({
   ...(repoOf(issue).toLowerCase() === slug.toLowerCase() ? {} : { foreign: repoOf(issue) }),
 });
 
+/**
+ * Bloqueadora que o token não enxerga (#178, irmã da trama#64): aberta, para a issue sair da fila
+ * (falha fechada). O motivo do `skipped` é o mesmo da trama, que lê a fila dos dois.
+ */
+const INACCESSIBLE_BLOCKER = Object.freeze({ number: 0, state: 'OPEN', inaccessible: true });
+
+/**
+ * As bloqueadoras de uma issue pela listagem, conferidas contra o resumo `total_blocked_by`. Item
+ * nulo ou malformado vira inacessível; só o `closed` explícito libera; a repetida da paginação não
+ * completa a contagem (e aberta em qualquer cópia vale aberta). Se o resumo conta mais do que a
+ * listagem trouxe, falta alguma que o token não vê: uma inacessível basta.
+ */
+function blockersOf(api, path, slug, total) {
+  const blockers = [];
+  const listed = new Map();
+  for (const item of paginate(api, path)) {
+    const node = blockerNode(item, slug);
+    if (node.inaccessible) {
+      blockers.push(node);
+      continue;
+    }
+    const key = `${(node.foreign ?? '').toLowerCase()}#${node.number}`;
+    const seen = listed.get(key);
+    if (!seen) {
+      listed.set(key, node);
+      blockers.push(node);
+    } else if (node.state === 'OPEN') {
+      seen.state = 'OPEN';
+    }
+  }
+  if (missingBlocker(total, blockers)) {
+    blockers.push(INACCESSIBLE_BLOCKER);
+  }
+  return blockers;
+}
+
+/**
+ * Um item da listagem como nó: nulo ou malformado (sem repositório ou número) vira inacessível,
+ * sem derrubar a coleta; só o `closed` explícito libera.
+ */
+function blockerNode(item, slug) {
+  if (!item || typeof item.repository_url !== 'string' || !Number.isInteger(item.number)) {
+    return INACCESSIBLE_BLOCKER;
+  }
+  const node = toNode(item, slug);
+  node.state = node.state === 'CLOSED' ? 'CLOSED' : 'OPEN';
+  return node;
+}
+
+/** O resumo conta mais do que a listagem trouxe (ou está fora do formato), sem inacessível ainda. */
+function missingBlocker(total, blockers) {
+  const short = Number.isNaN(total) || (total !== undefined && total > blockers.length);
+  return short && !blockers.some((b) => b.inaccessible);
+}
+
+/** O `total_blocked_by` do resumo: `undefined` se ausente, `NaN` se fora do formato. */
+function blockedByTotal(issue) {
+  const raw = issue.issue_dependencies_summary?.total_blocked_by;
+  if (raw === undefined) {
+    return undefined;
+  }
+  return Number.isInteger(raw) && raw >= 0 ? raw : Number.NaN;
+}
+
 /** Mesma regra do roteiro `/work-next-issue` e da trama: `(?i)\b(closes|fixes|resolves) #N\b`. */
 const CLOSING = /\b(?:closes|fixes|resolves) #(\d+)\b/gi;
 
@@ -76,7 +140,9 @@ export function fetchOpenIssues(slug, api) {
     .map((issue) => {
       // Os resumos vêm na listagem: só busca as relações de quem tem alguma.
       const hasSubIssues = (issue.sub_issues_summary?.total ?? 1) > 0;
-      const hasBlockers = (issue.issue_dependencies_summary?.total_blocked_by ?? 1) > 0;
+      // Resumo ausente ou fora do formato conta como "pode ter": busca e fecha (#178).
+      const total = blockedByTotal(issue);
+      const hasBlockers = total === undefined || Number.isNaN(total) || total > 0;
       return {
         number: issue.number,
         labels: issue.labels.map((label) => (typeof label === 'string' ? label : label.name)),
@@ -84,9 +150,7 @@ export function fetchOpenIssues(slug, api) {
           ? paginate(api, `${base}/${issue.number}/sub_issues`).map((sub) => toNode(sub, slug))
           : [],
         blockedBy: hasBlockers
-          ? paginate(api, `${base}/${issue.number}/dependencies/blocked_by`).map((blocker) =>
-              toNode(blocker, slug)
-            )
+          ? blockersOf(api, `${base}/${issue.number}/dependencies/blocked_by`, slug, total)
           : [],
         pullRequests: (pullRequests.get(issue.number) ?? []).sort((a, b) => a - b),
       };

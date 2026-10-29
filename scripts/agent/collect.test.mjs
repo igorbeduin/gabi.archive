@@ -189,6 +189,72 @@ describe('coleta REST (#124)', () => {
     assert.equal(result.next, 2);
   });
 
+  it('blocker out of the token reach (#178): summary with 2 and listing with 1 → inaccessible, fail closed', () => {
+    const blocked = `repos/${SLUG}/issues/1/dependencies/blocked_by`;
+    const { api } = fakeApi({
+      [`repos/${SLUG}/issues`]: [
+        issue(1, ['ready-for-agent', 'P0'], { blockers: 2 }),
+        issue(2, ['P1']),
+        issue(3, ['ready-for-agent', 'P3']),
+      ],
+      [blocked]: [issue(2)],
+      [`repos/${SLUG}/pulls`]: [],
+    });
+    const result = selectNextIssue(fetchOpenIssues(SLUG, api));
+    assert.deepEqual(result.skipped, [
+      { number: 1, reason: 'bloqueada por #2, bloqueadora inacessível' },
+    ]);
+    assert.equal(result.next, 3);
+  });
+
+  it('inaccessible blocker: null item, missing state, repeated item and a summary out of format', () => {
+    const blocked = (n) => `repos/${SLUG}/issues/${n}/dependencies/blocked_by`;
+    const closed = (n) => issue(n, [], { state: 'closed' });
+    const { api } = fakeApi({
+      [`repos/${SLUG}/issues`]: [
+        // Item null na listagem: inacessível, mesmo com o resumo batendo.
+        issue(10, ['ready-for-agent'], { blockers: 1 }),
+        // Estado ausente: bloqueia (só o `closed` explícito libera).
+        issue(11, ['ready-for-agent'], { blockers: 1 }),
+        // A repetida da paginação não completa a contagem: falta uma, inacessível.
+        issue(12, ['ready-for-agent'], { blockers: 2 }),
+        // Item malformado (sem repositório): inacessível, sem derrubar a coleta.
+        issue(16, ['ready-for-agent'], { blockers: 1 }),
+        // A mesma de outro repositório com caixa diferente conta uma vez só: falta uma.
+        issue(17, ['ready-for-agent'], { blockers: 2 }),
+        // A repetida fechada numa cópia e aberta na outra vale aberta.
+        issue(15, ['ready-for-agent'], { blockers: 1 }),
+        // Resumo fora do formato: busca e fecha.
+        issue(13, ['ready-for-agent'], { blockers: 'dois' }),
+        // Fechadas e contagem certa: livre.
+        issue(14, ['ready-for-agent', 'P0'], { blockers: 1 }),
+      ],
+      [blocked(10)]: [null],
+      [blocked(11)]: [{ ...closed(20), state: undefined }],
+      [blocked(12)]: [closed(21), closed(21)],
+      [blocked(13)]: [],
+      [blocked(15)]: [closed(23), issue(23)],
+      [blocked(16)]: [{ number: 24 }],
+      [blocked(17)]: [
+        { ...closed(25), repository_url: 'https://api.github.com/repos/Outra/Repo' },
+        { ...closed(25), repository_url: 'https://api.github.com/repos/outra/repo' },
+      ],
+      [blocked(14)]: [closed(22)],
+      [`repos/${SLUG}/pulls`]: [],
+    });
+    const result = selectNextIssue(fetchOpenIssues(SLUG, api));
+    assert.deepEqual(result.skipped, [
+      { number: 10, reason: 'bloqueada por bloqueadora inacessível' },
+      { number: 11, reason: 'bloqueada por #20' },
+      { number: 12, reason: 'bloqueada por bloqueadora inacessível' },
+      { number: 13, reason: 'bloqueada por bloqueadora inacessível' },
+      { number: 15, reason: 'bloqueada por #23' },
+      { number: 16, reason: 'bloqueada por bloqueadora inacessível' },
+      { number: 17, reason: 'bloqueada por bloqueadora inacessível' },
+    ]);
+    assert.equal(result.next, 14);
+  });
+
   it('next-issue.mjs does not call GraphQL nor `gh repo view` (403 in the cloud)', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const source = ['scripts/agent/next-issue.mjs', 'scripts/agent/collect.mjs']

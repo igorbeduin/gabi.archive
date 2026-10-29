@@ -53,6 +53,7 @@ import {
   readMirrorCases,
   readMirrorColagens,
   readMirrorDirectory,
+  readMirrorMusic,
   removeMirrorJson,
   writeMirrorJson,
 } from './lib/mirror.ts';
@@ -305,6 +306,8 @@ async function readMirrorState(): Promise<PreviousState> {
     cases: await readMirrorCases(),
     archive: (await readMirrorArchive()) || undefined,
     colagens: (await readMirrorColagens()) || undefined,
+    // Como o caminho com rede (`readPreviousState`): sem ela, o `db.json` sai sem `catalogs.music` (#171).
+    music: (await readMirrorMusic()) || undefined,
   };
 }
 

@@ -36,9 +36,13 @@ async function main(): Promise<void> {
     index.catalogs.branding.path,
     index.catalogs.trabalhos.path,
     index.catalogs.colagens?.path ?? DB_DOCUMENT.catalog('colagens'),
+    // A playlist (#171): o admin é o dono dela, mas o mirror precisa dela para o `db:reindex`
+    // gerar `catalogs.music`. Sem playlist ainda, o 404 cai no aviso abaixo.
+    index.catalogs.music?.path ?? DB_DOCUMENT.catalog('music'),
     ...index.projects.map((project) => project.path),
   ];
 
+  let written = 0;
   for (const documentPath of documents) {
     const data = await fetchDocument(base, documentPath);
     if (!data) {
@@ -46,6 +50,7 @@ async function main(): Promise<void> {
       continue;
     }
     await writeMirrorJson(documentPath, data);
+    written += 1;
     console.log(`  ${documentPath}`);
   }
 
@@ -59,7 +64,8 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`\nMirror sincronizado: ${documents.length + 1} documentos.`);
+  // Só o que foi gravado, mais o índice: um documento ausente no bucket não conta.
+  console.log(`\nMirror sincronizado: ${written + 1} documentos.`);
 }
 
 main().catch((err: unknown) => {

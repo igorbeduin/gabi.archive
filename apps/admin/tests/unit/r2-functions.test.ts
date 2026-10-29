@@ -405,7 +405,7 @@ describe('music catalog (#39)', () => {
     );
   });
 
-  it('reindex pula o case com slug fora da regra e grava o índice dos saudáveis (#205)', async () => {
+  it('reindex falha com a key se um case listado é inválido; um case solto inválido é pulado (#205, #212)', async () => {
     const directory = (items: Record<string, string>) =>
       JSON.stringify({
         version: 1,
@@ -446,11 +446,88 @@ describe('music catalog (#39)', () => {
       },
     };
 
+    // Listado e inválido: o projeto sumiria do site calado. Falha com a key, sem regravar o índice.
+    store.set('catalogs/db.json', JSON.stringify({ marker: 'anterior' }));
+    const res = await onReindexPost({ env: { R2_BUCKET: bucket } });
+    assert.equal(res.status, 500);
+    assert.match(
+      ((await res.json()) as { error: string }).error,
+      /documento inválido no bucket \(catalogs\/showcase\/aurora-ruim\.json\)/
+    );
+    assert.equal(store.get('catalogs/db.json'), JSON.stringify({ marker: 'anterior' }));
+
+    // Fora da lista (sobra de um projeto removido): é pulado, e o índice dos saudáveis sai.
+    store.set('catalogs/branding.manifest.json', directory({ a: 'estudio-aurora' }));
     assert.equal((await onReindexPost({ env: { R2_BUCKET: bucket } })).status, 200);
     const index = JSON.parse(store.get('catalogs/db.json') || '{}');
     assert.deepEqual(
       index.projects.map((project: { slug: string }) => project.slug),
       ['estudio-aurora']
+    );
+  });
+
+  it('reindex falha com a key se falta o case de um projeto listado ou um catálogo obrigatório é inválido (#212)', async () => {
+    const directory = (items: Record<string, string>) =>
+      JSON.stringify({
+        version: 1,
+        catalog: 'directory',
+        category: 'branding',
+        order: Object.keys(items),
+        items: Object.fromEntries(
+          Object.entries(items).map(([id, slug]) => [
+            id,
+            { id, slug, title: slug, category: 'branding', hover: { key: 'hover/x.jpg' } },
+          ])
+        ),
+      });
+    const base = () =>
+      new Map<string, string>([
+        ['catalogs/archive.manifest.json', JSON.stringify({ ...archiveManifest })],
+        ['catalogs/branding.manifest.json', directory({ a: 'estudio-aurora' })],
+        [
+          'catalogs/trabalhos.manifest.json',
+          JSON.stringify({
+            version: 1,
+            catalog: 'directory',
+            category: 'trabalhos',
+            order: [],
+            items: {},
+          }),
+        ],
+        ['catalogs/db.json', JSON.stringify({ marker: 'anterior' })],
+      ]);
+    const listing = (store: Map<string, string>): R2BucketLike => ({
+      ...memoryBucket(store),
+      async list(options) {
+        const prefix = options?.prefix ?? '';
+        return {
+          objects: [...store.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })),
+        };
+      },
+    });
+
+    // Listado e sem case: some do site calado. Falha com o slug, sem regravar o índice.
+    const noCase = base();
+    const res = await onReindexPost({ env: { R2_BUCKET: listing(noCase) } });
+    assert.equal(res.status, 500);
+    assert.match(
+      ((await res.json()) as { error: string }).error,
+      /projeto listado sem case válido no bucket: estudio-aurora/
+    );
+    assert.equal(noCase.get('catalogs/db.json'), JSON.stringify({ marker: 'anterior' }));
+
+    // Catálogo obrigatório inválido: a key vem na mensagem.
+    const badArchive = base();
+    badArchive.set('catalogs/archive.manifest.json', JSON.stringify({ version: 1, catalog: 'x' }));
+    badArchive.set(
+      'catalogs/showcase/estudio-aurora.json',
+      JSON.stringify({ ...showcaseCase, title: 'a', slug: 'estudio-aurora' })
+    );
+    const bad = await onReindexPost({ env: { R2_BUCKET: listing(badArchive) } });
+    assert.equal(bad.status, 500);
+    assert.match(
+      ((await bad.json()) as { error: string }).error,
+      /documento inválido no bucket \(catalogs\/archive\.manifest\.json\)/
     );
   });
 

@@ -151,7 +151,7 @@ Slugs e ids vêm do **nome do arquivo ou da pasta**, nunca do título: editar te
 - Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
 - Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
 - Backlog antigo congelado → `docs/history/milestones-archive.md`
-- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 014)
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 015)
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
 - E2E na nuvem do Claude Code (navegador, fixture, `@r2-media`) → `docs/agents/cloud-e2e.md`

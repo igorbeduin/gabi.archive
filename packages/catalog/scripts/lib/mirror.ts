@@ -147,6 +147,12 @@ export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex>
   // become a public /showcase page, so only listed slugs are indexed (#140).
   const listed = new Set([...directorySlugs(branding), ...directorySlugs(trabalhos)]);
   const cases = Object.values(await readMirrorCases()).filter((entry) => listed.has(entry.slug));
+  // Como no admin (#212): um projeto listado sem case some do site calado; falha com os slugs.
+  const indexed = new Set(cases.map((entry) => entry.slug));
+  const missing = [...listed].filter((slug) => !indexed.has(slug)).sort();
+  if (missing.length > 0) {
+    throw new Error(`projeto listado sem case no mirror: ${missing.join(', ')}`);
+  }
   const index = buildDatabaseIndex({
     archive,
     branding,

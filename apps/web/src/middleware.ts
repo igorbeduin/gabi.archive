@@ -19,8 +19,9 @@ import {
 
 /**
  * One database reader per request (ADR 011): the R2 binding in production,
- * the public R2 URL where there is no binding (dev, E2E). Documents are
- * memoised for this request only.
+ * an HTTP base where there is no binding (the public R2 URL in dev; in the
+ * E2E, the git mirror on `localhost:4399`, #191, or the bucket again with
+ * `E2E_R2_DB=1`). Documents are memoised for this request only.
  */
 export const onRequest = defineMiddleware((context, next) => {
   // Métricas de back (#160, ADR 015): tipo de página, status, duração e leituras do R2. Um

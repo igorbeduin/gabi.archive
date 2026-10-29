@@ -81,4 +81,20 @@ describe('reindexMirror', () => {
       rmSync(musicPath, { force: true });
     }
   });
+
+  it('falha com o slug quando um projeto listado não tem case (#212)', async () => {
+    const file = path.join(work, 'showcase', 'langart.json');
+    const kept = readFileSync(file, 'utf8');
+    rmSync(file);
+    try {
+      const { reindexMirror } = await import('../scripts/lib/mirror.ts');
+      const before = readFileSync(path.join(work, 'db.json'), 'utf8');
+      await expect(reindexMirror('test')).rejects.toThrow(
+        'projeto listado sem case no mirror: langart'
+      );
+      expect(readFileSync(path.join(work, 'db.json'), 'utf8')).toBe(before);
+    } finally {
+      writeFileSync(file, kept);
+    }
+  });
 });

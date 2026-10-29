@@ -21,9 +21,11 @@ import {
   showToast,
   uniqueId,
 } from '@lib/board-ui';
+import { uploadColagensPiece } from '@lib/colagens-upload';
 import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
-import { archiveExtFromFile, extFromFile, readImageSize, slugify } from '@lib/media-keys';
+import { readImageSize } from '@lib/media-keys';
+import { encodeWebp } from '@lib/still-upload';
 import { reindexAfterSave } from './index-update';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -47,11 +49,6 @@ function previewSrc(item: ColagensItem): string {
   } catch {
     return '';
   }
-}
-
-function colagensObjectKey(id: string, file: File): string {
-  const stamp = Date.now().toString(36);
-  return `colagens/${slugify(id)}-${stamp}.${extFromFile(file)}`;
 }
 
 export async function mountColagensBoard(root: HTMLElement): Promise<void> {
@@ -188,14 +185,18 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   }
 
   async function replaceFile(item: ColagensItem, file: File) {
-    const key = colagensObjectKey(item.id, file);
     const size = await readImageSize(file);
-    await uploadMedia(file, key);
-    janitor.track(key);
+    // Com WebP, como o Acervo (#196): chave sem extensão e os `formats` que subiram.
+    const { key, ext, formats } = await uploadColagensPiece(file, item.id, {
+      upload: uploadMedia,
+      encode: encodeWebp,
+    });
+    janitor.track(`${key}.${ext}`);
     item.key = key;
     item.width = size.width;
     item.height = size.height;
-    item.ext = archiveExtFromFile(file);
+    item.ext = ext;
+    item.formats = formats;
     if (!item.alt) {
       item.alt = item.id;
     }

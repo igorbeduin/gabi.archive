@@ -94,7 +94,10 @@ export function archiveExtFromFile(file: File): 'jpg' | 'png' | 'webp' | 'avif' 
  * Extension-less versioned key for stills (`archive/<id>-<stamp>`): the
  * fallback and its derivatives hang off the same stem.
  */
-export function versionedObjectStem(prefix: 'archive' | 'showcase', id: string): string {
+export function versionedObjectStem(
+  prefix: 'archive' | 'colagens' | 'showcase',
+  id: string
+): string {
   return `${prefix}/${slugify(id)}-${Date.now().toString(36)}`;
 }
 

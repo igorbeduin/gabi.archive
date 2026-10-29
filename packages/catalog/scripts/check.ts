@@ -8,12 +8,12 @@
  */
 import { DB_DOCUMENT, type DirectoryCategory } from '../src/db-paths.ts';
 import { crossDirectorySlugConflicts } from '../src/directory-slugs.ts';
-import { extOf } from '../src/ingest/media-kind.ts';
 import { getMediaBaseUrl, resolveMediaUrl } from '../src/resolve-url.ts';
 import type { DirectoryManifest, ImageFormat } from '../src/schemas.ts';
 import {
   archiveFormatsOf,
   archiveKeyHasExt,
+  colagensFallbackKey,
   colagensFormatsOf,
   imageFormatsOf,
 } from '../src/schemas.ts';
@@ -120,13 +120,8 @@ async function main(): Promise<void> {
   } else {
     // O fallback e os derivados que o site pede como `<source>` (`colagensFormatsOf`, #192).
     const addStill = (piece: { key: string; ext?: string; formats?: ImageFormat[] }) => {
-      const keyExt = extOf(piece.key);
-      if (keyExt === 'jpg' || keyExt === 'png' || keyExt === 'webp' || keyExt === 'avif') {
-        mediaUrls.add(resolveMediaUrl(piece.key));
-      } else {
-        const fallback = piece.ext === 'jpg' || piece.ext === 'png' ? piece.ext : 'png';
-        mediaUrls.add(resolveMediaUrl(`${piece.key}.${fallback}`));
-      }
+      // O mesmo fallback que o site pede (#196): um stem com `ext: 'webp'` é `<stem>.webp`.
+      mediaUrls.add(resolveMediaUrl(colagensFallbackKey(piece.key, piece.ext)));
       for (const derivative of colagensFormatsOf(piece)) {
         mediaUrls.add(resolveMediaUrl(`${piece.key}.${derivative}`));
       }

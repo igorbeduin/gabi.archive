@@ -82,6 +82,7 @@ export {
   ColagensItemSchema,
   type ColagensManifest,
   ColagensManifestSchema,
+  colagensFallbackKey,
   DEFAULT_IMAGE_FORMATS,
   DirectoryHoverSchema,
   type DirectoryItem,

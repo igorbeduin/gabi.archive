@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { colagensFallbackKey, listColagensEntries, parseColagensManifest } from '../src/index';
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE_DB = path.join(PACKAGE_DIR, 'db');
@@ -83,5 +84,25 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
     colagens.items[first].formats = ['webp'];
     writeFileSync(file, JSON.stringify(colagens));
     expect(count(dir)).toBe(before - 1);
+  });
+
+  it('confere o mesmo fallback que o site pede numa colagem do admin em WebP (#196)', () => {
+    // Stem com `ext: 'webp'` e sem derivado: o site pede `<stem>.webp`, e o check também.
+    const piece = { key: 'colagens/ceu-abc', ext: 'webp' as const, formats: [] };
+    expect(colagensFallbackKey(piece.key, piece.ext)).toBe('colagens/ceu-abc.webp');
+    const manifest = parseColagensManifest({
+      version: 1,
+      catalog: 'colagens',
+      order: ['ceu'],
+      items: { ceu: { id: 'ceu', alt: 'céu', width: 1, height: 1, ...piece } },
+    });
+    const [entry] = listColagensEntries(manifest, 'https://cdn.example');
+    expect(entry.src).toBe('https://cdn.example/colagens/ceu-abc.webp');
+    expect(entry.sources).toEqual([]);
+    // A chave com extensão (peça antiga) passa como está; sem `ext`, `.jpg`, como no site.
+    expect(colagensFallbackKey('colagens/antiga-abc.png', undefined)).toBe(
+      'colagens/antiga-abc.png'
+    );
+    expect(colagensFallbackKey('colagens/sem-ext', undefined)).toBe('colagens/sem-ext.jpg');
   });
 });

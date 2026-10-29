@@ -2,7 +2,12 @@ import { isSrcsetSafeMediaKey } from './db-paths';
 import { DEFAULT_LOCALE, type Locale, localize } from './locale.ts';
 import { resolveMediaUrl } from './resolve-url';
 import type { ArchiveManifest, ColagensManifest, DirectoryManifest, ImageFormat } from './schemas';
-import { archiveFormatsOf, colagensFormatsOf, migrateColagensBackground } from './schemas';
+import {
+  archiveFormatsOf,
+  colagensFallbackKey,
+  colagensFormatsOf,
+  migrateColagensBackground,
+} from './schemas';
 
 export type ArchiveEntry = {
   src: string;
@@ -58,8 +63,11 @@ export function listArchiveEntries(
 }
 
 function resolveCatalogImageUrl(key: string, ext: string | undefined, baseUrl?: string): string {
+  // Uma URL absoluta passa como está; uma chave do bucket segue `colagensFallbackKey` (#196).
   const resolved = resolveMediaUrl(key, baseUrl);
-  return /\.[a-z0-9]{2,5}$/i.test(resolved) ? resolved : `${resolved}.${ext ?? 'jpg'}`;
+  return /^https?:\/\//i.test(key.trim())
+    ? resolved
+    : resolveMediaUrl(colagensFallbackKey(key, ext), baseUrl);
 }
 
 export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string): ColagensEntry[] {

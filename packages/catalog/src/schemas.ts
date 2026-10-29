@@ -122,10 +122,20 @@ export const ColagensBackgroundSchema = z.object({
 });
 
 /**
+ * O objeto de fallback de uma peça das Colagens (#196): a chave como está quando tem extensão (peça
+ * antiga do admin); sem extensão (o stem, do ingest ou do admin desde a #196), `<stem>.<ext ?? jpg>`.
+ * O site (`listColagensEntries`) e o `db:check` usam esta mesma regra.
+ */
+export function colagensFallbackKey(key: string, ext: string | undefined): string {
+  return /\.[a-z0-9]{2,5}$/i.test(key) ? key : `${key}.${ext ?? 'jpg'}`;
+}
+
+/**
  * Derivados de uma peça das Colagens que o site pede (#192). Mesma regra do Acervo: `formats`
- * quando gravado; sem ele, uma chave com extensão (o upload do admin, `colagens/<id>-<stamp>.png`)
- * não tem derivados, e uma sem extensão (o ingest) tem os dois. O `db:check --remote` confere que
- * existem: um `<source>` que dá 404 quebra a imagem em vez de cair no `<img>`.
+ * quando gravado (o upload do admin desde a #196, que grava o stem); sem ele, uma chave com
+ * extensão (peça antiga do admin, `colagens/<id>-<stamp>.png`) não tem derivados, e um stem (o
+ * ingest) tem os dois. O `db:check --remote` confere que existem: um `<source>` que dá 404 quebra
+ * a imagem em vez de cair no `<img>`.
  */
 export function colagensFormatsOf(item: {
   key: string;

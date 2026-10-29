@@ -63,7 +63,7 @@ async function save(page: Page) {
   await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
 }
 
-test.describe('Admin still upload (#41)', () => {
+test.describe('Admin still upload (#41, #196)', () => {
   test('Acervo: replacing a file uploads fallback + webp under an extension-less key', async ({
     page,
   }) => {
@@ -89,6 +89,35 @@ test.describe('Admin still upload (#41)', () => {
     };
     const item = manifest.items[id ?? ''];
     expect(item.key).toMatch(new RegExp(`^archive/${id}-[a-z0-9]+$`));
+    expect(item.ext).toBe('png');
+    expect(item.formats).toEqual(['webp']);
+    expect(writes.uploads).toEqual([
+      { key: `${item.key}.png`, type: 'image/png' },
+      { key: `${item.key}.webp`, type: 'image/webp' },
+    ]);
+  });
+
+  test('Colagens: replacing a piece uploads fallback + webp under an extension-less key (#196)', async ({
+    page,
+  }) => {
+    const writes = await openBoard(page, '/admin/colagens');
+    const id = await page
+      .locator('.board__card [data-action="select"]')
+      .first()
+      .getAttribute('data-id');
+    await page.locator('.board__card [data-action="select"]').first().click();
+    await page
+      .locator('[data-field="file"]')
+      .setInputFiles({ name: 'peca.png', mimeType: 'image/png', buffer: TINY_PNG });
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+
+    await save(page);
+    const manifest = writes.puts['/api/catalogs/colagens'] as {
+      items: Record<string, { key: string; ext?: string; formats?: string[] }>;
+    };
+    const item = manifest.items[id ?? ''];
+    // Antes: `colagens/<id>-<stamp>.png`, sem derivado. Agora o stem, e o WebP declarado.
+    expect(item.key).toMatch(new RegExp(`^colagens/${id}-[a-z0-9]+$`));
     expect(item.ext).toBe('png');
     expect(item.formats).toEqual(['webp']);
     expect(writes.uploads).toEqual([

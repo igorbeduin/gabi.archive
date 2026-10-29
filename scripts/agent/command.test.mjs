@@ -553,7 +553,7 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
     assert.ok(command.indexOf('## 0. ') < command.indexOf('## 1. '));
     assert.ok(
       zero.includes(
-        `gh api "repos/igorbeduin/gabi.archive/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=100" --jq '[.[] | select(.pull_request == null)] | sort_by(.number) | .[0] // empty | {number, author: .author_association`
+        `gh api "repos/igorbeduin/gabi.archive/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=100" --jq '[.[] | select(.pull_request == null)] as $all | ($all | map(select(.author_association == "OWNER")) | sort_by(.number) | .[0]) as $m`
       )
     );
     assert.ok(
@@ -563,7 +563,24 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
       zero,
       /`author` é `OWNER` e `mode` é `local` ou `paused`: \*\*encerre sem trabalhar\*\*/
     );
-    assert.match(zero, /a saída é vazia \(sem issue de modo\)[^\n]*vale `remote`/);
+    assert.match(
+      zero,
+      /a saída não tem `number` \(nenhuma issue de modo do dono\)[^\n]*vale `remote`/
+    );
+    // #188: o autor é filtrado antes do menor número; uma issue de outro autor não esconde a do dono.
+    assert.match(zero, /\*\*e\*\* de `author_association` `OWNER` \(#188\)/);
+    // O comando inteiro, além do começo: a saída sem issue do dono e o corpo lido da escolhida.
+    for (const part of [
+      '{discarded: [$all[] | select(.author_association != "OWNER") | .number]}',
+      'if $m == null then {} else {number: $m.number, author: $m.author_association',
+      '(($m.body // "") | gsub("\\r\\n?"; "\\n") | split("\\n")[0]) as $l',
+    ]) {
+      assert.ok(zero.includes(part), part);
+    }
+    assert.match(
+      zero,
+      /- `discarded` não vazio: issues com a label `agent-mode` de outro autor, descartadas/
+    );
     assert.match(
       zero,
       /\*\*Nunca\*\* crie, edite, feche ou comente a issue de modo, nem ponha ou tire a label `agent-mode`/

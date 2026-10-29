@@ -144,7 +144,10 @@ describe('/work-next-issue (#103)', () => {
     );
     // O PR é casado no jq: o agente não lê corpo de PR, e PR aberto é decisão humana.
     assert.match(residue, /select\(\(\.body \/\/ ""\) \| test\(/);
-    assert.match(residue, /PR \*\*aberto\*\* que a fecha, pule a issue/);
+    assert.match(
+      residue,
+      /PR \*\*aberto\*\* que a fecha, não mexa na issue nem no PR \(é decisão humana\)/
+    );
     // Sem relatório falso nem duplicado.
     assert.match(
       residue,
@@ -325,7 +328,7 @@ describe('/work-next-issue (#103)', () => {
     const pick = command.split(/^## /m).find((s) => s.startsWith('2. '));
     assert.match(
       pick,
-      /`next` é `null` → nada pronto: não pegue issue; siga para a \*\*pré-triagem\*\* \(passo 8\)/
+      /`next` é `null` → nada pronto: não pegue issue\. Antes da \*\*pré-triagem\*\* \(passo 8\)/
     );
     assert.match(pre, /npm run -s agent:pretriage/);
     assert.ok(pkg.scripts['agent:pretriage'], 'npm script agent:pretriage');
@@ -1145,5 +1148,70 @@ describe('agent-wake aposentado (#138): quem dispara é o relógio da trama', ()
       }
     }
     assert.match(agents, /- \*\*Quem acorda a tarefa\*\* \(#138\): o relógio do agente da trama/);
+  });
+});
+
+describe('resíduo que pede humano vira issue (#168, irmã da trama#83)', () => {
+  const step = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+
+  it('PR aberto que fecha a issue: uma única issue ready-for-human com a marca agent-residue', () => {
+    const end = step(1).indexOf('\n1. ');
+    assert.ok(end > 0, 'o resíduo vem antes do item 1');
+    const residue = step(1).slice(0, end);
+    // A busca do PR que fecha a issue pagina: com a varredura completa, o resíduo pode ser antigo.
+    assert.match(
+      residue,
+      /pulls\?state=all&sort=updated&direction=desc&per_page=100' --paginate --jq/
+    );
+    // Só conta a issue de resíduo do dono com ready-for-human; uma listagem por execução.
+    assert.match(
+      residue,
+      /Só conta a issue de resíduo \*\*do dono\*\* \(`author_association` `OWNER`\) com a label `ready-for-human`/
+    );
+    assert.match(residue, /issues\?state=all&labels=ready-for-human&per_page=100" --paginate/);
+    assert.match(residue, /\.author_association == "OWNER"/);
+    assert.match(residue, /alguma `mark` é exatamente `<!-- agent-residue: #N -->`/);
+    // Desempate entre execuções simultâneas, com o comando REST.
+    assert.match(
+      residue,
+      /se houver outra mais antiga para o mesmo N \(execução simultânea\), feche a sua/
+    );
+    assert.match(
+      residue,
+      /gh api -X PATCH repos\/igorbeduin\/gabi\.archive\/issues\/<sua> -f state=closed/
+    );
+    assert.match(
+      residue,
+      /Abra \*\*uma única vez\*\* uma issue `ready-for-human` \(e `chore`\) com o título fixo `Resíduo do agente em #N`/
+    );
+    assert.match(residue, /na primeira linha, `<!-- agent-residue: #N -->`/);
+    assert.match(residue, /"Uma única vez" vale com a issue de resíduo \*\*aberta ou fechada\*\*/);
+    assert.match(residue, /bloco `notify` com `evento: sua-vez`/);
+    assert.doesNotMatch(residue, /pule a issue \(só uma linha no log\)/);
+    assert.match(command, /\| `<!-- agent-residue: #N -->` \| \*\*primeira linha do corpo\*\*/);
+  });
+
+  it('resíduo mais antigo que a janela: varredura completa só com a fila vazia, antes da pré-triagem', () => {
+    const empty =
+      step(2)
+        .split('\n')
+        .find((l) => l.startsWith('2. `next` é `null`')) ?? '';
+    assert.match(empty, /faça a \*\*varredura completa\*\* do resíduo \(#168, decisão do dono\)/);
+    assert.match(empty, /\*\*sem o `since`\*\*/);
+    assert.match(
+      empty,
+      /todas as fechadas com `agent-wip` e com `agent-delivered`, de qualquer data/
+    );
+    assert.match(
+      empty,
+      /inclusive a das 3 horas, a de "entregue num lote local" e a issue de resíduo/
+    );
+    assert.match(
+      read('docs/security/threat-model.md'),
+      /\| Issue de resíduo do agente \(`<!-- agent-residue: #N -->`, #168\)/
+    );
+    assert.ok(empty.indexOf('varredura completa') < empty.indexOf('siga para a pré-triagem'));
+    assert.doesNotMatch(step(1), /Resíduo mais antigo fica para um humano/);
+    assert.match(agents, /abre uma única vez a issue `ready-for-human` `Resíduo do agente em #N`/);
   });
 });

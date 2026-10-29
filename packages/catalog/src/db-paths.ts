@@ -82,3 +82,12 @@ export function isSafeR2ObjectKey(key: string): boolean {
 export function isSafeMediaKey(key: string): boolean {
   return hasSafeKeyShape(key) && MEDIA_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
+
+/**
+ * Key de imagem que o site pode servir no `src` e no `srcset` (#192, #197): de mídia (prefixo
+ * conhecido, sem travessia, nunca uma URL absoluta) e sem espaço nem vírgula, os separadores de
+ * candidatos do `srcset`. O schema do Acervo e das Colagens a exige, e o site a confere de novo.
+ */
+export function isSrcsetSafeMediaKey(key: string): boolean {
+  return isSafeMediaKey(key) && !/[\s,]/.test(key);
+}

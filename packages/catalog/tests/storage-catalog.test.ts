@@ -257,17 +257,23 @@ describe('materialize lists', () => {
     const manifest = parseColagensManifest({
       version: 1,
       catalog: 'colagens',
-      order: ['stem', 'upload', 'webp', 'weird'],
+      order: ['stem', 'upload', 'webp'],
       items: {
         // Ingest: chave sem extensão, sem `formats` → os dois derivados.
         stem: piece('stem', 'colagens/stem'),
         // Admin: chave com extensão → nenhum derivado (só o PNG).
         upload: piece('upload', 'colagens/upload-abc.png'),
         webp: piece('webp', 'colagens/webp', ['webp']),
-        // Key fora do formato seguro (espaço, vírgula): nenhuma fonte, só o fallback.
-        weird: piece('weird', 'colagens/a, https://x.example/y'),
       },
     });
+    // Key fora do formato seguro (espaço, vírgula): o schema já recusa (#197), e o site confere de
+    // novo. Aqui ela entra pulando o parser, para provar a segunda camada: nenhuma fonte.
+    manifest.order.push('weird');
+    manifest.items.weird = {
+      ...manifest.items.stem,
+      id: 'weird',
+      key: 'colagens/a, https://x.example/y',
+    };
     const [stem, upload, webp, weird] = listColagensEntries(manifest, 'https://cdn.example');
     expect(stem?.sources).toEqual([
       { srcset: 'https://cdn.example/colagens/stem.avif', type: 'image/avif' },

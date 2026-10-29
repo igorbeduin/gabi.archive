@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSrcsetSafeMediaKey } from './db-paths.ts';
 import { type LocalizedPaths, LocalizedTextSchema, localized, type Resolved } from './locale.ts';
 
 /**
@@ -17,9 +18,19 @@ export function imageFormatsOf(formats?: readonly ImageFormat[]): readonly Image
   return formats ?? DEFAULT_IMAGE_FORMATS;
 }
 
+/**
+ * Key de imagem do Acervo e das Colagens (#197): o site a usa no `src` e no `srcset`. Uma URL
+ * absoluta apontaria a imagem para fora do bucket, e um espaço ou uma vírgula abririam outro
+ * candidato no `srcset`. O admin recusa ao salvar.
+ */
+const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
+  message:
+    'key de mídia inválida: prefixo de mídia, sem URL absoluta, travessia, espaço ou vírgula',
+});
+
 export const ArchiveItemSchema = z.object({
   id: z.string().min(1),
-  key: z.string().min(1),
+  key: MediaKeySchema,
   alt: LocalizedTextSchema,
   title: LocalizedTextSchema,
   date: z.string(),
@@ -84,7 +95,7 @@ export const DirectoryManifestSchema = z.object({
 
 export const ColagensItemSchema = z.object({
   id: z.string().min(1),
-  key: z.string().min(1),
+  key: MediaKeySchema,
   alt: z.string(),
   width: z.number().positive(),
   height: z.number().positive(),
@@ -97,7 +108,7 @@ export const ColagensItemSchema = z.object({
 });
 
 export const ColagensBackgroundSchema = z.object({
-  key: z.string().min(1),
+  key: MediaKeySchema,
   alt: z.string(),
   width: z.number().positive(),
   height: z.number().positive(),

@@ -64,7 +64,7 @@ export {
   resolveMediaImageUrl,
   resolveMediaUrl,
 } from './resolve-url';
-export { isSafeMediaKey, isSafeR2ObjectKey } from './safe-r2-key';
+export { isSafeMediaKey, isSafeR2ObjectKey, isSrcsetSafeMediaKey } from './safe-r2-key';
 export {
   ARCHIVE_LOCALIZED_PATHS,
   type ArchiveItem,

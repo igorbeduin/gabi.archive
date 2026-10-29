@@ -1,4 +1,4 @@
-import { isSafeMediaKey } from './db-paths';
+import { isSrcsetSafeMediaKey } from './db-paths';
 import { DEFAULT_LOCALE, type Locale, localize } from './locale.ts';
 import { resolveMediaUrl } from './resolve-url';
 import type { ArchiveManifest, ColagensManifest, DirectoryManifest, ImageFormat } from './schemas';
@@ -62,14 +62,6 @@ function resolveCatalogImageUrl(key: string, ext: string | undefined, baseUrl?: 
   return /\.[a-z0-9]{2,5}$/i.test(resolved) ? resolved : `${resolved}.${ext ?? 'jpg'}`;
 }
 
-/**
- * Key que pode entrar num `srcset` (#192): de mídia (prefixo conhecido, sem travessia, nunca uma
- * URL absoluta) e sem espaço nem vírgula, os separadores de candidatos do `srcset`.
- */
-function srcsetSafe(key: string): boolean {
-  return isSafeMediaKey(key) && !/[\s,]/.test(key);
-}
-
 export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string): ColagensEntry[] {
   const current = migrateColagensBackground(manifest);
   return current.order.map((id) => {
@@ -79,7 +71,7 @@ export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string
       src: resolveCatalogImageUrl(item.key, item.ext, baseUrl),
       // Só para uma key de mídia segura (#192): um `srcset` vindo de uma key com espaço, vírgula
       // ou URL absoluta poderia virar outra fonte ou apontar para fora do bucket.
-      sources: (srcsetSafe(item.key) ? colagensFormatsOf(item) : []).map((format) => ({
+      sources: (isSrcsetSafeMediaKey(item.key) ? colagensFormatsOf(item) : []).map((format) => ({
         srcset: `${resolveMediaUrl(item.key, baseUrl)}.${format}`,
         type: `image/${format}` as const,
       })),

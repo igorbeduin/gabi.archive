@@ -116,6 +116,10 @@ const t = ui(Astro.locals.locale);
                 drawer.inert = false;
             }
 
+            // Reabrir durante o fechamento (#189): sem matar o tween de fechar,
+            // o `onComplete` dele tirava `is-open` depois desta abertura, e o
+            // drawer ficava visível, com `aria-expanded="true"`, mas sem clique.
+            gsap.killTweensOf(drawer);
             gsap.to(drawer, {
                 opacity: 1,
                 x: 0,
@@ -140,13 +144,18 @@ const t = ui(Astro.locals.locale);
                 drawer.inert = true;
             }
 
+            gsap.killTweensOf(drawer);
             gsap.to(drawer, {
                 opacity: 0,
                 x: -20,
                 duration: prefersReducedMotion() ? 0 : 0.3,
                 ease: "power2.in",
                 onComplete: () => {
-                    drawer?.classList.remove("is-open");
+                    // Defesa extra (#189): o `killTweensOf` da abertura já mata este
+                    // tween; se um dia não matar, um drawer reaberto não perde `is-open`.
+                    if (!isOpen) {
+                        drawer?.classList.remove("is-open");
+                    }
                 },
             });
         }

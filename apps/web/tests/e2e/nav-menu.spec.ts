@@ -66,6 +66,41 @@ test.describe('Nav Menu background awareness', () => {
   });
 });
 
+test.describe('Nav Menu reopened mid-close (#189)', () => {
+  test('a drawer reopened before the close tween ends stays clickable', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
+    await page.goto('/about');
+    const trigger = page.locator('#nav-trigger');
+    const drawer = page.locator('.nav-drawer');
+    await trigger.click();
+    await expect(drawer).toHaveClass(/is-open/);
+    // Close and reopen within the 0.3 s close tween (as client navigation closes it on
+    // astro:page-load and the visitor reopens right away).
+    await page.evaluate(() => {
+      const button = document.querySelector('#nav-trigger') as HTMLElement;
+      button.click();
+      button.click();
+    });
+    // The 0.4 s open tween was created after the 0.3 s close one: once opacity reaches 1 (on
+    // GSAP's own clock), the close tween's onComplete would already have run without the fix.
+    await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawer).toHaveClass(/is-open/);
+    const onTop = await page.evaluate(() => {
+      const link = document.querySelector('.nav-drawer__link[href="/contato"]') as HTMLElement;
+      const r = link.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !!top && (top === link || link.contains(top));
+    });
+    expect(onTop).toBe(true);
+    await page.locator('.nav-drawer__link[href="/contato"]').click({ timeout: 5_000 });
+    await expect(page).toHaveURL(/\/contato/);
+  });
+});
+
 test.describe('Nav Menu visibility per route', () => {
   test('should be hidden on the Home route', async ({ page }) => {
     await page.goto('/');

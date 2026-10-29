@@ -480,6 +480,85 @@ describe('media routes only touch media prefixes (#47)', () => {
     assert.equal(store.has('catalogs/db.json'), true);
   });
 
+  it('upload confere tipo e tamanho e grava o tipo da tabela (#207)', async () => {
+    const upload = async (key: string, file: File) => {
+      const store = new Map<string, string>();
+      const metadata: Record<string, unknown> = {};
+      const bucket: R2BucketLike = {
+        ...memoryBucket(store),
+        async put(k: string, value: string | ArrayBuffer | ArrayBufferView, options?: unknown) {
+          metadata[k] = (options as { httpMetadata?: unknown } | undefined)?.httpMetadata;
+          store.set(k, typeof value === 'string' ? value : 'bytes');
+        },
+      };
+      const form = new FormData();
+      form.append('file', file);
+      form.append('key', key);
+      const res = await onRequestPost({
+        request: new Request('https://admin.test/api/media/upload', { method: 'POST', body: form }),
+        env: { R2_BUCKET: bucket },
+      });
+      return { res, store, metadata };
+    };
+
+    // Tipo que bate: grava, com o contentType da tabela.
+    const ok = await upload(
+      'colagens/ceu-abc.png',
+      new File(['x'], 'ceu.png', { type: 'image/png' })
+    );
+    assert.equal(ok.res.status, 200);
+    assert.equal(
+      (ok.metadata['colagens/ceu-abc.png'] as { contentType: string }).contentType,
+      'image/png'
+    );
+
+    // Tipo vazio (mp3 em alguns sistemas): grava com o tipo da tabela, não o do cliente.
+    const mp3 = await upload('music/faixa-abc.mp3', new File(['x'], 'faixa.mp3', { type: '' }));
+    assert.equal(mp3.res.status, 200);
+    assert.equal(
+      (mp3.metadata['music/faixa-abc.mp3'] as { contentType: string }).contentType,
+      'audio/mpeg'
+    );
+
+    // HTML com extensão de imagem, stem sem extensão, extensão fora da tabela, arquivo grande.
+    const big = new File([new Uint8Array(25 * 1024 * 1024 + 1)], 'grande.png', {
+      type: 'image/png',
+    });
+    for (const [key, file, reason] of [
+      [
+        'colagens/x-abc.png',
+        new File(['<script>'], 'x.png', { type: 'text/html' }),
+        /não pode ser enviado/,
+      ],
+      // Propriedades herdadas de um objeto não podem valer como extensão.
+      [
+        'colagens/x.constructor',
+        new File(['<html>'], 'x', { type: '' }),
+        /\.constructor não aceita/,
+      ],
+      ['colagens/x.__proto__', new File(['<html>'], 'x', { type: '' }), /\.__proto__ não aceita/],
+      ['colagens/x-abc', new File(['x'], 'x.png', { type: 'image/png' }), /sem extensão/],
+      ['archive/x-abc.svg', new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }), /\.svg/],
+      ['archive/grande-abc.png', big, /maior que 25 MB/],
+    ] as const) {
+      const { res, store } = await upload(key, file);
+      assert.equal(res.status, 400, key);
+      assert.match(((await res.json()) as { error: string }).error, reason);
+      assert.equal(store.size, 0, key);
+    }
+
+    // Corpo declarado maior que o maior teto: 413 antes de ler o multipart.
+    const huge = await onRequestPost({
+      request: new Request('https://admin.test/api/media/upload', {
+        method: 'POST',
+        headers: { 'content-length': String(200 * 1024 * 1024) },
+        body: 'x',
+      }),
+      env: { R2_BUCKET: memoryBucket(new Map()) },
+    });
+    assert.equal(huge.status, 413);
+  });
+
   it('upload refuses database documents', async () => {
     const store = new Map<string, string>();
     const form = new FormData();

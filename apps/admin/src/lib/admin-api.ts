@@ -14,6 +14,7 @@ import {
   type ShowcaseCase,
   type SiteConfig,
 } from '@gabi/catalog';
+import { checkMediaUpload } from '../../functions/lib/media-types';
 import {
   type BaseVersion,
   baseVersionHeader,
@@ -62,6 +63,11 @@ async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
 }
 
 export async function uploadMedia(file: File, key: string): Promise<{ key: string }> {
+  // A mesma tabela do servidor (#207): recusa antes de subir, com a mensagem certa.
+  const checked = checkMediaUpload(key, file);
+  if ('error' in checked) {
+    throw new AdminApiError(checked.error, 400);
+  }
   const form = new FormData();
   form.append('file', file);
   form.append('key', key);

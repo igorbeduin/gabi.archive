@@ -305,7 +305,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         }
       </div>
       <label class="inspector__label">Fundo de hover
-        <input type="file" accept="image/*,video/mp4,video/webm" data-field="hover-file" />
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" />
       </label>
       <div class="inspector__locales">
         <label class="inspector__label"><span>Título <span class="inspector__locale">PT</span></span>
@@ -326,7 +326,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         <p>Opcionais. O hover da listagem é o visual principal.</p>
         <ul data-media-list>${mediaRows || '<li class="inspector__hint">Nenhum anexo ainda.</li>'}</ul>
         <label class="inspector__label">Adicionar arquivo
-          <input type="file" accept="image/*,video/mp4,video/webm" data-action="add-media" />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-action="add-media" />
         </label>
       </section>
       <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>

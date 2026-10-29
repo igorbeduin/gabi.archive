@@ -1,5 +1,6 @@
+@use '@gabi/styles' as *;
 // TextComposition — reusable copy + typography HUD (debug chrome).
-// Tokens ($font-*, $text-*, $color-*) vêm do additionalData do astro.config.
+// Tokens ($font-*, $text-*, $color-*) pelo `@use` explícito acima (#185).
 
 .text-composition {
   position: relative;

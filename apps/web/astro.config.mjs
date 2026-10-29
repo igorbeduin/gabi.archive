@@ -6,7 +6,6 @@ import cloudflare from '@astrojs/cloudflare';
 import { defineConfig } from 'astro/config';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const stylesDir = path.resolve(__dirname, '../../packages/styles');
 
 export default defineConfig({
   site: 'https://gabi.archive',
@@ -38,13 +37,6 @@ export default defineConfig({
           '../../packages/catalog/src/fetch-catalog.ts'
         ),
         '@gabi/catalog': path.resolve(__dirname, '../../packages/catalog/src/index.ts'),
-      },
-    },
-    css: {
-      preprocessorOptions: {
-        scss: {
-          additionalData: `@use "${path.join(stylesDir, '_variables.scss').replace(/\\/g, '/')}" as *; @use "${path.join(stylesDir, '_typography.scss').replace(/\\/g, '/')}" as *;`,
-        },
       },
     },
   },

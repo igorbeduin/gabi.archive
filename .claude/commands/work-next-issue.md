@@ -158,7 +158,8 @@ Siga `AGENTS.md`, "Como executar uma issue", inteiro: a issue (corpo + comentár
 - **Checagens de qualidade** (`npm run -s agent:quality`, #176), depois do `npm run build:web` e do `npm run build:admin`, têm de sair com código 0:
   - **regras de dependência entre pacotes:** `packages/catalog/src/` sem `node:`, `cloudflare:`, DOM, apps nem CLIs; o site sem o admin, os CLIs do catálogo (`packages/catalog/scripts/`) nem a parte de escrita (`@gabi/catalog/ingest`, pelo nome ou pelo caminho); o admin sem o site nem os CLIs;
   - **orçamento dos builds:** o cliente e o Worker do site e o admin, com a medição de `scripts/agent/quality-baseline.json` + 15%;
-  - **catraca de complexidade:** nenhum arquivo ganha função acima do teto do Biome além da linha de base; arquivo novo, nenhuma.
+  - **catraca de complexidade:** nenhum arquivo ganha função acima do teto do Biome além da linha de base; arquivo novo, nenhuma;
+  - **Storybook** (#185): o `build-storybook` do web sai com código 0 (num diretório temporário). O CI do GitHub não o roda, para não gastar minutos de Actions.
 
   Baixar a complexidade é livre, e a linha de base **tem de descer junto** no mesmo PR (senão o `agent:quality` falha com `staleBaseline`). **Subir** a linha de base ou o orçamento é decisão do dono (`needs-info`), e o `agent:quality` falha com `baselineRaised` quando o PR a sobe. `biome-ignore` da regra de complexidade conta como função acima do teto. Também caem no `baselineRaised`:
   - um build que some da linha de base;

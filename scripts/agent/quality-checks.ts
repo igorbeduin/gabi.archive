@@ -10,8 +10,10 @@
 //
 // Imprime JSON com o resultado de cada checagem e sai com 1 se alguma falhou. Sem um dos builds, sem
 // relatório do Biome ou com ele cortado, falha fechada. A linha de base só desce: subir é do dono.
+// Também roda o `build-storybook` do web (#185), num diretório temporário: o CI do GitHub não roda.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readAtBase, readChanges, resolveBase } from './diff-source.ts';
 import {
@@ -42,6 +44,36 @@ function gitOk(args: string[]): boolean {
   }
 }
 
+/**
+ * O `build-storybook` do web saiu com 0. Na falha, o JSON (que pode ir para uma issue) leva só o
+ * código; a saída vai para o stderr local, porque pode trazer caminho ou valor do ambiente.
+ */
+function storybookBuild(): string[] {
+  const out = mkdtempSync(join(tmpdir(), 'gabi-storybook-'));
+  try {
+    execFileSync('npm', ['run', 'build-storybook', '-w', '@gabi/web', '--', '--output-dir', out], {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 15 * 60 * 1000,
+    });
+    return [];
+  } catch (error) {
+    const failure = error as {
+      status?: number | null;
+      stdout?: Buffer;
+      stderr?: Buffer;
+      message?: string;
+    };
+    process.stderr.write(
+      `${failure.stdout ?? ''}${failure.stderr ?? ''}${failure.message ?? ''}\n`
+    );
+    return [`build-storybook falhou (código ${failure.status ?? 'nenhum'}): saída no stderr local`];
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
 try {
   const base = resolveBase(process.argv);
   const baseline = JSON.parse(readFileSync(join(ROOT, BASELINE), 'utf8')) as Baseline;
@@ -68,6 +100,7 @@ try {
       baseline,
       changed
     ),
+    storybook: storybookBuild(),
   };
   const ok = qualityVerdict(result);
   process.stdout.write(`${JSON.stringify({ ok, base, ...result }, null, 2)}\n`);

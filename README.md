@@ -117,7 +117,7 @@ Apps: [`apps/web/README.md`](./apps/web/README.md), [`apps/admin/README.md`](./a
 
 ### Dois pontos não óbvios da estrutura
 
-**As variáveis SCSS são injetadas automaticamente.** Os `astro.config.mjs` de web e admin usam `additionalData` para injetar `packages/styles/_variables.scss` e `_typography.scss`. Ou seja, você usa `$color-accent` em qualquer componente **sem escrever `@use`**. Se adicionar um novo arquivo de tokens, ele precisa entrar nessa configuração.
+**Tokens SCSS com `@use` explícito no site.** Em `apps/web`, toda folha que usa um token começa com `@use '@gabi/styles' as *;` (`packages/styles/_index.scss`, #185): o Storybook compila sem o `vite.css` do `astro.config.mjs`, e o `additionalData` não chegava lá. O admin ainda injeta os tokens via `additionalData`. Um arquivo novo de tokens entra no `_index.scss` (e no `additionalData` do admin).
 
 **Componentes não persistentes precisam limpar GSAP no `astro:before-swap`.** Showcase e Acervo usam listener colocalizado no próprio script (`removeEventListener` no teardown). Detalhes no [AGENTS.md](./AGENTS.md) e no [ADR 002](./docs/architecture/002-component-architecture.md).
 

@@ -27,6 +27,7 @@ const { publicDebug, visible } = Astro.props;
 </button>
 
 <style lang="scss">
+  @use '@gabi/styles' as *;
   // Ativa/desativa debug em runtime (localStorage `gabi-debug`).
   .home-debug-toggle {
     position: fixed;

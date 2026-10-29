@@ -1,7 +1,7 @@
 ---
 // SCSS como import de módulo (não `<style lang="scss">`): o Storybook Astro
-// em dev pula blocos pré-processados no hybrid client, e o SSR interno não
-// aplica o `additionalData` do astro.config. O partial traz os @use dos tokens.
+// em dev pula blocos pré-processados no hybrid client. O partial traz o `@use`
+// dos tokens (#185).
 import './DynamicTitle.styles.scss';
 
 interface Props {

@@ -1,6 +1,5 @@
-// Estilos da barra de menu da Home (hint em HomeNavHint; footer na Home).
-// @use explícito: o SSR do Storybook sobe Vite com `configFile: false`
-// e não herda o `additionalData` do astro.config.
+// Estilos da barra de menu da Home (hint em HomeNavHint; footer na Home), com `@use` explícito (#185).
+@use '@gabi/styles' as *;
 @use '../../../../../styles/stacked-nav-label' as *;
 
 .collage__nav {

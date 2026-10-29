@@ -35,6 +35,7 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
 </section>
 
 <style lang="scss">
+  @use '@gabi/styles' as *;
   .directory {
     display: flex;
     flex-direction: column;

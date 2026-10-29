@@ -26,6 +26,7 @@
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.1",
     "@gabi/catalog": "*",
+    "@gabi/styles": "*",
     "astro": "^7.4.1",
     "gifuct-js": "^2.1.2",
     "gsap": "^3.15.0"

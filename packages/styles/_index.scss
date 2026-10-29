@@ -1,0 +1,4 @@
+// Ponto de entrada dos tokens compartilhados (#185): cada folha SCSS do web faz o `@use` explícito
+// deste arquivo, sem `additionalData`. Assim o site, o Storybook e os builds dele compilam igual.
+@forward 'variables';
+@forward 'typography';

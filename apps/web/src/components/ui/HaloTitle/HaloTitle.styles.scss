@@ -1,3 +1,4 @@
+@use '@gabi/styles' as *;
 // Halo tipo “sticker” (ref. mockup): duas tipografias idênticas na mesma
 // origem (top/left). O rosa/azul vem de dilatação do alpha da camada de
 // trás (SVG: feMorphology dilate → feGaussianBlur opcional → threshold →

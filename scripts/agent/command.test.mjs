@@ -1040,6 +1040,12 @@ describe('qualidade, desempenho e arquitetura (#176, irmã da trama#140)', () =>
       assert.ok(step(4).includes(item), item);
     }
     assert.match(step(4), /\*\*Checagens de qualidade\*\* \(`npm run -s agent:quality`, #176\)/);
+    // O Storybook entra na validação local, não no CI do GitHub (#185).
+    assert.match(
+      step(4),
+      /\*\*Storybook\*\* \(#185\): o `build-storybook` do web sai com código 0/
+    );
+    assert.match(agents, /e o `build-storybook` do web \(#185\), e tem de sair/);
     assert.match(
       step(4),
       /\*\*Subir\*\* a linha de base ou o orçamento é decisão do dono \(`needs-info`\)/

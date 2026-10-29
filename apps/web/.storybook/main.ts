@@ -1,31 +1,16 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { StorybookConfig } from '@storybook-astro/framework';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const stylesDir = path.resolve(__dirname, '../../../packages/styles');
-
-const scssAdditionalData = [
-  `@use "${path.join(stylesDir, '_variables.scss').replace(/\\/g, '/')}" as *;`,
-  `@use "${path.join(stylesDir, '_typography.scss').replace(/\\/g, '/')}" as *;`,
-].join(' ');
 
 const config: StorybookConfig = {
   stories: ['../src/components/**/*.stories.@(js|jsx|ts|tsx)'],
   staticDirs: ['../public'],
+  // Sem telemetria: o `agent:quality` roda este build em toda execução (#185).
+  core: { disableTelemetry: true },
   framework: {
     name: '@storybook-astro/framework',
     options: {},
   },
-  async viteFinal(viteConfig) {
-    viteConfig.css = viteConfig.css ?? {};
-    viteConfig.css.preprocessorOptions = viteConfig.css.preprocessorOptions ?? {};
-    viteConfig.css.preprocessorOptions.scss = {
-      ...(viteConfig.css.preprocessorOptions.scss ?? {}),
-      additionalData: scssAdditionalData,
-    };
-    return viteConfig;
-  },
+  // Sem `additionalData` (#185): cada folha SCSS faz `@use '@gabi/styles' as *;`. O SSR e os
+  // builds internos do storybook-astro sobem Vite sem esta config e sem o `vite.css` do astro.config.
 };
 
 export default config;

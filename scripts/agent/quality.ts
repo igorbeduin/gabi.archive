@@ -323,6 +323,8 @@ export interface QualityResult {
   baselineRaised: string[];
   /** Arquivos que baixaram sem a linha de base descer junto. */
   staleBaseline: string[];
+  /** Falha do `build-storybook` do web (#185): nem o CI nem o `npm test` o rodam. */
+  storybook: string[];
 }
 
 export function qualityVerdict(result: QualityResult): boolean {
@@ -332,7 +334,8 @@ export function qualityVerdict(result: QualityResult): boolean {
     result.bundle.every((build) => build.ok) &&
     result.complexity.length === 0 &&
     result.baselineRaised.length === 0 &&
-    result.staleBaseline.length === 0
+    result.staleBaseline.length === 0 &&
+    result.storybook.length === 0
   );
 }
 

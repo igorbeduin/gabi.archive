@@ -219,8 +219,11 @@ describe('qualityVerdict', () => {
       complexity: [],
       baselineRaised: [],
       staleBaseline: [],
+      storybook: [],
     };
     expect(qualityVerdict(clean)).toBe(true);
+    // O `build-storybook` que falha reprova (#185).
+    expect(qualityVerdict({ ...clean, storybook: ['build-storybook falhou: …'] })).toBe(false);
     expect(qualityVerdict({ ...clean, bundle: [] })).toBe(false);
     expect(qualityVerdict({ ...clean, bundle: [one(2000, 1)] })).toBe(false);
     expect(qualityVerdict({ ...clean, baselineRaised: [`bundle.${WEB}.jsBytes`] })).toBe(false);

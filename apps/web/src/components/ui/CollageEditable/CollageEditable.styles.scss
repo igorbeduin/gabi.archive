@@ -1,3 +1,4 @@
+@use '@gabi/styles' as *;
 // CollageEditable — layout wrappers always; debug UI only with `--debug`.
 // Editor chrome is mounted at runtime (SSR bypass) — see collage-editable.ts.
 

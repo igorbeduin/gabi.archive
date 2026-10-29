@@ -97,6 +97,19 @@ describe('triageCandidates', () => {
       [3, 9, 11]
     );
   });
+
+  it('issues de controle (modo do agente, lote local, #166) não entram, nem com needs-triage', () => {
+    const issues = [
+      node(20, ['agent-mode']),
+      node(21, ['agent-lote']),
+      node(22, ['agent-mode', 'needs-triage']),
+      node(23, ['feat']),
+    ];
+    assert.deepEqual(
+      triageCandidates(issues).map((i) => i.number),
+      [23]
+    );
+  });
 });
 
 describe('listPretriage (agent:pretriage)', () => {

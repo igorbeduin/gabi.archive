@@ -8,6 +8,9 @@
 import { createHash } from 'node:crypto';
 import { fetchOpenIssues } from './collect.mjs';
 
+/** Issues de controle (modo do agente, lote local, #166): não são trabalho nem triagem. */
+export const CONTROL_LABELS = ['agent-mode', 'agent-lote'];
+
 /** Pré-triagens por execução do agente. */
 export const MAX_PRETRIAGE_PER_RUN = 3;
 
@@ -91,6 +94,10 @@ export function triageCandidates(issues) {
   return (
     issues
       .filter((issue) => {
+        // Mesma regra da trama (#134): nem com `needs-triage`.
+        if (issue.labels.some((label) => CONTROL_LABELS.includes(label))) {
+          return false;
+        }
         if (issue.labels.includes('needs-triage')) {
           return true;
         }

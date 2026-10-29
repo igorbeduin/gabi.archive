@@ -104,6 +104,8 @@ const { caseData } = Astro.props;
 
     let currentIndex = 0;
     let isAnimating = false;
+    // Já estreitado: dentro da `function goToSection` o TypeScript não guarda o `instanceof`.
+    const layout = root;
 
     gsap.set(sections, {
       autoAlpha: 0,
@@ -117,10 +119,14 @@ const { caseData } = Astro.props;
         return;
       }
       isAnimating = true;
+      // Animação em curso (#202): o wheel é ignorado até o `onComplete`. Sob carga, o lag smoothing
+      // do GSAP estica a timeline além dos ~1,1 s, e só o atributo diz quando ela acabou.
+      layout.dataset.showcaseAnimating = 'true';
 
       const tl = gsap.timeline({
         onComplete: () => {
           isAnimating = false;
+          delete layout.dataset.showcaseAnimating;
         },
       });
 
@@ -172,6 +178,7 @@ const { caseData } = Astro.props;
     const cleanup = () => {
       observer.kill();
       delete root.dataset.showcaseBound;
+      delete root.dataset.showcaseAnimating;
       root.removeEventListener('dragstart', preventNativeDrag);
       gsap.killTweensOf(sections);
       document.removeEventListener('astro:before-swap', cleanup);

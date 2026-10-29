@@ -127,7 +127,13 @@ test.describe('Captura da baseline visual', () => {
         new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
       );
     });
-    await page.waitForTimeout(1200);
+    // O wheel é processado no quadro seguinte (#202): primeiro a seção nova ativa, depois o fim da
+    // animação (`data-showcase-animating`), para a captura não sair no meio da transição.
+    await expect(page.locator('.showcase-section').nth(1)).toHaveClass(/showcase-section--active/);
+    await expect(page.locator('.showcase-layout')).not.toHaveAttribute(
+      'data-showcase-animating',
+      'true'
+    );
     await shoot(page, '11b-destaque-primeira-midia');
 
     await page.evaluate(() => {
@@ -135,7 +141,11 @@ test.describe('Captura da baseline visual', () => {
         new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
       );
     });
-    await page.waitForTimeout(1200);
+    await expect(page.locator('.showcase-section').nth(2)).toHaveClass(/showcase-section--active/);
+    await expect(page.locator('.showcase-layout')).not.toHaveAttribute(
+      'data-showcase-animating',
+      'true'
+    );
     await shoot(page, '11c-destaque-midia-intermediaria');
   });
 

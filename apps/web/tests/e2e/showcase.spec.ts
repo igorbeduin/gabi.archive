@@ -17,6 +17,14 @@ async function waitShowcaseBound(page: import('@playwright/test').Page) {
   await expect(page.locator('.showcase-layout')).toHaveAttribute('data-showcase-bound', 'true');
 }
 
+/** Fim da animação entre seções (#202): até lá, o `goToSection` ignora o wheel. */
+async function waitShowcaseIdle(page: import('@playwright/test').Page) {
+  await expect(page.locator('.showcase-layout')).not.toHaveAttribute(
+    'data-showcase-animating',
+    'true'
+  );
+}
+
 /**
  * Um gesto longo pode avançar mais de uma seção: cada 50px (tolerance) de
  * arrasto depois do fim da animação (~1.1s) dispara outro `onUp`. Sob carga,
@@ -69,12 +77,11 @@ test.describe('Showcase Route', () => {
 
     await wheelDown(page);
     await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
-    // `isAnimating` só libera no onComplete da timeline (~1.1s).
-    await page.waitForTimeout(1200);
+    await waitShowcaseIdle(page);
 
     await wheelDown(page);
     await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
-    await page.waitForTimeout(1200);
+    await waitShowcaseIdle(page);
 
     await wheelDown(page);
     await expect(sections.nth(3)).toHaveClass(/showcase-section--active/, { timeout: 3000 });

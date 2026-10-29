@@ -29,7 +29,7 @@ description: Publica um lote local na main (um push = uma execução de CI, com 
    GABI_ALLOW_MAIN_PUSH=1 git push origin <branch de lote>:main
    ```
    O hook `.githooks/pre-push` bloqueia push na `main`, e a variável é o escape dele para **este** push, com a ordem do dono. Recusado por não ser fast-forward: volte ao passo 1.1.
-2. Acompanhe o CI desse push pelos runs do `ci.yml` com `head_sha=<sha publicado>` (tabela REST do roteiro remoto), até `completed`. Tem de terminar com `conclusion` `success`. Nos jobs (`gh api repos/igorbeduin/gabi.archive/actions/runs/<id>/jobs --jq '.jobs[] | {name, conclusion}'`), `quality` e `e2e` têm de dar `success` (o push de um lote sempre roda o E2E), e os de deploy (`deploy-admin`, `deploy-web`) só podem ser **pulados** quando o lote não mexe naquele app (plano do CI, `scripts/ci/plan.mjs`): se o lote mexe no site ou no admin, o deploy dele tem de dar `success`.
+2. Acompanhe o CI desse push pelos runs do `ci.yml` com `head_sha=<sha publicado>` (tabela REST do roteiro remoto), até `completed`. Tem de terminar com `conclusion` `success`. Nos jobs (`gh api repos/igorbeduin/gabi.archive/actions/runs/<id>/jobs --jq '.jobs[] | {name, conclusion, e2e: [(.steps // [])[] | select(.name | startswith("E2E ")) | {name, conclusion}]}'`), `quality` tem de dar `success`, com os passos `E2E site` e `E2E admin` dele em `success` (o E2E está no `quality` desde a #174, e o push de um lote sempre o roda), e os de deploy (`deploy-admin`, `deploy-web`) só podem ser **pulados** quando o lote não mexe naquele app (plano do CI, `scripts/ci/plan.mjs`): se o lote mexe no site ou no admin, o deploy dele tem de dar `success`.
 
 ## 3. Depois
 

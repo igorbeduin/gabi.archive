@@ -37,12 +37,37 @@ export function deploys(files) {
   return { admin: files.some((f) => ADMIN.test(f)), web: files.some((f) => WEB.test(f)) };
 }
 
+/** Passos de E2E que o `quality` roda (#174): o plano e o `/publicar-lote` leem por estes nomes. */
+export const E2E_STEPS = ['E2E site', 'E2E admin'];
+
+/**
+ * O E2E do run do PR: `success` se os passos `E2E site` e `E2E admin` do `quality` passaram,
+ * `skipped` se o plano os pulou (os dois pulados), e `null` em qualquer outro caso (passo ausente
+ * nunca conta como pulado). Um run de antes da #174, sem os passos e com o job `e2e` separado,
+ * vale pela conclusão desse job.
+ */
+export function e2eOfRun(jobs) {
+  const quality = jobs.find((j) => j.name === 'quality' && j.status === 'completed');
+  const steps = E2E_STEPS.map((name) => (quality?.steps ?? []).find((step) => step.name === name));
+  // O job `e2e` separado só vale num run sem nenhum dos passos novos (de antes da #174).
+  const legacy = jobs.find((j) => j.name === 'e2e' && j.status === 'completed');
+  if (legacy && steps.every((step) => step === undefined)) {
+    return legacy.conclusion === 'success' || legacy.conclusion === 'skipped'
+      ? legacy.conclusion
+      : null;
+  }
+  if (steps.every((step) => step?.conclusion === 'success')) {
+    return 'success';
+  }
+  return steps.every((step) => step?.conclusion === 'skipped') ? 'skipped' : null;
+}
+
 /**
  * O commit da main já foi validado num PR? Só quando um PR mergeado gerou exatamente este commit,
  * o tree do commit é igual ao do head do PR e o run mais recente do `ci.yml` nesse head (lido pela
  * API do Actions, não por check-runs com o mesmo nome, que outro workflow poderia criar) terminou
- * com `quality` em `success` e `e2e` em `success`. `e2e` pulado só vale quando este push não faz
- * deploy: senão o deploy publicaria o tree inteiro sem E2E.
+ * com `quality` em `success` e o E2E dele (`e2eOfRun`) em `success`. E2E pulado só vale quando
+ * este push não faz deploy: senão o deploy publicaria o tree inteiro sem E2E.
  */
 export function verifiedByPr({ sha, tree, pulls, headTree, run, jobs, deploy }) {
   const pr = pulls.find((p) => p.merged_at && p.merge_commit_sha === sha);
@@ -52,12 +77,9 @@ export function verifiedByPr({ sha, tree, pulls, headTree, run, jobs, deploy }) 
   if (!run || run.head_sha !== pr.head.sha || run.status !== 'completed') {
     return false;
   }
-  const job = (name) => jobs.find((j) => j.name === name && j.status === 'completed');
-  const quality = job('quality');
-  const e2e = job('e2e');
-  const e2eOk =
-    e2e?.conclusion === 'success' ||
-    (e2e?.conclusion === 'skipped' && !deploy.admin && !deploy.web);
+  const quality = jobs.find((j) => j.name === 'quality' && j.status === 'completed');
+  const e2e = e2eOfRun(jobs);
+  const e2eOk = e2e === 'success' || (e2e === 'skipped' && !deploy.admin && !deploy.web);
   return quality?.conclusion === 'success' && e2eOk;
 }
 

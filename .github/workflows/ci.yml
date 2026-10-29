@@ -20,7 +20,7 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     outputs:
       verified: ${{ steps.plan.outputs.verified }}
       e2e: ${{ steps.plan.outputs.e2e }}
@@ -61,54 +61,59 @@ jobs:
         run: npm run build:web
       - if: steps.plan.outputs.verified != 'true'
         run: npm run build:admin
-  e2e:
-    needs: quality
-    if: needs.quality.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.node-version'
-          cache: npm
-      - run: npm ci
+      # E2E no mesmo job (#174, proposta 4 da trama#138): um checkout, um `npm ci` e um cache a
+      # menos por run. O plano continua decidindo quando roda: `e2e` é falso num PR só de
+      # documentação ou roteiro e num push verificado por PR. Os nomes `E2E …` são lidos pelo plano
+      # (os passos `E2E site` e `E2E admin` do run do PR) e pelo `/publicar-lote`.
       # Navegador do Playwright em cache pela versão dele; com cache, só as dependências do sistema
       # (#164). Um PR só lê o cache salvo na main (num push que rodou o E2E) ou no próprio PR.
-      - id: playwright
-        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - id: browsers
+      - name: E2E versão do Playwright
+        id: playwright
+        if: steps.plan.outputs.e2e == 'true'
+        run: |
+          version="$(npx playwright --version | awk '{print $2}')"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: E2E cache do navegador
+        id: browsers
+        if: steps.plan.outputs.e2e == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
+      - name: E2E navegador
+        if: steps.plan.outputs.e2e == 'true' && steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
-      - if: steps.browsers.outputs.cache-hit == 'true'
+      - name: E2E dependências do navegador
+        if: steps.plan.outputs.e2e == 'true' && steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       # Os E2E leem o banco do mirror do git (packages/catalog/db), servido pelo Playwright em
       # localhost:4399, e não do R2 (#191). Só neste build: o deploy (deploy-web.yml) usa a base real.
-      - run: npm run build:web
+      - name: E2E build do site
+        if: steps.plan.outputs.e2e == 'true'
+        run: npm run build:web
         env:
           PUBLIC_MEDIA_MANIFEST_BASE: http://localhost:4399/catalogs
-      - run: npm run test:e2e -w @gabi/web -- --project=chromium
-      - run: npm run test:e2e:admin
+      - name: E2E site
+        if: steps.plan.outputs.e2e == 'true'
+        run: npm run test:e2e -w @gabi/web -- --project=chromium
+      - name: E2E admin
+        if: steps.plan.outputs.e2e == 'true'
+        run: npm run test:e2e:admin
   # Push na main → deploy do que mudou (admin: deploy-admin.yml, Pages; site: deploy-web.yml,
-  # Worker; ADR 011), só com o quality verde e o E2E verde ou pulado pelo plano (push verificado
-  # por PR). `!cancelled()` em vez de `always()`: um cancelamento manual não publica.
+  # Worker; ADR 011), só com o quality verde: ele inclui o E2E, que só fica de fora num push
+  # verificado por PR. `!cancelled()` em vez de `always()`: um cancelamento manual não publica.
   deploy-admin:
-    needs: [quality, e2e]
+    needs: [quality]
     if: >-
       !cancelled() && github.event_name == 'push' && needs.quality.result == 'success' &&
-      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') &&
       needs.quality.outputs.admin == 'true'
     uses: ./.github/workflows/deploy-admin.yml
     secrets: inherit
   deploy-web:
-    needs: [quality, e2e]
+    needs: [quality]
     if: >-
       !cancelled() && github.event_name == 'push' && needs.quality.result == 'success' &&
-      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') &&
       needs.quality.outputs.web == 'true'
     uses: ./.github/workflows/deploy-web.yml
     secrets: inherit

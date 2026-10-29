@@ -238,10 +238,10 @@ describe('/work-next-issue (#103)', () => {
     assert.match(merge, /`quality` tem de aparecer com `conclusion` `success`/);
     // Run da main descartado pela fila de concorrência: vale o verde de um commit posterior (#164).
     assert.match(merge, /`cancelled` só vale quando a fila da `main` o descartou \(#164\)/);
-    // e2e `skipped` só quando o plano do CI o pulou (#164), nunca qualquer skipped.
+    // Passos `E2E …` pulados só quando o plano do CI os pulou (#164, #174), nunca qualquer skipped.
     assert.match(
       merge,
-      /`e2e` com `success` ou `skipped`\. Com `quality` verde, o `e2e` só fica `skipped` quando o plano do CI o pulou/
+      /`quality` tem de aparecer com `conclusion` `success`\. Os passos de E2E ficam dentro dele \(#174\): com `quality` verde, os passos `E2E site` e `E2E admin` só ficam pulados quando o plano do CI os pulou/
     );
     assert.match(merge, /runs do `ci\.yml` com `head_sha=<sha>`/);
     assert.match(command, /check-runs/);
@@ -585,10 +585,10 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
   const local = read('.claude/commands/work-next-issue-local.md');
   const publish = read('.claude/commands/publicar-lote.md');
   const ci = read('.github/workflows/ci.yml');
-  /** Comandos `npm`/`npx` dos jobs `quality` e `e2e` do ci.yml, na ordem. */
+  /** Comandos `npm`/`npx` do job `quality` do ci.yml (com o E2E dentro, #174), na ordem. */
   const ciCommands = (() => {
     const jobs = ci.split(/^ {2}(?=[a-z0-9-]+:$)/m);
-    const body = jobs.filter((j) => /^(quality|e2e):$/m.test(j.split('\n')[0])).join('\n');
+    const body = jobs.filter((j) => /^quality:$/m.test(j.split('\n')[0])).join('\n');
     return [...body.matchAll(/run: (np[mx] [^\n]+)/g)]
       .map((m) => m[1].trim())
       .filter((c) => !c.startsWith('npx playwright install-deps'))
@@ -702,7 +702,10 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     assert.match(publish, /A tarefa agendada da nuvem \*\*nunca\*\* publica/);
     assert.match(publish, /^- Publicar na tarefa agendada da nuvem\.$/m);
     assert.match(command, /^- Rodar o `\/publicar-lote` ou usar `GABI_ALLOW_MAIN_PUSH`/m);
-    assert.match(publish, /`quality` e `e2e` têm de dar `success`/);
+    assert.match(
+      publish,
+      /`quality` tem de dar `success`, com os passos `E2E site` e `E2E admin` dele em `success`/
+    );
   });
 
   it('local: não aplica ready-for-agent enquanto o agent-wake.yml existir (#138)', () => {
@@ -1040,5 +1043,41 @@ describe('qualidade, desempenho e arquitetura (#176, irmã da trama#140)', () =>
     assert.match(publish, /`<!-- agent-quality: ok sha=<ponta> -->`/);
     assert.match(publish, /rode `npm run -s agent:quality` na ponta/);
     assert.match(agents, /\*\*Qualidade, desempenho e arquitetura\*\* \(#176, irmã da trama#140\)/);
+  });
+});
+
+describe('teto e modelo dos reviews (#174, propostas 6 e 7 da trama#138)', () => {
+  const run = command.split(/^## /m).find((s) => s.startsWith('4. ')) ?? '';
+  const local = read('.claude/commands/work-next-issue-local.md');
+
+  it('até 4 rodadas por revisor; na 5ª, needs-info com o resumo dos achados', () => {
+    assert.match(run, /até \*\*4 rodadas\*\* de review por issue, contadas por revisor/);
+    assert.match(
+      run,
+      /não abra a 5ª: leve a issue a `needs-info`, com um comentário `<!-- agent-note -->` que resume os achados em aberto/
+    );
+    assert.match(local, /até o teto de 4 rodadas por revisor do roteiro remoto/);
+    assert.match(agents, /até 4 rodadas por revisor/);
+  });
+
+  it('modelo mais barato só com risco baixo e sem código de produção; segurança sempre no principal', () => {
+    const rule =
+      run.split('\n').find((l) => l.startsWith('- **Modelo do subagente de review**')) ?? '';
+    assert.match(
+      rule,
+      /só pode usar um modelo mais barato quando o `agent:risk` dá `baixo` \*\*e\*\* o diff não toca código de produção/
+    );
+    assert.match(rule, /O review de segurança fica \*\*sempre\*\* no modelo principal/);
+    // A lista de código de produção cobre o perímetro de código do agent:risk (fora testes e docs).
+    for (const path of [
+      'apps/web/src/',
+      'apps/admin/src/',
+      'apps/admin/functions/',
+      'packages/catalog/src/',
+      'packages/catalog/scripts/',
+    ]) {
+      assert.ok(rule.includes(`\`${path}\``), path);
+    }
+    assert.match(local, /O modelo do subagente segue a regra do roteiro remoto/);
   });
 });

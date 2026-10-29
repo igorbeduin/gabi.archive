@@ -6,7 +6,7 @@
 # (binding R2_BUCKET) + `wrangler deploy`.
 #
 # Roda chamado pelo CI (push na main que mexe no site, depois do quality verde
-# e do e2e verde, ou pulado pelo plano quando o push é igual a um PR que passou;
+# com o E2E dentro dele, pulado pelo plano só quando o push é igual a um PR que passou;
 # scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions.
 #
 # Secrets: CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit + Workers Scripts:

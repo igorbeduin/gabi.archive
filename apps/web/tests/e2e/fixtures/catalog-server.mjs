@@ -1,6 +1,6 @@
 // Servidor estático do banco de fixture para os E2E do site (#191): serve o mirror do git
 // (`packages/catalog/db/`) em `http://localhost:4399/catalogs/`, que é a base do banco do build dos
-// E2E (`PUBLIC_MEDIA_MANIFEST_BASE`, só no job `e2e` do `ci.yml`). Assim o SSR não lê o R2 nos
+// E2E (`PUBLIC_MEDIA_MANIFEST_BASE`, só no passo `E2E build do site` do `ci.yml`). Assim o SSR não lê o R2 nos
 // testes. Node puro, sem dependência; só GET e HEAD, só arquivos de dentro do mirror.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';

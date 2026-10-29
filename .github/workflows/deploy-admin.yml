@@ -6,7 +6,7 @@
 # Projeto, URL, app do Access, binding R2 e variáveis ficam no dashboard.
 #
 # Roda chamado pelo CI (push na main que mexe no admin, depois do quality verde
-# e do e2e verde, ou pulado pelo plano quando o push é igual a um PR que passou;
+# com o E2E dentro dele, pulado pelo plano só quando o push é igual a um PR que passou;
 # scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions.
 #
 # Secrets: CLOUDFLARE_API_TOKEN (só Cloudflare Pages: Edit) e

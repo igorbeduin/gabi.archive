@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { deploys, lastGreenSha, needsE2e, plan, verifiedByPr } from './plan.mjs';
+import {
+  deploys,
+  E2E_STEPS,
+  e2eOfRun,
+  lastGreenSha,
+  needsE2e,
+  plan,
+  verifiedByPr,
+} from './plan.mjs';
 
 // Plano do CI (#164): o que pula e o que roda.
 
@@ -10,7 +18,16 @@ const HEAD = 'head1';
 const merged = { merged_at: '2026-10-28T12:00:00Z', merge_commit_sha: SHA, head: { sha: HEAD } };
 const run = { id: 7, head_sha: HEAD, status: 'completed' };
 const job = (name, conclusion) => ({ name, status: 'completed', conclusion });
-const green = [job('quality', 'success'), job('e2e', 'success')];
+/** O `quality` com os passos de E2E dentro (#174), cada um com a sua conclusão. */
+const quality = (conclusion, site, admin = site) => ({
+  ...job('quality', conclusion),
+  steps: [
+    { name: 'Run npm test', conclusion: 'success' },
+    { name: 'E2E site', conclusion: site },
+    { name: 'E2E admin', conclusion: admin },
+  ],
+});
+const green = [quality('success', 'success')];
 const web = { admin: false, web: true };
 const none = { admin: false, web: false };
 /** O caso verificado; cada teste muda uma peça. */
@@ -48,11 +65,14 @@ describe('verifiedByPr', () => {
     assert.equal(verifiedByPr({ ...base, run: { ...run, status: 'in_progress' } }), false);
   });
 
-  it('job vermelho, incompleto ou ausente no run: roda tudo', () => {
+  it('job vermelho, incompleto, ausente ou passo de E2E vermelho ou faltando: roda tudo', () => {
     for (const jobs of [
-      [job('quality', 'success'), job('e2e', 'failure')],
-      [job('quality', 'failure'), job('e2e', 'skipped')],
-      [job('quality', 'success'), { ...job('e2e', null), status: 'in_progress' }],
+      [quality('success', 'failure')],
+      [quality('success', 'success', 'failure')],
+      [quality('success', 'success', 'skipped')],
+      [{ ...quality('success', 'skipped'), steps: [{ name: 'E2E site', conclusion: 'skipped' }] }],
+      [quality('failure', 'skipped')],
+      [{ ...quality('success', 'success'), status: 'in_progress' }],
       [job('quality', 'success')],
       [],
     ]) {
@@ -60,10 +80,28 @@ describe('verifiedByPr', () => {
     }
   });
 
-  it('e2e pulado no PR só vale se o push não faz deploy (senão publicaria sem E2E)', () => {
-    const skipped = [job('quality', 'success'), job('e2e', 'skipped')];
+  it('E2E pulado no PR só vale se o push não faz deploy (senão publicaria sem E2E)', () => {
+    const skipped = [quality('success', 'skipped')];
     assert.equal(verifiedByPr({ ...base, jobs: skipped, deploy: web }), false);
     assert.equal(verifiedByPr({ ...base, jobs: skipped, deploy: none }), true);
+  });
+
+  it('run de antes da #174, com o job e2e separado, continua valendo pela conclusão dele', () => {
+    const legacy = (e2e) => [job('quality', 'success'), job('e2e', e2e)];
+    assert.equal(verifiedByPr({ ...base, jobs: legacy('success') }), true);
+    assert.equal(verifiedByPr({ ...base, jobs: legacy('failure') }), false);
+    assert.equal(verifiedByPr({ ...base, jobs: legacy('skipped'), deploy: web }), false);
+    assert.equal(verifiedByPr({ ...base, jobs: legacy('skipped'), deploy: none }), true);
+    // Um run com os passos novos não é decidido por um job `e2e` com o mesmo nome.
+    assert.equal(
+      e2eOfRun([quality('success', 'failure'), job('e2e', 'success')]),
+      null,
+      'passos vermelhos vencem o job legado'
+    );
+    assert.equal(
+      e2eOfRun([job('quality', 'success'), { ...job('e2e', null), status: 'in_progress' }]),
+      null
+    );
   });
 
   it('tree ausente (resposta incompleta da API): roda tudo', () => {
@@ -166,34 +204,61 @@ describe('ci.yml usa o plano (#164)', () => {
     return next === -1 ? ci.slice(start) : ci.slice(start, start + 1 + next + 1);
   };
 
+  /** Os passos do quality: o texto de cada `- …` até o próximo. */
+  const steps = () =>
+    block('quality')
+      .split(/\n(?= {6}- )/)
+      .slice(1);
+  const isE2e = (step) => /^ {6}- name: E2E /.test(step);
+
   it('o plano roda primeiro no quality, e toda validação do quality depende dele', () => {
     const quality = block('quality');
     assert.match(quality, /- id: plan[\s\S]*run: node scripts\/ci\/plan\.mjs/);
-    const runs = [...quality.matchAll(/^ {8}run: (npm .*)$/gm)].map((m) => m[1]);
-    assert.ok(runs.length >= 7, runs.join(', '));
-    const guarded = [
-      ...quality.matchAll(/if: steps\.plan\.outputs\.verified != 'true'\n {8}(?:uses|run): (.*)/g),
-    ];
-    assert.equal(guarded.length, runs.length + 1, 'setup-node e cada npm só rodam sem verificação');
+    const validation = steps().filter(
+      (step) => !isE2e(step) && /\n {8}(?:run: npm |uses: actions\/setup-node)/.test(step)
+    );
+    assert.ok(validation.length >= 8, `${validation.length} passos`);
+    for (const step of validation) {
+      assert.match(step, /if: steps\.plan\.outputs\.verified != 'true'/, step);
+    }
   });
 
-  it('o e2e só roda quando o plano pede', () => {
-    assert.match(block('e2e'), /needs: quality\n {4}if: needs\.quality\.outputs\.e2e == 'true'/);
+  it('o E2E está no quality (#174), cada passo dele só roda quando o plano pede', () => {
+    const e2e = steps().filter(isE2e);
+    assert.ok(e2e.length >= 6, `${e2e.length} passos de E2E`);
+    for (const step of e2e) {
+      assert.match(step, /if: steps\.plan\.outputs\.e2e == 'true'/, step);
+    }
+    // Os passos que o plano e o /publicar-lote leem pelo nome existem, e não há mais o job `e2e`.
+    for (const name of E2E_STEPS) {
+      assert.ok(
+        e2e.some((step) => step.startsWith(`      - name: ${name}\n`)),
+        name
+      );
+    }
+    assert.doesNotMatch(ci, /\n {2}e2e:\n/);
+    // Um passo de E2E que falha não pode sair verde.
+    assert.doesNotMatch(block('quality'), /continue-on-error/);
+    // Todo passo que usa o Playwright é um passo `E2E …`, e todos vêm depois do `npm ci`.
+    const all = steps();
+    for (const step of all.filter((s) => /playwright|test:e2e/.test(s.replace(/^\s*#.*$/gm, '')))) {
+      assert.ok(isE2e(step), step);
+    }
+    const npmCi = all.findIndex((s) => /run: npm ci$/m.test(s));
+    assert.ok(npmCi >= 0 && all.findIndex(isE2e) > npmCi, 'E2E depois do npm ci');
+    assert.match(block('quality'), /timeout-minutes: 45/);
   });
 
-  it('cada deploy exige push, quality verde, e2e verde ou pulado e o próprio output do plano', () => {
+  it('cada deploy exige push, quality verde (com o E2E dentro) e o próprio output do plano', () => {
     for (const [name, output] of [
       ['deploy-admin', 'admin'],
       ['deploy-web', 'web'],
     ]) {
       const deploy = block(name);
+      assert.match(deploy, /needs: \[quality\]/, name);
       assert.match(deploy, /!cancelled\(\) && github\.event_name == 'push'/, name);
       assert.match(deploy, /needs\.quality\.result == 'success'/, name);
-      assert.match(
-        deploy,
-        /\(needs\.e2e\.result == 'success' \|\| needs\.e2e\.result == 'skipped'\)/,
-        name
-      );
+      assert.doesNotMatch(deploy, /needs\.e2e/, name);
       assert.match(deploy, new RegExp(`needs\\.quality\\.outputs\\.${output} == 'true'`), name);
       assert.doesNotMatch(deploy, /always\(\)/, name);
     }

@@ -5,7 +5,9 @@ export function slugify(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 72);
+    .slice(0, 72)
+    // O corte pode parar num hífen: sem ele, o slug segue a regra do índice (#205).
+    .replace(/-+$/g, '');
   return slug || 'item';
 }
 

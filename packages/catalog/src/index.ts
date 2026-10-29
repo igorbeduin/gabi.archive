@@ -6,8 +6,10 @@ export {
   type DirectoryCategory,
   dbObjectKey,
   isCatalogName,
+  isProjectSlug,
   isSafeDbDocumentPath,
   MEDIA_PREFIXES,
+  PROJECT_SLUG_RE,
 } from './db-paths';
 export {
   type AboutContent,

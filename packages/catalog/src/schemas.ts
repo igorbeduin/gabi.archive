@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSrcsetSafeMediaKey } from './db-paths.ts';
+import { isProjectSlug, isSrcsetSafeMediaKey } from './db-paths.ts';
 import { type LocalizedPaths, LocalizedTextSchema, localized, type Resolved } from './locale.ts';
 
 /**
@@ -26,6 +26,11 @@ export function imageFormatsOf(formats?: readonly ImageFormat[]): readonly Image
 const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
   message:
     'key de mídia inválida: prefixo de mídia, sem URL absoluta, travessia, espaço ou vírgula',
+});
+
+/** Slug do projeto, o mesmo do admin e do ingest (#205): o site monta `showcase/<slug>.json`. */
+export const ProjectSlugSchema = z.string().refine(isProjectSlug, {
+  message: 'slug de projeto inválido: minúsculas, dígitos e hífen',
 });
 
 export const ArchiveItemSchema = z.object({
@@ -79,7 +84,7 @@ export const DirectoryHoverSchema = z.object({
 
 export const DirectoryItemSchema = z.object({
   id: z.string().min(1),
-  slug: z.string().min(1),
+  slug: ProjectSlugSchema,
   title: z.string(),
   category: z.enum(['branding', 'trabalhos']),
   hover: DirectoryHoverSchema,
@@ -175,7 +180,7 @@ export const ShowcaseMediaItemSchema = z.object({
 
 export const ShowcaseCaseSchema = z.object({
   title: localized(z.string().min(1), z.string()),
-  slug: z.string().min(1),
+  slug: ProjectSlugSchema,
   category: z.enum(['branding', 'trabalhos']),
   description: LocalizedTextSchema.optional(),
   media: z.array(ShowcaseMediaItemSchema),

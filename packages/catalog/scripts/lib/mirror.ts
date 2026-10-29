@@ -104,7 +104,14 @@ export async function readMirrorCases(): Promise<Record<string, ShowcaseCase>> {
   for (const slug of slugs) {
     const raw = await readMirrorJson(DB_DOCUMENT.showcase(slug));
     if (raw) {
-      cases[slug] = parseShowcaseCase(raw);
+      try {
+        cases[slug] = parseShowcaseCase(raw);
+      } catch (error) {
+        // Qual arquivo falhou, para o `db:reindex` e o `db:push` (#205).
+        throw new Error(
+          `${DB_DOCUMENT.showcase(slug)}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
     }
   }
   return cases;
@@ -149,6 +156,8 @@ export async function reindexMirror(generatedBy: string): Promise<DatabaseIndex>
     cases,
     generatedBy,
   });
+  // O índice só é gravado se os leitores o aceitam (#205): um slug fora da regra quebraria todos.
+  parseDatabaseIndex(index);
   await writeMirrorJson(DB_DOCUMENT.index, index);
   return index;
 }

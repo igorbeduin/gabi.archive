@@ -13,6 +13,7 @@ import {
   directorySlugs,
   parseArchiveManifest,
   parseColagensManifest,
+  parseDatabaseIndex,
   parseDirectoryManifest,
   parseMusicManifest,
   parseShowcaseCase,
@@ -126,6 +127,10 @@ export async function onRequestPost(context: { env: Env }): Promise<Response> {
       cases,
       generatedBy: 'admin',
     });
+    // Only an index every reader accepts is written (#205): a bad slug would break them all. A
+    // case with a bad slug already failed `parseShowcaseCase` above and was skipped, so today this
+    // only trips on two case documents declaring the same slug: the old index stays (500).
+    parseDatabaseIndex(index);
     await putDocument(bucket, dbObjectKey(DB_DOCUMENT.index), index);
 
     return json({

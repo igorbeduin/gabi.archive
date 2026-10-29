@@ -7,6 +7,7 @@ import {
   localized,
   type Resolved,
 } from './locale.ts';
+import { ProjectSlugSchema } from './schemas.ts';
 
 /**
  * Schemas of the two documents introduced by ADR 010: the database index
@@ -29,7 +30,7 @@ export const DbDocumentRefSchema = z.object({
 });
 
 export const DbProjectRefSchema = z.object({
-  slug: z.string().min(1),
+  slug: ProjectSlugSchema,
   category: z.enum(['branding', 'trabalhos']),
   path: DbDocumentPathSchema,
   title: z.string().optional(),

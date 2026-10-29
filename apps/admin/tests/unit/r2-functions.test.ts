@@ -405,6 +405,55 @@ describe('music catalog (#39)', () => {
     );
   });
 
+  it('reindex pula o case com slug fora da regra e grava o índice dos saudáveis (#205)', async () => {
+    const directory = (items: Record<string, string>) =>
+      JSON.stringify({
+        version: 1,
+        catalog: 'directory',
+        category: 'branding',
+        order: Object.keys(items),
+        items: Object.fromEntries(
+          Object.entries(items).map(([id, slug]) => [
+            id,
+            { id, slug, title: slug, category: 'branding', hover: { key: 'hover/x.jpg' } },
+          ])
+        ),
+      });
+    const caseDocument = (slug: string) => JSON.stringify({ ...showcaseCase, title: slug, slug });
+    const store = new Map<string, string>([
+      ['catalogs/archive.manifest.json', JSON.stringify({ ...archiveManifest })],
+      // Escrito à mão no bucket: o case listado `aurora-ruim` declara um slug que o índice não aceita.
+      ['catalogs/branding.manifest.json', directory({ a: 'estudio-aurora', b: 'aurora-ruim' })],
+      [
+        'catalogs/trabalhos.manifest.json',
+        JSON.stringify({
+          version: 1,
+          catalog: 'directory',
+          category: 'trabalhos',
+          order: [],
+          items: {},
+        }),
+      ],
+      ['catalogs/showcase/estudio-aurora.json', caseDocument('estudio-aurora')],
+      ['catalogs/showcase/aurora-ruim.json', caseDocument('Aurora_Ruim')],
+    ]);
+    const bucket: R2BucketLike = {
+      ...memoryBucket(store),
+      async list(options) {
+        const prefix = options?.prefix ?? '';
+        const keys = [...store.keys()].filter((key) => key.startsWith(prefix));
+        return { objects: keys.map((key) => ({ key })) };
+      },
+    };
+
+    assert.equal((await onReindexPost({ env: { R2_BUCKET: bucket } })).status, 200);
+    const index = JSON.parse(store.get('catalogs/db.json') || '{}');
+    assert.deepEqual(
+      index.projects.map((project: { slug: string }) => project.slug),
+      ['estudio-aurora']
+    );
+  });
+
   it('DELETE media removes a music object', async () => {
     const store = new Map<string, string>([['music/lullaby-abc.mp3', 'bytes']]);
     const res = await onRequestDelete({

@@ -84,6 +84,18 @@ export function isSafeMediaKey(key: string): boolean {
 }
 
 /**
+ * Slug de projeto (#205): minúsculas e dígitos em grupos separados por `-`. É o que o admin aceita
+ * no `PUT /api/showcase/:slug` e o que os `slugify` do admin (`apps/admin/src/lib/media-keys.ts`)
+ * e do ingest (`src/ingest/names.ts`) produzem. O caminho da vitrine (`showcase/<slug>.json`) sai
+ * dele, então ele não pode ter `/`, `.` nem `?`.
+ */
+export const PROJECT_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function isProjectSlug(slug: string): boolean {
+  return PROJECT_SLUG_RE.test(slug);
+}
+
+/**
  * Caminho de documento do banco, relativo ao prefixo `catalogs/` (#201): segmentos simples
  * (letras, dígitos, `.`, `_`, `-`) separados por `/`, terminando em `.json`. Recusa travessia,
  * caminho absoluto, `\\` e URL: o `db:pull` grava cada documento do índice no mirror local por

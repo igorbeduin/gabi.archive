@@ -69,6 +69,22 @@ test.describe('Colagens playground', () => {
     await expect(links.nth(2)).toHaveAttribute('href', '/colagens');
   });
 
+  test('pieces use the AVIF/WebP variants, with the PNG as fallback (#192)', async ({ page }) => {
+    await page.goto('/colagens');
+    const first = page.locator('.colagens__board [data-colagens-piece] picture').first();
+    await expect(first.locator('source[type="image/avif"]')).toHaveAttribute('srcset', /\.avif$/);
+    await expect(first.locator('source[type="image/webp"]')).toHaveAttribute('srcset', /\.webp$/);
+    await expect(first.locator('img')).toHaveAttribute('src', /\.(png|jpg)$/);
+    // O navegador escolhe o AVIF (Chromium), não baixa o PNG de 1 a 2 MB.
+    await expect
+      .poll(() => first.locator('img').evaluate((img) => (img as HTMLImageElement).currentSrc))
+      .toMatch(/\.avif$/);
+    // O AVIF escolhido carregou (aqui, a fixture local do R2): a peça não ficou quebrada.
+    await expect
+      .poll(() => first.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+  });
+
   test('dragging a piece moves it and stacking brings it to the front', async ({
     page,
     isMobile,

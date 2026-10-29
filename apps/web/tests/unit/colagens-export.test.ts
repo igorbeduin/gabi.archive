@@ -250,12 +250,13 @@ describe('planFromDom (#36)', () => {
     el.dataset.rotation = '0';
     el.dataset.scale = '1';
     el.style.zIndex = z;
-    el.innerHTML = `<div data-colagens-visual><span class="colagens__crop"><img src="https://media.test/${id}.png"></span></div>`;
+    // Como no site (#192): o `<img>` dentro de um `<picture>` com o AVIF, no recorte.
+    el.innerHTML = `<div data-colagens-visual><span class="colagens__crop"><picture><source srcset="https://media.test/${id}.avif" type="image/avif"><img src="https://media.test/${id}.png"></picture></span></div>`;
     el.getBoundingClientRect = () => rect(...box);
     const visual = el.querySelector<HTMLElement>('[data-colagens-visual]') as HTMLElement;
     visual.getBoundingClientRect = () => rect(...box);
     const img = el.querySelector('img') as HTMLImageElement;
-    const crop = img.parentElement as HTMLElement;
+    const crop = el.querySelector('.colagens__crop') as HTMLElement;
     for (const [node, w, h] of [
       [crop, box[2], box[3]],
       [img, box[2], box[3]],
@@ -295,5 +296,9 @@ describe('planFromDom (#36)', () => {
     // Frações da folha: "base" começa em (150-100)/200 = 0.25, (150-100)/300.
     expect(plan?.layers[1]?.box.x).toBeCloseTo(0.25);
     expect(plan?.layers[1]?.box.y).toBeCloseTo(50 / 300);
+    // O recorte (`.colagens__crop`, com o `<img>` dentro de um `<picture>`, #192) dá o tamanho:
+    // 50 de 200 de largura e 50 de 300 de altura da folha.
+    expect(plan?.layers[1]?.box.width).toBeCloseTo(0.25);
+    expect(plan?.layers[1]?.box.height).toBeCloseTo(50 / 300);
   });
 });

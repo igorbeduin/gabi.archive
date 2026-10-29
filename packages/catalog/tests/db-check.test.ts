@@ -62,4 +62,26 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('slug "langart" em branding e trabalhos');
   });
+
+  it('confere só os derivados das Colagens que o site pede (#192)', () => {
+    const count = (dir: string) =>
+      Number(/(\d+) objetos de mídia/.exec(runCheck(dir).stdout)?.[1] ?? Number.NaN);
+    const base = copyFixture();
+    const before = count(base);
+    const dir = copyFixture();
+    const file = path.join(dir, 'colagens.manifest.json');
+    const colagens = JSON.parse(readFileSync(file, 'utf8'));
+    const first = colagens.order[0];
+    // A primeira peça da fixture vem do ingest: chave sem extensão, com os dois derivados.
+    expect(colagens.items[first].key).not.toMatch(/\.[a-z0-9]+$/i);
+    expect(colagens.items[first].formats).toBeUndefined();
+    // Sem derivados gravados, o site não pede <source>: o check não confere .avif nem .webp.
+    colagens.items[first].formats = [];
+    writeFileSync(file, JSON.stringify(colagens));
+    expect(count(dir)).toBe(before - 2);
+    // Só o WebP: confere um a mais que nenhum.
+    colagens.items[first].formats = ['webp'];
+    writeFileSync(file, JSON.stringify(colagens));
+    expect(count(dir)).toBe(before - 1);
+  });
 });

@@ -8,10 +8,15 @@
  */
 import { DB_DOCUMENT, type DirectoryCategory } from '../src/db-paths.ts';
 import { crossDirectorySlugConflicts } from '../src/directory-slugs.ts';
-import { DERIVATIVE_EXTS, extOf } from '../src/ingest/media-kind.ts';
+import { extOf } from '../src/ingest/media-kind.ts';
 import { getMediaBaseUrl, resolveMediaUrl } from '../src/resolve-url.ts';
-import type { DirectoryManifest } from '../src/schemas.ts';
-import { archiveFormatsOf, archiveKeyHasExt, imageFormatsOf } from '../src/schemas.ts';
+import type { DirectoryManifest, ImageFormat } from '../src/schemas.ts';
+import {
+  archiveFormatsOf,
+  archiveKeyHasExt,
+  colagensFormatsOf,
+  imageFormatsOf,
+} from '../src/schemas.ts';
 import {
   readMirrorArchive,
   readMirrorCases,
@@ -113,27 +118,27 @@ async function main(): Promise<void> {
   if (!colagens) {
     fail(`${DB_DOCUMENT.catalog('colagens')} ausente no mirror`);
   } else {
-    const addStill = (key: string, ext?: string) => {
-      const keyExt = extOf(key);
+    // O fallback e os derivados que o site pede como `<source>` (`colagensFormatsOf`, #192).
+    const addStill = (piece: { key: string; ext?: string; formats?: ImageFormat[] }) => {
+      const keyExt = extOf(piece.key);
       if (keyExt === 'jpg' || keyExt === 'png' || keyExt === 'webp' || keyExt === 'avif') {
-        mediaUrls.add(resolveMediaUrl(key));
-        return;
+        mediaUrls.add(resolveMediaUrl(piece.key));
+      } else {
+        const fallback = piece.ext === 'jpg' || piece.ext === 'png' ? piece.ext : 'png';
+        mediaUrls.add(resolveMediaUrl(`${piece.key}.${fallback}`));
       }
-      const fallback = ext === 'jpg' || ext === 'png' ? ext : 'png';
-      mediaUrls.add(resolveMediaUrl(`${key}.${fallback}`));
-      for (const derivative of DERIVATIVE_EXTS) {
-        mediaUrls.add(resolveMediaUrl(`${key}.${derivative}`));
+      for (const derivative of colagensFormatsOf(piece)) {
+        mediaUrls.add(resolveMediaUrl(`${piece.key}.${derivative}`));
       }
     };
     for (const id of colagens.order) {
       const item = colagens.items[id];
-      if (!item) {
-        continue;
+      if (item) {
+        addStill(item);
       }
-      addStill(item.key, item.ext);
     }
     if (colagens.background) {
-      addStill(colagens.background.key, colagens.background.ext);
+      addStill(colagens.background);
     }
   }
 

@@ -155,7 +155,8 @@ export function planFromDom(root: ParentNode): ExportPlan | null {
   const pieces: (Measured & { layer: ExportLayer })[] = [];
   root.querySelectorAll<HTMLElement>('[data-colagens-piece]').forEach((el, order) => {
     const img = el.querySelector<HTMLImageElement>('img');
-    const crop = img?.parentElement;
+    // O `<img>` fica dentro de um `<picture>` (#192): o recorte é o `.colagens__crop`, não o pai.
+    const crop = img?.closest<HTMLElement>('.colagens__crop');
     if (!img || !crop) {
       return;
     }

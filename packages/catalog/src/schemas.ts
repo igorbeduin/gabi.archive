@@ -89,6 +89,8 @@ export const ColagensItemSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive(),
   ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+  /** Derivados ao lado do fallback (#192), mesma regra do Acervo: `colagensFormatsOf`. */
+  formats: z.array(ImageFormatSchema).optional(),
   z: z.number().default(0),
   rotation: z.number().default(0),
   scale: z.number().positive().default(1),
@@ -100,7 +102,21 @@ export const ColagensBackgroundSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive(),
   ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+  formats: z.array(ImageFormatSchema).optional(),
 });
+
+/**
+ * Derivados de uma peça das Colagens que o site pede (#192). Mesma regra do Acervo: `formats`
+ * quando gravado; sem ele, uma chave com extensão (o upload do admin, `colagens/<id>-<stamp>.png`)
+ * não tem derivados, e uma sem extensão (o ingest) tem os dois. O `db:check --remote` confere que
+ * existem: um `<source>` que dá 404 quebra a imagem em vez de cair no `<img>`.
+ */
+export function colagensFormatsOf(item: {
+  key: string;
+  formats?: readonly ImageFormat[];
+}): readonly ImageFormat[] {
+  return archiveFormatsOf(item);
+}
 
 export const ColagensManifestSchema = z.object({
   version: z.literal(1),
@@ -260,6 +276,8 @@ export function migrateColagensBackground(manifest: ColagensManifest): ColagensM
         width: background.width,
         height: background.height,
         ...(background.ext ? { ext: background.ext } : {}),
+        // Os derivados gravados seguem com a peça (#192): o site e o `db:check` leem os mesmos.
+        ...(background.formats ? { formats: background.formats } : {}),
         z: 0,
         rotation: 0,
         scale: 1,

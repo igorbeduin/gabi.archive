@@ -244,6 +244,44 @@ describe('materialize lists', () => {
     expect(entries[0].videoSrc).toBe('https://cdn.example/hover/second.jpg');
   });
 
+  it('listColagensEntries lists the AVIF and WebP that exist as sources (#192)', () => {
+    const piece = (id: string, key: string, formats?: ('avif' | 'webp')[]) => ({
+      id,
+      key,
+      alt: id,
+      width: 10,
+      height: 10,
+      ext: 'png' as const,
+      ...(formats ? { formats } : {}),
+    });
+    const manifest = parseColagensManifest({
+      version: 1,
+      catalog: 'colagens',
+      order: ['stem', 'upload', 'webp', 'weird'],
+      items: {
+        // Ingest: chave sem extensão, sem `formats` → os dois derivados.
+        stem: piece('stem', 'colagens/stem'),
+        // Admin: chave com extensão → nenhum derivado (só o PNG).
+        upload: piece('upload', 'colagens/upload-abc.png'),
+        webp: piece('webp', 'colagens/webp', ['webp']),
+        // Key fora do formato seguro (espaço, vírgula): nenhuma fonte, só o fallback.
+        weird: piece('weird', 'colagens/a, https://x.example/y'),
+      },
+    });
+    const [stem, upload, webp, weird] = listColagensEntries(manifest, 'https://cdn.example');
+    expect(stem?.sources).toEqual([
+      { srcset: 'https://cdn.example/colagens/stem.avif', type: 'image/avif' },
+      { srcset: 'https://cdn.example/colagens/stem.webp', type: 'image/webp' },
+    ]);
+    expect(stem?.src).toBe('https://cdn.example/colagens/stem.png');
+    expect(upload?.sources).toEqual([]);
+    expect(upload?.src).toBe('https://cdn.example/colagens/upload-abc.png');
+    expect(webp?.sources).toEqual([
+      { srcset: 'https://cdn.example/colagens/webp.webp', type: 'image/webp' },
+    ]);
+    expect(weird?.sources).toEqual([]);
+  });
+
   it('listColagensEntries resolves stem keys and keeps the backdrop out of the piece list', () => {
     const manifest = parseColagensManifest({
       version: 1,

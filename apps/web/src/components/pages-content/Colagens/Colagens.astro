@@ -94,16 +94,22 @@ function pieceStyle(layout: PieceLayout): string {
               class="colagens__crop"
               style={`aspect-ratio:${layout.crop.aspect}`}
             >
-            <img
-              style={`left:${layout.crop.left}%;top:${layout.crop.top}%;width:${layout.crop.width}%`}
-              src={piece.src}
-              alt={piece.alt}
-              width={piece.width}
-              height={piece.height}
-              draggable="false"
-              loading={index === 0 ? 'eager' : 'lazy'}
-              fetchpriority={index === 0 ? 'high' : undefined}
-            />
+            {/* AVIF e WebP que existem no bucket, com o PNG de reserva (#192). */}
+            <picture>
+              {piece.sources.map((source) => (
+                <source srcset={source.srcset} type={source.type} />
+              ))}
+              <img
+                style={`left:${layout.crop.left}%;top:${layout.crop.top}%;width:${layout.crop.width}%`}
+                src={piece.src}
+                alt={piece.alt}
+                width={piece.width}
+                height={piece.height}
+                draggable="false"
+                loading={index === 0 ? 'eager' : 'lazy'}
+                fetchpriority={index === 0 ? 'high' : undefined}
+              />
+            </picture>
             </span>
           </DragComposition>
           );

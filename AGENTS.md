@@ -248,7 +248,7 @@ Roteiro: `.claude/commands/work-next-issue-local.md`; publicação: `.claude/com
 
 - **`node_modules/`, `dist/`, `.astro/`, `playwright-report/`, `test-results/`** — gerados; nunca edite nem versione.
 - **Arquivo histórico** `docs/history/milestones-archive.md` — não reabrir checkboxes como backlog. **`PROJECT_HUB.md`** — não voltar a usá-lo como lista de tarefas.
-- **As branches `master` e `poc-structure`** — a segunda guarda o snapshot da PoC anterior, preservado para consulta. O trabalho corrente acontece em `main`; `master` e `poc-structure` não são para trabalho novo.
+- **A branch `poc-structure`** — guarda o snapshot da PoC anterior, preservado para consulta. O trabalho corrente acontece em `main`; a `poc-structure` não é para trabalho novo nem é apagada.
 - **Assets em `apps/web/public/`** — não apague mídia sem confirmação: parte dela é original de design e não tem outra cópia versionada.
 - **A branch `main`** — só atualiza via pull request, com uma exceção: o `/publicar-lote` do modo local (`.claude/commands/publicar-lote.md`), com a ordem do dono no chat da sessão. Fora disso, nunca faça `git push` direto em `main`. O hook local `.githooks/pre-push` rejeita push para `refs/heads/main` (escape: `GABI_ALLOW_MAIN_PUSH=1`; o agente só o usa como prefixo do push do `/publicar-lote`, e fora disso só o dono, numa emergência). Instale os hooks com `npm run hooks:install` (o script `prepare` também tenta configurar `core.hooksPath` após `npm install`). **Limitação:** o hook é local e burlável. Proteção real no GitHub (branch protection / rulesets) exige repositório público ou plano pago — está fora do escopo escolhido.
 

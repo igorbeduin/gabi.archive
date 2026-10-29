@@ -1215,3 +1215,15 @@ describe('resíduo que pede humano vira issue (#168, irmã da trama#83)', () => 
     assert.match(agents, /abre uma única vez a issue `ready-for-human` `Resíduo do agente em #N`/);
   });
 });
+
+describe('AGENTS.md cita só branches que existem (#169)', () => {
+  it('"O que não tocar" fala da poc-structure, não da master (que não existe no remoto)', () => {
+    const start = agents.indexOf('## O que não tocar');
+    const end = agents.indexOf('## Convenção de commits');
+    assert.ok(start >= 0 && end > start, 'as duas seções existem, nesta ordem');
+    const untouchable = agents.slice(start, end);
+    assert.match(untouchable, /- \*\*A branch `poc-structure`\*\*/);
+    assert.doesNotMatch(untouchable, /\bmaster\b/);
+    assert.match(untouchable, /não é para trabalho novo nem é apagada/);
+  });
+});

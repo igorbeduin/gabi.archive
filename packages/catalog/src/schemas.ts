@@ -19,9 +19,9 @@ export function imageFormatsOf(formats?: readonly ImageFormat[]): readonly Image
 }
 
 /**
- * Key de imagem do Acervo e das Colagens (#197): o site a usa no `src` e no `srcset`. Uma URL
- * absoluta apontaria a imagem para fora do bucket, e um espaço ou uma vírgula abririam outro
- * candidato no `srcset`. O admin recusa ao salvar.
+ * Key de mídia do Acervo, das Colagens (#197), do hover dos diretórios e da playlist (#203): o site
+ * a usa no `src` (e, nas imagens, no `srcset`). Uma URL absoluta apontaria a mídia para fora do
+ * bucket, e um espaço ou uma vírgula abririam outro candidato no `srcset`. O admin recusa ao salvar.
  */
 const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
   message:
@@ -71,7 +71,7 @@ export const ArchiveManifestSchema = z.object({
 });
 
 export const DirectoryHoverSchema = z.object({
-  key: z.string().min(1),
+  key: MediaKeySchema,
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
   alt: z.string().optional(),
@@ -142,7 +142,7 @@ export const ColagensManifestSchema = z.object({
 export const MusicTrackSchema = z.object({
   id: z.string().min(1),
   /** Full object key with extension (`music/<slug>-<stamp>.mp3`). */
-  key: z.string().min(1),
+  key: MediaKeySchema,
   title: z.string().min(1),
   artist: z.string().optional(),
   /** Seconds, read from the file at upload. */

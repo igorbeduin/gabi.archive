@@ -98,9 +98,10 @@ export function isSafeDbDocumentPath(documentPath: string): boolean {
 }
 
 /**
- * Key de imagem que o site pode servir no `src` e no `srcset` (#192, #197): de mídia (prefixo
+ * Key de mídia que o site pode servir no `src` (e, nas imagens, no `srcset`): de mídia (prefixo
  * conhecido, sem travessia, nunca uma URL absoluta) e sem espaço nem vírgula, os separadores de
- * candidatos do `srcset`. O schema do Acervo e das Colagens a exige, e o site a confere de novo.
+ * candidatos do `srcset` (#192). O schema a exige no Acervo e nas Colagens (#197), no hover dos
+ * diretórios e na playlist (#203), e o site a confere de novo no `srcset`.
  */
 export function isSrcsetSafeMediaKey(key: string): boolean {
   return isSafeMediaKey(key) && !/[\s,]/.test(key);

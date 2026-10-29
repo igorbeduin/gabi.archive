@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -725,16 +725,17 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     );
   });
 
-  it('local: não aplica ready-for-agent enquanto o agent-wake.yml existir (#138)', () => {
-    const wake = existsSync(join(ROOT, '.github/workflows/agent-wake.yml'));
-    if (wake) {
-      assert.ok(read('.github/workflows/agent-wake.yml').includes('ready-for-agent'));
-    }
+  it('local: não aplica ready-for-agent enquanto o agent-wake.yml existir na main (#138)', () => {
+    // O workflow sai nesta branch (#138), mas continua na `main` até a publicação: a regra fica
+    // até lá, e a retirada dela depois da publicação é a #199.
     assert.match(
       local,
-      /\*\*Enquanto o `\.github\/workflows\/agent-wake\.yml` existir \(#138\):\*\* nunca aplique `ready-for-agent`/
+      /\*\*Enquanto o workflow `agent-wake\.yml` existir na `main` \(até a publicação da #138, que o tira\):\*\* nunca aplique `ready-for-agent`/
     );
-    assert.match(local, /^- Aplicar `ready-for-agent`[^\n]*enquanto o `agent-wake\.yml` existir/m);
+    assert.match(
+      local,
+      /^- Aplicar `ready-for-agent`[^\n]*enquanto o `agent-wake\.yml` existir na `main`/m
+    );
     assert.match(agents, /o lote \*\*não aplica `ready-for-agent`\*\*/);
   });
 
@@ -999,16 +1000,14 @@ describe('agent-delivered (#173) nos roteiros', async () => {
     );
   });
 
-  it('a label é documentada, e o agent-wake.yml não reage a ela', () => {
+  it('a label é documentada e não acorda a tarefa', () => {
     assert.match(triage, /- `agent-delivered` — \*\*entregue, aguardando publicação\*\*/);
     assert.match(agents, /trocado por `agent-delivered` ao entregar \(#173\)/);
-    const wake = join(ROOT, '.github/workflows/agent-wake.yml');
-    if (existsSync(wake)) {
-      // O job só segue com ready-for-agent ou com a retirada das labels de espera.
-      const text = readFileSync(wake, 'utf8');
-      assert.ok(!text.includes('agent-delivered'));
-      assert.match(text, /github\.event\.label\.name == 'ready-for-agent'/);
-    }
+    assert.match(triage, /Pôr ou tirar esta label não acorda a tarefa/);
+    assert.match(
+      read('.claude/commands/work-next-issue-local.md'),
+      /Pôr ou tirar `agent-delivered` não acorda a tarefa/
+    );
   });
 });
 
@@ -1096,5 +1095,55 @@ describe('teto e modelo dos reviews (#174, propostas 6 e 7 da trama#138)', () =>
       assert.ok(rule.includes(`\`${path}\``), path);
     }
     assert.match(local, /O modelo do subagente segue a regra do roteiro remoto/);
+  });
+});
+
+describe('agent-wake aposentado (#138): quem dispara é o relógio da trama', () => {
+  it('nenhum workflow chama o /fire nem usa os secrets do disparo', () => {
+    const dir = join(ROOT, '.github/workflows');
+    const workflows = readdirSync(dir).filter((name) => /\.ya?ml$/.test(name));
+    assert.ok(workflows.length > 0);
+    assert.ok(!workflows.includes('agent-wake.yml'));
+    // Workflows e actions locais: nada chama a API da tarefa (o `/fire`, o cabeçalho da rotina ou
+    // a API da Anthropic), com qualquer nome de secret.
+    const actions = join(ROOT, '.github/actions');
+    const files = [
+      ...workflows.map((name) => join(dir, name)),
+      ...(existsSync(actions)
+        ? readdirSync(actions, { recursive: true })
+            .map(String)
+            .filter((name) => /\.ya?ml$/.test(name))
+            .map((name) => join(actions, name))
+        : []),
+    ];
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      assert.doesNotMatch(text, /\/fire\b|CLAUDE_AGENT_FIRE|cc-routine|api\.anthropic\.com/, file);
+    }
+  });
+
+  it('a doc aponta para o relógio da trama e não para o agendamento de hora em hora', () => {
+    const wakeDoc = read('docs/agents/agent-wake.md');
+    assert.match(wakeDoc, /\*\*Quem dispara a tarefa é o relógio do agente da trama\*\*/);
+    assert.match(wakeDoc, /\*\*24 disparos aceitos por dia \(UTC\)\*\*/);
+    assert.match(wakeDoc, /lista o evento \*\*Issue\*\* como gatilho/);
+    const commands = readdirSync(join(ROOT, '.claude/commands')).map(
+      (n) => `.claude/commands/${n}`
+    );
+    for (const doc of [
+      'docs/agents/agent-wake.md',
+      'docs/agents/triage-labels.md',
+      'AGENTS.md',
+      'CLAUDE.md',
+      'README.md',
+      ...commands,
+    ].filter((path) => existsSync(join(ROOT, path)))) {
+      const text = read(doc);
+      // "de hora em hora" só pode aparecer na mesma frase que diz que saiu.
+      for (const sentence of text.split(/(?<=[.!?])\s+/).filter((l) => /de hora em hora/.test(l))) {
+        assert.match(sentence, /\bsaíram\b|\bsaiu\b/, `${doc}: ${sentence}`);
+      }
+    }
+    assert.match(agents, /- \*\*Quem acorda a tarefa\*\* \(#138\): o relógio do agente da trama/);
   });
 });

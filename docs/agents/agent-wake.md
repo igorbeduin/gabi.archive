@@ -1,28 +1,35 @@
 # Como o agente autônomo é acordado
 
-O agente autônomo (#100) roda numa **tarefa agendada na nuvem do Claude Code**. Cada disparo é uma execução de `/work-next-issue` (`.claude/commands/work-next-issue.md`): no máximo uma issue, até o merge ou até precisar de humano. Há dois gatilhos (decisão de 22/10/2026, #104):
+O agente autônomo (#100) roda numa **tarefa agendada na nuvem do Claude Code**. Cada disparo é uma execução de `/work-next-issue` (`.claude/commands/work-next-issue.md`): no máximo uma issue, até o merge ou até precisar de humano.
 
-| Gatilho | Onde vive | Quando dispara |
-| :--- | :--- | :--- |
-| **Agendamento** | Na tarefa, na nuvem do Claude Code | De hora em hora. É a reserva: retoma trabalho em andamento e pega o que os outros gatilhos perderam. |
-| **Label** | `.github/workflows/agent-wake.yml` (#118) | Quando uma issue fica pronta: a label `ready-for-agent` é aplicada, ou `on-hold`, `needs-info` ou `agent-blocked` sai de uma issue que tem `ready-for-agent`. |
+**Quem dispara a tarefa é o relógio do agente da trama** (decisão de 26/10/2026, #138): o Worker `trama-agent-clock`, no repositório igorbeduin/trama, com o desenho no ADR 006 de lá (`docs/architecture/006-relogio-do-agente.md`). Não há gatilho neste repositório: o `.github/workflows/agent-wake.yml` (o antigo gatilho por label, #118) e o agendamento de hora em hora saíram.
 
-As tarefas na nuvem só aceitam gatilhos do GitHub para pull request e release, não para issues. Por isso o workflow chama o endpoint de API da tarefa (`POST <fire url>`, docs do Claude Code, "Automate work with scheduled tasks" → "Trigger a scheduled task"), com o corpo `{"text": "issue #N ficou pronta"}`. A execução recebe esse texto só como contexto: quem decide a issue continua sendo `npm run agent:next-issue`, então acordar por uma issue não garante que seja ela a pega.
+## A regra do relógio
 
-## O workflow
+O relógio roda a cada 5 min, lê o grafo deste repositório e chama o endpoint `/fire` da tarefa só quando há trabalho. Dispara quando valem as três:
 
-- `permissions: {}`, sem checkout: o job só faz a chamada HTTP. A lógica fica no passo `Fire` do YAML e é testada em `scripts/agent/wake.test.mjs` (roda no `npm test`).
-- **Filtro no job** (`if:`): só as mudanças acima criam run. Outras labels (`P2`, `bug`, `agent-wip`…) não sobem runner nem cancelam um disparo pendente.
-- **Debounce:** espera 30 s antes de chamar, com `concurrency` por issue e `cancel-in-progress`. Várias mudanças relevantes na mesma issue em 30 s resultam num disparo só.
-- **Secrets** (do repositório, criados na #104): `CLAUDE_AGENT_FIRE_URL` e `CLAUDE_AGENT_FIRE_TOKEN`. Sem algum deles o job termina com sucesso e um aviso (`::warning::`) e o agente não é acordado. URL e token nunca vão para o repositório.
-- Se a API recusar (token revogado, limite estourado), o job falha com a resposta no log, para ficar visível na aba Actions. A execução agendada continua de reserva.
+- **A. Há trabalho:** existe próxima na fila (`npm run -s agent:next-issue`, a mesma regra), ou um `agent-wip` órfão (sem execução viva), ou uma issue devolvida à fila com PR do agente.
+- **B. Não há execução viva:** nenhuma issue com `agent-claim` publicado depois do último `<!-- agent-run -->` e com menos de 3 horas.
+- **C. O grafo mudou desde o último disparo aceito:** a mesma situação não acorda a tarefa duas vezes.
+
+Teto: **24 disparos aceitos por dia (UTC)** por repositório. Antes de A, B e C vale o **modo do agente** (#166): com a issue de modo em `local` ou `paused`, o relógio não dispara. Uma issue com `agent-delivered` (#173) não é trabalho nem execução viva.
+
+A execução recebe o texto do disparo só como contexto: quem decide a issue continua sendo `npm run agent:next-issue`.
+
+## Por que o relógio, e não um gatilho de issue
+
+O dono registrou na #138 (26/10/2026) que a documentação das tarefas agendadas do Claude Code lista o evento **Issue** como gatilho. A afirmação antiga deste documento, de que elas só aceitavam pull request e release, estava errada. Mesmo assim o gatilho fica no relógio, porque um gatilho por issue:
+
+- dispara por evento, em rajadas (criar várias issues já rotuladas deu vários disparos em segundos);
+- não sabe se já existe uma execução viva nem se a fila tem trabalho;
+- abriria sessões vazias, e o objetivo é gastar o mínimo de tokens: uma sessão só abre quando há uma issue para trabalhar.
+
+## Onde ver o estado
+
+Na **aba Agente da trama**: o estado do relógio por repositório (`ready`, `running`, `awaiting-ci`, `capped`, `paused`, `mode`…), o último disparo e o modo do agente com o link para a issue de modo. A tabela completa dos estados (inclusive a espera pelo CI do órfão e a retentativa) está no ADR 006 da trama.
 
 ## Como pausar
 
-- **Tudo:** desligue a tarefa na nuvem do Claude Code. Se o workflow passar a falhar ao chamar uma tarefa desligada, apague também o secret `CLAUDE_AGENT_FIRE_TOKEN`.
-- **Só o gatilho por label:** apague o secret `CLAUDE_AGENT_FIRE_TOKEN` (ou desative o workflow `Agent wake` na aba Actions). O agendamento de hora em hora continua.
-- **Uma issue:** `on-hold` tira a issue da fila sem mexer nos gatilhos.
-
-## Limite
-
-A API aceita no máximo **30 disparos por hora** por tarefa. O debounce cuida das rajadas numa issue; uma triagem em massa (muitas issues viram `ready-for-agent` de uma vez) pode estourar o limite. Não tem problema: cada execução pega uma issue só, e o agendamento de hora em hora segue drenando a fila.
+- **Tudo (chave geral):** pause a tarefa na nuvem do Claude Code. O relógio vê o `/fire` recusado como tarefa pausada e só tenta de novo depois de 1 h: despausar leva até 1 h para fazer efeito.
+- **Para trabalhar em lote local:** troque o modo do agente para `local` (ou `paused`) na issue de modo (#166).
+- **Uma issue:** `on-hold` tira a issue da fila sem mexer no relógio.

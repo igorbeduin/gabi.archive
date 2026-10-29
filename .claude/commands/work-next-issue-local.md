@@ -8,7 +8,7 @@ Você trabalha a fila deste repositório **numa sessão local**, com o dono acom
 
 Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escolha pela fila, as marcas, os reviews, o relatório e o que nunca fazer. Muda só o que está aqui: **sem PR por issue, sem merge, sem esperar o CI do GitHub, sem push na `main` sem a ordem do dono.**
 
-**Enquanto o `.github/workflows/agent-wake.yml` existir (#138):** nunca aplique `ready-for-agent`, nem tire `on-hold`, `needs-info` ou `agent-blocked` de uma issue que tenha `ready-for-agent`: cada uma dessas mudanças dispara o workflow e gasta minutos. Issue nova aberta no lote (achado, bug, ação humana) leva `needs-triage` (ou `ready-for-human`) e o tipo; quem aplica `ready-for-agent` é o dono.
+**Enquanto o workflow `agent-wake.yml` existir na `main` (até a publicação da #138, que o tira):** nunca aplique `ready-for-agent`, nem tire `on-hold`, `needs-info` ou `agent-blocked` de uma issue que tenha `ready-for-agent`: cada uma dessas mudanças dispara o workflow e gasta minutos. Issue nova aberta no lote (achado, bug, ação humana) leva `needs-triage` (ou `ready-for-human`) e o tipo; quem aplica `ready-for-agent` é o dono.
 
 ## 0. Antes de começar
 
@@ -39,7 +39,7 @@ Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escol
    - `<!-- agent-review: ok sha=<sha curto> -->`, `<!-- agent-quality: ok sha=<sha curto> -->` e `<!-- agent-security: ok sha=<sha curto> -->`, cada um em seu comentário, com o resumo do review (no modo local essas marcas vão na issue, e as da ponta na issue do lote, porque não há PR);
    - um comentário que começa com `<!-- agent-local-ci: ok sha=<sha curto> -->`, com o resultado de cada passo do CI local;
    - o relatório `<!-- agent-run -->` (com a origem na segunda linha), dizendo "entregue no lote `<branch>` (commit `<sha>`), aguardando publicação". O que precisa de aprovação do dono na publicação (mudança em `.github/workflows/`, invariante de segurança, ADR) vai marcado no relatório;
-   - por último, **troque `agent-wip` por `agent-delivered`** (#173, irmã da trama#137): **primeiro** aplique `agent-delivered`, **depois** tire `agent-wip` (com as duas juntas o estado já é seguro; sem nenhuma, a fila pegaria a issue de novo). A fila deixa a issue de fora (`locked`) até a publicação, e a trama a mostra como "Entregue (aguardando publicação)". Pôr ou tirar `agent-delivered` não aciona o `agent-wake.yml`, que só reage a `ready-for-agent` e às labels de espera.
+   - por último, **troque `agent-wip` por `agent-delivered`** (#173, irmã da trama#137): **primeiro** aplique `agent-delivered`, **depois** tire `agent-wip` (com as duas juntas o estado já é seguro; sem nenhuma, a fila pegaria a issue de novo). A fila deixa a issue de fora (`locked`) até a publicação, e a trama a mostra como "Entregue (aguardando publicação)". Pôr ou tirar `agent-delivered` não acorda a tarefa: o relógio da trama não a trata como trabalho (`docs/agents/agent-wake.md`).
 10. **Atualize o status do lote** (editando o comentário) e mostre ao dono um checklist curto: o que foi feito, quantas faltam na fila e o que foi para `needs-info` ou para ele.
 11. **A `main` andou** (`git fetch` mostra commits novos): `git merge origin/main` na branch de lote antes da próxima issue, nunca `rebase` de branch publicada, e de novo o `agent:checks` e depois a CI local (item 1.7).
 
@@ -54,7 +54,7 @@ Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escol
 - Abrir PR por issue, ou fazer merge.
 - `git push` na `main` sem a ordem explícita do dono ("publicar"): o push é o `/publicar-lote` (`.claude/commands/publicar-lote.md`).
 - Retomar ou refazer uma issue já entregue no lote (`agent-delivered`, ou `agent-local-ci: ok` depois do último claim).
-- Aplicar `ready-for-agent`, ou tirar `on-hold`, `needs-info` ou `agent-blocked` de uma issue com `ready-for-agent`, enquanto o `agent-wake.yml` existir (#138).
+- Aplicar `ready-for-agent`, ou tirar `on-hold`, `needs-info` ou `agent-blocked` de uma issue com `ready-for-agent`, enquanto o `agent-wake.yml` existir na `main` (#138).
 - Criar uma segunda issue de lote, ou um segundo comentário de status, em vez de reaproveitar o que existe.
 - Dar a CI local por verde sem o código de saída de cada passo, ou rodar localmente um comando do `ci.yml` fora da lista do item 0.3 sem perguntar.
 - Mexer numa issue com execução viva de outra sessão, da nuvem ou local.

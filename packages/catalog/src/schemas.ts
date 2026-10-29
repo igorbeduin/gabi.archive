@@ -23,7 +23,7 @@ export function imageFormatsOf(formats?: readonly ImageFormat[]): readonly Image
  * a usa no `src` (e, nas imagens, no `srcset`). Uma URL absoluta apontaria a mídia para fora do
  * bucket, e um espaço ou uma vírgula abririam outro candidato no `srcset`. O admin recusa ao salvar.
  */
-const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
+export const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
   message:
     'key de mídia inválida: prefixo de mídia, sem URL absoluta, travessia, espaço ou vírgula',
 });
@@ -180,7 +180,7 @@ export const MusicManifestSchema = z.object({
 
 export const ShowcaseMediaItemSchema = z.object({
   type: z.enum(['image', 'video', 'gif']),
-  src: z.string().min(1),
+  src: MediaKeySchema,
   alt: LocalizedTextSchema,
   fullWidth: z.boolean().default(true),
   width: z.number().positive().optional(),
@@ -194,7 +194,7 @@ export const ShowcaseCaseSchema = z.object({
   category: z.enum(['branding', 'trabalhos']),
   description: LocalizedTextSchema.optional(),
   media: z.array(ShowcaseMediaItemSchema),
-  videoPreview: z.string().optional(),
+  videoPreview: MediaKeySchema.optional(),
 });
 
 /** Translatable fields (ADR 013), for `normalizeLocalized` and the migration. */

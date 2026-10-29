@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSafeDbDocumentPath } from './db-paths.ts';
+import { isSafeDbDocumentPath, isSiteImage } from './db-paths.ts';
 import {
   LocalizedLinesSchema,
   type LocalizedPaths,
@@ -62,6 +62,11 @@ export const DatabaseIndexSchema = z.object({
   mediaPrefixes: z.array(z.string().min(1)).optional(),
 });
 
+/** Imagem do Open Graph: key de mídia ou caminho do site, nunca uma URL de fora (#206). */
+export const SiteImageSchema = z.string().refine(isSiteImage, {
+  message: 'imagem inválida: key de mídia ou caminho do site (/images/…), sem URL nem travessia',
+});
+
 const AboutBlockSchema = z.object({
   kind: z.enum(['paragraph', 'staggered']),
   /** Whole block per locale: a translation rarely breaks into the same lines. */
@@ -100,8 +105,8 @@ export const SiteConfigSchema = z.object({
       name: z.string().min(1),
       jobTitle: localized(z.string().min(1), z.string()),
     }),
-    /** Storage key or site-relative path of the default Open Graph image. */
-    ogImage: z.string().min(1),
+    /** Storage key or site-relative path of the default Open Graph image (#206). */
+    ogImage: SiteImageSchema,
   }),
   about: AboutContentSchema,
 });

@@ -84,6 +84,23 @@ export function isSafeMediaKey(key: string): boolean {
 }
 
 /**
+ * Imagem do Open Graph (#206), sempre com extensão de imagem (jpg, png, webp, avif): uma key de
+ * mídia segura (`isSrcsetSafeMediaKey`) ou um caminho do próprio site (`/images/og-default.jpg`),
+ * que o `SeoHead` resolve contra `Astro.site`: começa com uma `/` só, segmentos simples, sem
+ * travessia.
+ */
+export function isSiteImage(value: string): boolean {
+  if (!/\.(jpe?g|png|webp|avif)$/i.test(value)) {
+    return false;
+  }
+  // Cada segmento começa com letra, dígito ou `_`: `.` e `..` nunca casam.
+  return (
+    isSrcsetSafeMediaKey(value) ||
+    /^\/[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/.test(value)
+  );
+}
+
+/**
  * Slug de projeto (#205): minúsculas e dígitos em grupos separados por `-`. É o que o admin aceita
  * no `PUT /api/showcase/:slug` e o que os `slugify` do admin (`apps/admin/src/lib/media-keys.ts`)
  * e do ingest (`src/ingest/names.ts`) produzem. O caminho da vitrine (`showcase/<slug>.json`) sai

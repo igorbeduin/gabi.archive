@@ -5,6 +5,8 @@
  */
 import { type ResolvedSiteConfig, resolveMediaUrl } from '@gabi/catalog';
 import { LOCALES, localizePath, ogLocaleOf } from '../../../lib/i18n';
+import { jsonLdSafe } from '../../../lib/json-ld';
+import { resolveOgImage } from '../../../lib/og-image';
 
 interface Props {
   title: string;
@@ -37,11 +39,7 @@ const fullTitle = site.titleTemplate.includes('%s')
 // Chave de storage (`showcase/…`) resolve pelo CDN; caminho do próprio site
 // (`/images/…`) resolve contra `Astro.site`.
 const rawImage = image || site.ogImage;
-const ogImage = /^https?:\/\//i.test(rawImage)
-  ? rawImage
-  : rawImage.startsWith('/')
-    ? new URL(rawImage, Astro.site).toString()
-    : resolveMediaUrl(rawImage);
+const ogImage = resolveOgImage(rawImage, Astro.site, resolveMediaUrl);
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -81,4 +79,5 @@ const jsonLd = {
 <meta name="twitter:description" content={pageDescription} />
 <meta name="twitter:image" content={ogImage} />
 
-<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+{/* Título e descrição vêm do banco: escapados para não fecharem o <script> (#183). */}
+<script type="application/ld+json" set:html={jsonLdSafe(jsonLd)} />

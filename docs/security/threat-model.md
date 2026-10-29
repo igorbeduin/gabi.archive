@@ -11,6 +11,7 @@ Ainda não há invariantes de segurança numeradas no `AGENTS.md` (a trama tem).
 | Banco de mídia e as mídias no R2 | Bucket R2 (ADR 010), lido pelo site a cada requisição e gravado pelo admin | Fonte de verdade do conteúdo: exclusão ou sobrescrita perde trabalho da Gabi (ADR 010: o admin é dono das exclusões) |
 | Admin (painel) | Cloudflare Pages + Functions (`apps/admin`), atrás do Access com JWT validado | Grava no R2; quem passa por ele muda o site |
 | Site público | Worker `gabi-archive` (`apps/web`), atrás do Access até o lançamento (ADR 011) | Público no lançamento: XSS ou link malicioso atinge visitantes |
+| Cota do Workers Analytics Engine | Conta Cloudflare, dividida com a trama (100.000 pontos por dia no plano gratuito, ADR 015) | Esgotada, as métricas dos dois projetos param; no plano pago, vira custo |
 | `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` | Secrets do GitHub Actions e da máquina do dono | Deploy, e escrita no bucket pelos CLIs (`packages/catalog/scripts/lib/r2.ts`) |
 | As regras do próprio agente | `.claude/`, `AGENTS.md`, `CONTEXT.md`, `docs/agents/`, `scripts/agent/`, `scripts/ci/`, `.github/`, `.githooks/`, os `package.json` e o lockfile | Quem muda a regra muda o que o agente faz sem supervisão |
 | O `gh` autenticado da sessão do agente | Máquina ou nuvem onde a execução roda | Escreve em qualquer repositório do dono |
@@ -35,6 +36,7 @@ Ainda não há invariantes de segurança numeradas no `AGENTS.md` (a trama tem).
 | Código que roda | `eval`, `new Function`, URL para host fora da allowlist | Só o review de segurança barra: o `agent:risk` sobe o risco (`ALLOWED_HOSTS` em `scripts/agent/security.ts`), é um piso que orienta o review, não uma barreira (sem testes de padrões proibidos, ver #182) |
 | Dependências | Pacote novo com script de instalação; vulnerabilidade conhecida | `agent:checks` (lockfile: script de instalação fora do `allowScripts`, que é só do dono, reprova; `npm audit --audit-level=high`: falha em produção e na cadeia de build, `astro`, `vite`, `wrangler`, `sass`, `sharp`, `ffmpeg-static`); roteiro: dependência nova e script de instalação são `needs-info` |
 | CI e deploy | Deploy sem validação | `scripts/ci/plan.mjs` (#164): no push da `main`, só pula a validação quando o `tree` é igual ao de um PR com o `ci.yml` verde; num PR, pula o E2E só quando a mudança é só documentação ou roteiro; `scripts/ci/plan.test.mjs` |
+| Métricas no Workers Analytics Engine (ADR 015, quando o binding entrar) | Dado sensível no ponto; volume vindo de fora gastando a cota da conta, que é dividida com a trama | Esquema sem e-mail, IP, cookie, caminho exato ou chave (`apps/*/tests/unit/metrics.test.ts`); métricas do admin só depois do Access; amostragem (`GABI_METRICS_SAMPLE`, no máximo 10% para `outra` e para qualquer resposta 404); a falha do WAE é engolida |
 | Regras do agente | Texto de issue mudando a regra; PR afrouxando a guarda | Roteiro (guardas, dois reviews); `scripts/agent/command.test.mjs` |
 
 ## Checklist rápido do review de segurança

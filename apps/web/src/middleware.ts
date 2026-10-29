@@ -8,65 +8,93 @@ import {
   httpDbReader,
 } from '@gabi/catalog/fetch';
 import { LOCALE_COOKIE, localeFromPath, localeRedirect } from './lib/i18n';
+import {
+  countingBucket,
+  firstPass,
+  type R2Stats,
+  sampleRate,
+  timedReader,
+  withRequestMetrics,
+} from './lib/metrics';
 
 /**
  * One database reader per request (ADR 011): the R2 binding in production,
  * the public R2 URL where there is no binding (dev, E2E). Documents are
  * memoised for this request only.
  */
-export const onRequest = defineMiddleware(async (context, next) => {
-  // First visit (or a saved EN choice) on a PT page: answer with the EN page
-  // before rendering anything, so there is no flash (#70, ADR 014).
-  if (context.request.method === 'GET' || context.request.method === 'HEAD') {
-    const target = localeRedirect({
-      pathname: context.url.pathname,
-      search: context.url.search,
-      cookie: context.cookies.get(LOCALE_COOKIE)?.value,
-      acceptLanguage: context.request.headers.get('accept-language'),
-    });
-    if (target) {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: target,
-          vary: 'Accept-Language, Cookie',
-          'cache-control': 'private, no-store',
-        },
+export const onRequest = defineMiddleware((context, next) => {
+  // Métricas de back (#160, ADR 015): tipo de página, status, duração e leituras do R2. Um
+  // `Astro.rewrite('/404')` ou a página de erro rodam o middleware de novo: a segunda passada não
+  // mede outra vez.
+  const nested = !firstPass(context.request, context.locals);
+  const stats: R2Stats = context.locals.metricsStats ?? { reads: 0, bytes: 0, ms: 0, indexMs: 0 };
+  context.locals.metricsStats = stats;
+  const handle = async (): Promise<Response> => {
+    // First visit (or a saved EN choice) on a PT page: answer with the EN page
+    // before rendering anything, so there is no flash (#70, ADR 014).
+    if (context.request.method === 'GET' || context.request.method === 'HEAD') {
+      const target = localeRedirect({
+        pathname: context.url.pathname,
+        search: context.url.search,
+        cookie: context.cookies.get(LOCALE_COOKIE)?.value,
+        acceptLanguage: context.request.headers.get('accept-language'),
       });
-    }
-  }
-
-  // Only the `production` environment binds the bucket (wrangler.jsonc).
-  const bucket = env.R2_BUCKET;
-  context.locals.db = createDb(bucket ? bucketDbReader(bucket) : httpDbReader());
-  // From the URL the visitor asked for: a rewrite to `/404` keeps the locale.
-  context.locals.locale = localeFromPath(context.originPathname ?? context.url.pathname);
-
-  try {
-    const response = await next();
-    // Sem prefixo, a mesma URL pode responder EN (redirect) ou PT conforme o
-    // navegador e o cookie: nenhum cache compartilhado pode guardar o PT.
-    if (context.locals.locale === 'pt' && !context.url.pathname.startsWith('/_')) {
-      response.headers.append('vary', 'Accept-Language, Cookie');
-      if (!response.headers.has('cache-control')) {
-        response.headers.set('cache-control', 'private');
+      if (target) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: target,
+            vary: 'Accept-Language, Cookie',
+            'cache-control': 'private, no-store',
+          },
+        });
       }
     }
-    return response;
-  } catch (err) {
-    if (err instanceof DbUnavailableError || err instanceof DbDocumentMissingError) {
-      console.error(err);
-      return new Response(UNAVAILABLE_HTML, {
-        status: 503,
-        headers: {
-          'content-type': 'text/html; charset=utf-8',
-          'cache-control': 'no-store',
-          'retry-after': '30',
-        },
-      });
+
+    // Only the `production` environment binds the bucket (wrangler.jsonc).
+    const bucket = env.R2_BUCKET;
+    context.locals.db = createDb(
+      timedReader(bucket ? bucketDbReader(countingBucket(bucket, stats)) : httpDbReader(), stats)
+    );
+    // From the URL the visitor asked for: a rewrite to `/404` keeps the locale.
+    context.locals.locale = localeFromPath(context.originPathname ?? context.url.pathname);
+
+    try {
+      const response = await next();
+      // Sem prefixo, a mesma URL pode responder EN (redirect) ou PT conforme o
+      // navegador e o cookie: nenhum cache compartilhado pode guardar o PT.
+      if (context.locals.locale === 'pt' && !context.url.pathname.startsWith('/_')) {
+        response.headers.append('vary', 'Accept-Language, Cookie');
+        if (!response.headers.has('cache-control')) {
+          response.headers.set('cache-control', 'private');
+        }
+      }
+      return response;
+    } catch (err) {
+      if (err instanceof DbUnavailableError || err instanceof DbDocumentMissingError) {
+        console.error(err);
+        return new Response(UNAVAILABLE_HTML, {
+          status: 503,
+          headers: {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'retry-after': '30',
+          },
+        });
+      }
+      throw err;
     }
-    throw err;
+  };
+  if (nested) {
+    return handle();
   }
+  return withRequestMetrics(
+    { pathname: context.url.pathname, method: context.request.method },
+    env.GABI_BACKEND,
+    stats,
+    handle,
+    { rate: sampleRate(context.url.pathname, env.GABI_METRICS_SAMPLE) }
+  );
 });
 
 // Sem conteúdo do mirror: se o R2 não responde, o site diz isso (#48).

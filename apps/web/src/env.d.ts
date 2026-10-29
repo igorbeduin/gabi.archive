@@ -29,6 +29,8 @@ declare namespace App {
     db: import('@gabi/catalog/fetch').Db;
     /** Locale of this request (ADR 013); read bilingual documents with `localizeDocument`. */
     locale: import('@gabi/catalog').Locale;
+    /** Leituras do R2 medidas nesta requisição (#160); presente = o middleware já mede (rewrite). */
+    metricsStats?: import('./lib/metrics').R2Stats;
   }
 }
 
@@ -36,5 +38,9 @@ declare namespace App {
 declare module 'cloudflare:workers' {
   export const env: {
     R2_BUCKET?: import('@gabi/catalog/fetch').DbBucket;
+    /** Métricas de back no Analytics Engine (#160, ADR 015); ausente = desligadas. */
+    GABI_BACKEND?: import('./lib/metrics').MetricsDataset;
+    /** Taxa de amostragem das métricas de back, de 0 a 1 (ADR 015); ausente = 1. */
+    GABI_METRICS_SAMPLE?: string;
   };
 }

@@ -32,6 +32,7 @@ export function expect(actual) {
         negate
           ? assert.notDeepStrictEqual(actual, expected)
           : assert.deepStrictEqual(actual, expected),
+      toBeNull: () => check(actual === null, `${JSON.stringify(actual)} é null`),
       toContain: (item) =>
         check(actual.includes(item), `${JSON.stringify(actual)} contém ${JSON.stringify(item)}`),
       toBeGreaterThan: (n) => check(actual > n, `${actual} > ${n}`),

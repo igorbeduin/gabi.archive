@@ -514,7 +514,7 @@ describe('validações de segurança no roteiro (#175)', async () => {
     assert.match(command, /- Segurança: risco <baixo \| médio \| alto> \(`agent:risk`\)/);
     assert.match(
       command,
-      /sem `agent-security` `ok` no `head\.sha` ou com o `agent:checks` reprovado/
+      /sem `agent-quality` ou `agent-security` `ok` no `head\.sha`, ou com o `agent:checks` ou o `agent:quality` reprovado/
     );
     // Segredo de várias linhas sai com o arquivo inteiro, nunca só a linha acusada.
     assert.match(run, /tire \*\*o arquivo inteiro\*\* do diff/);
@@ -657,7 +657,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     assert.match(local, /`<!-- agent-local-ci: ok sha=<sha curto> -->`/);
     assert.match(
       local,
-      /`<!-- agent-review: ok sha=<sha curto> -->` e `<!-- agent-security: ok sha=<sha curto> -->`/
+      /`<!-- agent-review: ok sha=<sha curto> -->`, `<!-- agent-quality: ok sha=<sha curto> -->` e `<!-- agent-security: ok sha=<sha curto> -->`/
     );
     // #173: ao entregar, troca agent-wip por agent-delivered (primeiro aplica, depois tira).
     assert.match(local, /\*\*troque `agent-wip` por `agent-delivered`\*\* \(#173/);
@@ -989,5 +989,56 @@ describe('agent-delivered (#173) nos roteiros', async () => {
       assert.ok(!text.includes('agent-delivered'));
       assert.match(text, /github\.event\.label\.name == 'ready-for-agent'/);
     }
+  });
+});
+
+describe('qualidade, desempenho e arquitetura (#176, irmã da trama#140)', () => {
+  const step = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+  const local = read('.claude/commands/work-next-issue-local.md');
+  const publish = read('.claude/commands/publicar-lote.md');
+
+  it('agent:quality existe e está na execução, no merge, no relatório, no lote e na publicação', () => {
+    assert.equal(pkg.scripts['agent:quality'], 'node scripts/agent/quality-checks.ts');
+    assert.ok(existsSync(join(ROOT, 'scripts/agent/quality-baseline.json')));
+    assert.match(
+      command,
+      /\| `<!-- agent-quality: ok sha=<sha> -->` \/ `<!-- agent-quality: findings sha=<sha> -->`/
+    );
+    assert.match(
+      step(4),
+      /\*\*Review de qualidade \(#176, irmã da trama#140\), junto com o de código:\*\*/
+    );
+    for (const item of [
+      'aderência aos ADRs e ao `AGENTS.md`',
+      'nomes e idioma do código',
+      'simplicidade (a menor mudança que resolve)',
+      'acessibilidade na interface',
+      'testes legíveis',
+    ]) {
+      assert.ok(step(4).includes(item), item);
+    }
+    assert.match(step(4), /\*\*Checagens de qualidade\*\* \(`npm run -s agent:quality`, #176\)/);
+    assert.match(
+      step(4),
+      /\*\*Subir\*\* a linha de base ou o orçamento é decisão do dono \(`needs-info`\)/
+    );
+    assert.match(step(5), /\*\*com o review de qualidade `ok` no `head\.sha`\*\*/);
+    assert.match(step(4), /quem sobe é o dono, num commit dele na `main`, fora do PR do agente/);
+    assert.match(step(4), /a complexidade que desce num arquivo que o diff não mudou/);
+    assert.match(step(4), /Mudar o que a checagem mede também é decisão do dono: `SOURCE_DIRS`/);
+    assert.match(
+      read('docs/security/threat-model.md'),
+      /\| Checagens de qualidade \(`agent:quality`, #176\)/
+    );
+    assert.match(
+      step(5),
+      /\*\*com o `npm run -s agent:quality` saindo com código 0 no `head\.sha`\*\*/
+    );
+    assert.match(command, /^- Qualidade: checagens <ok, ou o que falhou> \(`agent:quality`\)/m);
+    assert.match(local, /código e qualidade \(#176\) pelo mesmo subagente sem contexto/);
+    assert.match(local, /depois dos builds, `npm run -s agent:quality` com código 0/);
+    assert.match(publish, /`<!-- agent-quality: ok sha=<ponta> -->`/);
+    assert.match(publish, /rode `npm run -s agent:quality` na ponta/);
+    assert.match(agents, /\*\*Qualidade, desempenho e arquitetura\*\* \(#176, irmã da trama#140\)/);
   });
 });

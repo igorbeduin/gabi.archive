@@ -1,0 +1,46 @@
+{
+  "bundle": {
+    "apps/web/dist/client": {
+      "jsBytes": 298427,
+      "cssBytes": 91665
+    },
+    "apps/web/dist/server": {
+      "jsBytes": 941490,
+      "cssBytes": 0
+    },
+    "apps/admin/dist": {
+      "jsBytes": 148973,
+      "cssBytes": 10235
+    }
+  },
+  "complexity": {
+    "apps/admin/functions/api/media/orphans.ts": 1,
+    "apps/admin/src/lib/archive-board.ts": 3,
+    "apps/admin/src/lib/colagens-board.ts": 2,
+    "apps/admin/src/lib/directory-board.ts": 4,
+    "apps/admin/src/lib/halo-title.ts": 3,
+    "apps/admin/src/lib/music-board.ts": 5,
+    "apps/admin/src/lib/site-board.ts": 1,
+    "apps/web/src/components/pages-content/Colagens/colagens-export.ts": 1,
+    "apps/web/src/components/ui/CollageEditable/collage-editable-config.ts": 1,
+    "apps/web/src/components/ui/CollageEditable/collage-editable.ts": 5,
+    "apps/web/src/components/ui/CollageEditable/collage-home-persist.ts": 1,
+    "apps/web/src/components/ui/TextComposition/text-composition.ts": 1,
+    "apps/web/src/components/ui/TiltOnScroll/tilt-on-scroll.ts": 1,
+    "apps/web/src/lib/halo-title.ts": 3,
+    "apps/web/src/lib/i18n.ts": 1,
+    "apps/web/src/lib/pixel-trail.ts": 1,
+    "apps/web/src/middleware.ts": 1,
+    "apps/web/tests/e2e/home-collage-inspector.spec.ts": 1,
+    "apps/web/tests/e2e/m6-06-portfolio-pages.spec.ts": 1,
+    "packages/catalog/scripts/check.ts": 1,
+    "packages/catalog/scripts/ingest.ts": 1,
+    "packages/catalog/scripts/lib/media.ts": 1,
+    "packages/catalog/src/ingest/plan-archive.ts": 1,
+    "packages/catalog/src/ingest/plan-colagens.ts": 1,
+    "packages/catalog/src/ingest/plan-projects.ts": 2,
+    "scripts/agent/security.ts": 3,
+    "scripts/agent/select.mjs": 2,
+    "scripts/agent/triage.test.mjs": 1
+  }
+}

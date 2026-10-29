@@ -4,8 +4,21 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cloudflare from '@astrojs/cloudflare';
 import { defineConfig } from 'astro/config';
+import { loadEnv } from 'vite';
+import { productionBaseProblems } from './src/lib/production-base.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Um build de produção não sai com o banco ou a mídia em `localhost` (#193). As outras camadas,
+// para o `dist` dos E2E (#191) não chegar à produção, estão no `wrangler.jsonc` e no
+// `npm run deploy`. O `loadEnv` lê os `.env*` de produção e põe o `process.env` por cima, como o
+// próprio build.
+if (process.env.CLOUDFLARE_ENV === 'production') {
+  const problems = productionBaseProblems(loadEnv('production', __dirname, 'PUBLIC_'));
+  if (problems.length > 0) {
+    throw new Error(`Build de produção recusado (#193):\n- ${problems.join('\n- ')}`);
+  }
+}
 
 export default defineConfig({
   site: 'https://gabi.archive',

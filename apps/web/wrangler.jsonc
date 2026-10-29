@@ -6,7 +6,12 @@
 // com `CLOUDFLARE_ENV=production` (ver `pages:build` / `deploy`).
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "gabi-archive",
+  // Não é o Worker de produção (#193): um `wrangler deploy` direto de um build que não é o de
+  // produção (o `dist` dos E2E lê o banco em `localhost`) cai neste nome, não no site. A produção
+  // é só o `env.production`, com o nome, o bucket e tudo o que ela usa declarado lá.
+  "name": "gabi-archive-local",
+  // Sem URL pública: um deploy por engano não fica fora do Access (a produção liga no env).
+  "workers_dev": false,
   "main": "@astrojs/cloudflare/entrypoints/server",
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },

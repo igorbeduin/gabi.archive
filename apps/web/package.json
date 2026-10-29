@@ -21,7 +21,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "build:production": "CLOUDFLARE_ENV=production astro build",
-    "deploy": "npm run build:production && wrangler deploy"
+    "deploy": "npm run build:production && node scripts/assert-production-dist.mjs && wrangler deploy"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.1",
@@ -46,6 +46,7 @@
     "storybook": "^10.6.5",
     "ttf2woff2": "^8.0.1",
     "typescript": "^6.0.3",
+    "vite": "^8.3.4",
     "vitest": "^4.1.10",
     "wrangler": "^4.151.3"
   }

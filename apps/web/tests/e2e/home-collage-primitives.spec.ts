@@ -119,6 +119,22 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
           { timeout: 8000 }
         )
         .toBe('tilted');
+      // O ângulo assentado (#184), medido ainda com o wheel ligado: parado, o `idle` vem em 150 ms
+      // e o tilt começa a voltar. Com `down`, o rótulo artista (`invert`) gira +8°.
+      // Da matriz `matrix(a, b, c, d, …)` de uma rotação θ, θ = atan2(b, a).
+      const measured = await tilt.evaluate((el) => {
+        const m = getComputedStyle(el).transform.match(/^matrix\(([^,]+),\s*([^,]+),/);
+        return {
+          deg: m ? (Math.atan2(Number(m[2]), Number(m[1])) * 180) / Math.PI : Number.NaN,
+          angle: Number(el.getAttribute('data-tilt-angle')),
+          invert: el.getAttribute('data-tilt-invert') === 'true',
+        };
+      });
+      expect(measured.angle).toBe(8);
+      expect(measured.invert).toBe(true);
+      expect(Math.abs(measured.deg - 8)).toBeLessThan(1);
+      // Menor que o chaveiro (`ROTATION_DEG = 18` no StarKeychain).
+      expect(Math.abs(measured.deg)).toBeLessThan(18);
     } finally {
       // Não deixa um erro ao parar (página fechada) esconder o erro do poll.
       await stopWheeling().catch(() => {});
@@ -146,41 +162,46 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(pearls).toHaveAttribute('data-tilt-fade', '0');
     await expect(pearls).toHaveAttribute('data-tilt-bound', 'true');
 
-    await expect
-      .poll(
-        async () => {
-          await wheelEvent(page, 120);
-          const state = await pearls.evaluate((el) => {
-            const tiltAttr = el.getAttribute('data-scroll-tilt');
-            const raw =
-              el.style.getPropertyValue('--tilt-on-scroll-tilt').trim() ||
-              getComputedStyle(el).getPropertyValue('--tilt-on-scroll-tilt').trim() ||
-              '0';
-            const tiltAmt = Number.parseFloat(raw);
-            const fadeRaw =
-              el.style.getPropertyValue('--tilt-on-scroll-fade').trim() ||
-              getComputedStyle(el).getPropertyValue('--tilt-on-scroll-fade').trim() ||
-              '0';
-            const fade = Number.parseFloat(fadeRaw);
-            const opacity = Number.parseFloat(getComputedStyle(el).opacity);
-            return {
-              tiltAttr,
-              tiltAmt: Number.isFinite(tiltAmt) ? tiltAmt : 0,
-              fade: Number.isFinite(fade) ? fade : 0,
-              opacity: Number.isFinite(opacity) ? opacity : 1,
-              transform: getComputedStyle(el).transform,
-            };
-          });
-          const rotated =
-            state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
-          const noFade = state.fade === 0 && state.opacity > 0.95;
-          return (state.tiltAttr === 'down' || state.tiltAmt > 0.5) && rotated && noFade
-            ? 'tilted-opaque'
-            : 'idle';
-        },
-        { timeout: 3000 }
-      )
-      .toBe('tilted-opaque');
+    // Wheel contínuo na própria página, como no tilt (#167, #184).
+    const stopWheeling = await keepWheeling(page, 120);
+    try {
+      await expect
+        .poll(
+          async () => {
+            const state = await pearls.evaluate((el) => {
+              const tiltAttr = el.getAttribute('data-scroll-tilt');
+              const raw =
+                el.style.getPropertyValue('--tilt-on-scroll-tilt').trim() ||
+                getComputedStyle(el).getPropertyValue('--tilt-on-scroll-tilt').trim() ||
+                '0';
+              const tiltAmt = Number.parseFloat(raw);
+              const fadeRaw =
+                el.style.getPropertyValue('--tilt-on-scroll-fade').trim() ||
+                getComputedStyle(el).getPropertyValue('--tilt-on-scroll-fade').trim() ||
+                '0';
+              const fade = Number.parseFloat(fadeRaw);
+              const opacity = Number.parseFloat(getComputedStyle(el).opacity);
+              return {
+                tiltAttr,
+                tiltAmt: Number.isFinite(tiltAmt) ? tiltAmt : 0,
+                fade: Number.isFinite(fade) ? fade : 0,
+                opacity: Number.isFinite(opacity) ? opacity : 1,
+                transform: getComputedStyle(el).transform,
+              };
+            });
+            const rotated =
+              state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+            const noFade = state.fade === 0 && state.opacity > 0.95;
+            return (state.tiltAttr === 'down' || state.tiltAmt > 0.5) && rotated && noFade
+              ? 'tilted-opaque'
+              : 'idle';
+          },
+          { timeout: 8000 }
+        )
+        .toBe('tilted-opaque');
+    } finally {
+      await stopWheeling().catch(() => {});
+    }
   });
 
   test('wheel scrolling on home triggers direction flags and keychain reaction', async ({
@@ -337,23 +358,29 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(rotate).toBeVisible();
     await expect(rotate).toHaveAttribute('data-rotate-bound', 'true');
 
-    await expect
-      .poll(
-        async () => {
-          await wheelEvent(page, 120);
-          const state = await rotate.evaluate((el) => {
-            const rotateAttr = el.getAttribute('data-scroll-rotate');
-            const transform = getComputedStyle(el).transform;
-            return {
-              rotateAttr,
-              transform,
-            };
-          });
-          const spun = state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
-          return state.rotateAttr === 'spinning' && spun ? 'spinning' : 'idle';
-        },
-        { timeout: 3000 }
-      )
-      .toBe('spinning');
+    // Wheel contínuo na própria página, como no tilt (#167, #184).
+    const stopWheeling = await keepWheeling(page, 120);
+    try {
+      await expect
+        .poll(
+          async () => {
+            const state = await rotate.evaluate((el) => {
+              const rotateAttr = el.getAttribute('data-scroll-rotate');
+              const transform = getComputedStyle(el).transform;
+              return {
+                rotateAttr,
+                transform,
+              };
+            });
+            const spun =
+              state.transform !== 'none' && state.transform !== 'matrix(1, 0, 0, 1, 0, 0)';
+            return state.rotateAttr === 'spinning' && spun ? 'spinning' : 'idle';
+          },
+          { timeout: 8000 }
+        )
+        .toBe('spinning');
+    } finally {
+      await stopWheeling().catch(() => {});
+    }
   });
 });

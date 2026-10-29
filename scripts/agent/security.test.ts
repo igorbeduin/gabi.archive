@@ -278,11 +278,6 @@ describe('classifyRisk', () => {
       ['scripts/dev-all.test.mjs', 'teste do `dev:all` local'],
       ['apps/web/README.md', 'documentação'],
       ['apps/admin/README.md', 'documentação'],
-      // Arquivos exatos: um `tasks.json` novo com `runOn: folderOpen` precisa de classificação.
-      ['apps/web/.vscode/extensions.json', 'configuração do editor, sem tarefa automática'],
-      ['apps/web/.vscode/launch.json', 'configuração do editor, sem tarefa automática'],
-      ['apps/web/.vscode/settings.json', 'configuração do editor, sem tarefa automática'],
-      ['apps/web/.vscode/tasks.json', 'configuração do editor, sem tarefa automática'],
       ['apps/admin/.env.example', 'exemplo de env, sem segredo'],
     ]);
     const exempt = (path: string) =>
@@ -306,6 +301,7 @@ describe('classifyRisk', () => {
       'packages/styles/_variables.scss',
       'packages/catalog/db/db.json',
       'apps/web/.storybook/main.ts',
+      'apps/web/.vscode/tasks.json',
     ]) {
       expect(risk(path).level, path).toBe('alto');
     }

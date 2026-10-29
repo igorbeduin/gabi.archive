@@ -48,6 +48,8 @@ export const GUARDS = [
   '.githooks/',
   // Roda na máquina do agente, com os tokens dela, no `build-storybook` do `agent:quality` (#209).
   'apps/web/.storybook/',
+  // O VS Code roda tarefas e binários configurados aqui ao abrir a pasta (#209).
+  'apps/web/.vscode/',
   'package.json',
   'package-lock.json',
   'apps/web/package.json',

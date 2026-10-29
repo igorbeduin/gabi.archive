@@ -8,8 +8,6 @@ Você trabalha a fila deste repositório **numa sessão local**, com o dono acom
 
 Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escolha pela fila, as marcas, os reviews, o relatório e o que nunca fazer. Muda só o que está aqui: **sem PR por issue, sem merge, sem esperar o CI do GitHub, sem push na `main` sem a ordem do dono.**
 
-**Enquanto o workflow `agent-wake.yml` existir na `main` (até a publicação da #138, que o tira):** nunca aplique `ready-for-agent`, nem tire `on-hold`, `needs-info` ou `agent-blocked` de uma issue que tenha `ready-for-agent`: cada uma dessas mudanças dispara o workflow e gasta minutos. Issue nova aberta no lote (achado, bug, ação humana) leva `needs-triage` (ou `ready-for-human`) e o tipo; quem aplica `ready-for-agent` é o dono.
-
 ## 0. Antes de começar
 
 1. **Modo do agente:** leia o modo com o comando do passo 0 do roteiro remoto. **Só comece com `author` `OWNER` e `mode` `local`.** Qualquer outra saída (`remote`, `paused`, `inválida` ou sem issue de modo do dono, já que as de outro autor são descartadas; todas valem `remote` ou param a fila) não começa: peça ao dono para trocar o modo para `local` editando a primeira linha do corpo da issue de modo (`<!-- agent-mode: local since=<data> by=<login> -->`; sem a issue, ele a cria com a label `agent-mode`). Com `local`, uma sessão da nuvem que acorde encerra sem trabalhar: as duas não trabalham a mesma fila ao mesmo tempo. Ao terminar o lote, lembre o dono de voltar para `remote`, se for o caso. **Releia o modo antes de cada claim** (item 1.3): se deixou de ser `local` (a issue foi editada, fechada ou perdeu a label), pare e avise o dono.
@@ -54,7 +52,6 @@ Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escol
 - Abrir PR por issue, ou fazer merge.
 - `git push` na `main` sem a ordem explícita do dono ("publicar"): o push é o `/publicar-lote` (`.claude/commands/publicar-lote.md`).
 - Retomar ou refazer uma issue já entregue no lote (`agent-delivered`, ou `agent-local-ci: ok` depois do último claim).
-- Aplicar `ready-for-agent`, ou tirar `on-hold`, `needs-info` ou `agent-blocked` de uma issue com `ready-for-agent`, enquanto o `agent-wake.yml` existir na `main` (#138).
 - Criar uma segunda issue de lote, ou um segundo comentário de status, em vez de reaproveitar o que existe.
 - Dar a CI local por verde sem o código de saída de cada passo, ou rodar localmente um comando do `ci.yml` fora da lista do item 0.3 sem perguntar.
 - Mexer numa issue com execução viva de outra sessão, da nuvem ou local.

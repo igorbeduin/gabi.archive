@@ -728,18 +728,25 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     );
   });
 
-  it('local: não aplica ready-for-agent enquanto o agent-wake.yml existir na main (#138)', () => {
-    // O workflow sai nesta branch (#138), mas continua na `main` até a publicação: a regra fica
-    // até lá, e a retirada dela depois da publicação é a #199.
-    assert.match(
-      local,
-      /\*\*Enquanto o workflow `agent-wake\.yml` existir na `main` \(até a publicação da #138, que o tira\):\*\* nunca aplique `ready-for-agent`/
-    );
-    assert.match(
-      local,
-      /^- Aplicar `ready-for-agent`[^\n]*enquanto o `agent-wake\.yml` existir na `main`/m
-    );
-    assert.match(agents, /o lote \*\*não aplica `ready-for-agent`\*\*/);
+  it('local: sem a regra temporária do agent-wake.yml, que saiu com a #138 (#199)', () => {
+    // O workflow saiu (#138) e chega à `main` no mesmo lote: issue nova do lote volta à regra
+    // genérica do roteiro, e nenhum texto de regra condiciona labels à existência dele.
+    const docs = [
+      ...readdirSync(join(ROOT, '.claude/commands')).map((n) => `.claude/commands/${n}`),
+      ...readdirSync(join(ROOT, 'docs/agents')).map((n) => `docs/agents/${n}`),
+      'AGENTS.md',
+      'CLAUDE.md',
+      'README.md',
+    ].filter((path) => path.endsWith('.md') && existsSync(join(ROOT, path)));
+    for (const doc of docs) {
+      const text = read(doc);
+      assert.doesNotMatch(text, /agent-wake\.yml\b[^.\n]*\b(existir|enquanto)/, doc);
+      assert.doesNotMatch(text, /não aplica[^\n]*`ready-for-agent`/, doc);
+      assert.doesNotMatch(text, /quem aplica `ready-for-agent` é o dono/, doc);
+    }
+    // A regra genérica de bug achado, no roteiro remoto (que o local herda) e no AGENTS.md.
+    assert.match(command, /Bug → `ready-for-agent` \+ `bug` \+ `P2`/);
+    assert.match(agents, /Bug → `ready-for-agent` \+ `bug` \+ `P2`/);
   });
 
   it('publicar: a ordem só vale do dono no chat; reviews e checks na ponta; push literal; trava só com deploy feito', () => {

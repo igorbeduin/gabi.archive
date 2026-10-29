@@ -230,7 +230,6 @@ Roteiro: `.claude/commands/work-next-issue-local.md`; publicação: `.claude/com
 - Na issue: a marca `<!-- agent-local-ci: ok sha=… -->`, o relatório com a origem `runner=local`, e o `agent-wip` trocado por `agent-delivered` ao entregar (#173): a fila deixa a issue de fora até a publicação, que tira a label.
 - Uma issue `Lote AAAA-MM-DD` (label `agent-lote`) com **um** comentário de status, sempre editado, nunca recriado.
 - `git merge origin/main` na branch de lote sempre que a `main` andar, nunca `rebase`.
-- Enquanto o workflow `agent-wake.yml` existir na `main` (até a publicação da #138, que o tira; quem dispara a tarefa é o relógio da trama, `docs/agents/agent-wake.md`): o lote **não aplica `ready-for-agent`** nem tira as labels de espera de uma issue que a tenha, porque cada mudança dispara o workflow.
 
 ### Armadilhas conhecidas
 

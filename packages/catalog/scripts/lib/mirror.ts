@@ -29,8 +29,19 @@ export const MIRROR_DIR = process.env.GABI_DB_DIR
   ? path.resolve(process.env.GABI_DB_DIR)
   : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../db');
 
+/** O caminho no mirror; fora do `MIRROR_DIR` (travessia, absoluto), lança antes de tocar no disco (#201). */
 export function mirrorPath(documentPath: string): string {
-  return path.join(MIRROR_DIR, documentPath);
+  const resolved = path.resolve(MIRROR_DIR, documentPath);
+  const relative = path.relative(MIRROR_DIR, resolved);
+  if (
+    relative === '' ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error(`caminho fora do mirror (#201): ${documentPath}`);
+  }
+  return resolved;
 }
 
 export async function readMirrorJson(documentPath: string): Promise<unknown | null> {

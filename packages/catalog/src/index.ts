@@ -6,6 +6,7 @@ export {
   type DirectoryCategory,
   dbObjectKey,
   isCatalogName,
+  isSafeDbDocumentPath,
   MEDIA_PREFIXES,
 } from './db-paths';
 export {

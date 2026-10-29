@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSafeDbDocumentPath } from './db-paths.ts';
 import {
   LocalizedLinesSchema,
   type LocalizedPaths,
@@ -15,9 +16,14 @@ import {
  * see `schemas.ts`.
  */
 
+/** Caminho relativo ao prefixo `catalogs/`, nunca fora dele (#201): o `db:pull` grava por ele. */
+const DbDocumentPathSchema = z.string().refine(isSafeDbDocumentPath, {
+  message: 'caminho de documento inválido: relativo a catalogs/, terminado em .json, sem travessia',
+});
+
 export const DbDocumentRefSchema = z.object({
   /** Path relative to the `catalogs/` prefix. */
-  path: z.string().min(1),
+  path: DbDocumentPathSchema,
   count: z.number().int().nonnegative().optional(),
   updatedAt: z.string().optional(),
 });
@@ -25,7 +31,7 @@ export const DbDocumentRefSchema = z.object({
 export const DbProjectRefSchema = z.object({
   slug: z.string().min(1),
   category: z.enum(['branding', 'trabalhos']),
-  path: z.string().min(1),
+  path: DbDocumentPathSchema,
   title: z.string().optional(),
   updatedAt: z.string().optional(),
 });

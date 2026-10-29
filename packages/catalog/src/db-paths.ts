@@ -84,6 +84,20 @@ export function isSafeMediaKey(key: string): boolean {
 }
 
 /**
+ * Caminho de documento do banco, relativo ao prefixo `catalogs/` (#201): segmentos simples
+ * (letras, dígitos, `.`, `_`, `-`) separados por `/`, terminando em `.json`. Recusa travessia,
+ * caminho absoluto, `\\` e URL: o `db:pull` grava cada documento do índice no mirror local por
+ * esse caminho, e o site e o admin o leem no bucket.
+ */
+export function isSafeDbDocumentPath(documentPath: string): boolean {
+  // Cada segmento começa com letra, dígito ou `_`: `.` e `..` nunca casam.
+  return (
+    documentPath.length <= 512 &&
+    /^[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*\.json$/.test(documentPath)
+  );
+}
+
+/**
  * Key de imagem que o site pode servir no `src` e no `srcset` (#192, #197): de mídia (prefixo
  * conhecido, sem travessia, nunca uma URL absoluta) e sem espaço nem vírgula, os separadores de
  * candidatos do `srcset`. O schema do Acervo e das Colagens a exige, e o site a confere de novo.

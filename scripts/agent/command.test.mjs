@@ -821,7 +821,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     assert.match(publish, /tire `agent-delivered` \(e `agent-wip`, nos lotes de antes da #173\)/);
     assert.match(
       publish,
-      /^- Tirar `agent-delivered` \(ou `agent-wip`\) antes de o CI do push terminar verde com o deploy feito\.$/m
+      /^- Tirar `agent-delivered` \(ou `agent-wip`\) antes de o CI do push terminar verde com o deploy feito, ou, no caminho do passo 2\.3, antes da conferência da produção\.$/m
     );
     assert.match(agents, /#### Modo local \(sessão na máquina do dono, em lote\)/);
     assert.match(
@@ -1271,5 +1271,71 @@ describe('AGENTS.md cita só branches que existem (#169)', () => {
     assert.match(untouchable, /- \*\*A branch `poc-structure`\*\*/);
     assert.doesNotMatch(untouchable, /\bmaster\b/);
     assert.match(untouchable, /não é para trabalho novo nem é apagada/);
+  });
+});
+
+describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () => {
+  const publish = read('.claude/commands/publicar-lote.md');
+  const step = (n) => publish.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+  const actionsDown = step(2).split(/^3\. \*\*Actions indisponível\*\*/m)[1] ?? '';
+  const never = publish.split(/^## Nunca$/m)[1] ?? '';
+
+  it('o passo 2.3 só vale com o OK do dono no chat e a detecção estrita do run recusado', () => {
+    assert.ok(actionsDown, 'passo 2.3 "Actions indisponível"');
+    assert.match(actionsDown, /só vale com \*\*o OK do dono no chat desta sessão\*\*/);
+    assert.match(actionsDown, /sai `completed` com `conclusion` `failure`/);
+    assert.match(actionsDown, /`quality`\) sai `failure` com `steps` `0`/);
+    assert.match(actionsDown, /saem `skipped`, ou `failure` com `steps` `0`/);
+    assert.match(actionsDown, /check-runs\/<id do job>\/annotations/);
+    assert.match(actionsDown, /lista de jobs vazia, `startup_failure`, `cancelled`/);
+    assert.match(
+      step(2),
+      /Run recusado sem runner .*: só o caminho do passo 2\.3, com o OK do dono/
+    );
+  });
+
+  it('prova = passo 1.2 no sha publicado; o deploy manual é só do dono, sem token no ambiente', () => {
+    assert.match(actionsDown, /\*\*Prova:\*\* a do passo 1\.2 no sha publicado/);
+    assert.match(
+      actionsDown,
+      /\*\*Deploy manual: só do dono\.\*\* O agente nunca age na Cloudflare/
+    );
+    assert.match(actionsDown, /git worktree add --detach \.\.\/gabi\.archive-deploy origin\/main/);
+    assert.match(
+      actionsDown,
+      /`git rev-parse HEAD` dá `<sha>` e que `git status --porcelain` sai vazio/
+    );
+    assert.match(actionsDown, /`npm ci` e o build \*\*sem o token no ambiente\*\*/);
+    // `npm run deploy:web -- --message` deixaria o --message com o npm; o -w o entrega ao wrangler.
+    assert.match(actionsDown, /`npm -w @gabi\/web run deploy -- --message <sha>`/);
+    assert.match(actionsDown, /assert-production-dist\.mjs`, #193/);
+    assert.match(actionsDown, /`npm run pages:deploy:admin`/);
+    assert.match(
+      read('apps/web/package.json'),
+      /"deploy": "npm run build:production && node scripts\/assert-production-dist\.mjs && wrangler deploy"/
+    );
+  });
+
+  it('conferência da produção e rerun obrigatório numa issue ready-for-human', () => {
+    assert.match(actionsDown, /\*\*Conferência da produção\*\*/);
+    assert.match(actionsDown, /respondem 200/);
+    assert.match(actionsDown, /`npm run db:check -- --remote` com código 0/);
+    assert.match(actionsDown, /\*\*Rerun obrigatório:\*\* abra uma issue `ready-for-human`/);
+    assert.match(actionsDown, /`evento: sua-vez`/);
+    assert.match(actionsDown, /"publicado sem CI do GitHub; rerun pendente em #N"/);
+    assert.match(
+      actionsDown,
+      /\*\*Rerun vermelho\*\* é "Falha" \(passo 3\): a correção vai num lote novo, com `Refs`/
+    );
+    assert.match(step(3), /\*\*Publicado sem CI do GitHub\*\*/);
+    assert.match(step(3), /A issue do lote \*\*fecha como sempre\*\*/);
+  });
+
+  it('Nunca: seguir o 2.3 sem o OK, rodar o deploy, pedir o token', () => {
+    assert.match(
+      never,
+      /^- Seguir o passo 2\.3 sem o OK do dono no chat desta sessão; rodar o deploy ou o `wrangler` contra a conta; pedir ao dono que cole ou exporte o token\.$/m
+    );
+    assert.match(never, /no caminho do passo 2\.3, antes da conferência da produção/);
   });
 });

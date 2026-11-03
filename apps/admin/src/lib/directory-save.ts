@@ -94,7 +94,8 @@ export function invalidCaseReason(err: unknown): string {
     const path = (issue.path ?? []).map(String).join('.');
     return path ? `${path}: ${issue.message}` : issue.message;
   }
-  return err instanceof Error ? err.message : String(err);
+  const message = err instanceof Error ? err.message : String(err);
+  return message || 'documento fora do formato';
 }
 
 /** Aviso da board: salvar grava um case vazio (válido) no lugar de cada inválido. */

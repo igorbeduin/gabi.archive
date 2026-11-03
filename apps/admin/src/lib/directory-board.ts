@@ -155,8 +155,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   const saveBtn = root.querySelector('[data-action="save"]');
   const loadNoticeEl = root.querySelector('[data-load-notice]');
 
+  /** Cases inválidos que a board carregou vazios e ainda não regravou (#215). */
+  let invalidCases: InvalidCase[] = [];
+
   /** Aviso fixo dos cases inválidos que a board carregou vazios (#215). */
-  function renderLoadNotice(invalid: readonly InvalidCase[]) {
+  function renderLoadNotice(invalid: InvalidCase[]) {
+    invalidCases = invalid;
     if (!(loadNoticeEl instanceof HTMLElement)) {
       return;
     }
@@ -455,7 +459,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       versions.set(entry.slug, entry.version);
       if (entry.showcase) {
         loaded[entry.slug] = entry.showcase;
-      } else if ('reason' in entry && entry.reason) {
+      } else if ('reason' in entry && entry.reason !== undefined) {
         invalid.push({ slug: entry.slug, reason: entry.reason });
       }
     }
@@ -682,6 +686,19 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         showToast(root, 'Envie o fundo de hover de cada projeto novo antes de salvar.');
         return;
       }
+      // Regravar um case inválido apaga o texto dele: só com o ok de quem salva (#215).
+      const listedSlugs = new Set(current.order.map((entry) => current.items[entry]?.slug));
+      const overwritten = invalidCases.filter(({ slug }) => listedSlugs.has(slug));
+      if (
+        overwritten.length > 0 &&
+        !window.confirm(
+          `Salvar troca por um case vazio o case inválido de: ${overwritten
+            .map(({ slug }) => slug)
+            .join(', ')}. O texto dele se perde (as mídias ficam no bucket). Continuar?`
+        )
+      ) {
+        return;
+      }
       saving = true;
       markDirty(dirty);
       try {
@@ -772,6 +789,13 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             pendingCaseDeletes.delete(slug);
           }
         }
+        // Case inválido já regravado (ou removido) sai do aviso, mesmo com o
+        // índice ainda falhando por outro documento.
+        renderLoadNotice(
+          invalidCases.filter(
+            ({ slug }) => result.failedPuts.includes(slug) || result.failedDeletes.includes(slug)
+          )
+        );
         if (!isCleanSave(result)) {
           // A board continua suja: salvar de novo regrava tudo.
           renderList();
@@ -789,7 +813,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           );
           return;
         }
-        renderLoadNotice([]);
         // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.
         const leftover = await janitor.afterSave(mediaState(current));
         markDirty(leftover.length > 0);

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseShowcaseCase } from '@gabi/catalog';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { documentVersion } from '../../src/lib/document-version';
 import { mockCatalogApi } from './fixtures/catalog-mock';
 
@@ -13,15 +13,20 @@ import { mockCatalogApi } from './fixtures/catalog-mock';
  */
 const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');
 
-test('case inválido: a board carrega, avisa e salvar grava um case válido', async ({ page }) => {
+const fixture = JSON.parse(readFileSync(join(DB_DIR, 'showcase/langart.json'), 'utf8'));
+// `media` com um item sem chave: o schema reprova o documento inteiro.
+const invalid = { ...fixture, media: [{ type: 'image' }] };
+
+async function serveInvalidLangart(page: Page) {
   await mockCatalogApi(page);
-  const fixture = JSON.parse(readFileSync(join(DB_DIR, 'showcase/langart.json'), 'utf8'));
-  // `media` com um item sem chave: o schema reprova o documento inteiro.
-  const invalid = { ...fixture, media: [{ type: 'image' }] };
   expect(() => parseShowcaseCase(invalid)).toThrow();
   await page.route('**/catalogs/showcase/langart.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(invalid) })
   );
+}
+
+test('case inválido: a board carrega, avisa e salvar grava um case válido', async ({ page }) => {
+  await serveInvalidLangart(page);
 
   const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
   const puts = new Map<string, { body: unknown; base: string | null }>();
@@ -59,6 +64,16 @@ test('case inválido: a board carrega, avisa e salvar grava um case válido', as
 
   const saveBtn = page.locator('[data-action="save"]');
   await expect(saveBtn).toBeEnabled();
+  // Recusar a confirmação não grava nada.
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toContain('case inválido de: langart');
+    void dialog.dismiss();
+  });
+  await saveBtn.click();
+  await expect(saveBtn).toBeEnabled();
+  expect(calls).toEqual([]);
+
+  page.once('dialog', (dialog) => void dialog.accept());
   await saveBtn.click();
   await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
   await expect(notice).toBeHidden();
@@ -72,4 +87,34 @@ test('case inválido: a board carrega, avisa e salvar grava um case válido', as
   // Grava sobre o documento inválido que a board leu, não sobre "não existia".
   expect(written?.base).toBe(await documentVersion(invalid));
   expect(calls.at(-1)).toBe('reindex');
+});
+
+test('case regravado sai do aviso mesmo com o reindex falhando por outro documento', async ({
+  page,
+}) => {
+  await serveInvalidLangart(page);
+  const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
+  await page.route('**/api/db/reindex', (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: '{"error":"documento inválido no bucket (catalogs/showcase/outro.json)"}',
+    })
+  );
+  await page.route('**/api/showcase/*', (route) => route.fulfill(ok));
+  await page.route('**/api/catalogs/*', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill(ok);
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.goto('/admin/branding');
+  const notice = page.locator('[data-load-notice]');
+  await expect(notice).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.locator('[data-action="save"]').click();
+  await expect(page.locator('[data-toast]')).toContainText('não foi atualizado');
+  await expect(notice).toBeHidden();
 });

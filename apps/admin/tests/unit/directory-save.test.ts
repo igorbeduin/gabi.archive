@@ -87,6 +87,7 @@ describe('case inválido ao carregar a board (#215)', () => {
 
   it('usa a mensagem de um erro comum', () => {
     expect(invalidCaseReason(new Error('JSON quebrado'))).toBe('JSON quebrado');
+    expect(invalidCaseReason(new Error(''))).toBe('documento fora do formato');
   });
 
   it('avisa cada slug e diz que salvar recria um case vazio', () => {

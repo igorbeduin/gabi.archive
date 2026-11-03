@@ -36,9 +36,11 @@ const mediaBaseUrl = getMediaBaseUrl();
 const { site } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
 const htmlLang = htmlLangOf(Astro.locals.locale, site.locale);
 const t = ui(Astro.locals.locale);
+// RUM (#161, ADR 015): o Worker só manda a amostragem com `RUM_ENABLED=true`; sem ela, nada coleta.
+const rumSample = Astro.locals.rumSample ?? undefined;
 ---
 
-<html lang={htmlLang}>
+<html lang={htmlLang} data-rum-sample={rumSample}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -72,6 +74,12 @@ const t = ui(Astro.locals.locale);
         <script>
           import { installHomePerf } from '../lib/home-perf';
           installHomePerf();
+        </script>
+        <script>
+          // Sem `data-rum-sample` (RUM desligado), o código do RUM nem é baixado.
+          if (document.documentElement.dataset.rumSample !== undefined) {
+            import('../lib/rum-client').then(({ installRum }) => installRum());
+          }
         </script>
     </head>
 

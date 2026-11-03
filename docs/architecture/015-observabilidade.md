@@ -33,7 +33,7 @@ Conferidos pela sessão coordenadora em 28/10/2026 e registrados no ADR 011 da t
 ### Datasets e bindings
 
 - **`gabi_backend`**, binding **`GABI_BACKEND`**: no Worker do site (`apps/web/wrangler.jsonc`, só no `env.production`) e nas Functions do admin (`apps/admin/wrangler.toml`). O binding entrou depois da publicação do lote, na #186 (ver "Implantação").
-- **`gabi_rum`**: o front do site, por uma rota própria `/api/rum`. Fica só decidido aqui; **a implementação vem numa issue do épico**.
+- **`gabi_rum`**, binding **`GABI_RUM`**: o front do site, por uma rota própria `/api/rum` (#161). O binding e o limite de taxa (`RUM_LIMITER`) entram depois, como o do back (ver "Implantação").
 - **Binding opcional:** sem ele (dev, E2E, `astro preview`), as métricas ficam desligadas. Os tipos estão em `apps/web/src/env.d.ts` e no `env` do `apps/admin/functions/_middleware.ts`.
 
 ### Esquema (`gabi_backend`)
@@ -58,15 +58,54 @@ Conferidos pela sessão coordenadora em 28/10/2026 e registrados no ADR 011 da t
   - Só o corpo do `prune` e do `reindex` é lido, de um clone e depois de responder (`waitUntil`). Sem `waitUntil`, sai `-1`.
 - **Duração:** tempo de parede (`Date.now()`), dominado pelo I/O do R2. Não é a CPU, que fica no painel nativo.
 
-### Esquema (`gabi_rum`, a implementar)
+### Esquema (`gabi_rum`)
 
-O RUM do site: uma rota `/api/rum` recebe as métricas de navegação do próprio site (o mesmo formato que a trama definir no RUM dela), com **amostragem configurável por variável de ambiente, começando em 10%**. Sem script de terceiro.
+O esquema é do gabi (#161, decisão do dono em 03/11/2026: a trama ainda não definiu o RUM dela, igorbeduin/trama#86, e se alinha depois). Sem script de terceiro: o navegador manda um beacon para `POST /api/rum`, no próprio Worker do site.
+
+**Coleta no navegador** (`apps/web/src/lib/rum-client.ts`, chamado uma vez por carga dura no `Layout.astro`):
+
+- O Worker só põe `data-rum-sample` no `<html>` com `RUM_ENABLED=true`. Sem o atributo, o código do RUM nem é baixado.
+- A visita é sorteada uma vez, com a taxa de `RUM_SAMPLE` (0 a 1; ausente ou inválida = 10%). Fora da amostra, nada é observado e o pacote `web-vitals` nem é baixado: ele entra por `import()` dinâmico.
+- O que juntou vai num beacon (`navigator.sendBeacon`, com `fetch` `keepalive` de reserva) cada vez que a página fica oculta (`visibilitychange` ou `pagehide`). Os ouvintes do envio entram já na instalação: uma visita que sai antes de o `web-vitals` carregar ainda manda o resto, sem os Web Vitals.
+- Só observadores passivos (`PerformanceObserver` e ouvintes de evento): nenhum laço de `requestAnimationFrame` nem timer recorrente. Medido na #161: na home parada, 10 s com o RUM ligado custam ~1 ms a mais de script, uma vez só (a janela do `idle`), e nenhum layout ou recálculo de estilo a mais.
+
+**Eventos** (envelope `{ v: 1, events: [...] }`, até 24 eventos e 8 KB):
+
+| Evento | O que mede | `blobs` | `doubles` |
+| :--- | :--- | :--- | :--- |
+| `vital` | `web-vitals` 6.2.3 (`onLCP`, `onINP`, `onCLS`, `onTTFB`), da carga dura | `vital`, página, métrica, nota (`good`/`needs-improvement`/`poor`), tipo de navegação | valor (ms; CLS sem unidade), peso |
+| `media` | Resource Timing de todas as mídias do R2 (pela base `getMediaBaseUrl()`), somadas por página e tipo (`image`, `gif`, `video`). A imagem principal de cada case e os GIFs da home entram nessa soma: não há um evento por mídia, para não gravar a chave | `media`, página, tipo | quantas, maior duração (ms), soma das durações (ms), bytes, peso |
+| `longtask` | Long tasks, somadas por página | `longtask`, página | quantas, soma (ms), maior (ms), peso |
+| `idle` | Na home, uma janela de 5 s depois de 2 s sem entrada do visitante e com a aba visível, uma vez por visita (aba oculta no meio descarta a janela) | `idle`, `home` | janela (ms), quadros longos (Long Animation Frames; `-1` = navegador sem suporte), duração deles (ms), long tasks na janela (`-1` sem suporte), animações CSS/WAAPI rodando, peso |
+| `error` | `error` e `unhandledrejection` | `error`, página, mensagem normalizada, arquivo | repetições, peso |
+
+- `indexes[0]` é a página. **Página** = o tipo de página de `pageTypeOf`, o mesmo das métricas de back, do caminho em que o evento aconteceu. Os `vital` levam a página da carga dura.
+- **Peso** = `1/RUM_SAMPLE`, posto pelo Worker, não pelo navegador.
+- **Bytes das mídias:** o R2 público não manda `Timing-Allow-Origin`, então o navegador dá 0. A duração vale mesmo assim.
+- **Quadros da home parada:** as animações da home (`pearl-wordmark`, colagens) são do GSAP, que não aparece em `getAnimations()`. O sinal de trabalho parado é o de quadros longos e long tasks, que só existem no Chromium. Contar quadros com um laço de `requestAnimationFrame` mediria o próprio laço e acordaria a página: está fora de propósito.
+- **Erros:** a mensagem perde URLs, e-mails, caminhos (qualquer termo com `/` ou `\`), números, marcação (`<>"'`` ` ``\`) e caracteres de controle, e é cortada em 120 caracteres, no navegador e de novo no Worker. A entrada é cortada em 512 caracteres antes das expressões (uma mensagem enorme sem espaços custaria tempo quadrático), e o Worker recusa mensagem acima de 120. Mesmo assim, é texto que qualquer um consegue gravar: quem ler o `gabi_rum` (painel, consulta) trata os blobs como texto não confiável, nunca como HTML. O arquivo é só o nome de um script do próprio site (`/_astro/x.js`), ou `inline`, `externo` ou `promise`. No máximo 5 erros distintos por visita, com as repetições somadas.
+- **Do `web-vitals` saem só** o nome, o valor, a nota e o tipo de navegação: nunca `id`, `entries` nem `navigationURL`. O build de atribuição não entra.
+- **`ClientRouter` (limitação aceita pelo dono, 03/11/2026):** o site navega sem recarregar. O CLS e o INP de uma visita com navegações suaves ficam todos na página da carga dura, **em todos os navegadores**: a opção `reportSoftNavs` do `web-vitals`, que separaria as soft navigations no Chromium 151+, não é ligada.
+- **CLS e INP por ocultação, não por visita:** o `web-vitals` reporta de novo o CLS e o INP a cada vez que a página fica oculta e o valor mudou (o visitante troca de aba, volta e interage). Sem o `id` (que não é enviado), as consultas não juntam os dois: cada ponto é uma amostra do valor naquela ocultação, e as visitas longas pesam um pouco mais.
+
+**Rota** (`apps/web/src/pages/api/rum.ts`, lógica em `apps/web/src/lib/rum.ts`). O beacon não entra nas métricas de back (`request`/`outra`): o middleware pula a medição para `/api/rum`. A ordem:
+
+1. `RUM_ENABLED` diferente de `true` → 404 (a rota não existe).
+2. Método diferente de `POST` → 405.
+3. `Origin` diferente da origem do site, ou ausente → 403.
+4. Corpo acima de 8 KB (pelo `content-length` ou contando o que chega) → 413.
+5. Limite por IP (binding `RUM_LIMITER`, 20 beacons por 60 s): acima → 429. O IP (`cf-connecting-ip`) é só a chave, em memória, e nunca vai para o ponto. **Sem o binding, a rota recusa tudo (503, falha fechada)**: ligar `RUM_ENABLED` exige o `RUM_LIMITER` junto. Só o E2E local aceita sem ele, com `RUM_ALLOW_NO_LIMIT=true` (`apps/web/playwright.config.ts`). Com o binding presente mas falhando numa chamada, segue (como a métrica que falha).
+6. JSON inválido ou envelope fora do esquema (chave a mais, versão, nenhum evento ou mais de 24) → 400.
+7. Senão, um ponto por evento válido, e 204. Um beacon vale no máximo o que um cliente de verdade manda: um evento por chave (a métrica; a página e o tipo de mídia; a página da long task; um `idle`; a página, a mensagem e o arquivo do erro), o último vencendo, e até 5 erros. Vinte e quatro eventos iguais viram um ponto só. **Esquema fechado:** evento com chave a mais ou a menos, tipo desconhecido, página fora da lista ou valor fora do domínio (negativo, não finito, acima do teto) é descartado.
+
+**Binding de rate limiting** (dado conferido pelo dono em 03/11/2026 em https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/, "Last updated Oct 21, 2026", comentário na #161): bloco `ratelimits` no `wrangler.jsonc` (`name`, `namespace_id` com um inteiro positivo em string, único na conta, e `simple: { limit, period }`, `period` só 10 ou 60 s); em runtime, `const { success } = await env.RUM_LIMITER.limit({ key })`. O limite vale por local da Cloudflare e é eventualmente consistente: é um freio contra abuso, não uma cota exata. Exige wrangler 4.36.0 ou mais novo. A página não diz se o binding existe no plano Workers Free: se o deploy recusar, o RUM sobe sem ele e com `RUM_ENABLED=false`.
 
 ### Nada sensível
 
 - Nunca e-mail do Access, IP, cookie, cabeçalho, chave de objeto do R2, título ou conteúdo.
 - O site não grava o caminho exato, só o tipo de página. O admin não grava a chave nem o nome do catálogo, só a operação.
-- Os testes provam cada caso: `apps/web/tests/unit/metrics.test.ts` e `apps/admin/tests/unit/metrics.test.ts`.
+- O RUM não grava cookie, `localStorage`, identificador da visita nem o caminho exato, e o IP só é a chave do limite de taxa.
+- Os testes provam cada caso: `apps/web/tests/unit/metrics.test.ts`, `apps/web/tests/unit/rum.test.ts`, `apps/admin/tests/unit/metrics.test.ts` e o E2E `apps/web/tests/e2e/rum.spec.ts`.
 
 ### Falha não derruba nada
 
@@ -82,12 +121,12 @@ O site ainda não lançou. Os números abaixo são **estimativa**, não mediçã
 | :--- | :--- | ---: |
 | `request` (SSR) | 2.000 visitas × ~3 requisições SSR por visita | ~6.000 |
 | `admin` | Algumas dezenas de operações por dia | < 100 |
-| `gabi_rum` (quando existir) | 2.000 visitas × ~3 pontos × 10% de amostragem | ~600 |
-| **Total** | | **~6.700 (cerca de 27% do teto do gabi)** |
+| `gabi_rum` | 2.000 visitas × ~8 pontos (4 `vital`, `longtask`, `media`, `idle` na home) × 10% de amostragem | ~1.600 |
+| **Total** | | **~7.700 (cerca de 31% do teto do gabi)** |
 
-**Somado à trama** (~14.100 por dia, ADR 011 dela): ~20.800 de 100.000 por dia na conta.
+**Somado à trama** (~14.100 por dia, ADR 011 dela): ~21.800 de 100.000 por dia na conta.
 
-**Volume vindo de fora:** depois do lançamento, qualquer um gera requisições (bots, scanners, 404 em rajada). Isso é limitado pela amostragem: `outra` e qualquer resposta 404 ficam no máximo em 10%, e o resto segue `GABI_METRICS_SAMPLE`, que pode baixar sem mudar o código. Nada no código impõe o teto de 25.000. Ele é um alvo de orçamento, conferido nas consultas. Uma rajada grande ainda pode gastar a cota da conta, que é dividida com a trama (`docs/security/threat-model.md`).
+**Volume vindo de fora:** depois do lançamento, qualquer um gera requisições (bots, scanners, 404 em rajada). Isso é limitado pela amostragem: `outra` e qualquer resposta 404 ficam no máximo em 10%, e o resto segue `GABI_METRICS_SAMPLE`, que pode baixar sem mudar o código. No RUM, quem manda beacons forjados direto para `/api/rum` passa pelo limite por IP (20 por 60 s; cada beacon vale no máximo 4 `vital`, 1 `idle`, 5 `error`, um `longtask` por página e um `media` por página e tipo, até 24 eventos) e pela checagem de `Origin`, que um script fora do navegador consegue forjar: o limite por IP é o freio de verdade. Nada no código impõe o teto de 25.000. Ele é um alvo de orçamento, conferido nas consultas. Uma rajada grande ainda pode gastar a cota da conta, que é dividida com a trama (`docs/security/threat-model.md`).
 
 **Revisão:** com duas semanas de dados reais depois do lançamento, refazer esta tabela e ajustar `GABI_METRICS_SAMPLE` e a amostragem do RUM.
 
@@ -95,6 +134,7 @@ O site ainda não lançou. Os números abaixo são **estimativa**, não mediçã
 
 - **O código entra no lote, o binding não**, como na trama. Não foi confirmado que os tokens de deploy (o do admin é "só Cloudflare Pages: Edit") publicam com o binding, e um deploy quebrado derrubaria o lote inteiro. Sem o binding, as métricas ficam desligadas.
 - **Depois da publicação e do deploy conferido**, o binding entra no `env.production` do site e no `wrangler.toml` do admin, num deploy separado e acompanhado: #186, feito em 03/11/2026. No admin, o binding no topo do `wrangler.toml` vale também para os deploys de preview do Pages; se isso misturar dados, ele vai para um ambiente próprio.
+- **RUM (#161):** o código entra sem os bindings e sem `RUM_ENABLED` em produção, então nada coleta. Ligar é uma issue `ready-for-human`: `GABI_RUM` (`analytics_engine_datasets`), `RUM_LIMITER` (`ratelimits`, com um `namespace_id` próprio) e `RUM_ENABLED`/`RUM_SAMPLE` no `env.production`, num deploy acompanhado.
 - **O dataset aparece sozinho na primeira gravação.** Não é preciso criar recurso na Cloudflare.
 - **Ler as métricas** (painel, consultas SQL) exige um token com Account Analytics: Read. Fica numa issue do épico, como na trama.
 
@@ -102,4 +142,5 @@ O site ainda não lançou. Os números abaixo são **estimativa**, não mediçã
 
 - Cada requisição SSR e cada operação do admin passam a custar um data point.
 - Mudar o esquema (blobs, doubles, eventos) muda este ADR e os testes no mesmo PR.
-- O front (RUM) tem decisão, mas não implementação: até a issue dele, só o back é medido.
+- O RUM tem código (#161), mas fica desligado até o dono ligar `RUM_ENABLED` e os bindings `GABI_RUM` e `RUM_LIMITER` no `env.production`.
+- O site passa a depender do pacote `web-vitals` (6.2.3, fixado; versão maior nova volta ao dono).

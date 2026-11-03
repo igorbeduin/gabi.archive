@@ -31,6 +31,8 @@ declare namespace App {
     locale: import('@gabi/catalog').Locale;
     /** Leituras do R2 medidas nesta requisição (#160); presente = o middleware já mede (rewrite). */
     metricsStats?: import('./lib/metrics').R2Stats;
+    /** RUM do site (#161, ADR 015): amostragem das visitas, ou `null` com `RUM_ENABLED` desligado. */
+    rumSample?: number | null;
   }
 }
 
@@ -42,5 +44,15 @@ declare module 'cloudflare:workers' {
     GABI_BACKEND?: import('./lib/metrics').MetricsDataset;
     /** Taxa de amostragem das métricas de back, de 0 a 1 (ADR 015); ausente = 1. */
     GABI_METRICS_SAMPLE?: string;
+    /** RUM do site (#161, ADR 015): só `true` liga a coleta e a rota `/api/rum`. */
+    RUM_ENABLED?: string;
+    /** Fração das visitas que mandam beacon, de 0 a 1 (ausente ou inválida = 0,1). */
+    RUM_SAMPLE?: string;
+    /** Só o E2E local: aceitar beacons sem o `RUM_LIMITER` (em produção, sem ele a rota recusa). */
+    RUM_ALLOW_NO_LIMIT?: string;
+    /** Dataset `gabi_rum` do Analytics Engine; ausente = nada gravado. */
+    GABI_RUM?: import('./lib/metrics').MetricsDataset;
+    /** Binding de rate limiting do Workers (20 beacons por 60 s por IP); ausente = 503 (falha fechada), salvo `RUM_ALLOW_NO_LIMIT`. */
+    RUM_LIMITER?: import('./lib/rum').RateLimiter;
   };
 }

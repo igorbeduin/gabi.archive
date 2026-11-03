@@ -29,7 +29,8 @@
     "@gabi/styles": "*",
     "astro": "^7.4.1",
     "gifuct-js": "^2.1.2",
-    "gsap": "^3.15.0"
+    "gsap": "^3.15.0",
+    "web-vitals": "6.2.3"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",

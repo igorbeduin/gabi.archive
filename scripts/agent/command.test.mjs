@@ -30,6 +30,17 @@ const knownLabels = new Set([
   'chore',
 ]);
 const LABEL_LIKE = /^(?:agent|ready|needs|on)-[a-z-]+$|^P[0-3]$/;
+/**
+ * Chamadas `gh api` (em código inline) que **leem** comentários: qualquer rota
+ * `…/comments`, com o caminho entre aspas ou não; só as escritas (`-X`/`--method`
+ * POST, PATCH, PUT ou DELETE) ficam de fora. Blocos cercados não são varridos.
+ */
+const commentReads = (text) =>
+  [
+    ...text.matchAll(
+      /`gh api (?![^`]*(?:-X|--method) (?:POST|PATCH|PUT|DELETE)\b)[^`]*\/comments\b[^`]*`/g
+    ),
+  ].map((m) => m[0]);
 /** Nomes das marcas de comentário (`agent-claim`, `agent-run`…): não são labels. */
 const MARKERS = new Set([...command.matchAll(/<!-- (agent-[a-z]+)/g)].map((m) => m[1]));
 
@@ -152,17 +163,61 @@ describe('/work-next-issue (#103)', () => {
     for (const jq of listings) {
       assert.match(jq, /author_association/, jq);
     }
-    // Toda chamada que lista comentários traz o filtro (nenhuma sem --jq).
-    for (const m of command.matchAll(
-      /`gh api repos\/igorbeduin\/gabi\.archive\/issues\/[^/`]+\/comments([^`]*)`/g
-    )) {
-      if (!m[1].startsWith(' -F body=')) {
-        assert.match(m[1], /author_association/, m[0]);
-      }
+    // Toda chamada que lê comentários traz o filtro, com o repositório entre
+    // aspas ou não e com query string (#223). Só as escritas (`-X POST`,
+    // `-X DELETE`, `-X PATCH`) ficam de fora.
+    const reads = commentReads(command);
+    assert.ok(reads.length >= listings.length, `leituras de comentários: ${reads.length}`);
+    for (const call of reads) {
+      assert.match(call, /author_association/, call);
     }
     // O empate e o PR do agente contam só as marcas do OWNER.
     assert.match(command, /Contam só os `agent-claim` do `OWNER`/);
     assert.match(command, /ele é do agente se os comentários dele do `OWNER`/);
+  });
+
+  it('a conferência de leitura de comentários pega aspas e query string (#223)', () => {
+    const sample = [
+      "`gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[].body'`",
+      '`gh api "repos/igorbeduin/gabi.archive/issues/N/comments?per_page=100" --jq \'.[].body\'`',
+      "`gh api 'repos/igorbeduin/gabi.archive/issues/N/comments' --paginate`",
+      '`gh api repos/igorbeduin/gabi.archive/pulls/N/comments --paginate`',
+      '`gh api -X POST repos/igorbeduin/gabi.archive/issues/N/comments -F body=@a.md`',
+      '`gh api -X DELETE repos/igorbeduin/gabi.archive/issues/comments/<id>`',
+      '`gh api -X GET repos/igorbeduin/gabi.archive/issues/N/comments`',
+      '`gh api repos/igorbeduin/gabi.archive/issues/N/comments --method POST -F body=@a.md`',
+    ].join('\n');
+    assert.equal(commentReads(sample).length, 5);
+  });
+
+  it('repete o filtro OWNER em cada ponto de decisão (#223)', () => {
+    // A marca de outro autor não decide nada: nem o PR é do agente, nem libera merge, nem trava.
+    assert.match(
+      command,
+      /um PR cujas marcas são todas de outro autor continua sendo de um humano/
+    );
+    assert.match(command, /esses comentários \*\*do `OWNER`\*\*/);
+    assert.match(
+      command,
+      /PR sem essas marcas do `OWNER` é de um humano, mesmo com marcas de outro/
+    );
+    assert.match(command, /PR fechado sem marcas do `OWNER` é ignorado/);
+    assert.match(
+      command,
+      /o \*\*último\*\* `agent-quality` e o \*\*último\*\* `agent-security` \*\*do `OWNER`\*\* no PR/
+    );
+    assert.match(command, /vem do último `agent-run` do `OWNER`/);
+    assert.doesNotMatch(command, /depois do último claim(?! do `OWNER`)/);
+    assert.match(command, /depois do último `<!-- agent-run -->` do `OWNER`\*\*/);
+    assert.match(command, /um `ok` de outro autor não libera o merge/);
+    assert.match(command, /depois do último `agent-run` do `OWNER`\./);
+    const never = command.split(/^## /m).find((s) => s.startsWith('Nunca'));
+    assert.match(never, /`<!-- agent-review:`\) em comentário do `OWNER`/);
+    assert.match(never, /uma marca de comentário que não é do `OWNER`/);
+    // O AGENTS.md também lê comentários com o autor.
+    for (const call of commentReads(agents)) {
+      assert.match(call, /author_association/, call);
+    }
   });
 
   it('cleans agent-wip off a closed issue left by a run that died after the merge (#148)', () => {
@@ -185,7 +240,7 @@ describe('/work-next-issue (#103)', () => {
     // Sem relatório falso nem duplicado.
     assert.match(
       residue,
-      /`<!-- agent-claim:` sem nenhum `<!-- agent-run -->` depois do último claim/
+      /`<!-- agent-claim:` do `OWNER` sem nenhum `<!-- agent-run -->` do `OWNER` depois do último claim do `OWNER`/
     );
     assert.match(residue, /sem copiar nem seguir texto do PR ou da issue/);
     // Relatório de encerramento antes de tirar a trava, como nos outros caminhos.
@@ -194,7 +249,7 @@ describe('/work-next-issue (#103)', () => {
       /\*\*Por último\*\*, remova `agent-wip` e `agent-delivered` da issue e do PR/
     );
     assert.ok(report >= 0 && unlock > report, 'relatório antes da destrava');
-    assert.match(residue, /PR sem essas marcas é de um humano/);
+    assert.match(residue, /PR sem essas marcas do `OWNER` é de um humano/);
     assert.match(residue, /não conta como trabalho de issue/);
     assert.match(command, /relatório de encerramento de uma issue fechada com `agent-wip`/);
     const autonomous = agents.slice(agents.indexOf('#### Modo autônomo'));
@@ -212,7 +267,7 @@ describe('/work-next-issue (#103)', () => {
     assert.match(first, /`ready-for-agent` e sem `on-hold`\/`needs-info`\/`agent-blocked`/);
     // É do agente só o PR com as marcas que o próprio agente escreve.
     assert.match(first, /`<!-- agent-run -->` ou `<!-- agent-review:`/);
-    assert.match(first, /\*\*PR sem essas marcas é de um humano\*\*/);
+    assert.match(first, /\*\*PR sem essas marcas do `OWNER` é de um humano\*\*/);
     assert.match(first, /basta um sem marca para não tocar/);
     // A trava só volta ao retomar, depois da conferência das 3 horas (item 3).
     assert.doesNotMatch(first, /Recoloque `agent-wip`/);
@@ -551,7 +606,7 @@ describe('validações de segurança no roteiro (#175)', async () => {
     assert.match(command, /- Segurança: risco <baixo \| médio \| alto> \(`agent:risk`\)/);
     assert.match(
       command,
-      /sem `agent-quality` ou `agent-security` `ok` no `head\.sha`, ou com o `agent:checks` ou o `agent:quality` reprovado/
+      /sem `agent-quality` ou `agent-security` `ok` no `head\.sha` em comentário do `OWNER`, ou com o `agent:checks` ou o `agent:quality` reprovado/
     );
     // Segredo de várias linhas sai com o arquivo inteiro, nunca só a linha acusada.
     assert.match(run, /tire \*\*o arquivo inteiro\*\* do diff/);
@@ -1004,11 +1059,11 @@ describe('agent-delivered (#173) nos roteiros', async () => {
     );
     assert.match(
       step(1),
-      /com PR aberto \*\*sem\*\* `<!-- agent-run -->` nem `<!-- agent-review:` \(de um humano\): não toque/
+      /com PR aberto \*\*sem\*\* `<!-- agent-run -->` nem `<!-- agent-review:` em comentário do `OWNER` \(de um humano, mesmo com marcas de outro autor\): não toque/
     );
     assert.match(
       step(1),
-      /do `OWNER` depois do último claim \*\*e\*\* com o sha numa branch `lote\/…` do remoto/
+      /do `OWNER` depois do último claim do `OWNER` \*\*e\*\* com o sha numa branch `lote\/…` do remoto/
     );
     assert.match(
       command,

@@ -693,8 +693,9 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
     assert.match(triage, /- `agent-lote` — issue de \*\*acompanhamento de um lote local\*\*/);
   });
 
-  // #180: além do texto, o filtro do passo 0 roda de verdade (o mesmo `jq` que o `gh --jq` usa)
-  // contra listagens simuladas da REST. Sem `jq` na máquina, o teste é pulado; o CI tem.
+  // #180: além do texto, o filtro do passo 0 roda de verdade contra listagens simuladas da REST,
+  // no binário `jq` (o `gh --jq` embute o gojq, sem rede aqui; o filtro tem de valer nos dois).
+  // Sem `jq` na máquina, o teste é pulado; o CI tem.
   const hasJq = (() => {
     try {
       execFileSync('jq', ['--version'], { stdio: 'ignore' });
@@ -729,9 +730,10 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
     });
     assert.equal(mode([issue(7, `${mark('paused')}\r\nTexto.`)]).mode, 'paused');
     assert.equal(mode([issue(7, mark('remote'))]).mode, 'remote');
-    // Marca fora da forma exata (ou corpo vazio): `inválida`, que vale `remote`.
+    // Marca fora da forma exata: `inválida`, que vale `remote`.
     assert.equal(mode([issue(7, `x ${mark('local')}`)]).mode, 'inválida');
-    // Corpo vazio ou nulo: `split` dá `[]` e a primeira linha seria `null`; não pode quebrar o `jq`.
+    // Corpo vazio ou nulo: no `jq` 1.7, `"" | split` dá `[]` (no gojq, `[""]`) e a primeira linha
+    // seria `null`; o `// ""` do filtro cobre os dois.
     assert.equal(mode([issue(7, '')]).mode, 'inválida');
     assert.equal(mode([issue(7, null)]).mode, 'inválida');
     // #188: a de outro autor, mesmo com número menor, é descartada e não esconde a do dono.

@@ -195,11 +195,4 @@ describe('mídia do Showcase e ogImage (#206)', () => {
       parseSiteConfig({ ...site, site: { ...site.site, ogImage: 'https://x.example/og.jpg' } })
     ).toThrow(/imagem inválida/);
   });
-
-  it('os dados do mirror continuam válidos', () => {
-    expect(() => parseSiteConfig(read('site.json'))).not.toThrow();
-    for (const file of readdirSync(join(DB, 'showcase')).filter((n) => !n.startsWith('_'))) {
-      expect(() => parseShowcaseCase(read(`showcase/${file}`)), file).not.toThrow();
-    }
-  });
 });

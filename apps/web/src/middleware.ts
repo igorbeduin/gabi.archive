@@ -16,6 +16,7 @@ import {
   timedReader,
   withRequestMetrics,
 } from './lib/metrics';
+import { rumSampleForPage } from './lib/rum';
 
 /**
  * One database reader per request (ADR 011): the R2 binding in production,
@@ -59,6 +60,8 @@ export const onRequest = defineMiddleware((context, next) => {
     );
     // From the URL the visitor asked for: a rewrite to `/404` keeps the locale.
     context.locals.locale = localeFromPath(context.originPathname ?? context.url.pathname);
+    // RUM (#161): o layout só põe a amostragem no HTML com `RUM_ENABLED=true`.
+    context.locals.rumSample = rumSampleForPage(env);
 
     try {
       const response = await next();

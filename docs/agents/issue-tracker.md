@@ -7,11 +7,11 @@ Quadro: GitHub Project **gabi.archive** (Projects v2, número 1). Ver "Project b
 **`gh` 2.63 e Projects classic.** Duas chamadas do `gh` 2.63 falham porque consultam a API de Projects (classic), que o GitHub desligou:
 
 - `gh issue create --project …` → crie a issue sem a flag e rode `gh project item-add 1 --owner igorbeduin --url <url-da-issue>`.
-- `gh issue view N --comments` → use `gh issue view N --json title,body,labels,comments --jq '.title, .body, (.comments[].body)'`.
+- `gh issue view N --comments` → leia pela REST (abaixo): `gh api repos/igorbeduin/gabi.archive/issues/N --jq '{title, body, labels: [.labels[].name]}'` e os comentários com `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] | {id, created_at, author_association, body}'`.
 
-Com um `gh` mais novo, que não consulta Projects classic, as formas diretas voltam a funcionar. Atualizar o `gh` é tarefa humana.
+Com um `gh` mais novo, que não consulta Projects classic, o `--project` volta a funcionar; os comentários continuam pela REST. Atualizar o `gh` é tarefa humana.
 
-**Na nuvem do Claude Code** o GraphQL do GitHub responde 403: os comandos `gh issue`/`gh pr`/`gh repo` abaixo não funcionam lá, só `gh api repos/…` (REST). O agente autônomo usa só a REST; os equivalentes estão em `.claude/commands/work-next-issue.md` ("GitHub só pela REST").
+**Na nuvem do Claude Code** o GraphQL do GitHub responde 403: os comandos `gh issue`/`gh pr`/`gh repo` abaixo não funcionam lá, só `gh api repos/…` (REST). O agente autônomo usa só a REST; os equivalentes estão em `.claude/commands/work-next-issue.md` ("GitHub só pela REST"). **Comentários se leem sempre pela REST, com o `author_association`:** desde a #219 uma marca `<!-- agent-… -->` só vale em comentário do `OWNER`, e os comentários do `gh issue view` (GraphQL) não trazem esse campo (#229).
 
 ## Regra: issues autocontidas
 
@@ -47,7 +47,7 @@ Se `gh issue list --state open` e `gh pr list --state open` estiverem vazios, **
 ## Convenções
 
 - **Criar**: `gh issue create --title "..." --body "..." --label needs-triage` e depois `gh project item-add` (acima). Body em heredoc.
-- **Ler**: `gh issue view NUMERO --json title,body,labels,comments` (ver o aviso do `gh` 2.63 acima)
+- **Ler**: `gh api repos/igorbeduin/gabi.archive/issues/NUMERO --jq '{title, body, labels: [.labels[].name]}'` e os comentários com `gh api repos/igorbeduin/gabi.archive/issues/NUMERO/comments --paginate --jq '.[] | {id, created_at, author_association, body}'`
 - **Listar abertas**: `gh issue list --state open --json number,title,body,labels --jq '[.[] | {number, title, labels: [.labels[].name]}]'`
 - **Próxima tarefa para agente**: `gh issue list --state open --label ready-for-agent --search "-label:on-hold -label:needs-info -label:agent-blocked"`
 - **PRs abertos**: `gh pr list --state open`
@@ -63,7 +63,7 @@ Criar uma GitHub issue (não escrever TODO em markdown).
 
 ## Quando uma skill diz "fetch the relevant ticket"
 
-`gh issue view NUMERO --json title,body,labels,comments`.
+`gh api repos/igorbeduin/gabi.archive/issues/NUMERO --jq '{title, body, labels: [.labels[].name]}'` e os comentários com `gh api repos/igorbeduin/gabi.archive/issues/NUMERO/comments --paginate --jq '.[] | {id, created_at, author_association, body}'`.
 
 ## Pull requests
 

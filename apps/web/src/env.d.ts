@@ -48,6 +48,8 @@ declare module 'cloudflare:workers' {
     RUM_ENABLED?: string;
     /** Fração das visitas que mandam beacon, de 0 a 1 (ausente ou inválida = 0,1). */
     RUM_SAMPLE?: string;
+    /** Só o E2E local: aceitar beacons sem o `RUM_LIMITER` (em produção, sem ele a rota recusa). */
+    RUM_ALLOW_NO_LIMIT?: string;
     /** Dataset `gabi_rum` do Analytics Engine; ausente = nada gravado. */
     GABI_RUM?: import('./lib/metrics').MetricsDataset;
     /** Binding de rate limiting do Workers (20 beacons por 60 s por IP); ausente = sem limite. */

@@ -17,6 +17,7 @@
  * Só observadores passivos: nenhum laço de `requestAnimationFrame` nem timer recorrente.
  */
 import { getMediaBaseUrl } from '@gabi/catalog';
+import { pageTypeOf } from './metrics';
 import {
   type MediaKind,
   normalizeErrorFile,
@@ -25,7 +26,6 @@ import {
   RUM_PATH,
   RUM_VERSION,
   type RumEvent,
-  rumPageOf,
 } from './rum';
 
 /** Sem entrada do visitante por este tempo, a home conta como parada. */
@@ -35,7 +35,16 @@ export const IDLE_WINDOW_MS = 5000;
 /** Erros distintos guardados por visita. */
 const MAX_ERRORS = 5;
 
-const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'];
+/** Entrada do visitante (e a troca de aba) recomeça a espera da janela parada. */
+const INPUT_EVENTS = [
+  'pointerdown',
+  'pointermove',
+  'keydown',
+  'wheel',
+  'touchstart',
+  'scroll',
+  'visibilitychange',
+];
 
 type Vital = Extract<RumEvent, { t: 'vital' }>;
 type Media = Extract<RumEvent, { t: 'media' }>;
@@ -59,7 +68,7 @@ export const emptyQueue = (): RumQueue => ({
   idle: [],
 });
 
-const currentPage = () => rumPageOf(location.pathname);
+const currentPage = () => pageTypeOf(location.pathname);
 
 /** Tipo de mídia pela extensão; `null` para o que não é mídia (JSON, fontes…). */
 export function mediaKindOf(url: string): MediaKind | null {
@@ -145,11 +154,14 @@ function send(body: string) {
   if (navigator.sendBeacon?.(RUM_PATH, blob)) {
     return;
   }
-  fetch(RUM_PATH, { method: 'POST', body: blob, keepalive: true, credentials: 'omit' }).catch(
-    () => {
-      // Métrica perdida não é erro do visitante.
-    }
-  );
+  fetch(RUM_PATH, {
+    method: 'POST',
+    body: blob,
+    keepalive: true,
+    credentials: 'same-origin',
+  }).catch(() => {
+    // Métrica perdida não é erro do visitante.
+  });
 }
 
 function observe(
@@ -220,6 +232,11 @@ function watchIdleHome(queue: RumQueue, longtasksInWindow: { count: number | nul
   let frameObserver: PerformanceObserver | null = null;
   let animations = 0;
   const stopWindow = () => {
+    // Os quadros que chegaram e ainda não foram entregues ao callback entram na conta.
+    for (const entry of frameObserver?.takeRecords() ?? []) {
+      frames += 1;
+      framesMs += entry.duration;
+    }
     frameObserver?.disconnect();
     frameObserver = null;
     longtasksInWindow.count = null;
@@ -232,8 +249,14 @@ function watchIdleHome(queue: RumQueue, longtasksInWindow: { count: number | nul
     stopWindow();
   };
   const close = () => {
-    const longtasks = longtasksInWindow.count ?? 0;
+    // Aba oculta no meio da janela: nada foi pintado, a janela não vale; recomeça ao voltar.
+    if (document.visibilityState === 'hidden') {
+      restart();
+      return;
+    }
     const supported = frameObserver !== null;
+    const longtasks = longtasksInWindow.count ?? 0;
+    stopWindow();
     finish();
     if (currentPage() === 'home') {
       queue.idle.push({
@@ -250,6 +273,10 @@ function watchIdleHome(queue: RumQueue, longtasksInWindow: { count: number | nul
   const open = () => {
     if (currentPage() !== 'home') {
       finish();
+      return;
+    }
+    // Com a aba oculta, espera ela voltar (o `visibilitychange` chama `restart`).
+    if (document.visibilityState === 'hidden') {
       return;
     }
     frames = 0;
@@ -270,6 +297,10 @@ function watchIdleHome(queue: RumQueue, longtasksInWindow: { count: number | nul
   function restart() {
     clearTimeout(timer);
     stopWindow();
+    if (currentPage() !== 'home') {
+      finish();
+      return;
+    }
     timer = window.setTimeout(open, IDLE_QUIET_MS);
   }
   for (const type of INPUT_EVENTS) {
@@ -339,15 +370,16 @@ export function installRum(random: () => number = Math.random): void {
       send(body);
     }
   };
-  // Depois dos ouvintes do `web-vitals` (que usam a captura na `window`), para o CLS e o INP
-  // finais entrarem neste envio.
-  const start = () => {
-    addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        flush();
-      }
-    });
-    addEventListener('pagehide', flush);
-  };
-  watchVitals(queue, loadPage).then(start, start);
+  // Na fase de bolha da `window`: roda depois dos ouvintes do `web-vitals`, que usam a captura,
+  // e o CLS e o INP finais entram neste envio. Registrado já, para uma visita que sai antes de o
+  // `web-vitals` carregar ainda mandar o resto.
+  addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flush();
+    }
+  });
+  addEventListener('pagehide', flush);
+  watchVitals(queue, loadPage).catch(() => {
+    // Sem o pacote (rede), segue sem os Web Vitals.
+  });
 }

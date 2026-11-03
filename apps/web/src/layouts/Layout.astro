@@ -76,8 +76,10 @@ const rumSample = Astro.locals.rumSample ?? undefined;
           installHomePerf();
         </script>
         <script>
-          import { installRum } from '../lib/rum-client';
-          installRum();
+          // Sem `data-rum-sample` (RUM desligado), o código do RUM nem é baixado.
+          if (document.documentElement.dataset.rumSample !== undefined) {
+            import('../lib/rum-client').then(({ installRum }) => installRum());
+          }
         </script>
     </head>
 

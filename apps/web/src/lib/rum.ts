@@ -7,7 +7,7 @@
  * nem identificador, nem o caminho exato (só o tipo de página). O IP só serve de chave do limite
  * de taxa, em memória.
  */
-import { type DataPoint, type MetricsDataset, pageTypeOf, recordSafely } from './metrics';
+import { type DataPoint, type MetricsDataset, recordSafely } from './metrics';
 
 /** Caminho da rota (`src/pages/api/rum.ts`). */
 export const RUM_PATH = '/api/rum';
@@ -97,15 +97,28 @@ export interface RumConfig {
   enabled: boolean;
   /** Fração das visitas que mandam beacon, de 0 a 1. */
   sample: number;
+  /**
+   * Aceitar beacons sem o binding de limite (`RUM_ALLOW_NO_LIMIT=true`): só o E2E local. Sem isso,
+   * a rota ligada sem `RUM_LIMITER` recusa tudo (falha fechada).
+   */
+  allowNoLimit: boolean;
 }
 
 /** `RUM_ENABLED` só liga com `true`; `RUM_SAMPLE` vai de 0 a 1 (ausente ou inválida = 10%). */
-export function rumConfig(env: { RUM_ENABLED?: string; RUM_SAMPLE?: string }): RumConfig {
+export function rumConfig(env: {
+  RUM_ENABLED?: string;
+  RUM_SAMPLE?: string;
+  RUM_ALLOW_NO_LIMIT?: string;
+}): RumConfig {
   const raw = env.RUM_SAMPLE?.trim();
   const parsed = Number(raw);
   const sample =
     raw && Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 1) : RUM_DEFAULT_SAMPLE;
-  return { enabled: env.RUM_ENABLED?.trim() === 'true', sample };
+  return {
+    enabled: env.RUM_ENABLED?.trim() === 'true',
+    sample,
+    allowNoLimit: env.RUM_ALLOW_NO_LIMIT?.trim() === 'true',
+  };
 }
 
 /** A amostragem que o layout põe no HTML, ou `null` com o RUM desligado (nada no HTML). */
@@ -117,21 +130,23 @@ export function rumSampleForPage(env: {
   return config.enabled ? config.sample : null;
 }
 
-/** Tipo de página do caminho, igual ao das métricas de back. */
-export const rumPageOf = pageTypeOf;
-
 /**
- * Mensagem de erro sem dado do visitante: URLs, e-mails e números saem, espaços colapsam, e o
- * texto é cortado em `RUM_MESSAGE_MAX`.
+ * Mensagem de erro sem dado do visitante: URLs, e-mails, caminhos e números saem, marcação e
+ * caracteres de controle também, espaços colapsam, e o texto é cortado em `RUM_MESSAGE_MAX`.
  */
 export function normalizeErrorMessage(message: string): string {
-  return message
-    .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
-    .replace(/[^\s@]+@[^\s@]+/g, '<email>')
-    .replace(/\d+/g, '0')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, RUM_MESSAGE_MAX);
+  return (
+    message
+      .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
+      .replace(/[^\s@]+@[^\s@]+/g, '[email]')
+      .replace(/\S*\/\S*/g, '[caminho]')
+      .replace(/\d+/g, '0')
+      // Texto livre para quem lê o dataset: sem marcação nem caracteres de controle.
+      .replace(/[<>"'`\\]|[^\P{C}\s]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, RUM_MESSAGE_MAX)
+  );
 }
 
 /** Arquivo do erro: só o nome de um script do próprio site (`/_astro/x.js`); o resto, `externo`. */
@@ -221,6 +236,38 @@ export function parseEvent(raw: unknown): RumEvent | null {
   return event.t === 'error' ? { ...event, message: normalizeErrorMessage(event.message) } : event;
 }
 
+/** Chave de repetição: o cliente manda no máximo um evento por chave. */
+const eventKey = (e: RumEvent): string => {
+  switch (e.t) {
+    case 'vital':
+      return `vital:${e.name}`;
+    case 'media':
+      return `media:${e.page}:${e.kind}`;
+    case 'longtask':
+      return `longtask:${e.page}`;
+    case 'idle':
+      return 'idle';
+    case 'error':
+      return `error:${e.page}:${e.message}:${e.file}`;
+  }
+};
+
+/** Erros distintos por beacon, no máximo (o cliente guarda até 5 por visita). */
+export const RUM_MAX_ERRORS = 5;
+
+/**
+ * O que um cliente de verdade manda, no máximo: um evento por chave (o último vale) e até 5
+ * erros. Um beacon forjado com 24 eventos iguais vira um ponto só.
+ */
+export function capEvents(events: RumEvent[]): RumEvent[] {
+  const byKey = new Map<string, RumEvent>();
+  for (const event of events) {
+    byKey.set(eventKey(event), event);
+  }
+  let errors = 0;
+  return [...byKey.values()].filter((e) => e.t !== 'error' || ++errors <= RUM_MAX_ERRORS);
+}
+
 /** O beacon inteiro, ou `null` se o envelope está fora do esquema; eventos inválidos caem. */
 export function parseBeacon(raw: unknown): RumBeacon | null {
   if (
@@ -234,7 +281,7 @@ export function parseBeacon(raw: unknown): RumBeacon | null {
     return null;
   }
   const events = raw.events.map(parseEvent).filter((e): e is RumEvent => e !== null);
-  return { v: RUM_VERSION, events };
+  return { v: RUM_VERSION, events: capEvents(events) };
 }
 
 /** O data point de um evento (esquema `gabi_rum` no ADR 015). `weight` = `1/amostragem`. */
@@ -331,45 +378,58 @@ async function readLimited(request: Request, max: number): Promise<string | null
 }
 
 /**
- * `POST /api/rum`: desligado = 404; `Origin` diferente do site = 403; corpo grande = 413; acima
- * do limite por IP = 429; fora do esquema = 400; senão grava um ponto por evento válido e
- * responde 204. Falha do WAE é engolida (`recordSafely`).
+ * O limite por IP: o status da recusa, ou `null` para seguir. Sem o binding, recusa (503, falha
+ * fechada) salvo no E2E (`allowNoLimit`); o binding que falha numa chamada deixa seguir.
+ */
+async function rateLimitStatus(request: Request, deps: RumDeps): Promise<number | null> {
+  const { limiter } = deps;
+  if (!limiter) {
+    return deps.config.allowNoLimit ? null : 503;
+  }
+  // O IP só é a chave do limite: fica em memória e nunca vai para o ponto.
+  const key = request.headers.get('cf-connecting-ip') ?? 'sem-ip';
+  try {
+    const { success } = await limiter.limit({ key });
+    return success ? null : 429;
+  } catch {
+    return null;
+  }
+}
+
+/** O JSON do corpo, ou `undefined` se não é JSON. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `POST /api/rum`: desligado = 404; `Origin` diferente do site = 403; corpo grande = 413; sem o
+ * binding do limite (fora do E2E) = 503; acima do limite por IP = 429; fora do esquema = 400;
+ * senão grava um ponto por evento válido e responde 204. Falha do WAE é engolida.
  */
 export async function handleRum(request: Request, deps: RumDeps): Promise<Response> {
-  const { config, dataset, limiter } = deps;
+  const { config, dataset } = deps;
   if (!config.enabled) {
     return reply(404);
   }
   if (request.method !== 'POST') {
     return reply(405);
   }
-  const origin = new URL(request.url).origin;
-  if (request.headers.get('origin') !== origin) {
+  if (request.headers.get('origin') !== new URL(request.url).origin) {
     return reply(403);
   }
   const text = await readLimited(request, RUM_MAX_BYTES);
   if (text === null) {
     return reply(413);
   }
-  if (limiter) {
-    // O IP só é a chave do limite: fica em memória e nunca vai para o ponto.
-    const key = request.headers.get('cf-connecting-ip') ?? 'sem-ip';
-    try {
-      const { success } = await limiter.limit({ key });
-      if (!success) {
-        return reply(429);
-      }
-    } catch {
-      // Limite indisponível: segue, como a métrica que falha.
-    }
+  const limited = await rateLimitStatus(request, deps);
+  if (limited !== null) {
+    return reply(limited);
   }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return reply(400);
-  }
-  const beacon = parseBeacon(raw);
+  const beacon = parseBeacon(parseJson(text));
   if (!beacon) {
     return reply(400);
   }

@@ -16,7 +16,7 @@ import {
   timedReader,
   withRequestMetrics,
 } from './lib/metrics';
-import { rumSampleForPage } from './lib/rum';
+import { RUM_PATH, rumSampleForPage } from './lib/rum';
 
 /**
  * One database reader per request (ADR 011): the R2 binding in production,
@@ -89,7 +89,8 @@ export const onRequest = defineMiddleware((context, next) => {
       throw err;
     }
   };
-  if (nested) {
+  // O beacon do RUM (#161) já é medido no `gabi_rum`: não vira `outra` nas métricas de back.
+  if (nested || context.url.pathname === RUM_PATH) {
     return handle();
   }
   return withRequestMetrics(

@@ -1,15 +1,4 @@
-export function slugify(value: string): string {
-  const slug = value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 72)
-    // O corte pode parar num hífen: sem ele, o slug segue a regra do índice (#205).
-    .replace(/-+$/g, '');
-  return slug || 'item';
-}
+import { slugify } from '@gabi/catalog';
 
 /**
  * Extensão do nome do arquivo → extensão da key. Toda extensão daqui tem de estar na tabela da rota

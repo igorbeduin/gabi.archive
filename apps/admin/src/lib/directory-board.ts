@@ -11,6 +11,7 @@ import {
   type ShowcaseCase,
   type ShowcaseMediaItem,
   setLocalized,
+  slugify,
 } from '@gabi/catalog';
 import { httpDbReader } from '@gabi/catalog/fetch';
 import {
@@ -56,7 +57,6 @@ import {
   extFromFile,
   mediaTypeFromFile,
   readImageSize,
-  slugify,
   versionedObjectKey,
   versionedObjectStem,
 } from '@lib/media-keys';

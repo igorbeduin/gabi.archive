@@ -4,6 +4,7 @@ import {
   type MusicTrack,
   parseMusicManifest,
   resolveMediaUrl,
+  slugify,
 } from '@gabi/catalog';
 import {
   type BaseVersion,
@@ -14,7 +15,7 @@ import {
 } from '@lib/admin-api';
 import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
 import { documentVersion } from '@lib/document-version';
-import { musicExtFromFile, readAudioDuration, slugify } from '@lib/media-keys';
+import { musicExtFromFile, readAudioDuration } from '@lib/media-keys';
 import { reindexAfterSave } from './index-update';
 
 /**

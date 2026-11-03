@@ -62,21 +62,15 @@ export function listArchiveEntries(
   });
 }
 
-function resolveCatalogImageUrl(key: string, ext: string | undefined, baseUrl?: string): string {
-  // Uma URL absoluta passa como está; uma chave do bucket segue `colagensFallbackKey` (#196).
-  const resolved = resolveMediaUrl(key, baseUrl);
-  return /^https?:\/\//i.test(key.trim())
-    ? resolved
-    : resolveMediaUrl(colagensFallbackKey(key, ext), baseUrl);
-}
-
 export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string): ColagensEntry[] {
   const current = migrateColagensBackground(manifest);
   return current.order.map((id) => {
     const item = current.items[id];
     return {
       id: item.id,
-      src: resolveCatalogImageUrl(item.key, item.ext, baseUrl),
+      // A key já passou pelo `MediaKeySchema` (#197), que recusa URL absoluta: o fallback é
+      // sempre um objeto do bucket, pela regra única de `colagensFallbackKey` (#196).
+      src: resolveMediaUrl(colagensFallbackKey(item.key, item.ext), baseUrl),
       // Só para uma key de mídia segura (#192): um `srcset` vindo de uma key com espaço, vírgula
       // ou URL absoluta poderia virar outra fonte ou apontar para fora do bucket.
       sources: (isSrcsetSafeMediaKey(item.key) ? colagensFormatsOf(item) : []).map((format) => ({

@@ -3,6 +3,8 @@ import {
   type ArchiveManifest,
   archiveFormatsOf,
   type ColagensManifest,
+  colagensFallbackKey,
+  colagensFormatsOf,
   DEFAULT_IMAGE_FORMATS,
   type DirectoryManifest,
   imageFormatsOf,
@@ -96,18 +98,20 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
     }
   }
 
-  // Colagens (`resolveCatalogImageUrl`): chave com extensão vale como está;
-  // sem extensão, `<key>.<ext ?? jpg>` (e png/derivados por garantia).
+  // Colagens (`listColagensEntries`): o fallback de `colagensFallbackKey` (#196) e o
+  // `<key>.<formato>` de cada derivado de `colagensFormatsOf` (#192), que é o que o site pede.
+  // Por garantia, os derivados do ingest a partir do stem e, numa key sem extensão, o png.
   const colagens = state.colagens;
   for (const piece of [...Object.values(colagens?.items ?? {}), colagens?.background]) {
-    add(piece?.key, (key) => {
-      if (HAS_EXT.test(key)) {
-        still(key, [], DEFAULT_IMAGE_FORMATS);
-        return;
+    if (!piece) {
+      continue;
+    }
+    add(piece.key, (key) => {
+      const fallback = colagensFallbackKey(key, piece.ext);
+      for (const format of colagensFormatsOf(piece)) {
+        keys.add(`${key}.${format}`);
       }
-      for (const ext of [piece?.ext ?? 'jpg', 'png', ...DEFAULT_IMAGE_FORMATS]) {
-        keys.add(`${key}.${ext}`);
-      }
+      still(fallback, fallback === key ? [] : ['png'], DEFAULT_IMAGE_FORMATS);
     });
   }
 

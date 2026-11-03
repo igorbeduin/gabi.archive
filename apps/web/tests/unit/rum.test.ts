@@ -1,0 +1,270 @@
+import { describe, expect, it } from 'vitest';
+import type { DataPoint } from '../../src/lib/metrics';
+import {
+  handleRum,
+  normalizeErrorFile,
+  normalizeErrorMessage,
+  parseBeacon,
+  parseEvent,
+  type RateLimiter,
+  RUM_MAX_BYTES,
+  RUM_MAX_EVENTS,
+  rumConfig,
+  rumPoint,
+  rumSampleForPage,
+} from '../../src/lib/rum';
+import {
+  addError,
+  addLongTask,
+  addMedia,
+  drainQueue,
+  emptyQueue,
+  mediaKindOf,
+  rumSampleOf,
+} from '../../src/lib/rum-client';
+
+// RUM do site (#161, ADR 015): esquema fechado, origem, tamanho, limite por IP e nada sensível.
+const SITE = 'https://gabi.archive';
+const vital = {
+  t: 'vital',
+  page: 'home',
+  name: 'LCP',
+  value: 1200,
+  rating: 'good',
+  nav: 'navigate',
+};
+const sink = () => {
+  const points: DataPoint[] = [];
+  return { points, dataset: { writeDataPoint: (p: DataPoint) => points.push(p) } };
+};
+const on = { enabled: true, sample: 0.1 };
+const post = (body: string, headers: Record<string, string> = {}) =>
+  new Request(`${SITE}/api/rum`, {
+    method: 'POST',
+    headers: { origin: SITE, 'cf-connecting-ip': '203.0.113.7', ...headers },
+    body,
+  });
+const beacon = (...events: unknown[]) => JSON.stringify({ v: 1, events });
+
+describe('rumConfig', () => {
+  it('só `true` liga; a amostragem vai de 0 a 1 e cai em 10% sem valor válido', () => {
+    expect(rumConfig({})).toEqual({ enabled: false, sample: 0.1 });
+    expect(rumConfig({ RUM_ENABLED: '1' }).enabled).toBe(false);
+    expect(rumConfig({ RUM_ENABLED: 'true', RUM_SAMPLE: '0.5' })).toEqual({
+      enabled: true,
+      sample: 0.5,
+    });
+    expect(rumConfig({ RUM_SAMPLE: '7' }).sample).toBe(1);
+    expect(rumConfig({ RUM_SAMPLE: 'abc' }).sample).toBe(0.1);
+    expect(rumSampleForPage({ RUM_ENABLED: 'false', RUM_SAMPLE: '1' })).toBeNull();
+    expect(rumSampleForPage({ RUM_ENABLED: 'true', RUM_SAMPLE: '1' })).toBe(1);
+  });
+});
+
+describe('esquema do beacon', () => {
+  it('aceita cada tipo de evento do esquema', () => {
+    const events = [
+      vital,
+      { t: 'media', page: 'showcase', kind: 'image', count: 2, maxMs: 300, totalMs: 500, bytes: 0 },
+      { t: 'longtask', page: 'archive', count: 1, totalMs: 80, maxMs: 80 },
+      {
+        t: 'idle',
+        page: 'home',
+        windowMs: 5000,
+        frames: -1,
+        framesMs: 0,
+        longtasks: 0,
+        animations: 2,
+      },
+      { t: 'error', page: 'home', message: 'x is not defined', file: 'Layout.abc.js', count: 1 },
+    ];
+    expect(parseBeacon({ v: 1, events })?.events).toHaveLength(5);
+  });
+
+  it('derruba evento com chave a mais, tipo desconhecido ou valor fora do domínio', () => {
+    expect(parseEvent({ ...vital, id: 'v5-123' })).toBeNull();
+    expect(parseEvent({ ...vital, navigationURL: '/showcase/x' })).toBeNull();
+    expect(parseEvent({ ...vital, page: '/showcase/segredo' })).toBeNull();
+    expect(parseEvent({ ...vital, name: 'FID' })).toBeNull();
+    expect(parseEvent({ ...vital, value: -1 })).toBeNull();
+    expect(parseEvent({ ...vital, value: Number.NaN })).toBeNull();
+    expect(parseEvent({ ...vital, t: 'constructor' })).toBeNull();
+    expect(
+      parseEvent({ t: 'error', page: 'home', message: 'x', file: '../../etc', count: 1 })
+    ).toBeNull();
+  });
+
+  it('recusa o envelope fora do esquema', () => {
+    expect(parseBeacon({ v: 2, events: [vital] })).toBeNull();
+    expect(parseBeacon({ v: 1, events: [vital], ip: '1.2.3.4' })).toBeNull();
+    expect(parseBeacon({ v: 1, events: [] })).toBeNull();
+    expect(parseBeacon({ v: 1, events: Array(RUM_MAX_EVENTS + 1).fill(vital) })).toBeNull();
+    expect(parseBeacon([vital])).toBeNull();
+  });
+
+  it('a mensagem de erro sai sem URL, e-mail nem números, mesmo vinda do cliente', () => {
+    expect(normalizeErrorMessage('Falha em https://x.dev/a?b=1 para ana@ex.com no item 42')).toBe(
+      'Falha em <url> para <email> no item 0'
+    );
+    const parsed = parseEvent({
+      t: 'error',
+      page: 'home',
+      message: 'token 12345 de joao@ex.com',
+      file: 'a.js',
+      count: 1,
+    });
+    expect(parsed).toMatchObject({ message: 'token 0 de <email>' });
+    expect(normalizeErrorFile(`${SITE}/_astro/Layout.Ab1.js`, SITE)).toBe('Layout.Ab1.js');
+    expect(normalizeErrorFile('https://outro.site/x.js', SITE)).toBe('externo');
+    expect(normalizeErrorFile('', SITE)).toBe('inline');
+  });
+
+  it('o ponto leva o tipo de página e o peso, nunca IP nem caminho', () => {
+    expect(rumPoint(vital as never, 10)).toEqual({
+      indexes: ['home'],
+      blobs: ['vital', 'home', 'LCP', 'good', 'navigate'],
+      doubles: [1200, 10],
+    });
+  });
+});
+
+describe('handleRum', () => {
+  it('grava um ponto por evento válido e responde 204, sem o IP', async () => {
+    const { points, dataset } = sink();
+    const bad = { ...vital, id: 'x' };
+    const response = await handleRum(post(beacon(vital, bad)), { config: on, dataset });
+    expect(response.status).toBe(204);
+    expect(points).toHaveLength(1);
+    expect(points[0].doubles.at(-1)).toBe(10);
+    expect(JSON.stringify(points)).not.toContain('203.0.113.7');
+  });
+
+  it('desligado, a rota não existe e nada é gravado', async () => {
+    const { points, dataset } = sink();
+    const response = await handleRum(post(beacon(vital)), {
+      config: { enabled: false, sample: 1 },
+      dataset,
+    });
+    expect(response.status).toBe(404);
+    expect(points).toHaveLength(0);
+  });
+
+  it('recusa outra origem ou sem origem', async () => {
+    const { points, dataset } = sink();
+    expect(
+      (
+        await handleRum(post(beacon(vital), { origin: 'https://evil.test' }), {
+          config: on,
+          dataset,
+        })
+      ).status
+    ).toBe(403);
+    const noOrigin = new Request(`${SITE}/api/rum`, { method: 'POST', body: beacon(vital) });
+    expect((await handleRum(noOrigin, { config: on, dataset })).status).toBe(403);
+    expect((await handleRum(new Request(`${SITE}/api/rum`), { config: on, dataset })).status).toBe(
+      405
+    );
+    expect(points).toHaveLength(0);
+  });
+
+  it('recusa corpo acima do máximo, mesmo sem content-length', async () => {
+    const big = 'x'.repeat(RUM_MAX_BYTES + 1);
+    expect((await handleRum(post(big), { config: on })).status).toBe(413);
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(big));
+        c.close();
+      },
+    });
+    const chunked = new Request(`${SITE}/api/rum`, {
+      method: 'POST',
+      headers: { origin: SITE },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit);
+    expect((await handleRum(chunked, { config: on })).status).toBe(413);
+  });
+
+  it('recusa JSON inválido ou fora do esquema', async () => {
+    expect((await handleRum(post('{'), { config: on })).status).toBe(400);
+    expect((await handleRum(post('{"v":1}'), { config: on })).status).toBe(400);
+  });
+
+  it('limita por IP: a chave é o IP, e acima do limite responde 429 sem gravar', async () => {
+    const keys: string[] = [];
+    let left = 2;
+    const limiter: RateLimiter = {
+      limit: async ({ key }) => {
+        keys.push(key);
+        left -= 1;
+        return { success: left >= 0 };
+      },
+    };
+    const { points, dataset } = sink();
+    const deps = { config: on, dataset, limiter };
+    expect((await handleRum(post(beacon(vital)), deps)).status).toBe(204);
+    expect((await handleRum(post(beacon(vital)), deps)).status).toBe(204);
+    expect((await handleRum(post(beacon(vital)), deps)).status).toBe(429);
+    expect(keys).toEqual(['203.0.113.7', '203.0.113.7', '203.0.113.7']);
+    expect(points).toHaveLength(2);
+  });
+
+  it('a falha do WAE ou do limite não derruba a rota', async () => {
+    const dataset = {
+      writeDataPoint() {
+        throw new Error('WAE fora');
+      },
+    };
+    const limiter: RateLimiter = {
+      limit: async () => {
+        throw new Error('limite fora');
+      },
+    };
+    expect((await handleRum(post(beacon(vital)), { config: on, dataset, limiter })).status).toBe(
+      204
+    );
+  });
+});
+
+describe('fila do cliente', () => {
+  it('soma mídias e long tasks por página, guarda até 5 erros distintos e esvazia ao enviar', () => {
+    const queue = emptyQueue();
+    addMedia(queue, 'showcase', 'image', 120.4, 1000);
+    addMedia(queue, 'showcase', 'image', 300.6, 0);
+    addLongTask(queue, 'home', 55);
+    addLongTask(queue, 'home', 70);
+    for (let i = 0; i < 8; i += 1) {
+      addError(queue, 'home', `erro tipo ${String.fromCharCode(97 + i)}`, 'a.js');
+    }
+    addError(queue, 'home', 'erro tipo a', 'a.js');
+    const body = drainQueue(queue);
+    const parsed = parseBeacon(JSON.parse(body ?? 'null'));
+    expect(parsed?.events).toEqual(
+      expect.arrayContaining([
+        {
+          t: 'media',
+          page: 'showcase',
+          kind: 'image',
+          count: 2,
+          maxMs: 301,
+          totalMs: 421,
+          bytes: 1000,
+        },
+        { t: 'longtask', page: 'home', count: 2, totalMs: 125, maxMs: 70 },
+        { t: 'error', page: 'home', message: 'erro tipo a', file: 'a.js', count: 2 },
+      ])
+    );
+    expect(parsed?.events.filter((e) => e.t === 'error')).toHaveLength(5);
+    expect(drainQueue(queue)).toBeNull();
+  });
+
+  it('tipo de mídia pela extensão e amostragem só com o atributo do HTML', () => {
+    expect(mediaKindOf('https://x.r2.dev/home/flor.gif')).toBe('gif');
+    expect(mediaKindOf('https://x.r2.dev/projetos/a/capa.webp')).toBe('image');
+    expect(mediaKindOf('https://x.r2.dev/catalogs/db.json')).toBeNull();
+    const html = document.createElement('html');
+    expect(rumSampleOf(html)).toBeNull();
+    html.dataset.rumSample = '0.1';
+    expect(rumSampleOf(html)).toBe(0.1);
+  });
+});

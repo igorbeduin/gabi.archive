@@ -91,5 +91,16 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
+    {
+      // O mesmo `dist` com o RUM ligado e 100% de amostragem (#161, `rum.spec.ts`). O servidor
+      // de cima fica sem `RUM_ENABLED`, como a produção até o dono ligar: o beacon não interfere
+      // nas outras specs. `CLOUDFLARE_INCLUDE_PROCESS_ENV` passa estas variáveis ao Worker local, e
+      // o `--ignore-lock` deixa o Astro subir um segundo preview do mesmo projeto.
+      command: 'astro preview --port 4327 --ignore-lock',
+      url: 'http://localhost:4327',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { CLOUDFLARE_INCLUDE_PROCESS_ENV: 'true', RUM_ENABLED: 'true', RUM_SAMPLE: '1' },
+    },
   ],
 });

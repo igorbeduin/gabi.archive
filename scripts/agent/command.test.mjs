@@ -220,6 +220,18 @@ describe('/work-next-issue (#103)', () => {
     }
   });
 
+  it('o issue-tracker.md lê comentários pela REST e com o autor (#229)', () => {
+    const tracker = read('docs/agents/issue-tracker.md');
+    // `gh issue view --json …comments` é GraphQL (403 na nuvem) e não traz o
+    // author_association de cada comentário.
+    assert.doesNotMatch(tracker, /`gh issue view [^`]*--json [^`]*\bcomments\b[^`]*`/);
+    const reads = commentReads(tracker);
+    assert.ok(reads.length >= 3, `leituras de comentários: ${reads.length}`);
+    for (const call of reads) {
+      assert.match(call, /author_association/, call);
+    }
+  });
+
   it('cleans agent-wip off a closed issue left by a run that died after the merge (#148)', () => {
     const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
     // Antes da lista do passo 1: os números dos itens (1.1, 2.4…) são citados em outros lugares.

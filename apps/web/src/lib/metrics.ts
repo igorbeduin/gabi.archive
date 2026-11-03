@@ -9,6 +9,9 @@
  */
 import type { DbBucket, DbReader } from '@gabi/catalog/fetch';
 
+// `DataPoint`, `MetricsDataset` e `recordSafely` têm uma cópia igual em
+// `apps/admin/functions/lib/metrics.ts`: mudar uma é mudar a outra (ADR 015, "Duas cópias do
+// contrato mínimo", #213; `tests/unit/metrics-contract.test.ts` do site confere).
 export interface DataPoint {
   indexes: string[];
   blobs: string[];

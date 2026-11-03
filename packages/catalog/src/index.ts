@@ -10,6 +10,7 @@ export {
   isSafeDbDocumentPath,
   MEDIA_PREFIXES,
   PROJECT_SLUG_RE,
+  slugify,
 } from './db-paths';
 export {
   type AboutContent,

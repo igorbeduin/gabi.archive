@@ -8,6 +8,9 @@
  * Sem o binding `GABI_BACKEND`, nada é gravado.
  */
 
+// `DataPoint`, `MetricsDataset` e `recordSafely` têm uma cópia igual em
+// `apps/web/src/lib/metrics.ts`: mudar uma é mudar a outra (ADR 015, "Duas cópias do contrato
+// mínimo", #213; `tests/unit/metrics-contract.test.ts` do site confere).
 export interface DataPoint {
   indexes: string[];
   blobs: string[];

@@ -102,14 +102,31 @@ export function isSiteImage(value: string): boolean {
 
 /**
  * Slug de projeto (#205): minúsculas e dígitos em grupos separados por `-`. É o que o admin aceita
- * no `PUT /api/showcase/:slug` e o que os `slugify` do admin (`apps/admin/src/lib/media-keys.ts`)
- * e do ingest (`src/ingest/names.ts`) produzem. O caminho da vitrine (`showcase/<slug>.json`) sai
+ * no `PUT /api/showcase/:slug` e o que o `slugify` abaixo (usado pelo admin e pelo ingest) produz. O caminho da vitrine (`showcase/<slug>.json`) sai
  * dele, então ele não pode ter `/`, `.` nem `?`.
  */
 export const PROJECT_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function isProjectSlug(slug: string): boolean {
   return PROJECT_SLUG_RE.test(slug);
+}
+
+/**
+ * Slug a partir de um nome ou título: sem acento, minúsculas, o resto vira `-`, até 72 caracteres.
+ * Uma cópia só para o admin e o ingest (#213); o resultado sempre passa no `isProjectSlug`, e um
+ * nome sem letra nem dígito vira `item`.
+ */
+export function slugify(value: string): string {
+  const slug = value
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 72)
+    // O corte pode parar num hífen: sem ele, o slug segue a regra do índice (#205).
+    .replace(/-+$/g, '');
+  return slug || 'item';
 }
 
 /**

@@ -111,6 +111,15 @@ O esquema é do gabi (#161, decisão do dono em 03/11/2026: a trama ainda não d
 
 O `writeDataPoint` é síncrono e não é aguardado. Um erro do WAE é engolido (`recordSafely`). Um handler que lança grava status 500, e o erro segue para quem chamou. As métricas do admin rodam **depois** do Access (`_middleware.ts`).
 
+### Duas cópias do contrato mínimo (#213)
+
+`DataPoint`, `MetricsDataset` e `recordSafely` existem em `apps/web/src/lib/metrics.ts` e em `apps/admin/functions/lib/metrics.ts`, de propósito. A regra de dependência entre apps (`npm run -s agent:quality`) impede um app de importar do outro, e as duas saídas foram descartadas:
+
+- **Pôr no `@gabi/catalog`:** o pacote é o banco de mídia (ADR 010); métricas do Worker e das Functions não são catálogo, e o `src/` dele não conhece `cloudflare:`.
+- **Pacote novo (`@gabi/metrics`):** um workspace, um `package.json`, entradas no lockfile e na regra de dependência para três declarações de ~20 linhas, que só mudam junto com o esquema deste ADR.
+
+As cópias ficam iguais: cada arquivo aponta para o outro, e mudar uma é mudar a outra no mesmo PR. Se o contrato crescer (outra função comum além do `recordSafely`), o pacote próprio volta à mesa.
+
 ### Orçamento de pontos por dia
 
 A conta é a mesma da trama (100.000 pontos gravados por dia no plano gratuito). **Teto do gabi: 25.000 por dia (25% da conta)** (decisão da coordenação, 28/10/2026).

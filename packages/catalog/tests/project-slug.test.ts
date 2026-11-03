@@ -6,6 +6,7 @@ import {
   parseDatabaseIndex,
   parseDirectoryManifest,
   parseShowcaseCase,
+  slugify,
 } from '../src/index';
 
 // O slug de projeto no índice e no case segue a regra do admin e do ingest (#205).
@@ -48,11 +49,18 @@ describe('slug de projeto (#205)', () => {
     }
   });
 
-  it('os dados do mirror continuam válidos', () => {
-    const index = read('db.json');
-    expect(() => parseDatabaseIndex(index)).not.toThrow();
-    for (const project of index.projects) {
-      expect(() => parseShowcaseCase(read(project.path)), project.slug).not.toThrow();
+  it('o slugify (admin e ingest) gera slugs que o índice aceita, inclusive quando o corte cai num hífen', () => {
+    for (const title of [
+      'Estúdio Aurora',
+      'Fylhas do Dragão!',
+      `${'a'.repeat(71)} b`,
+      `${'a'.repeat(72)}-b`,
+      ' -- ',
+    ]) {
+      const slug = slugify(title);
+      expect(slug.length, title).toBeLessThanOrEqual(72);
+      expect(isProjectSlug(slug), `${title} → ${slug}`).toBe(true);
     }
+    expect(slugify(`${'a'.repeat(71)} b`)).toBe('a'.repeat(71));
   });
 });

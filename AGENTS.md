@@ -98,6 +98,8 @@ No site (`apps/web`), toda folha SCSS ou bloco `<style lang="scss">` que usa um 
 
 Use os tokens existentes em vez de valores literais. Se precisar de um token novo, adicione em `packages/styles/_variables.scss`.
 
+**Idioma do código** (#213): identificadores (variáveis, funções, tipos, arquivos) em inglês; comentários, JSDoc e mensagens de erro e de log em português, como os commits, os PRs e as issues. Texto de interface segue o i18n (ADR 014). Comentário antigo em inglês não é traduzido em massa: o comentário novo sai em português, e quem reescreve um trecho traduz os comentários dele.
+
 ### Imports
 
 Use os aliases `@ui/*`, `@pages-content/*`, `@lib/*` e `@layouts/*` a partir de páginas e do layout **dentro de cada app**. Os componentes do web ficam em duas pastas:

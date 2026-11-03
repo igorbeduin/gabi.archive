@@ -14,47 +14,76 @@ async function hidePage(page: Page) {
 }
 
 type Event = Record<string, unknown> & { t: string; page: string };
+type Beacon = { v: number; events: Event[]; status: number };
 
-async function beaconAfterHide(
-  page: Page
-): Promise<{ v: number; events: Event[]; status: number }> {
-  const request = page.waitForRequest((r) => r.url().endsWith('/api/rum') && r.method() === 'POST');
-  const response = page.waitForResponse((r) => r.url().endsWith('/api/rum'));
-  await hidePage(page);
-  const body = JSON.parse((await request).postData() ?? 'null');
-  return { ...body, status: (await response).status() };
+/** Guarda cada beacon (corpo e status) que a página manda. */
+function collectBeacons(page: Page) {
+  const beacons: Beacon[] = [];
+  page.on('response', async (response) => {
+    const request = response.request();
+    if (request.url().endsWith('/api/rum') && request.method() === 'POST') {
+      const body = JSON.parse(request.postData() ?? 'null');
+      beacons.push({ ...body, status: response.status() });
+    }
+  });
+  return beacons;
+}
+
+/**
+ * Oculta a página até chegar um beacon com o que `ready` espera: o `web-vitals` vem por
+ * `import()` dinâmico, e o tempo dele carregar varia (sem espera fixa).
+ */
+async function hideUntil(
+  page: Page,
+  beacons: Beacon[],
+  ready: (events: Event[]) => boolean
+): Promise<Event[]> {
+  const all = () => beacons.flatMap((b) => b.events);
+  await expect
+    .poll(
+      async () => {
+        await hidePage(page);
+        await page.waitForTimeout(200);
+        return ready(all());
+      },
+      { timeout: 15_000 }
+    )
+    .toBe(true);
+  return all();
 }
 
 test.describe('RUM ligado', () => {
-  test('a página manda um beacon com os Web Vitals e só os campos do esquema', async ({ page }) => {
+  test('a página manda um beacon com os Web Vitals e só os campos do esquema', async ({
+    page,
+    browserName,
+  }) => {
+    const beacons = collectBeacons(page);
     await page.goto(`${RUM_ON}/about`);
     await expect(page.locator('html')).toHaveAttribute('data-rum-sample', '1');
-    // O TTFB sai logo; espera o `web-vitals` (import dinâmico) carregar e reportar.
-    await page.waitForLoadState('load');
-    await page.waitForTimeout(500);
-    const beacon = await beaconAfterHide(page);
-    expect(beacon.status).toBe(204);
-    expect(beacon.v).toBe(1);
-    const vitals = beacon.events.filter((e) => e.t === 'vital');
-    expect(vitals.map((e) => e.name)).toEqual(expect.arrayContaining(['TTFB', 'CLS']));
-    for (const vital of vitals) {
+    // O CLS só existe no Chromium (`layout-shift`); o TTFB, em todos.
+    const expected = browserName === 'chromium' ? ['TTFB', 'CLS'] : ['TTFB'];
+    const events = await hideUntil(page, beacons, (all) =>
+      expected.every((name) => all.some((e) => e.t === 'vital' && e.name === name))
+    );
+    expect(beacons.every((b) => b.status === 204 && b.v === 1)).toBe(true);
+    for (const vital of events.filter((e) => e.t === 'vital')) {
       expect(Object.keys(vital).sort()).toEqual(['name', 'nav', 'page', 'rating', 't', 'value']);
       expect(vital.page).toBe('about');
       expect(typeof vital.value).toBe('number');
     }
     // Nada que identifique a visita ou o caminho exato.
-    const text = JSON.stringify(beacon);
-    expect(text).not.toMatch(/"id"|navigationURL|entries|localhost/);
+    expect(JSON.stringify(beacons)).not.toMatch(/"id"|navigationURL|entries|localhost/);
   });
 
   test('a home parada manda o evento idle', async ({ page }) => {
     test.setTimeout(60_000);
+    const beacons = collectBeacons(page);
     await page.goto(`${RUM_ON}/`);
     await page.waitForLoadState('load');
     // Sem mexer o mouse: espera a home ficar parada e a janela fechar.
     await page.waitForTimeout(IDLE_QUIET_MS + IDLE_WINDOW_MS + 1500);
-    const beacon = await beaconAfterHide(page);
-    const idle = beacon.events.find((e) => e.t === 'idle');
+    const events = await hideUntil(page, beacons, (all) => all.some((e) => e.t === 'idle'));
+    const idle = events.find((e) => e.t === 'idle');
     expect(idle).toMatchObject({ page: 'home', windowMs: IDLE_WINDOW_MS });
     expect(Object.keys(idle ?? {}).sort()).toEqual([
       'animations',

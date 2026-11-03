@@ -37,7 +37,7 @@ const sink = () => {
   const points: DataPoint[] = [];
   return { points, dataset: { writeDataPoint: (p: DataPoint) => points.push(p) } };
 };
-const on = { enabled: true, sample: 0.1 };
+const on = { enabled: true, sample: 0.1, allowNoLimit: true };
 const post = (body: string, headers: Record<string, string> = {}) =>
   new Request(`${SITE}/api/rum`, {
     method: 'POST',
@@ -48,11 +48,12 @@ const beacon = (...events: unknown[]) => JSON.stringify({ v: 1, events });
 
 describe('rumConfig', () => {
   it('só `true` liga; a amostragem vai de 0 a 1 e cai em 10% sem valor válido', () => {
-    expect(rumConfig({})).toEqual({ enabled: false, sample: 0.1 });
+    expect(rumConfig({})).toEqual({ enabled: false, sample: 0.1, allowNoLimit: false });
     expect(rumConfig({ RUM_ENABLED: '1' }).enabled).toBe(false);
-    expect(rumConfig({ RUM_ENABLED: 'true', RUM_SAMPLE: '0.5' })).toEqual({
+    expect(rumConfig({ RUM_ENABLED: 'true', RUM_SAMPLE: '0.5' })).toMatchObject({
       enabled: true,
       sample: 0.5,
+      allowNoLimit: false,
     });
     expect(rumConfig({ RUM_SAMPLE: '7' }).sample).toBe(1);
     expect(rumConfig({ RUM_SAMPLE: 'abc' }).sample).toBe(0.1);
@@ -104,7 +105,7 @@ describe('esquema do beacon', () => {
 
   it('a mensagem de erro sai sem URL, e-mail nem números, mesmo vinda do cliente', () => {
     expect(normalizeErrorMessage('Falha em https://x.dev/a?b=1 para ana@ex.com no item 42')).toBe(
-      'Falha em <url> para <email> no item 0'
+      'Falha em [url] para [email] no item 0'
     );
     const parsed = parseEvent({
       t: 'error',
@@ -113,7 +114,10 @@ describe('esquema do beacon', () => {
       file: 'a.js',
       count: 1,
     });
-    expect(parsed).toMatchObject({ message: 'token 0 de <email>' });
+    expect(parsed).toMatchObject({ message: 'token 0 de [email]' });
+    expect(normalizeErrorMessage('<img src=x onerror=alert(1)>\u0007 em /showcase/segredo')).toBe(
+      'img src=x onerror=alert(0) em [caminho]'
+    );
     expect(normalizeErrorFile(`${SITE}/_astro/Layout.Ab1.js`, SITE)).toBe('Layout.Ab1.js');
     expect(normalizeErrorFile('https://outro.site/x.js', SITE)).toBe('externo');
     expect(normalizeErrorFile('', SITE)).toBe('inline');
@@ -142,7 +146,7 @@ describe('handleRum', () => {
   it('desligado, a rota não existe e nada é gravado', async () => {
     const { points, dataset } = sink();
     const response = await handleRum(post(beacon(vital)), {
-      config: { enabled: false, sample: 1 },
+      config: { enabled: false, sample: 1, allowNoLimit: true },
       dataset,
     });
     expect(response.status).toBe(404);
@@ -207,6 +211,28 @@ describe('handleRum', () => {
     expect((await handleRum(post(beacon(vital)), deps)).status).toBe(429);
     expect(keys).toEqual(['203.0.113.7', '203.0.113.7', '203.0.113.7']);
     expect(points).toHaveLength(2);
+  });
+
+  it('ligado sem o binding do limite, recusa tudo (falha fechada) fora do E2E', async () => {
+    const { points, dataset } = sink();
+    const config = { enabled: true, sample: 0.1, allowNoLimit: false };
+    expect((await handleRum(post(beacon(vital)), { config, dataset })).status).toBe(503);
+    expect(points).toHaveLength(0);
+  });
+
+  it('um beacon forjado com eventos repetidos vira um ponto por chave, e até 5 erros', async () => {
+    const { points, dataset } = sink();
+    const errors = Array.from({ length: 8 }, (_, i) => ({
+      t: 'error',
+      page: 'home',
+      message: `erro ${'abcdefgh'[i]}`,
+      file: 'a.js',
+      count: 1,
+    }));
+    const body = beacon(...Array(10).fill(vital), ...errors);
+    expect((await handleRum(post(body), { config: on, dataset })).status).toBe(204);
+    expect(points.filter((p) => p.blobs[0] === 'vital')).toHaveLength(1);
+    expect(points.filter((p) => p.blobs[0] === 'error')).toHaveLength(5);
   });
 
   it('a falha do WAE ou do limite não derruba a rota', async () => {

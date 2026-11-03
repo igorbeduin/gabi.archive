@@ -93,7 +93,7 @@ describe('mediaObjectKeys (#60) — contrato com o que o site pede', () => {
     }
   });
 
-  it('protege cada peça que o /colagens pede (resolveCatalogImageUrl)', () => {
+  it('protege cada peça que o /colagens pede (listColagensEntries)', () => {
     const keys = mediaObjectKeys({ colagens });
     for (const entry of listColagensEntries(colagens, BASE)) {
       expect(keys).toContain(keyOf(entry.src));

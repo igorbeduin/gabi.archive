@@ -7,6 +7,7 @@ import {
   colagensFormatsOf,
   DEFAULT_IMAGE_FORMATS,
   type DirectoryManifest,
+  type ImageFormat,
   imageFormatsOf,
   type MusicManifest,
   type ShowcaseCase,
@@ -56,6 +57,24 @@ export function showcaseFallbackExt(src: string): 'jpg' | 'png' | 'webp' | 'avif
   return 'png';
 }
 
+/**
+ * Colagens (`listColagensEntries`): o fallback de `colagensFallbackKey` (#196) e o
+ * `<key>.<formato>` de cada derivado de `colagensFormatsOf` (#192), que é o que o site pede.
+ * Por garantia, os derivados do ingest a partir do stem e, numa key sem extensão, o png.
+ */
+function addColagensPiece(
+  key: string,
+  piece: { ext?: string; formats?: readonly ImageFormat[] } | undefined,
+  keys: Set<string>,
+  still: (key: string, fallbacks: readonly string[], formats: readonly string[]) => void
+) {
+  const fallback = colagensFallbackKey(key, piece?.ext);
+  for (const format of colagensFormatsOf({ key, formats: piece?.formats })) {
+    keys.add(`${key}.${format}`);
+  }
+  still(fallback, fallback === key ? [] : ['png'], DEFAULT_IMAGE_FORMATS);
+}
+
 export function mediaObjectKeys(state: MediaState): Set<string> {
   const keys = new Set<string>();
   const add = (key: string | undefined, fn: (key: string) => void) => {
@@ -98,21 +117,9 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
     }
   }
 
-  // Colagens (`listColagensEntries`): o fallback de `colagensFallbackKey` (#196) e o
-  // `<key>.<formato>` de cada derivado de `colagensFormatsOf` (#192), que é o que o site pede.
-  // Por garantia, os derivados do ingest a partir do stem e, numa key sem extensão, o png.
   const colagens = state.colagens;
   for (const piece of [...Object.values(colagens?.items ?? {}), colagens?.background]) {
-    if (!piece) {
-      continue;
-    }
-    add(piece.key, (key) => {
-      const fallback = colagensFallbackKey(key, piece.ext);
-      for (const format of colagensFormatsOf(piece)) {
-        keys.add(`${key}.${format}`);
-      }
-      still(fallback, fallback === key ? [] : ['png'], DEFAULT_IMAGE_FORMATS);
-    });
+    add(piece?.key, (key) => addColagensPiece(key, piece, keys, still));
   }
 
   for (const track of Object.values(state.music?.items ?? {})) {

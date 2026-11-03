@@ -181,7 +181,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 1. Ler `docs/agents/issue-tracker.md`.
 2. Rodar `npm run -s agent:next-issue` (a fila em ordem) e listar os PRs abertos (`gh api 'repos/igorbeduin/gabi.archive/pulls?state=open' --jq '.[].number'`). Só REST: na nuvem do Claude Code o GraphQL (e `gh issue`/`gh pr`) responde 403.
 3. Se ambos vazios, parar. Não vasculhar o arquivo histórico em busca de `[ ]`.
-4. Ler a issue **com os comentários** (`gh api repos/igorbeduin/gabi.archive/issues/N --jq .body` e `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[].body'`): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
+4. Ler a issue **com os comentários** (`gh api repos/igorbeduin/gabi.archive/issues/N --jq .body` e `gh api repos/igorbeduin/gabi.archive/issues/N/comments --paginate --jq '.[] | {author_association, body}'`): notas de triagem mudam escopo e dependências. Respeitar bloqueios citados na issue.
 
 ### Como executar uma issue
 

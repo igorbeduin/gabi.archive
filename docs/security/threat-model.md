@@ -2,7 +2,7 @@
 
 Curto de propósito: o review de segurança por agente (roteiro, passo 4, #175) lê este documento em todo PR. Mudou uma superfície, um ativo ou uma checagem, muda aqui no mesmo PR. Irmão do modelo da trama (`igorbeduin/trama`, `docs/security/threat-model.md`, #139).
 
-Ainda não há invariantes de segurança numeradas no `AGENTS.md` (a trama tem). Escrevê-las é decisão do dono, por ADR; a proposta está na #182. Até lá, a referência é esta tabela e os ADRs citados.
+As invariantes de segurança numeradas estão no `AGENTS.md`, seção "Segurança" (ADR 016, #182): só mudam com um ADR mergeado por humano. Esta tabela diz o que cobre cada superfície; as invariantes dizem o que não se negocia.
 
 ## Ativos
 
@@ -67,7 +67,7 @@ O review **rápido** (risco baixo) confere estes itens. O **padrão** confere es
 
 ## Fora do alcance (por ora)
 
-- Invariantes numeradas com teste dedicado (como as da trama): decisão do dono, proposta na #182.
+- Teste dedicado para as invariantes 1, 2, 3 e 5 do `AGENTS.md` (seção "Segurança"): #232 (todas as Functions do admin pelo middleware do Access), #233 (site sem escrita no R2), #234 (CLIs só contra o bucket remoto com flag explícita) e #235 (`set:html` só numa lista). Até lá, cobrem o `agent:risk` e o review de segurança.
 - O CI não roda o `agent:checks`.
 - O `npm audit` só pega vulnerabilidade conhecida, não pacote malicioso novo: isso fica com a regra de dependência nova e com o lockfile.
 - A varredura de segredos lê só texto e só o diff líquido (um segredo commitado e removido na mesma branch fica no histórico); o `agent:risk` é um piso por padrões de texto, não uma prova. O review de segurança é obrigatório em todo PR.

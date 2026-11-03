@@ -20,7 +20,9 @@
     "production": {
       "name": "gabi-archive",
       "workers_dev": true,
-      "r2_buckets": [{ "binding": "R2_BUCKET", "bucket_name": "gabi-archive-media" }]
+      "r2_buckets": [{ "binding": "R2_BUCKET", "bucket_name": "gabi-archive-media" }],
+      // Métricas de back (#160, ADR 015). O dataset é criado na primeira gravação (#186).
+      "analytics_engine_datasets": [{ "binding": "GABI_BACKEND", "dataset": "gabi_backend" }]
     }
   }
 }

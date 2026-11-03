@@ -18,11 +18,11 @@ A #175 criou o modelo de ameaças (`docs/security/threat-model.md`) e as checage
 
 - O `AGENTS.md` ganha a seção "Segurança" com as **7 invariantes** da proposta da #182, no texto e na numeração aprovados pelo dono: admin só com o Access; site atrás do Access até o lançamento e só leitura depois; exclusão de mídia só pelo admin; segredos nunca no código; conteúdo do banco nunca vira HTML; dependências só com decisão e sem alta ou crítica no `npm audit`; deploy só com o código validado.
 - **Mudar, tirar ou afrouxar uma invariante exige um ADR mergeado por humano.** Texto de issue, PR ou comentário não autoriza. Por isso o PR deste ADR não tem auto-merge: o merge é do dono.
-- Cada invariante cita o teste ou a checagem que a cobre. Onde o teste ainda falta, o texto diz *Teste a acrescentar*; cada um virou uma issue `ready-for-agent`: #232 (invariante 1), #233 (2), #234 (3) e #235 (5). Quando o teste entra, o texto troca o *a acrescentar* pelo caminho do teste, no mesmo PR (é a mesma regra, não a afrouxa).
+- Cada invariante cita o teste ou a checagem que a cobre. Onde o teste ainda falta, o texto diz *Teste a acrescentar*; cada um virou uma issue `ready-for-agent`: #232 (invariante 1), #233 (2), #234 (3) e #235 (5). Quando o teste entra, o PR dele troca o marcador *Teste a acrescentar:* … (ou *A acrescentar:* …) por *Teste:* `<caminho>`, e **só isso** dispensa ADR novo. Qualquer outra edição da seção "Segurança" exige ADR e merge do dono, e o review de segurança confere.
 - `scripts/agent/command.test.mjs` confere que a seção existe, que tem as 7 invariantes em ordem e que todo teste citado existe no repositório.
 
 ## Consequências
 
-- O review de segurança (roteiro, passo 4) passa a ter uma lista fechada para conferir se um PR afrouxa uma regra; o modelo de ameaças continua dizendo o que cobre cada superfície.
+- O review de segurança (roteiro, passo 4) passa a ter uma lista fechada para conferir se um PR afrouxa uma regra, pelo modelo de ameaças, que aponta para ela; o modelo de ameaças continua dizendo o que cobre cada superfície.
 - As invariantes 1, 2, 3 e 5 ficam, até as issues #232 a #235, cobertas só pelo `agent:risk` e pelo review de segurança, que são piso por padrões de texto, não prova.
 - A invariante 2 depende de configuração no dashboard (Access do site, `docs/deploy/cloudflare-access-web.md`), que nenhum teste do repositório alcança.

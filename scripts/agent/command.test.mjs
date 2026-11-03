@@ -1427,7 +1427,8 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
 
 describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
   const start = agents.indexOf('\n## Segurança\n');
-  const section = start < 0 ? '' : agents.slice(start + 1, agents.indexOf('\n## ', start + 1));
+  const end = start < 0 ? -1 : agents.indexOf('\n## ', start + 1);
+  const section = start < 0 ? '' : agents.slice(start + 1, end < 0 ? undefined : end);
 
   it('a seção existe, aponta o ADR 016 e diz que só muda por ADR mergeado por humano', () => {
     assert.ok(section, 'falta a seção "## Segurança" no AGENTS.md');

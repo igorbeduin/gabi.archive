@@ -64,9 +64,9 @@ O esquema é do gabi (#161, decisão do dono em 03/11/2026: a trama ainda não d
 
 **Coleta no navegador** (`apps/web/src/lib/rum-client.ts`, chamado uma vez por carga dura no `Layout.astro`):
 
-- O Worker só põe `data-rum-sample` no `<html>` com `RUM_ENABLED=true`. Sem o atributo, nada é observado.
+- O Worker só põe `data-rum-sample` no `<html>` com `RUM_ENABLED=true`. Sem o atributo, o código do RUM nem é baixado.
 - A visita é sorteada uma vez, com a taxa de `RUM_SAMPLE` (0 a 1; ausente ou inválida = 10%). Fora da amostra, nada é observado e o pacote `web-vitals` nem é baixado: ele entra por `import()` dinâmico.
-- Tudo vai num beacon só (`navigator.sendBeacon`, com `fetch` `keepalive` de reserva), quando a página fica oculta (`visibilitychange` ou `pagehide`).
+- O que juntou vai num beacon (`navigator.sendBeacon`, com `fetch` `keepalive` de reserva) cada vez que a página fica oculta (`visibilitychange` ou `pagehide`). Os ouvintes do envio entram já na instalação: uma visita que sai antes de o `web-vitals` carregar ainda manda o resto, sem os Web Vitals.
 - Só observadores passivos (`PerformanceObserver` e ouvintes de evento): nenhum laço de `requestAnimationFrame` nem timer recorrente. Medido na #161: na home parada, 10 s com o RUM ligado custam ~1 ms a mais de script, uma vez só (a janela do `idle`), e nenhum layout ou recálculo de estilo a mais.
 
 **Eventos** (envelope `{ v: 1, events: [...] }`, até 24 eventos e 8 KB):
@@ -74,28 +74,29 @@ O esquema é do gabi (#161, decisão do dono em 03/11/2026: a trama ainda não d
 | Evento | O que mede | `blobs` | `doubles` |
 | :--- | :--- | :--- | :--- |
 | `vital` | `web-vitals` 6.2.3 (`onLCP`, `onINP`, `onCLS`, `onTTFB`), da carga dura | `vital`, página, métrica, nota (`good`/`needs-improvement`/`poor`), tipo de navegação | valor (ms; CLS sem unidade), peso |
-| `media` | Resource Timing das mídias do R2 (pela base `getMediaBaseUrl()`), somadas por página e tipo (`image`, `gif`, `video`) | `media`, página, tipo | quantas, maior duração (ms), soma das durações (ms), bytes, peso |
+| `media` | Resource Timing de todas as mídias do R2 (pela base `getMediaBaseUrl()`), somadas por página e tipo (`image`, `gif`, `video`). A imagem principal de cada case e os GIFs da home entram nessa soma: não há um evento por mídia, para não gravar a chave | `media`, página, tipo | quantas, maior duração (ms), soma das durações (ms), bytes, peso |
 | `longtask` | Long tasks, somadas por página | `longtask`, página | quantas, soma (ms), maior (ms), peso |
-| `idle` | Na home, uma janela de 5 s depois de 2 s sem entrada do visitante, uma vez por visita | `idle`, `home` | janela (ms), quadros longos (Long Animation Frames; `-1` = navegador sem suporte), duração deles (ms), long tasks na janela, animações CSS/WAAPI rodando, peso |
+| `idle` | Na home, uma janela de 5 s depois de 2 s sem entrada do visitante e com a aba visível, uma vez por visita (aba oculta no meio descarta a janela) | `idle`, `home` | janela (ms), quadros longos (Long Animation Frames; `-1` = navegador sem suporte), duração deles (ms), long tasks na janela, animações CSS/WAAPI rodando, peso |
 | `error` | `error` e `unhandledrejection` | `error`, página, mensagem normalizada, arquivo | repetições, peso |
 
 - `indexes[0]` é a página. **Página** = o tipo de página de `pageTypeOf`, o mesmo das métricas de back, do caminho em que o evento aconteceu. Os `vital` levam a página da carga dura.
 - **Peso** = `1/RUM_SAMPLE`, posto pelo Worker, não pelo navegador.
 - **Bytes das mídias:** o R2 público não manda `Timing-Allow-Origin`, então o navegador dá 0. A duração vale mesmo assim.
 - **Quadros da home parada:** as animações da home (`pearl-wordmark`, colagens) são do GSAP, que não aparece em `getAnimations()`. O sinal de trabalho parado é o de quadros longos e long tasks, que só existem no Chromium. Contar quadros com um laço de `requestAnimationFrame` mediria o próprio laço e acordaria a página: está fora de propósito.
-- **Erros:** a mensagem perde URLs, e-mails e números, e é cortada em 120 caracteres, no navegador e de novo no Worker. O arquivo é só o nome de um script do próprio site (`/_astro/x.js`), ou `inline`, `externo` ou `promise`. No máximo 5 erros distintos por visita, com as repetições somadas.
+- **Erros:** a mensagem perde URLs, e-mails, caminhos (qualquer termo com `/`), números, marcação (`<>"'`` ` ``\`) e caracteres de controle, e é cortada em 120 caracteres, no navegador e de novo no Worker. Mesmo assim, é texto que qualquer um consegue gravar: quem ler o `gabi_rum` (painel, consulta) trata os blobs como texto não confiável, nunca como HTML. O arquivo é só o nome de um script do próprio site (`/_astro/x.js`), ou `inline`, `externo` ou `promise`. No máximo 5 erros distintos por visita, com as repetições somadas.
 - **Do `web-vitals` saem só** o nome, o valor, a nota e o tipo de navegação: nunca `id`, `entries` nem `navigationURL`. O build de atribuição não entra.
-- **`ClientRouter` (limitação aceita pelo dono, 03/11/2026):** o site navega sem recarregar. Fora do Chromium 151+ (que tem soft navigations), o CLS e o INP de uma visita com navegações suaves ficam todos na página da carga dura.
+- **`ClientRouter` (limitação aceita pelo dono, 03/11/2026):** o site navega sem recarregar. O CLS e o INP de uma visita com navegações suaves ficam todos na página da carga dura, **em todos os navegadores**: a opção `reportSoftNavs` do `web-vitals`, que separaria as soft navigations no Chromium 151+, não é ligada.
+- **CLS e INP por ocultação, não por visita:** o `web-vitals` reporta de novo o CLS e o INP a cada vez que a página fica oculta e o valor mudou (o visitante troca de aba, volta e interage). Sem o `id` (que não é enviado), as consultas não juntam os dois: cada ponto é uma amostra do valor naquela ocultação, e as visitas longas pesam um pouco mais.
 
-**Rota** (`apps/web/src/pages/api/rum.ts`, lógica em `apps/web/src/lib/rum.ts`), nesta ordem:
+**Rota** (`apps/web/src/pages/api/rum.ts`, lógica em `apps/web/src/lib/rum.ts`). O beacon não entra nas métricas de back (`request`/`outra`): o middleware pula a medição para `/api/rum`. A ordem:
 
 1. `RUM_ENABLED` diferente de `true` → 404 (a rota não existe).
 2. Método diferente de `POST` → 405.
 3. `Origin` diferente da origem do site, ou ausente → 403.
 4. Corpo acima de 8 KB (pelo `content-length` ou contando o que chega) → 413.
-5. Limite por IP (binding `RUM_LIMITER`, 20 beacons por 60 s): acima → 429. O IP (`cf-connecting-ip`) é só a chave, em memória, e nunca vai para o ponto. Sem o binding (dev, E2E), sem limite; com o binding fora do ar, segue.
+5. Limite por IP (binding `RUM_LIMITER`, 20 beacons por 60 s): acima → 429. O IP (`cf-connecting-ip`) é só a chave, em memória, e nunca vai para o ponto. **Sem o binding, a rota recusa tudo (503, falha fechada)**: ligar `RUM_ENABLED` exige o `RUM_LIMITER` junto. Só o E2E local aceita sem ele, com `RUM_ALLOW_NO_LIMIT=true` (`apps/web/playwright.config.ts`). Com o binding presente mas falhando numa chamada, segue (como a métrica que falha).
 6. JSON inválido ou envelope fora do esquema (chave a mais, versão, nenhum evento ou mais de 24) → 400.
-7. Senão, um ponto por evento válido, e 204. **Esquema fechado:** evento com chave a mais ou a menos, tipo desconhecido, página fora da lista ou valor fora do domínio (negativo, não finito, acima do teto) é descartado.
+7. Senão, um ponto por evento válido, e 204. Um beacon vale no máximo o que um cliente de verdade manda: um evento por chave (métrica, página e tipo de mídia, página da long task, um `idle`, mensagem do erro), o último vencendo, e até 5 erros. Vinte e quatro eventos iguais viram um ponto só. **Esquema fechado:** evento com chave a mais ou a menos, tipo desconhecido, página fora da lista ou valor fora do domínio (negativo, não finito, acima do teto) é descartado.
 
 **Binding de rate limiting** (dado conferido pelo dono em 03/11/2026 em https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/, "Last updated Oct 21, 2026", comentário na #161): bloco `ratelimits` no `wrangler.jsonc` (`name`, `namespace_id` com um inteiro positivo em string, único na conta, e `simple: { limit, period }`, `period` só 10 ou 60 s); em runtime, `const { success } = await env.RUM_LIMITER.limit({ key })`. O limite vale por local da Cloudflare e é eventualmente consistente: é um freio contra abuso, não uma cota exata. Exige wrangler 4.36.0 ou mais novo. A página não diz se o binding existe no plano Workers Free: se o deploy recusar, o RUM sobe sem ele e com `RUM_ENABLED=false`.
 
@@ -125,7 +126,7 @@ O site ainda não lançou. Os números abaixo são **estimativa**, não mediçã
 
 **Somado à trama** (~14.100 por dia, ADR 011 dela): ~21.800 de 100.000 por dia na conta.
 
-**Volume vindo de fora:** depois do lançamento, qualquer um gera requisições (bots, scanners, 404 em rajada). Isso é limitado pela amostragem: `outra` e qualquer resposta 404 ficam no máximo em 10%, e o resto segue `GABI_METRICS_SAMPLE`, que pode baixar sem mudar o código. No RUM, quem manda beacons forjados direto para `/api/rum` passa pelo limite por IP (20 por 60 s, até 24 pontos cada) e pela checagem de `Origin`, que um script fora do navegador consegue forjar: o limite por IP é o freio de verdade. Nada no código impõe o teto de 25.000. Ele é um alvo de orçamento, conferido nas consultas. Uma rajada grande ainda pode gastar a cota da conta, que é dividida com a trama (`docs/security/threat-model.md`).
+**Volume vindo de fora:** depois do lançamento, qualquer um gera requisições (bots, scanners, 404 em rajada). Isso é limitado pela amostragem: `outra` e qualquer resposta 404 ficam no máximo em 10%, e o resto segue `GABI_METRICS_SAMPLE`, que pode baixar sem mudar o código. No RUM, quem manda beacons forjados direto para `/api/rum` passa pelo limite por IP (20 por 60 s; cada beacon vale no máximo 4 `vital`, 1 `idle`, 5 `error` e um agregado por página de `longtask` e `media`) e pela checagem de `Origin`, que um script fora do navegador consegue forjar: o limite por IP é o freio de verdade. Nada no código impõe o teto de 25.000. Ele é um alvo de orçamento, conferido nas consultas. Uma rajada grande ainda pode gastar a cota da conta, que é dividida com a trama (`docs/security/threat-model.md`).
 
 **Revisão:** com duas semanas de dados reais depois do lançamento, refazer esta tabela e ajustar `GABI_METRICS_SAMPLE` e a amostragem do RUM.
 

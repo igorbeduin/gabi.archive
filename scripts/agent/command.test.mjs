@@ -821,7 +821,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     assert.match(publish, /tire `agent-delivered` \(e `agent-wip`, nos lotes de antes da #173\)/);
     assert.match(
       publish,
-      /^- Tirar `agent-delivered` \(ou `agent-wip`\) antes de o CI do push terminar verde com o deploy feito\.$/m
+      /^- Tirar `agent-delivered` \(ou `agent-wip`\) antes de o CI do push terminar verde com o deploy feito, ou, no caminho do passo 2\.3, antes da conferência da produção\.$/m
     );
     assert.match(agents, /#### Modo local \(sessão na máquina do dono, em lote\)/);
     assert.match(
@@ -1271,5 +1271,89 @@ describe('AGENTS.md cita só branches que existem (#169)', () => {
     assert.match(untouchable, /- \*\*A branch `poc-structure`\*\*/);
     assert.doesNotMatch(untouchable, /\bmaster\b/);
     assert.match(untouchable, /não é para trabalho novo nem é apagada/);
+  });
+});
+
+describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () => {
+  const publish = read('.claude/commands/publicar-lote.md');
+  const step = (n) => publish.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+  const actionsDown = step(2).split(/^3\. \*\*Actions indisponível\*\*/m)[1] ?? '';
+  const never = publish.split(/^## Nunca$/m)[1] ?? '';
+  const noToken = 'env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID';
+  const has = (text) => assert.ok(actionsDown.includes(text), text);
+
+  it('o passo 2.3 só vale com o OK do dono no chat e a detecção estrita do run recusado', () => {
+    assert.ok(actionsDown, 'passo 2.3 "Actions indisponível"');
+    assert.match(
+      step(2),
+      /Run recusado sem runner .*: só o caminho do passo 2\.3, com o OK do dono/
+    );
+    has('Mostre ao dono o `html_url` do run e a saída dos três comandos do 2.3.1, e espere');
+    has('só vale com **o OK do dono no chat desta sessão**');
+    has('sai `completed` com `conclusion` `failure`');
+    has('`quality`) sai `failure` com `steps` `0`');
+    // Workflows reutilizáveis aparecem como `deploy-web / …` na API de jobs.
+    has('nome começando por `deploy-admin` ou `deploy-web`');
+    has('saem `skipped`, ou `failure` com `steps` `0`');
+    has('check-runs/<id do job>/annotations');
+    has('lista de jobs vazia, `startup_failure`, `cancelled`');
+    // "Falha" é a seção 3, nunca o próprio 2.3.
+    assert.doesNotMatch(actionsDown, /"Falha" \(passo 3\)/);
+    has('é "Falha" (seção 3, "Depois"), não este caminho');
+    const ci = read('.github/workflows/ci.yml');
+    for (const job of ['quality:', 'deploy-admin:', 'deploy-web:']) {
+      assert.ok(ci.includes(`  ${job}`), job);
+    }
+  });
+
+  it('prova = passo 1.2 no sha publicado; o deploy manual é só do dono, sem token no ambiente', () => {
+    has('**Prova:** a do passo 1.2 no sha publicado');
+    has('**Deploy manual: só do dono.** O agente nunca age na Cloudflare');
+    has('git worktree add --detach ../gabi.archive-deploy origin/main');
+    has('`git rev-parse HEAD` dá `<sha>` e que `git status --porcelain` sai vazio');
+    has('`npm ci` e o build **sem o token no ambiente**');
+    has(`\`${noToken} npm ci\``);
+    // `npm run deploy:web -- --message` deixaria o --message com o npm; o -w o entrega ao wrangler.
+    has(`\`${noToken} npm -w @gabi/web run deploy -- --message <sha>\``);
+    has('assert-production-dist.mjs`, #193');
+    assert.match(
+      read('apps/web/package.json'),
+      /"deploy": "npm run build:production && node scripts\/assert-production-dist\.mjs && wrangler deploy"/
+    );
+    // Sem a origem do deploy-admin.yml, o worktree limpo (sem apps/admin/.env) quebra os links do admin.
+    const origin = 'PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev';
+    has(`\`${noToken} ${origin} npm run pages:deploy:admin\``);
+    assert.ok(read('.github/workflows/deploy-admin.yml').includes(origin.replace('=', ': ')));
+    for (const name of ['deploy:web', 'pages:deploy:admin', 'cf:login', 'db:check']) {
+      assert.ok(pkg.scripts[name], name);
+    }
+  });
+
+  it('conferência da produção pelo dono e rerun obrigatório numa issue ready-for-human', () => {
+    has('**Conferência da produção**');
+    has('**relato do próprio dono no chat desta sessão**, nunca como comentário de issue');
+    has('respondem 200');
+    has('`npm run db:check -- --remote` com código 0');
+    has('**Rerun obrigatório:** abra uma issue `ready-for-human`');
+    has('`evento: sua-vez`');
+    // O rerun reusa o sha antigo: com a main adiante, republicaria código velho.
+    has('**rode o rerun só se `origin/main` ainda for `<sha>`**');
+    has('Se a `main` já andou, não rode o rerun');
+    has('run verde do `ci.yml` num commit da `main` que contém `<sha>`');
+    has('"publicado sem CI do GitHub; rerun pendente em #N"');
+    has(
+      '**Rerun vermelho** é "Falha" (seção 3, "Depois"): a correção vai num lote novo, com `Refs`'
+    );
+    assert.match(step(3), /\*\*Publicado sem CI do GitHub\*\*/);
+    assert.match(step(3), /A issue do lote \*\*fecha como sempre\*\*/);
+    assert.match(step(3), /minutos do Actions sem o OK do dono para o passo 2\.3/);
+  });
+
+  it('Nunca: seguir o 2.3 sem o OK, rodar o deploy, pedir o token', () => {
+    assert.match(
+      never,
+      /^- Seguir o passo 2\.3 sem o OK do dono no chat desta sessão; rodar o deploy ou o `wrangler` contra a conta; pedir ao dono que cole ou exporte o token\.$/m
+    );
+    assert.match(never, /no caminho do passo 2\.3, antes da conferência da produção/);
   });
 });

@@ -52,7 +52,7 @@ declare module 'cloudflare:workers' {
     RUM_ALLOW_NO_LIMIT?: string;
     /** Dataset `gabi_rum` do Analytics Engine; ausente = nada gravado. */
     GABI_RUM?: import('./lib/metrics').MetricsDataset;
-    /** Binding de rate limiting do Workers (20 beacons por 60 s por IP); ausente = sem limite. */
+    /** Binding de rate limiting do Workers (20 beacons por 60 s por IP); ausente = 503 (falha fechada), salvo `RUM_ALLOW_NO_LIMIT`. */
     RUM_LIMITER?: import('./lib/rum').RateLimiter;
   };
 }

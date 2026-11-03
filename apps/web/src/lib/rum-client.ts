@@ -51,6 +51,12 @@ type Media = Extract<RumEvent, { t: 'media' }>;
 type LongTask = Extract<RumEvent, { t: 'longtask' }>;
 type JsError = Extract<RumEvent, { t: 'error' }>;
 
+/** Long tasks contadas na janela parada (`count` só existe com a janela aberta). */
+export interface IdleLongTasks {
+  count: number | null;
+  supported: boolean;
+}
+
 /** O que a visita juntou até o próximo envio. */
 export interface RumQueue {
   vitals: Map<string, Vital>;
@@ -137,9 +143,10 @@ export function drainQueue(queue: RumQueue): string | null {
   const events: RumEvent[] = [
     ...queue.vitals.values(),
     ...queue.idle,
+    // Erros antes dos agregados: no corte de 24 eventos, eles não se perdem.
+    ...queue.errors.values(),
     ...queue.longtasks.values(),
     ...queue.media.values(),
-    ...queue.errors.values(),
   ].slice(0, RUM_MAX_EVENTS);
   queue.vitals.clear();
   queue.media.clear();
@@ -164,11 +171,16 @@ function send(body: string) {
   });
 }
 
+/** Se o navegador tem o tipo de entrada de performance. */
+const supports = (type: string) =>
+  typeof PerformanceObserver !== 'undefined' &&
+  (PerformanceObserver.supportedEntryTypes ?? []).includes(type);
+
 function observe(
   type: string,
   onEntry: (entry: PerformanceEntry) => void
 ): PerformanceObserver | null {
-  if (!PerformanceObserver.supportedEntryTypes?.includes(type)) {
+  if (!supports(type)) {
     return null;
   }
   const observer = new PerformanceObserver((list) => {
@@ -222,7 +234,7 @@ function watchErrors(queue: RumQueue) {
  * parada, e quantas animações CSS/WAAPI estão rodando. Uma vez por visita; entrada no meio da
  * janela recomeça a espera. Navegar para fora da home cancela.
  */
-function watchIdleHome(queue: RumQueue, longtasksInWindow: { count: number | null }) {
+export function watchIdleHome(queue: RumQueue, longtasksInWindow: IdleLongTasks): void {
   if (currentPage() !== 'home') {
     return;
   }
@@ -255,7 +267,7 @@ function watchIdleHome(queue: RumQueue, longtasksInWindow: { count: number | nul
       return;
     }
     const supported = frameObserver !== null;
-    const longtasks = longtasksInWindow.count ?? 0;
+    const longtasks = longtasksInWindow.supported ? (longtasksInWindow.count ?? 0) : -1;
     stopWindow();
     finish();
     if (currentPage() === 'home') {
@@ -282,8 +294,8 @@ function watchIdleHome(queue: RumQueue, longtasksInWindow: { count: number | nul
     frames = 0;
     framesMs = 0;
     longtasksInWindow.count = 0;
-    animations = document.getAnimations().filter((a) => a.playState === 'running').length;
-    if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
+    animations = (document.getAnimations?.() ?? []).filter((a) => a.playState === 'running').length;
+    if (supports('long-animation-frame')) {
       frameObserver = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
           frames += 1;
@@ -354,7 +366,7 @@ export function installRum(random: () => number = Math.random): void {
   installed = true;
   const queue = emptyQueue();
   const loadPage = currentPage();
-  const longtasksInWindow: { count: number | null } = { count: null };
+  const longtasksInWindow: IdleLongTasks = { count: null, supported: supports('longtask') };
   watchMedia(queue);
   observe('longtask', (entry) => {
     addLongTask(queue, currentPage(), entry.duration);

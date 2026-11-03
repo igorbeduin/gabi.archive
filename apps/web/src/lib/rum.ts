@@ -21,6 +21,8 @@ export const RUM_MAX_EVENTS = 24;
 export const RUM_DEFAULT_SAMPLE = 0.1;
 /** Tamanho máximo da mensagem de erro normalizada. */
 export const RUM_MESSAGE_MAX = 120;
+/** Quanto da mensagem bruta entra na normalização. */
+const RUM_MESSAGE_INPUT_MAX = 512;
 
 /** Tipos de página aceitos (os de `pageTypeOf`). */
 const PAGES = new Set([
@@ -81,6 +83,7 @@ export type RumEvent =
       /** Quadros longos (Long Animation Frames) na janela parada; `-1` = navegador sem suporte. */
       frames: number;
       framesMs: number;
+      /** Long tasks na janela; `-1` = navegador sem suporte. */
       longtasks: number;
       /** Animações CSS/WAAPI rodando no início da janela. */
       animations: number;
@@ -133,13 +136,16 @@ export function rumSampleForPage(env: {
 /**
  * Mensagem de erro sem dado do visitante: URLs, e-mails, caminhos e números saem, marcação e
  * caracteres de controle também, espaços colapsam, e o texto é cortado em `RUM_MESSAGE_MAX`.
+ * A entrada é cortada antes das expressões (`RUM_MESSAGE_INPUT_MAX`): uma mensagem enorme sem
+ * espaços custaria tempo quadrático nelas.
  */
 export function normalizeErrorMessage(message: string): string {
   return (
     message
+      .slice(0, RUM_MESSAGE_INPUT_MAX)
       .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
       .replace(/[^\s@]+@[^\s@]+/g, '[email]')
-      .replace(/\S*\/\S*/g, '[caminho]')
+      .replace(/\S*[/\\]\S*/g, '[caminho]')
       .replace(/\d+/g, '0')
       // Texto livre para quem lê o dataset: sem marcação nem caracteres de controle.
       .replace(/[<>"'`\\]|[^\P{C}\s]/gu, '')
@@ -209,13 +215,15 @@ const SCHEMA: Record<RumEvent['t'], { keys: readonly string[]; valid: (raw: Raw)
       num(r.windowMs, MAX_MS) &&
       intOrNone(r.frames, MAX_COUNT) &&
       num(r.framesMs, MAX_MS) &&
-      int(r.longtasks, MAX_COUNT) &&
+      intOrNone(r.longtasks, MAX_COUNT) &&
       int(r.animations, MAX_COUNT),
   },
   error: {
     keys: ['t', 'page', 'message', 'file', 'count'],
     valid: (r) =>
       typeof r.message === 'string' &&
+      // Um cliente de verdade manda a mensagem já normalizada (até 120 caracteres).
+      r.message.length <= RUM_MESSAGE_MAX &&
       typeof r.file === 'string' &&
       /^[\w.-]{1,84}$/.test(r.file) &&
       int(r.count, MAX_COUNT),
@@ -337,7 +345,7 @@ export interface RumDeps {
   config: RumConfig;
   /** Dataset `gabi_rum`; ausente = nada gravado. */
   dataset?: MetricsDataset;
-  /** Limite por IP; ausente = sem limite (dev, E2E). */
+  /** Limite por IP; ausente = 503 (falha fechada), salvo `allowNoLimit` (E2E). */
   limiter?: RateLimiter;
 }
 

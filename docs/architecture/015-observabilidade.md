@@ -32,7 +32,7 @@ Conferidos pela sessão coordenadora em 28/10/2026 e registrados no ADR 011 da t
 
 ### Datasets e bindings
 
-- **`gabi_backend`**, binding **`GABI_BACKEND`**: no Worker do site (`apps/web/wrangler.jsonc`, só no `env.production`) e nas Functions do admin (`apps/admin/wrangler.toml`). **O binding não entra neste lote** (ver "Implantação").
+- **`gabi_backend`**, binding **`GABI_BACKEND`**: no Worker do site (`apps/web/wrangler.jsonc`, só no `env.production`) e nas Functions do admin (`apps/admin/wrangler.toml`). O binding entrou depois da publicação do lote, na #186 (ver "Implantação").
 - **`gabi_rum`**: o front do site, por uma rota própria `/api/rum`. Fica só decidido aqui; **a implementação vem numa issue do épico**.
 - **Binding opcional:** sem ele (dev, E2E, `astro preview`), as métricas ficam desligadas. Os tipos estão em `apps/web/src/env.d.ts` e no `env` do `apps/admin/functions/_middleware.ts`.
 
@@ -94,7 +94,7 @@ O site ainda não lançou. Os números abaixo são **estimativa**, não mediçã
 ## Implantação
 
 - **O código entra no lote, o binding não**, como na trama. Não foi confirmado que os tokens de deploy (o do admin é "só Cloudflare Pages: Edit") publicam com o binding, e um deploy quebrado derrubaria o lote inteiro. Sem o binding, as métricas ficam desligadas.
-- **Depois da publicação e do deploy conferido**, o binding entra no `env.production` do site e no `wrangler.toml` do admin, num deploy separado e acompanhado: #186 (`ready-for-human`). No admin, o binding no topo do `wrangler.toml` vale também para os deploys de preview do Pages; se isso misturar dados, ele vai para um ambiente próprio.
+- **Depois da publicação e do deploy conferido**, o binding entra no `env.production` do site e no `wrangler.toml` do admin, num deploy separado e acompanhado: #186, feito em 03/11/2026. No admin, o binding no topo do `wrangler.toml` vale também para os deploys de preview do Pages; se isso misturar dados, ele vai para um ambiente próprio.
 - **O dataset aparece sozinho na primeira gravação.** Não é preciso criar recurso na Cloudflare.
 - **Ler as métricas** (painel, consultas SQL) exige um token com Account Analytics: Read. Fica numa issue do épico, como na trama.
 

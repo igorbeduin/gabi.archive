@@ -131,6 +131,40 @@ describe('/work-next-issue (#103)', () => {
     );
   });
 
+  it('a marca só vale da conta do dono (OWNER), como na trama#158 (#219)', () => {
+    // A regra antiga ("nunca pelo autor") deixava um colaborador simular claim, relatório ou review.
+    assert.doesNotMatch(command, /nunca pelo autor/);
+    const marks = command.split(/^## /m).find((s) => s.startsWith('Marcas nos comentários'));
+    assert.match(
+      marks,
+      /\*\*uma marca só vale em comentário da conta do dono\*\* \(`author_association` `OWNER` na REST/
+    );
+    assert.match(
+      marks,
+      /marca de colaborador ou de outro autor não conta como claim, relatório, review/
+    );
+    assert.match(marks, /Dentro da conta do dono, nunca distinga o agente do dono/);
+    // A regra só se aplica se toda listagem de comentários trouxer o campo.
+    const listings = [...command.matchAll(/\/comments --paginate --jq '([^']*)'/g)].map(
+      (m) => m[1]
+    );
+    assert.ok(listings.length >= 3, `listagens de comentários: ${listings.length}`);
+    for (const jq of listings) {
+      assert.match(jq, /author_association/, jq);
+    }
+    // Toda chamada que lista comentários traz o filtro (nenhuma sem --jq).
+    for (const m of command.matchAll(
+      /`gh api repos\/igorbeduin\/gabi\.archive\/issues\/[^/`]+\/comments([^`]*)`/g
+    )) {
+      if (!m[1].startsWith(' -F body=')) {
+        assert.match(m[1], /author_association/, m[0]);
+      }
+    }
+    // O empate e o PR do agente contam só as marcas do OWNER.
+    assert.match(command, /Contam só os `agent-claim` do `OWNER`/);
+    assert.match(command, /ele é do agente se os comentários dele do `OWNER`/);
+  });
+
   it('cleans agent-wip off a closed issue left by a run that died after the merge (#148)', () => {
     const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
     // Antes da lista do passo 1: os números dos itens (1.1, 2.4…) são citados em outros lugares.

@@ -677,7 +677,7 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
     for (const part of [
       '{discarded: [$all[] | select(.author_association != "OWNER") | .number]}',
       'if $m == null then {} else {number: $m.number, author: $m.author_association',
-      '(($m.body // "") | gsub("\\r\\n?"; "\\n") | split("\\n")[0]) as $l',
+      '((($m.body // "") | gsub("\\r\\n?"; "\\n") | split("\\n")[0]) // "") as $l',
     ]) {
       assert.ok(zero.includes(part), part);
     }
@@ -691,6 +691,63 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
     );
     assert.match(triage, /- `agent-mode` — a \*\*issue de modo do agente\*\*/);
     assert.match(triage, /- `agent-lote` — issue de \*\*acompanhamento de um lote local\*\*/);
+  });
+
+  // #180: além do texto, o filtro do passo 0 roda de verdade (o mesmo `jq` que o `gh --jq` usa)
+  // contra listagens simuladas da REST. Sem `jq` na máquina, o teste é pulado; o CI tem.
+  const hasJq = (() => {
+    try {
+      execFileSync('jq', ['--version'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  it('modo: o filtro do passo 0 lê local/paused, cai para remote e descarta outro autor', {
+    skip: !hasJq && 'jq ausente',
+  }, () => {
+    const filter = step(0).match(/--jq '([^']+)'`/)?.[1];
+    assert.ok(filter, 'filtro --jq do passo 0');
+    const mode = (issues) =>
+      JSON.parse(execFileSync('jq', ['-c', filter], { input: JSON.stringify(issues) }));
+    const issue = (number, body, author_association = 'OWNER', extra = {}) => ({
+      number,
+      body,
+      author_association,
+      ...extra,
+    });
+    const mark = (m) => `<!-- agent-mode: ${m} since=2026-11-03 by=igorbeduin -->`;
+
+    // Sem issue de modo: nenhum `number`, e o roteiro vale `remote`.
+    assert.deepEqual(mode([]), { discarded: [] });
+    // `local` e `paused` do dono: o passo 0 encerra sem trabalhar.
+    assert.deepEqual(mode([issue(7, `${mark('local')}\n\nTexto.`)]), {
+      discarded: [],
+      number: 7,
+      author: 'OWNER',
+      mode: 'local',
+    });
+    assert.equal(mode([issue(7, `${mark('paused')}\r\nTexto.`)]).mode, 'paused');
+    assert.equal(mode([issue(7, mark('remote'))]).mode, 'remote');
+    // Marca fora da forma exata (ou corpo vazio): `inválida`, que vale `remote`.
+    assert.equal(mode([issue(7, `x ${mark('local')}`)]).mode, 'inválida');
+    // Corpo vazio ou nulo: `split` dá `[]` e a primeira linha seria `null`; não pode quebrar o `jq`.
+    assert.equal(mode([issue(7, '')]).mode, 'inválida');
+    assert.equal(mode([issue(7, null)]).mode, 'inválida');
+    // #188: a de outro autor, mesmo com número menor, é descartada e não esconde a do dono.
+    assert.deepEqual(mode([issue(9, mark('remote')), issue(3, mark('paused'), 'CONTRIBUTOR')]), {
+      discarded: [3],
+      number: 9,
+      author: 'OWNER',
+      mode: 'remote',
+    });
+    assert.deepEqual(mode([issue(3, mark('local'), 'NONE')]), { discarded: [3] });
+    // Das do dono vale a de menor número; PR com a label nunca é a issue de modo.
+    assert.equal(mode([issue(9, mark('local')), issue(4, mark('paused'))]).number, 4);
+    assert.deepEqual(
+      mode([issue(2, mark('local'), 'OWNER', { pull_request: {} }), issue(5, mark('remote'))]),
+      { discarded: [], number: 5, author: 'OWNER', mode: 'remote' }
+    );
   });
 
   it('remoto: issue entregue num lote local não é tocada, nem pela limpeza de resíduo', () => {

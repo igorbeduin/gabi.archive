@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       # Push na main com o tree igual ao head de um PR cuja CI do ci.yml passou → só o deploy.
       # Qualquer outro push (o de lote, sem PR; tree diferente; falha da API) → tudo, com E2E.
       # PR só de documentação ou roteiro → sem E2E. Também decide os deploys pelo diff (o antigo

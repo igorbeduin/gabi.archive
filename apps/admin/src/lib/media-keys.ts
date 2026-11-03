@@ -60,7 +60,7 @@ export function musicExtFromFile(file: File): 'mp3' | 'ogg' | null {
   return null;
 }
 
-/** Seconds, from the browser's own decoder. `undefined` if it cannot read the file. */
+/** Segundos, pelo decodificador do próprio navegador. `undefined` se ele não lê o arquivo. */
 export function readAudioDuration(file: File): Promise<number | undefined> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -90,8 +90,8 @@ export function archiveExtFromFile(file: File): 'jpg' | 'png' | 'webp' | 'avif' 
 }
 
 /**
- * Extension-less versioned key for stills (`archive/<id>-<stamp>`): the
- * fallback and its derivatives hang off the same stem.
+ * Key versionada sem extensão para imagens paradas (`archive/<id>-<stamp>`): o
+ * fallback e os derivados saem do mesmo radical.
  */
 export function versionedObjectStem(
   prefix: 'archive' | 'colagens' | 'showcase',

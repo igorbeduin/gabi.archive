@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataPoint } from '../../src/lib/metrics';
 import {
   handleRum,
@@ -19,8 +19,11 @@ import {
   addMedia,
   drainQueue,
   emptyQueue,
+  IDLE_QUIET_MS,
+  IDLE_WINDOW_MS,
   mediaKindOf,
   rumSampleOf,
+  watchIdleHome,
 } from '../../src/lib/rum-client';
 
 // RUM do site (#161, ADR 015): esquema fechado, origem, tamanho, limite por IP e nada sensível.
@@ -292,5 +295,80 @@ describe('fila do cliente', () => {
     expect(rumSampleOf(html)).toBeNull();
     html.dataset.rumSample = '0.1';
     expect(rumSampleOf(html)).toBe(0.1);
+  });
+});
+
+describe('janela parada da home (watchIdleHome)', () => {
+  const setHidden = (hidden: boolean) => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (hidden ? 'hidden' : 'visible'),
+    });
+    window.dispatchEvent(new Event('visibilitychange'));
+  };
+  const start = () => {
+    vi.useFakeTimers();
+    const queue = emptyQueue();
+    watchIdleHome(queue, { count: null, supported: false });
+    return queue;
+  };
+  afterEach(() => {
+    setHidden(false);
+    vi.useRealTimers();
+  });
+
+  it('depois da espera e da janela, grava um idle (-1 onde o navegador não mede)', () => {
+    expect(location.pathname).toBe('/');
+    const queue = start();
+    vi.advanceTimersByTime(IDLE_QUIET_MS + IDLE_WINDOW_MS);
+    expect(queue.idle).toEqual([
+      {
+        t: 'idle',
+        page: 'home',
+        windowMs: IDLE_WINDOW_MS,
+        frames: -1,
+        framesMs: 0,
+        longtasks: -1,
+        animations: 0,
+      },
+    ]);
+    // Uma vez por visita.
+    vi.advanceTimersByTime(3 * (IDLE_QUIET_MS + IDLE_WINDOW_MS));
+    expect(queue.idle).toHaveLength(1);
+  });
+
+  it('entrada do visitante no meio da janela recomeça a espera', () => {
+    const queue = start();
+    vi.advanceTimersByTime(IDLE_QUIET_MS + IDLE_WINDOW_MS / 2);
+    window.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(IDLE_WINDOW_MS);
+    expect(queue.idle).toHaveLength(0);
+    vi.advanceTimersByTime(IDLE_QUIET_MS + IDLE_WINDOW_MS);
+    expect(queue.idle).toHaveLength(1);
+  });
+
+  it('aba oculta no meio da janela descarta a janela; recomeça quando volta', () => {
+    const queue = start();
+    vi.advanceTimersByTime(IDLE_QUIET_MS + IDLE_WINDOW_MS / 2);
+    setHidden(true);
+    vi.advanceTimersByTime(3 * (IDLE_QUIET_MS + IDLE_WINDOW_MS));
+    expect(queue.idle).toHaveLength(0);
+    setHidden(false);
+    vi.advanceTimersByTime(IDLE_QUIET_MS + IDLE_WINDOW_MS);
+    expect(queue.idle).toHaveLength(1);
+  });
+});
+
+describe('normalização de mensagens longas', () => {
+  it('uma mensagem enorme sem espaços não custa tempo quadrático e o schema recusa a longa', () => {
+    const started = performance.now();
+    for (const big of ['a'.repeat(8000), 'a@'.repeat(4000), 'x'.repeat(8000)]) {
+      expect(normalizeErrorMessage(big).length).toBeLessThanOrEqual(120);
+    }
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(
+      parseEvent({ t: 'error', page: 'home', message: 'a'.repeat(121), file: 'a.js', count: 1 })
+    ).toBeNull();
+    expect(normalizeErrorMessage('C:\\Users\\maria\\x.js falhou')).toBe('[caminho] falhou');
   });
 });

@@ -5,11 +5,18 @@ import { expect, type Page, test } from './fixtures/test';
 // `RUM_SAMPLE=1` (playwright.config.ts); o de 4325, o padrão, fica sem `RUM_ENABLED`.
 const RUM_ON = 'http://localhost:4327';
 
-/** Como o navegador ao trocar de aba: `visibilityState` oculto e o `visibilitychange`. */
+/**
+ * Como o navegador ao trocar de aba e voltar: `visibilityState` oculto e o `visibilitychange`, e
+ * depois visível de novo, para a próxima tentativa encontrar a página como estava.
+ */
 async function hidePage(page: Page) {
   await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    const dispatch = (state: string) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    };
+    dispatch('hidden');
+    dispatch('visible');
   });
 }
 
@@ -60,6 +67,8 @@ test.describe('RUM ligado', () => {
     const beacons = collectBeacons(page);
     await page.goto(`${RUM_ON}/about`);
     await expect(page.locator('html')).toHaveAttribute('data-rum-sample', '1');
+    // O `web-vitals` vem em dois `import()` (o cliente do RUM e o pacote): oculta só depois.
+    await page.waitForLoadState('networkidle');
     // O CLS só existe no Chromium (`layout-shift`); o TTFB, em todos.
     const expected = browserName === 'chromium' ? ['TTFB', 'CLS'] : ['TTFB'];
     const events = await hideUntil(page, beacons, (all) =>
@@ -79,9 +88,10 @@ test.describe('RUM ligado', () => {
     test.setTimeout(60_000);
     const beacons = collectBeacons(page);
     await page.goto(`${RUM_ON}/`);
-    await page.waitForLoadState('load');
-    // Sem mexer o mouse: espera a home ficar parada e a janela fechar.
-    await page.waitForTimeout(IDLE_QUIET_MS + IDLE_WINDOW_MS + 1500);
+    await page.waitForLoadState('networkidle');
+    // Sem mexer o mouse: espera a home ficar parada e a janela fechar (com folga: ocultar antes
+    // de a janela fechar a descarta).
+    await page.waitForTimeout(IDLE_QUIET_MS + IDLE_WINDOW_MS + 3000);
     const events = await hideUntil(page, beacons, (all) => all.some((e) => e.t === 'idle'));
     const idle = events.find((e) => e.t === 'idle');
     expect(idle).toMatchObject({ page: 'home', windowMs: IDLE_WINDOW_MS });

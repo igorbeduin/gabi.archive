@@ -83,3 +83,26 @@ export function partialSaveMessage(result: DirectorySaveResult): string {
   }
   return `Lista salva, mas ${parts.join('; ')}. Salve de novo para tentar.`;
 }
+
+/** Case listado que estava inválido no bucket ao abrir a board (#215). */
+export type InvalidCase = { slug: string; reason: string };
+
+/** O primeiro problema de um `ZodError` (`media.0.key: …`), ou a mensagem do erro. */
+export function invalidCaseReason(err: unknown): string {
+  const issue = (err as { issues?: { path?: PropertyKey[]; message?: string }[] }).issues?.[0];
+  if (issue?.message) {
+    const path = (issue.path ?? []).map(String).join('.');
+    return path ? `${path}: ${issue.message}` : issue.message;
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Aviso da board: salvar grava um case vazio (válido) no lugar de cada inválido. */
+export function invalidCasesNotice(invalid: readonly InvalidCase[]): string {
+  return invalid
+    .map(
+      ({ slug, reason }) =>
+        `O case de ${slug} estava inválido (${reason}); salvar recria um case vazio.`
+    )
+    .join(' ');
+}

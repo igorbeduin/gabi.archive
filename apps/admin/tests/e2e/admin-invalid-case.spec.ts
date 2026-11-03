@@ -1,0 +1,75 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseShowcaseCase } from '@gabi/catalog';
+import { expect, test } from '@playwright/test';
+import { documentVersion } from '../../src/lib/document-version';
+import { mockCatalogApi } from './fixtures/catalog-mock';
+
+/**
+ * #215 — um case listado inválido no bucket não pode travar a board do
+ * Directory: ela carrega, avisa qual case e por quê, e salvar grava um case
+ * válido no lugar (sobre a versão do inválido), o que destrava o reindex.
+ */
+const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');
+
+test('case inválido: a board carrega, avisa e salvar grava um case válido', async ({ page }) => {
+  await mockCatalogApi(page);
+  const fixture = JSON.parse(readFileSync(join(DB_DIR, 'showcase/langart.json'), 'utf8'));
+  // `media` com um item sem chave: o schema reprova o documento inteiro.
+  const invalid = { ...fixture, media: [{ type: 'image' }] };
+  expect(() => parseShowcaseCase(invalid)).toThrow();
+  await page.route('**/catalogs/showcase/langart.json*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(invalid) })
+  );
+
+  const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
+  const puts = new Map<string, { body: unknown; base: string | null }>();
+  const calls: string[] = [];
+  await page.route('**/api/db/reindex', async (route) => {
+    calls.push('reindex');
+    await route.fulfill(ok);
+  });
+  await page.route('**/api/showcase/*', async (route) => {
+    const slug = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+    if (route.request().method() === 'PUT') {
+      calls.push(`PUT ${slug}`);
+      puts.set(slug, {
+        body: route.request().postDataJSON(),
+        base: route.request().headers()['x-base-version'] ?? null,
+      });
+    }
+    await route.fulfill(ok);
+  });
+  await page.route('**/api/catalogs/*', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill(ok);
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.goto('/admin/branding');
+  await expect(page.locator('.board__error')).toHaveCount(0);
+  await expect(page.locator('.board__card', { hasText: 'Langart' })).toBeVisible();
+  const notice = page.locator('[data-load-notice]');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('O case de langart estava inválido (media.0');
+  await expect(notice).toContainText('salvar recria um case vazio');
+
+  const saveBtn = page.locator('[data-action="save"]');
+  await expect(saveBtn).toBeEnabled();
+  await saveBtn.click();
+  await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+  await expect(notice).toBeHidden();
+  await expect(saveBtn).toBeDisabled();
+
+  const written = puts.get('langart');
+  expect(written).toBeDefined();
+  const saved = parseShowcaseCase(written?.body);
+  expect(saved.slug).toBe('langart');
+  expect(saved.media).toEqual([]);
+  // Grava sobre o documento inválido que a board leu, não sobre "não existia".
+  expect(written?.base).toBe(await documentVersion(invalid));
+  expect(calls.at(-1)).toBe('reindex');
+});

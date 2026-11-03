@@ -42,7 +42,14 @@ import {
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
-import { isCleanSave, partialSaveMessage, writeDirectoryCases } from '@lib/directory-save';
+import {
+  type InvalidCase,
+  invalidCaseReason,
+  invalidCasesNotice,
+  isCleanSave,
+  partialSaveMessage,
+  writeDirectoryCases,
+} from '@lib/directory-save';
 import { documentVersion, STALE_DOCUMENT_ERROR } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import {
@@ -146,6 +153,17 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   const countEl = root.querySelector('[data-total-count]');
   const r2StatusEl = root.querySelector('[data-r2-status]');
   const saveBtn = root.querySelector('[data-action="save"]');
+  const loadNoticeEl = root.querySelector('[data-load-notice]');
+
+  /** Aviso fixo dos cases inválidos que a board carregou vazios (#215). */
+  function renderLoadNotice(invalid: readonly InvalidCase[]) {
+    if (!(loadNoticeEl instanceof HTMLElement)) {
+      return;
+    }
+    // textContent: slug e motivo vêm do bucket.
+    loadNoticeEl.textContent = invalidCasesNotice(invalid);
+    loadNoticeEl.hidden = invalid.length === 0;
+  }
 
   function setR2Status(connected: boolean) {
     if (!(r2StatusEl instanceof HTMLElement)) {
@@ -403,11 +421,14 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
   /**
    * Every case of the board, straight from R2, with its version (#93). A read
-   * error aborts the load (404 = no case yet).
+   * error aborts the load (404 = no case yet). An invalid case does not (#215):
+   * it stays out of `cases` (the board edits an empty one) but keeps its
+   * version, so saving overwrites it with a valid case.
    */
   async function loadCases(current: DirectoryManifest): Promise<{
     cases: Record<string, ShowcaseCase>;
     versions: Map<string, BaseVersion>;
+    invalid: InvalidCase[];
   }> {
     const read = httpDbReader(undefined, freshDbFetch);
     const slugs = current.order
@@ -419,18 +440,26 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         if (data == null) {
           return { slug, showcase: null, version: null };
         }
-        return { slug, showcase: parseShowcaseCase(data), version: await documentVersion(data) };
+        const version = await documentVersion(data);
+        try {
+          return { slug, showcase: parseShowcaseCase(data), version };
+        } catch (err) {
+          return { slug, showcase: null, version, reason: invalidCaseReason(err) };
+        }
       })
     );
     const loaded: Record<string, ShowcaseCase> = {};
     const versions = new Map<string, BaseVersion>();
+    const invalid: InvalidCase[] = [];
     for (const entry of entries) {
       versions.set(entry.slug, entry.version);
       if (entry.showcase) {
         loaded[entry.slug] = entry.showcase;
+      } else if ('reason' in entry && entry.reason) {
+        invalid.push({ slug: entry.slug, reason: entry.reason });
       }
     }
-    return { cases: loaded, versions };
+    return { cases: loaded, versions, invalid };
   }
 
   /** A outra listagem no R2; null quando ela ainda não existe (404). */
@@ -470,13 +499,16 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       manifestVersion = loadedVersion;
       janitor.reset(mediaState(loaded));
       setR2Status(true);
-      markDirty(false);
+      // Com case inválido, a board já abre suja: salvar é o conserto (#215).
+      markDirty(stored.invalid.length > 0);
+      renderLoadNotice(stored.invalid);
       renderList();
       renderInspector();
     } catch {
       manifest = null;
       selectedId = null;
       setR2Status(false);
+      renderLoadNotice([]);
       renderLoadError();
     }
   }
@@ -757,6 +789,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           );
           return;
         }
+        renderLoadNotice([]);
         // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.
         const leftover = await janitor.afterSave(mediaState(current));
         markDirty(leftover.length > 0);

@@ -1,6 +1,12 @@
-import type { ShowcaseCase } from '@gabi/catalog';
+import { parseShowcaseCase, type ShowcaseCase } from '@gabi/catalog';
 import { describe, expect, it, vi } from 'vitest';
-import { isCleanSave, partialSaveMessage, writeDirectoryCases } from '../../src/lib/directory-save';
+import {
+  invalidCaseReason,
+  invalidCasesNotice,
+  isCleanSave,
+  partialSaveMessage,
+  writeDirectoryCases,
+} from '../../src/lib/directory-save';
 
 function showcases(slugs: string[]): Map<string, ShowcaseCase> {
   return new Map(
@@ -65,5 +71,34 @@ describe('writeDirectoryCases (#62)', () => {
     expect(partialSaveMessage(result)).toBe(
       `Lista salva, mas o índice (db.json) não foi atualizado: ${result.reindexError}. Salve de novo para tentar.`
     );
+  });
+});
+
+describe('case inválido ao carregar a board (#215)', () => {
+  it('resume o primeiro problema do schema com o caminho do campo', () => {
+    let err: unknown;
+    try {
+      parseShowcaseCase({ title: 'X', slug: 'x', category: 'branding', media: [{}] });
+    } catch (caught) {
+      err = caught;
+    }
+    expect(invalidCaseReason(err)).toMatch(/^media\.0(\.\w+)?: /);
+  });
+
+  it('usa a mensagem de um erro comum', () => {
+    expect(invalidCaseReason(new Error('JSON quebrado'))).toBe('JSON quebrado');
+  });
+
+  it('avisa cada slug e diz que salvar recria um case vazio', () => {
+    expect(
+      invalidCasesNotice([
+        { slug: 'a', reason: 'media: Required' },
+        { slug: 'b', reason: 'title: Required' },
+      ])
+    ).toBe(
+      'O case de a estava inválido (media: Required); salvar recria um case vazio. ' +
+        'O case de b estava inválido (title: Required); salvar recria um case vazio.'
+    );
+    expect(invalidCasesNotice([])).toBe('');
   });
 });

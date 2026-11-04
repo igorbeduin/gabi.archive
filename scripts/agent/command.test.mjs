@@ -1584,3 +1584,29 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     assert.match(never, /no caminho do passo 2\.3, antes da conferência da produção/);
   });
 });
+
+describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
+  const start = agents.indexOf('\n## Segurança\n');
+  const end = start < 0 ? -1 : agents.indexOf('\n## ', start + 1);
+  const section = start < 0 ? '' : agents.slice(start + 1, end < 0 ? undefined : end);
+
+  it('a seção existe, aponta o ADR 016 e diz que só muda por ADR mergeado por humano', () => {
+    assert.ok(section, 'falta a seção "## Segurança" no AGENTS.md');
+    assert.match(section, /Mudá-las exige um ADR mergeado por humano\./);
+    assert.match(section, /016-invariantes-de-seguranca\.md/);
+    assert.ok(existsSync(join(ROOT, 'docs/architecture/016-invariantes-de-seguranca.md')));
+  });
+
+  it('tem as 7 invariantes, numeradas em ordem', () => {
+    const numbers = [...section.matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1]));
+    assert.deepEqual(numbers, [1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('todo teste citado por uma invariante existe', () => {
+    const cited = [...section.matchAll(/\*Teste:\* `([^`]+)`/g)].map((m) => m[1]);
+    assert.ok(cited.length >= 2, 'as invariantes 1 e 7 citam o teste que as cobre');
+    for (const path of cited) {
+      assert.ok(existsSync(join(ROOT, path)), `teste citado não existe: ${path}`);
+    }
+  });
+});

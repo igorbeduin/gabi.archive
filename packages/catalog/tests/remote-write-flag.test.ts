@@ -164,6 +164,13 @@ describe.each(['wrangler', 'rest'] as const)('transporte %s', (transport) => {
         calls.every((call) => call.includes(BUCKET)),
         calls.join('\n')
       ).toBe(true);
+      if (deletes) {
+        // Wrangler: `… r2 object delete …`; REST: `rest DELETE …`.
+        expect(
+          calls.some((call) => / object delete |^rest DELETE /.test(call)),
+          calls.join('\n')
+        ).toBe(true);
+      }
     });
   });
 });

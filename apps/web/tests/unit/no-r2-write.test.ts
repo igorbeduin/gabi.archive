@@ -16,7 +16,7 @@ const WRITE_METHODS = ['put', 'delete', 'createMultipartUpload', 'resumeMultipar
 /** Tipos que marcam uma variável como bucket do R2. */
 const BUCKET_TYPES = ['R2Bucket', 'DbBucket'];
 /** Só existem na API do R2: qualquer chamada conta, seja qual for o objeto. */
-const R2_ONLY = /\b(?:createMultipartUpload|resumeMultipartUpload)\s*\(/;
+const R2_ONLY = /\b(?:createMultipartUpload|resumeMultipartUpload)\s*\(/g;
 
 /** Nomes dos bindings de R2 do Worker do site, de todos os ambientes do `wrangler.jsonc`. */
 const bucketBindings = [
@@ -55,15 +55,26 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
   return [...handles];
 }
 
-/** Linhas (a partir de 1) com uma escrita no R2: um método de escrita chamado sobre um bucket. */
+/**
+ * Linhas (a partir de 1) com uma escrita no R2: um método de escrita chamado sobre um bucket. A
+ * busca é no texto inteiro, então a chamada pode quebrar a linha; a linha acusada é a do bucket.
+ * Aceita `env['R2_BUCKET']`, `bucket!.put` e o cast `(env.R2_BUCKET as R2Bucket).put`. Limite
+ * conhecido: a varredura é por arquivo, então um bucket passado a uma função sem tipo de bucket
+ * (aqui ou noutro pacote) não é seguido.
+ */
 function r2Writes(source: string, bindings: string[] = bucketBindings): number[] {
   const handles = bucketHandles(source, bindings).map(escapeName).join('|');
+  const bracket = bindings.map(escapeName).join('|');
+  const target = bracket
+    ? `(?:(?<![\\w$])(?:${handles})|\\[\\s*['"\`](?:${bracket})['"\`]\\s*\\])`
+    : `(?<![\\w$])(?:${handles})`;
   const call = new RegExp(
-    `(?<![\\w$])(?:${handles})\\s*(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`
+    `${target}\\s*!?(?:\\s+as\\s+[\\w$.<>|\\s]+?)?\\s*\\)?\\s*!?\\s*(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`,
+    'g'
   );
-  return source
-    .split('\n')
-    .flatMap((line, index) => (call.test(line) || R2_ONLY.test(line) ? [index + 1] : []));
+  const lineOf = (index: number) => source.slice(0, index).split('\n').length;
+  const lines = [...source.matchAll(call), ...source.matchAll(R2_ONLY)].map((m) => lineOf(m.index));
+  return [...new Set(lines)].sort((a, b) => a - b);
 }
 
 function walk(dir: string): string[] {
@@ -89,6 +100,11 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('const store: DbBucket = x;\nstore . delete (k);')).toEqual([2]);
     expect(r2Writes('await anything.createMultipartUpload(key);')).toEqual([1]);
     expect(r2Writes('obj.resumeMultipartUpload(key, id);')).toEqual([1]);
+    expect(r2Writes('await env.R2_BUCKET!.put(k, v);')).toEqual([1]);
+    expect(r2Writes('await (env.R2_BUCKET as R2Bucket).put(k, v);')).toEqual([1]);
+    expect(r2Writes('(env.R2_BUCKET as unknown as R2Bucket).delete(k);')).toEqual([1]);
+    expect(r2Writes("env['R2_BUCKET'].put(k, v);")).toEqual([1]);
+    expect(r2Writes('await env.R2_BUCKET\n  ?.delete(k);')).toEqual([1]);
   });
 
   it('não acusa leitura, Analytics Engine nem coleções em memória', () => {
@@ -113,6 +129,7 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     const middleware = files.find((path) => relative(webRoot, path) === 'src/middleware.ts');
     expect(middleware).toBeDefined();
     expect(bucketHandles(readFileSync(middleware as string, 'utf8'))).toContain('bucket');
+    // Hoje são uns 300 arquivos: bem menos que isso indica que a varredura perdeu o `src/`.
     expect(files.length).toBeGreaterThan(50);
   });
 

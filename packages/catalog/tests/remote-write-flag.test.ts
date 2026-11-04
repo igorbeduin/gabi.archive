@@ -93,12 +93,17 @@ function run(
 ): Promise<{ status: number | null; out: string; calls: string[] }> {
   const childEnv: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    // Nenhuma credencial nem conta de verdade chega ao CLI.
-    if (value !== undefined && !key.startsWith('CLOUDFLARE_') && key !== 'R2_BUCKET_NAME') {
+    // Nenhuma credencial nem conta de verdade chega ao CLI (`CF_*` são os nomes
+    // antigos do Wrangler).
+    const credential = /^(CLOUDFLARE_|CF_)/.test(key) || key === 'R2_BUCKET_NAME';
+    if (value !== undefined && !credential) {
       childEnv[key] = value;
     }
   }
   Object.assign(childEnv, {
+    // Sem o login do Wrangler da máquina, caso o `npx` falso não fosse o usado.
+    HOME: work,
+    XDG_CONFIG_HOME: path.join(work, 'config'),
     PATH: `${fakeBin}${path.delimiter}${process.env.PATH ?? ''}`,
     FAKE_R2_LOG: log,
     PUBLIC_MEDIA_MANIFEST_BASE: baseUrl,
@@ -129,20 +134,22 @@ function run(
 }
 
 /** CLIs que gravam ou apagam no bucket remoto, com os argumentos de cada um. */
-const WRITERS: { name: string; script: string; args: () => string[] }[] = [
+const WRITERS: { name: string; script: string; args: () => string[]; deletes?: boolean }[] = [
   { name: 'db:push', script: 'push.ts', args: () => [] },
   { name: 'db:reindex', script: 'reindex.ts', args: () => [] },
   { name: 'db:migrate-locales', script: 'migrate-locales.ts', args: () => [] },
   {
     name: 'db:ingest',
     script: 'ingest.ts',
-    // `--prune` sozinho também não apaga nada.
-    args: () => ['--only=projetos', `--projetos=${projetos}`, '--mode=merge', '--prune'],
+    // O replace tira do ar os Cases sem pasta em `projetos/`, e a mídia deles
+    // fica órfã: com `--prune`, o ingest a apaga. Sem `--push`, nem isso.
+    args: () => ['--only=projetos', `--projetos=${projetos}`, '--allow-remove', '--prune'],
+    deletes: true,
   },
 ];
 
 describe.each(['wrangler', 'rest'] as const)('transporte %s', (transport) => {
-  describe.each(WRITERS)('$name', { timeout: CLI_TIMEOUT }, ({ script, args }) => {
+  describe.each(WRITERS)('$name', { timeout: CLI_TIMEOUT }, ({ script, args, deletes }) => {
     it('does not touch the remote bucket without --push', async () => {
       const { status, out, calls } = await run(script, args(), transport);
       expect(status, out).toBe(0);

@@ -48,6 +48,10 @@ test('case inválido: a board carrega, avisa e salvar grava um case válido', as
   });
   await page.route('**/api/catalogs/*', async (route) => {
     if (route.request().method() === 'PUT') {
+      const name = decodeURIComponent(
+        new URL(route.request().url()).pathname.split('/').pop() ?? ''
+      );
+      calls.push(`PUT catalog ${name}`);
       await route.fulfill(ok);
       return;
     }
@@ -70,7 +74,13 @@ test('case inválido: a board carrega, avisa e salvar grava um case válido', as
     void dialog.dismiss();
   });
   await saveBtn.click();
-  await expect(saveBtn).toBeEnabled();
+  // O save desativa o botão no mesmo handler do clique, antes do primeiro
+  // `await`: lido logo depois do clique (sem esperar), o botão ainda ativo
+  // prova que o save nem começou. Sem isso, `calls` seria lido antes de um
+  // save assíncrono chegar à rede (#227).
+  expect(await saveBtn.isEnabled(), 'recusar o diálogo não pode iniciar o save').toBe(true);
+  await expect(notice).toBeVisible();
+  await expect(page.locator('[data-toast]')).not.toContainText('Salvo no R2');
   expect(calls).toEqual([]);
 
   page.once('dialog', (dialog) => void dialog.accept());
@@ -86,6 +96,7 @@ test('case inválido: a board carrega, avisa e salvar grava um case válido', as
   expect(saved.media).toEqual([]);
   // Grava sobre o documento inválido que a board leu, não sobre "não existia".
   expect(written?.base).toBe(await documentVersion(invalid));
+  expect(calls).toContain('PUT catalog branding');
   expect(calls.at(-1)).toBe('reindex');
 });
 

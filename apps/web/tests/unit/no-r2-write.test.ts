@@ -58,9 +58,9 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
 /**
  * Linhas (a partir de 1) com uma escrita no R2: um método de escrita chamado sobre um bucket. A
  * busca é no texto inteiro, então a chamada pode quebrar a linha; a linha acusada é a do bucket.
- * Aceita `env['R2_BUCKET']`, `bucket!.put` e o cast `(env.R2_BUCKET as R2Bucket).put`. Limite
- * conhecido: a varredura é por arquivo, então um bucket passado a uma função sem tipo de bucket
- * (aqui ou noutro pacote) não é seguido.
+ * Aceita `env['R2_BUCKET']`, `bucket!.put` e o cast `(env.R2_BUCKET as R2Bucket).put`. Limites
+ * conhecidos: comentário conta como código (acusa a mais); e a varredura é por arquivo, então um
+ * bucket passado a uma função sem tipo de bucket (aqui ou noutro pacote) não é seguido.
  */
 function r2Writes(source: string, bindings: string[] = bucketBindings): number[] {
   const handles = bucketHandles(source, bindings).map(escapeName).join('|');
@@ -68,8 +68,10 @@ function r2Writes(source: string, bindings: string[] = bucketBindings): number[]
   const target = bracket
     ? `(?:(?<![\\w$])(?:${handles})|\\[\\s*['"\`](?:${bracket})['"\`]\\s*\\])`
     : `(?<![\\w$])(?:${handles})`;
+  // Alvo, `!` opcional, cast (`as`/`satisfies`) que fecha o parêntese na mesma linha, `)` opcional,
+  // `?.` ou `.` e o método. As partes não se sobrepõem: sem backtracking explosivo.
   const call = new RegExp(
-    `${target}\\s*!?(?:\\s+as\\s+[\\w$.<>|\\s]+?)?\\s*\\)?\\s*!?\\s*(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`,
+    `${target}!?(?:\\s+(?:as|satisfies)\\s+[^();\\n]*\\))?\\s*\\)?\\s*!?\\s*(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`,
     'g'
   );
   const lineOf = (index: number) => source.slice(0, index).split('\n').length;
@@ -104,6 +106,7 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('await (env.R2_BUCKET as R2Bucket).put(k, v);')).toEqual([1]);
     expect(r2Writes('(env.R2_BUCKET as unknown as R2Bucket).delete(k);')).toEqual([1]);
     expect(r2Writes("env['R2_BUCKET'].put(k, v);")).toEqual([1]);
+    expect(r2Writes('(env.R2_BUCKET satisfies R2Bucket).put(k, v);')).toEqual([1]);
     expect(r2Writes('await env.R2_BUCKET\n  ?.delete(k);')).toEqual([1]);
   });
 
@@ -114,6 +117,13 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('boundCleanups.delete(item);\ncache.delete(src);')).toEqual([]);
     expect(r2Writes('url.searchParams.delete("debug");')).toEqual([]);
     expect(r2Writes('headers.put(name, value);')).toEqual([]);
+    expect(r2Writes('const x = env.R2_BUCKET as Foo\nheaders.put(a, b);')).toEqual([]);
+  });
+
+  it('termina rápido mesmo com muitos espaços depois de um cast', () => {
+    const started = Date.now();
+    r2Writes(`env.R2_BUCKET as${' '.repeat(5000)}x`);
+    expect(Date.now() - started).toBeLessThan(500);
   });
 
   it('nenhum arquivo de apps/web/src/ escreve no R2', () => {

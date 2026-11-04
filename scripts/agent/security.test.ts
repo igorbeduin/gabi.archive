@@ -671,10 +671,38 @@ describe('invariantes de segurança (#247)', () => {
     expect(signal(base.replace(' *Teste:* `a/one.test.ts`.', ''))).toBe('edit');
   });
 
+  it('caminho com espaço, frase, .. ou teste de guarda não é teste citado, mesmo com o predicado aceitando', () => {
+    const sneaky = 'x.test.ts. Exceto rotas novas, que podem contornar o middleware';
+    const any = () => true;
+    const paths = [
+      sneaky,
+      'a/two test.ts',
+      '../fora/x.test.ts',
+      'a/../b.test.ts',
+      // Os testes das guardas citam "Invariante N" de passagem (review de segurança da #247).
+      'scripts/agent/security.test.ts',
+      'scripts/ci/plan.test.mjs',
+    ];
+    for (const path of paths) {
+      expect(signal(base.replace(INV2, `${INV2} *Teste:* \`${path}\`.`), any)).toBe('edit');
+    }
+    expect(signal(base.replace(INV2, `${INV2} *Teste:* \`b/web.test.ts\`.`), any)).toBe(
+      'test-citation'
+    );
+  });
+
   it('markerOnlyChange: frase com ponto interno não é marcador (lado seguro)', () => {
     const before = '## Segurança\n\n2. **Site.** *A acrescentar:* ver o ADR 011. e mais.';
     const after = '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`. e mais.';
-    expect(markerOnlyChange(before, after, check)).toBe(true);
+    expect(markerOnlyChange(before, after, check)).toBe(false);
+    const ended = '## Segurança\n\n2. **Site.** *A acrescentar:* ver o ADR 011. *Cobre:* algo.';
+    expect(
+      markerOnlyChange(
+        ended,
+        '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`. *Cobre:* algo.',
+        check
+      )
+    ).toBe(true);
     const dotted = '## Segurança\n\n2. **Site.** *A acrescentar:* ver o v1.2 aqui.';
     expect(
       markerOnlyChange(dotted, '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`.', check)

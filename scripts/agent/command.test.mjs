@@ -1620,6 +1620,8 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
     assert.equal(cited.length, 6);
     for (const { path, invariant } of cited) {
       assert.ok(existsSync(join(ROOT, path)), `teste citado não existe: ${path}`);
+      // O access-jwt (1) e o plan.test (7) já eram citados antes do ADR 016 e não dizem
+      // "Invariante N": a regra do índice vale para os testes que entraram pela troca de marcador.
       if (invariant !== 7 && path !== 'apps/admin/tests/unit/access-jwt.test.ts') {
         assert.ok(
           isCited(path, invariant),
@@ -1657,6 +1659,13 @@ describe('mudança nas invariantes vai para o dono (#247)', () => {
     assert.match(
       step(4),
       /Com `test-citation` \(só troca ou acréscimo de teste citado, conferida por código\): auto-merge normal, com o review de segurança \*\*completo\*\*/
+    );
+  });
+
+  it('erro do agent:risk no head.sha não libera auto-merge', () => {
+    assert.match(
+      step(4),
+      /\*\*Erro do `agent:risk`\*\* \(código diferente de 0, sem JSON\) no `head\.sha` não é ausência de sinal: sem auto-merge/
     );
   });
 

@@ -324,7 +324,13 @@ export function securitySection(text: string): string {
 export type CitedTestCheck = (path: string, invariant: number) => boolean;
 
 const TEST_CITATION = /\*Teste:\* `([^`]+)`/g;
-const MARKER_CLAUSE = /\*(?:Teste a acrescentar|A acrescentar):\* [^.\n]*\./g;
+// A cláusula vai até o fim da frase: o ponto fecha a linha ou abre a próxima cláusula `*…*`.
+// Frase com ponto interno não casa, e a troca dela é `edit` (lado seguro).
+const MARKER_CLAUSE = /\*(?:Teste a acrescentar|A acrescentar):\* [^.\n]*\.(?=$| \*)/g;
+/** Caminho de teste citado: só caminho simples, sem espaço nem `..` (não carrega texto de regra). */
+const PLAIN_PATH = /^(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+$/;
+/** Os testes das próprias guardas citam as invariantes de passagem: não provam nenhuma. */
+const GUARD_TESTS = /^scripts\/(?:agent|ci)\//;
 
 function citedPaths(line: string): string[] {
   return [...line.matchAll(TEST_CITATION)].map((m) => m[1] as string);
@@ -366,7 +372,10 @@ function lineIsCitationChange(before: string, after: string, isCitedTest: CitedT
   const fresh = cited.filter((path) => !old.has(path));
   return (
     new Set(cited).size === cited.length &&
-    fresh.every((path) => isCitedTest(path, Number(number))) &&
+    fresh.every(
+      (path) =>
+        PLAIN_PATH.test(path) && !GUARD_TESTS.test(path) && isCitedTest(path, Number(number))
+    ) &&
     reachable(before, after, fresh)
   );
 }

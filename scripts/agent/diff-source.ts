@@ -116,6 +116,15 @@ function readRegular(path: string, cwd: string): string | null {
   }
 }
 
+/**
+ * O `AGENTS.md` da base: ausente → `null` (vira `edit`); erro do git lança, como os outros erros
+ * de infraestrutura do `agent:risk` (alto/completo, sem virar o motivo).
+ */
+function agentsAtBase(base: string, cwd: string): string | null {
+  const entry = git(['ls-tree', base, '--', 'AGENTS.md'], cwd);
+  return entry.startsWith('100') ? git(['show', `${base}:AGENTS.md`], cwd) : null;
+}
+
 /** Tipo e alvo do `CLAUDE.md` na base, pelo git: `link:<alvo>`, `file` ou `null` (ausente). */
 function claudeAtBase(base: string, cwd: string): string | null {
   const entry = git(['ls-tree', '-z', base, '--', 'CLAUDE.md'], cwd).split('\0')[0] ?? '';
@@ -165,7 +174,7 @@ export function citedTestCheck(cwd = '.'): (path: string, invariant: number) => 
 export function readInvariantInputs(base: string, cwd = '.'): InvariantInputs {
   return {
     section: {
-      before: readAtBase(base, 'AGENTS.md', cwd),
+      before: agentsAtBase(base, cwd),
       after: readRegular('AGENTS.md', cwd),
       isCitedTest: citedTestCheck(cwd),
     },

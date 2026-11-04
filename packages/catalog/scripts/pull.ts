@@ -25,7 +25,7 @@ async function main(): Promise<void> {
   const indexRaw = await fetchDocument(base, DB_DOCUMENT.index);
   if (!indexRaw) {
     throw new Error(
-      `${DB_DOCUMENT.index} não encontrado. Publique o banco primeiro com "npm run db:push".`
+      `${DB_DOCUMENT.index} não encontrado. Publique o banco primeiro com "npm run db:push -- --push".`
     );
   }
   const index = parseDatabaseIndex(indexRaw);

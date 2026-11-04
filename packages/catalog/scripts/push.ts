@@ -2,7 +2,10 @@
 /**
  * Publishes the git mirror of the database to R2 (ADR 010).
  *
- * Usage: npm run db:push -- [--bucket=NAME] [--dry-run]
+ * Só grava no bucket com `--push` (invariante 3 da #182, #234): sem a flag, o
+ * comando reindexa o mirror e lista o que publicaria, sem tocar no R2.
+ *
+ * Usage: npm run db:push -- --push [--bucket=NAME] [--dry-run]
  */
 import { mimeOf } from '../src/ingest/media-kind.ts';
 import { listMirrorDocuments, readMirrorJson, reindexMirror } from './lib/mirror.ts';
@@ -15,7 +18,7 @@ function flag(argv: string[], name: string): string | undefined {
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
-  const dryRun = argv.includes('--dry-run');
+  const dryRun = !argv.includes('--push') || argv.includes('--dry-run');
   const target = resolveTarget(flag(argv, 'bucket'));
 
   await reindexMirror('db:push');
@@ -34,6 +37,9 @@ async function main(): Promise<void> {
     const body = new TextEncoder().encode(`${JSON.stringify(data, null, 2)}\n`);
     await putObject(target, key, body, mimeOf('json'), DOCUMENT_CACHE_CONTROL);
     console.log(`  ${key}`);
+  }
+  if (dryRun) {
+    console.log('Dry-run: nada foi gravado. Rode com --push para gravar no R2.');
   }
 }
 

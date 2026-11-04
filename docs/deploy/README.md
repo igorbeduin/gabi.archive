@@ -44,7 +44,7 @@ push na main ──► CI: quality (plano) + e2e ──► deploy-web   (se mudo
 
 | Variável / binding | Quando | Origem | Valor em produção | Efeito |
 | :--- | :--- | :--- | :--- | :--- |
-| `R2_BUCKET` (binding) | Runtime | `wrangler.jsonc` → `env.production` | `gabi-archive-media` | Leitura do banco. Sem binding (dev, E2E) o site lê pela URL pública |
+| `R2_BUCKET` (binding) | Runtime | `wrangler.jsonc` → `env.production` | `gabi-archive-media` | Leitura do banco. Sem binding, o `npm run dev` lê pela URL pública; o build dos E2E lê o mirror do git (`PUBLIC_MEDIA_MANIFEST_BASE`, servido em `localhost:4399`, #191) |
 | `CLOUDFLARE_ENV` | Build | `apps/web/package.json` (`build:production`) | `production` | Faz o adapter usar o env `production` do `wrangler.jsonc` |
 | `PUBLIC_MEDIA_BASE_URL` | Build | não definida no CI | default = r2.dev acima | Base das URLs de mídia |
 | `PUBLIC_MEDIA_MANIFEST_BASE` | Build | não definida | default = `${PUBLIC_MEDIA_BASE_URL}/catalogs` | Base dos documentos quando não há binding |

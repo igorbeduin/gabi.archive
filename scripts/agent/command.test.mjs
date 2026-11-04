@@ -1448,7 +1448,9 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
   const step = (n) => publish.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
   const actionsDown = step(2).split(/^3\. \*\*Actions indisponível\*\*/m)[1] ?? '';
   const never = publish.split(/^## Nunca$/m)[1] ?? '';
-  const noToken = 'env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID';
+  // Sem o token e sem as variáveis de build do shell do dono (#225); o account id fica.
+  const noToken =
+    'env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE';
   const has = (text) => assert.ok(actionsDown.includes(text), text);
 
   it('o passo 2.3 só vale com o OK do dono no chat e a detecção estrita do run recusado', () => {
@@ -1491,11 +1493,57 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     );
     // Sem a origem do deploy-admin.yml, o worktree limpo (sem apps/admin/.env) quebra os links do admin.
     const origin = 'PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev';
-    has(`\`${noToken} ${origin} npm run pages:deploy:admin\``);
+    // Mesmo motivo do --message do site: o -w entrega o --commit-hash ao wrangler (#225).
+    has(`\`${noToken} ${origin} npm -w @gabi/admin run pages:deploy -- --commit-hash <sha>\``);
+    assert.match(
+      read('apps/admin/package.json'),
+      /"pages:deploy": "npm run pages:build && wrangler pages deploy dist [^"]*"/
+    );
     assert.ok(read('.github/workflows/deploy-admin.yml').includes(origin.replace('=', ': ')));
     for (const name of ['deploy:web', 'pages:deploy:admin', 'cf:login', 'db:check']) {
       assert.ok(pkg.scripts[name], name);
     }
+  });
+
+  it('ajustes finos do deploy manual (#225): account id, HEAD ≠ sha, env de build, login do wrangler', () => {
+    assert.ok(
+      !actionsDown.includes('-u CLOUDFLARE_ACCOUNT_ID'),
+      'o account id não sai do ambiente'
+    );
+    has(
+      'o `CLOUDFLARE_ACCOUNT_ID` **fica**: não é segredo, nenhum `wrangler.*` do repositório tem `account_id`'
+    );
+    for (const file of ['apps/web/wrangler.jsonc', 'apps/admin/wrangler.toml']) {
+      assert.doesNotMatch(read(file), /account_id/, file);
+    }
+    has(
+      'Se o HEAD não for o `<sha>` (a `main` andou) ou o status não sair vazio, **não rode deploy nenhum**'
+    );
+    has(
+      '`cd - && git worktree remove --force ../gabi.archive-deploy`, e é "Falha" (seção 3, "Depois")'
+    );
+    has('**sem as variáveis de build do shell do dono**');
+    // Cada variável PUBLIC_* lida no build tem de sair do ambiente do deploy manual.
+    for (const name of [
+      'PUBLIC_DEBUG',
+      'PUBLIC_PERF',
+      'PUBLIC_MEDIA_BASE_URL',
+      'PUBLIC_MEDIA_MANIFEST_BASE',
+    ]) {
+      assert.ok(noToken.includes(`-u ${name}`), name);
+    }
+    has('tirar o token do ambiente **não** protege o login do wrangler');
+  });
+
+  it('conferência do admin e corrida do rerun (#225)', () => {
+    has(
+      'o deployment mais novo do projeto Pages `gabi-archive-admin` (branch `main`) traz o `<sha>` como commit'
+    );
+    has('Versão ou deployment com outro commit é "Falha"');
+    has(
+      'conferido com `git ls-remote origin refs/heads/main` **imediatamente antes** de disparar o rerun'
+    );
+    has('do disparo até o rerun terminar, nenhum lote novo é publicado');
   });
 
   it('conferência da produção pelo dono e rerun obrigatório numa issue ready-for-human', () => {

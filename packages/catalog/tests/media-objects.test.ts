@@ -93,12 +93,90 @@ describe('mediaObjectKeys (#60) — contrato com o que o site pede', () => {
     }
   });
 
-  it('protege cada peça que o /colagens pede (resolveCatalogImageUrl)', () => {
+  it('protege cada peça que o /colagens pede (listColagensEntries)', () => {
     const keys = mediaObjectKeys({ colagens });
     for (const entry of listColagensEntries(colagens, BASE)) {
       expect(keys).toContain(keyOf(entry.src));
     }
     expect(keys).toContain('colagens/g-123.gif');
+  });
+
+  it('protege os derivados que o /colagens pede no srcset, inclusive de key com extensão (#214)', () => {
+    const manifest: ColagensManifest = {
+      ...colagens,
+      order: [...colagens.order, 'r', 's'],
+      items: {
+        ...colagens.items,
+        r: { ...colagens.items.p, id: 'r', key: 'colagens/r-9', formats: ['webp'] },
+        // Peça antiga do admin com `formats` gravado à mão: o site pede `<key>.<formato>`.
+        s: { ...colagens.items.p, id: 's', key: 'colagens/s-9.png', formats: ['webp'] },
+      },
+    };
+    const keys = mediaObjectKeys({ colagens: manifest });
+    const entries = listColagensEntries(manifest, BASE);
+    expect(entries.some((entry) => entry.sources.length > 0)).toBe(true);
+    for (const entry of entries) {
+      expect(keys).toContain(keyOf(entry.src));
+      for (const source of entry.sources) {
+        expect(keys).toContain(keyOf(source.srcset));
+      }
+    }
+    expect(keys).toContain('colagens/s-9.png.webp');
+  });
+
+  it('não encolhe o conjunto protegido das Colagens em relação à regra anterior (#214)', () => {
+    // Cópia da regra de antes da #214, que reimplementava o fallback.
+    const before = (pieces: { key: string; ext?: string }[]) => {
+      const out = new Set<string>();
+      for (const { key, ext } of pieces) {
+        if (/\.[a-z0-9]{2,5}$/i.test(key)) {
+          const stem = key.replace(/\.[^/.]+$/, '');
+          out.add(key);
+          out.add(`${stem}.avif`);
+          out.add(`${stem}.webp`);
+          continue;
+        }
+        for (const suffix of [ext ?? 'jpg', 'png', 'avif', 'webp']) {
+          out.add(`${key}.${suffix}`);
+        }
+      }
+      return out;
+    };
+    const piece = { alt: '', width: 1, height: 1, z: 0, rotation: 0, scale: 1 };
+    const items = {
+      a: { ...piece, id: 'a', key: 'colagens/a' },
+      b: {
+        ...piece,
+        id: 'b',
+        key: 'colagens/b-1',
+        ext: 'png' as const,
+        formats: ['webp' as const],
+      },
+      c: { ...piece, id: 'c', key: 'colagens/c-1.png' },
+      d: { ...piece, id: 'd', key: 'colagens/d-1.JPG', ext: 'jpg' as const },
+      e: { ...piece, id: 'e', key: 'colagens/e-1.gif' },
+      f: { ...piece, id: 'f', key: 'colagens/f.v2_final' },
+    };
+    const background = {
+      key: 'colagens/fundo',
+      alt: '',
+      width: 1,
+      height: 1,
+      ext: 'webp' as const,
+    };
+    const manifest: ColagensManifest = {
+      version: 1,
+      catalog: 'colagens',
+      order: Object.keys(items),
+      items,
+      background,
+    };
+    const after = mediaObjectKeys({ colagens: manifest });
+    const expected = before([...Object.values(items), background]);
+    expect(expected.size).toBeGreaterThan(0);
+    for (const key of expected) {
+      expect(after).toContain(key);
+    }
   });
 
   it('protege cada objeto que um case pede (ShowcaseMedia)', () => {

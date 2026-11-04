@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Rebuilds `catalogs/db.json` from the git mirror (ADR 010).
+ * Reconstrói o `catalogs/db.json` a partir do mirror do git (ADR 010).
  *
- * Usage: npm run db:reindex -- [--push] [--bucket=NAME]
+ * Uso: npm run db:reindex -- [--push] [--bucket=NOME]
  */
 import { DB_DOCUMENT } from '../src/db-paths.ts';
 import { mimeOf } from '../src/ingest/media-kind.ts';

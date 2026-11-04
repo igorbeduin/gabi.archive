@@ -44,14 +44,19 @@ push na main ──► CI: quality (plano) + e2e ──► deploy-web   (se mudo
 
 | Variável / binding | Quando | Origem | Valor em produção | Efeito |
 | :--- | :--- | :--- | :--- | :--- |
-| `R2_BUCKET` (binding) | Runtime | `wrangler.jsonc` → `env.production` | `gabi-archive-media` | Leitura do banco. Sem binding (dev, E2E) o site lê pela URL pública |
+| `R2_BUCKET` (binding) | Runtime | `wrangler.jsonc` → `env.production` | `gabi-archive-media` | Leitura do banco. Sem binding (`npm run dev`, `build` + `preview`), o site lê pela URL pública; o build dos E2E lê o mirror do git (`PUBLIC_MEDIA_MANIFEST_BASE`, servido em `localhost:4399`, #191) |
 | `CLOUDFLARE_ENV` | Build | `apps/web/package.json` (`build:production`) | `production` | Faz o adapter usar o env `production` do `wrangler.jsonc` |
 | `PUBLIC_MEDIA_BASE_URL` | Build | não definida no CI | default = r2.dev acima | Base das URLs de mídia |
-| `PUBLIC_MEDIA_MANIFEST_BASE` | Build | não definida | default = `${PUBLIC_MEDIA_BASE_URL}/catalogs` | Base dos documentos quando não há binding |
+| `PUBLIC_MEDIA_MANIFEST_BASE` | Build | só no passo `E2E build do site` do CI (`http://localhost:4399/catalogs`, #191) | default = `${PUBLIC_MEDIA_BASE_URL}/catalogs` | Base dos documentos quando não há binding |
 | `PUBLIC_DEBUG` | Build | não definida | off | Botão Debug da Home; `/?debug=1` liga em runtime (`AGENTS.md`) |
 | `PUBLIC_PERF` | Build | não definida | off | Instrumentação de performance da Home (`lib/home-perf.ts`) |
+| `RUM_ENABLED` | Runtime | a entrar no `env.production` (#161) | não definida = off | Só `true` liga o RUM: o `data-rum-sample` no HTML e a rota `/api/rum` (ADR 015) |
+| `RUM_SAMPLE` | Runtime | a entrar no `env.production` (#161) | não definida = `0.1` | Fração das visitas que mandam beacon, de 0 a 1 |
+| `GABI_RUM` (binding) | Runtime | a entrar no `env.production` (#161) | dataset `gabi_rum` | Onde o RUM grava; sem ele, a rota responde mas não grava |
+| `RUM_LIMITER` (binding) | Runtime | a entrar no `env.production` (#161) | `ratelimits`, 20 por 60 s | Limite de beacons por IP; sem ele, a rota ligada recusa tudo (503) |
+| `RUM_ALLOW_NO_LIMIT` | Runtime | só o E2E (`playwright.config.ts`) | não definida | Aceita beacons sem o `RUM_LIMITER`; nunca em produção |
 
-O `wrangler.jsonc` não declara `vars` nem segredos para o Worker.
+O `wrangler.jsonc` não declara `vars` nem segredos para o Worker. Os E2E sobem um segundo `astro preview` com `RUM_ENABLED=true` (`apps/web/playwright.config.ts`).
 
 ### Admin (Pages `gabi-archive-admin`)
 

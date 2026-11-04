@@ -3,17 +3,8 @@
  * the way she likes; these functions derive stable ids, slugs and titles.
  */
 
-export function slugify(value: string): string {
-  const slug = value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 72)
-    .replace(/-+$/g, '');
-  return slug || 'item';
-}
+// A cópia única do `slugify` fica ao lado do `isProjectSlug` (#213); o ingest continua a exportá-la.
+export { slugify } from '../db-paths.ts';
 
 /**
  * Splits a leading manual ordering prefix: `01-langart`, `02_a leste`,

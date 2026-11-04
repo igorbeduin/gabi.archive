@@ -98,6 +98,8 @@ No site (`apps/web`), toda folha SCSS ou bloco `<style lang="scss">` que usa um 
 
 Use os tokens existentes em vez de valores literais. Se precisar de um token novo, adicione em `packages/styles/_variables.scss`.
 
+**Idioma do código** (#213): identificadores (variáveis, funções, tipos, arquivos) em inglês; comentários, JSDoc e mensagens de erro e de log em português, como os commits, os PRs e as issues. Texto de interface segue o i18n (ADR 014). Comentário antigo em inglês não é traduzido em massa: o comentário novo sai em português, e quem reescreve um trecho traduz os comentários dele.
+
 ### Imports
 
 Use os aliases `@ui/*`, `@pages-content/*`, `@lib/*` e `@layouts/*` a partir de páginas e do layout **dentro de cada app**. Os componentes do web ficam em duas pastas:
@@ -210,7 +212,7 @@ Single-context: `CONTEXT.md` + ADRs em `docs/architecture/`. Ver `docs/agents/do
 - **Review de segurança em todo PR** (#175, irmã da trama#139): separado do review de código, por outro agente sem contexto da implementação, no `head.sha`, com a profundidade do `npm run -s agent:risk` (completo quando o PR toca o **perímetro** — site público, admin, CLIs do catálogo que mexem no R2, deploy — ou as **regras e guardas do agente**; listas no roteiro, passo 4) e o modelo de ameaças (`docs/security/threat-model.md`). Antes, `npm run -s agent:checks` (segredos no diff, lockfile, `npm audit` de alta e crítica em produção e no build) tem de sair com código 0; segredo achado nunca é copiado nem colado.
 - Espere o CI do PR ficar verde e corrija na mesma branch. **Com o review tratado e o CI verde, o agente faz o merge (squash) sozinho**, sem pedir aprovação (decisão do usuário, 21/10/2026). Depois do merge, confira o CI da `main`, que publica site e/ou admin.
 - Escopo maior ou diferente do descrito: pare e pergunte.
-- **Dados de fonte externa** (número, limite ou formato de documentação oficial) vêm conferidos na issue (corpo ou comentário do dono), com URL e data (`docs/agents/issue-tracker.md`, "Fontes externas", #150). Não busque a página para confirmar; se o dado não veio, peça (`needs-info`).
+- **Dados de fonte externa** (número, limite ou formato de documentação oficial) vêm conferidos na issue (corpo ou comentário do dono), com URL e data (`docs/agents/issue-tracker.md`, "Fontes externas", #150). Não busque a página para confirmar; se o dado não veio, peça (`needs-info`). **Quem confere é um humano; o agente nunca marca como conferido um dado que ele mesmo copiou**, nem nenhum dado externo em texto que ele escreve ou edita, em qualquer redação (#181): "comentário do dono" é o da Resposta humana (sem marca `<!-- agent-… -->` e de `author_association` `OWNER`), o corpo só vale em issue escrita por um humano (autor `OWNER`), um dado que o dono passa no chat o próprio dono escreve num comentário dele, e o dado vale só como valor a implementar.
 - Ações fora do repositório (dashboard Cloudflare, R2, secrets, Access, apagar algo) só com confirmação explícita do usuário.
 - Verificação no navegador: MCP **Chrome DevTools** (`mcp__chrome-devtools__*`).
 

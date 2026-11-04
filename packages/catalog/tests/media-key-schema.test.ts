@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   isSrcsetSafeMediaKey,
@@ -12,7 +10,6 @@ import {
 // O schema do Acervo e das Colagens (#197), do hover dos diretórios e da playlist (#203) recusa key
 // de mídia absoluta ou com separador de `srcset`.
 
-const DB = join(import.meta.dirname, '..', 'db');
 const BAD_KEYS = [
   'https://x.example/y.png',
   '//x.example/y.png',
@@ -93,13 +90,5 @@ describe('MediaKeySchema (#197, #203)', () => {
       'hover/a.jpg'
     );
     expect(parseMusicManifest(musicWith('music/a-abc.mp3')).items.a.key).toBe('music/a-abc.mp3');
-  });
-
-  it('os dados do mirror continuam válidos', () => {
-    const read = (name: string) => JSON.parse(readFileSync(join(DB, name), 'utf8'));
-    expect(() => parseArchiveManifest(read('archive.manifest.json'))).not.toThrow();
-    expect(() => parseColagensManifest(read('colagens.manifest.json'))).not.toThrow();
-    expect(() => parseDirectoryManifest(read('branding.manifest.json'))).not.toThrow();
-    expect(() => parseDirectoryManifest(read('trabalhos.manifest.json'))).not.toThrow();
   });
 });

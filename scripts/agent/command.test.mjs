@@ -774,7 +774,9 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
       let out;
       try {
         out = mode([issue(7, body), issue(9, mark('local'))]);
-      } catch {
+      } catch (error) {
+        // Só a falha do `jq` 1.7 com a primeira linha `null` é aceita; qualquer outra reprova.
+        assert.match(String(error.stderr), /cannot be matched, as it is not a string/);
         continue;
       }
       assert.deepEqual(out, {
@@ -783,7 +785,7 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
       });
     }
     // Valor da marca fora do ASCII visível (espaço não ASCII): inválida.
-    assert.equal(chosen([issue(7, '<!-- agent-mode: local since=2026 11 -->')]), null);
+    assert.equal(chosen([issue(7, '<!-- agent-mode: local since=2026\u00a011 -->')]), null);
     // #195: a inválida mais antiga do dono não esconde a válida.
     assert.deepEqual(mode([issue(3, 'texto qualquer'), issue(9, mark('local'))]), {
       chosen: { number: 9, author: 'OWNER', mode: 'local' },
@@ -927,7 +929,10 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     );
     assert.match(local, /a data do dia em que o lote \*\*abre\*\*/);
     assert.match(local, /\*\*Só comece com `chosen\.mode` `local`\.\*\*/);
-    assert.match(local, /com `discarded` não vazio, cite as descartadas no aviso ao dono/);
+    assert.match(
+      local,
+      /Com `discarded` não vazio, cite as descartadas no aviso ao dono, comece ou não o lote/
+    );
     assert.match(local, /as duas não trabalham a mesma fila ao mesmo tempo/);
   });
 

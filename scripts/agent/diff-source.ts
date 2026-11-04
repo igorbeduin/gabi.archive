@@ -7,9 +7,9 @@
 // (`core.quotePath=false`), sem renomes nem `textconv`. Falha fechada: o que não dá para ler
 // direito vira erro, nunca "nada mudou".
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ChangedFile, ChangeStatus } from './security.ts';
+import type { ChangedFile, ChangeStatus, InvariantInputs } from './security.ts';
 import { parseDiff } from './security.ts';
 
 /** Arquivo não rastreado maior que isto não é lido: o comando falha (fechado). */
@@ -105,4 +105,70 @@ export function readAtBase(base: string, path: string, cwd?: string): string | n
   } catch {
     return null;
   }
+}
+
+/** O arquivo atual do disco, sem seguir link: link, pasta ou ausente → `null`. */
+function readRegular(path: string, cwd: string): string | null {
+  try {
+    return lstatSync(join(cwd, path)).isFile() ? readFileSync(join(cwd, path), 'utf8') : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Tipo e alvo do `CLAUDE.md` na base, pelo git: `link:<alvo>`, `file` ou `null` (ausente). */
+function claudeAtBase(base: string, cwd: string): string | null {
+  const entry = git(['ls-tree', '-z', base, '--', 'CLAUDE.md'], cwd).split('\0')[0] ?? '';
+  if (!entry) {
+    return null;
+  }
+  const mode = entry.split(' ')[0];
+  return mode === '120000' ? `link:${readAtBase(base, 'CLAUDE.md', cwd) ?? ''}` : 'file';
+}
+
+/** Tipo e alvo do `CLAUDE.md` agora, sem seguir o link. */
+function claudeNow(cwd: string): string | null {
+  try {
+    const stat = lstatSync(join(cwd, 'CLAUDE.md'));
+    return stat.isSymbolicLink() ? `link:${readlinkSync(join(cwd, 'CLAUDE.md'))}` : 'file';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Teste citado por uma invariante (#247): arquivo regular rastreado (lido do índice do git, não
+ * do disco), com `.test.` ou `.spec.` no nome, que diz "Invariante N".
+ */
+export function citedTestCheck(cwd = '.'): (path: string, invariant: number) => boolean {
+  return (path, invariant) => {
+    if (!/\.(?:test|spec)\./.test(path.split('/').at(-1) ?? '')) {
+      return false;
+    }
+    try {
+      const [meta = '', listed] = git(
+        ['ls-files', '-s', '-z', '--', `:(literal)${path}`],
+        cwd
+      ).split('\t');
+      if (!/^100(?:644|755) /.test(meta) || listed !== `${path}\0`) {
+        return false;
+      }
+      const text = git(['show', `:${path}`], cwd);
+      return new RegExp(`invariante ${invariant}(?!\\d)`, 'i').test(text);
+    } catch {
+      return false;
+    }
+  };
+}
+
+/** Seção "Segurança" e `CLAUDE.md` na base e agora, para o sinal de invariante do `agent:risk`. */
+export function readInvariantInputs(base: string, cwd = '.'): InvariantInputs {
+  return {
+    section: {
+      before: readAtBase(base, 'AGENTS.md', cwd),
+      after: readRegular('AGENTS.md', cwd),
+      isCitedTest: citedTestCheck(cwd),
+    },
+    claudeLink: { before: claudeAtBase(base, cwd), after: claudeNow(cwd) },
+  };
 }

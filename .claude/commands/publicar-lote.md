@@ -18,7 +18,7 @@ description: Publica um lote local na main (um push = uma execução de CI, com 
 3. Mostre ao dono:
    - o `git log --oneline origin/main..<branch de lote>`;
    - a lista de issues do lote, com quais fecham (`Closes #N`) e quais só avançam (`Refs #N`);
-   - o que precisa da aprovação dele (mudança em `.github/workflows/`, invariante de segurança, ADR), como os relatórios das issues marcaram;
+   - o que precisa da aprovação dele (mudança em `.github/workflows/`, invariante de segurança, ADR), como os relatórios das issues marcaram, e, **uma vez por lote**, as issues que o `agent:risk` marcou com `securityInvariant` `edit` (#247), com o ADR ou a `## Atualização` de cada uma;
    - o que precisa de ação dele depois do deploy (issues `ready-for-human` abertas no lote).
 4. **Espere o OK do dono.**
 

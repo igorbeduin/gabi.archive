@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { citedTestCheck } from './diff-source.ts';
+import { securitySection } from './security.ts';
 import { EXCLUDING_LABELS, LOCK_LABEL, PRIORITIES } from './select.mjs';
 
 /**
@@ -1196,7 +1198,12 @@ describe('agent-delivered (#173) nos roteiros', async () => {
     assert.match(step(1), /remova `agent-wip` e `agent-delivered` da issue e do PR fechado dela/);
     assert.match(
       step(5),
-      /\*\*Merge do dono\*\* \(#173, como a trama#137\): vale num caso só\. O PR muda uma guarda ou invariante de segurança que o \*\*dono pediu num comentário dele na issue\*\*/
+      /\*\*Merge do dono\*\* \(#173, como a trama#137\): vale em dois casos\. \(1\) O PR muda uma guarda ou invariante de segurança que o \*\*dono pediu num comentário dele na issue\*\*/
+    );
+    // O segundo caso é o sinal do agent:risk (#247), casado pelo campo, nunca pelo texto.
+    assert.match(
+      step(5),
+      /\(2\) O `npm run -s agent:risk` do `head\.sha` dá `securityInvariant` `edit` \(#247\): o PR traz o ADR ou a `## Atualização` de ADR que autoriza a mudança/
     );
     assert.match(
       step(5),
@@ -1586,12 +1593,10 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
 });
 
 describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
-  const start = agents.indexOf('\n## Segurança\n');
-  const end = start < 0 ? -1 : agents.indexOf('\n## ', start + 1);
-  const section = start < 0 ? '' : agents.slice(start + 1, end < 0 ? undefined : end);
+  // A mesma leitura do `agent:risk` (#247): do título exato até o próximo `## `.
+  const section = securitySection(agents);
 
   it('a seção existe, aponta o ADR 016 e diz que só muda por ADR mergeado por humano', () => {
-    assert.ok(section, 'falta a seção "## Segurança" no AGENTS.md');
     assert.match(section, /Mudá-las exige um ADR mergeado por humano\./);
     assert.match(section, /016-invariantes-de-seguranca\.md/);
     assert.ok(existsSync(join(ROOT, 'docs/architecture/016-invariantes-de-seguranca.md')));
@@ -1602,11 +1607,84 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
     assert.deepEqual(numbers, [1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('todo teste citado por uma invariante existe', () => {
-    const cited = [...section.matchAll(/\*Teste:\* `([^`]+)`/g)].map((m) => m[1]);
-    assert.ok(cited.length >= 2, 'as invariantes 1 e 7 citam o teste que as cobre');
-    for (const path of cited) {
+  it('todo teste citado existe, é rastreado e diz a invariante dele; nenhum marcador sobrou', () => {
+    const isCited = citedTestCheck(ROOT);
+    const lines = section.split('\n').filter((l) => /^\d+\. \*\*/.test(l));
+    const cited = lines.flatMap((line) =>
+      [...line.matchAll(/\*Teste:\* `([^`]+)`/g)].map((m) => ({
+        path: m[1],
+        invariant: Number(line.split('.')[0]),
+      }))
+    );
+    // 1 (dois), 2, 3, 5 e 7 (#247).
+    assert.equal(cited.length, 6);
+    for (const { path, invariant } of cited) {
       assert.ok(existsSync(join(ROOT, path)), `teste citado não existe: ${path}`);
+      if (invariant !== 7 && path !== 'apps/admin/tests/unit/access-jwt.test.ts') {
+        assert.ok(
+          isCited(path, invariant),
+          `${path} não é teste rastreado da invariante ${invariant}`
+        );
+      }
     }
+    assert.doesNotMatch(section, /\*(?:Teste a acrescentar|A acrescentar):\*/);
+  });
+
+  it('a invariante 7 descreve o CI real (#247)', () => {
+    assert.match(
+      section,
+      /^7\. \*\*Deploy só com o código validado\.\*\* O deploy automático do CI só publica um `tree` que passou por um run verde do CI com os E2E: .+ O disparo manual dos workflows de deploy é ação do dono\. \*Teste:\* `scripts\/ci\/plan\.test\.mjs`\.$/m
+    );
+    assert.doesNotMatch(section, /`e2e` verde/);
+  });
+});
+
+describe('mudança nas invariantes vai para o dono (#247)', () => {
+  const step = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+  const never = command.split(/^## /m).find((s) => s.startsWith('Nunca')) ?? '';
+  const local = read('.claude/commands/work-next-issue-local.md');
+  const publish = read('.claude/commands/publicar-lote.md');
+
+  it('remoto: agent:risk antes do primeiro push; edit sem pedido do dono é needs-info sem push', () => {
+    assert.match(
+      step(4),
+      /\*\*antes do primeiro push\*\*, rode `npm run -s agent:risk` e leia o campo `securityInvariant` do JSON \(nunca o texto do motivo\)\. Com `edit`/
+    );
+    assert.match(
+      step(4),
+      /\*\*sem pedido do dono num comentário dele na issue\*\* \("Resposta humana"; o corpo não conta\): `needs-info` com a pergunta, \*\*sem push\*\*/
+    );
+    assert.match(
+      step(4),
+      /Com `test-citation` \(só troca ou acréscimo de teste citado, conferida por código\): auto-merge normal, com o review de segurança \*\*completo\*\*/
+    );
+  });
+
+  it('Nunca: auto-merge com edit nem disparar deploy', () => {
+    assert.match(
+      never,
+      /^- Auto-merge de PR cujo `agent:risk` dá `securityInvariant` `edit` \(#247\)/m
+    );
+    assert.match(
+      never,
+      /^- Disparar um workflow de deploy \(`workflow_dispatch`, rerun de deploy\)/m
+    );
+  });
+
+  it('lote: agent:risk no item 6 e antes do commit; edit vai à lista do publicar-lote', () => {
+    assert.match(
+      local,
+      /O `agent:risk -- --base HEAD` roda aqui e \*\*de novo logo antes do commit do item 8\*\* \(#247\): com `securityInvariant` `edit` e sem ADR ou `## Atualização` de ADR no diff da issue, ela sai do lote \(`needs-info`/
+    );
+    assert.match(
+      publish,
+      /\*\*uma vez por lote\*\*, as issues que o `agent:risk` marcou com `securityInvariant` `edit` \(#247\)/
+    );
+  });
+
+  it('o sinal que o roteiro casa existe no código, com os dois valores', () => {
+    const source = read('scripts/agent/security.ts');
+    assert.match(source, /securityInvariant\?: InvariantSignal/);
+    assert.match(source, /export type InvariantSignal = 'edit' \| 'test-citation'/);
   });
 });

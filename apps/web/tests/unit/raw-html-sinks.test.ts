@@ -1,0 +1,186 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Invariante 5 da #182 (#235): o conteúdo do banco nunca vira HTML.
+ *
+ * Os pontos em que uma string vira HTML (`set:html`, `innerHTML`, `outerHTML`,
+ * `insertAdjacentHTML`, `document.write`, `createContextualFragment`, `srcdoc`) só
+ * aparecem nos arquivos de `ALLOWED`, com a contagem exata de cada um e o motivo pelo
+ * qual o valor é constante ou escapado. Um uso novo, num arquivo novo ou num da lista,
+ * reprova até alguém acrescentá-lo aqui, com o motivo, onde o review o enxerga.
+ */
+
+const SINKS = {
+  'set:html': /\bset:html\s*=/g,
+  innerHTML: /\binnerHTML\b/g,
+  outerHTML: /\bouterHTML\b/g,
+  insertAdjacentHTML: /\binsertAdjacentHTML\b/g,
+  'document.write': /\bdocument\.write(?:ln)?\b/g,
+  createContextualFragment: /\bcreateContextualFragment\b/g,
+  srcdoc: /\bsrcdoc\b/gi,
+  setHTMLUnsafe: /\bsetHTMLUnsafe\b/g,
+  parseHTMLUnsafe: /\bparseHTMLUnsafe\b/g,
+  parseFromString: /\bparseFromString\b/g,
+} as const;
+
+type Sink = keyof typeof SINKS;
+type SinkCounts = Partial<Record<Sink, number>>;
+type Allowed = Record<string, { sinks: SinkCounts; reason: string }>;
+type Source = { path: string; text: string };
+
+const ADMIN_ESCAPED =
+  'Painel atrás do Access (ADR 008). Todo texto do banco ou do usuário interpolado no HTML passa por `escapeHtml` (`apps/admin/src/lib/board-ui.ts`), sempre em atributo com aspas duplas; o resto é marcação fixa, índice de laço ou número validado pelo schema zod do catálogo (`width`/`height`). O teste confere o import do `escapeHtml`, não cada interpolação: a contagem exata é o que obriga um review a cada uso novo.';
+
+/** Caminhos relativos à raiz do repositório. */
+const ALLOWED: Allowed = {
+  'apps/web/src/components/ui/SeoHead/SeoHead.astro': {
+    sinks: { 'set:html': 1 },
+    reason:
+      'JSON-LD: o valor é sempre `jsonLdSafe(<nome>)` (`apps/web/src/lib/json-ld.ts`), `JSON.stringify` com `<`, `>`, `&`, U+2028 e U+2029 escapados como `\\uXXXX` (#183); a forma da chamada é conferida abaixo.',
+  },
+  'apps/admin/src/lib/archive-board.ts': { sinks: { innerHTML: 6 }, reason: ADMIN_ESCAPED },
+  'apps/admin/src/lib/colagens-board.ts': { sinks: { innerHTML: 4 }, reason: ADMIN_ESCAPED },
+  'apps/admin/src/lib/directory-board.ts': { sinks: { innerHTML: 6 }, reason: ADMIN_ESCAPED },
+  'apps/admin/src/lib/media-cleanup.ts': { sinks: { innerHTML: 1 }, reason: ADMIN_ESCAPED },
+  'apps/admin/src/lib/music-board.ts': { sinks: { innerHTML: 5 }, reason: ADMIN_ESCAPED },
+  'apps/admin/src/lib/site-board.ts': { sinks: { innerHTML: 3 }, reason: ADMIN_ESCAPED },
+};
+
+const ROOT = join(import.meta.dirname, '../../../..');
+// `packages/catalog/src` entra porque o barrel dele roda no browser do site e do admin.
+const SCANNED_DIRS = [
+  'apps/web/src',
+  'apps/admin/src',
+  'apps/admin/functions',
+  'packages/catalog/src',
+];
+const CODE = /\.(astro|[cm]?[jt]sx?)$/;
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? filesUnder(join(dir, entry.name)) : [join(dir, entry.name)]
+  );
+}
+
+function countSinks(text: string): SinkCounts {
+  const counts: SinkCounts = {};
+  for (const [sink, pattern] of Object.entries(SINKS) as [Sink, RegExp][]) {
+    const n = text.match(pattern)?.length ?? 0;
+    if (n > 0) {
+      counts[sink] = n;
+    }
+  }
+  return counts;
+}
+
+/** Arquivos cuja contagem difere da lista (inclusive os que saíram da lista ou do disco). */
+function sinkViolations(sources: Source[], allowed: Allowed): string[] {
+  const found = new Map(sources.map(({ path, text }) => [path, countSinks(text)]));
+  const paths = new Set([...found.keys(), ...Object.keys(allowed)]);
+  const violations: string[] = [];
+  for (const path of [...paths].sort()) {
+    const actual = found.get(path) ?? {};
+    const expected = allowed[path]?.sinks ?? {};
+    if (JSON.stringify(sortKeys(actual)) !== JSON.stringify(sortKeys(expected))) {
+      violations.push(
+        `${path}: achado ${JSON.stringify(actual)}, lista ${JSON.stringify(expected)}`
+      );
+    }
+  }
+  return violations;
+}
+
+const sortKeys = (counts: SinkCounts) =>
+  Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+
+const sources: Source[] = SCANNED_DIRS.flatMap((dir) => filesUnder(join(ROOT, dir)))
+  .filter((path) => CODE.test(path))
+  .map((path) => ({ path: relative(ROOT, path), text: readFileSync(path, 'utf8') }));
+
+describe('HTML cru só na lista explícita (invariante 5, #235)', () => {
+  it('varre o site e o admin', () => {
+    expect(sources.some(({ path }) => path.startsWith('apps/web/src/'))).toBe(true);
+    expect(sources.some(({ path }) => path.startsWith('apps/admin/src/'))).toBe(true);
+  });
+
+  it('cada uso bate com a lista, arquivo por arquivo e na contagem', () => {
+    expect(sinkViolations(sources, ALLOWED)).toEqual([]);
+  });
+
+  it('todo arquivo da lista diz o motivo', () => {
+    for (const [path, { reason }] of Object.entries(ALLOWED)) {
+      expect(reason.trim().length, path).toBeGreaterThan(20);
+    }
+  });
+
+  // Lista e fontes de exemplo: o resultado não depende do que há hoje no repositório.
+  const seo = 'apps/web/src/components/ui/SeoHead/SeoHead.astro';
+  const sample: Allowed = { [seo]: { sinks: { 'set:html': 1 }, reason: 'exemplo' } };
+  const seoSource = { path: seo, text: '<script set:html={jsonLdSafe(jsonLd)} />' };
+
+  it('um set:html novo fora da lista reprova', () => {
+    const extra = { path: 'apps/web/src/pages/novo.astro', text: '<div set:html={doc.title} />' };
+    expect(sinkViolations([seoSource], sample)).toEqual([]);
+    expect(sinkViolations([seoSource, extra], sample)).toEqual([
+      `${extra.path}: achado {"set:html":1}, lista {}`,
+    ]);
+  });
+
+  it('um uso a mais num arquivo da lista reprova, e um arquivo da lista que sumiu também', () => {
+    const patched = { ...seoSource, text: `${seoSource.text}\n<p set:html={x} />` };
+    expect(sinkViolations([patched], sample)).toEqual([
+      `${seo}: achado {"set:html":2}, lista {"set:html":1}`,
+    ]);
+    expect(sinkViolations([], sample)).toEqual([`${seo}: achado {}, lista {"set:html":1}`]);
+  });
+
+  it('cada sink conta, inclusive innerHTML num script de componente', () => {
+    expect(
+      countSinks(
+        `el.innerHTML = a; el.outerHTML = b; el.insertAdjacentHTML('beforeend', c);
+         document.write(d); range.createContextualFragment(e); <iframe srcdoc={f} />
+         el.setHTMLUnsafe(g); Document.parseHTMLUnsafe(h); new DOMParser().parseFromString(i, 'text/html');`
+      )
+    ).toEqual({
+      innerHTML: 1,
+      outerHTML: 1,
+      insertAdjacentHTML: 1,
+      'document.write': 1,
+      createContextualFragment: 1,
+      srcdoc: 1,
+      setHTMLUnsafe: 1,
+      parseHTMLUnsafe: 1,
+      parseFromString: 1,
+    });
+  });
+
+  it('no site, todo set:html é exatamente uma chamada jsonLdSafe(<nome>), sem nada em volta', () => {
+    let count = 0;
+    for (const { path, text } of sources.filter(({ path }) => path.startsWith('apps/web/'))) {
+      for (const match of text.matchAll(SINKS['set:html'])) {
+        count += 1;
+        expect(text.slice(match.index), path).toMatch(
+          /^set:html\s*=\s*\{\s*jsonLdSafe\(\s*\w+\s*\)\s*\}/
+        );
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+  });
+
+  it('o jsonLdSafe do SeoHead é o de lib/json-ld, não um homônimo local', () => {
+    const seoText = sources.find((source) => source.path === seo)?.text ?? '';
+    expect(seoText).toMatch(/import\s*\{\s*jsonLdSafe\s*\}\s*from\s*'[^']*lib\/json-ld'/);
+    expect(seoText).not.toMatch(/(?:function|const|let|var)\s+jsonLdSafe\b/);
+  });
+
+  it('no admin, todo arquivo da lista importa o escapeHtml do board-ui', () => {
+    for (const path of Object.keys(ALLOWED).filter((p) => p.startsWith('apps/admin/'))) {
+      const text = sources.find((source) => source.path === path)?.text ?? '';
+      expect(text, path).toMatch(
+        /import\s*\{[^}]*\bescapeHtml\b[^}]*\}\s*from\s*'(?:@lib|\.)\/board-ui'/
+      );
+    }
+  });
+});

@@ -20,6 +20,9 @@ const SINKS = {
   'document.write': /\bdocument\.write(?:ln)?\b/g,
   createContextualFragment: /\bcreateContextualFragment\b/g,
   srcdoc: /\bsrcdoc\b/gi,
+  setHTMLUnsafe: /\bsetHTMLUnsafe\b/g,
+  parseHTMLUnsafe: /\bparseHTMLUnsafe\b/g,
+  parseFromString: /\bparseFromString\b/g,
 } as const;
 
 type Sink = keyof typeof SINKS;
@@ -28,7 +31,7 @@ type Allowed = Record<string, { sinks: SinkCounts; reason: string }>;
 type Source = { path: string; text: string };
 
 const ADMIN_ESCAPED =
-  'Painel atrás do Access (ADR 008). Todo texto do banco ou do usuário interpolado no HTML passa por `escapeHtml` (`apps/admin/src/lib/board-ui.ts`); o resto é marcação fixa ou número.';
+  'Painel atrás do Access (ADR 008). Todo texto do banco ou do usuário interpolado no HTML passa por `escapeHtml` (`apps/admin/src/lib/board-ui.ts`), sempre em atributo com aspas duplas; o resto é marcação fixa, índice de laço ou número validado pelo schema zod do catálogo (`width`/`height`). O teste confere o import do `escapeHtml`, não cada interpolação: a contagem exata é o que obriga um review a cada uso novo.';
 
 /** Caminhos relativos à raiz do repositório. */
 const ALLOWED: Allowed = {
@@ -46,7 +49,13 @@ const ALLOWED: Allowed = {
 };
 
 const ROOT = join(import.meta.dirname, '../../../..');
-const SCANNED_DIRS = ['apps/web/src', 'apps/admin/src', 'apps/admin/functions'];
+// `packages/catalog/src` entra porque o barrel dele roda no browser do site e do admin.
+const SCANNED_DIRS = [
+  'apps/web/src',
+  'apps/admin/src',
+  'apps/admin/functions',
+  'packages/catalog/src',
+];
 const CODE = /\.(astro|[cm]?[jt]sx?)$/;
 
 function filesUnder(dir: string): string[] {
@@ -131,7 +140,8 @@ describe('HTML cru só na lista explícita (invariante 5, #235)', () => {
     expect(
       countSinks(
         `el.innerHTML = a; el.outerHTML = b; el.insertAdjacentHTML('beforeend', c);
-         document.write(d); range.createContextualFragment(e); <iframe srcdoc={f} />`
+         document.write(d); range.createContextualFragment(e); <iframe srcdoc={f} />
+         el.setHTMLUnsafe(g); Document.parseHTMLUnsafe(h); new DOMParser().parseFromString(i, 'text/html');`
       )
     ).toEqual({
       innerHTML: 1,
@@ -140,6 +150,9 @@ describe('HTML cru só na lista explícita (invariante 5, #235)', () => {
       'document.write': 1,
       createContextualFragment: 1,
       srcdoc: 1,
+      setHTMLUnsafe: 1,
+      parseHTMLUnsafe: 1,
+      parseFromString: 1,
     });
   });
 
@@ -154,6 +167,12 @@ describe('HTML cru só na lista explícita (invariante 5, #235)', () => {
       }
     }
     expect(count).toBeGreaterThan(0);
+  });
+
+  it('o jsonLdSafe do SeoHead é o de lib/json-ld, não um homônimo local', () => {
+    const seoText = sources.find((source) => source.path === seo)?.text ?? '';
+    expect(seoText).toMatch(/import\s*\{\s*jsonLdSafe\s*\}\s*from\s*'[^']*lib\/json-ld'/);
+    expect(seoText).not.toMatch(/(?:function|const|let|var)\s+jsonLdSafe\b/);
   });
 
   it('no admin, todo arquivo da lista importa o escapeHtml do board-ui', () => {

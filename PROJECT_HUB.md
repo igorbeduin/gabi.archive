@@ -22,7 +22,7 @@ Portfólio estático da Gabi (`apps/web`) e painel de mídia (`apps/admin`) no m
 ## Onde ler o que
 
 - Domínio e glossário: [`CONTEXT.md`](CONTEXT.md)
-- Decisões de arquitetura: [`docs/architecture/`](docs/architecture/) (ADRs 001–015)
+- Decisões de arquitetura: [`docs/architecture/`](docs/architecture/) (ADRs 001–016)
 - Banco de mídia: [ADR 010](docs/architecture/010-r2-media-database.md) e [`docs/deploy/media-database.md`](docs/deploy/media-database.md)
 - Convenções de agente: [`AGENTS.md`](AGENTS.md)
 - Comandos e stack: [`README.md`](README.md)

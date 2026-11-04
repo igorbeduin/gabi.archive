@@ -48,7 +48,12 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
       handles.add(m[1]);
     }
   }
-  const typed = new RegExp(`([\\w$]+)\\s*\\??\\s*:\\s*(?:${BUCKET_TYPES.join('|')})\\b`, 'g');
+  // Começa no início do nome e tem um só `\\s*` antes do `?`, para a busca ficar linear numa
+  // sequência longa de espaços (#255).
+  const typed = new RegExp(
+    `(?<![\\w$])([\\w$]+)\\s*(?:\\?\\s*)?:\\s*(?:${BUCKET_TYPES.join('|')})\\b`,
+    'g'
+  );
   for (const m of source.matchAll(typed)) {
     handles.add(m[1]);
   }
@@ -101,6 +106,7 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('const { R2_BUCKET: media } = env;\nmedia.put(k, v);')).toEqual([2]);
     expect(r2Writes('function save(b: R2Bucket) {\n  return b.put(k, v);\n}')).toEqual([2]);
     expect(r2Writes('const store: DbBucket = x;\nstore . delete (k);')).toEqual([2]);
+    expect(r2Writes('function save(b?: R2Bucket) {\n  return b.put(k, v);\n}')).toEqual([2]);
     expect(r2Writes('await anything.createMultipartUpload(key);')).toEqual([1]);
     expect(r2Writes('obj.resumeMultipartUpload(key, id);')).toEqual([1]);
     expect(r2Writes('await env.R2_BUCKET!.put(k, v);')).toEqual([1]);
@@ -122,11 +128,16 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
   });
 
   it('termina rápido mesmo com muitos espaços depois de um cast', () => {
-    const started = Date.now();
-    r2Writes(`env.R2_BUCKET as${' '.repeat(5000)}x`);
-    r2Writes(`env.R2_BUCKET${' '.repeat(5000)}x`);
-    r2Writes(`env.R2_BUCKET!${'\n'.repeat(5000)}x`);
-    expect(Date.now() - started).toBeLessThan(500);
+    // A busca linear leva cerca de 1 ms com essas entradas; uma regex quadrática passa de segundos
+    // (a `typed` antiga levava uns 7 s) e as versões antigas da `call` não terminam. O teto fica
+    // centenas de vezes acima do linear, para não reprovar com a máquina carregada (#255).
+    const spaces = 20_000;
+    const started = performance.now();
+    r2Writes(`env.R2_BUCKET as${' '.repeat(spaces)}x`);
+    r2Writes(`env.R2_BUCKET${' '.repeat(spaces)}x`);
+    r2Writes(`env.R2_BUCKET!${'\n'.repeat(spaces)}x`);
+    r2Writes(`bucket?${' '.repeat(spaces)}x`);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it('nenhum arquivo de apps/web/src/ escreve no R2', () => {

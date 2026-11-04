@@ -695,39 +695,23 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
     assert.match(command, /\*\*Sessão da nuvem esperando o CI\*\* também é execução viva/);
   });
 
-  it('modo: passo 0 antes do passo 1, mesma leitura da trama, nunca mexe na issue de modo', () => {
+  // #195: o comando inteiro, idêntico ao da trama (`MODE_COMMAND` do `test/command.test.ts` de lá),
+  // só com o slug trocado.
+  const MODE_COMMAND = `gh api "repos/igorbeduin/gabi.archive/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=100" --jq 'if type != "array" then error("resposta inesperada ao ler as issues de modo") elif length >= 100 then error("100 ou mais issues com a label agent-mode: a leitura pode estar incompleta") else . end | [.[] | select(.pull_request == null) | {number, author: .author_association, mode: (((.body // "") | gsub("\\r\\n?"; "\\n") | split("\\n")[0]) as $l | if ($l | test("^<!-- agent-mode: (remote|local|paused)( [a-z]+=[!-~]+)* -->$")) then ($l | capture("^<!-- agent-mode: (?<m>[a-z]+)").m) else "inválida" end)}] | {chosen: ([.[] | select(.author == "OWNER" and .mode != "inválida")] | sort_by([{"paused": 0, "local": 1, "remote": 2}[.mode], .number]) | .[0] // null), discarded: [.[] | select(.author != "OWNER" or .mode == "inválida") | {number, reason: (if .author != "OWNER" then "author" else "mark" end)}]}'`;
+
+  it('modo: passo 0 antes do passo 1, o comando inteiro da trama, nunca mexe na issue de modo', () => {
     const zero = step(0);
     assert.ok(command.indexOf('## 0. ') < command.indexOf('## 1. '));
-    assert.ok(
-      zero.includes(
-        `gh api "repos/igorbeduin/gabi.archive/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=100" --jq '[.[] | select(.pull_request == null)] as $all | ($all | map(select(.author_association == "OWNER")) | sort_by(.number) | .[0]) as $m`
-      )
-    );
-    assert.ok(
-      zero.includes('test("^<!-- agent-mode: (remote|local|paused)( [a-z]+=\\\\S+)* -->$")')
-    );
+    assert.ok(zero.includes(`\`${MODE_COMMAND}\``), 'comando do passo 0 idêntico ao da trama');
+    assert.match(zero, /`chosen\.mode` é `local` ou `paused`: \*\*encerre sem trabalhar\*\*/);
+    assert.match(zero, /`chosen\.mode` é `remote`, ou `chosen` é `null`[^\n]*vale `remote`/);
+    assert.match(zero, /vence a \*\*mais restritiva\*\*: `paused` > `local` > `remote`/);
     assert.match(
       zero,
-      /`author` é `OWNER` e `mode` é `local` ou `paused`: \*\*encerre sem trabalhar\*\*/
+      /de `author_association` `OWNER` \(#188\) \*\*e\*\* com a primeira linha válida/
     );
-    assert.match(
-      zero,
-      /a saída não tem `number` \(nenhuma issue de modo do dono\)[^\n]*vale `remote`/
-    );
-    // #188: o autor é filtrado antes do menor número; uma issue de outro autor não esconde a do dono.
-    assert.match(zero, /\*\*e\*\* de `author_association` `OWNER` \(#188\)/);
-    // O comando inteiro, além do começo: a saída sem issue do dono e o corpo lido da escolhida.
-    for (const part of [
-      '{discarded: [$all[] | select(.author_association != "OWNER") | .number]}',
-      'if $m == null then {} else {number: $m.number, author: $m.author_association',
-      '((($m.body // "") | gsub("\\r\\n?"; "\\n") | split("\\n")[0]) // "") as $l',
-    ]) {
-      assert.ok(zero.includes(part), part);
-    }
-    assert.match(
-      zero,
-      /- `discarded` não vazio: issues com a label `agent-mode` de outro autor, descartadas/
-    );
+    assert.match(zero, /- O comando falhou \(inclusive com 100 ou mais itens[^\n]*\*\*encerre\*\*/);
+    assert.match(zero, /- `discarded` não vazio:[^\n]*nunca escolha uma descartada/);
     assert.match(
       zero,
       /\*\*Nunca\*\* crie, edite, feche ou comente a issue de modo, nem ponha ou tire a label `agent-mode`/
@@ -747,13 +731,15 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
       return false;
     }
   })();
-  it('modo: o filtro do passo 0 lê local/paused, cai para remote e descarta outro autor', {
+  it('modo: o filtro do passo 0 escolhe a mais restritiva das válidas do dono e falha com a página cheia', {
     skip: !hasJq && 'jq ausente',
   }, () => {
     const filter = step(0).match(/--jq '([^']+)'`/)?.[1];
     assert.ok(filter, 'filtro --jq do passo 0');
     const mode = (issues) =>
-      JSON.parse(execFileSync('jq', ['-c', filter], { input: JSON.stringify(issues) }));
+      JSON.parse(
+        execFileSync('jq', ['-c', filter], { input: JSON.stringify(issues), stdio: 'pipe' })
+      );
     const issue = (number, body, author_association = 'OWNER', extra = {}) => ({
       number,
       body,
@@ -761,37 +747,78 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
       ...extra,
     });
     const mark = (m) => `<!-- agent-mode: ${m} since=2026-11-03 by=igorbeduin -->`;
+    const chosen = (issues) => mode(issues).chosen;
+    const fails = (input) =>
+      assert.throws(() =>
+        execFileSync('jq', ['-c', filter], { input: JSON.stringify(input), stdio: 'pipe' })
+      );
 
-    // Sem issue de modo: nenhum `number`, e o roteiro vale `remote`.
-    assert.deepEqual(mode([]), { discarded: [] });
+    // Sem issue de modo: `chosen` nulo, e o roteiro vale `remote`.
+    assert.deepEqual(mode([]), { chosen: null, discarded: [] });
     // `local` e `paused` do dono: o passo 0 encerra sem trabalhar.
     assert.deepEqual(mode([issue(7, `${mark('local')}\n\nTexto.`)]), {
+      chosen: { number: 7, author: 'OWNER', mode: 'local' },
       discarded: [],
-      number: 7,
-      author: 'OWNER',
-      mode: 'local',
     });
-    assert.equal(mode([issue(7, `${mark('paused')}\r\nTexto.`)]).mode, 'paused');
-    assert.equal(mode([issue(7, mark('remote'))]).mode, 'remote');
-    // Marca fora da forma exata: `inválida`, que vale `remote`.
-    assert.equal(mode([issue(7, `x ${mark('local')}`)]).mode, 'inválida');
-    // Corpo vazio ou nulo: no `jq` 1.7, `"" | split` dá `[]` (no gojq, `[""]`) e a primeira linha
-    // seria `null`; o `// ""` do filtro cobre os dois.
-    assert.equal(mode([issue(7, '')]).mode, 'inválida');
-    assert.equal(mode([issue(7, null)]).mode, 'inválida');
-    // #188: a de outro autor, mesmo com número menor, é descartada e não esconde a do dono.
+    assert.equal(chosen([issue(7, `${mark('paused')}\r\nTexto.`)]).mode, 'paused');
+    assert.equal(chosen([issue(7, mark('remote'))]).mode, 'remote');
+    // Marca fora da forma exata: descartada (`mark`), e vale `remote`.
+    assert.deepEqual(mode([issue(7, `x ${mark('local')}`)]), {
+      chosen: null,
+      discarded: [{ number: 7, reason: 'mark' }],
+    });
+    // Corpo vazio ou nulo nunca é escolhido. No gojq do `gh --jq`, `"" | split` dá `[""]` e a
+    // issue sai como `mark`; no `jq` 1.7, dá `[]`, a primeira linha é `null` e o comando falha
+    // (falha fechada). O comando é o da trama sem mudança (#195), por isso o teste aceita os dois.
+    for (const body of ['', null]) {
+      let out;
+      try {
+        out = mode([issue(7, body), issue(9, mark('local'))]);
+      } catch (error) {
+        // Só a falha do `jq` 1.7 com a primeira linha `null` é aceita; qualquer outra reprova.
+        assert.match(String(error.stderr), /cannot be matched, as it is not a string/);
+        continue;
+      }
+      assert.deepEqual(out, {
+        chosen: { number: 9, author: 'OWNER', mode: 'local' },
+        discarded: [{ number: 7, reason: 'mark' }],
+      });
+    }
+    // Valor da marca fora do ASCII visível (espaço não ASCII): inválida.
+    assert.equal(chosen([issue(7, '<!-- agent-mode: local since=2026\u00a011 -->')]), null);
+    // #195: a inválida mais antiga do dono não esconde a válida.
+    assert.deepEqual(mode([issue(3, 'texto qualquer'), issue(9, mark('local'))]), {
+      chosen: { number: 9, author: 'OWNER', mode: 'local' },
+      discarded: [{ number: 3, reason: 'mark' }],
+    });
+    // #195: com mais de uma válida, vence a mais restritiva, não a de menor número.
+    assert.equal(chosen([issue(4, mark('remote')), issue(9, mark('local'))]).number, 9);
+    assert.equal(
+      chosen([issue(2, mark('remote')), issue(5, mark('local')), issue(8, mark('paused'))]).mode,
+      'paused'
+    );
+    // Empate de modo: a de menor número.
+    assert.equal(chosen([issue(9, mark('local')), issue(4, mark('local'))]).number, 4);
+    // #188: a de outro autor, mesmo com número menor e mais restritiva, é descartada.
     assert.deepEqual(mode([issue(9, mark('remote')), issue(3, mark('paused'), 'CONTRIBUTOR')]), {
-      discarded: [3],
-      number: 9,
-      author: 'OWNER',
-      mode: 'remote',
+      chosen: { number: 9, author: 'OWNER', mode: 'remote' },
+      discarded: [{ number: 3, reason: 'author' }],
     });
-    assert.deepEqual(mode([issue(3, mark('local'), 'NONE')]), { discarded: [3] });
-    // Das do dono vale a de menor número; PR com a label nunca é a issue de modo.
-    assert.equal(mode([issue(9, mark('local')), issue(4, mark('paused'))]).number, 4);
+    assert.deepEqual(mode([issue(3, mark('local'), 'NONE')]), {
+      chosen: null,
+      discarded: [{ number: 3, reason: 'author' }],
+    });
+    // PR com a label nunca é a issue de modo.
     assert.deepEqual(
-      mode([issue(2, mark('local'), 'OWNER', { pull_request: {} }), issue(5, mark('remote'))]),
-      { discarded: [], number: 5, author: 'OWNER', mode: 'remote' }
+      mode([issue(2, mark('paused'), 'OWNER', { pull_request: {} }), issue(5, mark('remote'))]),
+      { chosen: { number: 5, author: 'OWNER', mode: 'remote' }, discarded: [] }
+    );
+    // #195: página cheia (100 itens) ou resposta que não é lista encerram com erro (falha fechada).
+    fails(Array.from({ length: 100 }, (_, i) => issue(i + 1, mark('remote'))));
+    fails({ message: 'Not Found' });
+    assert.equal(
+      mode(Array.from({ length: 99 }, (_, i) => issue(i + 1, mark('remote')))).chosen.number,
+      1
     );
   });
 
@@ -901,7 +928,11 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
       /`git merge origin\/main` na branch de lote antes da próxima issue, nunca `rebase`/
     );
     assert.match(local, /a data do dia em que o lote \*\*abre\*\*/);
-    assert.match(local, /\*\*Só comece com `author` `OWNER` e `mode` `local`\.\*\*/);
+    assert.match(local, /\*\*Só comece com `chosen\.mode` `local`\.\*\*/);
+    assert.match(
+      local,
+      /Com `discarded` não vazio, cite as descartadas no aviso ao dono, comece ou não o lote/
+    );
     assert.match(local, /as duas não trabalham a mesma fila ao mesmo tempo/);
   });
 

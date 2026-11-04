@@ -26,12 +26,23 @@ export const LOCK_LABEL = 'agent-wip';
 /** Entregue, aguardando publicação (#173, irmã da trama#137): também sai da fila. */
 export const DELIVERED_LABEL = 'agent-delivered';
 
-const ref = (node) => {
-  if (node.inaccessible) {
-    return 'bloqueadora inacessível'; // fora do alcance do token (#178, mesmo texto da trama)
+const ref = (node) => (node.foreign ? `${node.foreign}#${node.number}` : `#${node.number}`);
+
+/**
+ * Referências das bloqueadoras abertas para o motivo do `skipped` (#221, mesmo texto e ordem
+ * da trama#155): primeiro as numeradas, na ordem do `blockedBy`; depois as inacessíveis
+ * (fora do alcance do token, #178) numa contagem só, sem repetir o termo.
+ */
+export function blockerRefs(blockers) {
+  const refs = blockers.filter((node) => !node.inaccessible).map(ref);
+  const inaccessible = blockers.length - refs.length;
+  if (inaccessible === 1) {
+    refs.push('bloqueadora inacessível');
+  } else if (inaccessible > 1) {
+    refs.push(`${inaccessible} bloqueadoras inacessíveis`);
   }
-  return node.foreign ? `${node.foreign}#${node.number}` : `#${node.number}`;
-};
+  return refs;
+}
 
 export function priorityRank(labels) {
   const ranks = labels.map((label) => PRIORITIES.indexOf(label)).filter((rank) => rank >= 0);
@@ -165,7 +176,7 @@ export function selectNextIssue(issues) {
       skip(`sub-issues abertas: ${openChildren.map((n) => `#${n}`).join(', ')}`);
       continue;
     }
-    const openBlockers = (issue.blockedBy ?? []).filter(isOpen).map(ref);
+    const openBlockers = blockerRefs((issue.blockedBy ?? []).filter(isOpen));
     if (openBlockers.length > 0) {
       skip(`bloqueada por ${openBlockers.join(', ')}`);
       continue;

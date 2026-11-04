@@ -189,6 +189,22 @@ describe('selectNextIssue (#102)', () => {
     assert.equal(result.order[0].effectivePriority, 'P3');
   });
 
+  it('agrupa as bloqueadoras inacessíveis numa contagem, depois das numeradas (#221, trama#155)', () => {
+    const inaccessible = { number: 0, state: OPEN, inaccessible: true };
+    const blocked = (number, blockedBy) => ({ ...issue(number), blockedBy });
+    const result = selectNextIssue([
+      blocked(1, [inaccessible, { number: 3, state: OPEN }, inaccessible]),
+      blocked(2, [inaccessible, { number: 3, state: OPEN }]),
+      blocked(4, [inaccessible]),
+      issue(3, { ready: false }),
+    ]);
+    assert.deepEqual(result.skipped, [
+      { number: 1, reason: 'bloqueada por #3, 2 bloqueadoras inacessíveis' },
+      { number: 2, reason: 'bloqueada por #3, bloqueadora inacessível' },
+      { number: 4, reason: 'bloqueada por bloqueadora inacessível' },
+    ]);
+  });
+
   it('agent-delivered (#173): entregue aguardando publicação sai da fila, em locked', () => {
     const result = selectNextIssue([issue(1, { labels: ['agent-delivered', 'P0'] }), issue(2)]);
     assert.deepEqual(result.locked, [1]);

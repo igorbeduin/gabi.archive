@@ -24,7 +24,7 @@ Precisa do `gh` autenticado com leitura do repositório. Repositório: `GITHUB_R
 
 - `next`: a issue a pegar, ou `null` se nada está pronto.
 - `order`: todas as prontas, na ordem, com o motivo da posição (prioridade efetiva e de onde veio, quantas destrava, prioridade própria).
-- `skipped`: as da fila do agente que ficaram de fora e por quê (label `on-hold`/`needs-info`/`agent-blocked`, sub-issues abertas, bloqueio, ciclo). Issues sem `ready-for-agent` nem aparecem.
+- `skipped`: as da fila do agente que ficaram de fora e por quê (label `on-hold`/`needs-info`/`agent-blocked`, sub-issues abertas, bloqueio, ciclo). Issues sem `ready-for-agent` nem aparecem. No bloqueio, o motivo lista primeiro as bloqueadoras com número, na ordem, e depois as inacessíveis (que o token não enxerga) numa contagem: `bloqueada por #3, bloqueadora inacessível` ou `bloqueada por #3, 2 bloqueadoras inacessíveis` (#221, mesmo texto da trama#155).
 - `locked`: issues com `agent-wip` (uma execução em andamento) **ou** com PR aberto que as fecha (`(?i)\b(closes|fixes|resolves) #N\b` no corpo do PR, #136). Lista de números, como na trama (igorbeduin/trama#14): o motivo é derivado por quem consome. Ficam fora da `order`. A rotina (#103) retoma uma issue travada antes de pedir outra; uma `locked` só por PR (sem `agent-wip`) ela só retoma se o PR é do agente (tem `<!-- agent-run -->` ou `<!-- agent-review:`), senão é de quem abriu o PR. Qualquer menção literal no corpo do PR trava a issue (mesmo citada em texto ou bloco de código); para destravar, edite o corpo do PR.
 - Quem consome: a rotina `/work-next-issue` (`.claude/commands/work-next-issue.md`).
 - `cycles`: ciclos de "blocked by" entre issues abertas. A rotina (#103) aplica `needs-triage` e comenta.

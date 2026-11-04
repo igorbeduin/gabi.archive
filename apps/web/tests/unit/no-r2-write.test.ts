@@ -69,9 +69,10 @@ function r2Writes(source: string, bindings: string[] = bucketBindings): number[]
     ? `(?:(?<![\\w$])(?:${handles})|\\[\\s*['"\`](?:${bracket})['"\`]\\s*\\])`
     : `(?<![\\w$])(?:${handles})`;
   // Alvo, `!` opcional, cast (`as`/`satisfies`) que fecha o parêntese na mesma linha, `)` opcional,
-  // `?.` ou `.` e o método. As partes não se sobrepõem: sem backtracking explosivo.
+  // `?.` ou `.` e o método. Cada trecho de espaços tem um só quantificador, para a busca ficar
+  // linear numa sequência longa de espaços (o teste de tempo abaixo cobre os dois pontos).
   const call = new RegExp(
-    `${target}!?(?:\\s+(?:as|satisfies)\\s+[^();\\n]*\\))?\\s*\\)?\\s*!?\\s*(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`,
+    `${target}!?(?:\\s+(?:as|satisfies)\\s[^();\\n]*\\))?\\s*(?:\\)\\s*)?(?:!\\s*)?(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`,
     'g'
   );
   const lineOf = (index: number) => source.slice(0, index).split('\n').length;
@@ -123,6 +124,8 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
   it('termina rápido mesmo com muitos espaços depois de um cast', () => {
     const started = Date.now();
     r2Writes(`env.R2_BUCKET as${' '.repeat(5000)}x`);
+    r2Writes(`env.R2_BUCKET${' '.repeat(5000)}x`);
+    r2Writes(`env.R2_BUCKET!${'\n'.repeat(5000)}x`);
     expect(Date.now() - started).toBeLessThan(500);
   });
 

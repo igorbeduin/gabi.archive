@@ -1523,14 +1523,18 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
       '`cd - && git worktree remove --force ../gabi.archive-deploy`, e é "Falha" (seção 3, "Depois")'
     );
     has('**sem as variáveis de build do shell do dono**');
-    // Cada variável PUBLIC_* lida no build tem de sair do ambiente do deploy manual.
-    for (const name of [
-      'PUBLIC_DEBUG',
-      'PUBLIC_PERF',
-      'PUBLIC_MEDIA_BASE_URL',
-      'PUBLIC_MEDIA_MANIFEST_BASE',
-    ]) {
-      assert.ok(noToken.includes(`-u ${name}`), name);
+    // Cada variável PUBLIC_* lida pelo código dos apps tem de sair do ambiente do deploy manual;
+    // a PUBLIC_SITE_ORIGIN é a exceção, porque o comando do admin a define.
+    const sources = ['apps/web/src', 'apps/admin/src', 'packages/catalog/src'].flatMap((dir) =>
+      readdirSync(join(ROOT, dir), { recursive: true })
+        .filter((file) => /\.(ts|mjs|js|astro)$/.test(file))
+        .map((file) => read(join(dir, file)))
+    );
+    const buildVars = new Set(sources.flatMap((text) => text.match(/\bPUBLIC_[A-Z_]+\b/g) ?? []));
+    buildVars.delete('PUBLIC_SITE_ORIGIN');
+    assert.ok(buildVars.has('PUBLIC_DEBUG'), 'a varredura acha as variáveis de build');
+    for (const name of buildVars) {
+      assert.ok(noToken.includes(`-u ${name} `) || noToken.endsWith(`-u ${name}`), name);
     }
     has('tirar o token do ambiente **não** protege o login do wrangler');
   });
@@ -1544,6 +1548,12 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
       'conferido com `git ls-remote origin refs/heads/main` **imediatamente antes** de disparar o rerun'
     );
     has('do disparo até o rerun terminar, nenhum lote novo é publicado');
+    // O passo 1 é o gancho da regra: sem ele, nada faria o /publicar-lote seguinte esperar.
+    assert.match(
+      step(1),
+      /issue `Rerun do CI de …` aberta e o rerun dela já disparado .* espere ele terminar antes de publicar/
+    );
+    has('`env -u CLOUDFLARE_API_TOKEN … CLOUDFLARE_ACCOUNT_ID=<id da conta> npm -w … run …`');
   });
 
   it('conferência da produção pelo dono e rerun obrigatório numa issue ready-for-human', () => {

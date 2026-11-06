@@ -97,10 +97,13 @@ test.describe('Archive lightbox', () => {
       await page.mouse.move(4, 4);
       await expect.poll(opacity).toBe(1);
 
+      // Sem hover de verdade (toque, ex.: Mobile Chrome), o X não muda.
+      const canHover = await page.evaluate(() => matchMedia('(hover: hover)').matches);
       await close.hover();
-      await expect.poll(opacity).toBeLessThanOrEqual(0.6);
-
-      await page.mouse.move(4, 4);
+      if (canHover) {
+        await expect.poll(opacity).toBeLessThanOrEqual(0.6);
+        await page.mouse.move(4, 4);
+      }
       await expect.poll(opacity).toBe(1);
 
       // O hover não atrapalha o fechar pelo X.

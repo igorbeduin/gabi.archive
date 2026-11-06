@@ -186,7 +186,7 @@ export function saveErrorMessage(err: unknown): string {
       return `Confira ${what} do site ${Number(site[1]) + 1} do contato.`;
     }
     if (path.startsWith('contact.')) {
-      const hint = path === 'contact.email' ? '' : ' (https://…)';
+      const hint = path === 'contact.email' ? '' : ' (https://instagram.com/…)';
       return `Confira “${FIELD_LABELS[path] ?? path}”${hint} no contato.`;
     }
     return `Preencha o PT de “${FIELD_LABELS[path] ?? path}”.`;
@@ -222,8 +222,8 @@ function contactFields(contact: ContactInfo): string {
     )
     .join('');
   return `${contactInput('email', FIELD_LABELS['contact.email'] ?? '', contact.email, 'email')}
-      ${contactInput('instagram', `${FIELD_LABELS['contact.instagram']} (https://…)`, contact.instagram, 'url')}
-      ${contactInput('studioInstagram', `${FIELD_LABELS['contact.studioInstagram']} (https://…)`, contact.studioInstagram, 'url')}
+      ${contactInput('instagram', `${FIELD_LABELS['contact.instagram']} (https://instagram.com/…)`, contact.instagram, 'url')}
+      ${contactInput('studioInstagram', `${FIELD_LABELS['contact.studioInstagram']} (https://instagram.com/…)`, contact.studioInstagram, 'url')}
       <h3>Outros sites</h3>
       ${sites}
       <button type="button" class="board__btn" data-action="add-site">Adicionar site</button>`;

@@ -172,7 +172,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await contact.locator('[data-contact-field="studioInstagram"]').fill('javascript:alert(1)');
     await page.locator('[data-action="save"]').click();
     await expect(page.locator('[data-toast]')).toContainText(
-      'Confira “Instagram do estúdio” (https://…) no contato.'
+      'Confira “Instagram do estúdio” (https://instagram.com/…) no contato.'
     );
     expect(calls.puts).toHaveLength(0);
 

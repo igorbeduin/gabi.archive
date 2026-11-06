@@ -92,6 +92,9 @@ describe('parseSiteConfig', () => {
       ['site sem rótulo', { sites: [{ label: ' ', url: 'https://example.com' }] }],
       ['e-mail com parâmetro', { email: 'gabi@example.com?bcc=x@y.z' }],
       ['e-mail sem domínio', { email: 'gabi@' }],
+      ['e-mail com destinatário escondido', { email: 'a@b.co,evil%40x.y' }],
+      ['e-mail com âncora', { email: 'gabi@example.com#x' }],
+      ['Instagram fora do Instagram', { instagram: 'https://example.com/gabi' }],
     ])('recusa link fora do https ou e-mail inválido: %s', (_case, patch) => {
       expect(() => parseSiteConfig({ ...config, contact: { ...contact, ...patch } })).toThrow();
     });

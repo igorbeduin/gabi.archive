@@ -133,7 +133,9 @@ describe('contato (#266)', () => {
     } catch (err) {
       error = err;
     }
-    expect(saveErrorMessage(error)).toBe('Confira “Instagram pessoal” (https://…) no contato.');
+    expect(saveErrorMessage(error)).toBe(
+      'Confira “Instagram pessoal” (https://instagram.com/…) no contato.'
+    );
 
     const withSite = fixture();
     setContactField(withSite, 'sites.0.url', 'http://example.com');

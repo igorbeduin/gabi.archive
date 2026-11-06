@@ -102,8 +102,22 @@ export function isHttpsUrl(value: string): boolean {
 
 const HttpsUrlSchema = z.string().refine(isHttpsUrl, { message: 'link inválido: use https://…' });
 
-/** E-mail de contato: vira `mailto:`, então sem espaço, `<`, `>`, aspas, `?` nem `&`. */
-export const CONTACT_EMAIL_PATTERN = /^[^\s@<>"'?&]+@[^\s@<>"'?&]+\.[^\s@<>"'?&]+$/;
+/**
+ * E-mail de contato: vira `mailto:`, então só a lista branca de caracteres. Sem `%`, `,`, `?`
+ * nem `#`, que no `mailto:` acrescentam destinatário ou parâmetro escondido.
+ */
+export const CONTACT_EMAIL_PATTERN = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+
+/** Instagram de contato: o site mostra só o `@`, então o link tem de ser do Instagram mesmo. */
+export function isInstagramUrl(value: string): boolean {
+  return (
+    isHttpsUrl(value) && ['instagram.com', 'www.instagram.com'].includes(new URL(value).hostname)
+  );
+}
+
+const InstagramUrlSchema = z.string().refine(isInstagramUrl, {
+  message: 'link inválido: use https://instagram.com/…',
+});
 
 /**
  * Caixa de contato flutuante do site (#266). Vazio = o site não mostra a linha.
@@ -114,8 +128,8 @@ export const ContactSchema = z.object({
     z.literal(''),
     z.string().regex(CONTACT_EMAIL_PATTERN, { message: 'e-mail inválido' }),
   ]),
-  instagram: z.union([z.literal(''), HttpsUrlSchema]),
-  studioInstagram: z.union([z.literal(''), HttpsUrlSchema]),
+  instagram: z.union([z.literal(''), InstagramUrlSchema]),
+  studioInstagram: z.union([z.literal(''), InstagramUrlSchema]),
   /** Outros sites da Gabi, na ordem em que aparecem. O rótulo é um nome: não se traduz. */
   sites: z.array(z.object({ label: z.string().trim().min(1), url: HttpsUrlSchema })),
 });

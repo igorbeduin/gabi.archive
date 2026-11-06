@@ -42,10 +42,13 @@ const MEDIA_RULES = new Set<unknown>([MediaKeySchema, SiteImageSchema]);
 /** Nome de campo que guarda mídia: o termo em qualquer posição (`thumbnail`, `coverKey`, `videoSrc`). */
 const MEDIA_NAME =
   /(key|src|url|href|file|asset)s?$|image|video|audio|poster|thumb|logo|icon|cover|preview|media/i;
-/** Nomes que casam com `MEDIA_NAME` e não guardam mídia, cada um com o motivo. */
+/**
+ * Campos cujo nome casa com `MEDIA_NAME` e que não guardam mídia, cada um com o motivo. A exceção
+ * é pelo caminho, não pelo nome: um `url` novo em outro documento continua reprovando (#266).
+ */
 const NOT_MEDIA = new Map<string, string>([
-  ['mediaPrefixes', 'lista de prefixos do bucket no índice, não uma key'],
-  ['url', 'link externo de `contact.sites` no site.json (#266), só https: (`isHttpsUrl`)'],
+  ['index.mediaPrefixes[]', 'lista de prefixos do bucket no índice, não uma key'],
+  ['site.contact.sites[].url', 'link externo da caixa de contato (#266), só https: (`isHttpsUrl`)'],
 ]);
 
 type Field = { path: string; name: string; media: boolean };
@@ -125,7 +128,7 @@ describe('campos de mídia (#206)', () => {
 
   it('nenhum campo com nome de mídia fica sem a regra', () => {
     const unruled = fields.filter(
-      (field) => MEDIA_NAME.test(field.name) && !NOT_MEDIA.has(field.name) && !field.media
+      (field) => MEDIA_NAME.test(field.name) && !NOT_MEDIA.has(field.path) && !field.media
     );
     expect(unruled.map((field) => field.path)).toEqual([]);
   });
@@ -148,9 +151,9 @@ describe('campos de mídia (#206)', () => {
     ]) {
       expect(MEDIA_NAME.test(name), name).toBe(true);
     }
-    // Os nomes de texto de hoje que não são mídia não casam, fora as exceções nomeadas.
+    // Os campos de texto de hoje que não são mídia não casam, fora as exceções nomeadas.
     const matched = new Set(
-      fields.filter((f) => MEDIA_NAME.test(f.name) && !f.media).map((f) => f.name)
+      fields.filter((f) => MEDIA_NAME.test(f.name) && !f.media).map((f) => f.path)
     );
     expect([...matched].sort()).toEqual([...NOT_MEDIA.keys()].sort());
   });

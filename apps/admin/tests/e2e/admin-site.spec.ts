@@ -55,7 +55,14 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await expect(page.locator('[data-admin-nav] [data-nav="site"]')).toHaveClass(/is-active/);
     await expect(page.locator('h1')).toHaveText('Sobre e contato');
     const sections = page.locator('[data-section]');
-    await expect(sections).toHaveText([/Manifesto/, /Trajetória/, /Clientes/, /Rodapé/, /SEO/]);
+    await expect(sections).toHaveText([
+      /Manifesto/,
+      /Trajetória/,
+      /Clientes/,
+      /Rodapé/,
+      /Contato/,
+      /SEO/,
+    ]);
 
     const locationPt = page.locator('[data-field="about.footer.location"]');
     const locationEn = page.locator('[data-field="about.footer.location-en"]');
@@ -153,6 +160,39 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
       { pt: 'Estúdio Novo, Brasil', en: 'Estúdio Novo, Brazil' },
     ]);
     expect(about?.clients).toEqual(site.about.clients);
+  });
+
+  test('edits the floating contact box data (#266)', async ({ page }) => {
+    const calls = await mockSiteApi(page);
+    await page.goto('/admin/site');
+    const contact = page.locator('[data-section="contact"]');
+    await expect(contact.locator('[data-contact-field="email"]')).toHaveValue('gabi@example.com');
+    await expect(contact.locator('[data-contact-site]')).toHaveCount(1);
+
+    await contact.locator('[data-contact-field="studioInstagram"]').fill('javascript:alert(1)');
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toContainText(
+      'Confira “Instagram do estúdio” (https://instagram.com/…) no contato.'
+    );
+    expect(calls.puts).toHaveLength(0);
+
+    await contact
+      .locator('[data-contact-field="studioInstagram"]')
+      .fill('https://instagram.com/PLACEHOLDER_estudio2');
+    await contact.locator('[data-action="add-site"]').click();
+    await contact.locator('[data-contact-field="sites.1.label"]').fill('Loja');
+    await contact.locator('[data-contact-field="sites.1.url"]').fill('https://example.com/loja');
+    await contact.locator('[data-action="add-site"]').click();
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+
+    expect(calls.puts).toHaveLength(1);
+    expect(calls.puts[0]?.body.contact).toEqual({
+      ...site.contact,
+      studioInstagram: 'https://instagram.com/PLACEHOLDER_estudio2',
+      sites: [...site.contact.sites, { label: 'Loja', url: 'https://example.com/loja' }],
+    });
+    expect(calls.puts[0]?.body.about).toEqual(site.about);
   });
 
   test('refuses a save from a stale tab', async ({ page }) => {

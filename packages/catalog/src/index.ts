@@ -15,6 +15,8 @@ export {
 export {
   type AboutContent,
   AboutContentSchema,
+  type ContactInfo,
+  ContactSchema,
   type DatabaseIndex,
   DatabaseIndexSchema,
   type DbDocumentRef,

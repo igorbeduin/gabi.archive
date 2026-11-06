@@ -91,6 +91,53 @@ export const AboutContentSchema = z.object({
   }),
 });
 
+/** Link de contato: só `https:`, porque o site o põe num `href` (#266, invariante 5 do AGENTS.md). */
+export function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    // Sem usuário, senha nem porta: o `href` mostra exatamente o site.
+    return (
+      url.protocol === 'https:' && !url.username && !url.password && !url.port && !/\s/.test(value)
+    );
+  } catch {
+    return false;
+  }
+}
+
+const HttpsUrlSchema = z.string().refine(isHttpsUrl, { message: 'link inválido: use https://…' });
+
+/**
+ * E-mail de contato: vira `mailto:`, então só a lista branca de caracteres. Sem `%`, `,`, `?`
+ * nem `#`, que no `mailto:` acrescentam destinatário ou parâmetro escondido.
+ */
+export const CONTACT_EMAIL_PATTERN = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+
+/** Instagram de contato: o site mostra só o `@`, então o link tem de ser do Instagram mesmo. */
+export function isInstagramUrl(value: string): boolean {
+  return (
+    isHttpsUrl(value) && ['instagram.com', 'www.instagram.com'].includes(new URL(value).hostname)
+  );
+}
+
+const InstagramUrlSchema = z.string().refine(isInstagramUrl, {
+  message: 'link inválido: use https://instagram.com/…',
+});
+
+/**
+ * Caixa de contato flutuante do site (#266). Vazio = o site não mostra a linha.
+ * Opcional para o `site.json` publicado antes dela continuar válido.
+ */
+export const ContactSchema = z.object({
+  email: z.union([
+    z.literal(''),
+    z.string().regex(CONTACT_EMAIL_PATTERN, { message: 'e-mail inválido' }),
+  ]),
+  instagram: z.union([z.literal(''), InstagramUrlSchema]),
+  studioInstagram: z.union([z.literal(''), InstagramUrlSchema]),
+  /** Outros sites da Gabi, na ordem em que aparecem. O rótulo é um nome: não se traduz. */
+  sites: z.array(z.object({ label: z.string().trim().min(1), url: HttpsUrlSchema })),
+});
+
 export const SiteConfigSchema = z.object({
   version: z.literal(1),
   kind: z.literal('site-config'),
@@ -109,6 +156,7 @@ export const SiteConfigSchema = z.object({
     ogImage: SiteImageSchema,
   }),
   about: AboutContentSchema,
+  contact: ContactSchema.optional(),
 });
 
 /** Campos traduzíveis do `site.json` (ADR 013), para o `normalizeLocalized` e a migração. */
@@ -130,6 +178,7 @@ export type DbDocumentRef = z.infer<typeof DbDocumentRefSchema>;
 export type DbProjectRef = z.infer<typeof DbProjectRefSchema>;
 export type DatabaseIndex = z.infer<typeof DatabaseIndexSchema>;
 export type AboutContent = z.infer<typeof AboutContentSchema>;
+export type ContactInfo = z.infer<typeof ContactSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
 /** O `site.json` lido num idioma (`localizeDocument`). */
 export type ResolvedSiteConfig = Resolved<SiteConfig>;

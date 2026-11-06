@@ -19,6 +19,12 @@ $viewport-width:  100vw;
 $viewport-height: 100dvh;      // dvh é mais confiável em mobile que vh
 $gutter:          clamp(16px, 2vw, 32px);
 $nav-z-index:     1000;
+// Botão "contato" do canto inferior direito (#266): a folga que ele pede a quem
+// divide o canto, de lado e de altura, e quanto ele sobe na Home (acima dos
+// links da colagem).
+$contact-side-clearance: 8rem;
+$contact-clearance:      3rem;
+$contact-home-offset:    4.5rem;
 // Hover/global media (`.global-video`, position: fixed). z-index 0 paints
 // above the opaque body background (body is position: relative without
 // z-index — a negative value would fall behind that background).

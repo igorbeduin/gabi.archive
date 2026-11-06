@@ -1,0 +1,276 @@
+---
+/**
+ * ContactBox — botão "contato" fixo no canto inferior direito, que abre uma
+ * caixa preta pixelada com o e-mail, os Instagrams e os sites da Gabi (#266).
+ *
+ * Os dados vêm do `site.json` (`contact`, editável no admin). Sem nenhum
+ * dado, o componente não renderiza nada. Não tem `transition:persist`: cada
+ * página traz a sua cópia, e o script liga a cópia nova a cada
+ * `astro:page-load` e desliga a anterior no `astro:before-swap`.
+ */
+import type { ContactInfo } from '@gabi/catalog';
+import { contactLinks } from '../../../lib/contact';
+import { ui } from '../../../lib/i18n';
+
+interface Props {
+  contact?: ContactInfo;
+}
+
+const t = ui(Astro.locals.locale).contact;
+const links = contactLinks(Astro.props.contact, t);
+---
+
+{
+  links.length > 0 && (
+    <div class="contact-box" data-contact-box>
+      <section
+        class="contact-box__panel"
+        id="contact-box-panel"
+        data-contact-panel
+        role="dialog"
+        aria-labelledby="contact-box-title"
+        hidden
+      >
+        <button type="button" class="contact-box__close" data-contact-close aria-label={t.close}>
+          <img src="/images/icon-close.png" alt="" width="36" height="36" />
+        </button>
+        <h2 class="contact-box__title" id="contact-box-title">{t.title}</h2>
+        <ul class="contact-box__list">
+          {links.map((link) => (
+            <li class="contact-box__item">
+              <span class="contact-box__label">{link.label}</span>
+              <a
+                class="contact-box__link"
+                href={link.href}
+                target={link.external ? '_blank' : undefined}
+                rel={link.external ? 'noopener noreferrer' : undefined}
+              >
+                {link.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <button
+        type="button"
+        class="contact-box__toggle"
+        data-contact-toggle
+        aria-expanded="false"
+        aria-controls="contact-box-panel"
+        aria-label={t.open}
+      >
+        {t.word}
+      </button>
+    </div>
+  )
+}
+
+<script>
+  let dispose: (() => void) | undefined;
+
+  function initContactBox() {
+    dispose?.();
+    const root = document.querySelector<HTMLElement>('[data-contact-box]');
+    const toggle = root?.querySelector<HTMLButtonElement>('[data-contact-toggle]');
+    const panel = root?.querySelector<HTMLElement>('[data-contact-panel]');
+    const close = root?.querySelector<HTMLButtonElement>('[data-contact-close]');
+    if (!root || !toggle || !panel || !close) {
+      return;
+    }
+
+    const setOpen = (open: boolean, returnFocus = false) => {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) {
+        close.focus();
+      } else if (returnFocus) {
+        toggle.focus();
+      }
+    };
+
+    const onToggle = () => setOpen(toggle.getAttribute('aria-expanded') !== 'true');
+    const onClose = () => setOpen(false, true);
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Outro dono do Esc (Lightbox do Acervo, menu da flor) fecha primeiro. O
+      // `aria-expanded` da flor muda na hora; a classe do drawer só no fim do tween.
+      const otherOpen = document.querySelector('dialog[open], #nav-trigger[aria-expanded="true"]');
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !otherOpen &&
+        toggle.getAttribute('aria-expanded') === 'true'
+      ) {
+        setOpen(false, panel.contains(document.activeElement));
+      }
+    };
+
+    toggle.addEventListener('click', onToggle);
+    close.addEventListener('click', onClose);
+    // Em captura: confere o menu da flor antes do listener dele fechá-lo.
+    document.addEventListener('keydown', onKeyDown, true);
+
+    const cleanup = () => {
+      toggle.removeEventListener('click', onToggle);
+      close.removeEventListener('click', onClose);
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (dispose === cleanup) {
+        dispose = undefined;
+      }
+    };
+    dispose = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
+  document.addEventListener('astro:page-load', initContactBox);
+</script>
+
+<style lang="scss">
+  @use '@gabi/styles' as *;
+  // Sombra em degrau, sem desfoque: o mesmo "pixel" da primeira letra do
+  // DynamicTitle e do X da Lightbox do Acervo.
+  $contact-pixel-shadow: 4px 4px 0 $color-accent;
+
+  .contact-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.75rem;
+    pointer-events: auto;
+  }
+
+  .contact-box__toggle {
+    padding: 0.4rem 0.7rem;
+    border: 0;
+    border-radius: 0;
+    background: $color-bg-dark;
+    color: $color-text-light;
+    box-shadow: $contact-pixel-shadow;
+    font-family: $font-body;
+    font-size: $text-sm;
+    text-transform: uppercase;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: transform $transition-fast $ease-default;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      transform: translate(-2px, -2px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-accent;
+      outline-offset: 4px;
+    }
+  }
+
+  .contact-box__panel {
+    position: relative;
+    width: min(20rem, calc(100vw - 2 * #{$gutter}));
+    // Desconta o deslocamento do canto (`--contact-offset`, Layout), o botão e o respiro do topo.
+    max-height: calc(#{$viewport-height} - var(--contact-offset, #{$gutter}) - 4rem);
+    overflow-y: auto;
+    padding: 1.25rem 1.25rem 1.5rem;
+    background: $color-bg-dark;
+    color: $color-text-light;
+    box-shadow: $contact-pixel-shadow;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .contact-box__close {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    line-height: 0;
+    cursor: pointer;
+
+    img {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-text-light;
+      outline-offset: 2px;
+    }
+  }
+
+  .contact-box__title {
+    margin: 0 2.5rem 1rem 0;
+    font-family: $font-pixel;
+    font-size: $text-2xl;
+    font-weight: 400;
+    line-height: 1;
+    color: $color-bg-pink;
+  }
+
+  .contact-box__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .contact-box__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .contact-box__label {
+    font-family: $font-body;
+    font-size: $text-xs;
+    text-transform: uppercase;
+    opacity: 0.7;
+
+    &::before {
+      // Texto alternativo vazio: o leitor de tela não lê "estrela".
+      content: '★ ';
+      content: '★ ' / '';
+      color: $color-bg-pink;
+    }
+  }
+
+  .contact-box__link {
+    font-family: $font-body;
+    font-size: $text-sm;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      color: $color-bg-pink;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-bg-pink;
+      outline-offset: 2px;
+    }
+  }
+
+  // Em página escura (/contato), o contorno claro separa o botão do fundo.
+  :global(body.bg-dark) .contact-box__toggle {
+    outline: 1px solid $color-text-light;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .contact-box__toggle {
+      transition: none;
+    }
+  }
+</style>

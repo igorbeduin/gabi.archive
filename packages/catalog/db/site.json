@@ -90,5 +90,11 @@
       "location": "Brasília, Brasil",
       "role": "Designer & Artista Multimídia"
     }
+  },
+  "contact": {
+    "email": "gabi@example.com",
+    "instagram": "https://instagram.com/PLACEHOLDER_pessoal",
+    "studioInstagram": "https://instagram.com/PLACEHOLDER_estudio",
+    "sites": [{ "label": "Site", "url": "https://example.com/PLACEHOLDER_site" }]
   }
 }

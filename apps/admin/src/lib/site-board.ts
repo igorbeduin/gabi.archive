@@ -1,4 +1,5 @@
 import {
+  type ContactInfo,
   isLocalizedObject,
   type Locale,
   type LocalizedLines,
@@ -92,6 +93,75 @@ function isListField(value: string | undefined): value is ListField {
   return value !== undefined && value in LIST_FIELDS;
 }
 
+/** Caixa de contato do site (#266): `site.json` de antes dela não tem o bloco. */
+export function emptyContact(): ContactInfo {
+  return { email: '', instagram: '', studioInstagram: '', sites: [] };
+}
+
+/** Sites sem rótulo nem link: a linha adicionada e deixada vazia não vai ao banco. */
+export function withoutBlankSites(contact: ContactInfo): ContactInfo {
+  return {
+    ...contact,
+    sites: contact.sites.filter((site) => site.label.trim() || site.url.trim()),
+  };
+}
+
+/** O documento que vai ao R2: sem as linhas deixadas vazias nas listas e nos sites. */
+export function configToSave(config: SiteConfig, updatedAt: string): SiteConfig {
+  return structuredClone({
+    ...config,
+    updatedAt,
+    about: {
+      ...config.about,
+      clients: withoutBlankItems(config.about.clients),
+      branding: withoutBlankItems(config.about.branding),
+    },
+    ...(config.contact ? { contact: withoutBlankSites(config.contact) } : {}),
+  });
+}
+
+/**
+ * Botões dos sites do contato: `add-site` devolve o campo que recebe o foco,
+ * `remove-site` tira a linha `index`. Outra ação: `false`, nada mudou.
+ */
+export function applyContactAction(
+  config: SiteConfig,
+  action: string | undefined,
+  index: number
+): string | null | false {
+  if (action === 'add-site') {
+    config.contact ??= emptyContact();
+    config.contact.sites.push({ label: '', url: '' });
+    return `sites.${config.contact.sites.length - 1}.label`;
+  }
+  if (action === 'remove-site') {
+    config.contact?.sites.splice(index, 1);
+    return null;
+  }
+  return false;
+}
+
+const CONTACT_FIELDS = ['email', 'instagram', 'studioInstagram'] as const;
+type ContactField = (typeof CONTACT_FIELDS)[number];
+
+/**
+ * Grava um campo do contato. `name` é `email`, `instagram`, `studioInstagram`
+ * ou `sites.<i>.label` / `sites.<i>.url`. O texto vai sem espaços nas pontas.
+ */
+export function setContactField(config: SiteConfig, name: string, value: string): void {
+  config.contact ??= emptyContact();
+  const text = value.trim();
+  if ((CONTACT_FIELDS as readonly string[]).includes(name)) {
+    config.contact[name as ContactField] = text;
+    return;
+  }
+  const match = /^sites\.(\d+)\.(label|url)$/.exec(name);
+  const site = match ? config.contact.sites[Number(match[1])] : undefined;
+  if (match && site) {
+    site[match[2] as 'label' | 'url'] = text;
+  }
+}
+
 /** Mensagem do 409 nesta tela: o `STALE_DOCUMENT_ERROR` das boards fala de "lista". */
 export const SITE_STALE_ERROR = 'O site.json mudou em outra aba. Recarregue antes de salvar.';
 
@@ -100,6 +170,9 @@ const FIELD_LABELS: Record<string, string> = {
   'site.titleTemplate': 'Modelo do título',
   'site.description': 'Descrição',
   'site.author.jobTitle': 'Cargo da autora',
+  'contact.email': 'E-mail',
+  'contact.instagram': 'Instagram pessoal',
+  'contact.studioInstagram': 'Instagram do estúdio',
 };
 
 /** `ZodError` → "Preencha …" com o rótulo do campo, quando é um campo conhecido. */
@@ -107,6 +180,15 @@ export function saveErrorMessage(err: unknown): string {
   const issue = (err as { issues?: { path?: (string | number)[] }[] }).issues?.[0];
   if (issue?.path) {
     const path = issue.path.filter((key) => key !== 'pt' && key !== 'en').join('.');
+    const site = /^contact\.sites\.(\d+)\.(label|url)$/.exec(path);
+    if (site) {
+      const what = site[2] === 'url' ? 'o link (https://…)' : 'o rótulo';
+      return `Confira ${what} do site ${Number(site[1]) + 1} do contato.`;
+    }
+    if (path.startsWith('contact.')) {
+      const hint = path === 'contact.email' ? '' : ' (https://instagram.com/…)';
+      return `Confira “${FIELD_LABELS[path] ?? path}”${hint} no contato.`;
+    }
     return `Preencha o PT de “${FIELD_LABELS[path] ?? path}”.`;
   }
   return err instanceof Error ? err.message : 'Falha ao salvar.';
@@ -121,6 +203,30 @@ function jobFields(job: SiteConfig['about']['trajectory'][number], index: number
       ${localizedInputs(`${base}.role`, 'Função', job.role ?? '')}
       <button type="button" class="board__btn board__btn--danger" data-action="remove-job" data-index="${index}">Remover cargo</button>
     </fieldset>`;
+}
+
+function contactInput(name: string, label: string, value: string, type = 'text'): string {
+  return `<label class="inspector__label"><span>${escapeHtml(label)}</span>
+        <input type="${type}" data-contact-field="${escapeHtml(name)}" value="${escapeHtml(value)}" />
+      </label>`;
+}
+
+function contactFields(contact: ContactInfo): string {
+  const sites = contact.sites
+    .map(
+      (site, i) => `<div class="site-form__item" data-contact-site="${i}">
+          ${contactInput(`sites.${i}.label`, `Site ${i + 1}: rótulo`, site.label)}
+          ${contactInput(`sites.${i}.url`, `Site ${i + 1}: link`, site.url, 'url')}
+          <button type="button" class="board__btn board__btn--danger" data-action="remove-site" data-index="${i}" aria-label="Remover site ${i + 1}">Remover</button>
+        </div>`
+    )
+    .join('');
+  return `${contactInput('email', FIELD_LABELS['contact.email'] ?? '', contact.email, 'email')}
+      ${contactInput('instagram', `${FIELD_LABELS['contact.instagram']} (https://instagram.com/…)`, contact.instagram, 'url')}
+      ${contactInput('studioInstagram', `${FIELD_LABELS['contact.studioInstagram']} (https://instagram.com/…)`, contact.studioInstagram, 'url')}
+      <h3>Outros sites</h3>
+      ${sites}
+      <button type="button" class="board__btn" data-action="add-site">Adicionar site</button>`;
 }
 
 function renderForm(config: SiteConfig): string {
@@ -170,6 +276,11 @@ function renderForm(config: SiteConfig): string {
       <h2>Rodapé</h2>
       ${localizedInputs('about.footer.location', 'Local', about.footer.location)}
       ${localizedInputs('about.footer.role', 'Função', about.footer.role)}
+    </section>
+    <section class="site-form__section" data-section="contact">
+      <h2>Contato</h2>
+      <p class="inspector__hint">A caixa “contato” do canto inferior direito do site. Campo vazio não aparece; sem telefone.</p>
+      ${contactFields(config.contact ?? emptyContact())}
     </section>
     <section class="site-form__section" data-section="seo">
       <h2>SEO</h2>
@@ -240,15 +351,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
     syncControls();
     const savedRevision = revision;
     try {
-      const next: SiteConfig = structuredClone({
-        ...config,
-        updatedAt: new Date().toISOString().slice(0, 10),
-        about: {
-          ...config.about,
-          clients: withoutBlankItems(config.about.clients),
-          branding: withoutBlankItems(config.about.branding),
-        },
-      });
+      const next = configToSave(config, new Date().toISOString().slice(0, 10));
       let version: BaseVersion;
       try {
         version = await putSiteConfig(next, baseVersion);
@@ -332,8 +435,34 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
     }
   });
 
+  // Sites do contato (#266): listener à parte, para não engordar o de cima.
+  root.addEventListener('click', (event) => {
+    const target = (event.target as HTMLElement).closest('[data-action]');
+    if (!config || !(target instanceof HTMLElement)) {
+      return;
+    }
+    const focusField = applyContactAction(
+      config,
+      target.dataset.action,
+      Number(target.dataset.index)
+    );
+    if (focusField === false) {
+      return;
+    }
+    markDirty();
+    render();
+    if (focusField) {
+      formEl.querySelector<HTMLInputElement>(`[data-contact-field="${focusField}"]`)?.focus();
+    }
+  });
+
   root.addEventListener('input', (event) => {
     const field = event.target;
+    if (config && field instanceof HTMLInputElement && field.dataset.contactField) {
+      setContactField(config, field.dataset.contactField, field.value);
+      markDirty();
+      return;
+    }
     if (
       !config ||
       !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) ||

@@ -45,6 +45,7 @@ const MEDIA_NAME =
 /** Nomes que casam com `MEDIA_NAME` e não guardam mídia, cada um com o motivo. */
 const NOT_MEDIA = new Map<string, string>([
   ['mediaPrefixes', 'lista de prefixos do bucket no índice, não uma key'],
+  ['url', 'link externo de `contact.sites` no site.json (#266), só https: (`isHttpsUrl`)'],
 ]);
 
 type Field = { path: string; name: string; media: boolean };

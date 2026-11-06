@@ -71,6 +71,31 @@ describe('parseSiteConfig', () => {
     expect(() => parseSiteConfig(rest)).toThrow();
     expect(() => parseSiteConfig({ ...config, site: { ...site, titleTemplate: '' } })).toThrow();
   });
+
+  describe('contact (#266)', () => {
+    const contact = {
+      email: 'gabi@example.com',
+      instagram: 'https://instagram.com/PLACEHOLDER_pessoal',
+      studioInstagram: '',
+      sites: [{ label: 'Site', url: 'https://example.com/PLACEHOLDER_site' }],
+    };
+
+    it('é opcional: o site.json de antes da caixa continua válido', () => {
+      expect(parseSiteConfig(config).contact).toBeUndefined();
+      expect(parseSiteConfig({ ...config, contact }).contact).toEqual(contact);
+    });
+
+    it.each([
+      ['javascript:', { instagram: 'javascript:alert(1)' }],
+      ['http sem s', { studioInstagram: 'http://instagram.com/gabi' }],
+      ['data:', { sites: [{ label: 'x', url: 'data:text/html,<b>' }] }],
+      ['site sem rótulo', { sites: [{ label: ' ', url: 'https://example.com' }] }],
+      ['e-mail com parâmetro', { email: 'gabi@example.com?bcc=x@y.z' }],
+      ['e-mail sem domínio', { email: 'gabi@' }],
+    ])('recusa link fora do https ou e-mail inválido: %s', (_case, patch) => {
+      expect(() => parseSiteConfig({ ...config, contact: { ...contact, ...patch } })).toThrow();
+    });
+  });
 });
 
 describe('document paths', () => {

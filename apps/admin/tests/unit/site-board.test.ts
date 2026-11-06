@@ -2,11 +2,15 @@ import { readFileSync } from 'node:fs';
 import { parseSiteConfig, type SiteConfig } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
+  applyContactAction,
+  configToSave,
   saveErrorMessage,
+  setContactField,
   setLocalizedField,
   storedLines,
   textToLines,
   withoutBlankItems,
+  withoutBlankSites,
 } from '../../src/lib/site-board';
 
 function fixture(): SiteConfig {
@@ -75,5 +79,69 @@ describe('setLocalizedField', () => {
       error = err;
     }
     expect(saveErrorMessage(error)).toBe('Preencha o PT de “Descrição”.');
+  });
+});
+
+describe('contato (#266)', () => {
+  it('cria o bloco num site.json de antes da caixa e grava os campos sem espaço nas pontas', () => {
+    const { contact: _contact, ...rest } = fixture();
+    const config: SiteConfig = rest;
+    setContactField(config, 'email', ' gabi@example.com ');
+    expect(config.contact).toEqual({
+      email: 'gabi@example.com',
+      instagram: '',
+      studioInstagram: '',
+      sites: [],
+    });
+    expect(parseSiteConfig(config).contact?.email).toBe('gabi@example.com');
+  });
+
+  it('edita um site existente e ignora caminho desconhecido', () => {
+    const config = fixture();
+    setContactField(config, 'sites.0.url', 'https://example.com/outro');
+    setContactField(config, 'sites.5.url', 'https://example.com/nada');
+    setContactField(config, 'phone', '123');
+    expect(config.contact?.sites).toEqual([{ label: 'Site', url: 'https://example.com/outro' }]);
+    expect(config.contact).not.toHaveProperty('phone');
+  });
+
+  it('adiciona e remove sites; o save tira a linha vazia e mantém o resto', () => {
+    const config = fixture();
+    expect(applyContactAction(config, 'add-site', Number.NaN)).toBe('sites.1.label');
+    expect(config.contact?.sites).toHaveLength(2);
+    expect(configToSave(config, '2026-11-06').contact?.sites).toHaveLength(1);
+    expect(applyContactAction(config, 'remove-site', 0)).toBeNull();
+    expect(config.contact?.sites).toEqual([{ label: '', url: '' }]);
+    expect(applyContactAction(config, 'save', 0)).toBe(false);
+  });
+
+  it('tira do save a linha de site deixada vazia', () => {
+    const contact = fixture().contact;
+    if (!contact) {
+      throw new Error('fixture sem contato');
+    }
+    contact.sites.push({ label: '', url: ' ' });
+    expect(withoutBlankSites(contact).sites).toHaveLength(1);
+  });
+
+  it('explica o link inválido do contato em vez de pedir o PT', () => {
+    const config = fixture();
+    setContactField(config, 'instagram', 'javascript:alert(1)');
+    let error: unknown;
+    try {
+      parseSiteConfig(config);
+    } catch (err) {
+      error = err;
+    }
+    expect(saveErrorMessage(error)).toBe('Confira “Instagram pessoal” (https://…) no contato.');
+
+    const withSite = fixture();
+    setContactField(withSite, 'sites.0.url', 'http://example.com');
+    try {
+      parseSiteConfig(withSite);
+    } catch (err) {
+      error = err;
+    }
+    expect(saveErrorMessage(error)).toBe('Confira o link (https://…) do site 1 do contato.');
   });
 });

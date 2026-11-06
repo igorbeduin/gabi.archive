@@ -183,24 +183,24 @@ test.describe('Colagens playground', () => {
     await page.mouse.down();
     await page.mouse.move(gx - 90, gy + 70, { steps: 4 });
     await page.mouse.up();
-    await slider.evaluate((el, value) => {
-      const input = el as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    }, '1.4');
+    // A escala muda com o mouse no slider, como a visitante faz (#271).
+    const sliderBox = await slider.boundingBox();
+    await page.mouse.click(
+      (sliderBox?.x ?? 0) + (sliderBox?.width ?? 0) / 2,
+      (sliderBox?.y ?? 0) + (sliderBox?.height ?? 0) * 0.3
+    );
 
     const moved = await piece.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: el.style.zIndex, scale: el.dataset.scale };
     });
     expect(Math.abs(moved.x - initial.x) + Math.abs(moved.y - initial.y)).toBeGreaterThan(20);
-    expect(moved.scale).toBe('1.4');
+    expect(Number(moved.scale)).toBeGreaterThan(1.5);
 
     const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
     expect(stored).toBeTruthy();
     expect(stored).toContain(pieceId);
-    expect(stored).toContain('"scale":1.4');
+    expect(stored).toContain(`"scale":${moved.scale}`);
 
     await page.reload();
 
@@ -211,7 +211,7 @@ test.describe('Colagens playground', () => {
     expect(Math.abs(restored.x - moved.x)).toBeLessThan(8);
     expect(Math.abs(restored.y - moved.y)).toBeLessThan(8);
     expect(restored.z).toBe(moved.z);
-    expect(restored.scale).toBe('1.4');
+    expect(restored.scale).toBe(moved.scale);
 
     await page.getByRole('button', { name: 'recomeçar' }).click({ force: true });
 
@@ -224,6 +224,74 @@ test.describe('Colagens playground', () => {
     expect(afterReset.z).toBe(initial.z);
     expect(afterReset.scale).toBe(initial.scale);
     expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  });
+
+  test('o slider de tamanho responde ao mouse: clique, arraste nos dois sentidos e persiste (#271)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
+    test.skip(pieceIds.length < 1, 'catalog needs a piece');
+    await page.goto('/colagens');
+    await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+    await page.reload();
+
+    const pieceId = pieceIds[0];
+    const piece = page.locator(`[data-colagens-piece="${pieceId}"]`);
+    const slider = piece.locator('[data-colagens-scale]');
+    const readPiece = () =>
+      piece.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left, y: r.top, rotation: el.dataset.rotation, scale: el.dataset.scale };
+      });
+    const initial = await readPiece();
+    expect(initial.scale).toBe('1');
+
+    const box = await slider.boundingBox();
+    expect(box).toBeTruthy();
+    const cx = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    const top = (box?.y ?? 0) + 2;
+    const bottom = (box?.y ?? 0) + (box?.height ?? 0) - 2;
+    const middle = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    const scaleNow = async () => Number((await readPiece()).scale);
+
+    // Clique no meio: a escala vai para o ponto clicado (~1,6 numa faixa de 0,2 a 3).
+    await page.mouse.click(cx, middle);
+    await expect.poll(scaleNow).toBeGreaterThan(1.3);
+    expect(await scaleNow()).toBeLessThan(1.9);
+
+    // Arraste para cima: cresce durante o arraste, até o máximo.
+    await page.mouse.move(cx, middle);
+    await page.mouse.down();
+    await page.mouse.move(cx, (middle + top) / 2, { steps: 4 });
+    const midDrag = await scaleNow();
+    expect(midDrag).toBeGreaterThan(1.9);
+    await page.mouse.move(cx, top - 30, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(scaleNow).toBe(3);
+
+    // Arraste para baixo: encolhe até o mínimo.
+    await page.mouse.move(cx, top);
+    await page.mouse.down();
+    await page.mouse.move(cx, bottom + 30, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(scaleNow).toBe(0.2);
+
+    // Mexer no slider não arrasta nem gira a peça.
+    const after = await readPiece();
+    expect(Math.abs(after.x - initial.x) + Math.abs(after.y - initial.y)).toBeLessThan(1);
+    expect(after.rotation).toBe(initial.rotation);
+
+    await page.mouse.click(cx, middle);
+    await expect.poll(scaleNow).toBeGreaterThan(1.3);
+    const chosen = await scaleNow();
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY))
+      .toContain(`"scale":${chosen}`);
+
+    await page.reload();
+    expect(await scaleNow()).toBe(chosen);
+    await expect(slider).toHaveValue(String(chosen));
   });
 
   test('pieces start in the side trays, leaving the centre for the sheet (#34)', async ({

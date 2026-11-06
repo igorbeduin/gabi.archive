@@ -37,7 +37,7 @@
   align-items: center;
   gap: 0.35rem;
   // Folga dos dois lados para o botão "contato" do canto inferior direito (#266).
-  width: min(42rem, calc(100% - 16rem));
+  width: min(42rem, calc(100% - 2 * #{$contact-side-clearance}));
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -189,6 +189,6 @@
   .colagens__chrome {
     width: min(42rem, calc(100% - 2rem));
     // Acima do botão "contato" (#266), que ocupa o canto em tela estreita.
-    bottom: calc(#{$gutter} + 3rem);
+    bottom: calc(#{$gutter} + #{$contact-clearance});
   }
 }

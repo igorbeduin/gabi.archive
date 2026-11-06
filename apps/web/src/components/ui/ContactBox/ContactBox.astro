@@ -57,6 +57,7 @@ const links = contactLinks(Astro.props.contact, t);
         data-contact-toggle
         aria-expanded="false"
         aria-controls="contact-box-panel"
+        aria-label={t.open}
       >
         {t.word}
       </button>
@@ -90,7 +91,14 @@ const links = contactLinks(Astro.props.contact, t);
     const onToggle = () => setOpen(toggle.getAttribute('aria-expanded') !== 'true');
     const onClose = () => setOpen(false, true);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      // Outro dono do Esc (Lightbox do Acervo, menu da flor) fecha primeiro.
+      const otherOpen = document.querySelector('dialog[open], .nav-drawer.is-open');
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !otherOpen &&
+        toggle.getAttribute('aria-expanded') === 'true'
+      ) {
         setOpen(false, panel.contains(document.activeElement));
       }
     };
@@ -157,7 +165,8 @@ const links = contactLinks(Astro.props.contact, t);
   .contact-box__panel {
     position: relative;
     width: min(20rem, calc(100vw - 2 * #{$gutter}));
-    max-height: calc(#{$viewport-height} - 6rem);
+    // Desconta o deslocamento do canto (`--contact-offset`, Layout), o botão e o respiro do topo.
+    max-height: calc(#{$viewport-height} - var(--contact-offset, #{$gutter}) - 4rem);
     overflow-y: auto;
     padding: 1.25rem 1.25rem 1.5rem;
     background: $color-bg-dark;
@@ -198,7 +207,7 @@ const links = contactLinks(Astro.props.contact, t);
   .contact-box__title {
     margin: 0 2.5rem 1rem 0;
     font-family: $font-pixel;
-    font-size: 2.5rem;
+    font-size: $text-2xl;
     font-weight: 400;
     line-height: 1;
     color: $color-bg-pink;
@@ -248,6 +257,11 @@ const links = contactLinks(Astro.props.contact, t);
       outline: 2px solid $color-bg-pink;
       outline-offset: 2px;
     }
+  }
+
+  // Em página escura (/contato), o contorno claro separa o botão do fundo.
+  :global(body.bg-dark) .contact-box__toggle {
+    outline: 1px solid $color-text-light;
   }
 
   @media (prefers-reduced-motion: reduce) {

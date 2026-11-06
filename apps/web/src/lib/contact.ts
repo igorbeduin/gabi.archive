@@ -4,11 +4,12 @@ import type { UiStrings } from './i18n';
 /** Uma linha da caixa de contato (#266). */
 export type ContactLink = { label: string; href: string; text: string; external: boolean };
 
-/** Instagram mostra o `@` em vez da URL; outro link mostra a URL sem o `https://`. */
+/** Perfil do Instagram mostra o `@` em vez da URL; outro link mostra a URL sem o `https://`. */
 function displayUrl(url: string, instagram: boolean): string {
   const { hostname, pathname } = new URL(url);
   const path = pathname.replace(/\/+$/, '');
-  if (instagram && path) {
+  // Só perfil (um segmento) vira `@`: um post (`/p/…`) mostra o endereço.
+  if (instagram && /^\/[^/]+$/.test(path)) {
     return `@${path.slice(1)}`;
   }
   return `${hostname.replace(/^www\./, '')}${path}`;

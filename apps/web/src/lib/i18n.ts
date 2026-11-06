@@ -151,6 +151,7 @@ export type UiStrings = {
   music: { play: string; pause: string; word: string; waiting: string };
   contact: {
     word: string;
+    open: string;
     title: string;
     close: string;
     email: string;
@@ -218,6 +219,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     contact: {
       word: 'contato',
+      open: 'Abrir contato',
       title: 'Contato',
       close: 'Fechar contato',
       email: 'E-mail',
@@ -279,6 +281,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     contact: {
       word: 'contact',
+      open: 'Open contact',
       title: 'Contact',
       close: 'Close contact',
       email: 'Email',

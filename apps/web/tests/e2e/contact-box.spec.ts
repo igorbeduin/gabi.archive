@@ -130,6 +130,31 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     }
   });
 
+  for (const [path, footer] of [
+    ['/about', '.about-panel__footer'],
+    ['/contato', '.contato-panel__footer'],
+  ]) {
+    test(`não cobre o rodapé de ${path}`, async ({ page }) => {
+      await page.goto(path);
+      const contact = await toggle(page).boundingBox();
+      const spans = page.locator(`${footer} > span`);
+      await expect(spans.last()).toBeVisible();
+      if (!contact) {
+        throw new Error('sem caixa');
+      }
+      for (const box of await spans.evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect)
+      )) {
+        const overlaps =
+          box.x < contact.x + contact.width &&
+          contact.x < box.x + box.width &&
+          box.y < contact.y + contact.height &&
+          contact.y < box.y + box.height;
+        expect(overlaps).toBe(false);
+      }
+    });
+  }
+
   test('não cobre o "recomeçar" do /colagens', async ({ page }) => {
     await page.goto('/colagens');
     const actions = await page.locator('.colagens__chrome').boundingBox();

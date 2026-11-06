@@ -195,9 +195,11 @@ const rumSample = Astro.locals.rumSample ?? undefined;
     // Canto inferior direito, em todas as páginas (#266). Fora da colagem da
     // Home e do "recomeçar" do /colagens, que ficam no centro de baixo.
     .global-contact {
+        // O ContactBox desconta este deslocamento da altura máxima da caixa.
+        --contact-offset: #{$gutter};
         position: fixed;
         right: $gutter;
-        bottom: $gutter;
+        bottom: var(--contact-offset);
         z-index: $nav-z-index;
         pointer-events: none;
     }
@@ -207,7 +209,7 @@ const rumSample = Astro.locals.rumSample ?? undefined;
     body[data-path='/en'],
     body[data-path='/en/'] {
         .global-contact {
-            bottom: calc(#{$gutter} + 4.5rem);
+            --contact-offset: calc(#{$gutter} + #{$contact-home-offset});
         }
     }
 

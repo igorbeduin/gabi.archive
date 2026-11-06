@@ -40,6 +40,11 @@ describe('contactLinks', () => {
     ]);
   });
 
+  it('só mostra `@` para perfil; um post do Instagram mostra o endereço', () => {
+    const post = { ...contact, instagram: 'https://instagram.com/p/xyz' };
+    expect(contactLinks(post, UI.pt.contact)[1]?.text).toBe('instagram.com/p/xyz');
+  });
+
   it('usa os rótulos do idioma da página', () => {
     expect(contactLinks(contact, UI.en.contact).map((link) => link.label)).toEqual([
       'Email',

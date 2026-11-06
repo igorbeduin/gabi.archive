@@ -99,56 +99,49 @@ test.describe('About Me content (M6-05)', () => {
   });
 });
 
-test.describe('Contato as dark About mirror (M6-05)', () => {
-  test('should reuse the About structure without fictional contact links', async ({ page }) => {
+test.describe('Contato simplificada: card "Let\'s talk!" (#268)', () => {
+  test('mostra o título pixelado e os links ★ Instagram e ★ Email do site.json', async ({
+    page,
+  }) => {
     await page.goto('/contato');
 
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'dark');
-    await expect(page.locator('h1.visually-hidden')).toHaveText('Contato');
-    await expect(page.locator('.contato-panel')).toBeVisible();
-    await expect(page.locator('.contato-panel__clients li')).toHaveCount(23);
-    await expect(page.locator('.contato-panel__branding li')).toHaveCount(4);
-    await expect(page.locator('.contato-panel__jobs li')).toHaveCount(4);
-    await expect(page.locator('.contato-panel__footer')).toContainText('Brasília, Brasil');
-    await expect(page.locator('.contato-panel__footer')).toContainText('Designer');
-    // A página em si não inventa contato; os dados reais ficam na caixa global (#266).
-    const panel = page.locator('.contato-panel');
-    await expect(panel.locator('a[href^="mailto:"]')).toHaveCount(0);
-    await expect(panel.locator('a[href*="instagram"]')).toHaveCount(0);
-    await expect(page.getByText('gabi@archive.com')).toHaveCount(0);
+    const card = page.locator('.contato-card');
+    await expect(card.locator('h1')).toHaveText("Let's talk!");
+    await expect(card.locator('h1')).toHaveCSS('color', 'rgb(255, 198, 248)');
+
+    const links = card.locator('.contato-card__link');
+    await expect(links).toHaveCount(2);
+    await expect(links.nth(0)).toHaveText('Instagram');
+    await expect(links.nth(1)).toHaveText('Email');
+    // Mesmos campos `contact` da caixa flutuante (#266), do mirror do fixture.
+    await expect(links.nth(0)).toHaveAttribute('href', 'https://instagram.com/PLACEHOLDER_pessoal');
+    await expect(links.nth(0)).toHaveAttribute('target', '_blank');
+    await expect(links.nth(1)).toHaveAttribute('href', 'mailto:gabi@example.com');
+    const star = await links.nth(0).evaluate((el) => getComputedStyle(el, '::before').content);
+    expect(star).toContain('★');
   });
 
-  test('should use DynamicTitle for Estudos/Trabalhos and omit Clientes/Branding headings', async ({
-    page,
-  }) => {
+  test('o manifesto, os clientes e a trajetória saem da página', async ({ page }) => {
     await page.goto('/contato');
 
-    await expect(page.locator('h2.contato-panel__heading')).toHaveCount(2);
-    await expect(page.locator('h2.contato-panel__heading').first()).toContainText('Estudos');
-    await expect(page.locator('h2.contato-panel__heading').nth(1)).toContainText('Trabalhos');
-    await expect(page.locator('.contato-panel__trajectory > .dynamic-title')).toHaveCount(2);
-    await expect(page.locator('.contato-panel__clients .dynamic-title')).toHaveCount(0);
-    await expect(page.locator('.contato-panel__branding .dynamic-title')).toHaveCount(0);
-    await expect(page.locator('.contato-panel h2', { hasText: 'Clientes' })).toHaveCount(0);
-    await expect(page.locator('.contato-panel h2', { hasText: 'Branding' })).toHaveCount(0);
-    await expect(page.locator('.contato-panel .halo-title')).toHaveCount(0);
+    await expect(page.locator('.contato-card')).toBeVisible();
+    await expect(page.locator('.contato-panel')).toHaveCount(0);
+    await expect(page.getByText('ABDI, Brasil')).toHaveCount(0);
+    await expect(page.getByText('Brasília, Brasil')).toHaveCount(0);
   });
 
-  test('panel should fit the locked viewport without document scroll', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile, 'panel fit-without-inner-scroll is a desktop mockup constraint');
+  test('cabe na viewport travada sem rolagem', async ({ page }) => {
     await page.goto('/contato');
 
     const metrics = await page.evaluate(() => ({
       client: document.documentElement.clientHeight,
       scroll: document.documentElement.scrollHeight,
-      panelScroll: document.querySelector('.contato-panel')?.scrollHeight ?? 0,
-      panelClient: document.querySelector('.contato-panel')?.clientHeight ?? 0,
+      cardScroll: document.querySelector('.contato-card')?.scrollHeight ?? 0,
+      cardClient: document.querySelector('.contato-card')?.clientHeight ?? 0,
     }));
 
     expect(metrics.scroll).toBeLessThanOrEqual(metrics.client + 1);
-    expect(metrics.panelScroll).toBeLessThanOrEqual(metrics.panelClient + 1);
+    expect(metrics.cardScroll).toBeLessThanOrEqual(metrics.cardClient + 1);
   });
 });

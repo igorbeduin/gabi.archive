@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from './fixtures/test';
+import { expect, type Locator, type Page, test } from './fixtures/test';
 
 const manifestPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -20,6 +20,48 @@ const pieceIds = manifest.background
   ? [...manifest.order, manifest.background.key.split('/').pop() as string]
   : manifest.order;
 const STORAGE_KEY = 'gabi:colagens:v2';
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** O rosa do "About me" da Home: no fundo (1), no contorno (2), na barra (3). */
+const TRAY_PINK_PART = {
+  '1': ['', 'background-color'],
+  '2': ['', 'border-top-color'],
+  '3': ['.colagens__tray-bar', 'background-color'],
+} as const;
+
+async function expectTray(
+  tray: Locator,
+  side: 'left' | 'right',
+  variant: '1' | '2' | '3',
+  sheet: Box
+) {
+  await expect(tray).toBeVisible();
+  await expect(tray).toHaveAttribute('aria-hidden', 'true');
+  await expect(tray).toHaveCSS('pointer-events', 'none');
+  const [part, property] = TRAY_PINK_PART[variant];
+  await expect(part ? tray.locator(part).first() : tray).toHaveCSS(property, 'rgb(247, 149, 230)');
+  // Fora da folha: a exportação recorta a folha, então a bandeja não sai no PNG (#36).
+  const box = (await tray.boundingBox()) as Box;
+  const outside = side === 'left' ? box.x + box.width < sheet.x : box.x > sheet.x + sheet.width;
+  expect(outside, `bandeja ${side} fora da folha`).toBe(true);
+  expect(box.width).toBeGreaterThan(sheet.width * 0.9);
+}
+
+/** O que está sob o centro de cada peça: nunca a bandeja. */
+function pieceCentreHits(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-colagens-piece]')].map((piece) => {
+      const visual = piece.querySelector('[data-colagens-visual]') as HTMLElement;
+      const r = visual.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        id: piece.dataset.colagensPiece,
+        tray: Boolean(hit?.closest('[data-colagens-tray]')),
+      };
+    })
+  );
+}
 
 test.describe('Colagens playground', () => {
   test('renders catalog pieces from the media base, not Home leftovers', async ({ page }) => {
@@ -407,63 +449,24 @@ test.describe('Colagens playground', () => {
   }) => {
     test.skip(isMobile, 'trays are the desktop layout');
     await page.setViewportSize({ width: 1600, height: 900 });
-    const pink = 'rgb(247, 149, 230)';
     for (const [query, variant] of [
       ['', '1'],
       ['?bandeja=1', '1'],
       ['?bandeja=2', '2'],
       ['?bandeja=3', '3'],
       ['?bandeja=9', '1'],
-    ]) {
+    ] as const) {
       await page.goto(`/colagens${query}`);
       const trays = page.locator('[data-colagens-tray]');
       await expect(trays).toHaveCount(2);
       await expect(trays.first()).toHaveAttribute('data-tray-variant', variant);
       await expect(page.locator('.colagens__tray-bar')).toHaveCount(variant === '3' ? 2 : 0);
-
-      const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      };
-      for (const side of ['left', 'right']) {
-        const tray = page.locator(`[data-colagens-tray="${side}"]`);
-        await expect(tray).toBeVisible();
-        await expect(tray).toHaveAttribute('aria-hidden', 'true');
-        await expect(tray).toHaveCSS('pointer-events', 'none');
-        // O rosa do "About me" da Home: no fundo (1), no contorno (2), na barra (3).
-        if (variant === '1') {
-          await expect(tray).toHaveCSS('background-color', pink);
-        } else if (variant === '2') {
-          await expect(tray).toHaveCSS('border-top-color', pink);
-        } else {
-          await expect(tray.locator('.colagens__tray-bar')).toHaveCSS('background-color', pink);
-        }
-        // Fora da folha: a exportação recorta a folha, então a bandeja não sai no PNG (#36).
-        const box = (await tray.boundingBox()) as typeof sheet;
-        if (side === 'left') {
-          expect(box.x + box.width).toBeLessThan(sheet.x);
-        } else {
-          expect(box.x).toBeGreaterThan(sheet.x + sheet.width);
-        }
-        expect(box.width).toBeGreaterThan(sheet.width * 0.9);
+      const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+      for (const side of ['left', 'right'] as const) {
+        await expectTray(page.locator(`[data-colagens-tray="${side}"]`), side, variant, sheet);
       }
-
-      // Por baixo das peças: o centro de cada peça que está sobre uma bandeja
-      // continua sendo a peça, e a bandeja nunca recebe o ponteiro.
-      const hits = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('[data-colagens-piece]')].map((piece) => {
-          const visual = piece.querySelector('[data-colagens-visual]') as HTMLElement;
-          const r = visual.getBoundingClientRect();
-          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return {
-            id: piece.dataset.colagensPiece,
-            tray: Boolean(hit?.closest('[data-colagens-tray]')),
-          };
-        })
-      );
-      for (const hit of hits) {
+      // Por baixo das peças: o centro de cada peça continua sendo a peça.
+      for (const hit of await pieceCentreHits(page)) {
         expect(hit.tray, `${hit.id} ?bandeja=${variant}`).toBe(false);
       }
     }

@@ -111,6 +111,21 @@ const t = ui(Astro.locals.locale);
         object-fit: contain;
         image-rendering: pixelated;
         image-rendering: crisp-edges;
+        transition: opacity $transition-fast ease;
+      }
+
+      // O X parecia só uma imagem (#272): no hover ele esmaece, para mostrar
+      // que é um botão. Só onde há hover de verdade (sem hover preso no toque).
+      @media (hover: hover) {
+        &:hover img {
+          opacity: 0.5;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        img {
+          transition: none;
+        }
       }
 
       &:focus-visible {

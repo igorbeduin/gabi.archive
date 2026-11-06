@@ -30,7 +30,7 @@
 }
 
 // Folha não-scoped: a classe também é ligada/desligada no persist (NavMenu JS).
-// Item atual: halo rosa, sem fade/grayscale.
+// Item atual: halo rosa claro (o do About da Home, #267), sem fade/grayscale.
 .nav-drawer__link--current {
   pointer-events: none;
   cursor: default;

@@ -34,6 +34,39 @@ export const SHEET_PCT = {
 export type Rect = { x: number; y: number; width: number; height: number };
 
 /**
+ * Bandejas (#273): as zonas de assets dos dois lados da prancheta, em px do
+ * palco. Ficam a `TRAY_GAP` da borda do palco e da prancheta, na altura toda
+ * do palco. São decoração: por baixo das peças, fora da folha (a exportação
+ * recorta a folha, #36), sem mudar a disposição das peças (#34).
+ */
+export const TRAY_GAP = 20;
+
+export const TRAYS = {
+  left: {
+    x: TRAY_GAP,
+    y: TRAY_GAP,
+    width: SHEET.x - 2 * TRAY_GAP,
+    height: STAGE_HEIGHT - 2 * TRAY_GAP,
+  },
+  right: {
+    x: SHEET.x + SHEET.width + TRAY_GAP,
+    y: TRAY_GAP,
+    width: STAGE_WIDTH - (SHEET.x + SHEET.width) - 2 * TRAY_GAP,
+    height: STAGE_HEIGHT - 2 * TRAY_GAP,
+  },
+} as const;
+
+/** Retângulo em px do palco → `left/top/width/height` em % do palco (CSS). */
+export function stagePct(rect: Rect): Rect {
+  return {
+    x: (rect.x / STAGE_WIDTH) * 100,
+    y: (rect.y / STAGE_HEIGHT) * 100,
+    width: (rect.width / STAGE_WIDTH) * 100,
+    height: (rect.height / STAGE_HEIGHT) * 100,
+  };
+}
+
+/**
  * Converte um retângulo medido na tela (ex.: `getBoundingClientRect()` de uma
  * peça) para coordenadas da prancheta, em frações da folha (0 = borda
  * esquerda/superior, 1 = direita/inferior; fora da folha dá < 0 ou > 1). Como

@@ -401,6 +401,74 @@ test.describe('Colagens playground', () => {
     expect(zPieces).toBeGreaterThan(zTitle);
   });
 
+  test('as bandejas: zona rosa dos dois lados, por baixo das peças e fora da folha (#273)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'trays are the desktop layout');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const pink = 'rgb(247, 149, 230)';
+    for (const [query, variant] of [
+      ['', '1'],
+      ['?bandeja=1', '1'],
+      ['?bandeja=2', '2'],
+      ['?bandeja=3', '3'],
+      ['?bandeja=9', '1'],
+    ]) {
+      await page.goto(`/colagens${query}`);
+      const trays = page.locator('[data-colagens-tray]');
+      await expect(trays).toHaveCount(2);
+      await expect(trays.first()).toHaveAttribute('data-tray-variant', variant);
+      await expect(page.locator('.colagens__tray-bar')).toHaveCount(variant === '3' ? 2 : 0);
+
+      const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+      for (const side of ['left', 'right']) {
+        const tray = page.locator(`[data-colagens-tray="${side}"]`);
+        await expect(tray).toBeVisible();
+        await expect(tray).toHaveAttribute('aria-hidden', 'true');
+        await expect(tray).toHaveCSS('pointer-events', 'none');
+        // O rosa do "About me" da Home: no fundo (1), no contorno (2), na barra (3).
+        if (variant === '1') {
+          await expect(tray).toHaveCSS('background-color', pink);
+        } else if (variant === '2') {
+          await expect(tray).toHaveCSS('border-top-color', pink);
+        } else {
+          await expect(tray.locator('.colagens__tray-bar')).toHaveCSS('background-color', pink);
+        }
+        // Fora da folha: a exportação recorta a folha, então a bandeja não sai no PNG (#36).
+        const box = (await tray.boundingBox()) as typeof sheet;
+        if (side === 'left') {
+          expect(box.x + box.width).toBeLessThan(sheet.x);
+        } else {
+          expect(box.x).toBeGreaterThan(sheet.x + sheet.width);
+        }
+        expect(box.width).toBeGreaterThan(sheet.width * 0.9);
+      }
+
+      // Por baixo das peças: o centro de cada peça que está sobre uma bandeja
+      // continua sendo a peça, e a bandeja nunca recebe o ponteiro.
+      const hits = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-colagens-piece]')].map((piece) => {
+          const visual = piece.querySelector('[data-colagens-visual]') as HTMLElement;
+          const r = visual.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return {
+            id: piece.dataset.colagensPiece,
+            tray: Boolean(hit?.closest('[data-colagens-tray]')),
+          };
+        })
+      );
+      for (const hit of hits) {
+        expect(hit.tray, `${hit.id} ?bandeja=${variant}`).toBe(false);
+      }
+    }
+  });
+
   test('a piece dropped on the sheet stays on top and keeps its sheet coordinates on resize (#35)', async ({
     page,
     isMobile,

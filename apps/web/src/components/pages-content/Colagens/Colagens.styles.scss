@@ -117,6 +117,69 @@
   pointer-events: none;
 }
 
+// Bandejas (#273): zona de assets dos dois lados da prancheta, no rosa do
+// "About me" da Home. Decoração: por baixo das peças e da prancheta, não
+// recebe o ponteiro e fica fora da folha (a exportação recorta a folha, #36).
+// Três protótipos por `?bandeja=1|2|3` até o dono escolher.
+.colagens__tray {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+}
+
+// 1 · Faixa chapada: o rosa cheio, cantos da prancheta.
+.colagens__tray--v1 {
+  background-color: $colagens-tray;
+  border-radius: 1.9cqw;
+}
+
+// 2 · Moldura: contorno tracejado no rosa sobre um véu rosa bem leve.
+.colagens__tray--v2 {
+  background-color: color-mix(in srgb, $colagens-tray 16%, transparent);
+  border: 0.32cqw dashed $colagens-tray;
+  border-radius: 1.9cqw;
+}
+
+// 3 · Janela antiga: barra de título no rosa com três botões quadrados,
+// corpo no rosa pastel do About, bordas em relevo de Windows antigo.
+.colagens__tray--v3 {
+  display: flex;
+  flex-direction: column;
+  background-color: $color-bg-pink;
+  border: 0.19cqw solid $color-text-dark;
+  box-shadow:
+    inset 0.25cqw 0.25cqw 0 $color-sheet,
+    inset -0.25cqw -0.25cqw 0 color-mix(in srgb, $color-text-dark 35%, transparent),
+    0.38cqw 0.38cqw 0 $color-text-dark;
+}
+
+.colagens__tray-bar {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3cqw;
+  justify-content: flex-end;
+  align-items: center;
+  height: 1.9cqw;
+  margin: 0.3cqw;
+  padding: 0 0.3cqw;
+  background-color: $colagens-tray;
+  border-bottom: 0.13cqw solid $color-text-dark;
+
+  // Botões no lado da prancheta: os cantos de fora são do menu e do voltar.
+  .colagens__tray--right & {
+    justify-content: flex-start;
+  }
+}
+
+.colagens__tray-button {
+  width: 1.1cqw;
+  height: 1.1cqw;
+  background-color: $color-sheet;
+  border: 0.13cqw solid $color-text-dark;
+}
+
 // Alfinete-estrela, decoração fixa no meio da borda de cima.
 .colagens__pin {
   position: absolute;

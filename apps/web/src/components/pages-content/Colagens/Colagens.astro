@@ -6,7 +6,9 @@
  * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
  * Pieces start in two side trays on a 16:9 stage (#34, `colagens-layout.ts`);
  * the centre holds the sheet (#35): white 2:3 card, star pin and the title,
- * all below the pieces and transparent to the pointer. Layout persists in localStorage
+ * all below the pieces and transparent to the pointer. The two trays get a pink
+ * zone (#273), also decoration below the pieces; three prototypes by
+ * `?bandeja=1|2|3` until the owner picks one. Layout persists in localStorage
  * (`COLAGENS_STORAGE_KEY`).
  */
 import { listColagensEntries } from '@gabi/catalog/fetch';
@@ -15,7 +17,16 @@ import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
 import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
-import { colagensLayout, colagensStackTop, type PieceLayout, SHEET_PCT } from './colagens-layout';
+import {
+  colagensLayout,
+  colagensStackTop,
+  type PieceLayout,
+  type Rect,
+  SHEET_PCT,
+  stagePct,
+  TRAYS,
+} from './colagens-layout';
+import { trayVariant } from './colagens-tray';
 import './Colagens.styles.scss';
 
 const manifest = await Astro.locals.db.catalog('colagens');
@@ -24,6 +35,14 @@ const layouts = colagensLayout(pieces);
 const stackTop = colagensStackTop(layouts);
 
 const sheetStyle = `left:${SHEET_PCT.left}%;top:${SHEET_PCT.top}%;width:${SHEET_PCT.width}%;height:${SHEET_PCT.height}%`;
+
+const variant = trayVariant(Astro.url.searchParams.get('bandeja'));
+const trays = (['left', 'right'] as const).map((side) => ({ side, style: rectStyle(TRAYS[side]) }));
+
+function rectStyle(rect: Rect): string {
+  const pct = stagePct(rect);
+  return `left:${pct.x}%;top:${pct.y}%;width:${pct.width}%;height:${pct.height}%`;
+}
 
 const t = ui(Astro.locals.locale).colagens;
 /** Título da prancheta, uma palavra por linha (#35), no idioma da página (#70). */
@@ -56,6 +75,25 @@ function pieceStyle(layout: PieceLayout): string {
     </div>
   </div>
   <div class="colagens__board">
+    {
+      trays.map((tray) => (
+        <div
+          class={`colagens__tray colagens__tray--${tray.side} colagens__tray--v${variant}`}
+          data-colagens-tray={tray.side}
+          data-tray-variant={variant}
+          style={tray.style}
+          aria-hidden="true"
+        >
+          {variant === 3 && (
+            <span class="colagens__tray-bar">
+              <span class="colagens__tray-button" />
+              <span class="colagens__tray-button" />
+              <span class="colagens__tray-button" />
+            </span>
+          )}
+        </div>
+      ))
+    }
     <div class="colagens__sheet" data-colagens-sheet style={sheetStyle} aria-hidden="true">
       <img class="colagens__pin" src="/images/alfinete-estrela.png" alt="" width="117" height="113" draggable="false" />
     </div>

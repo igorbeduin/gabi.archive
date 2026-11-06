@@ -447,7 +447,12 @@ test.describe('Colagens playground', () => {
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'trays are the desktop layout');
+    if (isMobile) {
+      // O mobile não muda até a #105: sem zona nas bandejas.
+      await page.goto('/colagens?bandeja=3');
+      await expect(page.locator('[data-colagens-tray]').first()).toBeHidden();
+      return;
+    }
     await page.setViewportSize({ width: 1600, height: 900 });
     for (const [query, variant] of [
       ['', '1'],

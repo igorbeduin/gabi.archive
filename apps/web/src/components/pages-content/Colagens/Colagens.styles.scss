@@ -249,6 +249,11 @@
 }
 
 @media (max-width: $bp-tablet) {
+  // O mobile fica como está até a #105: as bandejas são do layout de desktop.
+  .colagens__tray {
+    display: none;
+  }
+
   .colagens__chrome {
     width: min(42rem, calc(100% - 2rem));
     // Acima do botão "contato" (#266), que ocupa o canto em tela estreita.

@@ -94,7 +94,11 @@ export const AboutContentSchema = z.object({
 /** Link de contato: só `https:`, porque o site o põe num `href` (#266, invariante 5 do AGENTS.md). */
 export function isHttpsUrl(value: string): boolean {
   try {
-    return new URL(value).protocol === 'https:' && !/\s/.test(value);
+    const url = new URL(value);
+    // Sem usuário, senha nem porta: o `href` mostra exatamente o site.
+    return (
+      url.protocol === 'https:' && !url.username && !url.password && !url.port && !/\s/.test(value)
+    );
   } catch {
     return false;
   }

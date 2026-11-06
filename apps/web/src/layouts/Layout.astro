@@ -109,15 +109,16 @@ const rumSample = Astro.locals.rumSample ?? undefined;
             <GlobalBackgroundMedia />
         </div>
 
-        <div class="global-contact">
-            <ContactBox contact={contact} />
-        </div>
-
         <PixelTrailLayer />
 
         <main id="main-content" class="page-content">
             <slot />
         </main>
+
+        {/* Depois do <main>: no Tab, o conteúdo vem antes do botão fixo (#266). */}
+        <div class="global-contact">
+            <ContactBox contact={contact} />
+        </div>
     </body>
 </html>
 

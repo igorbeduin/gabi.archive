@@ -107,6 +107,21 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     await expect(panel(page)).toBeHidden();
   });
 
+  test('Esc com o menu da flor aberto fecha só o menu', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'menu da flor só no desktop aqui');
+    await page.goto('/about');
+    await toggle(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.locator('#nav-trigger').click();
+    await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#nav-drawer')).not.toHaveClass(/is-open/);
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+  });
+
   test('em inglês o título é "Contact"', async ({ page }) => {
     await page.goto('/en/about');
     await expect(toggle(page)).toHaveText(/contact/i);

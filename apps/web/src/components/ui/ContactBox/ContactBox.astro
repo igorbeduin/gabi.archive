@@ -105,12 +105,13 @@ const links = contactLinks(Astro.props.contact, t);
 
     toggle.addEventListener('click', onToggle);
     close.addEventListener('click', onClose);
-    document.addEventListener('keydown', onKeyDown);
+    // Em captura: confere o menu da flor antes do listener dele fechá-lo.
+    document.addEventListener('keydown', onKeyDown, true);
 
     const cleanup = () => {
       toggle.removeEventListener('click', onToggle);
       close.removeEventListener('click', onClose);
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('astro:before-swap', cleanup);
       if (dispose === cleanup) {
         dispose = undefined;
@@ -236,7 +237,8 @@ const links = contactLinks(Astro.props.contact, t);
     opacity: 0.7;
 
     &::before {
-      content: '★ ';
+      // Texto alternativo vazio: o leitor de tela não lê "estrela".
+      content: '★ ' / '';
       color: $color-bg-pink;
     }
   }

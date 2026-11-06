@@ -68,6 +68,47 @@ test.describe('Archive lightbox', () => {
     await expect(dialog).toHaveJSProperty('open', false);
   });
 
+  // #272: o X do lightbox esmaece no hover para mostrar que é um botão.
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`close X fades on hover and restores on leave (reduced motion: ${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/archive');
+      await page.locator('[data-archive-set] [data-archive-item]').first().click({ force: true });
+
+      const dialog = page.locator('[data-archive-lightbox]');
+      await expect(dialog).toHaveJSProperty('open', true);
+      const close = dialog.locator('[data-archive-lightbox-close]');
+      const closeImg = close.locator('img');
+      const opacity = () => closeImg.evaluate((el) => Number(getComputedStyle(el).opacity));
+      const transition = await closeImg.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { property: cs.transitionProperty, duration: cs.transitionDuration };
+      });
+      if (reducedMotion === 'reduce') {
+        // Sem transição animada: `none` ou a duração zerada pela regra global.
+        expect(transition.property === 'none' || parseFloat(transition.duration) < 0.01).toBe(true);
+      } else {
+        expect(transition.property).toContain('opacity');
+      }
+
+      // Tira o mouse de cima do X antes de medir o estado normal.
+      await page.mouse.move(4, 4);
+      await expect.poll(opacity).toBe(1);
+
+      await close.hover();
+      await expect.poll(opacity).toBeLessThanOrEqual(0.6);
+
+      await page.mouse.move(4, 4);
+      await expect.poll(opacity).toBe(1);
+
+      // O hover não atrapalha o fechar pelo X.
+      await close.click();
+      await expect(dialog).toHaveJSProperty('open', false);
+    });
+  }
+
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`backdrop blurs without darkening (reduced motion: ${reducedMotion})`, async ({
       page,

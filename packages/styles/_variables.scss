@@ -10,9 +10,10 @@ $color-text-dark:  #1a1a1a;    // Tipografia sobre fundo claro
 $color-text-light: #f5f5f0;    // Tipografia sobre fundo escuro
 $color-accent:     #e8528a;    // Rosa — sotaque da marca (flor, highlights)
 $color-sheet:      #ffffff;    // Prancheta do /colagens (#35): folha branca da prancha 15
-// Halo dos rótulos do NavDrawer (#30): branco em todos, rosa no item da rota atual.
+// Halo dos rótulos do NavDrawer (#30): branco em todos, rosa claro no item da rota atual.
+// O rosa claro é o mesmo do "About me" do menu da Home (`apps/web/src/lib/home-nav.ts`, #267).
 $nav-drawer-halo:         #ffffff;
-$nav-drawer-halo-current: $color-accent;
+$nav-drawer-halo-current: #f795e6;
 
 // --- Espaçamento e Layout ---
 $viewport-width:  100vw;

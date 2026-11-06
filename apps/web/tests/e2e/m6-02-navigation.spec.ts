@@ -1,8 +1,11 @@
 import { expect, test } from './fixtures/test';
 
-/** Halo do NavDrawer (#30): branco nos rótulos, rosa (`$color-accent`) no item atual. */
+/**
+ * Halo do NavDrawer (#30): branco nos rótulos; no item atual, o rosa claro do
+ * "About me" da Home (`lib/home-nav.ts`), não o `$color-accent` (#267).
+ */
 const DRAWER_HALO = '#ffffff';
-const DRAWER_HALO_CURRENT = '#e8528a';
+const DRAWER_HALO_CURRENT = '#f795e6';
 
 /** `#fff` → `#ffffff`, lower-case: o minificador pode encurtar o hex. */
 function hex(value: string): string {

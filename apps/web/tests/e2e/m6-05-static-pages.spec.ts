@@ -111,8 +111,10 @@ test.describe('Contato as dark About mirror (M6-05)', () => {
     await expect(page.locator('.contato-panel__jobs li')).toHaveCount(4);
     await expect(page.locator('.contato-panel__footer')).toContainText('Brasília, Brasil');
     await expect(page.locator('.contato-panel__footer')).toContainText('Designer');
-    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
-    await expect(page.locator('a[href*="instagram"]')).toHaveCount(0);
+    // A página em si não inventa contato; os dados reais ficam na caixa global (#266).
+    const panel = page.locator('.contato-panel');
+    await expect(panel.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await expect(panel.locator('a[href*="instagram"]')).toHaveCount(0);
     await expect(page.getByText('gabi@archive.com')).toHaveCount(0);
   });
 

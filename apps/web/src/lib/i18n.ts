@@ -149,6 +149,14 @@ export type UiStrings = {
   directory: { branding: string; trabalhos: string };
   about: { clients: string; branding: string; studies: string; work: string };
   music: { play: string; pause: string; word: string; waiting: string };
+  contact: {
+    word: string;
+    title: string;
+    close: string;
+    email: string;
+    instagram: string;
+    studioInstagram: string;
+  };
 };
 
 /**
@@ -208,6 +216,14 @@ export const UI: Record<Locale, UiStrings> = {
       word: 'música',
       waiting: 'clique para tocar',
     },
+    contact: {
+      word: 'contato',
+      title: 'Contato',
+      close: 'Fechar contato',
+      email: 'E-mail',
+      instagram: 'Instagram',
+      studioInstagram: 'Instagram do estúdio',
+    },
   },
   en: {
     nav: {
@@ -260,6 +276,14 @@ export const UI: Record<Locale, UiStrings> = {
       pause: 'Pause music',
       word: 'music',
       waiting: 'click to play',
+    },
+    contact: {
+      word: 'contact',
+      title: 'Contact',
+      close: 'Close contact',
+      email: 'Email',
+      instagram: 'Instagram',
+      studioInstagram: 'Studio Instagram',
     },
   },
 };

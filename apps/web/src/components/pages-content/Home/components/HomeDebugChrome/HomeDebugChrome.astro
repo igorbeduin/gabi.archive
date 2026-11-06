@@ -31,7 +31,8 @@ const { publicDebug, visible } = Astro.props;
   // Ativa/desativa debug em runtime (localStorage `gabi-debug`).
   .home-debug-toggle {
     position: fixed;
-    bottom: $gutter;
+    // Acima do botão "contato" (#266), que na Home fica a 4.5rem do rodapé (Layout).
+    bottom: calc(#{$gutter} + 7.5rem);
     right: $gutter;
     z-index: calc(#{$nav-z-index} + 1);
     padding: 0.45rem 0.7rem;

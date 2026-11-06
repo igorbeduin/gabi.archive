@@ -1,0 +1,159 @@
+import { expect, type Page, test } from './fixtures/test';
+
+/**
+ * #266 — botão "contato" no canto inferior direito de todas as páginas, que
+ * abre uma caixa preta com os dados do `site.json` (fixture com placeholders).
+ */
+
+const toggle = (page: Page) => page.locator('[data-contact-toggle]');
+const panel = (page: Page) => page.locator('[data-contact-panel]');
+
+async function expectBottomRight(page: Page) {
+  const box = await toggle(page).boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || !viewport) {
+    throw new Error('sem caixa ou viewport');
+  }
+  expect(box.x + box.width).toBeGreaterThan(viewport.width - 64);
+  // Na Home, sobe acima dos links da colagem: ainda no quarto de baixo.
+  expect(box.y + box.height).toBeGreaterThan(viewport.height * 0.75);
+}
+
+test.describe('Caixa de contato flutuante (#266)', () => {
+  for (const path of ['/', '/archive', '/about', '/colagens', '/branding']) {
+    test(`aparece no canto inferior direito em ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await expect(toggle(page)).toBeVisible();
+      await expect(toggle(page)).toHaveText(/contato/i);
+      await expectBottomRight(page);
+      await expect(panel(page)).toBeHidden();
+    });
+  }
+
+  test('abre a caixa preta com e-mail, Instagrams e sites, e fecha no X e no Esc', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await toggle(page).click();
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).getByRole('heading', { name: 'Contato' })).toBeVisible();
+    await expect(panel(page).evaluate((el) => getComputedStyle(el).backgroundColor)).resolves.toBe(
+      'rgb(10, 10, 10)'
+    );
+
+    const links = panel(page).locator('a');
+    await expect(links).toHaveText([
+      'gabi@example.com',
+      '@PLACEHOLDER_pessoal',
+      '@PLACEHOLDER_estudio',
+      'example.com/PLACEHOLDER_site',
+    ]);
+    await expect(links.nth(0)).toHaveAttribute('href', 'mailto:gabi@example.com');
+    await expect(links.nth(1)).toHaveAttribute('href', 'https://instagram.com/PLACEHOLDER_pessoal');
+    await expect(links.nth(1)).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(panel(page)).not.toContainText(/telefone|tel:/i);
+    await expect(panel(page).locator('a[href^="tel:"]')).toHaveCount(0);
+
+    // A caixa abre ancorada no canto, dentro da viewport travada.
+    const box = await panel(page).boundingBox();
+    const viewport = page.viewportSize();
+    if (!box || !viewport) {
+      throw new Error('sem caixa ou viewport');
+    }
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 64);
+    expect(await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0)).toBe(0);
+
+    // O X tem foco ao abrir e fecha devolvendo o foco ao botão.
+    const close = panel(page).locator('[data-contact-close]');
+    await expect(close).toBeFocused();
+    await expect(close.locator('img')).toHaveAttribute('src', '/images/icon-close.png');
+    await close.click();
+    await expect(panel(page)).toBeHidden();
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle(page)).toBeFocused();
+
+    await toggle(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(toggle(page)).toBeFocused();
+  });
+
+  test('continua funcionando depois de trocar de rota (View Transitions)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'navegação pelo menu da flor só no desktop aqui');
+    await page.goto('/about');
+    await toggle(page).click();
+    await expect(panel(page)).toBeVisible();
+
+    await page.locator('#nav-trigger').click();
+    await page.locator('.nav-drawer__link[href="/archive"]').click();
+    await expect(page).toHaveURL(/\/archive/);
+
+    // A cópia nova chega fechada e liga uma vez só (um clique = um toggle).
+    await expect(page.locator('[data-contact-box]')).toHaveCount(1);
+    await expect(panel(page)).toBeHidden();
+    await toggle(page).click();
+    await expect(panel(page)).toBeVisible();
+    await toggle(page).click();
+    await expect(panel(page)).toBeHidden();
+    await toggle(page).click();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+  });
+
+  test('em inglês o título é "Contact"', async ({ page }) => {
+    await page.goto('/en/about');
+    await expect(toggle(page)).toHaveText(/contact/i);
+    await toggle(page).click();
+    await expect(panel(page).getByRole('heading', { name: 'Contact' })).toBeVisible();
+    await expect(panel(page)).toContainText('Studio Instagram');
+  });
+
+  test('na Home, fica acima dos links da colagem', async ({ page }) => {
+    await page.goto('/');
+    const contact = await toggle(page).boundingBox();
+    if (!contact) {
+      throw new Error('sem caixa');
+    }
+    const links = page.locator('.collage__nav a');
+    await expect(links.first()).toBeVisible();
+    for (const box of await links.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect)
+    )) {
+      expect(contact.y + contact.height).toBeLessThanOrEqual(box.y);
+    }
+  });
+
+  test('não cobre o "recomeçar" do /colagens', async ({ page }) => {
+    await page.goto('/colagens');
+    const actions = await page.locator('.colagens__chrome').boundingBox();
+    const contact = await toggle(page).boundingBox();
+    if (!actions || !contact) {
+      throw new Error('sem caixa');
+    }
+    const overlaps =
+      actions.x < contact.x + contact.width &&
+      contact.x < actions.x + actions.width &&
+      actions.y < contact.y + contact.height &&
+      contact.y < actions.y + actions.height;
+    expect(overlaps).toBe(false);
+  });
+
+  test('não cobre o botão Debug da Home', async ({ page }) => {
+    await page.goto('/?debug=1');
+    const debug = page.locator('#home-debug-toggle');
+    await expect(debug).toBeVisible();
+    const a = await debug.boundingBox();
+    const b = await toggle(page).boundingBox();
+    if (!a || !b) {
+      throw new Error('sem caixa');
+    }
+    expect(a.y + a.height).toBeLessThanOrEqual(b.y);
+  });
+});

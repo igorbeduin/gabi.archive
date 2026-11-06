@@ -40,7 +40,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Floating Nav / NavMenu**: menu flutuante (ícone de flor). Código: `NavMenu`, `NavDrawer`. O `NavDrawer` **não** é uma gaveta: é uma barra horizontal de sete rótulos à direita da flor (Home, About me, Archive, Colagens, Branding, Trabalhos / Selecionados, Contato).
 - **Voltar**: controle do canto superior direito (fora da Home). Código: `ReturnButton`.
 - **Música / Music Player**: controle "música on/off" abaixo do voltar, que toca a playlist do site inteiro sem reiniciar ao trocar de rota. Código: `MusicPlayer` (`transition:persist`). Faixas no catálogo `music`, geridas só no admin (`/admin/music`). Sobre mídia de hover escura, segue a cor do voltar (#81).
-- **Caixa de contato**: botão "contato" no canto inferior direito de todas as páginas (na Home, acima dos links da colagem), que abre uma caixa preta pixelada com e-mail, Instagram pessoal, Instagram do estúdio e outros sites (#266). Código: `ContactBox`; dados em `site.json` → `contact`, editados em `/admin/site`. Não é a página `/contato`.
+- **Caixa de contato**: botão "contato" no canto inferior direito de todas as páginas (na Home, acima dos links da colagem), que abre uma caixa preta pixelada com e-mail, Instagram pessoal, Instagram do estúdio e outros sites (#266). Código: `ContactBox`; dados em `site.json` → `contact`, editados em `/admin/site`. Não é a página `/contato`, que virou o card "Let's talk!" do portfólio com só o Instagram pessoal e o e-mail desses mesmos campos (#268).
 - **Dynamic Title**: primeira letra em fonte pixelada, restante na fonte base. Código: `DynamicTitle`.
 - **Background Player**: camada de mídia em tela cheia no hover das listagens. Código: `GlobalBackgroundMedia` (persistido como `global-video-player`). O meio atual é imagem/GIF em `<img>`. Ver ADR 007.
 - **Hover Area / Trigger**: textos que ativam o Background Player. Código: `VideoHoverTrigger`.
@@ -52,7 +52,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Índice (`db.json`)**: documento raiz do banco; lista os catálogos e os cases publicados. O admin o refaz a cada save (reindex).
 - **Catalog (Catálogo)**: manifesto de uma coleção — `archive`, `branding`, `trabalhos`, `colagens`, `music`. Metadados + ordem; não contém bytes.
 - **Manifest (Manifesto)**: o JSON de um catálogo, `catalogs/<nome>.manifest.json`, com `version`, `order: string[]` e `items`.
-- **Configuração do site (`site.json`)**: SEO padrão, o conteúdo de `/about` e `/contato` e os dados da **caixa de contato** (`contact`, opcional; links só `https:`).
+- **Configuração do site (`site.json`)**: SEO padrão, o conteúdo de `/about` e os dados da **caixa de contato** (`contact`, opcional; links só `https:`), que a `/contato` também lê (#268).
 - **Storage key**: id de objeto no bucket, ex. `archive/projetopessoal-camisetacavalo` (Acervo, sem extensão + campo `ext`) ou `hover/langart.jpg`. Páginas não hardcodam a URL final.
 - **Media base URL**: prefixo público das mídias (`PUBLIC_MEDIA_BASE_URL`; padrão: o `r2.dev` do bucket). Não existe mais fallback local `/images/…`.
 - **Mirror (`packages/catalog/db/`)**: cópia versionada do banco usada **só como fixture** de testes e CLIs. Não é fonte nem fallback.

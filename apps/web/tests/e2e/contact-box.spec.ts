@@ -148,14 +148,15 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     }
   });
 
-  for (const [path, footer] of [
+  // O rodapé do /about e os links do card "Let's talk!" do /contato (#268).
+  for (const [path, region] of [
     ['/about', '.about-panel__footer'],
-    ['/contato', '.contato-panel__footer'],
+    ['/contato', '.contato-card__links'],
   ]) {
-    test(`não cobre o rodapé de ${path}`, async ({ page }) => {
+    test(`não cobre o texto do canto de ${path}`, async ({ page }) => {
       await page.goto(path);
       const contact = await toggle(page).boundingBox();
-      const spans = page.locator(`${footer} > span`);
+      const spans = page.locator(`${region} > *`);
       await expect(spans.last()).toBeVisible();
       if (!contact) {
         throw new Error('sem caixa');

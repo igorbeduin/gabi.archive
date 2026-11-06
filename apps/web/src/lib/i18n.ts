@@ -158,6 +158,8 @@ export type UiStrings = {
     instagram: string;
     studioInstagram: string;
   };
+  /** Card "Let's talk!" da `/contato` (#268); o título vem do portfólio, em inglês nos dois idiomas. */
+  contactPage: { title: string; instagram: string; email: string };
 };
 
 /**
@@ -226,6 +228,7 @@ export const UI: Record<Locale, UiStrings> = {
       instagram: 'Instagram',
       studioInstagram: 'Instagram do estúdio',
     },
+    contactPage: { title: "Let's talk!", instagram: 'Instagram', email: 'Email' },
   },
   en: {
     nav: {
@@ -288,6 +291,7 @@ export const UI: Record<Locale, UiStrings> = {
       instagram: 'Instagram',
       studioInstagram: 'Studio Instagram',
     },
+    contactPage: { title: "Let's talk!", instagram: 'Instagram', email: 'Email' },
   },
 };
 

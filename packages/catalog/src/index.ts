@@ -15,7 +15,6 @@ export {
 export {
   type AboutContent,
   AboutContentSchema,
-  CONTACT_EMAIL_PATTERN,
   type ContactInfo,
   ContactSchema,
   type DatabaseIndex,
@@ -24,7 +23,6 @@ export {
   DbDocumentRefSchema,
   type DbProjectRef,
   DbProjectRefSchema,
-  isHttpsUrl,
   parseDatabaseIndex,
   parseSiteConfig,
   type ResolvedSiteConfig,

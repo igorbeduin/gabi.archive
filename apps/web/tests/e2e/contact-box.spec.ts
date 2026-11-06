@@ -115,11 +115,14 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     await page.locator('#nav-trigger').click();
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
 
+    // Primeiro Esc: só o menu. O segundo, logo em seguida (sem esperar o tween
+    // do drawer), já fecha a caixa.
     await page.keyboard.press('Escape');
-    await expect(page.locator('#nav-drawer')).not.toHaveClass(/is-open/);
+    await expect(page.locator('#nav-trigger')).toHaveAttribute('aria-expanded', 'false');
     await expect(panel(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();
+    await expect(page.locator('#nav-drawer')).not.toHaveClass(/is-open/);
   });
 
   test('em inglês o título é "Contact"', async ({ page }) => {

@@ -91,8 +91,9 @@ const links = contactLinks(Astro.props.contact, t);
     const onToggle = () => setOpen(toggle.getAttribute('aria-expanded') !== 'true');
     const onClose = () => setOpen(false, true);
     const onKeyDown = (event: KeyboardEvent) => {
-      // Outro dono do Esc (Lightbox do Acervo, menu da flor) fecha primeiro.
-      const otherOpen = document.querySelector('dialog[open], .nav-drawer.is-open');
+      // Outro dono do Esc (Lightbox do Acervo, menu da flor) fecha primeiro. O
+      // `aria-expanded` da flor muda na hora; a classe do drawer só no fim do tween.
+      const otherOpen = document.querySelector('dialog[open], #nav-trigger[aria-expanded="true"]');
       if (
         event.key === 'Escape' &&
         !event.defaultPrevented &&
@@ -238,6 +239,7 @@ const links = contactLinks(Astro.props.contact, t);
 
     &::before {
       // Texto alternativo vazio: o leitor de tela não lê "estrela".
+      content: '★ ';
       content: '★ ' / '';
       color: $color-bg-pink;
     }

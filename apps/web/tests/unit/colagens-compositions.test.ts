@@ -243,4 +243,22 @@ describe('Colagens compositions', () => {
     expect(board.lastElementChild).toBe(items[1]);
     expect(Number.parseInt(items[1].style.zIndex, 10)).toBeGreaterThan(20);
   });
+
+  it('o pointerdown do slider sobe a peça sem tirá-la do lugar no DOM (#271)', () => {
+    const { board, items } = mountBoard(['flor-suave', 'polaroid']);
+    const slider = items[0]?.querySelector<HTMLInputElement>('[data-colagens-scale]');
+    if (!slider) {
+      throw new Error('missing scale slider');
+    }
+
+    initColagensCompositions(document);
+    pointerDown(slider);
+
+    // Reinserir no DOM no meio do gesto cancela o range no navegador.
+    expect(board.firstElementChild).toBe(items[0]);
+    expect(Number.parseInt(items[0].style.zIndex, 10)).toBeGreaterThan(20);
+    expect(Number.parseInt(items[0].style.zIndex, 10)).toBe(
+      Number.parseInt(board.dataset.colagensStackTop ?? '', 10)
+    );
+  });
 });

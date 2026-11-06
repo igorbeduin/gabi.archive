@@ -242,11 +242,16 @@ function pointerAngleDeg(el: HTMLElement, clientX: number, clientY: number): num
   return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
 }
 
-function bringToFront(el: HTMLElement, board: HTMLElement): void {
+/** Põe a peça acima das outras só pelo `z-index`, sem mexer no DOM. */
+function raiseZ(el: HTMLElement, board: HTMLElement): void {
   const current = Number.parseInt(board.dataset.colagensStackTop ?? '20', 10);
   const next = Number.isFinite(current) ? current + 1 : 21;
   board.dataset.colagensStackTop = String(next);
   el.style.zIndex = String(next);
+}
+
+function bringToFront(el: HTMLElement, board: HTMLElement): void {
+  raiseZ(el, board);
   board.appendChild(el);
 }
 
@@ -509,7 +514,10 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
     'pointerdown',
     (event) => {
       event.stopPropagation();
-      bringToFront(el, board);
+      // Só o `z-index`: reinserir a peça no DOM no meio do `pointerdown`
+      // cancela o gesto do range, e o clique e o arraste do mouse não mudam
+      // o valor (#271). O `z-index` novo já é o maior do palco.
+      raiseZ(el, board);
     },
     { signal }
   );

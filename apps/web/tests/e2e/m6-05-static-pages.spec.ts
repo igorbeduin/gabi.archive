@@ -112,7 +112,8 @@ test.describe('Contato simplificada: card "Let\'s talk!" (#268)', () => {
 
     const links = card.locator('.contato-card__link');
     await expect(links).toHaveCount(2);
-    await expect(links.nth(0)).toHaveText('Instagram');
+    // O texto oculto de nova aba (#279) entra no texto do link.
+    await expect(links.nth(0)).toHaveText('Instagram (abre em nova aba)');
     await expect(links.nth(1)).toHaveText('Email');
     // Mesmos campos `contact` da caixa flutuante (#266), do mirror do fixture.
     await expect(links.nth(0)).toHaveAttribute('href', 'https://instagram.com/PLACEHOLDER_pessoal');

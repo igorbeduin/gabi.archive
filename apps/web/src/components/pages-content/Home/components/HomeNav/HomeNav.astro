@@ -92,7 +92,7 @@ const navStyle = [
   {
     items.map((item) =>
       item.stackedLabel ? (
-        <a href={item.href} class="collage__nav-link collage__nav-trabalhos">
+        <a href={item.href} class="collage__nav-link collage__nav-trabalhos" lang={item.lang}>
           <HaloTitle
             text={item.label}
             tag="span"
@@ -110,7 +110,7 @@ const navStyle = [
           />
         </a>
       ) : (
-        <a href={item.href} class="collage__nav-link">
+        <a href={item.href} class="collage__nav-link" lang={item.lang}>
           <HaloTitle
             text={item.label}
             tag="span"

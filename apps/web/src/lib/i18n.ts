@@ -130,6 +130,8 @@ export type UiStrings = {
   navMenu: { open: string; dialog: string; main: string };
   returnButton: { text: string; label: string };
   skipLink: string;
+  /** Texto oculto dos links que abrem em nova aba (#279), lido só pelo leitor de tela. */
+  newTab: string;
   localeSwitch: { label: string; names: Record<Locale, string> };
   pageTitles: Record<NavKey, string>;
   notFound: { title: string; heading: string };
@@ -185,6 +187,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     returnButton: { text: 'voltar', label: 'Voltar' },
     skipLink: 'Pular para o conteúdo',
+    newTab: '(abre em nova aba)',
     localeSwitch: { label: 'Idioma', names: { pt: 'Português', en: 'English' } },
     pageTitles: {
       home: 'Home',
@@ -249,6 +252,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     returnButton: { text: 'back', label: 'Back' },
     skipLink: 'Skip to content',
+    newTab: '(opens in a new tab)',
     localeSwitch: { label: 'Language', names: { pt: 'Português', en: 'English' } },
     pageTitles: {
       home: 'Home',
@@ -297,6 +301,26 @@ export const UI: Record<Locale, UiStrings> = {
     contactPage: { title: "Let's talk!", instagram: 'Instagram', email: 'Email' },
   },
 };
+
+/**
+ * Rótulos do menu que são inglês de propósito nos dois idiomas (#279). "Home" e
+ * "Branding" são empréstimos correntes em português e ficam de fora.
+ */
+const ENGLISH_NAV_KEYS: ReadonlySet<NavKey> = new Set(['about', 'archive']);
+
+/**
+ * `lang` de um texto de interface que é inglês nos dois idiomas (#279): `'en'` na
+ * página PT, para o leitor de tela não o pronunciar como português; nada na EN,
+ * onde o `<html lang>` já basta. O `<title>` não aceita marcação e fica sem.
+ */
+export function englishLangIn(locale: Locale | undefined): 'en' | undefined {
+  return (locale ?? DEFAULT_LOCALE) === 'en' ? undefined : 'en';
+}
+
+/** `lang` do rótulo de menu `key` na página em `locale` (#279). */
+export function navLangOf(key: NavKey, locale: Locale | undefined): 'en' | undefined {
+  return ENGLISH_NAV_KEYS.has(key) ? englishLangIn(locale) : undefined;
+}
 
 /** Strings of `locale`; PT when it is missing (Storybook renders without the middleware). */
 export function ui(locale: Locale | undefined): UiStrings {

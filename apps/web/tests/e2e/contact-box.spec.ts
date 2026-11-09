@@ -45,10 +45,10 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     const links = panel(page).locator('a');
     await expect(links).toHaveText([
       'gabi@example.com',
-      '@PLACEHOLDER_pessoal',
-      '@PLACEHOLDER_archive',
-      '@PLACEHOLDER_estudio',
-      'example.com/PLACEHOLDER_site',
+      '@PLACEHOLDER_pessoal (abre em nova aba)',
+      '@PLACEHOLDER_archive (abre em nova aba)',
+      '@PLACEHOLDER_estudio (abre em nova aba)',
+      'example.com/PLACEHOLDER_site (abre em nova aba)',
     ]);
     await expect(links.nth(0)).toHaveAttribute('href', 'mailto:gabi@example.com');
     await expect(links.nth(1)).toHaveAttribute('href', 'https://instagram.com/PLACEHOLDER_pessoal');

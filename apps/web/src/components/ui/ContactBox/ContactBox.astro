@@ -16,7 +16,8 @@ interface Props {
   contact?: ContactInfo;
 }
 
-const t = ui(Astro.locals.locale).contact;
+const strings = ui(Astro.locals.locale);
+const t = strings.contact;
 const links = contactLinks(Astro.props.contact, t);
 ---
 
@@ -46,6 +47,7 @@ const links = contactLinks(Astro.props.contact, t);
                 rel={link.external ? 'noopener noreferrer' : undefined}
               >
                 {link.text}
+                {link.external && <span class="visually-hidden"> {strings.newTab}</span>}
               </a>
             </li>
           ))}

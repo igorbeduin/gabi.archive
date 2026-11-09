@@ -50,7 +50,8 @@
     "agent:pretriage": "node scripts/agent/pretriage.mjs",
     "agent:risk": "node scripts/agent/risk.ts",
     "agent:checks": "node scripts/agent/checks.ts",
-    "agent:quality": "node scripts/agent/quality-checks.ts"
+    "agent:quality": "node scripts/agent/quality-checks.ts",
+    "agent:stale-refs": "node scripts/agent/stale-refs.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.6",

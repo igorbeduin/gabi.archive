@@ -438,6 +438,18 @@ export function invariantSignal(
   return section ? sectionSignal(section) : null;
 }
 
+// --- Configuração de conta ------------------------------------------------------------------
+
+/**
+ * Configuração de conta da Cloudflare (#297): bindings (`r2_buckets`, `ratelimits`,
+ * `analytics_engine_datasets`…), `vars`, rotas e domínios, `compatibility_*`, `name` e
+ * `workers_dev` vivem nos `wrangler.*`, e o merge os publica na conta pelo CI. Qualquer mudança
+ * num `wrangler.*`, em qualquer pasta, conta (lado seguro): o PR é sempre merge do dono.
+ */
+export function isAccountConfig(path: string): boolean {
+  return /(?:^|\/)wrangler\.(?:json|jsonc|toml)$/.test(path);
+}
+
 // --- Risco ------------------------------------------------------------------------------------
 
 export interface RiskReason {
@@ -455,6 +467,8 @@ export interface Risk {
   review: 'rápido' | 'padrão' | 'completo';
   /** Mudança nas invariantes (#247): o roteiro casa este campo, nunca o texto do motivo. */
   securityInvariant?: InvariantSignal;
+  /** Configuração de conta nos `wrangler.*` (#297): merge do dono; o roteiro casa este campo. */
+  accountConfig?: true;
 }
 
 const INVARIANT_WHY: Record<InvariantSignal, string> = {
@@ -498,6 +512,9 @@ export function classifyRisk(files: readonly ChangedFile[], inputs: InvariantInp
     } else {
       reasons.push({ path, level: 'médio', why: `código ou configuração${deleted}` });
     }
+    if (isAccountConfig(path)) {
+      reasons.push({ path, level: 'alto', why: 'configuração de conta (merge do dono)' });
+    }
     if (isProse(path)) {
       continue;
     }
@@ -537,6 +554,7 @@ export function classifyRisk(files: readonly ChangedFile[], inputs: InvariantInp
     checks,
     review: level === 'alto' ? 'completo' : level === 'médio' ? 'padrão' : 'rápido',
     ...(signal ? { securityInvariant: signal } : {}),
+    ...(files.some(({ path }) => isAccountConfig(path)) ? { accountConfig: true as const } : {}),
   };
 }
 

@@ -17,6 +17,7 @@ import {
   inGuards,
   inPerimeter,
   invariantSignal,
+  isAccountConfig,
   isAuditReport,
   isManifest,
   literalHosts,
@@ -791,6 +792,65 @@ describe('invariantes de segurança (#247)', () => {
       rmSync(join(dir, 'AGENTS.md'));
       symlinkSync('CLAUDE.md', join(dir, 'AGENTS.md'));
       expect(readInvariantInputs(head, dir).section?.after).toBe(null);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('configuração de conta é merge do dono (#297)', () => {
+  it('isAccountConfig reconhece os wrangler.* e nada mais', () => {
+    expect(isAccountConfig('apps/web/wrangler.jsonc')).toBe(true);
+    expect(isAccountConfig('apps/admin/wrangler.toml')).toBe(true);
+    expect(isAccountConfig('apps/novo/wrangler.json')).toBe(true);
+    expect(isAccountConfig('wrangler.toml')).toBe(true);
+    expect(isAccountConfig('apps/web/astro.config.mjs')).toBe(false);
+    expect(isAccountConfig('apps/web/dist/server/wrangler.json.bak')).toBe(false);
+    expect(isAccountConfig('docs/wrangler.md')).toBe(false);
+    expect(isAccountConfig('apps/web/my-wrangler.toml')).toBe(false);
+  });
+
+  it('classifyRisk dá accountConfig com o wrangler mudado ou apagado, e só com ele', () => {
+    const web = classifyRisk([{ path: 'apps/web/wrangler.jsonc', status: 'M', added: [] }]);
+    expect(web.accountConfig).toBe(true);
+    expect(web.reasons.find((r) => r.why === 'configuração de conta (merge do dono)')).toEqual({
+      path: 'apps/web/wrangler.jsonc',
+      level: 'alto',
+      why: 'configuração de conta (merge do dono)',
+    });
+    const gone = classifyRisk([{ path: 'apps/admin/wrangler.toml', status: 'D', added: [] }]);
+    expect(gone.accountConfig).toBe(true);
+    const other = classifyRisk([
+      { path: 'apps/web/src/pages/index.astro', status: 'M', added: [] },
+    ]);
+    expect('accountConfig' in other).toBe(false);
+    expect('accountConfig' in classifyRisk([])).toBe(false);
+  });
+
+  it('git de verdade: um diff que só muda `vars` no wrangler.jsonc dá accountConfig', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gabi-account-'));
+    const run = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    const config = (value: string) =>
+      `{\n  "name": "gabi-archive",\n  "vars": { "RUM_SAMPLE": "${value}" }\n}\n`;
+    try {
+      run('init', '-q', '-b', 'main');
+      run('config', 'user.email', 't@t');
+      run('config', 'user.name', 't');
+      mkdirSync(join(dir, 'apps/web'), { recursive: true });
+      writeFileSync(join(dir, 'apps/web/wrangler.jsonc'), config('0.1'));
+      run('add', '.');
+      run('commit', '-q', '-m', 'base');
+      const head = resolveBase(['--base', 'HEAD'], dir);
+      expect('accountConfig' in classifyRisk(readChanges(head, dir).files)).toBe(false);
+      writeFileSync(join(dir, 'apps/web/wrangler.jsonc'), config('0.5'));
+      const risk = classifyRisk(readChanges(head, dir).files);
+      expect(risk.accountConfig).toBe(true);
+      expect(risk.review).toBe('completo');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

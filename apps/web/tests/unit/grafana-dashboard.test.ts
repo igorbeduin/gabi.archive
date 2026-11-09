@@ -1,0 +1,215 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { type R2Stats, requestPoint } from '../../src/lib/metrics';
+import { type RumEvent, rumPoint } from '../../src/lib/rum';
+
+// Painel do Grafana como código (#162): `observability/grafana/gabi.json` consulta só os datasets
+// do ADR 015, cada consulta filtra um evento do esquema e só lê as colunas que esse evento grava
+// (contadas no próprio `requestPoint`/`rumPoint`), toda contagem e percentil dos eventos amostrados
+// levam o peso do gabi, e nada de conta ou token no JSON. As consultas do evento `admin` têm as
+// colunas conferidas no admin (`apps/admin/tests/unit/grafana-dashboard.test.ts`): o site não
+// importa o admin.
+
+const repoRoot = resolve(import.meta.dirname, '../../../..');
+const RAW = readFileSync(resolve(repoRoot, 'observability/grafana/gabi.json'), 'utf8');
+const README = readFileSync(resolve(repoRoot, 'observability/README.md'), 'utf8');
+const PLUGIN = 'vertamedia-clickhouse-datasource';
+/** A variável de template `datasource` do painel, como o Grafana a escreve. */
+const DS_VAR = ['$', '{datasource}'].join('');
+
+interface Target {
+  query: string;
+  format: string;
+  datasource: { type: string; uid: string };
+}
+interface Panel {
+  id: number;
+  type: string;
+  title: string;
+  datasource?: { type: string; uid: string };
+  targets?: Target[];
+}
+const dashboard = JSON.parse(RAW) as {
+  id: unknown;
+  uid: string;
+  schemaVersion: number;
+  refresh: string;
+  templating: { list: { name: string; type: string; query: string }[] };
+  links: { url: string }[];
+  panels: Panel[];
+};
+
+const ZERO: R2Stats = { reads: 0, bytes: 0, ms: 0, indexMs: 0 };
+const RUM_SAMPLES: RumEvent[] = [
+  { t: 'vital', page: 'home', name: 'LCP', value: 1, rating: 'good', nav: 'navigate' },
+  { t: 'media', page: 'home', kind: 'image', count: 1, maxMs: 1, totalMs: 1, bytes: 0 },
+  { t: 'longtask', page: 'home', count: 1, totalMs: 1, maxMs: 1 },
+  { t: 'idle', page: 'home', windowMs: 1, frames: 0, framesMs: 0, longtasks: 0, animations: 0 },
+  { t: 'error', page: 'home', message: 'x', file: 'inline', count: 1 },
+];
+
+interface Schema {
+  blobs: number;
+  doubles: number;
+  /** O double de peso (`1/taxa`): o último do evento. */
+  weight: number;
+}
+/** Eventos de cada dataset do ADR 015 e as colunas que gravam. `admin`: conferido no admin. */
+const DATASETS: Record<string, Map<string, Schema | 'admin'>> = {
+  gabi_backend: new Map<string, Schema | 'admin'>([
+    [
+      'request',
+      (() => {
+        const point = requestPoint({
+          pathname: '/',
+          method: 'GET',
+          status: 200,
+          durationMs: 1,
+          r2: ZERO,
+          weight: 1,
+        });
+        const doubles = point.doubles.length;
+        return { blobs: point.blobs.length, doubles, weight: doubles };
+      })(),
+    ],
+    ['admin', 'admin'],
+  ]),
+  gabi_rum: new Map<string, Schema | 'admin'>(
+    RUM_SAMPLES.map((event) => {
+      const point = rumPoint(event, 1);
+      const doubles = point.doubles.length;
+      return [event.t, { blobs: point.blobs.length, doubles, weight: doubles }];
+    })
+  ),
+};
+
+const queries = dashboard.panels.flatMap((panel) =>
+  (panel.targets ?? []).map((target) => ({ panel, target, sql: target.query }))
+);
+
+function tablesOf(sql: string): string[] {
+  return [...sql.matchAll(/\b(?:FROM|JOIN)\s+([\w.]+)/gi)].map((m) => m[1] as string);
+}
+
+function eventsOf(sql: string): string[] {
+  return [...sql.matchAll(/\bblob1 = '(\w+)'/g)].map((m) => m[1] as string);
+}
+
+describe('observability/grafana/gabi.json', () => {
+  it('é um painel Classic com uid fixo, sem id, sem atualização automática', () => {
+    expect(dashboard.id).toBeNull();
+    expect(dashboard.uid).toBe('gabi-archive');
+    expect(dashboard.schemaVersion).toBe(42);
+    expect(dashboard.refresh).toBe('');
+    const ids = dashboard.panels.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('o datasource é uma variável do plugin Altinity, usada por todo painel com consulta', () => {
+    expect(dashboard.templating.list).toEqual([
+      expect.objectContaining({ name: 'datasource', type: 'datasource', query: PLUGIN }),
+    ]);
+    expect(queries.length).toBeGreaterThan(0);
+    for (const { panel, target } of queries) {
+      expect(panel.datasource, panel.title).toEqual({ type: PLUGIN, uid: DS_VAR });
+      expect(target.datasource, panel.title).toEqual({ type: PLUGIN, uid: DS_VAR });
+    }
+  });
+
+  it('cobre os dois datasets e todos os eventos que o issue pede', () => {
+    const seen = new Set(queries.map(({ sql }) => `${tablesOf(sql)[0]}:${eventsOf(sql)[0]}`));
+    for (const key of [
+      'gabi_backend:request',
+      'gabi_backend:admin',
+      'gabi_rum:vital',
+      'gabi_rum:media',
+      'gabi_rum:error',
+    ]) {
+      expect(seen, key).toContain(key);
+    }
+  });
+
+  it('toda consulta lê só um dataset do ADR 015, um evento dele e as colunas dele', () => {
+    for (const { panel, sql } of queries) {
+      const tables = tablesOf(sql);
+      expect(tables, panel.title).toHaveLength(1);
+      const events = DATASETS[tables[0] as string];
+      expect(events, `${panel.title}: dataset ${tables[0]}`).toBeDefined();
+      expect(sql, panel.title).not.toMatch(/\b(?:JOIN|UNION)\b/i);
+      const event = eventsOf(sql);
+      expect(event, panel.title).toHaveLength(1);
+      const schema = events?.get(event[0] as string);
+      expect(schema, `${panel.title}: evento ${event[0]}`).toBeDefined();
+      if (schema === 'admin' || !schema) {
+        continue;
+      }
+      for (const [, kind, n] of sql.matchAll(/\b(blob|double)(\d+)\b/g)) {
+        const max = kind === 'blob' ? schema.blobs : schema.doubles;
+        expect(Number(n), `${panel.title}: ${kind}${n}`).toBeLessThanOrEqual(max);
+        expect(Number(n), `${panel.title}: ${kind}${n}`).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  it('contagem e percentil dos eventos amostrados levam o peso do gabi', () => {
+    for (const { panel, sql } of queries) {
+      const schema = DATASETS[tablesOf(sql)[0] as string]?.get(eventsOf(sql)[0] as string);
+      if (!schema || schema === 'admin') {
+        continue;
+      }
+      // Todo `_sample_interval` vem multiplicado pelo double de peso do evento.
+      const uses = [...sql.matchAll(/_sample_interval(?: \* double(\d+))?/g)];
+      expect(uses.length, panel.title).toBeGreaterThan(0);
+      for (const [use, n] of uses) {
+        expect(Number(n), `${panel.title}: ${use}`).toBe(schema.weight);
+      }
+    }
+  });
+
+  it('filtro de tempo explícito e agregações que respeitam a amostragem', () => {
+    for (const { panel, sql } of queries) {
+      expect(sql, panel.title).toContain(
+        'timestamp >= toDateTime($from) AND timestamp < toDateTime($to)'
+      );
+      // Sob amostragem do WAE, contagem é sum(_sample_interval), nunca count().
+      expect(sql, panel.title).not.toMatch(/\bcount\s*\(/i);
+      // Média e percentil sem peso também erram sob amostragem.
+      expect(sql, panel.title).not.toMatch(/\b(?:avg|median|quantile|quantileExact)\s*\(/i);
+      for (const [call] of sql.matchAll(/quantileExactWeighted\([^)]*\)\([^,]*, [^)]*\)\)?/g)) {
+        expect(call, panel.title).toMatch(/, (?:toUInt32\()?_sample_interval[^,]*\)$/);
+      }
+      expect(sql, panel.title).not.toMatch(/\$timeFilter|\$timeSeries|quantileWeighted\(/);
+    }
+  });
+
+  it('séries temporais começam com a coluna t (ms); tabelas não', () => {
+    for (const { panel, target, sql } of queries) {
+      expect(['time_series', 'table'], panel.title).toContain(target.format);
+      const startsWithT = /^SELECT intDiv\(toUInt32\(timestamp\), \d+\) \* \d+ \* 1000 AS t,/.test(
+        sql
+      );
+      expect(startsWithT, panel.title).toBe(target.format === 'time_series');
+    }
+  });
+
+  it('nenhum id de conta, token ou cabeçalho de autenticação no JSON', () => {
+    expect(RAW).not.toMatch(/[0-9a-f]{32}/i);
+    expect(RAW).not.toMatch(/Bearer|Authorization|api\.cloudflare\.com/i);
+    for (const link of dashboard.links) {
+      expect(link.url).toMatch(/^https:\/\//);
+    }
+  });
+
+  it('nenhum painel interpreta HTML: o texto do banco e do RUM fica como texto', () => {
+    for (const panel of dashboard.panels) {
+      expect(JSON.stringify(panel), panel.title).not.toMatch(/"mode":\s*"html"/);
+    }
+  });
+
+  it('o README cita cada painel', () => {
+    for (const panel of dashboard.panels) {
+      expect(README, panel.title).toContain(panel.title);
+    }
+  });
+});

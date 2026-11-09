@@ -37,22 +37,31 @@ async function mockMusic(page: Page, manifest: unknown | null) {
   );
 }
 
+/**
+ * Navega e espera o player decidir: ele só busca a playlist com a página ociosa, e a decisão
+ * (esconder ou mostrar) sai logo depois da resposta. O `evaluate` final roda numa tarefa depois
+ * do corpo da resposta, quando o `start()` do player já tratou a playlist.
+ */
+async function gotoAndAwaitManifest(page: Page, path: string) {
+  const manifest = page.waitForResponse('**/catalogs/music.manifest.json');
+  await page.goto(path);
+  await (await manifest).finished();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+}
+
 const player = (page: Page) => page.locator('[data-music-player]');
 const toggle = (page: Page) => page.locator('[data-music-toggle]');
 
 test.describe('Music player (#39)', () => {
   test('stays hidden when there is no playlist in R2', async ({ page }) => {
     await mockMusic(page, null);
-    await page.goto('/about');
-    await page.waitForLoadState('load');
-    await page.waitForTimeout(800);
+    await gotoAndAwaitManifest(page, '/about');
     await expect(player(page)).toBeHidden();
   });
 
   test('stays hidden for an empty playlist', async ({ page }) => {
     await mockMusic(page, { ...MANIFEST, order: [], items: {} });
-    await page.goto('/about');
-    await page.waitForTimeout(800);
+    await gotoAndAwaitManifest(page, '/about');
     await expect(player(page)).toBeHidden();
   });
 

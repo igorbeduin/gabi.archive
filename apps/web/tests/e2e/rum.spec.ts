@@ -50,10 +50,10 @@ async function hideUntil(
     .poll(
       async () => {
         await hidePage(page);
-        await page.waitForTimeout(200);
         return ready(all());
       },
-      { timeout: 15_000 }
+      // Entre uma ocultação e a próxima, o intervalo do poll dá tempo de o beacon chegar.
+      { timeout: 15_000, intervals: [200] }
     )
     .toBe(true);
   return all();
@@ -91,7 +91,7 @@ test.describe('RUM ligado', () => {
     await page.waitForLoadState('networkidle');
     // Sem mexer o mouse: espera a home ficar parada e a janela fechar (com folga: ocultar antes
     // de a janela fechar a descarta).
-    await page.waitForTimeout(IDLE_QUIET_MS + IDLE_WINDOW_MS + 3000);
+    await page.waitForTimeout(IDLE_QUIET_MS + IDLE_WINDOW_MS + 3000); // espera-fixa: o objeto do teste é a home ficar parada até a janela de ociosidade fechar
     const events = await hideUntil(page, beacons, (all) => all.some((e) => e.t === 'idle'));
     const idle = events.find((e) => e.t === 'idle');
     expect(idle).toMatchObject({ page: 'home', windowMs: IDLE_WINDOW_MS });
@@ -136,7 +136,7 @@ test.describe('RUM desligado (sem RUM_ENABLED)', () => {
     await page.waitForLoadState('load');
     await expect(page.locator('html')).not.toHaveAttribute('data-rum-sample', /.*/);
     await hidePage(page);
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(1000); // espera-fixa: provar que nenhum beacon sai exige deixar o tempo passar
     expect(beacons).toBe(0);
     const response = await request.post('/api/rum', {
       headers: { origin: baseURL ?? '' },

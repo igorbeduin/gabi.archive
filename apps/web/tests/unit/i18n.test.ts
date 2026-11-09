@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { homeNavItems } from '../../src/lib/home-nav';
 import {
+  englishLangIn,
   htmlLangOf,
   isHomePath,
   localeFromPath,
   localeRedirect,
   localizePath,
+  navLangOf,
   ogLocaleOf,
   preferredLocale,
   stripLocale,
@@ -102,6 +104,29 @@ describe('UI strings', () => {
     expect(UI.en.nav.branding.label).toBe('Branding');
     expect(UI.pt.nav.archive.label).toBe('Archive');
     expect(UI.pt.nav.branding.label).toBe('Branding');
+  });
+
+  it('marca com lang="en" o inglês de propósito só na página PT (#279)', () => {
+    expect(englishLangIn('pt')).toBe('en');
+    expect(englishLangIn(undefined)).toBe('en');
+    expect(englishLangIn('en')).toBeUndefined();
+    expect(navLangOf('about', 'pt')).toBe('en');
+    expect(navLangOf('archive', 'pt')).toBe('en');
+    expect(navLangOf('about', 'en')).toBeUndefined();
+    for (const key of ['home', 'colagens', 'branding', 'trabalhos', 'contato'] as const) {
+      expect(navLangOf(key, 'pt')).toBeUndefined();
+    }
+    expect(
+      homeNavItems('pt')
+        .filter((i) => i.lang === 'en')
+        .map((i) => i.label)
+    ).toEqual(['About me', 'Archive']);
+    expect(homeNavItems('en').some((i) => 'lang' in i)).toBe(false);
+  });
+
+  it('avisa a nova aba nos dois idiomas (#279)', () => {
+    expect(UI.pt.newTab).toBe('(abre em nova aba)');
+    expect(UI.en.newTab).toBe('(opens in a new tab)');
   });
 
   it('builds the Home menu with localized labels and URLs', () => {

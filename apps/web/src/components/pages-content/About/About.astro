@@ -4,7 +4,7 @@
  * no banco de mídia (ADR 010) — prancha 03 / M6-05.
  */
 import { localizeDocument } from '@gabi/catalog';
-import { ui } from '@lib/i18n';
+import { navLangOf, ui } from '@lib/i18n';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
 const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
@@ -12,7 +12,7 @@ const t = ui(Astro.locals.locale);
 ---
 
 <section class="about-panel" tabindex="0">
-  <h1 class="visually-hidden">About me</h1>
+  <h1 class="visually-hidden" lang={navLangOf('about', Astro.locals.locale)}>{t.nav.about.label}</h1>
 
   <div class="about-panel__manifesto">
     {about.manifesto.map((block) =>

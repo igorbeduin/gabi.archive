@@ -14,7 +14,7 @@
  * as cores por rota do HomeNav ficam só na Home. Cores em
  * `NavDrawer.styles.scss`.
  */
-import { localizePath, type NavKey, ui } from '../../../lib/i18n';
+import { localizePath, type NavKey, navLangOf, ui } from '../../../lib/i18n';
 import { NAV_CURRENT_CLASS, type NavDrawerHref, resolveNavCurrent } from '../../../lib/nav-current';
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
 import './NavDrawer.styles.scss';
@@ -44,6 +44,7 @@ const navLinks = navItems.map(({ href, key }) => ({
   link: localizePath(href, locale),
   label: t.nav[key].label,
   stackedLabel: t.nav[key].stacked,
+  lang: navLangOf(key, locale),
 }));
 ---
 
@@ -65,6 +66,7 @@ const navLinks = navItems.map(({ href, key }) => ({
                 href={isCurrent ? undefined : link.link}
                 data-nav-href={link.href}
                 data-nav-link={link.link}
+                lang={link.lang}
                 class:list={[
                   'nav-drawer__link',
                   { 'nav-drawer__link--stacked': Boolean(link.stackedLabel) },

@@ -7,10 +7,11 @@
  * `site.json`; campo vazio não vira link.
  */
 import { localizeDocument } from '@gabi/catalog';
-import { ui } from '@lib/i18n';
+import { englishLangIn, ui } from '@lib/i18n';
 
 const { contact } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
-const t = ui(Astro.locals.locale).contactPage;
+const strings = ui(Astro.locals.locale);
+const t = strings.contactPage;
 
 type CardLink = { key: 'instagram' | 'email'; label: string; href: string; external: boolean };
 const links: CardLink[] = [];
@@ -23,7 +24,9 @@ if (contact?.email) {
 ---
 
 <section class="contato-card" aria-labelledby="contato-card-title">
-  <h1 class="contato-card__title" id="contato-card-title">{t.title}</h1>
+  <h1 class="contato-card__title" id="contato-card-title" lang={englishLangIn(Astro.locals.locale)}>
+    {t.title}
+  </h1>
   {
     links.length > 0 && (
       <ul class="contato-card__links">
@@ -37,6 +40,7 @@ if (contact?.email) {
               rel={link.external ? 'noopener noreferrer' : undefined}
             >
               {link.label}
+              {link.external && <span class="visually-hidden"> {strings.newTab}</span>}
             </a>
           </li>
         ))}

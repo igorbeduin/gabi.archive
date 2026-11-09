@@ -1,6 +1,6 @@
 /**
  * Colagens playground runtime — Drag + Rotate + Resize, always on.
- * Persist uses `COLAGENS_STORAGE_KEY` (`gabi:colagens:v2`) via collage-play-persist.
+ * Persist uses `COLAGENS_STORAGE_KEY` (`gabi:colagens:v3`) via collage-play-persist.
  * Does not import collage-editable.ts.
  */
 
@@ -50,7 +50,8 @@ type PersistHooks = {
 /**
  * Grid das janelas (#273): peça solta só na prancheta. `dropTarget` é a folha;
  * a peça largada com o centro fora dela volta para a sua célula. `onEdit`
- * avisa que a colagem começou (o título some).
+ * avisa que a colagem começou (o título some): só quando uma peça fica solta
+ * na folha, ao largar ou ao restaurar o salvo, nunca num clique sem arraste.
  */
 export type ColagensOptions = {
   dropTarget?: () => Element | null;
@@ -262,6 +263,7 @@ function settle(el: HTMLElement, options: ColagensOptions | undefined): void {
     return;
   }
   el.dataset.loose = 'true';
+  options?.onEdit?.();
 }
 
 function pointerAngleDeg(el: HTMLElement, clientX: number, clientY: number): number {
@@ -349,12 +351,8 @@ function restoreSavedPiece(
   if (piece.z != null) {
     el.style.zIndex = String(piece.z);
   }
-  if (!piece.moved) {
-    return;
-  }
-  settle(el, options);
-  if (el.dataset.loose === 'true') {
-    options?.onEdit?.();
+  if (piece.moved) {
+    settle(el, options);
   }
 }
 
@@ -536,7 +534,6 @@ function bindPiece(
         event.stopPropagation();
         bringToFront(el, board);
         ensurePixelPosition(el, board, state);
-        options?.onEdit?.();
         dragging = true;
         pointerId = event.pointerId;
         startX = event.clientX;

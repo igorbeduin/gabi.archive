@@ -173,8 +173,9 @@
   user-select: none;
 }
 
-// "Faça / Uma / Colagem": a 1ª linha cruza a borda esquerda da folha, a do
-// meio fica no centro, a última cruza a borda direita (página 15).
+// "Faça / Uma / Colagem": as três linhas ficam dentro da folha, em escada
+// (#273). Some quando a colagem começou (uma peça ficou solta na folha) e volta
+// com o "recomeçar".
 .colagens__title {
   position: absolute;
   inset: 0;
@@ -184,6 +185,11 @@
   pointer-events: none;
   user-select: none;
   color: $color-text-dark;
+  transition: opacity $transition-fast $ease-default;
+
+  .colagens[data-editing] & {
+    opacity: 0;
+  }
 
   .dynamic-title__pixel,
   .dynamic-title__display {
@@ -194,8 +200,8 @@
 .colagens__title-line {
   position: absolute;
 
-  // Posições da página 15 (px na prancha 1600×900): "Make" começa em x≈390,
-  // o "A" fica no centro (y≈415), "Collage" termina em x≈1210.
+  // A 1ª linha começa perto da borda esquerda da folha (x≈576 na prancha de
+  // 1600), a do meio fica no centro e a última termina perto da direita.
   &--1 {
     left: 36%;
     top: 21%;
@@ -210,16 +216,6 @@
   &--3 {
     right: 36%;
     top: 62%;
-  }
-}
-
-.colagens__title {
-  transition: opacity $transition-fast $ease-default;
-
-  // Some quando a colagem começou (uma peça saiu do grid) e volta com o
-  // "recomeçar" (#273).
-  .colagens[data-editing] & {
-    opacity: 0;
   }
 }
 

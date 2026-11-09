@@ -391,12 +391,13 @@ test.describe('Colagens playground', () => {
     const back = (await piece.locator('[data-colagens-visual]').boundingBox()) as Box;
     expect(Math.abs(back.x - cell.x) + Math.abs(back.y - cell.y)).toBeLessThan(2);
     await expect(piece).not.toHaveAttribute('data-loose', 'true');
-    // A colagem começou: o título sumiu.
-    await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '0');
+    // Voltou para o grid: a colagem não começou, o título fica.
+    await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '1');
 
-    // Na folha: fica solta, e continua solta depois do reload, com o título escondido.
+    // Na folha: fica solta e o título some, também depois do reload.
     await dragPieceToSheet(page, id);
     await expect(piece).toHaveAttribute('data-loose', 'true');
+    await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '0');
     await page.reload();
     await expect(piece).toHaveAttribute('data-loose', 'true');
     await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '0');

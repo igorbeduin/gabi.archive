@@ -6,8 +6,9 @@
  */
 
 /**
- * `:v2` desde as bandejas (#34): o palco mudou de quadrado para 16:9, então o
- * arranjo salvo antes não vale mais. A chave antiga é apagada no init.
+ * `:v3` desde o grid das janelas (#273): as peças começam em células, então o
+ * arranjo da prancha 16:9 (`:v2`, #34) e o do palco quadrado (sem sufixo) não
+ * valem mais. As chaves antigas são apagadas no init.
  */
 export const COLAGENS_STORAGE_KEY = 'gabi:colagens:v3';
 export const COLAGENS_LEGACY_STORAGE_KEYS = ['gabi:colagens', 'gabi:colagens:v2'] as const;

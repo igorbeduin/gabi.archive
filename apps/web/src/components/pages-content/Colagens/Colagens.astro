@@ -9,7 +9,9 @@
  * num grid dentro de duas janelas rosa, uma de cada lado (#273,
  * `colagens-layout.ts`); solta, só na prancheta: largada fora dela, volta para
  * a sua célula. O título some quando a colagem começa e volta com o
- * "recomeçar". Layout persists in localStorage (`COLAGENS_STORAGE_KEY`).
+ * "recomeçar". No grid, toda peça tem escala 1 (a do catálogo a tiraria da
+ * célula); girar e escalar são da folha. Layout persists in localStorage
+ * (`COLAGENS_STORAGE_KEY`).
  */
 import { listColagensEntries } from '@gabi/catalog/fetch';
 import { ui } from '@lib/i18n';
@@ -118,11 +120,11 @@ function pieceStyle(layout: PieceLayout): string {
             id={piece.id}
             class="colagens__piece"
             rotation={layout.rotation}
-            scale={piece.scale}
+            scale={1}
             style={pieceStyle(layout)}
           >
             <RotateComposition slot="chrome" id={piece.id} />
-            <ResizeComposition slot="chrome" id={piece.id} scale={piece.scale} />
+            <ResizeComposition slot="chrome" id={piece.id} scale={1} />
             <span
               class="colagens__crop"
               style={`aspect-ratio:${layout.crop.aspect}`}

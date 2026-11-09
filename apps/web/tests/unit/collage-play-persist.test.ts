@@ -10,9 +10,11 @@ import {
 
 describe('collage play persist', () => {
   it('uses a namespaced key that does not collide with gabi-debug', () => {
-    // :v2 desde o palco 16:9 das bandejas (#34); a chave antiga é apagada.
-    expect(COLAGENS_STORAGE_KEY).toBe('gabi:colagens:v2');
+    // :v3 desde o grid das janelas (#273); as chaves antigas são apagadas.
+    expect(COLAGENS_STORAGE_KEY).toBe('gabi:colagens:v3');
     expect(COLAGENS_LEGACY_STORAGE_KEYS).toContain('gabi:colagens');
+    // Arranjo do layout antigo (prancha da #34) não serve no grid (#273).
+    expect(COLAGENS_LEGACY_STORAGE_KEYS).toContain('gabi:colagens:v2');
     expect(COLAGENS_STORAGE_KEY).not.toBe('gabi-debug');
   });
 

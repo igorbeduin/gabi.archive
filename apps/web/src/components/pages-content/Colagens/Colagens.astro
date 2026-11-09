@@ -4,12 +4,12 @@
  *
  * Each piece is DragComposition (grab-to-move) + RotateComposition (icon above)
  * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
- * Pieces start in two side trays on a 16:9 stage (#34, `colagens-layout.ts`);
- * the centre holds the sheet (#35): white 2:3 card, star pin and the title,
- * all below the pieces and transparent to the pointer. As duas bandejas ganham
- * uma zona rosa (#273), também decoração por baixo das peças; três protótipos
- * por `?bandeja=1|2|3` até o dono escolher. Layout persists in localStorage
- * (`COLAGENS_STORAGE_KEY`).
+ * O centro do palco 16:9 é a prancheta (#35, #273): folha branca 2:3, alfinete
+ * e título, por baixo das peças e transparentes ao ponteiro. As peças começam
+ * num grid dentro de duas janelas rosa, uma de cada lado (#273,
+ * `colagens-layout.ts`); solta, só na prancheta: largada fora dela, volta para
+ * a sua célula. O título some quando a colagem começa e volta com o
+ * "recomeçar". Layout persists in localStorage (`COLAGENS_STORAGE_KEY`).
  */
 import { listColagensEntries } from '@gabi/catalog/fetch';
 import { ui } from '@lib/i18n';
@@ -26,7 +26,6 @@ import {
   stagePct,
   TRAYS,
 } from './colagens-layout';
-import { trayVariant } from './colagens-tray';
 import './Colagens.styles.scss';
 
 const manifest = await Astro.locals.db.catalog('colagens');
@@ -36,7 +35,6 @@ const stackTop = colagensStackTop(layouts);
 
 const sheetStyle = `left:${SHEET_PCT.left}%;top:${SHEET_PCT.top}%;width:${SHEET_PCT.width}%;height:${SHEET_PCT.height}%`;
 
-const variant = trayVariant(Astro.url.searchParams.get('bandeja'));
 const trays = (['left', 'right'] as const).map((side) => ({ side, style: rectStyle(TRAYS[side]) }));
 
 function rectStyle(rect: Rect): string {
@@ -78,19 +76,16 @@ function pieceStyle(layout: PieceLayout): string {
     {
       trays.map((tray) => (
         <div
-          class={`colagens__tray colagens__tray--${tray.side} colagens__tray--v${variant}`}
+          class={`colagens__tray colagens__tray--${tray.side}`}
           data-colagens-tray={tray.side}
-          data-tray-variant={variant}
           style={tray.style}
           aria-hidden="true"
         >
-          {variant === 3 && (
-            <span class="colagens__tray-bar">
-              <span class="colagens__tray-button" />
-              <span class="colagens__tray-button" />
-              <span class="colagens__tray-button" />
-            </span>
-          )}
+          <span class="colagens__tray-bar">
+            <span class="colagens__tray-button" />
+            <span class="colagens__tray-button" />
+            <span class="colagens__tray-button" />
+          </span>
         </div>
       ))
     }
@@ -190,10 +185,19 @@ function pieceStyle(layout: PieceLayout): string {
     for (const key of COLAGENS_LEGACY_STORAGE_KEYS) {
       clearCollagePlayPersist(key);
     }
-    const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY);
+    // Grid das janelas (#273): solta, só na folha; o título some quando a
+    // colagem começa e volta com o "recomeçar".
+    delete root.dataset.editing;
+    const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY, {
+      dropTarget: () => root.querySelector('[data-colagens-sheet]'),
+      onEdit: () => {
+        root.dataset.editing = 'true';
+      },
+    });
     const resetBtn = root.querySelector<HTMLButtonElement>('[data-colagens-reset]');
     const onReset = () => {
       resetColagensCompositions(root, COLAGENS_STORAGE_KEY);
+      delete root.dataset.editing;
     };
     resetBtn?.addEventListener('click', onReset);
 

@@ -117,44 +117,26 @@
   pointer-events: none;
 }
 
-// Bandejas (#273): zona de assets dos dois lados da prancheta, no rosa do
-// "About me" da Home. Decoração: por baixo das peças e da prancheta, não
-// recebe o ponteiro e fica fora da folha (a exportação recorta a folha, #36).
-// Três protótipos por `?bandeja=1|2|3` até o dono escolher.
+// Bandejas (#273): duas janelas de Windows antigo, uma de cada lado da
+// prancheta, no rosa do "About me" da Home, com véu e traço translúcidos (dono,
+// 09/11/2026: a janela do protótipo 3 com as cores do protótipo 2). As peças
+// ficam num grid dentro delas (`colagens-layout.ts`). Decoração: por baixo
+// das peças, não recebe o ponteiro e fica fora da folha (a exportação recorta
+// a folha, #36).
 .colagens__tray {
   position: absolute;
   z-index: 0;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
+  background-color: color-mix(in srgb, $colagens-tray 16%, transparent);
+  border: 0.19cqw solid $colagens-tray;
+  box-shadow: 0.38cqw 0.38cqw 0 color-mix(in srgb, $colagens-tray 35%, transparent);
   pointer-events: none;
   user-select: none;
 }
 
-// 1 · Faixa chapada: o rosa cheio, cantos da prancheta.
-.colagens__tray--v1 {
-  background-color: $colagens-tray;
-  border-radius: 1.9cqw;
-}
-
-// 2 · Moldura: contorno tracejado no rosa sobre um véu rosa bem leve.
-.colagens__tray--v2 {
-  background-color: color-mix(in srgb, $colagens-tray 16%, transparent);
-  border: 0.32cqw dashed $colagens-tray;
-  border-radius: 1.9cqw;
-}
-
-// 3 · Janela antiga: barra de título no rosa com três botões quadrados,
-// corpo no rosa pastel do About, bordas em relevo de Windows antigo.
-.colagens__tray--v3 {
-  display: flex;
-  flex-direction: column;
-  background-color: $color-bg-pink;
-  border: 0.19cqw solid $color-text-dark;
-  box-shadow:
-    inset 0.25cqw 0.25cqw 0 $color-sheet,
-    inset -0.25cqw -0.25cqw 0 color-mix(in srgb, $color-text-dark 35%, transparent),
-    0.38cqw 0.38cqw 0 $color-text-dark;
-}
-
+// Barra de título: 1,9cqw + 2 × 0,3cqw = 2,5cqw = `TRAY_BAR` (40px de 1600).
 .colagens__tray-bar {
   display: flex;
   flex: 0 0 auto;
@@ -164,10 +146,10 @@
   height: 1.9cqw;
   margin: 0.3cqw;
   padding: 0 0.3cqw;
-  background-color: $colagens-tray;
-  border-bottom: 0.13cqw solid $color-text-dark;
+  background-color: color-mix(in srgb, $colagens-tray 55%, transparent);
+  border-bottom: 0.13cqw solid $colagens-tray;
 
-  // Botões no lado da prancheta: os cantos de fora são do menu e do voltar.
+  // Botões no lado da prancheta, como a janela da esquerda espelhada.
   .colagens__tray--right & {
     justify-content: flex-start;
   }
@@ -176,8 +158,8 @@
 .colagens__tray-button {
   width: 1.1cqw;
   height: 1.1cqw;
-  background-color: $color-sheet;
-  border: 0.13cqw solid $color-text-dark;
+  background-color: color-mix(in srgb, $color-sheet 70%, transparent);
+  border: 0.13cqw solid $colagens-tray;
 }
 
 // Alfinete-estrela, decoração fixa no meio da borda de cima.
@@ -215,8 +197,8 @@
   // Posições da página 15 (px na prancha 1600×900): "Make" começa em x≈390,
   // o "A" fica no centro (y≈415), "Collage" termina em x≈1210.
   &--1 {
-    left: 24.4%;
-    top: 23%;
+    left: 36%;
+    top: 21%;
   }
 
   &--2 {
@@ -226,13 +208,29 @@
   }
 
   &--3 {
-    right: 24.4%;
-    top: 60%;
+    right: 36%;
+    top: 62%;
+  }
+}
+
+.colagens__title {
+  transition: opacity $transition-fast $ease-default;
+
+  // Some quando a colagem começou (uma peça saiu do grid) e volta com o
+  // "recomeçar" (#273).
+  .colagens[data-editing] & {
+    opacity: 0;
   }
 }
 
 .colagens__piece {
   position: absolute;
+
+  // No grid das janelas, a peça só se arrasta: girar e escalar são da
+  // prancheta (#273).
+  &:not([data-loose]) .drag-composition__chrome {
+    display: none;
+  }
 }
 
 // Caixa do desenho visível; o PNG (com margem transparente) entra recortado,

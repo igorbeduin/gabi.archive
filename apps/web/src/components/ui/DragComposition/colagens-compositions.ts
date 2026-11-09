@@ -47,6 +47,16 @@ type PersistHooks = {
   commit: (when: 'now' | 'soon') => void;
 };
 
+/**
+ * Grid das janelas (#273): peça solta só na prancheta. `dropTarget` é a folha;
+ * a peça largada com o centro fora dela volta para a sua célula. `onEdit`
+ * avisa que a colagem começou (o título some).
+ */
+export type ColagensOptions = {
+  dropTarget?: () => Element | null;
+  onEdit?: () => void;
+};
+
 const pieceOrigins = new WeakMap<HTMLElement, PieceOrigin>();
 const boardOrigins = new WeakMap<HTMLElement, BoardOrigin>();
 const pieceStates = new WeakMap<HTMLElement, PieceState>();
@@ -231,7 +241,27 @@ function restorePieceOrigin(el: HTMLElement): void {
   state.positioned = false;
   state.x = 0;
   state.y = 0;
+  delete el.dataset.loose;
   applyVisual(el, state);
+}
+
+/** O centro do desenho da peça está dentro da folha? */
+function centerInside(el: HTMLElement, target: Element): boolean {
+  const rect = (getVisual(el) ?? el).getBoundingClientRect();
+  const area = target.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  return cx >= area.left && cx <= area.right && cy >= area.top && cy <= area.bottom;
+}
+
+/** Depois de largar (ou de restaurar o salvo): fica solta na folha ou volta ao grid. */
+function settle(el: HTMLElement, options: ColagensOptions | undefined): void {
+  const target = options?.dropTarget?.();
+  if (target && !centerInside(el, target)) {
+    restorePieceOrigin(el);
+    return;
+  }
+  el.dataset.loose = 'true';
 }
 
 function pointerAngleDeg(el: HTMLElement, clientX: number, clientY: number): number {
@@ -297,38 +327,66 @@ function snapshotLayout(board: HTMLElement): CollagePlayPersistV1 {
   };
 }
 
-function applyLayout(board: HTMLElement, data: CollagePlayPersistV1): void {
+/** Uma peça do arranjo salvo: posição, giro, escala, camada e, se saiu do grid, onde parou. */
+function restoreSavedPiece(
+  el: HTMLElement,
+  board: HTMLElement,
+  piece: CollagePlayPersistV1['pieces'][number],
+  ratio: { sx: number; sy: number },
+  options?: ColagensOptions
+): void {
+  const state = getState(el);
+  if (piece.moved) {
+    state.x = piece.x * ratio.sx;
+    state.y = piece.y * ratio.sy;
+    state.positioned = true;
+    applyLockedPosition(el, board, state);
+  }
+  applyRotation(el, state, piece.rotation);
+  if (piece.scale != null) {
+    applyScale(el, state, piece.scale);
+  }
+  if (piece.z != null) {
+    el.style.zIndex = String(piece.z);
+  }
+  if (!piece.moved) {
+    return;
+  }
+  settle(el, options);
+  if (el.dataset.loose === 'true') {
+    options?.onEdit?.();
+  }
+}
+
+function applyLayout(
+  board: HTMLElement,
+  data: CollagePlayPersistV1,
+  options?: ColagensOptions
+): void {
   const rect = board.getBoundingClientRect();
-  const sx = data.w > 0 && rect.width > 0 ? rect.width / data.w : 1;
-  const sy = data.h > 0 && rect.height > 0 ? rect.height / data.h : 1;
+  const ratio = {
+    sx: data.w > 0 && rect.width > 0 ? rect.width / data.w : 1,
+    sy: data.h > 0 && rect.height > 0 ? rect.height / data.h : 1,
+  };
   const items = [...board.querySelectorAll<HTMLElement>('[data-colagens-piece]')];
   const byId = new Map(items.map((el) => [el.dataset.colagensPiece ?? '', el]));
 
   for (const piece of data.pieces) {
     const el = byId.get(piece.id);
-    if (!el) {
-      continue;
-    }
-    const state = getState(el);
-    if (piece.moved) {
-      state.x = piece.x * sx;
-      state.y = piece.y * sy;
-      state.positioned = true;
-      applyLockedPosition(el, board, state);
-    }
-    applyRotation(el, state, piece.rotation);
-    if (piece.scale != null) {
-      applyScale(el, state, piece.scale);
-    }
-    if (piece.z != null) {
-      el.style.zIndex = String(piece.z);
+    if (el) {
+      restoreSavedPiece(el, board, piece, ratio, options);
     }
   }
 
   board.dataset.colagensStackTop = String(data.stackTop);
 }
 
-function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks): void {
+function bindPiece(
+  el: HTMLElement,
+  board: HTMLElement,
+  persist?: PersistHooks,
+  options?: ColagensOptions
+): void {
   if (el.dataset.colagensBound === 'true') {
     return;
   }
@@ -457,6 +515,7 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('pointercancel', endDrag);
+      settle(el, options);
       persist?.commit('now');
     };
 
@@ -477,6 +536,7 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
         event.stopPropagation();
         bringToFront(el, board);
         ensurePixelPosition(el, board, state);
+        options?.onEdit?.();
         dragging = true;
         pointerId = event.pointerId;
         startX = event.clientX;
@@ -549,7 +609,8 @@ function bindPiece(el: HTMLElement, board: HTMLElement, persist?: PersistHooks):
 
 export function initColagensCompositions(
   root: ParentNode = document,
-  persistKey?: string
+  persistKey?: string,
+  options?: ColagensOptions
 ): () => void {
   const board = findBoard(root);
   if (!board) {
@@ -578,13 +639,13 @@ export function initColagensCompositions(
   const flushPersist = () => persist?.commit('now');
 
   for (const item of items) {
-    bindPiece(item, board, persist);
+    bindPiece(item, board, persist, options);
   }
 
   if (persistKey) {
     const stored = readCollagePlayPersist(persistKey);
     if (stored) {
-      applyLayout(board, stored);
+      applyLayout(board, stored, options);
     }
     window.addEventListener('pagehide', flushPersist);
   }

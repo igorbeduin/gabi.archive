@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Locator, type Page, test } from './fixtures/test';
+import { expect, type Page, test } from './fixtures/test';
 
 const manifestPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -19,33 +19,34 @@ const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ColagensManif
 const pieceIds = manifest.background
   ? [...manifest.order, manifest.background.key.split('/').pop() as string]
   : manifest.order;
-const STORAGE_KEY = 'gabi:colagens:v2';
+const STORAGE_KEY = 'gabi:colagens:v3';
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** O rosa do "About me" da Home: no fundo (1), no contorno (2), na barra (3). */
-const TRAY_PINK_PART = {
-  '1': ['', 'background-color'],
-  '2': ['', 'border-top-color'],
-  '3': ['.colagens__tray-bar', 'background-color'],
-} as const;
+/** Arrasta a peça do centro do desenho até o ponto (x, y) da tela. */
+async function dragPieceTo(page: Page, id: string, x: number, y: number) {
+  const grab = (await page
+    .locator(`[data-colagens-piece="${id}"] [data-colagens-visual]`)
+    .boundingBox()) as Box;
+  await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+}
 
-async function expectTray(
-  tray: Locator,
-  side: 'left' | 'right',
-  variant: '1' | '2' | '3',
-  sheet: Box
-) {
-  await expect(tray).toBeVisible();
-  await expect(tray).toHaveAttribute('aria-hidden', 'true');
-  await expect(tray).toHaveCSS('pointer-events', 'none');
-  const [part, property] = TRAY_PINK_PART[variant];
-  await expect(part ? tray.locator(part).first() : tray).toHaveCSS(property, 'rgb(247, 149, 230)');
-  // Fora da folha: a exportação recorta a folha, então a bandeja não sai no PNG (#36).
-  const box = (await tray.boundingBox()) as Box;
-  const outside = side === 'left' ? box.x + box.width < sheet.x : box.x > sheet.x + sheet.width;
-  expect(outside, `bandeja ${side} fora da folha`).toBe(true);
-  expect(box.width).toBeGreaterThan(sheet.width * 0.9);
+/** Leva a peça para um ponto da folha (frações da folha; padrão: o meio). */
+async function dragPieceToSheet(page: Page, id: string, fx = 0.5, fy = 0.5) {
+  const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+  await dragPieceTo(page, id, sheet.x + sheet.width * fx, sheet.y + sheet.height * fy);
+}
+
+function inside(inner: Box, outer: Box, eps = 1) {
+  return (
+    inner.x >= outer.x - eps &&
+    inner.y >= outer.y - eps &&
+    inner.x + inner.width <= outer.x + outer.width + eps &&
+    inner.y + inner.height <= outer.y + outer.height + eps
+  );
 }
 
 /** O que está sob o centro de cada peça: nunca a bandeja. */
@@ -141,22 +142,20 @@ test.describe('Colagens playground', () => {
     const second = page.locator(`[data-colagens-piece="${secondId}"]`);
     const firstVisual = first.locator('[data-colagens-visual]');
 
-    await expect(first.locator('[data-colagens-rotate]')).toBeVisible();
-    await expect(first.locator('[data-colagens-scale]')).toBeVisible();
+    // No grid da janela, a peça só se arrasta: girar e escalar são da folha (#273).
+    await expect(first.locator('[data-colagens-rotate]')).toBeHidden();
+    await expect(first.locator('[data-colagens-scale]')).toBeHidden();
 
     const before = await first.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, z: el.style.zIndex };
     });
 
-    // Arrasta a partir do centro do desenho (o ponto que o hover agarra).
-    const grab = await firstVisual.boundingBox();
-    const gx = (grab?.x ?? 0) + (grab?.width ?? 0) / 2;
-    const gy = (grab?.y ?? 0) + (grab?.height ?? 0) / 2;
-    await page.mouse.move(gx, gy);
-    await page.mouse.down();
-    await page.mouse.move(gx - 80, gy + 60, { steps: 4 });
-    await page.mouse.up();
+    // Arrasta a partir do centro do desenho (o ponto que o hover agarra) para a folha.
+    await expect(firstVisual).toBeVisible();
+    await dragPieceToSheet(page, firstId);
+    await expect(first.locator('[data-colagens-rotate]')).toBeVisible();
+    await expect(first.locator('[data-colagens-scale]')).toBeVisible();
 
     const after = await first.evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -165,37 +164,21 @@ test.describe('Colagens playground', () => {
 
     expect(Math.abs(after.x - before.x) + Math.abs(after.y - before.y)).toBeGreaterThan(20);
 
-    const parseZ = (el: HTMLElement) => {
-      const z = getComputedStyle(el).zIndex;
-      const n = Number.parseInt(z, 10);
-      return Number.isFinite(n) ? n : 0;
-    };
-
-    const secondZ = await second.evaluate(parseZ);
-    await second.locator('[data-colagens-visual]').evaluate((el) => {
-      el.dispatchEvent(
-        new PointerEvent('pointerdown', {
-          bubbles: true,
-          cancelable: true,
-          button: 0,
-          pointerId: 1,
-          clientX: 1,
-          clientY: 1,
-        })
-      );
-      el.dispatchEvent(
-        new PointerEvent('pointerup', {
-          bubbles: true,
-          cancelable: true,
-          button: 0,
-          pointerId: 1,
-          clientX: 1,
-          clientY: 1,
-        })
+    // A segunda peça largada por cima da primeira na folha fica no topo da pilha.
+    await dragPieceToSheet(page, secondId);
+    const hit = await page.evaluate(() => {
+      const s = (
+        document.querySelector('[data-colagens-sheet]') as HTMLElement
+      ).getBoundingClientRect();
+      return (
+        document
+          .elementFromPoint(s.left + s.width / 2, s.top + s.height / 2)
+          ?.closest<HTMLElement>('[data-colagens-piece]')?.dataset.colagensPiece ?? null
       );
     });
-    const secondZAfter = await second.evaluate(parseZ);
-    expect(secondZAfter).toBeGreaterThan(secondZ);
+    expect(hit).toBe(secondId);
+    const z = (el: HTMLElement) => Number.parseInt(getComputedStyle(el).zIndex, 10);
+    expect(await second.evaluate(z)).toBeGreaterThan(await first.evaluate(z));
   });
 
   test('persists layout across reload and recomeçar restores the initial collage', async ({
@@ -218,13 +201,8 @@ test.describe('Colagens playground', () => {
       return { x: r.left, y: r.top, z: el.style.zIndex, scale: el.dataset.scale };
     });
 
-    const grab = await visual.boundingBox();
-    const gx = (grab?.x ?? 0) + (grab?.width ?? 0) / 2;
-    const gy = (grab?.y ?? 0) + (grab?.height ?? 0) / 2;
-    await page.mouse.move(gx, gy);
-    await page.mouse.down();
-    await page.mouse.move(gx - 90, gy + 70, { steps: 4 });
-    await page.mouse.up();
+    await expect(visual).toBeVisible();
+    await dragPieceToSheet(page, pieceId, 0.4, 0.6);
     // A escala muda com o mouse no slider, como a visitante faz (#271).
     const sliderBox = await slider.boundingBox();
     await page.mouse.click(
@@ -286,6 +264,9 @@ test.describe('Colagens playground', () => {
         const r = el.getBoundingClientRect();
         return { x: r.left, y: r.top, rotation: el.dataset.rotation, scale: el.dataset.scale };
       });
+    // O slider aparece com a peça solta na folha (#273).
+    await dragPieceToSheet(page, pieceId);
+    await expect(slider).toBeVisible();
     const initial = await readPiece();
     expect(initial.scale).toBe('1');
 
@@ -336,11 +317,11 @@ test.describe('Colagens playground', () => {
     await expect(slider).toHaveValue(String(chosen));
   });
 
-  test('pieces start in the side trays, leaving the centre for the sheet (#34)', async ({
+  test('pieces start in the grid of the two windows, leaving the sheet free (#273)', async ({
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'trays are the desktop layout');
+    test.skip(isMobile, 'the windows are the desktop layout (#105)');
     for (const [width, height] of [
       [1366, 768],
       [1600, 900],
@@ -350,34 +331,82 @@ test.describe('Colagens playground', () => {
       await page.goto('/colagens');
       const board = await page.locator('.colagens__board').boundingBox();
       expect(board).toBeTruthy();
-      const stage = board as { x: number; y: number; width: number; height: number };
+      const stage = board as Box;
       // O palco cabe inteiro na viewport travada.
       expect(stage.x).toBeGreaterThanOrEqual(-1);
       expect(stage.y).toBeGreaterThanOrEqual(-1);
       expect(stage.x + stage.width).toBeLessThanOrEqual(width + 1);
       expect(stage.y + stage.height).toBeLessThanOrEqual(height + 1);
 
-      const centres = await page.locator('[data-colagens-piece]').evaluateAll((els) =>
+      const trays = await Promise.all(
+        (['left', 'right'] as const).map(
+          async (side) =>
+            (await page.locator(`[data-colagens-tray="${side}"]`).boundingBox()) as Box
+        )
+      );
+      const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+      const boxes = await page.locator('[data-colagens-piece]').evaluateAll((els) =>
         els.map((el) => {
-          const r = el.getBoundingClientRect();
+          const r = (
+            el.querySelector('[data-colagens-visual]') as HTMLElement
+          ).getBoundingClientRect();
           return {
             id: (el as HTMLElement).dataset.colagensPiece,
-            x: r.left + r.width / 2,
-            y: r.top + r.height / 2,
+            box: { x: r.left, y: r.top, width: r.width, height: r.height },
           };
         })
       );
-      for (const centre of centres) {
-        const rx = (centre.x - stage.x) / stage.width;
-        const ry = (centre.y - stage.y) / stage.height;
-        // Dentro do palco e fora do miolo da prancheta (40–60 %).
-        expect(rx, `${centre.id} @${width}`).toBeGreaterThan(0);
-        expect(rx, `${centre.id} @${width}`).toBeLessThan(1);
-        expect(ry, `${centre.id} @${width}`).toBeGreaterThan(0);
-        expect(ry, `${centre.id} @${width}`).toBeLessThan(1);
-        expect(rx > 0.4 && rx < 0.6, `${centre.id} no miolo @${width}`).toBe(false);
+      for (const { id, box } of boxes) {
+        expect(
+          trays.some((tray) => inside(box, tray)),
+          `${id} dentro de uma janela @${width}`
+        ).toBe(true);
+        expect(
+          box.x + box.width < sheet.x || box.x > sheet.x + sheet.width,
+          `${id} @${width}`
+        ).toBe(true);
       }
     }
+  });
+
+  test('a piece leaves the grid only to the sheet; the title hides until recomeçar (#273)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/colagens');
+    await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+    await page.reload();
+    const title = page.getByRole('heading', { level: 2, name: 'Faça Uma Colagem' });
+    await expect(title).toBeVisible();
+
+    const id = pieceIds[0] as string;
+    const piece = page.locator(`[data-colagens-piece="${id}"]`);
+    const cell = (await piece.locator('[data-colagens-visual]').boundingBox()) as Box;
+
+    // Largada fora da folha (no meio do caminho até a outra janela): volta à célula.
+    const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+    await dragPieceTo(page, id, sheet.x - 8, sheet.y + sheet.height / 2);
+    const back = (await piece.locator('[data-colagens-visual]').boundingBox()) as Box;
+    expect(Math.abs(back.x - cell.x) + Math.abs(back.y - cell.y)).toBeLessThan(2);
+    await expect(piece).not.toHaveAttribute('data-loose', 'true');
+    // A colagem começou: o título sumiu.
+    await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '0');
+
+    // Na folha: fica solta, e continua solta depois do reload, com o título escondido.
+    await dragPieceToSheet(page, id);
+    await expect(piece).toHaveAttribute('data-loose', 'true');
+    await page.reload();
+    await expect(piece).toHaveAttribute('data-loose', 'true');
+    await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '0');
+
+    // Recomeçar: a peça volta à célula e o título volta.
+    await page.getByRole('button', { name: 'recomeçar' }).click({ force: true });
+    await expect(piece).not.toHaveAttribute('data-loose', 'true');
+    await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '1');
+    const reset = (await piece.locator('[data-colagens-visual]').boundingBox()) as Box;
+    expect(Math.abs(reset.x - cell.x) + Math.abs(reset.y - cell.y)).toBeLessThan(2);
   });
 
   test('drops the arrangement saved for the old square stage', async ({ page }) => {
@@ -388,8 +417,16 @@ test.describe('Colagens playground', () => {
         JSON.stringify({ v: 1, w: 500, h: 500, stackTop: 20, pieces: [] })
       )
     );
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'gabi:colagens:v2',
+        JSON.stringify({ v: 1, w: 1600, h: 900, stackTop: 20, pieces: [] })
+      )
+    );
     await page.reload();
     expect(await page.evaluate(() => localStorage.getItem('gabi:colagens'))).toBeNull();
+    // O arranjo da prancha antiga (#34) também sai: as peças começam no grid (#273).
+    expect(await page.evaluate(() => localStorage.getItem('gabi:colagens:v2'))).toBeNull();
   });
 
   test('the sheet: white 2:3 card, star pin and a title that does not block (#35)', async ({
@@ -428,13 +465,13 @@ test.describe('Colagens playground', () => {
     // Nome acessível do título visível (o DynamicTitle duplica o texto no DOM).
     await expect(page.getByRole('heading', { level: 2, name: 'Faça Uma Colagem' })).toBeVisible();
     await expect(title).toHaveCSS('pointer-events', 'none');
-    // A primeira linha cruza a borda esquerda da folha; a última, a direita.
-    const first = (await page.locator('.colagens__title-line--1').boundingBox()) as typeof box;
-    const last = (await page.locator('.colagens__title-line--3').boundingBox()) as typeof box;
-    expect(first.x).toBeLessThan(box.x);
-    expect(first.x + first.width).toBeGreaterThan(box.x);
-    expect(last.x).toBeLessThan(box.x + box.width);
-    expect(last.x + last.width).toBeGreaterThan(box.x + box.width);
+    // As três linhas ficam dentro da folha, longe das janelas (#273).
+    for (const line of [1, 2, 3]) {
+      const lineBox = (await page
+        .locator(`.colagens__title-line--${line}`)
+        .boundingBox()) as typeof box;
+      expect(inside(lineBox, box), `linha ${line} dentro da folha`).toBe(true);
+    }
     // As peças ficam numa camada acima do título: arrastar por cima dele funciona.
     const zTitle = Number(await title.evaluate((el) => getComputedStyle(el).zIndex));
     const zPieces = Number(
@@ -443,37 +480,46 @@ test.describe('Colagens playground', () => {
     expect(zPieces).toBeGreaterThan(zTitle);
   });
 
-  test('as bandejas: zona rosa dos dois lados, por baixo das peças e fora da folha (#273)', async ({
+  test('as janelas: rosa dos dois lados, da altura da folha, por baixo das peças (#273)', async ({
     page,
     isMobile,
   }) => {
     if (isMobile) {
-      // O mobile não muda até a #105: sem zona nas bandejas.
-      await page.goto('/colagens?bandeja=3');
+      // O mobile não muda até a #105: sem as janelas.
+      await page.goto('/colagens');
       await expect(page.locator('[data-colagens-tray]').first()).toBeHidden();
       return;
     }
     await page.setViewportSize({ width: 1600, height: 900 });
-    for (const [query, variant] of [
-      ['', '1'],
-      ['?bandeja=1', '1'],
-      ['?bandeja=2', '2'],
-      ['?bandeja=3', '3'],
-      ['?bandeja=9', '1'],
-    ] as const) {
-      await page.goto(`/colagens${query}`);
-      const trays = page.locator('[data-colagens-tray]');
-      await expect(trays).toHaveCount(2);
-      await expect(trays.first()).toHaveAttribute('data-tray-variant', variant);
-      await expect(page.locator('.colagens__tray-bar')).toHaveCount(variant === '3' ? 2 : 0);
-      const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
-      for (const side of ['left', 'right'] as const) {
-        await expectTray(page.locator(`[data-colagens-tray="${side}"]`), side, variant, sheet);
-      }
-      // Por baixo das peças: o centro de cada peça continua sendo a peça.
-      for (const hit of await pieceCentreHits(page)) {
-        expect(hit.tray, `${hit.id} ?bandeja=${variant}`).toBe(false);
-      }
+    await page.goto('/colagens');
+    // O protótipo por query string saiu: só existe a janela escolhida.
+    await expect(page.locator('[data-tray-variant]')).toHaveCount(0);
+    const trays = page.locator('[data-colagens-tray]');
+    await expect(trays).toHaveCount(2);
+    await expect(page.locator('.colagens__tray-bar')).toHaveCount(2);
+    await expect(page.locator('.colagens__tray-button')).toHaveCount(6);
+    const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+    for (const side of ['left', 'right'] as const) {
+      const tray = page.locator(`[data-colagens-tray="${side}"]`);
+      await expect(tray).toBeVisible();
+      await expect(tray).toHaveAttribute('aria-hidden', 'true');
+      await expect(tray).toHaveCSS('pointer-events', 'none');
+      // O rosa do "About me" da Home no traço; o corpo é um véu translúcido.
+      await expect(tray).toHaveCSS('border-top-color', 'rgb(247, 149, 230)');
+      const body = await tray.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(body).not.toBe('rgb(247, 149, 230)');
+      const box = (await tray.boundingBox()) as Box;
+      // Fora da folha: a exportação recorta a folha, então a janela não sai no PNG (#36).
+      const outside = side === 'left' ? box.x + box.width < sheet.x : box.x > sheet.x + sheet.width;
+      expect(outside, `janela ${side} fora da folha`).toBe(true);
+      // Mesma altura da folha; mais estreita: a folha é o maior conteúdo.
+      expect(Math.abs(box.y - sheet.y)).toBeLessThan(2);
+      expect(Math.abs(box.height - sheet.height)).toBeLessThan(2);
+      expect(box.width).toBeLessThan(sheet.width);
+    }
+    // Por baixo das peças: o centro de cada peça continua sendo a peça.
+    for (const hit of await pieceCentreHits(page)) {
+      expect(hit.tray, `${hit.id}`).toBe(false);
     }
   });
 

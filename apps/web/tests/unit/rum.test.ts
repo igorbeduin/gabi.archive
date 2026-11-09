@@ -416,3 +416,31 @@ describe('normalização de mensagens: bordas (#241)', () => {
     expect(normalizeErrorMessage(message)).toBe('erro falhou');
   });
 });
+
+describe('normalização de mensagens: formas de compatibilidade (#287)', () => {
+  it.each([
+    ['﹫ (small commercial at)', 'conta maria﹫gmail.com bloqueada', 'conta [email] bloqueada'],
+    ['＠ (fullwidth)', 'conta joao＠x.com bloqueada', 'conta [email] bloqueada'],
+    ['² (sobrescrito)', 'pedido ²³ falhou', 'pedido 0 falhou'],
+    ['① (circulado)', 'pedido ① falhou', 'pedido 0 falhou'],
+    ['１ (fullwidth)', 'pedido １２３ falhou', 'pedido 0 falhou'],
+    ['٩ (árabe-índico)', 'pedido ٩٨٧ falhou', 'pedido 0 falhou'],
+  ])('%s sai', (_variant, message, expected) => {
+    expect(normalizeErrorMessage(message)).toBe(expected);
+  });
+
+  it.each([
+    ['¨ antes do @', 'conta maria.souza¨@gmail.com bloqueada', 'conta [email] bloqueada'],
+    ['¯ num caminho', 'falhou em /home/maria¯silva agora', 'falhou em [caminho] agora'],
+  ])('o NFKC não parte o termo (%s)', (_variant, message, expected) => {
+    expect(normalizeErrorMessage(message)).toBe(expected);
+  });
+
+  it('o NFKC que alonga o texto passa por um novo corte, sem partir o e-mail no fim', () => {
+    // 347 caracteres na entrada; o NFKC troca cada `Ⅻ` por `XII` e põe o `@` na posição 511.
+    const message = `erro${' '.repeat(233)}/${'Ⅻ'.repeat(87)} maria.souza@gmail.com`;
+    expect(message.length).toBeLessThanOrEqual(512);
+    expect(message.normalize('NFKC').indexOf('@')).toBe(511);
+    expect(normalizeErrorMessage(message)).toBe('erro [caminho]');
+  });
+});

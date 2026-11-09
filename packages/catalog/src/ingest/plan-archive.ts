@@ -1,5 +1,5 @@
 import { localize } from '../locale.ts';
-import type { ArchiveItem, ArchiveManifest } from '../schemas.ts';
+import type { ArchiveItem, ArchiveManifest, DirectoryManifest } from '../schemas.ts';
 import { archiveFormatsOf, archiveKeyHasExt } from '../schemas.ts';
 import { declaredOver, savedOrDerived } from './inherit.ts';
 import {
@@ -9,7 +9,15 @@ import {
   isSupportedMedia,
   mediaKindOf,
 } from './media-kind.ts';
-import { compareNatural, parseTitleAndDate, slugify, uniqueKey } from './names.ts';
+import {
+  ARCHIVE_CATEGORY_LABELS,
+  compactPrefix,
+  compareNatural,
+  parseArchiveName,
+  parseTitleAndDate,
+  slugify,
+  uniqueKey,
+} from './names.ts';
 import type { ArchiveSidecar, PlannedAsset, SourceFile } from './types.ts';
 
 export type ArchivePlanOptions = {
@@ -22,6 +30,11 @@ export type ArchivePlanOptions = {
    * is the gallery). `merge` also keeps previous items the folder does not have.
    */
   mode?: 'replace' | 'merge';
+  /**
+   * Manifestos de Directory: o slug de cada case é um prefixo conhecido nos
+   * nomes de arquivo, com o título do case como nome legível no alt (#292).
+   */
+  directories?: { branding?: DirectoryManifest; trabalhos?: DirectoryManifest };
 };
 
 export type ArchivePlan = {
@@ -80,13 +93,29 @@ function sidecarPosition(
   return index === -1 ? Number.POSITIVE_INFINITY : index;
 }
 
+/** Prefixos conhecidos (em `compactPrefix`) → nome legível: categorias fixas e cases. */
+export function archivePrefixLabels(
+  directories: ArchivePlanOptions['directories']
+): Map<string, string> {
+  const labels = new Map(Object.entries(ARCHIVE_CATEGORY_LABELS));
+  for (const manifest of [directories?.branding, directories?.trabalhos]) {
+    for (const item of Object.values(manifest?.items ?? {})) {
+      if (item.title.trim()) {
+        labels.set(compactPrefix(item.slug), item.title.trim());
+      }
+    }
+  }
+  return labels;
+}
+
 /**
  * Turns the `archive/` folder into the Acervo catalog plus the objects the
  * gallery needs. Item keys stay extension-less: `ResponsiveImage` appends the
  * format it wants.
  */
 export function planArchive(options: ArchivePlanOptions): ArchivePlan {
-  const { files, sidecar, previous, mode = 'replace' } = options;
+  const { files, sidecar, previous, mode = 'replace', directories } = options;
+  const prefixLabels = archivePrefixLabels(directories);
   const warnings: string[] = [];
   const assets: PlannedAsset[] = [];
   const takenIds = new Set<string>();
@@ -120,9 +149,11 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
 
   const planned = usable.map((file) => {
     const entry = sidecarEntry(sidecar, file);
+    // O id continua vindo do nome tratado como antes: a heurística nova não move key (#292).
     const parsed = parseTitleAndDate(file.fileName);
     const id = uniqueKey(slugify(entry?.id || parsed.title || file.fileName), takenIds);
-    return { file, entry, parsed, id };
+    const named = parseArchiveName(file.fileName, prefixLabels);
+    return { file, entry, parsed, named, id };
   });
 
   planned.sort((a, b) => {
@@ -133,7 +164,7 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     return left === right ? compareNatural(a.file.relPath, b.file.relPath) : left - right;
   });
 
-  for (const { file, entry, parsed, id } of planned) {
+  for (const { file, entry, parsed, named, id } of planned) {
     const inherited = previous?.items[id];
     const fromVideo = mediaKindOf(file.fileName) === 'video';
     const baseExt = fromVideo ? 'jpg' : baseImageExtOf(file.fileName);
@@ -144,10 +175,12 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     }
 
     // O que a pasta declara (sidecar) vence; senão vale o que o admin salvou.
-    // O título tirado do nome do arquivo é só o último recurso (#91).
+    // O título tirado do nome do arquivo é só o último recurso (#91), e só
+    // vale para item novo: o que já existe não é reescrito (#292).
     const title = entry?.title
       ? declaredOver(inherited?.title, entry.title)
-      : inherited?.title || parsed.title || id;
+      : inherited?.title || named.title || id;
+    const titledByFileName = !entry?.title && !inherited && Boolean(named.title);
 
     items[id] = {
       id,
@@ -158,7 +191,7 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
         : savedOrDerived(
             inherited?.alt,
             [inherited && localize(inherited.title, 'pt'), parsed.title, id],
-            localize(title, 'pt')
+            titledByFileName ? named.alt : localize(title, 'pt')
           ),
       title,
       date: entry?.date ?? (parsed.date || inherited?.date || ''),

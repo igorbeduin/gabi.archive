@@ -4,7 +4,9 @@
  */
 
 // A cópia única do `slugify` fica ao lado do `isProjectSlug` (#213); o ingest continua a exportá-la.
-export { slugify } from '../db-paths.ts';
+import { slugify } from '../db-paths.ts';
+
+export { slugify };
 
 /**
  * Splits a leading manual ordering prefix: `01-langart`, `02_a leste`,
@@ -81,16 +83,63 @@ const YEAR_PATTERNS: RegExp[] = [
  * `Cavalo — 2024`, `serpente_2019`.
  */
 export function parseTitleAndDate(fileName: string): { title: string; date: string } {
+  const { rest, date } = splitTrailingYear(fileName);
+  return { title: prettifyName(rest), date };
+}
+
+/** Separa o ano do fim do nome (sem extensão); sem ano, `date` vem vazio. */
+function splitTrailingYear(fileName: string): { rest: string; date: string } {
   const base = fileName.replace(/\.[a-z0-9]+$/i, '').trim();
   for (const pattern of YEAR_PATTERNS) {
     const match = base.match(pattern);
-    const title = match?.groups?.title?.trim();
+    const rest = match?.groups?.title?.trim();
     const date = match?.groups?.date;
-    if (title && date) {
-      return { title: prettifyName(title), date };
+    if (rest && date) {
+      return { rest, date };
     }
   }
-  return { title: prettifyName(base), date: '' };
+  return { rest: base, date: '' };
+}
+
+/**
+ * Categorias do Acervo sem case próprio: prefixo do arquivo → nome legível (#292).
+ * Os prefixos com case vêm dos manifestos de Directory (`archivePrefixLabels`).
+ */
+export const ARCHIVE_CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  projetopessoal: 'Projeto pessoal',
+  ilustracoes: 'Ilustrações',
+};
+
+/** Forma de comparar prefixo e slug: `a-leste`, `aleste` e `ALESTE` são o mesmo. */
+export function compactPrefix(value: string): string {
+  return slugify(value).replace(/-/g, '');
+}
+
+/**
+ * Título, alt e ano de um item novo do Acervo a partir do nome do arquivo (#292),
+ * no padrão `<cliente-ou-categoria>-<peça><n>[-<ano>]`:
+ * `aleste-cartazinbloom2-2026.jpg` → "Cartazinbloom 2", alt "A Leste — Cartazinbloom 2", 2026.
+ * O prefixo só sai do título quando é conhecido (`prefixLabels`, chaves em
+ * `compactPrefix`); palavras grudadas não são separadas. Não decide id nem key.
+ */
+export function parseArchiveName(
+  fileName: string,
+  prefixLabels: ReadonlyMap<string, string>
+): { title: string; alt: string; date: string } {
+  const { rest, date } = splitTrailingYear(fileName);
+  const prefixed = rest.match(/^([^-\s]+)-(.*\S.*)$/);
+  const label = prefixed ? prefixLabels.get(compactPrefix(prefixed[1])) : undefined;
+  const body = label && prefixed ? prefixed[2] : rest;
+  const words = body
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    // Número de sequência colado vira palavra: `flores2` → `flores 2`.
+    .map((word) => word.replace(/^(.*\p{L})(\d+)$/u, '$1 $2'));
+  const joined = words.join(' ');
+  const title = joined.charAt(0).toUpperCase() + joined.slice(1);
+  return { title, alt: label && title ? `${label} — ${title}` : title, date };
 }
 
 /** True when a name carries no editorial meaning (`IMG_2043`, `01`, `DSC0001`). */

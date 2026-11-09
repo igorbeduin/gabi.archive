@@ -45,51 +45,65 @@ function isExternal(target: string): boolean {
   return target === '' || target.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(target);
 }
 
+/** Os caminhos versionados e todas as pastas que os contêm (`''` é a raiz). */
+function repoPaths(tracked: Iterable<string>): Set<string> {
+  const paths = new Set<string>(['']);
+  for (const path of tracked) {
+    paths.add(path);
+    for (let dir = posix.dirname(path); dir !== '.'; dir = posix.dirname(dir)) {
+      paths.add(dir);
+    }
+  }
+  return paths;
+}
+
+/** Caminho, relativo à raiz, para onde aponta o destino de um link escrito em `file`. */
+function resolveTarget(file: string, target: string): string {
+  let path = target.replace(/[#?].*$/, '');
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // destino com `%` solto: confere como está
+  }
+  const resolved = path.startsWith('/')
+    ? posix.normalize(path.slice(1))
+    : posix.normalize(posix.join(posix.dirname(file), path));
+  const clean = resolved.replace(/\/$/, '');
+  return clean === '.' ? '' : clean;
+}
+
+/** Destinos de link de cada linha (número a partir de 1), fora dos blocos de código. */
+function* linksOutsideCode(content: string): Generator<{ line: number; target: string }> {
+  let fenced = false;
+  for (const [index, line] of content.split('\n').entries()) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fenced = !fenced;
+    } else if (!fenced) {
+      for (const target of linkTargets(line)) {
+        yield { line: index + 1, target };
+      }
+    }
+  }
+}
+
 /**
  * Links relativos quebrados nos documentos dados.
  * @param docs caminho (relativo à raiz, com `/`) → conteúdo
  * @param tracked caminhos versionados do repositório
  */
 export function brokenLinks(docs: Map<string, string>, tracked: Iterable<string>): BrokenLink[] {
-  const files = new Set(tracked);
-  const dirs = new Set<string>(['']);
-  for (const path of files) {
-    for (let dir = posix.dirname(path); dir !== '.'; dir = posix.dirname(dir)) {
-      dirs.add(dir);
-    }
-  }
+  const paths = repoPaths(tracked);
   const broken: BrokenLink[] = [];
   for (const [file, content] of docs) {
-    let fenced = false;
-    content.split('\n').forEach((line, index) => {
-      if (/^\s*(```|~~~)/.test(line)) {
-        fenced = !fenced;
-        return;
+    for (const { line, target } of linksOutsideCode(content)) {
+      if (isExternal(target)) {
+        continue;
       }
-      if (fenced) {
-        return;
+      const path = resolveTarget(file, target);
+      if (path.startsWith('..') || !paths.has(path)) {
+        broken.push({ file, line, target });
       }
-      for (const target of linkTargets(line)) {
-        if (isExternal(target)) {
-          continue;
-        }
-        let path = target.replace(/[#?].*$/, '');
-        try {
-          path = decodeURIComponent(path);
-        } catch {
-          // destino com `%` solto: confere como está
-        }
-        const resolved = path.startsWith('/')
-          ? posix.normalize(path.slice(1))
-          : posix.normalize(posix.join(posix.dirname(file), path));
-        const clean = resolved.replace(/\/$/, '');
-        const exists =
-          !clean.startsWith('..') && (files.has(clean) || dirs.has(clean === '.' ? '' : clean));
-        if (!exists) {
-          broken.push({ file, line: index + 1, target });
-        }
-      }
-    });
+    }
   }
   return broken;
 }

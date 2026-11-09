@@ -235,6 +235,12 @@ const t = ui(Astro.locals.locale);
             opacity: 0;
             pointer-events: none;
         }
+
+        // Celular (#294): o drawer vira coluna e, mesmo fechado, ocupa espaço.
+        // Centrada nele, a flor desceria; pelo topo, fica onde sempre esteve.
+        @media (max-width: $bp-tablet) {
+            align-items: flex-start;
+        }
     }
 
     .nav-trigger {

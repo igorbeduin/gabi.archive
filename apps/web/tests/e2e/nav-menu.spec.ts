@@ -143,3 +143,81 @@ test.describe('Nav Menu visibility per route', () => {
     await expect(page.locator('#nav-drawer')).not.toHaveClass(/is-open/);
   });
 });
+
+/** Os 7 destinos do menu da flor, na ordem do NavDrawer. */
+const DRAWER_HREFS = [
+  '/',
+  '/about',
+  '/archive',
+  '/colagens',
+  '/branding',
+  '/trabalhos',
+  '/contato',
+] as const;
+
+/**
+ * #294: no celular a lista era uma linha só e os itens depois de Archive ficavam
+ * fora da tela (viewport travada, sem rolagem). Abaixo de `$bp-tablet` ela vira
+ * coluna, e cada item tem de estar inteiro na tela e ser o elemento no ponto
+ * do toque.
+ */
+test.describe('Nav drawer no celular (#294)', () => {
+  test.use({ viewport: { width: 393, height: 727 }, hasTouch: true });
+
+  test('os 7 itens cabem inteiros na tela e são clicáveis', async ({ page }) => {
+    await page.goto('/about');
+    await page.locator('#nav-trigger').click();
+    const drawer = page.locator('#nav-drawer');
+    await expect(drawer).toHaveClass(/is-open/);
+    await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+
+    const items = await page.evaluate((hrefs) => {
+      return hrefs.map((href) => {
+        const link = document.querySelector(
+          `.nav-drawer__link[data-nav-href="${href}"]`
+        ) as HTMLElement | null;
+        if (!link) {
+          return { href, found: false, inside: false, onTop: false };
+        }
+        const r = link.getBoundingClientRect();
+        const inside =
+          r.width > 0 &&
+          r.height > 0 &&
+          r.left >= 0 &&
+          r.top >= 0 &&
+          r.right <= window.innerWidth &&
+          r.bottom <= window.innerHeight;
+        // O item da rota atual tem `pointer-events: none` de propósito.
+        const current = link.getAttribute('aria-current') === 'page';
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const onTop = current || (!!top && (top === link || link.contains(top)));
+        return { href, found: true, inside, onTop };
+      });
+    }, DRAWER_HREFS);
+
+    for (const item of items) {
+      expect(item, `item ${item.href}`).toEqual({
+        href: item.href,
+        found: true,
+        inside: true,
+        onTop: true,
+      });
+    }
+
+    await page.locator('.nav-drawer__link[data-nav-href="/trabalhos"]').click({ timeout: 5_000 });
+    await expect(page).toHaveURL(/\/trabalhos\/?$/);
+  });
+});
+
+test.describe('Nav drawer no desktop (#294)', () => {
+  test('a lista continua numa linha só', async ({ page }) => {
+    await page.goto('/about');
+    await page.locator('#nav-trigger').click();
+    await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+
+    const direction = await page
+      .locator('.nav-drawer__list')
+      .evaluate((el) => getComputedStyle(el).flexDirection);
+    expect(direction).toBe('row');
+  });
+});

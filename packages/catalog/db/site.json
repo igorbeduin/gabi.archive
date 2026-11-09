@@ -95,6 +95,7 @@
     "email": "gabi@example.com",
     "instagram": "https://instagram.com/PLACEHOLDER_pessoal",
     "studioInstagram": "https://instagram.com/PLACEHOLDER_estudio",
+    "archiveInstagram": "https://instagram.com/PLACEHOLDER_archive",
     "sites": [{ "label": "Site", "url": "https://example.com/PLACEHOLDER_site" }]
   }
 }

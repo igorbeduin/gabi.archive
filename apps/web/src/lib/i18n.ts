@@ -156,6 +156,7 @@ export type UiStrings = {
     close: string;
     email: string;
     instagram: string;
+    archiveInstagram: string;
     studioInstagram: string;
   };
   /** Card "Let's talk!" da `/contato` (#268); o título vem do portfólio, em inglês nos dois idiomas. */
@@ -226,6 +227,7 @@ export const UI: Record<Locale, UiStrings> = {
       close: 'Fechar contato',
       email: 'E-mail',
       instagram: 'Instagram',
+      archiveInstagram: 'Instagram do archive',
       studioInstagram: 'Instagram do estúdio',
     },
     contactPage: { title: "Let's talk!", instagram: 'Instagram', email: 'Email' },
@@ -289,6 +291,7 @@ export const UI: Record<Locale, UiStrings> = {
       close: 'Close contact',
       email: 'Email',
       instagram: 'Instagram',
+      archiveInstagram: 'Archive Instagram',
       studioInstagram: 'Studio Instagram',
     },
     contactPage: { title: "Let's talk!", instagram: 'Instagram', email: 'Email' },

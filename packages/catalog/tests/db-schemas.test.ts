@@ -77,6 +77,7 @@ describe('parseSiteConfig', () => {
       email: 'gabi@example.com',
       instagram: 'https://instagram.com/PLACEHOLDER_pessoal',
       studioInstagram: '',
+      archiveInstagram: 'https://www.instagram.com/PLACEHOLDER_archive/',
       sites: [{ label: 'Site', url: 'https://example.com/PLACEHOLDER_site' }],
     };
 
@@ -85,9 +86,23 @@ describe('parseSiteConfig', () => {
       expect(parseSiteConfig({ ...config, contact }).contact).toEqual(contact);
     });
 
+    it('lê o contato de antes do Instagram do archive com o campo vazio (#288)', () => {
+      const { archiveInstagram: _archive, ...before } = contact;
+      expect(parseSiteConfig({ ...config, contact: before }).contact).toEqual({
+        ...before,
+        archiveInstagram: '',
+      });
+      expect(
+        parseSiteConfig({ ...config, contact: { ...contact, archiveInstagram: '' } }).contact
+          ?.archiveInstagram
+      ).toBe('');
+    });
+
     it.each([
       ['javascript:', { instagram: 'javascript:alert(1)' }],
       ['http sem s', { studioInstagram: 'http://instagram.com/gabi' }],
+      ['javascript: no archive', { archiveInstagram: 'javascript:alert(1)' }],
+      ['archive fora do Instagram', { archiveInstagram: 'https://example.com/s2gab.archive' }],
       ['data:', { sites: [{ label: 'x', url: 'data:text/html,<b>' }] }],
       ['site sem rótulo', { sites: [{ label: ' ', url: 'https://example.com' }] }],
       ['e-mail com parâmetro', { email: 'gabi@example.com?bcc=x@y.z' }],

@@ -134,6 +134,8 @@ export const ContactSchema = z.object({
   ]),
   instagram: z.union([z.literal(''), InstagramUrlSchema]),
   studioInstagram: z.union([z.literal(''), InstagramUrlSchema]),
+  /** Instagram do archive (#288): veio depois da caixa, então o `site.json` sem ele lê `''`. */
+  archiveInstagram: z.union([z.literal(''), InstagramUrlSchema]).default(''),
   /** Outros sites da Gabi, na ordem em que aparecem. O rótulo é um nome: não se traduz. */
   sites: z.array(z.object({ label: z.string().trim().min(1), url: HttpsUrlSchema })),
 });

@@ -8,10 +8,11 @@ describe('contactLinks', () => {
     email: 'gabi@example.com',
     instagram: 'https://instagram.com/PLACEHOLDER_pessoal',
     studioInstagram: 'https://www.instagram.com/PLACEHOLDER_estudio/',
+    archiveInstagram: 'https://www.instagram.com/PLACEHOLDER_archive/',
     sites: [{ label: 'Site', url: 'https://example.com/PLACEHOLDER_site' }],
   };
 
-  it('monta e-mail, os dois Instagrams e os sites, nessa ordem', () => {
+  it('monta e-mail, os três Instagrams (pessoal, archive, estúdio) e os sites, nessa ordem', () => {
     expect(contactLinks(contact, UI.pt.contact)).toEqual([
       {
         label: 'E-mail',
@@ -23,6 +24,12 @@ describe('contactLinks', () => {
         label: 'Instagram',
         href: 'https://instagram.com/PLACEHOLDER_pessoal',
         text: '@PLACEHOLDER_pessoal',
+        external: true,
+      },
+      {
+        label: 'Instagram do archive',
+        href: 'https://www.instagram.com/PLACEHOLDER_archive/',
+        text: '@PLACEHOLDER_archive',
         external: true,
       },
       {
@@ -49,17 +56,31 @@ describe('contactLinks', () => {
     expect(contactLinks(contact, UI.en.contact).map((link) => link.label)).toEqual([
       'Email',
       'Instagram',
+      'Archive Instagram',
       'Studio Instagram',
       'Site',
     ]);
   });
 
   it('pula campo vazio e some sem dados (site.json de antes da caixa)', () => {
-    const onlyEmail = { ...contact, instagram: '', studioInstagram: '', sites: [] };
+    const onlyEmail = {
+      ...contact,
+      instagram: '',
+      studioInstagram: '',
+      archiveInstagram: '',
+      sites: [],
+    };
     expect(contactLinks(onlyEmail, UI.pt.contact).map((link) => link.text)).toEqual([
       'gabi@example.com',
     ]);
     expect(contactLinks({ ...onlyEmail, email: '' }, UI.pt.contact)).toEqual([]);
     expect(contactLinks(undefined, UI.pt.contact)).toEqual([]);
+  });
+
+  it('esconde só a linha do Instagram do archive quando ele está vazio (#288)', () => {
+    const labels = contactLinks({ ...contact, archiveInstagram: '' }, UI.pt.contact).map(
+      (link) => link.label
+    );
+    expect(labels).toEqual(['E-mail', 'Instagram', 'Instagram do estúdio', 'Site']);
   });
 });

@@ -46,12 +46,16 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     await expect(links).toHaveText([
       'gabi@example.com',
       '@PLACEHOLDER_pessoal',
+      '@PLACEHOLDER_archive',
       '@PLACEHOLDER_estudio',
       'example.com/PLACEHOLDER_site',
     ]);
     await expect(links.nth(0)).toHaveAttribute('href', 'mailto:gabi@example.com');
     await expect(links.nth(1)).toHaveAttribute('href', 'https://instagram.com/PLACEHOLDER_pessoal');
     await expect(links.nth(1)).toHaveAttribute('rel', 'noopener noreferrer');
+    // #288: o Instagram do archive, entre o pessoal e o do estúdio.
+    await expect(links.nth(2)).toHaveAttribute('href', 'https://instagram.com/PLACEHOLDER_archive');
+    await expect(panel(page)).toContainText('Instagram do archive');
     await expect(panel(page)).not.toContainText(/telefone|tel:/i);
     await expect(panel(page).locator('a[href^="tel:"]')).toHaveCount(0);
 
@@ -131,6 +135,7 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     await toggle(page).click();
     await expect(panel(page).getByRole('heading', { name: 'Contact' })).toBeVisible();
     await expect(panel(page)).toContainText('Studio Instagram');
+    await expect(panel(page)).toContainText('Archive Instagram');
   });
 
   test('na Home, fica acima dos links da colagem', async ({ page }) => {

@@ -256,17 +256,23 @@ const t = ui(Astro.locals.locale);
   @media (max-width: $bp-tablet) {
     .about-panel {
       grid-template-columns: 1fr;
-      padding-top: calc(#{$gutter} + 100px);
+      // Abaixo da flor do menu, que no celular cobria a primeira linha do manifesto (#302).
+      padding-top: calc(#{$gutter} + 130px);
 
       &__rule {
         display: none;
       }
+
+      // Uma coluna: cada bloco na sua linha. Sem isso, manifesto e Clientes herdam
+      // `grid-row: 1` da regra de cima e se sobrepõem (#302).
+      grid-template-rows: auto;
 
       &__manifesto,
       &__clients,
       &__side,
       &__footer {
         grid-column: 1;
+        grid-row: auto;
       }
 
       &__side {

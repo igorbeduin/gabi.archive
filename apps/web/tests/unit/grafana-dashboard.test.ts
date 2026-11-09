@@ -15,7 +15,10 @@ const repoRoot = resolve(import.meta.dirname, '../../../..');
 const RAW = readFileSync(resolve(repoRoot, 'observability/grafana/gabi.json'), 'utf8');
 const README = readFileSync(resolve(repoRoot, 'observability/README.md'), 'utf8');
 const PLUGIN = 'vertamedia-clickhouse-datasource';
-/** A variável de template `datasource` do painel, como o Grafana a escreve. */
+/**
+ * A variável de template `datasource` do painel, como o Grafana a escreve. Montada em partes
+ * porque o Biome (`noTemplateCurlyInString`) acusa `${...}` dentro de string comum.
+ */
 const DS_VAR = ['$', '{datasource}'].join('');
 
 interface Target {
@@ -167,6 +170,15 @@ describe('observability/grafana/gabi.json', () => {
     }
   });
 
+  it('toda soma passa pela amostragem do WAE', () => {
+    // `sum(double7)` sozinho descartaria o `_sample_interval`.
+    for (const { panel, sql } of queries) {
+      for (const [call] of sql.matchAll(/\bsum\((?:[^()]|\([^()]*\))*\)/g)) {
+        expect(call, panel.title).toContain('_sample_interval');
+      }
+    }
+  });
+
   it('filtro de tempo explícito e agregações que respeitam a amostragem', () => {
     for (const { panel, sql } of queries) {
       expect(sql, panel.title).toContain(
@@ -201,9 +213,12 @@ describe('observability/grafana/gabi.json', () => {
     }
   });
 
-  it('nenhum painel interpreta HTML: o texto do banco e do RUM fica como texto', () => {
+  it('nenhum painel interpreta HTML nem monta link: o texto do RUM fica como texto', () => {
     for (const panel of dashboard.panels) {
-      expect(JSON.stringify(panel), panel.title).not.toMatch(/"mode":\s*"html"/);
+      const raw = JSON.stringify(panel);
+      expect(raw, panel.title).not.toMatch(/"mode":\s*"html"/);
+      // Célula em HTML/JSON ou link montado com o valor (`__value`) exporia o blob gravável.
+      expect(raw, panel.title).not.toMatch(/"cellOptions"|"links"|"dataLinks"|__value/);
     }
   });
 

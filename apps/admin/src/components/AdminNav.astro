@@ -79,7 +79,7 @@ const siteHref = publicHref('/');
   // Sem URL válida, o item continua escondido. `data-ready` marca que a decisão foi tomada.
   async function showMetricsLink(link: HTMLAnchorElement): Promise<void> {
     try {
-      const res = await fetch('/api/metrics-link', { credentials: 'same-origin' });
+      const res = await fetch('/api/metrics-link');
       const href = res.ok ? metricsHref(((await res.json()) as { url?: unknown }).url) : null;
       if (href) {
         link.href = href;

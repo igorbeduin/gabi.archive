@@ -145,9 +145,9 @@ Pela REST, que funciona local e na nuvem. O corpo leva o **id** interno da issue
 
 - **Parent / sub-issue**: crie o filho normalmente e ligue: `gh api repos/igorbeduin/gabi.archive/issues/FILHO --jq .id` e depois `gh api -X POST repos/igorbeduin/gabi.archive/issues/PAI/sub_issues -F sub_issue_id=<id>`
 - **Bloqueio**: `gh api repos/igorbeduin/gabi.archive/issues/BLOQUEADOR --jq .id` e depois `gh api -X POST repos/igorbeduin/gabi.archive/issues/FILHO/dependencies/blocked_by -F issue_id=<id>` (o filho só está livre quando o bloqueador fecha)
+- Não usar task lists em markdown como substituto se sub-issues estiverem disponíveis.
 
 O `gh` 2.63 não tem flags para sub-issue nem bloqueio em `gh issue create`/`gh issue edit`; um `gh` mais novo talvez tenha, como no caso do `--project` acima. Atualizar o `gh` é tarefa humana.
-- Não usar task lists em markdown como substituto se sub-issues estiverem disponíveis.
 
 ## O que não fazer
 

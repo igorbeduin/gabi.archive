@@ -287,6 +287,24 @@ describe('fila do cliente', () => {
     expect(drainQueue(queue)).toBeNull();
   });
 
+  it('no corte de 24 eventos, os 5 erros saem antes dos agregados (#241)', () => {
+    const queue = emptyQueue();
+    const pages = ['home', 'about', 'archive', 'branding', 'colagens', 'contato', 'trabalhos'];
+    for (const page of pages) {
+      for (const kind of ['image', 'gif', 'video'] as const) {
+        addMedia(queue, page, kind, 100, 0);
+      }
+      addLongTask(queue, page, 60);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      addError(queue, 'home', `erro tipo ${String.fromCharCode(97 + i)}`, 'a.js');
+    }
+    expect(queue.media.size + queue.longtasks.size).toBeGreaterThan(RUM_MAX_EVENTS);
+    const events = parseBeacon(JSON.parse(drainQueue(queue) ?? 'null'))?.events ?? [];
+    expect(events).toHaveLength(RUM_MAX_EVENTS);
+    expect(events.slice(0, 5).map((e) => e.t)).toEqual(Array(5).fill('error'));
+  });
+
   it('tipo de mídia pela extensão e amostragem só com o atributo do HTML', () => {
     expect(mediaKindOf('https://x.r2.dev/home/flor.gif')).toBe('gif');
     expect(mediaKindOf('https://x.r2.dev/projetos/a/capa.webp')).toBe('image');
@@ -370,5 +388,31 @@ describe('normalização de mensagens longas', () => {
       parseEvent({ t: 'error', page: 'home', message: 'a'.repeat(121), file: 'a.js', count: 1 })
     ).toBeNull();
     expect(normalizeErrorMessage('C:\\Users\\maria\\x.js falhou')).toBe('[caminho] falhou');
+  });
+});
+
+describe('normalização de mensagens: bordas (#241)', () => {
+  it('dígitos de qualquer sistema viram 0', () => {
+    expect(normalizeErrorMessage('pedido ٩٨٧ e cartão １２３４ falharam')).toBe(
+      'pedido 0 e cartão 0 falharam'
+    );
+  });
+
+  it('e-mail com @ fullwidth também sai', () => {
+    expect(normalizeErrorMessage('conta joao＠gmail.com bloqueada')).toBe(
+      'conta [email] bloqueada'
+    );
+  });
+
+  it('o corte da entrada não deixa a parte local de um e-mail partido logo depois do @', () => {
+    const message = `erro${' '.repeat(496)}maria.souza@gmail.com`;
+    expect(message.indexOf('@')).toBe(511);
+    expect(normalizeErrorMessage(message)).toBe('erro');
+  });
+
+  it('o corte da entrada mantém o último termo quando ele termina antes do corte', () => {
+    const message = `erro${' '.repeat(502)}falhou ${'x'.repeat(100)}`;
+    expect(message.indexOf('falhou') + 'falhou'.length).toBe(512);
+    expect(normalizeErrorMessage(message)).toBe('erro falhou');
   });
 });

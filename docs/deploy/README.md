@@ -50,13 +50,13 @@ push na main ──► CI: quality (plano) + e2e ──► deploy-web   (se mudo
 | `PUBLIC_MEDIA_MANIFEST_BASE` | Build | só no passo `E2E build do site` do CI (`http://localhost:4399/catalogs`, #191) | default = `${PUBLIC_MEDIA_BASE_URL}/catalogs` | Base dos documentos quando não há binding |
 | `PUBLIC_DEBUG` | Build | não definida | off | Botão Debug da Home; `/?debug=1` liga em runtime (`AGENTS.md`) |
 | `PUBLIC_PERF` | Build | não definida | off | Instrumentação de performance da Home (`lib/home-perf.ts`) |
-| `RUM_ENABLED` | Runtime | a entrar no `env.production` (#161) | não definida = off | Só `true` liga o RUM: o `data-rum-sample` no HTML e a rota `/api/rum` (ADR 015) |
-| `RUM_SAMPLE` | Runtime | a entrar no `env.production` (#161) | não definida = `0.1` | Fração das visitas que mandam beacon, de 0 a 1 |
-| `GABI_RUM` (binding) | Runtime | a entrar no `env.production` (#161) | dataset `gabi_rum` | Onde o RUM grava; sem ele, a rota responde mas não grava |
-| `RUM_LIMITER` (binding) | Runtime | a entrar no `env.production` (#161) | `ratelimits`, 20 por 60 s | Limite de beacons por IP; sem ele, a rota ligada recusa tudo (503) |
+| `RUM_ENABLED` | Runtime | `wrangler.jsonc` → `env.production` (#296) | `true` (não definida = off) | Só `true` liga o RUM: o `data-rum-sample` no HTML e a rota `/api/rum` (ADR 015) |
+| `RUM_SAMPLE` | Runtime | `wrangler.jsonc` → `env.production` (#296) | `0.1` (não definida = `0.1`) | Fração das visitas que mandam beacon, de 0 a 1 |
+| `GABI_RUM` (binding) | Runtime | `wrangler.jsonc` → `env.production` (#296) | dataset `gabi_rum` | Onde o RUM grava; sem ele, a rota responde mas não grava |
+| `RUM_LIMITER` (binding) | Runtime | `wrangler.jsonc` → `env.production` (#296) | `ratelimits` (`namespace_id` `1001`), 20 por 60 s | Limite de beacons por IP; sem ele, a rota ligada recusa tudo (503) |
 | `RUM_ALLOW_NO_LIMIT` | Runtime | só o E2E (`playwright.config.ts`) | não definida | Aceita beacons sem o `RUM_LIMITER`; nunca em produção |
 
-O `wrangler.jsonc` não declara `vars` nem segredos para o Worker. Os E2E sobem um segundo `astro preview` com `RUM_ENABLED=true` (`apps/web/playwright.config.ts`).
+O `wrangler.jsonc` só declara `vars` no `env.production` (as do RUM, #296), e nenhum segredo para o Worker. O topo, que os E2E usam, fica sem elas: os E2E sobem um segundo `astro preview` com `RUM_ENABLED=true` (`apps/web/playwright.config.ts`).
 
 ### Admin (Pages `gabi-archive-admin`)
 

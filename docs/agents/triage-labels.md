@@ -13,7 +13,7 @@ Labels de tipo (além da triagem): `bug`, `feat`, `chore`, `docs`, `content`.
 
 Uma issue nova nasce com `needs-triage` + um tipo. Só entra na fila do agente depois de `ready-for-agent`.
 
-**Fila do agente:** issues abertas com `ready-for-agent` e **sem** `on-hold` (`gh issue list --label ready-for-agent --search "-label:on-hold -label:needs-info -label:agent-blocked"`). Uma issue em `on-hold` perde a label `ready-*`; ao destravar, volta para `ready-for-agent` ou `ready-for-human`.
+**Fila do agente:** issues abertas com `ready-for-agent` e **sem** `on-hold`, `needs-info` nem `agent-blocked`, na ordem do grafo e da prioridade (abaixo): `npm run -s agent:next-issue` (saída em [`next-issue.md`](./next-issue.md)). Uma issue em `on-hold` perde a label `ready-*`; ao destravar, volta para `ready-for-agent` ou `ready-for-human`.
 
 ## Prioridade
 

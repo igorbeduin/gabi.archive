@@ -4,9 +4,13 @@
  *
  * Each piece is DragComposition (grab-to-move) + RotateComposition (icon above)
  * + ResizeComposition (vertical scale slider). Always on — no debug / Editar.
- * Pieces start in two side trays on a 16:9 stage (#34, `colagens-layout.ts`);
- * the centre holds the sheet (#35): white 2:3 card, star pin and the title,
- * all below the pieces and transparent to the pointer. Layout persists in localStorage
+ * O centro do palco 16:9 é a prancheta (#35, #273): folha branca 2:3, alfinete
+ * e título, por baixo das peças e transparentes ao ponteiro. As peças começam
+ * num grid dentro de duas janelas rosa, uma de cada lado (#273,
+ * `colagens-layout.ts`); solta, só na prancheta: largada fora dela, volta para
+ * a sua célula. O título some quando a colagem começa e volta com o
+ * "recomeçar". No grid, toda peça tem escala 1 (a do catálogo a tiraria da
+ * célula); girar e escalar são da folha. Layout persists in localStorage
  * (`COLAGENS_STORAGE_KEY`).
  */
 import { listColagensEntries } from '@gabi/catalog/fetch';
@@ -15,7 +19,15 @@ import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
 import RotateComposition from '../../ui/RotateComposition/RotateComposition.astro';
-import { colagensLayout, colagensStackTop, type PieceLayout, SHEET_PCT } from './colagens-layout';
+import {
+  colagensLayout,
+  colagensStackTop,
+  type PieceLayout,
+  type Rect,
+  SHEET_PCT,
+  stagePct,
+  TRAYS,
+} from './colagens-layout';
 import './Colagens.styles.scss';
 
 const manifest = await Astro.locals.db.catalog('colagens');
@@ -24,6 +36,13 @@ const layouts = colagensLayout(pieces);
 const stackTop = colagensStackTop(layouts);
 
 const sheetStyle = `left:${SHEET_PCT.left}%;top:${SHEET_PCT.top}%;width:${SHEET_PCT.width}%;height:${SHEET_PCT.height}%`;
+
+const trays = (['left', 'right'] as const).map((side) => ({ side, style: rectStyle(TRAYS[side]) }));
+
+function rectStyle(rect: Rect): string {
+  const pct = stagePct(rect);
+  return `left:${pct.x}%;top:${pct.y}%;width:${pct.width}%;height:${pct.height}%`;
+}
 
 const t = ui(Astro.locals.locale).colagens;
 /** Título da prancheta, uma palavra por linha (#35), no idioma da página (#70). */
@@ -56,6 +75,22 @@ function pieceStyle(layout: PieceLayout): string {
     </div>
   </div>
   <div class="colagens__board">
+    {
+      trays.map((tray) => (
+        <div
+          class={`colagens__tray colagens__tray--${tray.side}`}
+          data-colagens-tray={tray.side}
+          style={tray.style}
+          aria-hidden="true"
+        >
+          <span class="colagens__tray-bar">
+            <span class="colagens__tray-button" />
+            <span class="colagens__tray-button" />
+            <span class="colagens__tray-button" />
+          </span>
+        </div>
+      ))
+    }
     <div class="colagens__sheet" data-colagens-sheet style={sheetStyle} aria-hidden="true">
       <img class="colagens__pin" src="/images/alfinete-estrela.png" alt="" width="117" height="113" draggable="false" />
     </div>
@@ -85,11 +120,11 @@ function pieceStyle(layout: PieceLayout): string {
             id={piece.id}
             class="colagens__piece"
             rotation={layout.rotation}
-            scale={piece.scale}
+            scale={1}
             style={pieceStyle(layout)}
           >
             <RotateComposition slot="chrome" id={piece.id} />
-            <ResizeComposition slot="chrome" id={piece.id} scale={piece.scale} />
+            <ResizeComposition slot="chrome" id={piece.id} scale={1} />
             <span
               class="colagens__crop"
               style={`aspect-ratio:${layout.crop.aspect}`}
@@ -152,10 +187,19 @@ function pieceStyle(layout: PieceLayout): string {
     for (const key of COLAGENS_LEGACY_STORAGE_KEYS) {
       clearCollagePlayPersist(key);
     }
-    const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY);
+    // Grid das janelas (#273): solta, só na folha; o título some quando a
+    // colagem começa e volta com o "recomeçar".
+    delete root.dataset.editing;
+    const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY, {
+      dropTarget: () => root.querySelector('[data-colagens-sheet]'),
+      onEdit: () => {
+        root.dataset.editing = 'true';
+      },
+    });
     const resetBtn = root.querySelector<HTMLButtonElement>('[data-colagens-reset]');
     const onReset = () => {
       resetColagensCompositions(root, COLAGENS_STORAGE_KEY);
+      delete root.dataset.editing;
     };
     resetBtn?.addEventListener('click', onReset);
 

@@ -14,6 +14,8 @@ $color-sheet:      #ffffff;    // Prancheta do /colagens (#35): folha branca da 
 // O rosa claro é o mesmo do "About me" do menu da Home (`apps/web/src/lib/home-nav.ts`, #267).
 $nav-drawer-halo:         #ffffff;
 $nav-drawer-halo-current: #f795e6;
+// Bandejas do /colagens (#273): o mesmo rosa do "About me" do menu da Home.
+$colagens-tray: $nav-drawer-halo-current;
 
 // --- Espaçamento e Layout ---
 $viewport-width:  100vw;

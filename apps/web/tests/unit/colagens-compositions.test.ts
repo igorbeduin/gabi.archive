@@ -261,4 +261,131 @@ describe('Colagens compositions', () => {
       Number.parseInt(board.dataset.colagensStackTop ?? '', 10)
     );
   });
+
+  describe('grid das janelas (#273)', () => {
+    /** Folha à direita da peça: x 300→500 num palco de 800×600. */
+    function mountSheet() {
+      const sheet = document.createElement('div');
+      mockRect(sheet, { left: 300, top: 0, width: 200, height: 600 });
+      document.body.appendChild(sheet);
+      return sheet;
+    }
+
+    function setup() {
+      const { board, items } = mountBoard();
+      const [flor] = items;
+      flor.style.left = '10%';
+      flor.style.top = '10%';
+      const visual = flor.querySelector<HTMLElement>('[data-colagens-visual]');
+      if (!visual) {
+        throw new Error('missing visual');
+      }
+      const sheet = mountSheet();
+      const onEdit = vi.fn();
+      const options = { dropTarget: () => sheet, onEdit };
+      return { board, flor, visual, onEdit, options };
+    }
+
+    it('largada com o centro na folha, a peça fica solta e ganha os controles', () => {
+      const { flor, visual, onEdit, options } = setup();
+      initColagensCompositions(document, COLAGENS_STORAGE_KEY, options);
+
+      pointerDown(visual, { clientX: 100, clientY: 80 });
+      // Agarrar não é começar: o título só some quando a peça fica na folha.
+      expect(onEdit).not.toHaveBeenCalled();
+      pointerMove({ clientX: 360, clientY: 120 });
+      // Centro do desenho em (400, 160): dentro da folha.
+      mockRect(visual, { left: 340, top: 100, width: 120, height: 120 });
+      pointerUp({ clientX: 360, clientY: 120 });
+
+      expect(flor.dataset.loose).toBe('true');
+      expect(onEdit).toHaveBeenCalledTimes(1);
+      expect(flor.style.left).toBe('42.5%');
+      const stored = JSON.parse(String(localStorage.getItem(COLAGENS_STORAGE_KEY))) as {
+        pieces: Array<{ moved: boolean }>;
+      };
+      expect(stored.pieces[0]?.moved).toBe(true);
+    });
+
+    it('largada fora da folha, a peça volta para a sua célula, sem a escala que ganhou na folha', () => {
+      const { flor, visual, onEdit, options } = setup();
+      const slider = flor.querySelector<HTMLInputElement>('[data-colagens-scale]');
+      if (!slider) {
+        throw new Error('missing slider');
+      }
+      initColagensCompositions(document, COLAGENS_STORAGE_KEY, options);
+
+      // Primeiro na folha, onde ganha escala.
+      pointerDown(visual, { clientX: 100, clientY: 80 });
+      mockRect(visual, { left: 340, top: 100, width: 120, height: 120 });
+      pointerUp({ clientX: 360, clientY: 120 });
+      slider.value = '1.8';
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(Number(flor.dataset.scale)).toBe(1.8);
+      onEdit.mockClear();
+
+      // Depois, largada fora da folha (centro em (240, 360)).
+      pointerDown(visual, { clientX: 400, clientY: 160 });
+      pointerMove({ clientX: 200, clientY: 300 });
+      mockRect(visual, { left: 180, top: 300, width: 120, height: 120 });
+      pointerUp({ clientX: 200, clientY: 300 });
+
+      expect(flor.dataset.loose).toBeUndefined();
+      expect(flor.style.left).toBe('10%');
+      expect(flor.style.top).toBe('10%');
+      expect(Number(flor.dataset.scale)).toBe(1);
+      expect(Number(flor.dataset.rotation)).toBe(-12);
+      expect(onEdit).not.toHaveBeenCalled();
+      const stored = JSON.parse(String(localStorage.getItem(COLAGENS_STORAGE_KEY))) as {
+        pieces: Array<{ moved: boolean; scale?: number }>;
+      };
+      expect(stored.pieces[0]?.moved).toBe(false);
+      expect(stored.pieces[0]?.scale).toBe(1);
+    });
+
+    it('ao restaurar o salvo, a peça fora da folha volta ao grid e a da folha avisa que a colagem começou', () => {
+      const { flor, visual, onEdit, options } = setup();
+      const save = (x: number) =>
+        localStorage.setItem(
+          COLAGENS_STORAGE_KEY,
+          JSON.stringify({
+            v: 1,
+            w: 800,
+            h: 600,
+            stackTop: 30,
+            pieces: [{ id: 'flor-suave', x, y: 100, rotation: 8, scale: 1.2, moved: true }],
+          })
+        );
+
+      // Arranjo antigo, solto numa janela: volta para a célula.
+      save(40);
+      mockRect(visual, { left: 40, top: 100, width: 120, height: 120 });
+      const unbind = initColagensCompositions(document, COLAGENS_STORAGE_KEY, options);
+      expect(flor.dataset.loose).toBeUndefined();
+      expect(flor.style.left).toBe('10%');
+      expect(onEdit).not.toHaveBeenCalled();
+      unbind();
+
+      // Na folha: fica solta, com o giro salvo, e o título some.
+      save(340);
+      mockRect(visual, { left: 340, top: 100, width: 120, height: 120 });
+      initColagensCompositions(document, COLAGENS_STORAGE_KEY, options);
+      expect(flor.dataset.loose).toBe('true');
+      expect(Number(flor.dataset.rotation)).toBe(8);
+      expect(onEdit).toHaveBeenCalled();
+    });
+
+    it('o recomeçar devolve a peça solta ao grid', () => {
+      const { board, flor, visual, options } = setup();
+      initColagensCompositions(document, COLAGENS_STORAGE_KEY, options);
+      pointerDown(visual, { clientX: 100, clientY: 80 });
+      mockRect(visual, { left: 340, top: 100, width: 120, height: 120 });
+      pointerUp({ clientX: 360, clientY: 120 });
+      expect(flor.dataset.loose).toBe('true');
+
+      resetColagensCompositions(board, COLAGENS_STORAGE_KEY);
+      expect(flor.dataset.loose).toBeUndefined();
+      expect(flor.style.left).toBe('10%');
+    });
+  });
 });

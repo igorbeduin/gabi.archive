@@ -117,6 +117,51 @@
   pointer-events: none;
 }
 
+// Bandejas (#273): duas janelas de Windows antigo, uma de cada lado da
+// prancheta, no rosa do "About me" da Home, com véu e traço translúcidos (dono,
+// 09/11/2026: a janela do protótipo 3 com as cores do protótipo 2). As peças
+// ficam num grid dentro delas (`colagens-layout.ts`). Decoração: por baixo
+// das peças, não recebe o ponteiro e fica fora da folha (a exportação recorta
+// a folha, #36).
+.colagens__tray {
+  position: absolute;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background-color: color-mix(in srgb, $colagens-tray 16%, transparent);
+  border: 0.19cqw solid $colagens-tray;
+  box-shadow: 0.38cqw 0.38cqw 0 color-mix(in srgb, $colagens-tray 35%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+
+// Barra de título: 1,9cqw + 2 × 0,3cqw = 2,5cqw = `TRAY_BAR` (40px de 1600).
+.colagens__tray-bar {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3cqw;
+  justify-content: flex-end;
+  align-items: center;
+  height: 1.9cqw;
+  margin: 0.3cqw;
+  padding: 0 0.3cqw;
+  background-color: color-mix(in srgb, $colagens-tray 55%, transparent);
+  border-bottom: 0.13cqw solid $colagens-tray;
+
+  // Botões no lado da prancheta, como a janela da esquerda espelhada.
+  .colagens__tray--right & {
+    justify-content: flex-start;
+  }
+}
+
+.colagens__tray-button {
+  width: 1.1cqw;
+  height: 1.1cqw;
+  background-color: color-mix(in srgb, $color-sheet 70%, transparent);
+  border: 0.13cqw solid $colagens-tray;
+}
+
 // Alfinete-estrela, decoração fixa no meio da borda de cima.
 .colagens__pin {
   position: absolute;
@@ -128,8 +173,9 @@
   user-select: none;
 }
 
-// "Faça / Uma / Colagem": a 1ª linha cruza a borda esquerda da folha, a do
-// meio fica no centro, a última cruza a borda direita (página 15).
+// "Faça / Uma / Colagem": as três linhas ficam dentro da folha, em escada
+// (#273). Some quando a colagem começou (uma peça ficou solta na folha) e volta
+// com o "recomeçar".
 .colagens__title {
   position: absolute;
   inset: 0;
@@ -139,6 +185,11 @@
   pointer-events: none;
   user-select: none;
   color: $color-text-dark;
+  transition: opacity $transition-fast $ease-default;
+
+  .colagens[data-editing] & {
+    opacity: 0;
+  }
 
   .dynamic-title__pixel,
   .dynamic-title__display {
@@ -149,11 +200,11 @@
 .colagens__title-line {
   position: absolute;
 
-  // Posições da página 15 (px na prancha 1600×900): "Make" começa em x≈390,
-  // o "A" fica no centro (y≈415), "Collage" termina em x≈1210.
+  // A 1ª linha começa perto da borda esquerda da folha (x≈576 na prancha de
+  // 1600), a do meio fica no centro e a última termina perto da direita.
   &--1 {
-    left: 24.4%;
-    top: 23%;
+    left: 36%;
+    top: 21%;
   }
 
   &--2 {
@@ -163,13 +214,19 @@
   }
 
   &--3 {
-    right: 24.4%;
-    top: 60%;
+    right: 36%;
+    top: 62%;
   }
 }
 
 .colagens__piece {
   position: absolute;
+
+  // No grid das janelas, a peça só se arrasta: girar e escalar são da
+  // prancheta (#273).
+  &:not([data-loose]) .drag-composition__chrome {
+    display: none;
+  }
 }
 
 // Caixa do desenho visível; o PNG (com margem transparente) entra recortado,
@@ -186,6 +243,11 @@
 }
 
 @media (max-width: $bp-tablet) {
+  // O mobile fica como está até a #105: as bandejas são do layout de desktop.
+  .colagens__tray {
+    display: none;
+  }
+
   .colagens__chrome {
     width: min(42rem, calc(100% - 2rem));
     // Acima do botão "contato" (#266), que ocupa o canto em tela estreita.

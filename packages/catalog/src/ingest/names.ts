@@ -115,20 +115,28 @@ export function compactPrefix(value: string): string {
   return slugify(value).replace(/-/g, '');
 }
 
+/** Alt de item do Acervo com prefixo conhecido: `"<nome legível> — <título>"` (#292). */
+export function labelledAlt(label: string, title: string): string {
+  return label && title ? `${label} — ${title}` : title;
+}
+
 /**
  * Título, alt e ano de um item novo do Acervo a partir do nome do arquivo (#292),
  * no padrão `<cliente-ou-categoria>-<peça><n>[-<ano>]`:
  * `aleste-cartazinbloom2-2026.jpg` → "Cartazinbloom 2", alt "A Leste — Cartazinbloom 2", 2026.
  * O prefixo só sai do título quando é conhecido (`prefixLabels`, chaves em
- * `compactPrefix`); palavras grudadas não são separadas. Não decide id nem key.
+ * `compactPrefix`); palavras grudadas não são separadas. O prefixo é só o trecho
+ * antes do primeiro `-`: um case de slug com hífen (`a-leste`) casa pela forma
+ * compacta (`aleste-…`), não por `a-leste-…`. `label` vem vazio sem prefixo
+ * conhecido. Não decide id nem key.
  */
 export function parseArchiveName(
   fileName: string,
   prefixLabels: ReadonlyMap<string, string>
-): { title: string; alt: string; date: string } {
+): { title: string; alt: string; label: string; date: string } {
   const { rest, date } = splitTrailingYear(fileName);
   const prefixed = rest.match(/^([^-\s]+)-(.*\S.*)$/);
-  const label = prefixed ? prefixLabels.get(compactPrefix(prefixed[1])) : undefined;
+  const label = (prefixed && prefixLabels.get(compactPrefix(prefixed[1]))) || '';
   const body = label && prefixed ? prefixed[2] : rest;
   const words = body
     .replace(/[_-]+/g, ' ')
@@ -139,7 +147,7 @@ export function parseArchiveName(
     .map((word) => word.replace(/^(.*\p{L})(\d+)$/u, '$1 $2'));
   const joined = words.join(' ');
   const title = joined.charAt(0).toUpperCase() + joined.slice(1);
-  return { title, alt: label && title ? `${label} — ${title}` : title, date };
+  return { title, alt: labelledAlt(label, title), label: title ? label : '', date };
 }
 
 /** True when a name carries no editorial meaning (`IMG_2043`, `01`, `DSC0001`). */

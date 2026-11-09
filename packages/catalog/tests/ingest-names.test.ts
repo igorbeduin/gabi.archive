@@ -82,14 +82,14 @@ describe('parseArchiveName (#292)', () => {
     ['projetopessoal-flores2.png', 'Flores 2', 'Projeto pessoal — Flores 2', ''],
     ['xyz-cartaz.jpg', 'Xyz cartaz', 'Xyz cartaz', ''],
   ])('%s → título, alt e ano', (fileName, title, alt, date) => {
-    expect(parseArchiveName(fileName, labels)).toEqual({ title, alt, date });
+    expect(parseArchiveName(fileName, labels)).toMatchObject({ title, alt, date });
   });
 
   it('separa o número de sequência colado em cada palavra', () => {
     expect(parseArchiveName('aleste-cartaz-opencall3.jpg', labels).title).toBe('Cartaz opencall 3');
   });
 
-  it('acha o prefixo sem olhar maiúsculas nem acentos', () => {
+  it('acha o prefixo sem olhar maiúsculas', () => {
     expect(parseArchiveName('ALESTE-zine.jpg', labels).alt).toBe('A Leste — Zine');
   });
 
@@ -97,6 +97,7 @@ describe('parseArchiveName (#292)', () => {
     expect(parseArchiveName('aleste.jpg', labels)).toEqual({
       title: 'Aleste',
       alt: 'Aleste',
+      label: '',
       date: '',
     });
   });

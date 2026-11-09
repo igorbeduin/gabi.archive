@@ -13,6 +13,7 @@ import {
   ARCHIVE_CATEGORY_LABELS,
   compactPrefix,
   compareNatural,
+  labelledAlt,
   parseArchiveName,
   parseTitleAndDate,
   slugify,
@@ -181,6 +182,11 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
       ? declaredOver(inherited?.title, entry.title)
       : inherited?.title || named.title || id;
     const titledByFileName = !entry?.title && !inherited && Boolean(named.title);
+    const titlePt = localize(title, 'pt');
+    // Alt que o ingest gerou com o prefixo (#292) acompanha o título novo e
+    // mantém o prefixo; os demais seguem a regra do #91.
+    const savedAltPt = inherited?.alt === undefined ? undefined : localize(inherited.alt, 'pt');
+    const labelledBefore = Boolean(named.label) && savedAltPt === named.alt;
 
     items[id] = {
       id,
@@ -188,11 +194,13 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
       // Sem alt próprio, o alt é o título: acompanha o título novo (#91).
       alt: entry?.alt
         ? declaredOver(inherited?.alt, entry.alt)
-        : savedOrDerived(
-            inherited?.alt,
-            [inherited && localize(inherited.title, 'pt'), parsed.title, id],
-            titledByFileName ? named.alt : localize(title, 'pt')
-          ),
+        : labelledBefore
+          ? savedOrDerived(inherited?.alt, [named.alt], labelledAlt(named.label, titlePt))
+          : savedOrDerived(
+              inherited?.alt,
+              [inherited && localize(inherited.title, 'pt'), parsed.title, named.title, id],
+              titledByFileName ? named.alt : titlePt
+            ),
       title,
       date: entry?.date ?? (parsed.date || inherited?.date || ''),
       ...(entry?.client || inherited?.client ? { client: entry?.client || inherited?.client } : {}),

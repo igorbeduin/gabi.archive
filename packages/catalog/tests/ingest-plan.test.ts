@@ -281,6 +281,41 @@ describe('planArchive', () => {
       expect(plan.manifest.items['aleste-cartazinbloom2']).toEqual(edited);
     });
 
+    it('o alt com prefixo acompanha o título salvo depois no admin', () => {
+      const previous = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg'), file('xyz-cartaz.jpg')],
+        directories,
+      }).manifest;
+      previous.items['aleste-cartazinbloom2'].title = 'Cartaz In Bloom';
+      previous.items['xyz-cartaz'].title = 'Cartaz XYZ';
+
+      const plan = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg'), file('xyz-cartaz.jpg')],
+        previous,
+        directories,
+      });
+
+      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
+        title: 'Cartaz In Bloom',
+        alt: 'A Leste — Cartaz In Bloom',
+      });
+      expect(plan.manifest.items['xyz-cartaz']).toMatchObject({
+        title: 'Cartaz XYZ',
+        alt: 'Cartaz XYZ',
+      });
+    });
+
+    it('reingerir um item novo sem edição não muda título nem alt', () => {
+      const first = planArchive({ files: [file('aleste-cartazinbloom2-2026.jpg')], directories });
+      const again = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg')],
+        previous: first.manifest,
+        directories,
+      });
+
+      expect(again.manifest).toEqual(first.manifest);
+    });
+
     it('com título no sidecar, o alt continua sendo o título', () => {
       const plan = planArchive({
         files: [file('aleste-cartazinbloom2-2026.jpg')],

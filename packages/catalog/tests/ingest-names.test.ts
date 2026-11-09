@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compareNatural,
   isOpaqueName,
+  parseArchiveName,
   parseTitleAndDate,
   prettifyName,
   slugify,
@@ -67,6 +68,38 @@ describe('parseTitleAndDate', () => {
     expect(parseTitleAndDate('IMG_0099.jpg')).toEqual({ title: 'IMG 0099', date: '' });
     expect(parseTitleAndDate('DSC_3141.jpg')).toEqual({ title: 'DSC 3141', date: '' });
     expect(parseTitleAndDate('Gravura_1890.jpg')).toEqual({ title: 'Gravura', date: '1890' });
+  });
+});
+
+describe('parseArchiveName (#292)', () => {
+  const labels = new Map([
+    ['aleste', 'A Leste'],
+    ['projetopessoal', 'Projeto pessoal'],
+  ]);
+
+  it.each([
+    ['aleste-cartazinbloom2-2026.jpg', 'Cartazinbloom 2', 'A Leste — Cartazinbloom 2', '2026'],
+    ['projetopessoal-flores2.png', 'Flores 2', 'Projeto pessoal — Flores 2', ''],
+    ['xyz-cartaz.jpg', 'Xyz cartaz', 'Xyz cartaz', ''],
+  ])('%s → título, alt e ano', (fileName, title, alt, date) => {
+    expect(parseArchiveName(fileName, labels)).toMatchObject({ title, alt, date });
+  });
+
+  it('separa o número de sequência colado em cada palavra', () => {
+    expect(parseArchiveName('aleste-cartaz-opencall3.jpg', labels).title).toBe('Cartaz opencall 3');
+  });
+
+  it('acha o prefixo sem olhar maiúsculas', () => {
+    expect(parseArchiveName('ALESTE-zine.jpg', labels).alt).toBe('A Leste — Zine');
+  });
+
+  it('mantém o nome inteiro quando só há o prefixo', () => {
+    expect(parseArchiveName('aleste.jpg', labels)).toEqual({
+      title: 'Aleste',
+      alt: 'Aleste',
+      label: '',
+      date: '',
+    });
   });
 });
 

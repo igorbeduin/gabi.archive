@@ -208,6 +208,127 @@ describe('planArchive', () => {
     expect(plan.manifest.order).toEqual(['flor']);
     expect(plan.warnings.join(' ')).toContain('loop.gif');
   });
+
+  describe('título e alt de item novo pelo nome do arquivo (#292)', () => {
+    const directories = {
+      trabalhos: parseDirectoryManifest({
+        version: 1,
+        catalog: 'directory',
+        category: 'trabalhos',
+        order: ['a-leste'],
+        items: {
+          'a-leste': {
+            id: 'a-leste',
+            slug: 'a-leste',
+            title: 'A Leste',
+            category: 'trabalhos',
+            hover: { key: 'hover/a-leste.jpg' },
+          },
+        },
+      }),
+    };
+
+    it('tira o prefixo conhecido do título e o põe no alt, sem mudar o id', () => {
+      const plan = planArchive({
+        files: [
+          file('aleste-cartazinbloom2-2026.jpg'),
+          file('projetopessoal-flores2.png'),
+          file('xyz-cartaz.jpg'),
+        ],
+        directories,
+      });
+
+      // Ids e keys seguem o nome do arquivo como antes.
+      expect(plan.manifest.order).toEqual([
+        'aleste-cartazinbloom2',
+        'projetopessoal-flores2',
+        'xyz-cartaz',
+      ]);
+      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
+        key: 'archive/aleste-cartazinbloom2',
+        title: 'Cartazinbloom 2',
+        alt: 'A Leste — Cartazinbloom 2',
+        date: '2026',
+      });
+      expect(plan.manifest.items['projetopessoal-flores2']).toMatchObject({
+        title: 'Flores 2',
+        alt: 'Projeto pessoal — Flores 2',
+        date: '',
+      });
+      expect(plan.manifest.items['xyz-cartaz']).toMatchObject({
+        title: 'Xyz cartaz',
+        alt: 'Xyz cartaz',
+      });
+    });
+
+    it('não reescreve título nem alt de item que já existe', () => {
+      // Como os itens que já estão no R2: título e alt gerados pela regra antiga.
+      const previous = planArchive({ files: [file('aleste-cartazinbloom2-2026.jpg')] }).manifest;
+      previous.items['aleste-cartazinbloom2'].title = 'ALESTE cartazinbloom2 2026';
+      previous.items['aleste-cartazinbloom2'].alt = 'ALESTE cartazinbloom2 2026';
+      const edited = { ...previous.items['aleste-cartazinbloom2'] };
+
+      const plan = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg')],
+        previous,
+        directories,
+      });
+
+      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
+        title: 'ALESTE cartazinbloom2 2026',
+        alt: 'ALESTE cartazinbloom2 2026',
+      });
+      expect(plan.manifest.items['aleste-cartazinbloom2']).toEqual(edited);
+    });
+
+    it('o alt com prefixo acompanha o título salvo depois no admin', () => {
+      const previous = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg'), file('xyz-cartaz.jpg')],
+        directories,
+      }).manifest;
+      previous.items['aleste-cartazinbloom2'].title = 'Cartaz In Bloom';
+      previous.items['xyz-cartaz'].title = 'Cartaz XYZ';
+
+      const plan = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg'), file('xyz-cartaz.jpg')],
+        previous,
+        directories,
+      });
+
+      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
+        title: 'Cartaz In Bloom',
+        alt: 'A Leste — Cartaz In Bloom',
+      });
+      expect(plan.manifest.items['xyz-cartaz']).toMatchObject({
+        title: 'Cartaz XYZ',
+        alt: 'Cartaz XYZ',
+      });
+    });
+
+    it('reingerir um item novo sem edição não muda título nem alt', () => {
+      const first = planArchive({ files: [file('aleste-cartazinbloom2-2026.jpg')], directories });
+      const again = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg')],
+        previous: first.manifest,
+        directories,
+      });
+
+      expect(again.manifest).toEqual(first.manifest);
+    });
+
+    it('com título no sidecar, o alt continua sendo o título', () => {
+      const plan = planArchive({
+        files: [file('aleste-cartazinbloom2-2026.jpg')],
+        sidecar: { items: { 'aleste-cartazinbloom2-2026.jpg': { title: 'Cartaz Bloom' } } },
+        directories,
+      });
+
+      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
+        title: 'Cartaz Bloom',
+        alt: 'Cartaz Bloom',
+      });
+    });
+  });
 });
 
 describe('planColagens', () => {

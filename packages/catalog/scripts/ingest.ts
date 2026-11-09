@@ -409,6 +409,8 @@ async function main(): Promise<void> {
         sidecar: sidecarRaw ? parseArchiveSidecar(sidecarRaw) : undefined,
         previous: previous.archive,
         mode: args.mode,
+        // Os cases desta mesma ingestão (ou os do R2): prefixos conhecidos do título (#292).
+        directories: next.directories,
       });
       guardRemovals('peças do Acervo', plan.removedItems, args);
 

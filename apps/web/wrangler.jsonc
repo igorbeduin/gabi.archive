@@ -28,7 +28,7 @@
         { "binding": "GABI_RUM", "dataset": "gabi_rum" }
       ],
       // Limite de beacons do RUM por IP (ADR 015). Sem ele, a rota ligada recusa tudo (503).
-      // `namespace_id` único na conta: a trama não declara `ratelimits` (conferido em 09/11/2026).
+      // `namespace_id` único na conta: o wrangler.jsonc da trama não declarava `ratelimits` em 09/11/2026.
       "ratelimits": [
         { "name": "RUM_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
       ],

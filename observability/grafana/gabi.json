@@ -1,0 +1,623 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "uid": "gabi-archive",
+  "title": "gabi.archive — site e admin",
+  "description": "Métricas do site e do admin do gabi.archive (Workers Analytics Engine, datasets gabi_backend e gabi_rum, ADR 015).",
+  "tags": ["gabi.archive"],
+  "timezone": "browser",
+  "refresh": "",
+  "schemaVersion": 42,
+  "version": 1,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Fonte (WAE)",
+        "type": "datasource",
+        "query": "vertamedia-clickhouse-datasource",
+        "current": {},
+        "options": [],
+        "hide": 0,
+        "refresh": 1,
+        "regex": ""
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Cloudflare: Workers Observability do site (CPU)",
+      "type": "link",
+      "url": "https://dash.cloudflare.com/",
+      "targetBlank": true,
+      "icon": "external link",
+      "tooltip": "Workers & Pages → gabi-archive → Observability",
+      "tags": [],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false
+    },
+    {
+      "title": "Cloudflare: Pages do admin",
+      "type": "link",
+      "url": "https://dash.cloudflare.com/",
+      "targetBlank": true,
+      "icon": "external link",
+      "tooltip": "Workers & Pages → gabi-archive-admin → Functions e métricas",
+      "tags": [],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Sobre este painel",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Métricas do gabi.archive no Workers Analytics Engine (ADR 015): o dataset `gabi_backend` (requisições SSR do site e operações do admin) e o `gabi_rum` (Web Vitals, mídias do R2, long tasks e erros de JS no navegador). Contagens e percentis somam a amostragem do WAE (`_sample_interval`) e a do gabi (o double de peso). Sem atualização automática: cada consulta gasta a cota de leitura do WAE, compartilhada com a trama.\n\nA CPU do Worker `gabi-archive` e das Functions do admin não está aqui: veja o painel nativo da Cloudflare, nos links do topo. Como importar e mudar: `observability/README.md`."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Requisições SSR por hora",
+      "description": "Requisições SSR do Worker gabi-archive (evento request), estimadas pela amostragem do WAE e do gabi (GABI_METRICS_SAMPLE).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double7) AS requisicoes FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Requisições por tipo de página",
+      "description": "Requisições e duração p50/p95 (ms, até o fim do corpo, tempo de parede) por tipo de página (blob2).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double7) AS requisicoes, quantileExactWeighted(0.5)(double2, toUInt32(_sample_interval * double7)) AS p50_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double7)) AS p95_ms FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY requisicoes DESC",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Respostas por tipo de página e classe de status (taxa de erro)",
+      "description": "Respostas por tipo de página e classe de status (200, 300, 400, 500). A taxa de erro de um tipo é a linha 500 sobre o total dele.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS pagina, intDiv(double1, 100) * 100 AS classe, sum(_sample_interval * double7) AS requisicoes FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, classe ORDER BY pagina, classe",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Erros 5xx do site por hora",
+      "description": "Requisições SSR com status 500 ou mais (double1).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double7) AS erros_5xx FROM gabi_backend WHERE blob1 = 'request' AND double1 >= 500 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Duração das requisições SSR (p50 e p95)",
+      "description": "Tempo de parede até o fim do corpo (double2), dominado pelas leituras do R2. Não é a CPU, que fica no painel nativo da Cloudflare.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, quantileExactWeighted(0.5)(double2, toUInt32(_sample_interval * double7)) AS p50_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double7)) AS p95_ms FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Leituras do R2 por requisição",
+      "description": "Por tipo de página: leituras do R2 e bytes lidos por requisição (médias ponderadas, double3 e double4), e p95 do tempo das leituras de documento (double5) e do índice db.json (double6). Sem o binding do bucket, leituras e bytes ficam em zero.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double7 * double3) / sum(_sample_interval * double7) AS leituras_por_req, sum(_sample_interval * double7 * double4) / sum(_sample_interval * double7) AS bytes_por_req, quantileExactWeighted(0.95)(double5, toUInt32(_sample_interval * double7)) AS p95_leituras_ms, quantileExactWeighted(0.95)(double6, toUInt32(_sample_interval * double7)) AS p95_indice_ms FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY leituras_por_req DESC",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Web Vitals p75 por tipo de página",
+      "description": "p75 de LCP, INP e TTFB (ms) e CLS (sem unidade) por tipo de página da carga dura (evento vital, double1). Com o ClientRouter, as navegações suaves ficam na página da carga dura (ADR 015).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 29
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS pagina, blob3 AS metrica, quantileExactWeighted(0.75)(double1, toUInt32(_sample_interval * double2)) AS p75, sum(_sample_interval * double2) AS amostras FROM gabi_rum WHERE blob1 = 'vital' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, metrica ORDER BY pagina, metrica",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Notas dos Web Vitals",
+      "description": "Amostras por métrica e nota (good, needs-improvement, poor) do web-vitals (blob3 e blob4).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 29
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob3 AS metrica, blob4 AS nota, sum(_sample_interval * double2) AS amostras FROM gabi_rum WHERE blob1 = 'vital' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY metrica, nota ORDER BY metrica, nota",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Tempo das mídias do R2",
+      "description": "Mídias do R2 por tipo de página e tipo (image, gif, video): quantas (double1), tempo médio por mídia (double3 sobre double1) e p95 da mais lenta de cada página (double2), pelo Resource Timing. Os bytes ficam em 0: o R2 público não manda Timing-Allow-Origin.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 37
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS pagina, blob3 AS tipo, sum(_sample_interval * double5 * double1) AS midias, sum(_sample_interval * double5 * double3) / sum(_sample_interval * double5 * double1) AS media_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double5)) AS p95_maior_ms FROM gabi_rum WHERE blob1 = 'media' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, tipo ORDER BY pagina, tipo",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Long tasks por tipo de página",
+      "description": "Long tasks (só Chromium) por tipo de página: quantas por carga (double1), soma (double2) e p95 da maior (double3).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 37
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double4 * double1) / sum(_sample_interval * double4) AS por_carga, sum(_sample_interval * double4 * double2) / sum(_sample_interval * double4) AS soma_ms_por_carga, quantileExactWeighted(0.95)(double3, toUInt32(_sample_interval * double4)) AS p95_maior_ms FROM gabi_rum WHERE blob1 = 'longtask' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY por_carga DESC",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Erros de JS por hora",
+      "description": "Erros de JS (error e unhandledrejection) no navegador, somando as repetições (double1).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 45
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double2 * double1) AS erros FROM gabi_rum WHERE blob1 = 'error' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Erros de JS",
+      "description": "Erros por tipo de página, mensagem normalizada (blob3) e arquivo (blob4). A mensagem é texto que qualquer um consegue gravar: o Grafana a mostra como texto, nunca como HTML (ADR 015).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 45
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS pagina, blob3 AS mensagem, blob4 AS arquivo, sum(_sample_interval * double2 * double1) AS ocorrencias FROM gabi_rum WHERE blob1 = 'error' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, mensagem, arquivo ORDER BY ocorrencias DESC",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Operações do admin por dia",
+      "description": "Operações que gravam ou apagam (save, delete, prune, reindex, upload), por dia. O admin não amostra: cada operação é um ponto.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 53
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT intDiv(toUInt32(timestamp), 86400) * 86400 * 1000 AS t, sum(_sample_interval) AS operacoes FROM gabi_backend WHERE blob1 = 'admin' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Erros do admin por dia",
+      "description": "Operações com resultado erro (blob3): status fora de 2xx, ou prune com falhas parciais.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 53
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT intDiv(toUInt32(timestamp), 86400) * 86400 * 1000 AS t, sum(_sample_interval) AS erros FROM gabi_backend WHERE blob1 = 'admin' AND blob3 = 'erro' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "rawQuery": true,
+          "format": "time_series",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Operações do admin por tipo",
+      "description": "Por operação (blob2) e resultado (blob3): quantas e duração p50/p95 (ms, tempo de parede, double1).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 61
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS operacao, blob3 AS resultado, sum(_sample_interval) AS operacoes, quantileExactWeighted(0.5)(double1, toUInt32(_sample_interval)) AS p50_ms, quantileExactWeighted(0.95)(double1, toUInt32(_sample_interval)) AS p95_ms FROM gabi_backend WHERE blob1 = 'admin' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY operacao, resultado ORDER BY operacao, resultado",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "Itens afetados pelo admin",
+      "description": "Itens afetados por operação (double3): apagados no prune, projetos mais itens do acervo no reindex, 1 nas outras. Ficam de fora as operações que não informam (-1).",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 61
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "query": "SELECT blob2 AS operacao, sum(_sample_interval * double3) AS itens FROM gabi_backend WHERE blob1 = 'admin' AND double3 >= 0 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY operacao ORDER BY operacao",
+          "rawQuery": true,
+          "format": "table",
+          "dateTimeColDataType": "timestamp"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

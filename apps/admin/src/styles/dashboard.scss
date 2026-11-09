@@ -39,6 +39,11 @@
   font-size: 0.92rem;
 }
 
+// O item "Métricas" (#162) nasce `hidden`; o `display: block` acima o mostraria.
+.admin-nav__link[hidden] {
+  display: none;
+}
+
 .admin-nav__link:hover,
 .admin-nav__site:hover {
   color: $color-text-light;

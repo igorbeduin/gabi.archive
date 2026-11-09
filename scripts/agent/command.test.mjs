@@ -234,6 +234,30 @@ describe('/work-next-issue (#103)', () => {
     }
   });
 
+  it('docs/agents/*.md não ensinam gh issue|pr list|view nem flags inexistentes (#231)', () => {
+    // `gh issue|pr list|view` usam o GraphQL (403 na nuvem do Claude Code), e
+    // `--parent`, `--add-sub-issue` e `--add-blocked-by` não existem no `gh` 2.63.
+    const forbidden =
+      /\bgh (?:issue|pr) (?:list|view)\b|--parent\b|--add-sub-issue\b|--add-blocked-by\b/;
+    // Contraexemplo explícito: a linha cita o comando só para mandar ler pela
+    // REST ou para dizer que ele é GraphQL.
+    const counterexample = /→ leia pela REST|\(GraphQL\)/;
+    const dir = join(ROOT, 'docs/agents');
+    const hits = readdirSync(dir)
+      .filter((name) => name.endsWith('.md'))
+      .flatMap((name) =>
+        read(`docs/agents/${name}`)
+          .split('\n')
+          .map((line, i) => ({ where: `docs/agents/${name}:${i + 1}`, line }))
+      )
+      .filter(({ line }) => forbidden.test(line) && !counterexample.test(line))
+      .map(({ where, line }) => `${where}: ${line.trim()}`);
+    assert.deepEqual(hits, []);
+    // A fila do agente sai do script, não de uma busca filtrada.
+    assert.match(read('docs/agents/issue-tracker.md'), /npm run -s agent:next-issue/);
+    assert.match(triage, /npm run -s agent:next-issue/);
+  });
+
   it('cleans agent-wip off a closed issue left by a run that died after the merge (#148)', () => {
     const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
     // Antes da lista do passo 1: os números dos itens (1.1, 2.4…) são citados em outros lugares.

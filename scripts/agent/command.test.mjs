@@ -31,6 +31,39 @@ const knownLabels = new Set([
   'feat',
   'chore',
 ]);
+/**
+ * `gh issue|pr list|view` usam o GraphQL (403 na nuvem do Claude Code), e
+ * `--parent`, `--add-sub-issue` e `--add-blocked-by` não existem no `gh` 2.63.
+ */
+const FORBIDDEN_GH =
+  /\bgh (?:issue|pr) (?:list|view)\b|--parent\b|--add-sub-issue\b|--add-blocked-by\b/;
+/**
+ * Contraexemplos permitidos em docs/agents (#285): arquivo + trecho exato que
+ * cita o comando só para mandar ler pela REST ou dizer que ele é GraphQL. O
+ * trecho sai da linha antes do teste, então o resto da linha ainda é varrido.
+ */
+const GH_EXCEPTIONS = [
+  {
+    path: 'docs/agents/issue-tracker.md',
+    excerpt: '- `gh issue view N --comments` → leia pela REST',
+  },
+  {
+    path: 'docs/agents/issue-tracker.md',
+    excerpt: 'os comentários do `gh issue view` (GraphQL) não trazem esse campo',
+  },
+];
+/** Linhas de `files` ({ path, text }) que ensinam um comando `gh` proibido. */
+const forbiddenGhHits = (files) =>
+  files.flatMap(({ path, text }) => {
+    const excerpts = GH_EXCEPTIONS.filter((e) => e.path === path).map((e) => e.excerpt);
+    return text
+      .split('\n')
+      .map((line, i) => ({ where: `${path}:${i + 1}`, line }))
+      .filter(({ line }) =>
+        FORBIDDEN_GH.test(excerpts.reduce((rest, e) => rest.split(e).join(''), line))
+      )
+      .map(({ where, line }) => `${where}: ${line.trim()}`);
+  });
 const LABEL_LIKE = /^(?:agent|ready|needs|on)-[a-z-]+$|^P[0-3]$/;
 /**
  * Chamadas `gh api` (em código inline) que **leem** comentários: qualquer rota
@@ -235,27 +268,34 @@ describe('/work-next-issue (#103)', () => {
   });
 
   it('docs/agents/*.md não ensinam gh issue|pr list|view nem flags inexistentes (#231)', () => {
-    // `gh issue|pr list|view` usam o GraphQL (403 na nuvem do Claude Code), e
-    // `--parent`, `--add-sub-issue` e `--add-blocked-by` não existem no `gh` 2.63.
-    const forbidden =
-      /\bgh (?:issue|pr) (?:list|view)\b|--parent\b|--add-sub-issue\b|--add-blocked-by\b/;
-    // Contraexemplo explícito: a linha cita o comando só para mandar ler pela
-    // REST ou para dizer que ele é GraphQL.
-    const counterexample = /→ leia pela REST|\(GraphQL\)/;
-    const dir = join(ROOT, 'docs/agents');
-    const hits = readdirSync(dir)
+    const files = readdirSync(join(ROOT, 'docs/agents'))
       .filter((name) => name.endsWith('.md'))
-      .flatMap((name) =>
-        read(`docs/agents/${name}`)
-          .split('\n')
-          .map((line, i) => ({ where: `docs/agents/${name}:${i + 1}`, line }))
-      )
-      .filter(({ line }) => forbidden.test(line) && !counterexample.test(line))
-      .map(({ where, line }) => `${where}: ${line.trim()}`);
-    assert.deepEqual(hits, []);
+      .map((name) => ({ path: `docs/agents/${name}`, text: read(`docs/agents/${name}`) }));
+    assert.deepEqual(forbiddenGhHits(files), []);
+    // Cada exceção ainda existe, uma vez só: trecho editado obriga a revisar a lista.
+    for (const { path, excerpt } of GH_EXCEPTIONS) {
+      assert.equal(read(path).split(excerpt).length - 1, 1, `${path}: ${excerpt}`);
+    }
     // A fila do agente sai do script, não de uma busca filtrada.
     assert.match(read('docs/agents/issue-tracker.md'), /npm run -s agent:next-issue/);
     assert.match(triage, /npm run -s agent:next-issue/);
+  });
+
+  it('a exceção do teste de gh vale só para o trecho exato, não para a linha (#285)', () => {
+    const path = 'docs/agents/issue-tracker.md';
+    // Linha nova que ensina `gh issue list` e cita "(GraphQL)" de passagem reprova.
+    const taught = '- Liste com `gh issue list --label bug` (GraphQL).';
+    assert.equal(forbiddenGhHits([{ path, text: taught }]).length, 1);
+    // A linha 10 com um comando proibido a mais, fora do trecho permitido, reprova.
+    const [first] = GH_EXCEPTIONS;
+    const appended = `${first.excerpt} ou \`gh pr view 1\``;
+    assert.equal(forbiddenGhHits([{ path: first.path, text: appended }]).length, 1);
+    // O mesmo trecho em outro arquivo não é exceção.
+    assert.equal(forbiddenGhHits([{ path: 'docs/agents/x.md', text: first.excerpt }]).length, 1);
+    // Os trechos permitidos, sozinhos, passam.
+    for (const exception of GH_EXCEPTIONS) {
+      assert.deepEqual(forbiddenGhHits([{ path: exception.path, text: exception.excerpt }]), []);
+    }
   });
 
   it('cleans agent-wip off a closed issue left by a run that died after the merge (#148)', () => {

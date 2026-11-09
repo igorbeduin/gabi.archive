@@ -258,7 +258,7 @@ Se a remoção falhar, o save continua valendo: o toast lista o que ficou, a boa
 
 ## Sobre e contato (#130)
 
-Os textos de `/about` e os defaults de SEO (`catalogs/site.json`) se editam em **`/admin/site`** ("Sobre e contato", #130): manifesto, trajetória, clientes/branding, rodapé, **contato** (e-mail, Instagram pessoal e do estúdio e outros sites da caixa de contato do site, #266; a `/contato` mostra só o Instagram pessoal e o e-mail, #268; só links `https:`, Instagram só em `instagram.com`) e SEO, com PT e EN lado a lado (EN vazio usa o PT, ADR 013). O save confere a versão como as boards (#93) e recusa se o `site.json` mudou no R2 desde que a tela carregou. O site lê o documento a cada requisição: não precisa de deploy.
+Os textos de `/about` e os defaults de SEO (`catalogs/site.json`) se editam em **`/admin/site`** ("Sobre e contato", #130): manifesto, trajetória, clientes/branding, rodapé, **contato** (e-mail, Instagram pessoal, do archive (#288) e do estúdio e outros sites da caixa de contato do site, #266; a `/contato` mostra só o Instagram pessoal e o e-mail, #268; só links `https:`, Instagram só em `instagram.com`) e SEO, com PT e EN lado a lado (EN vazio usa o PT, ADR 013). O save confere a versão como as boards (#93) e recusa se o `site.json` mudou no R2 desde que a tela carregou. O site lê o documento a cada requisição: não precisa de deploy.
 
 ## Música do site (#39)
 

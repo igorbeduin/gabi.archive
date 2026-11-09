@@ -17,8 +17,8 @@ function displayUrl(url: string, instagram: boolean): string {
 
 /**
  * As linhas da caixa de contato, na ordem: e-mail, Instagram pessoal, do
- * archive, do estúdio e os outros sites. Campo vazio não vira linha; sem nenhuma linha, a
- * caixa não aparece. O `site.json` já garante `https:` e e-mail sem parâmetro.
+ * archive, do estúdio e os outros sites. Campo vazio não vira linha; sem
+ * nenhuma linha, a caixa não aparece. O `site.json` já garante `https:` e e-mail sem parâmetro.
  */
 export function contactLinks(
   contact: ContactInfo | undefined,

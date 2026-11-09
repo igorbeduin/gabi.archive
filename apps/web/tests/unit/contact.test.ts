@@ -82,5 +82,12 @@ describe('contactLinks', () => {
       (link) => link.label
     );
     expect(labels).toEqual(['E-mail', 'Instagram', 'Instagram do estúdio', 'Site']);
+    const english = contactLinks({ ...contact, archiveInstagram: '' }, UI.en.contact);
+    expect(english.map((link) => link.label)).toEqual([
+      'Email',
+      'Instagram',
+      'Studio Instagram',
+      'Site',
+    ]);
   });
 });

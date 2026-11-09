@@ -86,7 +86,8 @@ Colunas: `blob2` operação (`save`, `delete`, `prune`, `reindex`, `upload`), `b
    - consulta a outro dataset, evento fora do esquema do ADR 015, ou coluna que o evento não grava (contada no `requestPoint`/`rumPoint`);
    - contagem ou percentil de evento do site sem o peso do gabi;
    - filtro de tempo pelos macros (`$timeFilter`);
-   - id de conta ou token no JSON, ou painel em modo HTML;
+   - id de conta ou token no JSON;
+   - painel em modo HTML, célula fora dos formatos de texto (`auto`, `color-text`, `color-background`, `gauge`), link (`links`/`dataLinks` não vazio) ou link montado com o valor (`__value`): o texto do RUM é gravável por qualquer um;
    - painel que este README não cita.
 
    O `apps/admin/tests/unit/grafana-dashboard.test.ts` confere as colunas do evento `admin` pelo `adminPoint`. Painel novo entra na tabela acima.

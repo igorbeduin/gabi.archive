@@ -286,7 +286,7 @@ describe('classifyRisk', () => {
       ['apps/admin/.env.example', 'exemplo de env, sem segredo'],
       [
         'observability/',
-        'painel do Grafana como código (#162): importado à mão, não chega ao site, ao admin nem ao R2',
+        'painel do Grafana (#162): importado à mão num Grafana com o token de leitura do WAE, fora do site, do admin e do R2; as regras do painel ficam no teste do web (perímetro)',
       ],
     ]);
     const exempt = (path: string) =>

@@ -91,6 +91,43 @@ const queries = dashboard.panels.flatMap((panel) =>
   (panel.targets ?? []).map((target) => ({ panel, target, sql: target.query }))
 );
 
+/** Formatos de célula que mostram o valor como texto (o `json-view` e outros ficam de fora). */
+const SAFE_CELL_TYPES = new Set(['auto', 'color-text', 'color-background', 'gauge']);
+
+/**
+ * O que, num painel, poderia interpretar o texto gravável do RUM: modo HTML, célula fora dos
+ * formatos de texto, link (`links`/`dataLinks` não vazio) ou link montado com o valor (`__value`).
+ * Chaves vazias, como o Grafana exporta, passam.
+ */
+function unsafeRendering(node: unknown, path = ''): string[] {
+  if (typeof node === 'string') {
+    return node.includes('__value') ? [`${path}: __value`] : [];
+  }
+  if (!node || typeof node !== 'object') {
+    return [];
+  }
+  if (Array.isArray(node)) {
+    return node.flatMap((item, i) => unsafeRendering(item, `${path}[${i}]`));
+  }
+  return Object.entries(node).flatMap(([key, value]) => {
+    const at = `${path}.${key}`;
+    const found: string[] = [];
+    if (key === 'mode' && value === 'html') {
+      found.push(`${at}: html`);
+    }
+    if (key === 'cellOptions') {
+      const type = (value as { type?: unknown } | null)?.type;
+      if (typeof type !== 'string' || !SAFE_CELL_TYPES.has(type)) {
+        found.push(`${at}: célula ${String(type)}`);
+      }
+    }
+    if ((key === 'links' || key === 'dataLinks') && Array.isArray(value) && value.length > 0) {
+      found.push(`${at}: link`);
+    }
+    return [...found, ...unsafeRendering(value, at)];
+  });
+}
+
 function tablesOf(sql: string): string[] {
   return [...sql.matchAll(/\b(?:FROM|JOIN)\s+([\w.]+)/gi)].map((m) => m[1] as string);
 }
@@ -173,7 +210,10 @@ describe('observability/grafana/gabi.json', () => {
   it('toda soma passa pela amostragem do WAE', () => {
     // `sum(double7)` sozinho descartaria o `_sample_interval`.
     for (const { panel, sql } of queries) {
-      for (const [call] of sql.matchAll(/\bsum\((?:[^()]|\([^()]*\))*\)/g)) {
+      const calls = [...sql.matchAll(/\bsum\((?:[^()]|\([^()]*\))*\)/g)].map((m) => m[0]);
+      // Uma soma com parênteses mais fundos não casaria e passaria sem conferência.
+      expect(calls.length, panel.title).toBe(sql.match(/\bsum\(/g)?.length ?? 0);
+      for (const call of calls) {
         expect(call, panel.title).toContain('_sample_interval');
       }
     }
@@ -215,10 +255,7 @@ describe('observability/grafana/gabi.json', () => {
 
   it('nenhum painel interpreta HTML nem monta link: o texto do RUM fica como texto', () => {
     for (const panel of dashboard.panels) {
-      const raw = JSON.stringify(panel);
-      expect(raw, panel.title).not.toMatch(/"mode":\s*"html"/);
-      // Célula em HTML/JSON ou link montado com o valor (`__value`) exporia o blob gravável.
-      expect(raw, panel.title).not.toMatch(/"cellOptions"|"links"|"dataLinks"|__value/);
+      expect(unsafeRendering(panel), panel.title).toEqual([]);
     }
   });
 

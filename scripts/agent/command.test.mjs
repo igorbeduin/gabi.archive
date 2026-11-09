@@ -1752,3 +1752,36 @@ describe('mudança nas invariantes vai para o dono (#247)', () => {
     assert.match(source, /export type InvariantSignal = 'edit' \| 'test-citation'/);
   });
 });
+
+describe('referências ao que o diff tirou (#284)', () => {
+  const step4 = command.split(/^## /m).find((s) => s.startsWith('4. ')) ?? '';
+  const local = read('.claude/commands/work-next-issue-local.md');
+
+  it('remoto: o passo 4 manda rodar agent:stale-refs e git grep antes do PR, depois dos testes', () => {
+    assert.ok(pkg.scripts['agent:stale-refs'], 'npm script agent:stale-refs');
+    assert.match(
+      step4,
+      /\*\*Referências ao que o diff tirou\*\* \(#284[^)]*\): \*\*depois dos testes e antes de abrir o PR\*\*/
+    );
+    assert.match(step4, /`npm run -s agent:stale-refs` \(sem `--base`/);
+    assert.match(step4, /O review de código confere a saída/);
+    assert.match(step4, /`git grep -n '<nome>'` no repositório inteiro/);
+    assert.match(step4, /\*\*uma\*\* issue de varredura para todas/);
+    // Depois dos testes (E2E) e antes do agent-wip no PR, que só existe depois de abri-lo.
+    const at = step4.indexOf('**Referências ao que o diff tirou**');
+    assert.ok(at > step4.indexOf('**E2E na nuvem:**'));
+    assert.ok(at < step4.indexOf('Aplique `agent-wip` também no PR'));
+  });
+
+  it('local: o item 1.5 repete o passo com --base HEAD, antes dos reviews', () => {
+    const at = local.indexOf('**Referências ao que o diff tirou** (#284)');
+    assert.ok(at > local.indexOf('5. **Implemente na branch de lote**'));
+    assert.ok(at < local.indexOf('6. **Reviews**'));
+    assert.match(local, /`npm run -s agent:stale-refs -- --base HEAD`/);
+  });
+
+  it('o script exclui só as pastas congeladas', () => {
+    const source = read('scripts/agent/stale-refs.ts');
+    assert.match(source, /export const FROZEN_DIRS = \['docs\/history\/', 'docs\/specs\/'\];/);
+  });
+});

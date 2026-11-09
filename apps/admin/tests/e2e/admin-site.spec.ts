@@ -176,9 +176,21 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     );
     expect(calls.puts).toHaveLength(0);
 
+    // #288: o Instagram do archive tem a mesma recusa e aceita ficar vazio.
     await contact
       .locator('[data-contact-field="studioInstagram"]')
       .fill('https://instagram.com/PLACEHOLDER_estudio2');
+    const archive = contact.locator('[data-contact-field="archiveInstagram"]');
+    await expect(archive).toHaveValue('https://instagram.com/PLACEHOLDER_archive');
+    await expect(contact).toContainText('Instagram do archive');
+    await archive.fill('javascript:alert(1)');
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toContainText(
+      'Confira “Instagram do archive” (https://instagram.com/…) no contato.'
+    );
+    expect(calls.puts).toHaveLength(0);
+    await archive.fill('');
+
     await contact.locator('[data-action="add-site"]').click();
     await contact.locator('[data-contact-field="sites.1.label"]').fill('Loja');
     await contact.locator('[data-contact-field="sites.1.url"]').fill('https://example.com/loja');
@@ -190,6 +202,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     expect(calls.puts[0]?.body.contact).toEqual({
       ...site.contact,
       studioInstagram: 'https://instagram.com/PLACEHOLDER_estudio2',
+      archiveInstagram: '',
       sites: [...site.contact.sites, { label: 'Loja', url: 'https://example.com/loja' }],
     });
     expect(calls.puts[0]?.body.about).toEqual(site.about);

@@ -91,6 +91,7 @@ describe('contato (#266)', () => {
       email: 'gabi@example.com',
       instagram: '',
       studioInstagram: '',
+      archiveInstagram: '',
       sites: [],
     });
     expect(parseSiteConfig(config).contact?.email).toBe('gabi@example.com');
@@ -145,5 +146,26 @@ describe('contato (#266)', () => {
       error = err;
     }
     expect(saveErrorMessage(error)).toBe('Confira o link (https://…) do site 1 do contato.');
+  });
+
+  it('grava e valida o Instagram do archive (#288)', () => {
+    const config = fixture();
+    setContactField(config, 'archiveInstagram', ' https://www.instagram.com/s2gab.archive/ ');
+    expect(parseSiteConfig(config).contact?.archiveInstagram).toBe(
+      'https://www.instagram.com/s2gab.archive/'
+    );
+    setContactField(config, 'archiveInstagram', '');
+    expect(parseSiteConfig(config).contact?.archiveInstagram).toBe('');
+
+    setContactField(config, 'archiveInstagram', 'javascript:alert(1)');
+    let error: unknown;
+    try {
+      parseSiteConfig(config);
+    } catch (err) {
+      error = err;
+    }
+    expect(saveErrorMessage(error)).toBe(
+      'Confira “Instagram do archive” (https://instagram.com/…) no contato.'
+    );
   });
 });

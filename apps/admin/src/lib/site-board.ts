@@ -95,7 +95,7 @@ function isListField(value: string | undefined): value is ListField {
 
 /** Caixa de contato do site (#266): `site.json` de antes dela não tem o bloco. */
 export function emptyContact(): ContactInfo {
-  return { email: '', instagram: '', studioInstagram: '', sites: [] };
+  return { email: '', instagram: '', studioInstagram: '', archiveInstagram: '', sites: [] };
 }
 
 /** Sites sem rótulo nem link: a linha adicionada e deixada vazia não vai ao banco. */
@@ -141,12 +141,12 @@ export function applyContactAction(
   return false;
 }
 
-const CONTACT_FIELDS = ['email', 'instagram', 'studioInstagram'] as const;
+const CONTACT_FIELDS = ['email', 'instagram', 'studioInstagram', 'archiveInstagram'] as const;
 type ContactField = (typeof CONTACT_FIELDS)[number];
 
 /**
- * Grava um campo do contato. `name` é `email`, `instagram`, `studioInstagram`
- * ou `sites.<i>.label` / `sites.<i>.url`. O texto vai sem espaços nas pontas.
+ * Grava um campo do contato. `name` é `email`, `instagram`, `studioInstagram`,
+ * `archiveInstagram` ou `sites.<i>.label` / `sites.<i>.url`. O texto vai sem espaços nas pontas.
  */
 export function setContactField(config: SiteConfig, name: string, value: string): void {
   config.contact ??= emptyContact();
@@ -173,6 +173,7 @@ const FIELD_LABELS: Record<string, string> = {
   'contact.email': 'E-mail',
   'contact.instagram': 'Instagram pessoal',
   'contact.studioInstagram': 'Instagram do estúdio',
+  'contact.archiveInstagram': 'Instagram do archive',
 };
 
 /** `ZodError` → "Preencha …" com o rótulo do campo, quando é um campo conhecido. */
@@ -223,6 +224,7 @@ function contactFields(contact: ContactInfo): string {
     .join('');
   return `${contactInput('email', FIELD_LABELS['contact.email'] ?? '', contact.email, 'email')}
       ${contactInput('instagram', `${FIELD_LABELS['contact.instagram']} (https://instagram.com/…)`, contact.instagram, 'url')}
+      ${contactInput('archiveInstagram', `${FIELD_LABELS['contact.archiveInstagram']} (https://instagram.com/…)`, contact.archiveInstagram, 'url')}
       ${contactInput('studioInstagram', `${FIELD_LABELS['contact.studioInstagram']} (https://instagram.com/…)`, contact.studioInstagram, 'url')}
       <h3>Outros sites</h3>
       ${sites}

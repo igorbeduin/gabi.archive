@@ -17,10 +17,36 @@ const MAX_LOST = 3;
 /** Escuro = tinta do texto (#1a1a1a e afins); halo verde, branco e fundo ficam bem acima. */
 const DARK = 200;
 
-async function settle(page: Page) {
+/** Raio do `feMorphology` no markup, antes do `halo-title.ts` medir a fonte. */
+const MARKUP_RADIUS = '10';
+
+/**
+ * Espera as fontes e o raio do halo das linhas de `link`: o `halo-title.ts` troca o raio do
+ * markup pelo medido (sempre com duas casas, ex. `"10.00"`), depois do load das fontes.
+ */
+async function settle(page: Page, link: Locator) {
   await page.evaluate(() => document.fonts.ready);
-  // O raio do halo vem do halo-title.ts, que mede a fonte depois do load.
-  await page.waitForTimeout(600);
+  const morphs = link.locator('[data-halo-morph]');
+  await expect(morphs).not.toHaveCount(0);
+  await expect
+    .poll(() => morphs.evaluateAll((els) => els.map((el) => el.getAttribute('radius'))), {
+      message: 'raio do halo calculado pelo halo-title.ts',
+    })
+    .not.toContain(MARKUP_RADIUS);
+}
+
+/** Espera as transições de `link` (o pop do hover, o ghost) terminarem. */
+async function settleTransitions(link: Locator) {
+  await expect
+    .poll(
+      () =>
+        link.evaluate(
+          (el) =>
+            el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length
+        ),
+      { message: 'transições do hover terminadas' }
+    )
+    .toBe(0);
 }
 
 /**
@@ -34,11 +60,11 @@ async function lostInk(page: Page, line: Locator, other: Locator): Promise<numbe
     throw new Error('linha sem caixa');
   }
   const clip = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 };
-  const withBoth = (await page.screenshot({ clip })).toString('base64');
+  const withBoth = (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
   await other.evaluate((el) => {
     (el as HTMLElement).style.visibility = 'hidden';
   });
-  const alone = (await page.screenshot({ clip })).toString('base64');
+  const alone = (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
   await other.evaluate((el) => {
     (el as HTMLElement).style.visibility = '';
   });
@@ -96,8 +122,8 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
       test.skip(isMobile, 'largura de desktop');
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      await settle(page);
       const link = page.locator('.collage__nav-trabalhos');
+      await settle(page, link);
       await link.scrollIntoViewIfNeeded();
       await expectBothLinesIntact(page, link, '.collage__nav-trabalhos-stacked');
     });
@@ -107,21 +133,22 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/about');
       await page.locator('#nav-trigger').click();
-      await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
-      await settle(page);
-      await expectBothLinesIntact(
-        page,
-        page.locator('.nav-drawer__link--stacked'),
-        '.nav-drawer__trabalhos-stacked'
-      );
+      const drawer = page.locator('#nav-drawer');
+      await expect(drawer).toHaveClass(/is-open/);
+      // A abertura é um tween do GSAP (opacidade e x juntos), fora do `animations: 'disabled'`
+      // da captura: opacidade 1 = tween terminado.
+      await expect(drawer).toHaveCSS('opacity', '1');
+      const link = page.locator('.nav-drawer__link--stacked');
+      await settle(page, link);
+      await expectBothLinesIntact(page, link, '.nav-drawer__trabalhos-stacked');
     });
   }
 
   test('Home no celular: as duas linhas ficam inteiras', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'só no projeto mobile');
     await page.goto('/');
-    await settle(page);
     const link = page.locator('.collage__nav-trabalhos');
+    await settle(page, link);
     await link.scrollIntoViewIfNeeded();
     await expectBothLinesIntact(page, link, '.collage__nav-trabalhos-stacked');
   });
@@ -130,8 +157,8 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
     test.skip(isMobile, 'hover de mouse');
     await page.setViewportSize({ width: 1024, height: 800 });
     await page.goto('/');
-    await settle(page);
     const link = page.locator('.collage__nav-trabalhos');
+    await settle(page, link);
     await link.scrollIntoViewIfNeeded();
     const fills = link.locator('.halo-title__fill');
     const restY = await fills.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
@@ -139,12 +166,19 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
     await link.hover();
     // O ghost tracejado aparece no hover e não é tinta do texto: fora da medição.
     await page.addStyleTag({ content: '.halo-title__ghost { visibility: hidden !important; }' });
-    await page.waitForTimeout(400);
-
-    const hoverY = await fills.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
-    for (const [i, y] of hoverY.entries()) {
-      expect(y, `linha ${i + 1} sobe no hover`).toBeLessThan(restY[i] - 1);
-    }
+    // A transição pode ainda não ter começado logo depois do hover: primeiro as linhas sobem,
+    // depois as transições terminam.
+    await expect
+      .poll(
+        () =>
+          fills.evaluateAll(
+            (els, rest) => els.filter((el, i) => el.getBoundingClientRect().y < rest[i] - 1).length,
+            restY
+          ),
+        { message: 'as duas linhas sobem no hover' }
+      )
+      .toBe(restY.length);
+    await settleTransitions(link);
     await expectBothLinesIntact(page, link, '.collage__nav-trabalhos-stacked');
   });
 });

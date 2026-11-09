@@ -180,6 +180,8 @@ describe('classifyRisk', () => {
       'scripts/tools/x.test.ts',
       '.editorconfig',
       'x.ts',
+      // Só o README do painel é guarda (#299); o JSON segue médio.
+      'observability/grafana/gabi.json',
     ]) {
       expect(risk(path).level, path).toBe('médio');
     }
@@ -218,6 +220,8 @@ describe('classifyRisk', () => {
       'scripts/agent/security.ts',
       'tsconfig.web.json',
       'docs/security/threat-model.md',
+      // Regras de token e allowlist do painel de métricas (#299).
+      'observability/README.md',
     ]) {
       expect(risk(path), path).toMatchObject({ level: 'alto', review: 'completo' });
     }
@@ -286,8 +290,8 @@ describe('classifyRisk', () => {
       ['apps/admin/README.md', 'documentação'],
       ['apps/admin/.env.example', 'exemplo de env, sem segredo'],
       [
-        'observability/',
-        'painel do Grafana (#162): importado à mão num Grafana com o token de leitura do WAE, fora do site, do admin e do R2; as regras do painel ficam no teste do web (perímetro)',
+        'observability/grafana/',
+        'painel do Grafana (#162): importado à mão num Grafana com o token de leitura do WAE, fora do site, do admin e do R2; as regras do painel ficam no teste do web (perímetro). O README, com as regras de token, é guarda (#299)',
       ],
     ]);
     const exempt = (path: string) =>

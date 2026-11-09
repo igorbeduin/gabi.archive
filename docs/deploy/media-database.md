@@ -142,10 +142,12 @@ O **estado anterior** (listagens, cases, Acervo, colagens e música) vem do **R2
 | Descrição do Case | `description` do `projeto.json`, senão o primeiro parágrafo de `descricao.txt` / `descrição.txt` / `description.txt` / `README.md` | descrição do Case | — |
 | Alt de mídia do Case | `alt` em `media` do `projeto.json` | alt da mídia com a mesma chave (`showcase/<slug>-NN`, posicional) | nome do arquivo |
 | Alt do hover | — | alt do hover na listagem | "Título — prévia" |
-| Título / alt no Acervo | sidecar (`archive.json`) | item com o mesmo `id` | nome do arquivo |
+| Título / alt no Acervo | sidecar (`archive.json`) | item com o mesmo `id` | nome do arquivo, com prefixo conhecido no alt (abaixo) |
 | Alt nas colagens | — | item com o mesmo `id` | nome do arquivo |
 
 A pasta só declara PT: um valor declarado substitui o PT salvo e mantém o EN traduzido no admin (como o `setLocalized` do admin, ADR 013). Um alt salvo igual ao que o ingest geraria do título antigo (ou do nome do arquivo/pasta) é tratado como derivado e acompanha o título novo, mantendo o EN; um alt reescrito no admin fica.
+
+**Título e alt de item novo do Acervo pelo nome do arquivo (#292):** no padrão `<cliente-ou-categoria>-<peça><n>[-<ano>]`, o trecho antes do primeiro `-` é o prefixo. Se ele é conhecido (slug de um case nas listagens, comparado sem hífens: `aleste` casa com `a-leste`; ou `projetopessoal` → "Projeto pessoal", `ilustracoes` → "Ilustrações"), sai do título e vira o nome legível do alt: `aleste-cartazinbloom2-2026.jpg` → título "Cartazinbloom 2", alt "A Leste — Cartazinbloom 2", ano 2026. Prefixo desconhecido fica no título (`xyz-cartaz.jpg` → "Xyz cartaz"). O número colado no fim de uma palavra vira palavra (`flores2` → "Flores 2"), só a primeira letra fica maiúscula e palavras grudadas não são separadas. Vale só para item novo sem título no sidecar: o `id`/`key` continua vindo do nome como antes, e item que já existe não é reescrito. O alt com prefixo acompanha o título editado no admin como o alt derivado acima, com o mesmo limite: compara com o que o nome do arquivo geraria, não com um título editado antes.
 
 A chave das mídias de um Case é posicional: inserir um arquivo no meio da pasta desloca os alts salvos das posições seguintes. Renomear o arquivo de origem do Acervo ou das colagens muda o `id`, e o item renomeado não herda nada.
 

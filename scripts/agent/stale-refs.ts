@@ -68,11 +68,12 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 
 /**
  * A linha cita o caminho como caminho, não como pedaço de outro nome: antes, nada de letra,
- * dígito, `-`, `_` ou `.` (`./x` e `../x` valem); depois de um arquivo, nada de letra ou dígito.
+ * dígito, `-`, `_` ou `.`, nem uma pasta (`outra/x` não cita `x`; `./x` e `../x` valem); depois
+ * de um arquivo, nada de letra ou dígito.
  */
 export function citesPath(text: string, needle: string): boolean {
   const tail = needle.endsWith('/') ? '' : '(?![\\w])';
-  return new RegExp(`(?<![\\w.-])${escapeRegExp(needle)}${tail}`).test(text);
+  return new RegExp(`(?<![\\w.-])(?<![\\w-]/)${escapeRegExp(needle)}${tail}`).test(text);
 }
 
 /** Linhas (rastreadas e novas, fora das pastas congeladas) que citam a agulha. */

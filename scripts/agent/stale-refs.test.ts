@@ -133,6 +133,8 @@ describe('citesPath', () => {
     assert.ok(citesPath('em docs/a.md.', 'docs/a.md'));
     assert.ok(!citesPath('veja docs/a.mdx', 'docs/a.md'));
     assert.ok(!citesPath('veja my-docs/a.md', 'docs/a.md'));
+    assert.ok(!citesPath('veja apps/web/README.md', 'README.md'));
+    assert.ok(citesPath('[r](../README.md)', 'README.md'));
     assert.ok(citesPath('em `apps/x/`Foo', 'apps/x/'));
   });
 });

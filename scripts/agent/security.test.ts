@@ -3,23 +3,28 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { readChanges, resolveBase } from './diff-source.ts';
+import { citedTestCheck, readChanges, readInvariantInputs, resolveBase } from './diff-source.ts';
 import { expect } from './expect.mjs';
 import {
   type AuditReport,
   allowedHost,
+  type ChangedFile,
   checkLockfile,
   classifyRisk,
   evaluateAudit,
   GUARDS,
+  INVARIANTS_ADR,
   inGuards,
   inPerimeter,
+  invariantSignal,
   isAuditReport,
   isManifest,
   literalHosts,
+  markerOnlyChange,
   PERIMETER,
   parseDiff,
   scanSecrets,
+  securitySection,
   verdict,
 } from './security.ts';
 
@@ -575,5 +580,215 @@ describe('adaptação ao gabi.archive (#175)', () => {
       diffOf('apps/web/scripts/k.pem', ['MIIBOgIBAAJBAKj34GkxFhD9', end])
     );
     expect(findings.map((f) => f.type)).toEqual(['fim de chave privada']);
+  });
+});
+
+describe('invariantes de segurança (#247)', () => {
+  const doc = (body: string, tail = '## Onde ficam as coisas\n\n- algo\n') =>
+    `# Título\n\n## Comandos\n\nnpm test\n\n## Segurança\n\nAbertura.\n\n${body}\n\n${tail}`;
+  const INV1 = '1. **Admin.** Regra um. *Teste:* `a/one.test.ts`. *A acrescentar:* um teste novo.';
+  const INV2 = '2. **Site.** Regra dois. *Teste a acrescentar:* nenhuma escrita.';
+  const base = doc(`${INV1}\n${INV2}`);
+  /** Teste citado válido: `.test.` no nome e na lista `ok` (que faz as vezes do índice do git). */
+  const valid =
+    (ok: Record<string, number>) =>
+    (path: string, n: number): boolean =>
+      ok[path] === n;
+  const check = valid({ 'a/two.test.ts': 1, 'b/web.test.ts': 2, 'b/other.spec.ts': 2 });
+  const signal = (after: string, isCitedTest = check) =>
+    invariantSignal([], { section: { before: base, after, isCitedTest } });
+
+  it('securitySection: do título exato até o próximo ## ; CRLF vira LF', () => {
+    expect(securitySection(base)).toBe(`## Segurança\n\nAbertura.\n\n${INV1}\n${INV2}\n`);
+    expect(securitySection(base.replace(/\n/g, '\r\n'))).toBe(securitySection(base));
+    expect(securitySection('## Segurança\nfim sem outra seção')).toBe(
+      '## Segurança\nfim sem outra seção'
+    );
+    expect(() => securitySection('# nada aqui')).toThrow(/ausente/);
+    expect(() => securitySection(`${base}\n## Segurança\n`)).toThrow(/repetida/);
+    // Nível 3 ou com texto a mais não é o título.
+    expect(() => securitySection('### Segurança\n## Segurança extra\n')).toThrow(/ausente/);
+  });
+
+  it('seção igual, ou mudança só fora dela, não dispara', () => {
+    expect(signal(base)).toBe(null);
+    expect(signal(base.replace('npm test', 'npm run lint'))).toBe(null);
+    expect(signal(base.replace('- algo', '- outra coisa'))).toBe(null);
+    expect(signal(base.replace(/\n/g, '\r\n'))).toBe(null);
+  });
+
+  it('seção alterada, apagada, criada ou repetida é edit', () => {
+    expect(signal(base.replace('Regra dois.', 'Regra dois, salvo exceções.'))).toBe('edit');
+    expect(signal(base.replace('Abertura.', 'Abertura nova.'))).toBe('edit');
+    expect(signal(base.replace(`${INV2}\n`, ''))).toBe('edit');
+    expect(signal(base.replace('## Segurança', '## Seguranca'))).toBe('edit');
+    expect(signal(`${base}\n## Segurança\n`)).toBe('edit');
+    expect(
+      invariantSignal([], { section: { before: null, after: base, isCitedTest: check } })
+    ).toBe('edit');
+    expect(
+      invariantSignal([], { section: { before: base, after: null, isCitedTest: check } })
+    ).toBe('edit');
+  });
+
+  it('troca de marcador válida é test-citation', () => {
+    const swapped = base
+      .replace('*A acrescentar:* um teste novo.', '*Teste:* `a/two.test.ts`.')
+      .replace('*Teste a acrescentar:* nenhuma escrita.', '*Teste:* `b/web.test.ts`.');
+    expect(signal(swapped)).toBe('test-citation');
+    // (b) caminho trocado e (c) teste acrescentado.
+    expect(signal(base.replace('`a/one.test.ts`', '`a/two.test.ts`'))).toBe('test-citation');
+    expect(signal(base.replace(INV2, `${INV2} *Teste:* \`b/web.test.ts\`.`))).toBe('test-citation');
+    expect(
+      signal(base.replace('`a/one.test.ts`.', '`a/one.test.ts`. *Teste:* `a/two.test.ts`.'))
+    ).toBe('test-citation');
+  });
+
+  it('caminho repetido, inválido ou de outra invariante é edit', () => {
+    // Repetido na mesma invariante.
+    expect(
+      signal(base.replace('*A acrescentar:* um teste novo.', '*Teste:* `a/one.test.ts`.'))
+    ).toBe('edit');
+    // Arquivo que não diz "Invariante 2" (o b/web.test.ts é da 2, não da 1).
+    expect(
+      signal(base.replace('*A acrescentar:* um teste novo.', '*Teste:* `b/web.test.ts`.'))
+    ).toBe('edit');
+    // Sem `.test.`/`.spec.` (o predicado real recusa; aqui, fora da lista).
+    expect(signal(base.replace('*A acrescentar:* um teste novo.', '*Teste:* `a/two.ts`.'))).toBe(
+      'edit'
+    );
+    // Marcador apagado sem teste no lugar, ou texto mudado junto com a troca.
+    expect(signal(base.replace(' *A acrescentar:* um teste novo.', ''))).toBe('edit');
+    expect(
+      signal(
+        base.replace(
+          'Regra um. *Teste:* `a/one.test.ts`. *A acrescentar:* um teste novo.',
+          'Regra um, às vezes. *Teste:* `a/one.test.ts`. *Teste:* `a/two.test.ts`.'
+        )
+      )
+    ).toBe('edit');
+    // Teste citado apagado.
+    expect(signal(base.replace(' *Teste:* `a/one.test.ts`.', ''))).toBe('edit');
+  });
+
+  it('caminho com espaço, frase, .. ou teste de guarda não é teste citado, mesmo com o predicado aceitando', () => {
+    const sneaky = 'x.test.ts. Exceto rotas novas, que podem contornar o middleware';
+    const any = () => true;
+    const paths = [
+      sneaky,
+      'a/two test.ts',
+      '../fora/x.test.ts',
+      'a/../b.test.ts',
+      // Os testes das guardas citam "Invariante N" de passagem (review de segurança da #247).
+      'scripts/agent/security.test.ts',
+      'scripts/ci/plan.test.mjs',
+    ];
+    for (const path of paths) {
+      expect(signal(base.replace(INV2, `${INV2} *Teste:* \`${path}\`.`), any)).toBe('edit');
+    }
+    expect(signal(base.replace(INV2, `${INV2} *Teste:* \`b/web.test.ts\`.`), any)).toBe(
+      'test-citation'
+    );
+  });
+
+  it('markerOnlyChange: frase com ponto interno não é marcador (lado seguro)', () => {
+    const before = '## Segurança\n\n2. **Site.** *A acrescentar:* ver o ADR 011. e mais.';
+    const after = '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`. e mais.';
+    expect(markerOnlyChange(before, after, check)).toBe(false);
+    const ended = '## Segurança\n\n2. **Site.** *A acrescentar:* ver o ADR 011. *Cobre:* algo.';
+    expect(
+      markerOnlyChange(
+        ended,
+        '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`. *Cobre:* algo.',
+        check
+      )
+    ).toBe(true);
+    const dotted = '## Segurança\n\n2. **Site.** *A acrescentar:* ver o v1.2 aqui.';
+    expect(
+      markerOnlyChange(dotted, '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`.', check)
+    ).toBe(false);
+    expect(markerOnlyChange(before, before, check)).toBe(false);
+  });
+
+  it('qualquer diff no CLAUDE.md ou no ADR 016 é edit; link trocado também', () => {
+    const file = (path: string): ChangedFile[] => [{ path, status: 'M', added: [] }];
+    expect(invariantSignal(file('CLAUDE.md'), {})).toBe('edit');
+    expect(invariantSignal(file(INVARIANTS_ADR), {})).toBe('edit');
+    expect(invariantSignal([], { claudeLink: { before: 'link:AGENTS.md', after: 'file' } })).toBe(
+      'edit'
+    );
+    expect(
+      invariantSignal([], { claudeLink: { before: 'link:AGENTS.md', after: 'link:AGENTS.md' } })
+    ).toBe(null);
+    expect(invariantSignal(file('docs/architecture/010-r2-media-database.md'), {})).toBe(null);
+  });
+
+  it('classifyRisk expõe securityInvariant e o motivo; sem entradas, nada muda', () => {
+    const files: ChangedFile[] = [{ path: 'AGENTS.md', status: 'M', added: ['x'] }];
+    const edit = classifyRisk(files, {
+      section: { before: base, after: base.replace('Regra um.', 'Regra 1.'), isCitedTest: check },
+    });
+    expect(edit.securityInvariant).toBe('edit');
+    expect(edit.reasons.find((r) => r.why === 'invariante alterada')).toEqual({
+      path: 'AGENTS.md',
+      level: 'alto',
+      why: 'invariante alterada',
+    });
+    const cited = classifyRisk(files, {
+      section: {
+        before: base,
+        after: base.replace('`a/one.test.ts`', '`a/two.test.ts`'),
+        isCitedTest: check,
+      },
+    });
+    expect(cited.securityInvariant).toBe('test-citation');
+    expect(cited.reasons.map((r) => r.why)).toContain('teste citado atualizado');
+    expect('securityInvariant' in classifyRisk(files)).toBe(false);
+  });
+
+  it('git de verdade: teste citado vem do índice, e o CLAUDE.md pelo tipo e alvo', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gabi-invariant-'));
+    const run = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    try {
+      run('init', '-q', '-b', 'main');
+      run('config', 'user.email', 't@t');
+      run('config', 'user.name', 't');
+      writeFileSync(join(dir, 'AGENTS.md'), base);
+      symlinkSync('AGENTS.md', join(dir, 'CLAUDE.md'));
+      mkdirSync(join(dir, 'a'));
+      writeFileSync(join(dir, 'a/two.test.ts'), '// Invariante 1: prova.\n');
+      writeFileSync(join(dir, 'a/twelve.test.ts'), '// Invariante 12.\n');
+      writeFileSync(join(dir, 'a/plain.ts'), '// Invariante 1.\n');
+      run('add', '.');
+      run('commit', '-q', '-m', 'base');
+      writeFileSync(join(dir, 'a/disk.test.ts'), '// Invariante 1, só no disco.\n');
+      const isCited = citedTestCheck(dir);
+      expect(isCited('a/two.test.ts', 1)).toBe(true);
+      expect(isCited('a/two.test.ts', 2)).toBe(false);
+      expect(isCited('a/twelve.test.ts', 1)).toBe(false);
+      expect(isCited('a/plain.ts', 1)).toBe(false);
+      expect(isCited('a/disk.test.ts', 1)).toBe(false);
+      expect(isCited('a/*.test.ts', 1)).toBe(false);
+      const head = resolveBase(['--base', 'HEAD'], dir);
+      expect(invariantSignal([], readInvariantInputs(head, dir))).toBe(null);
+      writeFileSync(
+        join(dir, 'AGENTS.md'),
+        base.replace('*A acrescentar:* um teste novo.', '*Teste:* `a/two.test.ts`.')
+      );
+      expect(invariantSignal([], readInvariantInputs(head, dir))).toBe('test-citation');
+      rmSync(join(dir, 'CLAUDE.md'));
+      writeFileSync(join(dir, 'CLAUDE.md'), base);
+      expect(invariantSignal([], readInvariantInputs(head, dir))).toBe('edit');
+      rmSync(join(dir, 'AGENTS.md'));
+      symlinkSync('CLAUDE.md', join(dir, 'AGENTS.md'));
+      expect(readInvariantInputs(head, dir).section?.after).toBe(null);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

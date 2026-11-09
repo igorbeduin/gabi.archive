@@ -5,12 +5,14 @@
 //   npm run -s agent:risk -- --base HEAD  # só o que ainda não foi commitado (lote local)
 //
 // Só leitura. Imprime JSON; erro (git, arquivo ilegível) → código de saída 1 e nada no stdout.
-import { readChanges, resolveBase } from './diff-source.ts';
+import { readChanges, readInvariantInputs, resolveBase } from './diff-source.ts';
 import { classifyRisk } from './security.ts';
 
 try {
-  const { files } = readChanges(resolveBase(process.argv));
-  process.stdout.write(`${JSON.stringify(classifyRisk(files), null, 2)}\n`);
+  const base = resolveBase(process.argv);
+  const { files } = readChanges(base);
+  const risk = classifyRisk(files, readInvariantInputs(base));
+  process.stdout.write(`${JSON.stringify(risk, null, 2)}\n`);
 } catch (error) {
   process.stderr.write(`agent:risk: ${error instanceof Error ? error.message : String(error)}\n`);
   process.exit(1);

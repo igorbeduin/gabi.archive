@@ -297,6 +297,147 @@ export function allowedHost(host: string): boolean {
   return (ALLOWED_HOSTS as readonly string[]).includes(host) || RESERVED_HOST.test(host);
 }
 
+// --- Invariantes de segurança (ADR 016, #247) -------------------------------------------------
+
+/** O ADR das invariantes: qualquer diff nele é mudança de invariante. */
+export const INVARIANTS_ADR = 'docs/architecture/016-invariantes-de-seguranca.md';
+
+/**
+ * A seção `## Segurança` do `AGENTS.md`: da linha exata `## Segurança` até a próxima que começa
+ * com `## ` (exclusive). Só `\r\n` vira `\n`. Título ausente ou repetido é erro: quem chama trata
+ * como mudança de invariante (lado seguro).
+ */
+export function securitySection(text: string): string {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const starts = lines.flatMap((line, index) => (line === '## Segurança' ? [index] : []));
+  if (starts.length !== 1) {
+    throw new Error(
+      starts.length === 0 ? 'seção "## Segurança" ausente' : 'seção "## Segurança" repetida'
+    );
+  }
+  const start = starts[0] as number;
+  const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  return lines.slice(start, next < 0 ? undefined : next).join('\n');
+}
+
+/** Confere se `path` é um teste rastreado (índice do git) que cita "Invariante N". */
+export type CitedTestCheck = (path: string, invariant: number) => boolean;
+
+const TEST_CITATION = /\*Teste:\* `([^`]+)`/g;
+// A cláusula vai até o fim da frase: o ponto fecha a linha ou abre a próxima cláusula `*…*`.
+// Frase com ponto interno não casa, e a troca dela é `edit` (lado seguro).
+const MARKER_CLAUSE = /\*(?:Teste a acrescentar|A acrescentar):\* [^.\n]*\.(?=$| \*)/g;
+/** Caminho de teste citado: só caminho simples, sem espaço nem `..` (não carrega texto de regra). */
+const PLAIN_PATH = /^(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+$/;
+/** Os testes das próprias guardas citam as invariantes de passagem: não provam nenhuma. */
+const GUARD_TESTS = /^scripts\/(?:agent|ci)\//;
+
+function citedPaths(line: string): string[] {
+  return [...line.matchAll(TEST_CITATION)].map((m) => m[1] as string);
+}
+
+/** As linhas que uma troca de marcador com `path` gera a partir de `line` (um passo). */
+function citationSteps(line: string, path: string): string[] {
+  const clause = `*Teste:* \`${path}\`.`;
+  const steps = [...line.matchAll(MARKER_CLAUSE)].map(
+    (m) => line.slice(0, m.index) + clause + line.slice(m.index + m[0].length)
+  );
+  for (const m of line.matchAll(/\*Teste:\* `([^`]+)`\./g)) {
+    const end = m.index + m[0].length;
+    steps.push(line.slice(0, m.index) + clause + line.slice(end));
+    steps.push(`${line.slice(0, end)} ${clause}${line.slice(end)}`);
+  }
+  steps.push(`${line} ${clause}`);
+  return steps;
+}
+
+/** `after` sai de `before` só com trocas de marcador, cada uma usando um dos `paths` novos. */
+function reachable(before: string, after: string, paths: readonly string[]): boolean {
+  if (before === after) {
+    return true;
+  }
+  return paths.some((path, index) => {
+    const rest = paths.filter((_, i) => i !== index);
+    return citationSteps(before, path).some((step) => reachable(step, after, rest));
+  });
+}
+
+function lineIsCitationChange(before: string, after: string, isCitedTest: CitedTestCheck): boolean {
+  const number = /^(\d+)\. \*\*/.exec(before)?.[1];
+  if (number === undefined || !after.startsWith(`${number}. **`)) {
+    return false;
+  }
+  const cited = citedPaths(after);
+  const old = new Set(citedPaths(before));
+  const fresh = cited.filter((path) => !old.has(path));
+  return (
+    new Set(cited).size === cited.length &&
+    fresh.every(
+      (path) =>
+        PLAIN_PATH.test(path) && !GUARD_TESTS.test(path) && isCitedTest(path, Number(number))
+    ) &&
+    reachable(before, after, fresh)
+  );
+}
+
+/**
+ * As duas seções diferem só por troca de marcador (ADR 016, #247): (a) uma cláusula
+ * `*Teste a acrescentar:* …` ou `*A acrescentar:* …` (até o fim da frase) trocada por
+ * `*Teste:* \`<caminho>\`.`; (b) o caminho de um `*Teste:*` trocado; (c) um `*Teste:*`
+ * acrescentado. Todo caminho novo passa por `isCitedTest` e não pode repetir na invariante.
+ * Seções iguais não são troca de marcador. Qualquer outro caso também não (lado seguro).
+ */
+export function markerOnlyChange(
+  before: string,
+  after: string,
+  isCitedTest: CitedTestCheck
+): boolean {
+  const old = before.split('\n');
+  const now = after.split('\n');
+  if (before === after || old.length !== now.length) {
+    return false;
+  }
+  return old.every(
+    (line, index) =>
+      line === now[index] || lineIsCitationChange(line, now[index] as string, isCitedTest)
+  );
+}
+
+/** O que o `agent:risk` sabe da seção e do `CLAUDE.md` na base e agora (`null`: não leu). */
+export interface InvariantInputs {
+  section?: { before: string | null; after: string | null; isCitedTest: CitedTestCheck };
+  claudeLink?: { before: string | null; after: string | null };
+}
+
+export type InvariantSignal = 'edit' | 'test-citation';
+
+function sectionSignal(section: NonNullable<InvariantInputs['section']>): InvariantSignal | null {
+  let before: string;
+  let after: string;
+  try {
+    before = securitySection(section.before ?? '');
+    after = securitySection(section.after ?? '');
+  } catch {
+    return 'edit';
+  }
+  if (before === after) {
+    return null;
+  }
+  return markerOnlyChange(before, after, section.isCitedTest) ? 'test-citation' : 'edit';
+}
+
+/** Mudança nas invariantes: `edit` vai para o dono; `test-citation` é a exceção do ADR 016. */
+export function invariantSignal(
+  files: readonly ChangedFile[],
+  { section, claudeLink }: InvariantInputs
+): InvariantSignal | null {
+  const touched = files.some(({ path }) => path === INVARIANTS_ADR || path === 'CLAUDE.md');
+  if (touched || (claudeLink && claudeLink.before !== claudeLink.after)) {
+    return 'edit';
+  }
+  return section ? sectionSignal(section) : null;
+}
+
 // --- Risco ------------------------------------------------------------------------------------
 
 export interface RiskReason {
@@ -312,7 +453,14 @@ export interface Risk {
   checks: string[];
   /** Profundidade do review de segurança por agente (obrigatório em todo PR). */
   review: 'rápido' | 'padrão' | 'completo';
+  /** Mudança nas invariantes (#247): o roteiro casa este campo, nunca o texto do motivo. */
+  securityInvariant?: InvariantSignal;
 }
+
+const INVARIANT_WHY: Record<InvariantSignal, string> = {
+  edit: 'invariante alterada',
+  'test-citation': 'teste citado atualizado',
+};
 
 const ORDER: Record<RiskLevel, number> = { baixo: 0, médio: 1, alto: 2 };
 
@@ -326,7 +474,7 @@ export function isManifest(path: string): boolean {
  * acrescentadas. Determinístico. Só documentação (`.md`, `.txt`) fora das listas é risco baixo;
  * todo o resto (teste, config, `.gitignore`, arquivo novo na raiz) é ao menos médio.
  */
-export function classifyRisk(files: readonly ChangedFile[]): Risk {
+export function classifyRisk(files: readonly ChangedFile[], inputs: InvariantInputs = {}): Risk {
   // Diff vazio é base errada (ex.: `--base HEAD` depois do commit), não "nada a revisar": completo.
   if (files.length === 0) {
     return {
@@ -365,6 +513,10 @@ export function classifyRisk(files: readonly ChangedFile[]): Risk {
       }
     }
   }
+  const signal = invariantSignal(files, inputs);
+  if (signal) {
+    reasons.push({ path: 'AGENTS.md', level: 'alto', why: INVARIANT_WHY[signal] });
+  }
   const unique = reasons.filter(
     (reason, index) =>
       reasons.findIndex((r) => r.path === reason.path && r.why === reason.why) === index
@@ -373,8 +525,8 @@ export function classifyRisk(files: readonly ChangedFile[]): Risk {
     (worst, reason) => (ORDER[reason.level] > ORDER[worst] ? reason.level : worst),
     'baixo'
   );
-  // Sem testes de invariantes no gabi (#182): os padrões perigosos só sobem o risco e orientam o
-  // review de segurança, que é a barreira.
+  // Os padrões perigosos só sobem o risco e orientam o review de segurança. As invariantes têm
+  // testes próprios (seção "Segurança" do AGENTS.md), e mudar a seção é do dono (#247).
   const checks = ['segredos', 'npm audit', 'review de segurança (padrões só sobem o risco)'];
   if (files.some(({ path }) => isManifest(path))) {
     checks.push('lockfile');
@@ -384,6 +536,7 @@ export function classifyRisk(files: readonly ChangedFile[]): Risk {
     reasons: unique,
     checks,
     review: level === 'alto' ? 'completo' : level === 'médio' ? 'padrão' : 'rápido',
+    ...(signal ? { securityInvariant: signal } : {}),
   };
 }
 

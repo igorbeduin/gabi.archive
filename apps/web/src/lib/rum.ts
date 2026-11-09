@@ -134,19 +134,30 @@ export function rumSampleForPage(env: {
 }
 
 /**
- * Mensagem de erro sem dado do visitante: URLs, e-mails, caminhos e números saem, marcação e
- * caracteres de controle também, espaços colapsam, e o texto é cortado em `RUM_MESSAGE_MAX`.
- * A entrada é cortada antes das expressões (`RUM_MESSAGE_INPUT_MAX`): uma mensagem enorme sem
- * espaços custaria tempo quadrático nelas.
+ * Corta a entrada em `RUM_MESSAGE_INPUT_MAX` sem deixar um termo pela metade no fim: o resto de
+ * um e-mail partido logo depois do `@` (`maria.souza@`) escaparia da expressão de e-mail.
+ */
+function clipInput(message: string): string {
+  if (message.length <= RUM_MESSAGE_INPUT_MAX) {
+    return message;
+  }
+  const head = message.slice(0, RUM_MESSAGE_INPUT_MAX);
+  return /\s/.test(message[RUM_MESSAGE_INPUT_MAX]) ? head : head.replace(/\S+$/, '');
+}
+
+/**
+ * Mensagem de erro sem dado do visitante: URLs, e-mails (com `@` ou `＠`), caminhos e números
+ * (em qualquer sistema de dígitos) saem, marcação e caracteres de controle também, espaços
+ * colapsam, e o texto é cortado em `RUM_MESSAGE_MAX`. A entrada é cortada antes das expressões
+ * (`clipInput`): uma mensagem enorme sem espaços custaria tempo quadrático nelas.
  */
 export function normalizeErrorMessage(message: string): string {
   return (
-    message
-      .slice(0, RUM_MESSAGE_INPUT_MAX)
+    clipInput(message)
       .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
-      .replace(/[^\s@]+@[^\s@]+/g, '[email]')
+      .replace(/[^\s@＠]+[@＠][^\s@＠]+/g, '[email]')
       .replace(/\S*[/\\]\S*/g, '[caminho]')
-      .replace(/\d+/g, '0')
+      .replace(/\p{Nd}+/gu, '0')
       // Texto livre para quem lê o dataset: sem marcação nem caracteres de controle.
       .replace(/[<>"'`\\]|[^\P{C}\s]/gu, '')
       .replace(/\s+/g, ' ')

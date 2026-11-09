@@ -10,7 +10,7 @@ Implementar os dois componentes flutuantes globais persistentes: `NavMenu.astro`
 ## Referências
 - [ADR 002 — Seção 3: Máquina de Estado do NavMenu](../architecture/002-component-architecture.md)
 - [ADR 002 — Seção 5: Persistência via View Transitions](../architecture/002-component-architecture.md)
-- [description.md — Seção 3: Componentes Globais Flutuantes](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 3: Componentes Globais Flutuantes (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 
 ---
 

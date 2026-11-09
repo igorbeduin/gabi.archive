@@ -8,7 +8,7 @@ Criar o `Layout.astro` — a casca persistente que encapsula todas as páginas. 
 
 ## Referências
 - [ADR 002 — Arquitetura de Componentes, Seção 1 e 5](../architecture/002-component-architecture.md)
-- [description.md — Seção 2: Regras Globais de Arquitetura](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 2: Regras Globais de Arquitetura (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 
 ---
 

@@ -7,7 +7,7 @@ Criar o sistema de design tokens em SCSS: cores, tipografia e espaçamento. Conf
 - [ ] M2-01 completo (projeto Astro inicializado, fontes copiadas para `public/fonts/`)
 
 ## Referências
-- [description.md — Seção 4: Sistema Tipográfico e Cores](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 4: Sistema Tipográfico e Cores (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - [ADR 001 — Rejeição de Tema Global](../architecture/001-frontend-tech-stack-and-ui-architecture.md)
 
 ---

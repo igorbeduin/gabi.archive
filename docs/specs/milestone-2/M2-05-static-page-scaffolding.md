@@ -7,7 +7,7 @@ Criar as 7 rotas (páginas) do sitemap como arquivos `.astro` vazios vinculados 
 - [ ] M2-03 completo (Layout.astro funcional com View Transitions)
 
 ## Referências
-- [description.md — Seção 5: Mapeamento das Telas](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 5: Mapeamento das Telas (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - [ADR 002 — Árvore Hierárquica](../architecture/002-component-architecture.md)
 
 ---

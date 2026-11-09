@@ -8,8 +8,8 @@ Implementar as telas `about.astro` (fundo claro) e `contato.astro` (fundo escuro
 - [ ] M4-01 completo (NavMenu funcional para navegação)
 
 ## Referências
-- [description.md — Seção 5.2: About Me](../../../Projects/gabi.archive/description.md)
-- [description.md — Seção 5.3: Contato](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 5.2: About Me (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
+- description.md — Seção 5.3: Contato (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - Assets: `~/Projects/gabi.archive/assets/portfolio/About Me/` e `~/Projects/gabi.archive/assets/portfolio/Contato/`
 
 ---

@@ -7,7 +7,7 @@ Criar o componente reutilizável `DynamicTitle` — a assinatura visual do portf
 - [ ] M2-02 completo (tipografia e font stacks configurados)
 
 ## Referências
-- [description.md — Seção 4: Tipografia Customizada](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 4: Tipografia Customizada (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - [ADR 002 — Componente DynamicTitle no UML](../architecture/002-component-architecture.md)
 
 ---

@@ -8,7 +8,7 @@ Criar o layout dinâmico `/showcase/[slug].astro` — a tela de detalhamento ime
 - [ ] M4-05 completo (ProjectCards linkam para `/showcase/[slug]`)
 
 ## Referências
-- [description.md — Seção 5.6: Trabalho de Destaque](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 5.6: Trabalho de Destaque (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - Assets: `~/Projects/gabi.archive/assets/portfolio/Trabalho de Destaque/`
 
 ---

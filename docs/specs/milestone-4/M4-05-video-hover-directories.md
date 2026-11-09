@@ -11,7 +11,7 @@ Implementar o `GlobalBackgroundVideo.astro` e `VideoHoverTrigger.astro`, integra
 ## Referências
 - [ADR 003 — GSAP Video Hover e Race Conditions](../architecture/003-gsap-video-hover-race-conditions.md)
 - [ADR 002 — Seção 4: Fluxo de Interação de Vídeo](../architecture/002-component-architecture.md)
-- [description.md — Seção 5.5: Branding & Trabalhos Selecionados](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 5.5: Branding & Trabalhos Selecionados (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - Assets: `~/Projects/gabi.archive/assets/portfolio/Branding/` e `~/Projects/gabi.archive/assets/portfolio/Trabalhos Selecionados/`
 
 ---

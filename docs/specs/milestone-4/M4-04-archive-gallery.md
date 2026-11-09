@@ -8,7 +8,7 @@ Implementar a galeria `archive.astro` com scroll horizontal (hoje **finito**, se
 - [ ] M4-01 completo (NavMenu funcional)
 
 ## Referências
-- [description.md — Seção 5.4: Archive](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 5.4: Archive (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - Assets: `~/Projects/gabi.archive/assets/portfolio/Archive/`
 
 ---

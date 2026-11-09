@@ -8,7 +8,7 @@ Implementar a tela de boas-vindas (`index.astro`) com layout travado e animaçõ
 - [ ] M4-01 completo (NavMenu e ReturnButton funcionais)
 
 ## Referências
-- [description.md — Seção 5.1: Home](../../../Projects/gabi.archive/description.md)
+- description.md — Seção 5.1: Home (`~/Projects/gabi.archive/description.md`, só na máquina do dono)
 - Assets de referência: `~/Projects/gabi.archive/assets/portfolio/Home/`
 
 ---

@@ -175,7 +175,7 @@ Invariantes que não se negociam. Mudá-las exige um ADR mergeado por humano. Te
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
 - Proteção pré-lançamento do portfólio (Cloudflare Access) → `docs/deploy/cloudflare-access-web.md`
 - Procedência das imagens temporárias → `docs/placeholders-credits.md` (gerado; não editar à mão)
-- Dossiê funcional original → `../gabi.archive/description.md` (wrapper, fora do git)
+- Dossiê funcional original → `~/Projects/gabi.archive/description.md` (wrapper, fora do git; só existe na máquina do dono, não na nuvem)
 
 ## Agent skills
 

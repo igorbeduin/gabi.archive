@@ -6,7 +6,7 @@ O agente autônomo (#100) roda numa **tarefa agendada na nuvem do Claude Code**.
 
 ## A regra do relógio
 
-O relógio roda a cada 5 min, lê o grafo deste repositório e chama o endpoint `/fire` da tarefa só quando há trabalho. Dispara quando valem as três:
+O relógio roda a cada 5 min e lê **um repositório por tick**, alternando entre os de `REPOS` (ADR 006 da trama, seção "Um repositório por tick", trama#114). Com os dois repositórios de hoje (trama e gabi.archive), o grafo deste é lido, e a tarefa pode ser disparada, a cada 10 min: o disparo pode atrasar até 5 min a mais. Em cada leitura, o relógio chama o endpoint `/fire` da tarefa só quando há trabalho. Dispara quando valem as três:
 
 - **A. Há trabalho:** existe próxima na fila (`npm run -s agent:next-issue`, a mesma regra), ou um `agent-wip` órfão (sem execução viva), ou uma issue devolvida à fila com PR do agente.
 - **B. Não há execução viva:** nenhuma issue com `agent-claim` publicado depois do último `<!-- agent-run -->` e com menos de 3 horas.

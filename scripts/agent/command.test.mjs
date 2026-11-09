@@ -1426,6 +1426,28 @@ describe('agent-wake aposentado (#138): quem dispara é o relógio da trama', ()
     }
     assert.match(agents, /- \*\*Quem acorda a tarefa\*\* \(#138\): o relógio do agente da trama/);
   });
+
+  it('o relógio lê um repositório por tick: este é lido a cada 10 min, não a cada 5 (#260)', () => {
+    const wakeDoc = read('docs/agents/agent-wake.md');
+    assert.match(wakeDoc, /\*\*um repositório por tick\*\*/);
+    assert.match(wakeDoc, /a cada 10 min/);
+    const commands = readdirSync(join(ROOT, '.claude/commands')).map(
+      (n) => `.claude/commands/${n}`
+    );
+    for (const doc of [
+      'docs/agents/agent-wake.md',
+      'docs/agents/triage-labels.md',
+      'AGENTS.md',
+      'CLAUDE.md',
+      ...commands,
+    ]) {
+      const text = read(doc);
+      // "a cada 5 min" só pode descrever o tick do cron, na frase que diz que se lê um repositório por tick.
+      for (const sentence of text.split(/(?<=[.!?:])\s+/).filter((l) => /a cada 5 min/.test(l))) {
+        assert.match(sentence, /um repositório por tick/, `${doc}: ${sentence}`);
+      }
+    }
+  });
 });
 
 describe('resíduo que pede humano vira issue (#168, irmã da trama#83)', () => {

@@ -284,6 +284,10 @@ describe('classifyRisk', () => {
       ['apps/web/README.md', 'documentação'],
       ['apps/admin/README.md', 'documentação'],
       ['apps/admin/.env.example', 'exemplo de env, sem segredo'],
+      [
+        'observability/',
+        'painel do Grafana como código (#162): importado à mão, não chega ao site, ao admin nem ao R2',
+      ],
     ]);
     const exempt = (path: string) =>
       [...NOT_PRODUCTION.keys()].some((entry) =>

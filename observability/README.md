@@ -87,7 +87,7 @@ Colunas: `blob2` operação (`save`, `delete`, `prune`, `reindex`, `upload`), `b
    - contagem ou percentil de evento do site sem o peso do gabi;
    - filtro de tempo pelos macros (`$timeFilter`);
    - id de conta ou token no JSON;
-   - painel em modo HTML, célula fora dos formatos de texto (`auto`, `color-text`, `color-background`, `gauge`), link (`links`/`dataLinks` não vazio) ou link montado com o valor (`__value`): o texto do RUM é gravável por qualquer um;
+   - painel em modo HTML, célula fora dos formatos de texto (`auto`, `color-text`, `color-background`, `gauge`), link (`links`/`dataLinks` não vazio) ou variável do Grafana que injeta o dado (`${__value}`, `${__data}`, `${__field}`…), na chave direta ou num override (`fieldConfig.overrides`): o texto do RUM é gravável por qualquer um;
    - painel que este README não cita.
 
    O `apps/admin/tests/unit/grafana-dashboard.test.ts` confere as colunas do evento `admin` pelo `adminPoint`. Painel novo entra na tabela acima.

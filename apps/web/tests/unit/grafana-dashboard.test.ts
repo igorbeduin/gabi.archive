@@ -94,14 +94,37 @@ const queries = dashboard.panels.flatMap((panel) =>
 /** Formatos de célula que mostram o valor como texto (o `json-view` e outros ficam de fora). */
 const SAFE_CELL_TYPES = new Set(['auto', 'color-text', 'color-background', 'gauge']);
 
+/** Modos antigos de célula da tabela (`custom.displayMode`) que não mostram o valor como texto. */
+const UNSAFE_DISPLAY_MODES = new Set(['json-view', 'image']);
+
+/** Uma configuração, direta (`chave: valor`) ou de override (`{ id, value }`), que exporia o valor. */
+function unsafeSetting(name: string, value: unknown, at: string): string[] {
+  if (name === 'mode' && value === 'html') {
+    return [`${at}: html`];
+  }
+  if (name === 'cellOptions') {
+    const type = (value as { type?: unknown } | null)?.type;
+    return typeof type === 'string' && SAFE_CELL_TYPES.has(type) ? [] : [`${at}: célula ${type}`];
+  }
+  if (name === 'displayMode' && typeof value === 'string' && UNSAFE_DISPLAY_MODES.has(value)) {
+    return [`${at}: célula ${value}`];
+  }
+  if ((name === 'links' || name === 'dataLinks') && Array.isArray(value) && value.length > 0) {
+    return [`${at}: link`];
+  }
+  return [];
+}
+
 /**
  * O que, num painel, poderia interpretar o texto gravável do RUM: modo HTML, célula fora dos
- * formatos de texto, link (`links`/`dataLinks` não vazio) ou link montado com o valor (`__value`).
- * Chaves vazias, como o Grafana exporta, passam.
+ * formatos de texto, link (`links`/`dataLinks` não vazio) ou variável do Grafana que injeta o
+ * dado (`${__value}`, `${__data}`, `${__field}`…), tanto na chave direta quanto num override
+ * (`fieldConfig.overrides[].properties[]`, `{ id: 'custom.cellOptions', value }`). Chaves vazias,
+ * como o Grafana exporta, passam.
  */
 function unsafeRendering(node: unknown, path = ''): string[] {
   if (typeof node === 'string') {
-    return node.includes('__value') ? [`${path}: __value`] : [];
+    return /\$\{?__/.test(node) ? [`${path}: variável do Grafana`] : [];
   }
   if (!node || typeof node !== 'object') {
     return [];
@@ -109,23 +132,18 @@ function unsafeRendering(node: unknown, path = ''): string[] {
   if (Array.isArray(node)) {
     return node.flatMap((item, i) => unsafeRendering(item, `${path}[${i}]`));
   }
-  return Object.entries(node).flatMap(([key, value]) => {
-    const at = `${path}.${key}`;
-    const found: string[] = [];
-    if (key === 'mode' && value === 'html') {
-      found.push(`${at}: html`);
-    }
-    if (key === 'cellOptions') {
-      const type = (value as { type?: unknown } | null)?.type;
-      if (typeof type !== 'string' || !SAFE_CELL_TYPES.has(type)) {
-        found.push(`${at}: célula ${String(type)}`);
-      }
-    }
-    if ((key === 'links' || key === 'dataLinks') && Array.isArray(value) && value.length > 0) {
-      found.push(`${at}: link`);
-    }
-    return [...found, ...unsafeRendering(value, at)];
-  });
+  const { id, value } = node as { id?: unknown; value?: unknown };
+  const override =
+    typeof id === 'string' && 'value' in node
+      ? unsafeSetting(id.split('.').pop() ?? id, value, `${path}{${id}}`)
+      : [];
+  return [
+    ...override,
+    ...Object.entries(node).flatMap(([key, child]) => [
+      ...unsafeSetting(key, child, `${path}.${key}`),
+      ...unsafeRendering(child, `${path}.${key}`),
+    ]),
+  ];
 }
 
 function tablesOf(sql: string): string[] {

@@ -575,7 +575,8 @@ test.describe('Colagens playground', () => {
     expect(before.x).toBeLessThan(0.9);
 
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.waitForTimeout(200);
+    // A folha acompanha a viewport: medir só depois que o layout novo saiu.
+    await expect.poll(async () => (await sheet.boundingBox())?.width).not.toBe(sheetBox.width);
     const after = await inSheet();
     expect(after.x).toBeCloseTo(before.x, 2);
     expect(after.y).toBeCloseTo(before.y, 2);

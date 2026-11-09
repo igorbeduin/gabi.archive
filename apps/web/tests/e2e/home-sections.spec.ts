@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { settleHome } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 const OUTPUT_DIR = path.resolve(process.cwd(), 'test-results/home-sections');
@@ -11,12 +12,6 @@ const VIEWPORTS = [
   { name: 'mobile-390', width: 390, height: 844 },
 ] as const;
 
-async function settle(page: import('@playwright/test').Page) {
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(400);
-}
-
 test.describe('Home section layout', () => {
   test('collage stage is a centered frame, not inset 0 on the viewport', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -24,7 +19,7 @@ test.describe('Home section layout', () => {
       localStorage.setItem('gabi-debug', '0');
     });
     await page.goto('/');
-    await settle(page);
+    await settleHome(page);
 
     const metrics = await page.evaluate(() => {
       const stageSection = document.querySelector<HTMLElement>('[data-home-section="stage"]');
@@ -70,7 +65,7 @@ test.describe('Home section layout', () => {
       localStorage.setItem('gabi-debug', '0');
     });
     await page.goto('/');
-    await settle(page);
+    await settleHome(page);
     await expect(page.locator('[data-home-section-drag]')).toHaveCount(3);
     await expect(page.locator('[data-home-section="hint"] [data-home-section-drag]')).toBeHidden();
 
@@ -88,7 +83,7 @@ test.describe('Home section layout', () => {
         localStorage.setItem('gabi-debug', '1');
       });
       await page.goto('/');
-      await settle(page);
+      await settleHome(page);
       await fs.mkdir(OUTPUT_DIR, { recursive: true });
       await page.screenshot({
         path: path.join(OUTPUT_DIR, `${viewport.name}.png`),

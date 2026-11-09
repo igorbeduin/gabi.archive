@@ -1,10 +1,5 @@
+import { settleHome } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
-
-async function settle(page: import('@playwright/test').Page) {
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(400);
-}
 
 test.describe('Home TextComposition hint', () => {
   test('debug shows the copy HUD on the hint', async ({ page }) => {
@@ -12,7 +7,7 @@ test.describe('Home TextComposition hint', () => {
       localStorage.setItem('gabi-debug', '0');
     });
     await page.goto('/');
-    await settle(page);
+    await settleHome(page);
 
     const hud = page.locator('[data-text-composition="hint"] [data-text-composition-hud]');
     await expect(hud).toBeHidden();
@@ -88,7 +83,7 @@ test.describe('Home TextComposition hint', () => {
       );
     });
     await page.goto('/');
-    await settle(page);
+    await settleHome(page);
 
     const composition = page.locator('[data-text-composition="hint"]');
     await expect(composition.locator('[data-text-composition-body]')).toHaveText('Olá do storage');

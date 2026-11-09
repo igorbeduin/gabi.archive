@@ -1,10 +1,5 @@
+import { settleHome } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
-
-async function settle(page: import('@playwright/test').Page) {
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(400);
-}
 
 test.describe('Home collage inspector HUD', () => {
   test('star inspector does not overlap its own knobs or cover most of the star', async ({
@@ -15,7 +10,7 @@ test.describe('Home collage inspector HUD', () => {
       localStorage.setItem('gabi-debug', '1');
     });
     await page.goto('/');
-    await settle(page);
+    await settleHome(page);
 
     const star = page.locator('[data-collage-editor-item="star-right-gif"]');
     const inspector = page.locator('[data-collage-inspector="star-right-gif"]');

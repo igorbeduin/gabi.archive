@@ -199,11 +199,10 @@ test.describe('Archive tooltip (M6-04)', () => {
     const before = await item.evaluate((el) => getComputedStyle(el).boxShadow);
     // Hover com cursor real no centro da imagem
     await item.locator('img').hover({ force: true });
-    await page.waitForTimeout(100);
-    const after = await item.evaluate((el) => getComputedStyle(el).boxShadow);
+    const boxShadow = () => item.evaluate((el) => getComputedStyle(el).boxShadow);
+    await expect.poll(boxShadow).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
 
-    expect(before).not.toEqual(after);
-    expect(after).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
+    expect(before).not.toEqual(await boxShadow());
   });
 
   test('frame and tooltip appear only on hover, not stuck after click (item 7.14)', async ({
@@ -305,10 +304,8 @@ test.describe('Archive finite track (M6-04)', () => {
     await gallery.evaluate((el) => {
       el.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true }));
     });
-    await page.waitForTimeout(100);
 
-    const after = await gallery.evaluate((el) => el.scrollLeft);
-    expect(after).toBeGreaterThan(before);
+    await expect.poll(() => gallery.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
   });
 });
 

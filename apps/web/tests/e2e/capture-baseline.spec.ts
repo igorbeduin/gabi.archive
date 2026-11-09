@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -19,24 +20,23 @@ const VIEWPORT = { width: 1024, height: 576 };
 
 test.use({ viewport: VIEWPORT });
 
-/**
- * A Home e o Showcase animam na entrada; o resto tem GIF e fonte customizada.
- * Esperar a rede ociosa não basta porque o GSAP roda depois do load.
- */
-async function settle(page: import('@playwright/test').Page) {
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(1200);
-}
-
 async function shoot(page: import('@playwright/test').Page, name: string, fullPage = false) {
   await fs.mkdir(OUTPUT_DIR, { recursive: true });
   await page.screenshot({ path: path.join(OUTPUT_DIR, `${name}.png`), fullPage });
 }
 
+const drawer = (page: import('@playwright/test').Page) => page.locator('#nav-drawer');
+
+/** Abre o menu e espera o tween de abertura do GSAP terminar (opacidade 1). */
 async function openMenu(page: import('@playwright/test').Page) {
   await page.locator('#nav-trigger').click();
-  await page.waitForTimeout(600);
+  await expect(drawer(page)).toHaveCSS('opacity', '1');
+}
+
+/** Fecha o menu: o `onComplete` do tween de fechar tira o `is-open`. */
+async function closeMenu(page: import('@playwright/test').Page) {
+  await page.locator('#nav-trigger').click();
+  await expect(drawer(page)).not.toHaveClass(/is-open/);
 }
 
 test.describe('Captura da baseline visual', () => {
@@ -49,24 +49,27 @@ test.describe('Captura da baseline visual', () => {
     // A flor não aparece na Home (correção do item M6-01/7.16 — nenhuma
     // prancha do mockup mostra o menu ativo aqui, diferente de About/Branding).
     await page.goto('/');
-    await settle(page);
+    await settlePage(page);
     await shoot(page, '01-home-boas-vindas');
   });
 
   test('home: segunda seção após o scroll', async ({ page }) => {
     await page.goto('/');
-    await settle(page);
+    await settlePage(page);
 
     await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height / 2);
     await page.mouse.wheel(0, 400);
-    await page.waitForTimeout(1500);
+    // O wheel liga o scroll para baixo e, parado, a Home volta ao repouso (IDLE_MS).
+    const home = page.locator('#home-container');
+    await expect(home).toHaveAttribute('data-scrolling-down', 'true');
+    await expect(home).toHaveAttribute('data-scrolling-down', 'false');
 
     await shoot(page, '02-home-demonstracao-scroll');
   });
 
   test('about me', async ({ page }) => {
     await page.goto('/about');
-    await settle(page);
+    await settlePage(page);
     await shoot(page, '03-about-me-institucional');
 
     await openMenu(page);
@@ -75,48 +78,48 @@ test.describe('Captura da baseline visual', () => {
 
   test('archive', async ({ page }) => {
     await page.goto('/archive');
-    await settle(page);
+    await settlePage(page);
     await shoot(page, '05-archive-galeria');
 
     await openMenu(page);
     await shoot(page, '06-archive-menu-ativo');
 
     // Fecha o menu antes do hover para não sobrepor o tooltip.
-    await page.locator('#nav-trigger').click();
-    await page.waitForTimeout(500);
+    await closeMenu(page);
 
     const firstItem = page.locator('.archive-item').first();
     await firstItem.hover({ force: true });
-    await page.waitForTimeout(600);
+    // O tooltip aparece por opacidade (transição CSS), não por display.
+    await expect(firstItem.locator('.archive-item__tooltip')).toHaveCSS('opacity', '1');
     await shoot(page, '07-archive-detalhe-tooltip');
   });
 
   test('branding: repouso, menu e hover', async ({ page }) => {
     await page.goto('/branding');
-    await settle(page);
+    await settlePage(page);
     await shoot(page, '08-branding-lista-projetos');
 
     await openMenu(page);
     await shoot(page, '09-demonstracao-menu-ativo-branding');
 
-    await page.locator('#nav-trigger').click();
-    await page.waitForTimeout(500);
+    await closeMenu(page);
 
-    await page.locator('.video-hover-trigger').first().hover();
-    await page.waitForTimeout(1000);
+    const trigger = page.locator('.video-hover-trigger').first();
+    await trigger.hover();
+    await expect(trigger).toHaveClass(/is-hovered/);
     await shoot(page, '10-branding-interacao-hover');
   });
 
   test('trabalhos selecionados', async ({ page }) => {
     await page.goto('/trabalhos');
-    await settle(page);
+    await settlePage(page);
     await shoot(page, '12-trabalhos-selecionados-lista');
   });
 
   test('showcase', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/showcase/leticia-piercer');
-    await settle(page);
+    await settlePage(page);
     await shoot(page, '11a-destaque-primeira-dobra');
 
     // Seções de viewport via Observer — wheel avança a mídia ativa. Só com o Observer ligado
@@ -151,7 +154,7 @@ test.describe('Captura da baseline visual', () => {
 
   test('contato', async ({ page }) => {
     await page.goto('/contato');
-    await settle(page);
+    await settlePage(page);
     await shoot(page, '14a-contato-dark-mode');
 
     await openMenu(page);

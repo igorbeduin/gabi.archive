@@ -66,6 +66,7 @@ O `wrangler.jsonc` não declara `vars` nem segredos para o Worker. Os E2E sobem 
 | `REQUIRE_CF_ACCESS` | Runtime | `wrangler.toml` `[vars]` | `1` | Functions recusam requisição sem JWT do Access |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | Runtime | `wrangler.toml` `[vars]` | team `gabi-archive.cloudflareaccess.com`, AUD do app | Validação do JWT (#47). Recriou o app do Access → atualize o AUD |
 | `PUBLIC_SITE_ORIGIN` | Build | `deploy-admin.yml` | `https://gabi-archive.beduinigor.workers.dev` | Links "Ver no site" do admin |
+| `METRICS_URL` | Runtime | `wrangler.toml` `[vars]` | vazio (até a #163) | Item "Métricas" do menu (#162): a Function `/api/metrics-link` devolve a URL do painel do Grafana se for `https` de host da allowlist; vazia, o item some (`observability/README.md`) |
 | `PUBLIC_MEDIA_BASE_URL` | Build | não definida no CI | default = r2.dev acima | Prévias de mídia no admin |
 
 O admin é estático (sem adapter): as variáveis `PUBLIC_*` entram no `astro build` e as `[vars]` do `wrangler.toml` só chegam às Functions. As cópias de `PUBLIC_SITE_ORIGIN` e `PUBLIC_MEDIA_BASE_URL` no `wrangler.toml` não são lidas por nenhuma Function. O binding e as `[vars]` vêm do `wrangler.toml` no `wrangler pages deploy`; a configuração do projeto não depende do dashboard.

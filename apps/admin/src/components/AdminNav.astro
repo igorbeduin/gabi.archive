@@ -57,6 +57,42 @@ const siteHref = publicHref('/');
     >
       Limpeza
     </a>
+    <a
+      class="admin-nav__link"
+      data-nav="metrics"
+      data-metrics-link
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Métricas (abre em nova aba)"
+      hidden
+    >
+      Métricas
+    </a>
   </nav>
   <a class="admin-nav__site" href={siteHref} data-nav="public">Ver site</a>
 </aside>
+
+<script>
+  import { metricsHref } from '../lib/metrics-link';
+
+  // Item "Métricas" (#162): a URL vem da var METRICS_URL pela Function, atrás do Access.
+  // Sem URL válida, o item continua escondido. `data-ready` marca que a decisão foi tomada.
+  async function showMetricsLink(link: HTMLAnchorElement): Promise<void> {
+    try {
+      const res = await fetch('/api/metrics-link', { credentials: 'same-origin' });
+      const href = res.ok ? metricsHref(((await res.json()) as { url?: unknown }).url) : null;
+      if (href) {
+        link.href = href;
+        link.hidden = false;
+      }
+    } catch {
+      // Sem a rota, sem link: o resto do painel não depende dele.
+    }
+    link.dataset.ready = 'true';
+  }
+
+  const link = document.querySelector<HTMLAnchorElement>('[data-metrics-link]');
+  if (link) {
+    void showMetricsLink(link);
+  }
+</script>

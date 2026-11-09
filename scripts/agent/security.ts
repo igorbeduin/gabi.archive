@@ -60,6 +60,9 @@ export const GUARDS = [
   // Pôr um arquivo no .gitignore tira ele da varredura de segredos (#175).
   '.gitignore',
   'docs/deploy/',
+  // Regras de token e allowlist do painel de métricas (#299): o token de leitura do WAE só no
+  // datasource do Grafana e a allowlist `METRICS_HOSTS` do admin. O JSON do painel fica fora.
+  'observability/README.md',
   'scripts/agent/',
   'scripts/ci/',
   'apps/web/playwright.config.ts',

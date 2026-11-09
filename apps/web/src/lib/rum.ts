@@ -151,12 +151,16 @@ function clipInput(message: string): string {
  * cortado em `RUM_MESSAGE_MAX`. A entrada é cortada antes das expressões (`clipInput`): uma
  * mensagem enorme sem espaços custaria tempo quadrático nelas. Depois do corte, o NFKC leva as
  * variantes de compatibilidade à forma comum (`＠` e `﹫` → `@`, `²`, `①` e `１` → dígitos,
- * `Ⅻ` → `XII`), fechando a classe em vez de listar caractere por caractere (#287). Como o NFKC
- * pode alongar o texto, a entrada é cortada de novo, com a mesma regra.
+ * `Ⅻ` → `XII`), fechando a classe em vez de listar caractere por caractere (#287). O NFKC vale
+ * termo a termo e tira os espaços que ele mesmo cria (`¨` → espaço + marca combinante, `ﷺ` →
+ * frase): senão partiria um e-mail ou caminho e a parte local escaparia das expressões. Como o
+ * NFKC pode alongar o texto, a entrada é cortada de novo, com a mesma regra.
  */
 export function normalizeErrorMessage(message: string): string {
   return (
-    clipInput(clipInput(message).normalize('NFKC'))
+    clipInput(
+      clipInput(message).replace(/\S+/g, (term) => term.normalize('NFKC').replace(/\s+/g, ''))
+    )
       .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
       .replace(/[^\s@]+@[^\s@]+/g, '[email]')
       .replace(/\S*[/\\]\S*/g, '[caminho]')

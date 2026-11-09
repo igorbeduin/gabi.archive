@@ -429,6 +429,13 @@ describe('normalização de mensagens: formas de compatibilidade (#287)', () => 
     expect(normalizeErrorMessage(message)).toBe(expected);
   });
 
+  it.each([
+    ['¨ antes do @', 'conta maria.souza¨@gmail.com bloqueada', 'conta [email] bloqueada'],
+    ['¯ num caminho', 'falhou em /home/maria¯silva agora', 'falhou em [caminho] agora'],
+  ])('o NFKC não parte o termo (%s)', (_variant, message, expected) => {
+    expect(normalizeErrorMessage(message)).toBe(expected);
+  });
+
   it('o NFKC que alonga o texto passa por um novo corte, sem partir o e-mail no fim', () => {
     // 347 caracteres na entrada; o NFKC troca cada `Ⅻ` por `XII` e põe o `@` na posição 511.
     const message = `erro${' '.repeat(233)}/${'Ⅻ'.repeat(87)} maria.souza@gmail.com`;

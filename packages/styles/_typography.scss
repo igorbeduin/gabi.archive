@@ -79,3 +79,5 @@ $text-xl: clamp(1.5rem, 1.2rem + 1vw, 2rem);
 $text-2xl: clamp(2rem, 1.5rem + 2vw, 3.5rem);
 $text-3xl: clamp(3rem, 2rem + 3vw, 5.5rem);
 $text-hero: clamp(4rem, 2.5rem + 5vw, 8rem);
+// Hero no celular (#302): o mínimo de 4rem do `$text-hero` não cabe numa linha em 393 px.
+$text-hero-compact: clamp(2rem, 10vw, 4rem);

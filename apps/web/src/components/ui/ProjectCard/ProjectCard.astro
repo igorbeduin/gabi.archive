@@ -87,4 +87,13 @@ const numberLabel =
       pointer-events: none;
     }
   }
+
+  // Celular (#302): no `$text-hero` os títulos das listagens passavam da borda da tela.
+  @media (max-width: $bp-tablet) {
+    .project-card__label--numbered,
+    .project-card__label :global(.dynamic-title--hero .dynamic-title__pixel),
+    .project-card__label :global(.dynamic-title--hero .dynamic-title__display) {
+      font-size: $text-hero-compact;
+    }
+  }
 </style>

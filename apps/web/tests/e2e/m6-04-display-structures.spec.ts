@@ -200,9 +200,9 @@ test.describe('Archive tooltip (M6-04)', () => {
     // Hover com cursor real no centro da imagem
     await item.locator('img').hover({ force: true });
     const boxShadow = () => item.evaluate((el) => getComputedStyle(el).boxShadow);
-    await expect.poll(boxShadow).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
-
-    expect(before).not.toEqual(await boxShadow());
+    // Em repouso a sombra já é rosa, com spread 0: espera mudar, depois confere a cor.
+    await expect.poll(boxShadow).not.toEqual(before);
+    expect(await boxShadow()).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
   });
 
   test('frame and tooltip appear only on hover, not stuck after click (item 7.14)', async ({

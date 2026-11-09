@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { settlePage } from './fixtures/settle';
+import { settlePage, settleScrollTweens } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -59,10 +59,12 @@ test.describe('Captura da baseline visual', () => {
 
     await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height / 2);
     await page.mouse.wheel(0, 400);
-    // O wheel liga o scroll para baixo e, parado, a Home volta ao repouso (IDLE_MS).
+    // O wheel liga o scroll para baixo e, parado, a Home volta ao repouso (IDLE_MS); a captura sai
+    // com os tweens de volta (tilt, rotação, chaveiro) já assentados.
     const home = page.locator('#home-container');
     await expect(home).toHaveAttribute('data-scrolling-down', 'true');
     await expect(home).toHaveAttribute('data-scrolling-down', 'false');
+    await settleScrollTweens(page);
 
     await shoot(page, '02-home-demonstracao-scroll');
   });
@@ -104,9 +106,9 @@ test.describe('Captura da baseline visual', () => {
 
     await closeMenu(page);
 
-    const trigger = page.locator('.video-hover-trigger').first();
-    await trigger.hover();
-    await expect(trigger).toHaveClass(/is-hovered/);
+    await page.locator('.video-hover-trigger').first().hover();
+    // O vídeo de fundo do hover entra com um tween do GSAP até opacidade 1.
+    await expect(page.locator('#global-bg-video')).toHaveCSS('opacity', '1');
     await shoot(page, '10-branding-interacao-hover');
   });
 

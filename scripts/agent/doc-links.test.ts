@@ -48,6 +48,13 @@ describe('links relativos dos docs vivos', () => {
           '```md',
           '[y](./tambem-nao.md)',
           '```',
+          '~~~~',
+          '```',
+          '[z](./dentro-do-til.md)',
+          '~~~~',
+          'Nota de rodapé [^1] fora da conferência.',
+          '[^1]: uma nota, não um caminho',
+          'Depois do bloco [w](./fora-do-bloco.md).',
         ].join('\n'),
       ],
     ]);
@@ -59,6 +66,7 @@ describe('links relativos dos docs vivos', () => {
       },
       { file: 'docs/agents/domain.md', line: 5, target: './sumiu.md' },
       { file: 'docs/agents/domain.md', line: 6, target: '../nada.md' },
+      { file: 'docs/agents/domain.md', line: 17, target: './fora-do-bloco.md' },
     ]);
   });
 });

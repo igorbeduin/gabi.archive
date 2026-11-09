@@ -35,7 +35,9 @@
   // Hover/focus do link: dispara popOnHover em todos os HaloTitle filhos
   // (stack Trabalhos/Selecionados + focus no <a>, que não entra no
   // :focus-within do HaloTitle). Sem fill branco nem scale — o efeito é
-  // só o lift + ghost tracejado do HaloTitle.
+  // o lift + ghost tracejado do HaloTitle. Na 1ª linha do rótulo empilhado
+  // ("Trabalhos"), o lift fica parado e o pop vem do halo e da tinta, cada
+  // um na própria camada (`_stacked-nav-label.scss`, #264).
   &:hover .halo-title--pop-on-hover,
   &:focus-visible .halo-title--pop-on-hover {
     .halo-title__lift {

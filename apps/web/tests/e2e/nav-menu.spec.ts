@@ -210,6 +210,8 @@ test.describe('Nav drawer no celular (#294)', () => {
 });
 
 test.describe('Nav drawer no desktop (#294)', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
   test('a lista continua numa linha só', async ({ page }) => {
     await page.goto('/about');
     await page.locator('#nav-trigger').click();

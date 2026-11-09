@@ -54,18 +54,8 @@
 }
 
 .collage__nav-trabalhos {
+  // Camadas (halos por baixo, tintas por cima) no mixin compartilhado (#264).
   @include stacked-nav-label-layout;
-
-  // Selecionados (2ª linha) acima de Trabalhos — no popOnHover o ghost
-  // tracejado de Trabalhos não cobre a linha de baixo.
-  > .halo-title {
-    position: relative;
-    z-index: 1;
-  }
-
-  > .collage__nav-trabalhos-stacked {
-    z-index: 2;
-  }
 }
 
 .collage__nav-trabalhos-stacked {

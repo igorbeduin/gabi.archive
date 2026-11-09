@@ -1,15 +1,74 @@
+@use '@gabi/styles' as *;
 // Shared two-line nav label (Home "Trabalhos / Selecionados" + NavDrawer).
 // HomeNav props: `--nav-trabalhos-line-height` (default 0.94 ≡ −9px)
 // and `--nav-trabalhos-stacked-offset` (default −1 × `--nav-size-token`).
+//
+// Camadas (#264): os dois halos por baixo e as duas tintas por cima.
+// As linhas se sobrepõem de propósito (sem faixa branca entre os halos),
+// e o halo dos ascendentes da 2ª linha ("S", "l", "d") sobe até a base
+// da 1ª: com a 2ª linha inteira acima, ele comia o "r" de "Trabalhos";
+// com a 1ª acima, o halo dela comeria o topo do "S" e do "l". Por isso a
+// 1ª linha não forma stacking context: o halo dela fica abaixo da 2ª
+// linha (z 2) e a tinta dela, acima. O link isola o contexto.
+//
+// Ordem no link: ghost da 1ª (z 0) < halo da 1ª (z 1) < 2ª linha (z 2)
+// < tinta da 1ª (z 3). O ghost tracejado da 1ª continua sob a 2ª linha.
 
 @mixin stacked-nav-label-layout {
   flex-direction: column;
   align-items: center;
+  isolation: isolate;
   --nav-trabalhos-stack-shift: calc(
     var(--nav-size-token) * var(--nav-trabalhos-stacked-offset, -1)
   );
   // Reserva o hang da 2ª linha para o translate não invadir o item à esquerda.
   padding-left: calc(-1 * var(--nav-trabalhos-stack-shift));
+
+  > .halo-title:first-child {
+    z-index: auto;
+
+    // O lift do HaloTitle é stacking context (z-index, `will-change` e o
+    // transform do popOnHover): aqui ele não pode ser, senão halo e tinta
+    // voltam a ser uma camada só. O pop passa para as duas camadas, cada
+    // uma com o próprio z-index (transform não as tira da ordem do link).
+    > .halo-title__lift {
+      z-index: auto;
+      will-change: auto;
+      transform: none !important;
+    }
+
+    .halo-title__halo {
+      z-index: 1;
+    }
+
+    .halo-title__fill {
+      z-index: 3;
+    }
+  }
+
+  > .halo-title--pop-on-hover:first-child {
+    .halo-title__halo,
+    .halo-title__fill {
+      transition: transform $transition-fast $ease-default;
+    }
+  }
+
+  &:hover > .halo-title--pop-on-hover:first-child,
+  &:focus-visible > .halo-title--pop-on-hover:first-child {
+    .halo-title__halo,
+    .halo-title__fill {
+      transform: translateY(calc(-1 * var(--pop-offset)));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > .halo-title--pop-on-hover:first-child {
+      .halo-title__halo,
+      .halo-title__fill {
+        transition: none;
+      }
+    }
+  }
 }
 
 // Segunda linha: empilhamento vertical + offset horizontal.
@@ -17,6 +76,8 @@
 // com `line-height: 1` próprio — o leading do wrapper era ignorado.
 // Escala: (lh - 1) * 150px → lh 0.94 ≡ −9px.
 @mixin stacked-nav-label-second-line {
+  position: relative;
+  z-index: 2;
   margin-top: calc((var(--nav-trabalhos-line-height, 0.94) - 1) * 150px);
   transform: translateX(var(--nav-trabalhos-stack-shift));
 }

@@ -53,7 +53,16 @@ test.describe('Nav Drawer label overlap', () => {
     const metrics = await Promise.all([
       top.evaluate((el) => {
         const s = getComputedStyle(el);
-        return { zIndex: Number(s.zIndex), halo: s.getPropertyValue('--halo-color').trim() };
+        const z = (sel: string) => {
+          const node = el.querySelector(sel);
+          return node ? Number(getComputedStyle(node).zIndex) : Number.NaN;
+        };
+        return {
+          zIndex: s.zIndex,
+          haloZ: z('.halo-title__halo'),
+          fillZ: z('.halo-title__fill'),
+          halo: s.getPropertyValue('--halo-color').trim(),
+        };
       }),
       bottom.evaluate((el) => {
         const s = getComputedStyle(el);
@@ -67,10 +76,12 @@ test.describe('Nav Drawer label overlap', () => {
 
     const [topMetrics, bottomMetrics] = metrics;
 
-    // Selecionados (2ª linha) fica acima de Trabalhos, como na Home: no
-    // popOnHover o ghost tracejado de Trabalhos não cobre a linha de baixo
-    // (aa1e9ac). O teste ainda pedia a ordem antiga.
-    expect(bottomMetrics.zIndex).toBeGreaterThan(topMetrics.zIndex);
+    // Camadas como na Home (#264): Trabalhos não forma stacking context, e
+    // Selecionados (2ª linha) fica entre o halo e a tinta de Trabalhos.
+    // A prova por pixel está em `stacked-nav-label.spec.ts`.
+    expect(topMetrics.zIndex).toBe('auto');
+    expect(bottomMetrics.zIndex).toBeGreaterThan(topMetrics.haloZ);
+    expect(topMetrics.fillZ).toBeGreaterThan(bottomMetrics.zIndex);
     // Home: (0.94 − 1) × 150px = −9px.
     expect(bottomMetrics.marginTop).toBeCloseTo(-9, 0);
     // Home: translateX(−1 × size token) — matrix e* deve ser negativo.

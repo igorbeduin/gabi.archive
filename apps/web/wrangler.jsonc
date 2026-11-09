@@ -21,8 +21,19 @@
       "name": "gabi-archive",
       "workers_dev": true,
       "r2_buckets": [{ "binding": "R2_BUCKET", "bucket_name": "gabi-archive-media" }],
-      // Métricas de back (#160, ADR 015). O dataset é criado na primeira gravação (#186).
-      "analytics_engine_datasets": [{ "binding": "GABI_BACKEND", "dataset": "gabi_backend" }]
+      // Métricas de back (#160, ADR 015) e RUM do front (#161, #296). O dataset é criado na
+      // primeira gravação (#186).
+      "analytics_engine_datasets": [
+        { "binding": "GABI_BACKEND", "dataset": "gabi_backend" },
+        { "binding": "GABI_RUM", "dataset": "gabi_rum" }
+      ],
+      // Limite de beacons do RUM por IP (ADR 015). Sem ele, a rota ligada recusa tudo (503).
+      // `namespace_id` único na conta: a trama não declara `ratelimits` (conferido em 09/11/2026).
+      "ratelimits": [
+        { "name": "RUM_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+      ],
+      // RUM ligado com 10% das visitas (#296). Só `true` liga; ver `apps/web/src/lib/rum.ts`.
+      "vars": { "RUM_ENABLED": "true", "RUM_SAMPLE": "0.1" }
     }
   }
 }

@@ -1293,7 +1293,7 @@ describe('agent-delivered (#173) nos roteiros', async () => {
     assert.match(step(1), /remova `agent-wip` e `agent-delivered` da issue e do PR fechado dela/);
     assert.match(
       step(5),
-      /\*\*Merge do dono\*\* \(#173, como a trama#137\): vale em dois casos\. \(1\) O PR muda uma guarda ou invariante de segurança que o \*\*dono pediu num comentário dele na issue\*\*/
+      /\*\*Merge do dono\*\* \(#173, como a trama#137\): vale em quatro casos\. \(1\) O PR muda uma guarda ou invariante de segurança que o \*\*dono pediu num comentário dele na issue\*\*/
     );
     // O segundo caso é o sinal do agent:risk (#247), casado pelo campo, nunca pelo texto.
     assert.match(
@@ -1812,6 +1812,50 @@ describe('mudança nas invariantes vai para o dono (#247)', () => {
     const source = read('scripts/agent/security.ts');
     assert.match(source, /securityInvariant\?: InvariantSignal/);
     assert.match(source, /export type InvariantSignal = 'edit' \| 'test-citation'/);
+  });
+});
+
+describe('merge do dono por pedido ou por configuração de conta (#297)', () => {
+  const step = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+  const never = command.split(/^## /m).find((s) => s.startsWith('Nunca')) ?? '';
+  const local = read('.claude/commands/work-next-issue-local.md');
+  const publish = read('.claude/commands/publicar-lote.md');
+
+  it('remoto, regra A: pedido do dono num comentário vale em qualquer issue', () => {
+    assert.match(
+      step(5),
+      /\(3\) O \*\*dono pediu num comentário dele na issue\*\* \("Resposta humana"; o corpo não conta\) "merge do dono" ou "sem auto-merge", em qualquer issue \(#297\)/
+    );
+    assert.match(
+      never,
+      /^- Auto-merge de PR cujo `agent:risk` dá `accountConfig` `true`, ou de issue em que o dono pediu "merge do dono" ou "sem auto-merge" num comentário dele \(#297\)/m
+    );
+  });
+
+  it('remoto, regra B: accountConfig do agent:risk é sempre merge do dono', () => {
+    assert.match(
+      step(4),
+      /\*\*antes do primeiro push\*\*, leia também o campo `accountConfig` do mesmo JSON do `agent:risk` \(nunca o texto do motivo\)\. Com `accountConfig` `true`/
+    );
+    assert.match(
+      step(5),
+      /\(4\) O `npm run -s agent:risk` do `head\.sha` dá `accountConfig` `true` \(#297\)[^\n]*vale sempre, mesmo sem pedido/
+    );
+    assert.match(agents, /configuração de conta num `wrangler\.\*` ou pedido do dono/);
+  });
+
+  it('lote local: as duas regras levam a issue à lista de aprovação do publicar-lote', () => {
+    assert.match(
+      local,
+      /com `accountConfig` `true` \(o diff muda um `wrangler\.\*`\) ou com o dono pedindo "merge do dono" ou "sem auto-merge" num comentário dele na issue[^\n]*lista de aprovação do `\/publicar-lote`/
+    );
+    assert.match(publish, /`accountConfig: true` ou "merge do dono \(pedido\)" \(#297\)/);
+  });
+
+  it('o sinal que o roteiro casa existe no código', () => {
+    const source = read('scripts/agent/security.ts');
+    assert.match(source, /accountConfig\?: true;/);
+    assert.match(source, /export function isAccountConfig\(path: string\): boolean/);
   });
 });
 

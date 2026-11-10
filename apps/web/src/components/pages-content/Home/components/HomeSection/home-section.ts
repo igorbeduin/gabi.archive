@@ -11,6 +11,7 @@ import {
   mergeAndWriteHomeSections,
   readHomeCollagePersist,
 } from '@ui/CollageEditable/collage-home-persist';
+import { HOME_SECTIONS_CHANGE_EVENT, homeScaleOf } from './home-fit';
 
 const boundCleanups = new WeakMap<HTMLElement, () => void>();
 
@@ -82,6 +83,8 @@ function persistSection(el: HTMLElement): void {
     return;
   }
   mergeAndWriteHomeSections(HOME_COLLAGE_STORAGE_KEY, [record]);
+  // A escala da Home (#330) depende da caixa das seções: reajusta só no fim do gesto.
+  el.dispatchEvent(new CustomEvent(HOME_SECTIONS_CHANGE_EVENT, { bubbles: true }));
 }
 
 function bindSection(el: HTMLElement): void {
@@ -160,6 +163,7 @@ function bindSection(el: HTMLElement): void {
     let pointerId: number | null = null;
     let startY = 0;
     let originY = 0;
+    let scale = 1;
 
     const onPointerMove = (event: PointerEvent) => {
       if (!dragging || event.pointerId !== pointerId) {
@@ -171,7 +175,7 @@ function bindSection(el: HTMLElement): void {
         return;
       }
       // Y-only: ignore clientX so the section stays on the flex column axis.
-      current.y = round(originY + (event.clientY - startY));
+      current.y = round(originY + (event.clientY - startY) / scale);
       applyHomeSection(el, current);
     };
 
@@ -208,6 +212,7 @@ function bindSection(el: HTMLElement): void {
         pointerId = event.pointerId;
         startY = event.clientY;
         originY = current.y;
+        scale = homeScaleOf(el);
         el.classList.add('is-section-dragging');
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', endDrag);
@@ -222,6 +227,7 @@ function bindSection(el: HTMLElement): void {
     let pointerId: number | null = null;
     let startY = 0;
     let originHeight = 0;
+    let scale = 1;
 
     const onPointerMove = (event: PointerEvent) => {
       if (!resizing || event.pointerId !== pointerId) {
@@ -232,7 +238,7 @@ function bindSection(el: HTMLElement): void {
       if (!current) {
         return;
       }
-      current.height = Math.max(24, round(originHeight + (event.clientY - startY)));
+      current.height = Math.max(24, round(originHeight + (event.clientY - startY) / scale));
       applyHomeSection(el, current);
     };
 
@@ -268,6 +274,7 @@ function bindSection(el: HTMLElement): void {
         pointerId = event.pointerId;
         startY = event.clientY;
         originHeight = current.height;
+        scale = homeScaleOf(el);
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', endResize);
         window.addEventListener('pointercancel', endResize);

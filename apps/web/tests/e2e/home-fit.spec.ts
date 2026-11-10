@@ -1,0 +1,170 @@
+import { settleHome } from './fixtures/settle';
+import { expect, test } from './fixtures/test';
+
+/**
+ * #330: em telas de notebook a Home não cabia na janela (colagem cortada no topo e menu abaixo da
+ * dobra, sem rolagem para alcançá-lo). A Home escala por inteiro para caber, com escala máxima 1.
+ */
+const SHORT_VIEWPORTS = [
+  { width: 1280, height: 657 },
+  { width: 1280, height: 720 },
+  { width: 1366, height: 650 },
+  { width: 1440, height: 790 },
+] as const;
+
+const PATHS = ['/', '/en'] as const;
+
+type Box = {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+  /** O link é o que recebe o clique no centro da própria caixa (nada por cima). */
+  hit: boolean;
+};
+
+async function measureHome(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const toBox = (el: Element): Box => {
+      const r = el.getBoundingClientRect();
+      const target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        top: r.top,
+        bottom: r.bottom,
+        left: r.left,
+        right: r.right,
+        width: r.width,
+        hit: target != null && (target === el || el.contains(target)),
+      };
+    };
+    const stage = document.querySelector('[data-home-section="stage"]');
+    const hint = document.querySelector('[data-home-section="hint"]');
+    const links = [...document.querySelectorAll('.collage__nav a')];
+    return {
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+      stage: stage ? toBox(stage) : null,
+      hint: hint ? toBox(hint) : null,
+      links: links.map(toBox),
+    };
+  });
+}
+
+function inside(box: Box, viewport: { w: number; h: number }) {
+  return box.top >= 0 && box.left >= 0 && box.bottom <= viewport.h && box.right <= viewport.w;
+}
+
+test.describe('Home cabe na janela (#330)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '0');
+    });
+  });
+
+  for (const path of PATHS) {
+    for (const viewport of SHORT_VIEWPORTS) {
+      test(`${path} em ${viewport.width}×${viewport.height}: colagem, dica e menu inteiros`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        await settleHome(page);
+
+        const m = await measureHome(page);
+        expect(m.stage).not.toBeNull();
+        expect(m.hint).not.toBeNull();
+        expect(m.links.length).toBeGreaterThanOrEqual(6);
+
+        expect(m.stage?.top ?? -1).toBeGreaterThanOrEqual(0);
+        expect(m.hint && inside(m.hint, m.viewport)).toBe(true);
+        for (const link of m.links) {
+          expect(inside(link, m.viewport), JSON.stringify(link)).toBe(true);
+          expect(link.hit, JSON.stringify(link)).toBe(true);
+        }
+      });
+    }
+  }
+
+  test('em 1920×1080 a escala é 1 (layout igual ao desenho)', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/');
+    await settleHome(page);
+
+    const m = await measureHome(page);
+    expect(m.stage?.width).toBe(1280);
+    const height = await page
+      .locator('[data-home-section="stage"]')
+      .evaluate((el) => el.getBoundingClientRect().height);
+    expect(height).toBe(640);
+  });
+});
+
+test.describe('Edição com a Home encolhida (#330)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 657 });
+  });
+
+  async function dragBy(
+    page: import('@playwright/test').Page,
+    selector: string,
+    dx: number,
+    dy: number
+  ) {
+    const target = page.locator(selector);
+    const before = await target.boundingBox();
+    if (!before) {
+      throw new Error(`sem caixa: ${selector}`);
+    }
+    const x = before.x + before.width / 2;
+    const y = before.y + before.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y + dy / 2);
+    await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up();
+  }
+
+  test('a peça da colagem acompanha o ponteiro', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '1');
+    });
+    await page.goto('/');
+    await settleHome(page);
+    const scale = Number(
+      await page.locator('[data-home-sections]').getAttribute('data-home-scale')
+    );
+    expect(scale).toBeLessThan(1);
+
+    const piece = page.locator('[data-collage-editor-item="chaveiro"]');
+    const inspector = page.locator('[data-collage-inspector="chaveiro"]');
+    await inspector.locator('[data-collage-edit-toggle]').click();
+    await expect(piece).toHaveAttribute('data-collage-editing', 'true');
+
+    const before = await piece.boundingBox();
+    await dragBy(page, '[data-collage-inspector="chaveiro"] [data-collage-drag-handle]', 60, 30);
+    const after = await piece.boundingBox();
+    expect(before).not.toBeNull();
+    expect(after?.x).toBeCloseTo((before?.x ?? 0) + 60, 0);
+    expect(after?.y).toBeCloseTo((before?.y ?? 0) + 30, 0);
+  });
+
+  test('a seção arrastada no debug acompanha o ponteiro', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '1');
+    });
+    await page.goto('/');
+    await settleHome(page);
+
+    // Escala de antes do gesto: o fim do drag reajusta a escala, o meio não. 40 px de tela
+    // viram 40 / escala px de desenho na posição salva.
+    const scale = Number(
+      await page.locator('[data-home-sections]').getAttribute('data-home-scale')
+    );
+    expect(scale).toBeLessThan(1);
+    await dragBy(page, '[data-home-section="hint"] [data-home-section-drag]', 0, -40);
+    const y = await page
+      .locator('[data-home-section="hint"]')
+      .evaluate((el) => Number.parseFloat(el.style.getPropertyValue('--home-section-y')));
+    expect(y).toBeCloseTo(-40 / scale, 0);
+  });
+});

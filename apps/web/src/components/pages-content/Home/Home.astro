@@ -104,6 +104,9 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
   }
 
   .home-shell {
+    // Referência dos offset* das seções e origem da escala de apresentação (#330, home-fit.ts).
+    position: relative;
+    transform-origin: center center;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -130,6 +133,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
   } from '../../ui/CollageEditable/collage-editable';
   import { bindScrollObserver } from '../../ui/ScrollObserver/scroll-observer';
   import { homePerfMark, homePerfTimeSync, installHomePerf } from '../../../lib/home-perf';
+  import { initHomeFit } from './components/HomeSection/home-fit';
   import { initHomeSections } from './components/HomeSection/home-section';
   import { initTextCompositions } from '../../ui/TextComposition/text-composition';
 
@@ -206,7 +210,10 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     }
     const unbindSections = initHomeSections(home);
     const unbindTexts = initTextCompositions(home);
+    const shell = home.querySelector<HTMLElement>('[data-home-sections]');
+    const unbindFit = shell ? initHomeFit(shell) : undefined;
     const cleanup = () => {
+      unbindFit?.();
       unbindSections();
       unbindTexts();
       document.removeEventListener('astro:before-swap', cleanup);

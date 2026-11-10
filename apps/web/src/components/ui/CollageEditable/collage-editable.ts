@@ -358,6 +358,20 @@ function applyLockedPosition(el: HTMLElement, collage: HTMLElement, state: ItemS
   el.style.margin = '0';
 }
 
+/**
+ * Px de tela por px de layout da colagem. Um ancestral com `transform: scale` (a Home encolhe para
+ * caber na janela, #330) faz o `getBoundingClientRect` e o `clientX/Y` virem em px de tela, e a
+ * posição das peças é em px de layout: divida por isto. Sem escala, 1.
+ */
+export function collageScale(collage: HTMLElement): number {
+  const layoutWidth = collage.offsetWidth;
+  if (!(layoutWidth > 0)) {
+    return 1;
+  }
+  const scale = collage.getBoundingClientRect().width / layoutWidth;
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
 function ensurePixelPosition(el: HTMLElement, collage: HTMLElement, state: ItemState) {
   if (state.positioned) {
     return;
@@ -365,8 +379,9 @@ function ensurePixelPosition(el: HTMLElement, collage: HTMLElement, state: ItemS
 
   const collageRect = collage.getBoundingClientRect();
   const rect = el.getBoundingClientRect();
-  state.x = rect.left - collageRect.left;
-  state.y = rect.top - collageRect.top;
+  const scale = collageScale(collage);
+  state.x = (rect.left - collageRect.left) / scale;
+  state.y = (rect.top - collageRect.top) / scale;
   state.positioned = true;
   applyLockedPosition(el, collage, state);
 }
@@ -572,7 +587,13 @@ export function readCollageItemParams(
   if (!state.positioned && collage) {
     const collageRect = collage.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
-    return toParams(el, state, rect.left - collageRect.left, rect.top - collageRect.top);
+    const scale = collageScale(collage);
+    return toParams(
+      el,
+      state,
+      (rect.left - collageRect.left) / scale,
+      (rect.top - collageRect.top) / scale
+    );
   }
 
   return toParams(el, state, state.x, state.y);
@@ -1003,8 +1024,9 @@ export function placeCollageInspector(el: HTMLElement, collage?: HTMLElement | n
     ),
   };
 
-  inspector.style.left = `${chosen.left - stageBox.left}px`;
-  inspector.style.top = `${chosen.top - stageBox.top}px`;
+  const scale = collageScale(stage);
+  inspector.style.left = `${(chosen.left - stageBox.left) / scale}px`;
+  inspector.style.top = `${(chosen.top - stageBox.top) / scale}px`;
 }
 
 function placeAllCollageInspectors(collage: HTMLElement): void {
@@ -1388,7 +1410,9 @@ function ensureZIndexChrome(el: HTMLElement): ZIndexChrome {
 }
 
 function snapshotPlayLayout(collage: HTMLElement): CollagePlayPersistV1 {
-  const rect = collage.getBoundingClientRect();
+  const scale = collageScale(collage);
+  const screenRect = collage.getBoundingClientRect();
+  const rect = { width: screenRect.width / scale, height: screenRect.height / scale };
   const items = [...collage.querySelectorAll<HTMLElement>('[data-collage-editor-item]')];
   const stackTop = Number.parseInt(collage.dataset.collageStackTop ?? '20', 10);
 
@@ -1416,7 +1440,9 @@ function snapshotPlayLayout(collage: HTMLElement): CollagePlayPersistV1 {
 }
 
 function applyPlayLayout(collage: HTMLElement, data: CollagePlayPersistV1) {
-  const rect = collage.getBoundingClientRect();
+  const scale = collageScale(collage);
+  const screenRect = collage.getBoundingClientRect();
+  const rect = { width: screenRect.width / scale, height: screenRect.height / scale };
   const sx = data.w > 0 && rect.width > 0 ? rect.width / data.w : 1;
   const sy = data.h > 0 && rect.height > 0 ? rect.height / data.h : 1;
   const items = [...collage.querySelectorAll<HTMLElement>('[data-collage-editor-item]')];
@@ -2151,6 +2177,7 @@ function bindItem(
     let startY = 0;
     let originX = 0;
     let originY = 0;
+    let dragScale = 1;
 
     const onPointerMove = (event: PointerEvent) => {
       if (!dragging || event.pointerId !== pointerId) {
@@ -2158,8 +2185,8 @@ function bindItem(
       }
       event.preventDefault();
       event.stopPropagation();
-      state.x = originX + (event.clientX - startX);
-      state.y = originY + (event.clientY - startY);
+      state.x = originX + (event.clientX - startX) / dragScale;
+      state.y = originY + (event.clientY - startY) / dragScale;
       applyVisual(el, state);
       if (positionXInput && positionYInput) {
         positionXInput.value = String(round(state.x));
@@ -2219,6 +2246,7 @@ function bindItem(
         startY = event.clientY;
         originX = state.x;
         originY = state.y;
+        dragScale = collageScale(collage);
         el.classList.add('is-dragging');
         syncInspectorMotion(el);
         try {

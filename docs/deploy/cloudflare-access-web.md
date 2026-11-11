@@ -4,29 +4,29 @@ Topologia de deploy e variáveis: [`README.md`](./README.md).
 
 Até o lançamento, o portfólio (`apps/web`, Worker `gabi-archive`, ADR 011) fica atrás de um app do **Cloudflare Access**, igual ao painel (ver [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). No lançamento o app é removido e o site fica público.
 
-**Estado (20/10/2026):** app `gabi-archive` criado e ativo; o site, os previews e todas as rotas respondem 302 para o login.
+**Estado (11/11/2026, #334):** app `gabi-archive` ativo, com login **só pelo Google** e autenticação instantânea: abrir o site leva direto para `accounts.google.com`. Entram as contas da policy `Igor + Gabi`. Até 11/11/2026 o único provedor era o login "Cloudflare", que só aceita membros da conta Cloudflare, e por isso a Gabi não conseguia entrar.
 
 O site não tem código de autenticação: sem Pages Functions, sem variável de senha. Até 20/10/2026 havia um gate de senha próprio (`CFP_PASSWORD`), removido no #43 porque abria o site sem aviso quando a variável faltava.
 
 ## Configurar (dashboard)
 
-Pré-requisito: Zero Trust com plano ativo (o **Free** basta; ativado em 20/10/2026). O único provedor de login configurado hoje é o **código de uso único por e-mail** ("Cloudflare" / one-time PIN): quem está na allowlist recebe o código no e-mail. Para usar Google, configure antes o IdP em **Integrations → Identity providers** (seções 2 e 3 de [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)).
+Pré-requisito: Zero Trust com plano ativo (o **Free** basta; ativado em 20/10/2026) e o IdP **Google** em **Integrations → Identity providers**, configurado em 11/11/2026 (seções 2 e 3 de [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). O provedor "Cloudflare" continua existindo na organização, mas nenhum app do gabi.archive o usa.
 
 1. Zero Trust → **Access controls → Applications → Add → Self-hosted**.
 2. Nome: `gabi-archive`. Hostnames:
    - `gabi-archive.beduinigor.workers.dev` (Worker, ADR 011)
    - `*-gabi-archive.beduinigor.workers.dev` (preview URLs do Worker)
-   - `gabi-archive.pages.dev` e `*.gabi-archive.pages.dev` enquanto o projeto Pages antigo existir
-3. Identity providers: desligar "Accept all" e escolher o provedor (hoje só o código por e-mail). Ligar **Instant authentication**.
-4. Policy reutilizável **`Igor + Gabi`** (Allow, regra *Emails*: `beduinigor@gmail.com` e o e-mail da Gabi).
+   - Em 11/11/2026 o app já não listava `gabi-archive.pages.dev` nem `*.gabi-archive.pages.dev`, e o `gabi-archive.pages.dev` estava sem DNS. Apagamento do projeto Pages antigo a confirmar na #82. Se ele ainda existir, os previews `<id>.gabi-archive.pages.dev` ficam sem Access.
+3. Identity providers: desligar "Accept all", escolher **só Google** e ligar **Instant authentication**. Com um provedor só não existe tela de escolha, e uma landing page própria não adiantaria: o Access fica na frente do Worker, então nenhuma página do site aparece antes do login.
+4. Policy reutilizável **`Igor + Gabi`** (Allow, regra *Emails*: `beduinigor@gmail.com` e o e-mail da Gabi). Quem entrar nessa policy também precisa estar na lista de usuários de teste do app OAuth do Google, que está em modo Testing (seção 2 de [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). Sem isso, o Google barra a pessoa antes do Access.
 5. Session duration: 24 horas (ou 1 semana, se preferir menos logins).
 
 ## Conferir
 
 | Teste | Esperado |
 | :--- | :--- |
-| Aba anônima em `https://gabi-archive.beduinigor.workers.dev/` | Redireciona para `gabi-archive.cloudflareaccess.com` (pede o e-mail e envia o código) |
-| E-mail fora da allowlist | Não recebe código / bloqueado |
+| Aba anônima em `https://gabi-archive.beduinigor.workers.dev/` | Passa por `gabi-archive.cloudflareaccess.com` e cai direto em `accounts.google.com` |
+| Conta Google fora da allowlist | Bloqueada (pelo Google, se não for usuário de teste do app OAuth, ou pelo Access) |
 | Preview URL do Worker (`https://<versão>-gabi-archive.beduinigor.workers.dev/`) | Também pede login |
 | `npm run preview` / E2E locais | Sem login (Access só existe na Cloudflare) |
 

@@ -61,6 +61,10 @@ Decisões já tomadas: o **R2 é a única fonte** de mídia de conteúdo e do ba
 - O mirror deixa de ser lido por build, admin e CLIs de leitura; o ingest passa a partir do estado do R2 (#46).
 - O deploy hook / rebuild manual deixa de ser necessário para conteúdo; continua só para código.
 
+## Adendo (11/11/2026, #82)
+
+O projeto Pages antigo ficou no ar com o último build SSG até 11/11/2026, como referência da #69, e foi apagado. Para testar uma versão estática de novo: [`docs/history/site-estatico-pages.md`](../history/site-estatico-pages.md) (configuração do Pages, tag `ssg-pages-final`, o que no SSR atual precisa de outra solução no estático).
+
 ## Fora de escopo
 
 - Domínio próprio e, com ele, o cache de HTML na borda (#49).

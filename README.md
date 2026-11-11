@@ -1,12 +1,12 @@
 # gabi.archive — Portfólio Digital
 
-Portfólio digital da Gabi, designer gráfica e artista multimídia. **npm workspaces**: o site público (`apps/web`) é SSG no Cloudflare Pages; o painel (`apps/admin`) é outro app Astro, outro projeto Pages, atrás de Cloudflare Access. O diferencial do portfólio continua sendo a experiência de navegação: **a viewport é travada em quase todas as telas**, e o avanço entre seções / mídias acontece por captura da intenção de scroll (roda, toque, ponteiro) em vez de rolagem nativa — com exceção do **Acervo** (scroll horizontal finito) e do **Showcase** sob `prefers-reduced-motion` (rolagem nativa vertical).
+Portfólio digital da Gabi, designer gráfica e artista multimídia. **npm workspaces**: o site público (`apps/web`) é SSR na borda, um Worker da Cloudflare que lê o banco do R2 a cada requisição (ADR 011); o painel (`apps/admin`) é outro app Astro, num projeto Cloudflare Pages, atrás de Cloudflare Access. O diferencial do portfólio continua sendo a experiência de navegação: **a viewport é travada em quase todas as telas**, e o avanço entre seções / mídias acontece por captura da intenção de scroll (roda, toque, ponteiro) em vez de rolagem nativa — com exceção do **Acervo** (scroll horizontal finito) e do **Showcase** sob `prefers-reduced-motion` (rolagem nativa vertical).
 
 ## Stack
 
 | Camada | Tecnologia | Versão |
 | :--- | :--- | :--- |
-| Framework | [Astro](https://astro.build) (SSG + Islands + View Transitions) | `^7.1.5` |
+| Framework | [Astro](https://astro.build) (SSR no Worker + Islands + View Transitions) | `^7.1.5` |
 | Estilo | Sass/SCSS | `^1.102.0` |
 | Animação | GSAP, com o plugin Observer | `^3.15.0` |
 | Lint e formatação | Biome | `2.5.6` |
@@ -44,7 +44,7 @@ Com debug ativo: HUD (`isScrollingUp` / `isScrollingDown`), editor da colagem vi
 
 Detalhes do padrão e presets: [`apps/web/src/components/ui/CollageEditable/README.md`](./apps/web/src/components/ui/CollageEditable/README.md).
 
-Após mudar `PUBLIC_DEBUG` no env/launch, **reinicie** `npm run dev` (ou faça `build` de novo). Em produção / Pages, deixe unset ou `false` (o botão fica oculto; `/?debug=1` libera o editor no cliente).
+Após mudar `PUBLIC_DEBUG` no env/launch, **reinicie** `npm run dev` (ou faça `build` de novo). Em produção, deixe unset ou `false` (o botão fica oculto; `/?debug=1` libera o editor no cliente).
 
 Para rodar os testes E2E pela primeira vez, instale também os navegadores do Playwright:
 
@@ -96,7 +96,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 │   ├── public/
 │   ├── src/                   # páginas, kit GSAP, Showcase
 │   ├── tests/
-│   └── wrangler.toml          # Pages gabi-archive (sem R2 write)
+│   └── wrangler.jsonc         # Worker gabi-archive (R2 só leitura)
 ├── apps/admin/                # @gabi/admin — painel
 │   ├── functions/             # upload/delete media + PUT catalogs/showcase
 │   ├── src/pages/admin/       # rotas permanecem /admin/...

@@ -16,7 +16,6 @@ Pré-requisito: Zero Trust com plano ativo (o **Free** basta; ativado em 20/10/2
 2. Nome: `gabi-archive`. Hostnames:
    - `gabi-archive.beduinigor.workers.dev` (Worker, ADR 011)
    - `*-gabi-archive.beduinigor.workers.dev` (preview URLs do Worker)
-   - `gabi-archive.pages.dev` e `*.gabi-archive.pages.dev` enquanto o projeto Pages antigo existir
 3. Identity providers: desligar "Accept all" e escolher o provedor (hoje só o código por e-mail). Ligar **Instant authentication**.
 4. Policy reutilizável **`Igor + Gabi`** (Allow, regra *Emails*: `beduinigor@gmail.com` e o e-mail da Gabi).
 5. Session duration: 24 horas (ou 1 semana, se preferir menos logins).

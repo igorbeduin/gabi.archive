@@ -16,18 +16,18 @@
       "webRoot": "${workspaceFolder}"
     },
     {
-      "name": "Pages: dev",
+      "name": "Worker: preview",
       "type": "node-terminal",
       "request": "launch",
-      "command": "npm run pages:dev",
+      "command": "npm run preview",
       "cwd": "${workspaceFolder}",
-      "preLaunchTask": "pages: build"
+      "preLaunchTask": "web: build"
     },
     {
-      "name": "Pages Browser",
+      "name": "Worker Browser",
       "type": "chrome",
       "request": "launch",
-      "url": "http://localhost:8788",
+      "url": "http://localhost:4321",
       "webRoot": "${workspaceFolder}"
     },
     {
@@ -52,8 +52,8 @@
       "stopAll": true
     },
     {
-      "name": "Pages: dev + Browser",
-      "configurations": ["Pages: dev", "Pages Browser"],
+      "name": "Worker: preview + Browser",
+      "configurations": ["Worker: preview", "Worker Browser"],
       "stopAll": true
     },
     {

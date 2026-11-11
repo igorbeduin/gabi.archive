@@ -100,3 +100,7 @@ Push the repo copies with `npm run catalogs:push` (`wrangler r2 object put … -
 ## Update 20/10/2026 — public site protection moves to Access (#43)
 
 The public portfolio used a shared-password gate in Pages Functions (`apps/web/functions/`, `CFP_PASSWORD`). It failed open: with the variable unset, as it was in production, the site was public with no warning. Pre-launch protection is now a Cloudflare Access application on `gabi-archive.pages.dev` and `*.gabi-archive.pages.dev` (`docs/deploy/cloudflare-access-web.md`), removed at launch. The Functions, `.dev.vars` files and the copy step in `pages:build` were deleted.
+
+## Update 11/11/2026 — the public Pages project is gone (#82)
+
+Since ADR 011 (21/10/2026) the public site is the Worker `gabi-archive`, not a Pages project. The old Pages project `gabi-archive` (`gabi-archive.pages.dev`), kept as a reference for the SSR × SSG comparison (#69), was deleted together with its Git connect and its Access destinations. Section 2 above now describes only `gabi-archive-admin`; the static setup is recorded in `docs/history/site-estatico-pages.md` and in the git tag `ssg-pages-final`.

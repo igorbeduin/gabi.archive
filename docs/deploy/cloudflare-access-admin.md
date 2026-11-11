@@ -6,7 +6,7 @@ Google as IdP (official): [Google as an identity provider](https://developers.cl
 
 Self-hosted public app (official): [Publish a self-hosted application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/).
 
-This round: **no custom domain**. Allowlist starts with the operator Gmail (`Beduinigor@gmail.com`). Gabi’s address is added later on the same Access policy.
+This round: **no custom domain**. Allowlist: the operator Gmail and Gabi's Gmail (policies below).
 
 ## What already exists in Cloudflare
 
@@ -17,9 +17,11 @@ This round: **no custom domain**. Allowlist starts with the operator Gmail (`Bed
 | R2 bucket | `gabi-archive-media` (public read via `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`) |
 | Zero Trust team | `gabi-archive` — login host `https://gabi-archive.cloudflareaccess.com` |
 | Access app | `gabi-archive-admin` covering `gabi-archive-admin.pages.dev` and `*.gabi-archive-admin.pages.dev` |
-| Allow policy | Email `beduinigor@gmail.com` (session 24h) |
+| Allow policies | Legacy app policy `Allow operator Gmail` (`beduinigor@gmail.com`) plus the reusable policy `Igor + Gabi` (the operator's and Gabi's Gmail, shared with the site app). Session 24h |
+| Identity provider | `Google` only, Instant authentication on (since 11/11/2026, #334) |
+| Google OAuth client | Project `gabi-archive-sso`, Web client `cloudflare-access`. Secret in the owner's Bitwarden, item `gabi.archive - Google OAuth (Cloudflare Access)` |
 
-Google OAuth **still needs the Cloud Console client** (section 2). Until that Client ID/Secret is pasted under Identity providers → Google, Access authenticates with the **Cloudflare** login method (restricted to this account’s members) and the same email allowlist. After Google is saved: set the Access app to **Google only** + Instant authentication (section 3–4).
+Google has been the only login method of both apps (`gabi-archive-admin` and the site's `gabi-archive`) since 11/11/2026 (#334). Before that they used the **Cloudflare** login method, which only admits members of the Cloudflare account, so Gabi could not log in even though she was on the allowlist. The Cloudflare method still exists in the organization.
 
 Admin env, declared in `apps/admin/wrangler.toml` (`[vars]`, published by `wrangler pages deploy`) and, for the `PUBLIC_*` build values, in `.github/workflows/deploy-admin.yml`. Build × runtime details: [`README.md`](./README.md#admin-pages-gabi-archive-admin).
 
@@ -51,8 +53,8 @@ npm run pages:deploy:admin           # manual deploy (CI does this on pushes to 
 
 Access’s Google connector needs a **Web application** OAuth client. Any Gmail can authenticate at Google; only emails in the Access Allow policy enter the panel.
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/), create a project (or reuse one).
-2. **APIs & Services → OAuth consent screen**: Audience **External**. App name e.g. `gabi.archive admin`.
+1. Open [Google Cloud Console](https://console.cloud.google.com/), create a project (or reuse one). In use: `gabi-archive-sso`.
+2. **Google Auth Platform → Branding / Audience**: Audience **External**. App name in use: `gabi.archive`. The app stays in **Testing**, because publishing requires a privacy policy URL the site does not have. In Testing, **only the listed test users can sign in at Google**: today the operator's and Gabi's Gmail. Anyone added to the Access policy must also be added there (Audience → Test users).
 3. **Credentials → Create credentials → OAuth client ID → Web application**.
 4. Authorized JavaScript origins:
 
@@ -100,6 +102,7 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 3. Identity providers: **Google only**. Turn on **Instant authentication**.
 4. Policy **Allow**:
    - Include → **Email** → `Beduinigor@gmail.com`
+   - Plus the reusable policy **`Igor + Gabi`** (Gabi's access to the panel, decided in #334)
    - Default deny (Access already denies unmatched requests)
 5. Session duration: **24 hours**.
 

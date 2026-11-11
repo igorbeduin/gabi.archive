@@ -123,7 +123,7 @@ Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploa
 
 ## Public site deploy
 
-Since ADR 011 the public site is the Worker `gabi-archive`, deployed by `.github/workflows/deploy-web.yml` (called by `CI` after `quality` + `e2e` on pushes to `main` that touch the site). The old Pages project `gabi-archive` and its Git connect are retired.
+Since ADR 011 the public site is the Worker `gabi-archive`, deployed by `.github/workflows/deploy-web.yml` (called by `CI` after `quality` + `e2e` on pushes to `main` that touch the site). The old Pages project `gabi-archive` (the static build, Git connect) was deleted on 11/11/2026 (#82); what it was is kept in [`docs/history/site-estatico-pages.md`](../history/site-estatico-pages.md).
 
 The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the reusable GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role: it runs `npm ci` + `npm run pages:deploy:admin`, uploading `dist/` and the Functions to `gabi-archive-admin`. Project, URL, Access app, R2 binding and variables stay as they are.
 

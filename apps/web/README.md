@@ -1,6 +1,6 @@
 # `@gabi/web`
 
-Public portfolio SSG. No `/admin` routes, no R2 write binding and no Pages Functions. Pre-launch protection is Cloudflare Access, configured in the dashboard: [`docs/deploy/cloudflare-access-web.md`](../../docs/deploy/cloudflare-access-web.md).
+Public portfolio, rendered on request by the Worker `gabi-archive` (Astro SSR, ADR 011), which reads the database from R2. No `/admin` routes and no R2 writes. Pre-launch protection is Cloudflare Access, configured in the dashboard: [`docs/deploy/cloudflare-access-web.md`](../../docs/deploy/cloudflare-access-web.md).
 
 ```bash
 # from repo root

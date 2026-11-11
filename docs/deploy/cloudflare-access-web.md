@@ -16,7 +16,6 @@ Pré-requisito: Zero Trust com plano ativo (o **Free** basta; ativado em 20/10/2
 2. Nome: `gabi-archive`. Hostnames:
    - `gabi-archive.beduinigor.workers.dev` (Worker, ADR 011)
    - `*-gabi-archive.beduinigor.workers.dev` (preview URLs do Worker)
-   - Em 11/11/2026 o app já não listava `gabi-archive.pages.dev` nem `*.gabi-archive.pages.dev`, e o `gabi-archive.pages.dev` estava sem DNS. Apagamento do projeto Pages antigo a confirmar na #82. Se ele ainda existir, os previews `<id>.gabi-archive.pages.dev` ficam sem Access.
 3. Identity providers: desligar "Accept all", escolher **só Google** e ligar **Instant authentication**. Com um provedor só não existe tela de escolha, e uma landing page própria não adiantaria: o Access fica na frente do Worker, então nenhuma página do site aparece antes do login.
 4. Policy reutilizável **`Igor + Gabi`** (Allow, regra *Emails*: `beduinigor@gmail.com` e o e-mail da Gabi). Quem entrar nessa policy também precisa estar na lista de usuários de teste do app OAuth do Google, que está em modo Testing (seção 2 de [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). Sem isso, o Google barra a pessoa antes do Access.
 5. Session duration: 24 horas (ou 1 semana, se preferir menos logins).

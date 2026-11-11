@@ -7,7 +7,7 @@
 | O quê | Onde |
 | :--- | :--- |
 | Código do último site SSG | Tag git **`ssg-pages-final`** → `ab29391` (20/10/2026, "rotas de mídia só com prefixos de mídia…", #78). É o commit do último deploy que o Pages servia (deploy `4c24123a`, publicado por API em 21/10/2026 01:36 UTC, 20/10 22:36 em Brasília). O commit seguinte, `4f7f5eb` (#79), trocou o site para o Worker. |
-| O que o Pages servia | Release **`ssg-pages-final`** do GitHub, anexo `pages-live-snapshot.json.gz`: HTML das 13 rotas, JS/CSS, hash SHA-256 e tamanho de cada arquivo, e os headers da `/`, capturados em 11/11/2026 pelo navegador (atrás do Access) |
+| O que o Pages servia | Release **`ssg-pages-final`** do GitHub, anexo `pages-live-snapshot.json.gz`: HTML das 13 rotas, JS/CSS, hash SHA-256 e tamanho de cada arquivo, e os headers da `/`, capturados em 11/11/2026 às 19:58 UTC (16:58 em Brasília) pelo navegador, atrás do Access, antes da remoção |
 | Build reproduzido | Mesma release, anexo `ssg-dist-rebuild.tar.gz`: `apps/web/dist` recompilado da tag em 11/11/2026 (ver "Reconstruir a versão antiga") |
 | Achados da migração e o plano de medição | Issue #69 (corpo e comentário de 21/10/2026) |
 | Por que saiu do SSG | [ADR 011](../architecture/011-ssr-edge-r2-runtime.md), seção "Contexto" |
@@ -34,12 +34,12 @@ flowchart LR
 | Campo | Valor |
 | :--- | :--- |
 | Criado em | 08/08/2026 |
-| Origem | GitHub `igorbeduin/gabi.archive`, branch de produção `main`, deploys de produção ligados, previews `none` |
+| Origem | GitHub `igorbeduin/gabi.archive`, branch de produção `main`, deploys de produção ligados. Previews em 11/11/2026: `none`; até cerca de 21/10/2026 cada push de branch gerava um preview `<id>.gabi-archive.pages.dev` |
 | Build | `npm run pages:build` (na tag: `npm run build -w @gabi/web` = `astro build`), saída `apps/web/dist`, raiz do repo, build cache ligado, imagem de build v3 |
 | Variáveis de produção | nenhuma |
 | Variáveis de preview | `NODE_VERSION=22.12.0`, `PUBLIC_MEDIA_BASE_URL=https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` |
 | Bindings | nenhum |
-| Access | `gabi-archive.pages.dev` e `*.gabi-archive.pages.dev` como destinos do app `gabi-archive` |
+| Access | `gabi-archive.pages.dev` e `*.gabi-archive.pages.dev` como destinos do app `gabi-archive`, até 11/11/2026 às 21:08 UTC (#82) |
 
 ## Reconstruir a versão antiga
 
@@ -78,16 +78,18 @@ Não basta trocar uma opção: o `astro.config.mjs` usa `output: 'server'` com o
 
 Passos para publicar um teste sem repetir os problemas do Pages antigo:
 
-1. Use um projeto **novo e temporário**, por **Direct Upload** (`wrangler pages project create <nome> --production-branch=main` e `wrangler pages deploy dist --project-name=<nome>`), **sem Git connect**. O Git connect do projeto antigo gerou um build com falha e um check vermelho "Cloudflare Pages" em todo commit da `main`, por três semanas.
-2. Ponha `<nome>.pages.dev` e `*.<nome>.pages.dev` no app do Access `gabi-archive` **antes** do primeiro deploy (o conteúdo é pré-lançamento).
-3. Meça (#69) e **apague o projeto e os destinos do Access** ao terminar. Uma URL velha no ar já causou um falso alarme de regressão numa revisão gravada (comentário de 06/11/2026 na #82).
-4. O token do GitHub Actions (`CLOUDFLARE_API_TOKEN`) já tem *Pages: Edit* por causa do admin; não precisa de outro.
+Quem roda estes passos é o **dono**, com o login do wrangler da máquina dele (`npm run cf:login`). Não se cria token nem workflow novo, e o secret `CLOUDFLARE_API_TOKEN` do GitHub Actions não sai do GitHub: ação na Cloudflare é humana (`AGENTS.md`, "Modo autônomo").
+
+1. Crie um projeto **novo e temporário**, por **Direct Upload** e **sem Git connect**: `wrangler pages project create <nome> --production-branch=main`. O Git connect do projeto antigo gerou um build com falha e um check vermelho "Cloudflare Pages" em todo commit da `main`, por três semanas.
+2. Anote o subdomínio que o comando imprimir: pode não ser `<nome>.pages.dev` (com o nome ocupado, a Cloudflare acrescenta um sufixo). Ponha `<subdomínio>.pages.dev` e `*.<subdomínio>.pages.dev` como destinos do app do Access `gabi-archive`.
+3. Confira numa aba anônima que `https://<subdomínio>.pages.dev/` pede login. Só então publique: `wrangler pages deploy dist --project-name=<nome>`. O conteúdo é pré-lançamento.
+4. Meça (#69) e, ao terminar, **apague o projeto e os destinos do Access**. Uma URL velha no ar já causou um falso alarme de regressão numa revisão gravada (comentário de 06/11/2026 na #82).
 
 ## O que foi removido em 11/11/2026 (#82)
 
 - Projeto Pages `gabi-archive` (com o Git connect e todos os deploys) e a URL `gabi-archive.pages.dev`.
 - Destinos `gabi-archive.pages.dev` e `*.gabi-archive.pages.dev` do app do Access `gabi-archive`.
-- Referências ao Pages antigo nos docs, no VS Code do `apps/web` e nas skills do agente.
+- Referências ao Pages antigo nos docs e no VS Code do `apps/web`. As skills do agente, que ficam no hub `sundo` fora deste repositório, mudam no igorbeduin/sundo#10.
 
 Fica com o dono: revogar o acesso do app GitHub "Cloudflare Workers and Pages" ao repositório (#335). Só o Pages antigo usava o app.
 

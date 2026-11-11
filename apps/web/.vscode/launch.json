@@ -24,13 +24,6 @@
       "preLaunchTask": "web: build"
     },
     {
-      "name": "Worker Browser",
-      "type": "chrome",
-      "request": "launch",
-      "url": "http://localhost:4321",
-      "webRoot": "${workspaceFolder}"
-    },
-    {
       "name": "Storybook",
       "type": "node-terminal",
       "request": "launch",
@@ -53,7 +46,7 @@
     },
     {
       "name": "Worker: preview + Browser",
-      "configurations": ["Worker: preview", "Worker Browser"],
+      "configurations": ["Worker: preview", "Astro Browser"],
       "stopAll": true
     },
     {

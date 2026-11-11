@@ -63,7 +63,7 @@ Decisões já tomadas: o **R2 é a única fonte** de mídia de conteúdo e do ba
 
 ## Adendo (11/11/2026, #82)
 
-O projeto Pages antigo ficou no ar com o último build SSG até 11/11/2026, como referência da #69, e foi apagado. Para testar uma versão estática de novo: [`docs/history/site-estatico-pages.md`](../history/site-estatico-pages.md) (configuração do Pages, tag `ssg-pages-final`, o que no SSR atual precisa de outra solução no estático).
+O projeto Pages antigo ficou no ar com o último build SSG até 11/11/2026, como referência da #69, e foi apagado. Para testar uma versão estática de novo: [`docs/deploy/site-estatico-pages.md`](../deploy/site-estatico-pages.md) (configuração do Pages, tag `ssg-pages-final`, o que no SSR atual precisa de outra solução no estático).
 
 ## Fora de escopo
 

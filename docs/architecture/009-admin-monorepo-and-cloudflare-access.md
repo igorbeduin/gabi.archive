@@ -103,4 +103,4 @@ The public portfolio used a shared-password gate in Pages Functions (`apps/web/f
 
 ## Update 11/11/2026 — the public Pages project is gone (#82)
 
-Since ADR 011 (21/10/2026) the public site is the Worker `gabi-archive`, not a Pages project. The old Pages project `gabi-archive` (`gabi-archive.pages.dev`), kept as a reference for the SSR × SSG comparison (#69), was deleted together with its Git connect and its Access destinations. Section 2 above is historical for the public site: only `gabi-archive-admin` remains a Pages project; the static setup is recorded in `docs/history/site-estatico-pages.md` and in the git tag `ssg-pages-final`.
+Since ADR 011 (21/10/2026) the public site is the Worker `gabi-archive`, not a Pages project. The old Pages project `gabi-archive` (`gabi-archive.pages.dev`), kept as a reference for the SSR × SSG comparison (#69), was deleted together with its Git connect and its Access destinations. Section 2 above is historical for the public site: only `gabi-archive-admin` remains a Pages project; the static setup is recorded in `docs/deploy/site-estatico-pages.md` and in the git tag `ssg-pages-final`.

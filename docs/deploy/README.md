@@ -75,11 +75,12 @@ O admin é estático (sem adapter): as variáveis `PUBLIC_*` entram no `astro bu
 - **22/09/2026 — Workers com Git removidos.** Havia Workers ligados ao repositório pelo Workers Builds que falhavam em todo build e não serviam para nada (o deploy era pelo Pages). Foram apagados. O Worker `gabi-archive` atual (ADR 011) é outra coisa: publicado **pelo GitHub Actions**. **Não ligue o Git a ele** pelo dashboard (Workers Builds), ou cada push passa a ter dois deploys concorrentes, um deles sem os testes do CI.
 - **20/10/2026 — senha pré-lançamento removida** (`CFP_PASSWORD`, `docs/deploy/cloudflare-pages-password.md`). A proteção do site é o Access.
 - **21/10/2026 — site saiu do Pages para Worker** (ADR 011, #79/#80). O Pages `gabi-archive` ficou no ar com o último build SSG, como referência para a comparação da #69.
-- **11/11/2026 — Pages antigo `gabi-archive` apagado** (#82): projeto, Git connect, `gabi-archive.pages.dev` e os destinos dele no Access. Ele confundia o acesso (falso alarme de regressão em 06/11) e marcava cada commit da `main` com um check "Cloudflare Pages" vermelho. A configuração, o snapshot do que ele servia e como testar uma versão estática de novo estão em [`../history/site-estatico-pages.md`](../history/site-estatico-pages.md) e na tag/release `ssg-pages-final`. **Não ligue o Git a um projeto Pages deste repositório.**
+- **11/11/2026 — Pages antigo `gabi-archive` apagado** (#82): projeto, Git connect, `gabi-archive.pages.dev` e os destinos dele no Access. Ele confundia o acesso (falso alarme de regressão em 06/11) e marcava cada commit da `main` com um check "Cloudflare Pages" vermelho. A configuração, o snapshot do que ele servia e como testar uma versão estática de novo estão em [`site-estatico-pages.md`](./site-estatico-pages.md) e na tag/release `ssg-pages-final`. **Não ligue o Git a um projeto Pages deste repositório.**
 
 ## Onde ler mais
 
 - [`media-database.md`](./media-database.md) — banco no R2, ingest, admin e limpeza de mídia.
 - [`cloudflare-access-admin.md`](./cloudflare-access-admin.md) — Access e Google no admin, APIs de escrita.
 - [`cloudflare-access-web.md`](./cloudflare-access-web.md) — Access do site até o lançamento.
+- [`site-estatico-pages.md`](./site-estatico-pages.md) — o site estático antigo no Pages: o que foi guardado e como testar uma versão estática de novo (#69).
 - ADRs [009](../architecture/009-admin-monorepo-and-cloudflare-access.md) (admin separado), [010](../architecture/010-r2-media-database.md) (banco no R2) e [011](../architecture/011-ssr-edge-r2-runtime.md) (SSR na borda).

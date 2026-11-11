@@ -51,7 +51,7 @@ npm run pages:deploy:admin           # manual deploy (CI does this on pushes to 
 
 ## 2. Google Cloud OAuth client (manual — cannot be done from this repo)
 
-Access’s Google connector needs a **Web application** OAuth client. Any Gmail can authenticate at Google; only emails in the Access Allow policy enter the panel.
+Access’s Google connector needs a **Web application** OAuth client. While the OAuth app is in Testing (see step 2), only its test users get past Google; of those, only emails in the Access Allow policies enter the panel.
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/), create a project (or reuse one). In use: `gabi-archive-sso`.
 2. **Google Auth Platform → Branding / Audience**: Audience **External**. App name in use: `gabi.archive`. The app stays in **Testing**, because publishing requires a privacy policy URL the site does not have. In Testing, **only the listed test users can sign in at Google**: today the operator's and Gabi's Gmail. Anyone added to the Access policy must also be added there (Audience → Test users).
@@ -100,10 +100,9 @@ Until Google is saved, a newly created Zero Trust org may still show the default
    - `gabi-archive-admin.pages.dev`
    - `*.gabi-archive-admin.pages.dev` (previews; an uncovered preview would bypass isolation)
 3. Identity providers: **Google only**. Turn on **Instant authentication**.
-4. Policy **Allow**:
-   - Include → **Email** → `Beduinigor@gmail.com`
-   - Plus the reusable policy **`Igor + Gabi`** (Gabi's access to the panel, decided in #334)
-   - Default deny (Access already denies unmatched requests)
+4. Policies (Access already denies unmatched requests):
+   - Attach the reusable policy **`Igor + Gabi`** (Allow; the operator's and Gabi's Gmail). This one gives Gabi access to the panel (#334).
+   - The app also keeps the legacy app policy `Allow operator Gmail` (Allow, Include → **Email** → `Beduinigor@gmail.com`), created before reusable policies. It is redundant with `Igor + Gabi`; a new app does not need it.
 5. Session duration: **24 hours**.
 
 ## 5. Verify

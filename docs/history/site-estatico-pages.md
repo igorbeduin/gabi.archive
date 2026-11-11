@@ -65,13 +65,16 @@ GABI_DB_SOURCE=local PUBLIC_MEDIA_BASE_URL=https://pub-6921d3c03c0a4b3ba78f8d782
 | Hoje (SSR, `apps/web/src/middleware.ts`) | No estático |
 | :--- | :--- |
 | Banco lido do R2 a cada requisição (binding `R2_BUCKET`) | Lido no build; cada save no admin precisa disparar um rebuild (deploy hook) |
-| Redirect PT → EN pela `Accept-Language` e pelo cookie, no servidor, sem piscar (#70, ADR 014) | Redirect no navegador (a página PT pisca) ou uma Function só para a `/` |
+| Redirect PT → EN pela `Accept-Language` e pelo cookie, no servidor, sem piscar (#70, ADR 014) | Redirect no navegador (a página PT pisca) ou uma Function em todas as rotas PT (`localeRedirect` em `apps/web/src/lib/i18n.ts` vale para todas, não só a `/`). Uma Function só na `/` deixa links diretos (`/archive`, `/showcase/x`) em PT |
 | `/showcase/[slug]` lê `db.json` na hora; slug fora da lista → 404 real | `getStaticPaths` a partir do banco no build |
 | R2 fora → 503 "volte em instantes" | Build falha; o site fica no último build bom |
+| 404 no idioma da URL pedida (`context.originPathname`; o showcase EN inexistente faz `Astro.rewrite('/404')`) | Um `404.html` só, em PT; precisa de um `pages/en/404.astro` (o Pages serve o `404.html` mais próximo na árvore; conferir na documentação antes) |
 | RUM: rota `/api/rum` e amostragem no HTML (ADR 015, #161) | Precisa de Function ou Worker à parte |
 | Métricas de back (#160) | Não existem (não há servidor) |
 | Admin apaga mídia que saiu do documento (#60) | O HTML antigo aponta para a mídia apagada até o rebuild terminar: a janela precisa ser medida |
 | `Vary: Accept-Language, Cookie` e `cache-control: private` no PT | A CDN cacheia tudo; o idioma não pode depender do header |
+
+Não basta trocar uma opção: o `astro.config.mjs` usa `output: 'server'` com o adapter, e o `middleware.ts` e o `pages/api/rum.ts` importam `env` de `cloudflare:workers`. A versão estática precisa de `output: 'static'` (ou `prerender` por página), de um caminho sem `cloudflare:workers` (banco pelo `httpDbReader` no build, sem métricas nem RUM) e de `getStaticPaths` nas duas rotas `[slug]`, a PT e a EN.
 
 Passos para publicar um teste sem repetir os problemas do Pages antigo:
 

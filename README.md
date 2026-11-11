@@ -6,7 +6,7 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. **npm works
 
 | Camada | Tecnologia | Versão |
 | :--- | :--- | :--- |
-| Framework | [Astro](https://astro.build) (SSR no Worker + Islands + View Transitions) | `^7.1.5` |
+| Framework | [Astro](https://astro.build) (SSR no Worker + Islands + View Transitions) | `^7.4.1` |
 | Estilo | Sass/SCSS | `^1.102.0` |
 | Animação | GSAP, com o plugin Observer | `^3.15.0` |
 | Lint e formatação | Biome | `2.5.6` |
@@ -76,7 +76,7 @@ Na **raiz** do repositório (workspaces). `npm run dev` sobe o portfólio.
 | `npm run deploy:web` | Build de produção + `wrangler deploy` do Worker `gabi-archive` (ADR 011; normalmente feito pelo CI) |
 | `npm run pages:deploy:admin` | Build + deploy no Pages `gabi-archive-admin` |
 
-Scripts do site (`audit:lighthouse`, `pages:dev`) ficam em `@gabi/web`: `npm run audit:lighthouse -w @gabi/web`, etc. Mídia de conteúdo (Acervo, cases, hover, colagens, vídeos) mora só no R2; `apps/web/public` guarda apenas os assets estáticos da interface (ícones, fontes, GIFs da Home).
+Scripts do site (`audit:lighthouse`, `preview`) ficam em `@gabi/web`: `npm run audit:lighthouse -w @gabi/web`, etc. Mídia de conteúdo (Acervo, cases, hover, colagens, vídeos) mora só no R2; `apps/web/public` guarda apenas os assets estáticos da interface (ícones, fontes, GIFs da Home).
 
 **Storybook:** stories em `apps/web/src/components/**/*.stories.ts`. Porta padrão `6006`.
 

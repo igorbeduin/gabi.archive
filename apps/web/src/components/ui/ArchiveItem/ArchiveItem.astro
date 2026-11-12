@@ -1,5 +1,6 @@
 ---
 import { DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
+import { archiveDateLine, archiveTitleLine } from '../../../lib/archive-label';
 import ResponsiveImage from '../ResponsiveImage/ResponsiveImage.astro';
 
 interface Props {
@@ -33,18 +34,22 @@ const {
   fetchpriority,
 } = Astro.props;
 
-const aspect = width && height && height > 0 ? width / height : 1;
-// Peças de proporções próprias: retratos ficam mais altos, paisagens mais
-// largas e baixas — sem a altura fixa de 50% que forçava a grade regular.
-const heightVh = Math.min(40, Math.max(18, 28 / Math.sqrt(aspect)));
+// Figma (#356): cada peça numa caixa 4:5 (~302 × 378 em 1920 × 1080), com a
+// imagem centrada dentro dela. A moldura interna (`__piece`) tem a proporção
+// da imagem, para a etiqueta cair no canto da peça e não no da caixa.
+const BOX_ASPECT = 4 / 5;
+const aspect = width && height && height > 0 ? width / height : BOX_ASPECT;
+const pieceWidthPct = aspect < BOX_ASPECT ? (aspect / BOX_ASPECT) * 100 : 100;
+const pieceHeightPct = aspect < BOX_ASPECT ? 100 : (BOX_ASPECT / aspect) * 100;
 const tooltipId = interactive ? `archive-tip-${src.replace(/[^a-z0-9_-]/gi, '')}` : undefined;
 
-// Mockup (prancha 07): duas linhas — `2026,` / `Zine Soft and Gentle.`
-const dateLine = date.endsWith(',') ? date : `${date},`;
-const titleLine = title.endsWith('.') ? title : `${title}.`;
+// Etiqueta do Figma: duas linhas, `2026.` / `Zine Soft and Gentle.`; sem ano
+// no banco, só o título (#356).
+const dateLine = archiveDateLine(date);
+const titleLine = archiveTitleLine(title);
 ---
 
-<figure
+<div
   class="archive-item"
   role={interactive ? 'button' : 'group'}
   tabindex={interactive ? 0 : undefined}
@@ -59,52 +64,76 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
   data-archive-title={interactive ? titleLine : undefined}
   data-archive-width={interactive && width ? String(width) : undefined}
   data-archive-height={interactive && height ? String(height) : undefined}
-  style={`--item-height: ${heightVh}vh; --w: ${width ?? 1}; --h: ${height ?? 1};`}
+  style={`--piece-width: ${pieceWidthPct.toFixed(3)}%; --piece-height: ${pieceHeightPct.toFixed(3)}%;`}
 >
-  <div class="archive-item__image-container">
-    <ResponsiveImage
-      src={src.replace(/\.[^/.]+$/, '')}
-      ext={ext}
-      formats={formats}
-      alt={alt}
-      width={width}
-      height={height}
-      class="archive-item__image"
-      loading={loading}
-      fetchpriority={fetchpriority}
-    />
-  </div>
-  <figcaption class="archive-item__tooltip" id={tooltipId} aria-hidden={interactive ? undefined : 'true'}>
-    <span class="archive-item__date">{dateLine}</span>
-    <span class="archive-item__title">{titleLine}</span>
-  </figcaption>
-</figure>
+  <figure class="archive-item__piece">
+    <div class="archive-item__image-container">
+      <ResponsiveImage
+        src={src.replace(/\.[^/.]+$/, '')}
+        ext={ext}
+        formats={formats}
+        alt={alt}
+        width={width}
+        height={height}
+        class="archive-item__image"
+        loading={loading}
+        fetchpriority={fetchpriority}
+      />
+    </div>
+    <figcaption
+      class="archive-item__tooltip"
+      id={tooltipId}
+      aria-hidden={interactive ? undefined : 'true'}
+    >
+      {dateLine && <span class="archive-item__date">{dateLine}</span>}
+      <span class="archive-item__title">{titleLine}</span>
+    </figcaption>
+  </figure>
+</div>
 
 <style lang="scss">
   @use '@gabi/styles' as *;
   .archive-item {
+    // Caixa 4:5 do Figma (#356): ~302 × 378 em 1920 × 1080. A altura sai da
+    // tela (382 / 1080, dentro da tolerância de ~10 px das linhas do Figma).
     position: relative;
     flex-shrink: 0;
-    height: var(--item-height);
-    aspect-ratio: var(--w) / var(--h);
-    width: auto;
-    // Moldura rosa só no hover no <figure> (sem overflow:hidden).
-    // box-shadow no __image-container era clipado pelo overflow:hidden.
-    // Espessura: --archive-frame (atual 14px). Para testar: 3 | 6 | 8 | 12 | 16.
-    --archive-frame: 14px;
-    box-shadow: 0 0 0 0 $color-bg-pink;
-    transition: box-shadow $transition-fast $ease-default;
+    height: calc(#{$viewport-height} * 0.3537);
+    aspect-ratio: 4 / 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
 
     &:focus-visible {
-      outline: 2px solid $color-text-dark;
-      outline-offset: calc(var(--archive-frame) + 2px);
-      z-index: 5;
-      box-shadow: 0 0 0 var(--archive-frame) $color-bg-pink;
+      outline: none;
+
+      .archive-item__piece {
+        outline: 2px solid $color-text-dark;
+        outline-offset: 4px;
+      }
 
       .archive-item__tooltip {
         opacity: 1;
       }
+    }
+
+    &:hover {
+      // Acima das vizinhas para a etiqueta não ficar por baixo.
+      z-index: 5;
+    }
+
+    &:hover .archive-item__tooltip {
+      opacity: 1;
+    }
+
+    // A peça com a proporção da imagem, centrada na caixa: é no canto dela
+    // que a etiqueta aparece.
+    &__piece {
+      position: relative;
+      margin: 0;
+      width: var(--piece-width);
+      height: var(--piece-height);
     }
 
     &__image-container {
@@ -128,24 +157,21 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
       }
     }
 
+    // Etiqueta rosa (Figma, `image 2`): sobre o canto inferior direito da
+    // peça, cantos arredondados, texto preto em duas linhas. Só no hover/foco.
     &__tooltip {
       position: absolute;
-      // Canto superior direito do tip = canto inferior direito da moldura
-      // (borda externa do box-shadow de --archive-frame).
-      top: calc(100% + var(--archive-frame));
-      right: calc(-1 * var(--archive-frame));
-      bottom: auto;
-      left: auto;
-      transform: none;
-      max-width: 45%;
+      right: 0;
+      bottom: 0;
+      max-width: 90%;
       width: max-content;
       min-width: 0;
       overflow: hidden;
       background: $color-bg-pink;
       color: $color-text-dark;
-      padding: 0.4rem 0.7rem;
-      border-radius: 0;
-      font-size: $text-xs;
+      padding: 0.5rem 0.75rem;
+      border-radius: $archive-label-radius;
+      font-size: $text-sm;
       font-family: $font-body;
       display: flex;
       flex-direction: column;
@@ -156,16 +182,6 @@ const titleLine = title.endsWith('.') ? title : `${title}.`;
       pointer-events: none;
       transition: opacity $transition-fast $ease-default;
       z-index: 10;
-    }
-
-    &:hover {
-      // Acima das vizinhas para o tip/moldura não ficarem por baixo.
-      z-index: 5;
-      box-shadow: 0 0 0 var(--archive-frame) $color-bg-pink;
-    }
-
-    &:hover &__tooltip {
-      opacity: 1;
     }
 
     &__title,

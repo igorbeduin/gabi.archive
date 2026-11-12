@@ -125,6 +125,61 @@ test.describe('Acervo como no Figma (#356)', () => {
     await expect(item).toHaveCSS('box-shadow', 'none');
   });
 
+  test('peça cresce ~10% no hover e no foco, sem mexer nas vizinhas (#396)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'hover só em aparelho com hover de verdade');
+    await page.goto('/archive');
+    const items = page.locator('[data-archive-set] .archive-gallery__row--top .archive-item');
+    const item = items.first();
+    await expect(item).toBeVisible();
+    const piece = item.locator('.archive-item__piece');
+    const rectOf = (selector: string, index: number) =>
+      page.evaluate(
+        ([sel, i]) =>
+          document.querySelectorAll(sel)[i as number].getBoundingClientRect().toJSON() as DOMRect,
+        [selector, index] as const
+      );
+    const pieceSelector = '[data-archive-set] .archive-gallery__row--top .archive-item__piece';
+    const neighborSelector = '[data-archive-set] .archive-gallery__row--top .archive-item';
+
+    const before = await rectOf(pieceSelector, 0);
+    const neighborBefore = await rectOf(neighborSelector, 1);
+    const grown = async () => {
+      const r = await rectOf(pieceSelector, 0);
+      return (
+        Math.abs(r.width - before.width * 1.1) <= 2 && Math.abs(r.height - before.height * 1.1) <= 2
+      );
+    };
+    const restored = async () => {
+      const r = await rectOf(pieceSelector, 0);
+      return Math.abs(r.width - before.width) <= 2 && Math.abs(r.height - before.height) <= 2;
+    };
+
+    // Hover: cresce ~10% em largura e altura; a vizinha fica onde estava.
+    await piece.hover();
+    await expect.poll(grown).toBe(true);
+    const neighborHover = await rectOf(neighborSelector, 1);
+    expect(Math.abs(neighborHover.left - neighborBefore.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(neighborHover.top - neighborBefore.top)).toBeLessThanOrEqual(1);
+    // A ampliada fica por cima, e a etiqueta continua visível.
+    await expect(item).toHaveCSS('z-index', '5');
+    await expect(item.locator('.archive-item__tooltip')).toHaveCSS('opacity', '1');
+
+    // Tirar o mouse: volta ao tamanho original.
+    await page.mouse.move(5, 1075);
+    await expect.poll(restored).toBe(true);
+
+    // Foco por teclado: o mesmo efeito.
+    await item.focus();
+    await expect.poll(grown).toBe(true);
+    const neighborFocus = await rectOf(neighborSelector, 1);
+    expect(Math.abs(neighborFocus.left - neighborBefore.left)).toBeLessThanOrEqual(1);
+    await item.blur();
+    await expect.poll(restored).toBe(true);
+  });
+
   test('item sem ano no banco mostra só o título na etiqueta', async ({ page }) => {
     await page.goto('/archive');
     const item = page.locator('[data-archive-set] .archive-item[data-archive-date=""]').first();
@@ -209,5 +264,31 @@ test.describe('Acervo como no Figma (#356)', () => {
     await expect(dateLine).toHaveAttribute('hidden', '');
     await expect(dateLine).toHaveCSS('display', 'none');
     await expect(dialog.locator('[data-archive-lightbox-title]')).toBeVisible();
+  });
+});
+
+test.describe('Acervo sem hover (toque, #396)', () => {
+  test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
+  test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
+
+  test('tocar numa peça não deixa ela ampliada', async ({ page }) => {
+    await page.goto('/archive');
+    expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
+    const item = page.locator('[data-archive-set] .archive-item').first();
+    await expect(item).toBeVisible();
+    const piece = item.locator('.archive-item__piece');
+
+    // O toque abre o Lightbox; fecha pelo X, também com toque.
+    await piece.tap();
+    const dialog = page.locator('[data-archive-lightbox]');
+    await expect(dialog).toHaveJSProperty('open', true);
+    await dialog.locator('[data-archive-lightbox-close]').tap();
+    await expect(dialog).toHaveJSProperty('open', false);
+    // O celular emula o hover depois do toque (eventos de mouse de
+    // compatibilidade), e o `tap` do Playwright não: o mouse sobre a peça faz
+    // esse papel num aparelho que diz não ter hover.
+    await piece.hover();
+    await page.waitForTimeout(400); // espera-fixa: provar que a transição de 0.2s não acontece
+    await expect(piece).toHaveCSS('transform', 'none');
   });
 });

@@ -107,10 +107,13 @@ const titleLine = archiveTitleLine(title);
 
     &:focus-visible {
       outline: none;
+      // A peça ampliada (#396) fica por cima das vizinhas, como no hover.
+      z-index: 5;
 
       .archive-item__piece {
         outline: 2px solid $color-text-dark;
         outline-offset: 4px;
+        transform: scale(1.1);
       }
 
       .archive-item__tooltip {
@@ -127,6 +130,15 @@ const titleLine = archiveTitleLine(title);
       opacity: 1;
     }
 
+    // A peça cresce no hover como a flor do menu (#396). O `scale` vai na peça,
+    // não na caixa: a grade não se mexe e as vizinhas não são empurradas. Só
+    // com hover de verdade, para o toque no celular não deixar a peça grande.
+    @media (hover: hover) {
+      &:hover .archive-item__piece {
+        transform: scale(1.1);
+      }
+    }
+
     // A peça com a proporção da imagem, centrada na caixa: é no canto dela
     // que a etiqueta aparece.
     &__piece {
@@ -134,6 +146,7 @@ const titleLine = archiveTitleLine(title);
       margin: 0;
       width: var(--piece-width);
       height: var(--piece-height);
+      transition: transform $transition-fast $ease-default;
     }
 
     &__image-container {

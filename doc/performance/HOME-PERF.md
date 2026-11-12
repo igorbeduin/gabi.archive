@@ -48,6 +48,11 @@ After `perf/home-page-optimizations` (recompressed GIF + posters + lazy decode):
 | `flores.gif` | ~743 KB | 420×525 @ 10 fps |
 | `gabi-poster.webp` / `flores-poster.webp` | ~20–45 KB | boot `<img>` only |
 
+Depois da #29, o retrato central é `gabi.webp` (~1,1 MB, 945 × 945, 18 quadros de 200 ms,
+WebP animado com alpha, vindo do Figma) com `gabi-poster.webp` (~73 KB, primeiro quadro, alpha).
+O `GifPlayback` decodifica um quadro por vez com o `ImageDecoder` (sem guardar os 18 na memória);
+sem `ImageDecoder`, o próprio `<img>` toca o WebP. O `gabi.gif` saiu.
+
 Boot no longer fetches/decodes the animated GIFs until first scroll/play. HaloTitle
 ghost builds on first hover; PixelTrail pauses rAF while `particles.length === 0`.
 

@@ -170,13 +170,30 @@ test.describe('Home como no Figma (#352)', () => {
     expectNear(linkBoxes[0].width, 210, 'About me largura');
   });
 
-  test('o retrato preenche a peça, sem a moldura branca do arquivo', async ({ page }) => {
+  test('o retrato preenche a peça e mostra o que está atrás em volta do papel (#29)', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
 
-    // Pontos perto dos quatro cantos da peça (girada em torno do centro): com a moldura, eles
-    // caem no branco do `gabi-poster.webp`.
+    // O poster ocupa a peça inteira (sem o recorte da #352) e tem 945 × 945, a caixa do Figma.
+    const poster = page.locator('[data-home-center-portrait]');
+    const sizes = await poster.evaluate((img: HTMLImageElement) => {
+      const piece = img.closest<HTMLElement>('[data-collage-editor-item]');
+      return {
+        natural: img.naturalWidth,
+        width: img.offsetWidth,
+        height: img.offsetHeight,
+        piece: piece?.offsetWidth ?? 0,
+      };
+    });
+    expect(sizes.natural).toBe(945);
+    expectNear(sizes.width, sizes.piece, 'retrato largura da peça');
+    expectNear(sizes.height, sizes.piece, 'retrato altura da peça');
+
+    // Pontos na margem da peça (girada em torno do centro), fora do papel, que começa a ~8% da
+    // borda: com o fundo transparente, a tela ali é a mesma com e sem o retrato.
     const corners = await page.locator(item('main')).evaluate((el: HTMLElement) => {
       const w = el.offsetWidth;
       const h = el.offsetHeight;
@@ -186,12 +203,12 @@ test.describe('Home como no Figma (#352)', () => {
       const rad = (deg * Math.PI) / 180;
       const cx = left + w / 2;
       const cy = top + h / 2;
-      const inset = 0.06;
       return [
-        [inset, inset],
-        [1 - inset, inset],
-        [inset, 1 - inset],
-        [1 - inset, 1 - inset],
+        [0.03, 0.2],
+        [0.03, 0.5],
+        [0.97, 0.2],
+        [0.97, 0.5],
+        [0.5, 0.03],
       ]
         .map(([u, v]) => {
           const dx = (u - 0.5) * w;
@@ -203,7 +220,7 @@ test.describe('Home como no Figma (#352)', () => {
         })
         .filter((p) => p.y >= 8 && p.y < 860);
     });
-    expect(corners.length).toBeGreaterThanOrEqual(2);
+    expect(corners.length).toBeGreaterThanOrEqual(3);
 
     // As outras peças por cima do retrato não entram na amostra.
     await page.evaluate(() => {
@@ -214,33 +231,23 @@ test.describe('Home como no Figma (#352)', () => {
       }
     });
 
-    for (const corner of corners) {
-      const shot = await page.screenshot({
-        clip: { x: corner.x - 4, y: corner.y - 4, width: 9, height: 9 },
-      });
-      const mean = await page.evaluate(async (b64) => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${b64}`;
-        await img.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          return 255;
-        }
-        ctx.drawImage(img, 0, 0);
-        const data = ctx.getImageData(0, 0, img.width, img.height).data;
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
-        }
-        return sum / (data.length / 4);
-      }, shot.toString('base64'));
+    const shoot = () =>
+      Promise.all(
+        corners.map((corner) =>
+          page.screenshot({ clip: { x: corner.x - 4, y: corner.y - 4, width: 9, height: 9 } })
+        )
+      );
+    const withPortrait = await shoot();
+    await page.locator(item('main')).evaluate((el: HTMLElement) => {
+      el.style.visibility = 'hidden';
+    });
+    const withoutPortrait = await shoot();
+
+    for (const [i, corner] of corners.entries()) {
       expect(
-        mean,
-        `canto ${JSON.stringify(corner)} branco (moldura) ou fundo da página`
-      ).toBeLessThan(235);
+        withPortrait[i]?.equals(withoutPortrait[i] as Buffer),
+        `canto ${JSON.stringify(corner)}: o retrato cobre o fundo (moldura ou fundo opaco)`
+      ).toBe(true);
     }
   });
 

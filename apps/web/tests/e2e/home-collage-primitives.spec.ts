@@ -231,7 +231,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
 
     const center = page.locator('[data-home-center-portrait]');
     await expect(center).toBeVisible();
-    await expect(center).toHaveAttribute('data-gif-src', '/images/gabi.gif');
+    await expect(center).toHaveAttribute('data-gif-src', '/images/gabi.webp');
     await expect(center).toHaveAttribute('src', /gabi-poster\.webp/);
 
     const centerPlayback = center.locator('xpath=ancestor::*[@data-gif-playback][1]');
@@ -242,6 +242,64 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(centerPlayback.locator('canvas.gif-playback__canvas')).toBeVisible({
       timeout: 8000,
     });
+  });
+
+  test('retrato em WebP com alpha: toca no scroll e para no quadro atual (#29)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const center = page.locator('[data-home-center-portrait]');
+    const canvas = center.locator(
+      'xpath=ancestor::*[@data-gif-playback][1]//canvas[contains(@class,"gif-playback__canvas")]'
+    );
+
+    const stop = await keepWheeling(page, 120);
+    await expect(canvas).toBeVisible({ timeout: 8000 });
+
+    // Canvas do tamanho do WebP; canto transparente (fora do papel) e miolo opaco.
+    const readCanvas = () =>
+      canvas.evaluate((el: HTMLCanvasElement) => {
+        const ctx = el.getContext('2d');
+        const data = ctx?.getImageData(0, 0, el.width, el.height).data;
+        let hash = 0;
+        if (data) {
+          for (let i = 0; i < data.length; i += 4099) {
+            hash = (hash * 31 + (data[i] ?? 0)) >>> 0;
+          }
+        }
+        const alphaAt = (x: number, y: number) => data?.[(y * el.width + x) * 4 + 3] ?? -1;
+        return {
+          width: el.width,
+          height: el.height,
+          corner: alphaAt(4, 4),
+          middle: alphaAt(Math.floor(el.width / 2), Math.floor(el.height / 2)),
+          hash,
+        };
+      });
+
+    await expect.poll(async () => (await readCanvas()).middle, { timeout: 8000 }).toBe(255);
+    const first = await readCanvas();
+    expect(first.width).toBe(945);
+    expect(first.height).toBe(945);
+    expect(first.corner).toBe(0);
+
+    // Tocando: o quadro muda enquanto o scroll continua.
+    await expect
+      .poll(async () => (await readCanvas()).hash, { timeout: 5000 })
+      .not.toBe(first.hash);
+
+    // Parado (idle 150 ms depois do último wheel): o quadro atual fica.
+    await stop();
+    await expect(center.locator('xpath=ancestor::*[@data-gif-playback][1]')).toHaveAttribute(
+      'data-gif-playing',
+      'false',
+      { timeout: 3000 }
+    );
+    await page.waitForTimeout(300); // espera-fixa: deixa pintar um quadro já pedido ao decodificador
+    const frozen = (await readCanvas()).hash;
+    await page.waitForTimeout(700); // espera-fixa: o objeto do teste é o quadro não mudar parado
+    expect((await readCanvas()).hash).toBe(frozen);
   });
 
   test('polaroid poster keeps GIF aspect ratio before scroll decode', async ({ page }) => {

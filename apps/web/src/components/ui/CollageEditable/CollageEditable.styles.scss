@@ -674,27 +674,10 @@ $collage-hud-z-collapsed: 10000;
     z-index: 10;
   }
 
-  // O `gabi-poster.webp` (480 × 480) tem uma moldura branca em volta da foto. O quadrado de
-  // 340 × 340 em (67, 67) é só foto: ele preenche a peça (`cover`), sem a moldura. O canvas do
-  // GIF tem o mesmo tamanho do poster e leva o mesmo recorte. A troca do arquivo é a #29.
+  // O retrato (`gabi.webp`, #29) tem fundo transparente em volta do papel e preenche a peça
+  // inteira, como no Figma: poster e canvas ocupam a largura da peça (`GifPlayback`).
   .collage-editable__visual {
     max-height: none;
-
-    .gif-playback {
-      aspect-ratio: 1;
-      overflow: hidden;
-    }
-
-    img:not(.gif-playback__source--ready),
-    .gif-playback__canvas {
-      position: absolute;
-      top: calc(-67 / 340 * 100%);
-      left: calc(-67 / 340 * 100%);
-      width: calc(480 / 340 * 100%);
-      max-width: none;
-      height: auto;
-      max-height: none;
-    }
   }
 }
 

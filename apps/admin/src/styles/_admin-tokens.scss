@@ -1,0 +1,48 @@
+// ==============================================
+// Tokens do admin — tema claro "Mesa de luz" (#378)
+// ==============================================
+// Só o admin usa estes tokens. Onde o site já tem a cor, ela vem de
+// `packages/styles/_variables.scss`, que aqui é só lido: nada nele muda.
+// Regras de uso em `apps/admin/DESIGN.md`. O teste
+// `tests/unit/admin-contrast.test.ts` mede o contraste dos pares de texto.
+
+@use '../../../../packages/styles/variables' as base;
+
+// --- Superfícies ---
+$admin-bg:         base.$color-bg-light;   // fundo da página (#f2f2f2, Home do site)
+$admin-sheet:      #ffffff;                // folha: ficha, painéis, campos, toast
+$admin-selection:  #fdeef4;                // fundo de card selecionado (rosa claro)
+
+// --- Texto ---
+$admin-text:       base.$color-text-dark;  // #1a1a1a
+$admin-text-muted: #5f5f5a;                // texto secundário (5,7:1 sobre o fundo)
+$admin-text-pink:  #a3134d;                // avisos, links e "Apagar" (>= 7:1 sobre branco)
+$admin-text-ok:    #1f7a3a;                // estado bom: "R2 conectado"
+
+// --- Linhas ---
+$admin-border-field: #8a8a85;              // borda de campo e botão (>= 3:1 contra branco)
+$admin-divider:      #c9c9c3;              // divisória forte (menu, ficha)
+$admin-divider-soft: #e2e2de;              // divisória leve (entre seções)
+
+// --- Marca ---
+// Rosa da marca só como marcador do item ativo, seleção e fundo do Salvar.
+// Nunca como cor de texto: texto rosa é `$admin-text-pink`.
+$admin-accent:     base.$color-accent;     // #e8528a
+// Texto do botão primário sobre o rosa (#372): 4,98:1.
+$admin-on-accent:  base.$color-text-dark;
+
+// --- Foco e alvo ---
+$admin-focus:      base.$color-text-dark;  // contorno do :focus-visible
+$admin-focus-width: 2px;
+$admin-target:     44px;                   // alvo mínimo de botões e campos
+
+// --- Escala de espaço (múltiplos de 4px) ---
+$admin-space-1: 4px;
+$admin-space-2: 8px;
+$admin-space-3: 12px;
+$admin-space-4: 16px;
+$admin-space-5: 24px;
+$admin-space-6: 32px;
+
+$admin-radius: 6px;
+$admin-nav-marker: 8px;                    // quadradinho rosa do item ativo

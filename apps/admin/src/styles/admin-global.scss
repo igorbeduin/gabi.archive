@@ -1,3 +1,4 @@
+@use 'admin-tokens' as *;
 
 *,
 *::before,
@@ -12,8 +13,19 @@ html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   overflow: auto;
-  background: $color-bg-dark;
-  color: $color-text-light;
+  background: $admin-bg;
+  color: $admin-text;
+}
+
+body {
+  background: $admin-bg;
+  color: $admin-text;
+}
+
+// Foco visível em tudo que recebe teclado (#378).
+:focus-visible {
+  outline: $admin-focus-width solid $admin-focus;
+  outline-offset: 2px;
 }
 
 .visually-hidden {

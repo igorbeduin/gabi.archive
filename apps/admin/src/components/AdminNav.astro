@@ -3,73 +3,109 @@ import { publicHref } from '@lib/public-site';
 
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const siteHref = publicHref('/');
+
+interface NavItem {
+  href: string;
+  nav: string;
+  label: string;
+  /** Outras rotas em que o item também fica marcado (ex.: o case abre de Trabalhos). */
+  alsoActiveOn?: string[];
+}
+
+// Menu em três grupos (#378). "Métricas" entra no fim de Manutenção, escondido até a URL chegar.
+const groups: { id: string; label: string; items: NavItem[] }[] = [
+  {
+    id: 'content',
+    label: 'Conteúdo',
+    items: [
+      { href: '/admin', nav: 'archive', label: 'Acervo' },
+      { href: '/admin/colagens', nav: 'colagens', label: 'Colagens' },
+      { href: '/admin/branding', nav: 'branding', label: 'Branding' },
+      {
+        href: '/admin/trabalhos',
+        nav: 'trabalhos',
+        label: 'Trabalhos',
+        alsoActiveOn: ['/admin/showcase'],
+      },
+      { href: '/admin/music', nav: 'music', label: 'Música' },
+    ],
+  },
+  {
+    id: 'page',
+    label: 'Página',
+    items: [{ href: '/admin/site', nav: 'site', label: 'Sobre e contato' }],
+  },
+  {
+    id: 'maintenance',
+    label: 'Manutenção',
+    items: [{ href: '/admin/limpeza', nav: 'limpeza', label: 'Limpeza' }],
+  },
+];
+
+const isActive = (item: NavItem): boolean =>
+  path === item.href || (item.alsoActiveOn ?? []).includes(path);
 ---
 
 <aside class="admin-nav" data-admin-nav>
   <a class="admin-nav__brand" href="/admin">gabi.archive</a>
   <nav class="admin-nav__links" aria-label="Painel">
-    <a
-      href="/admin"
-      data-nav="archive"
-      class:list={['admin-nav__link', path === '/admin' && 'is-active']}
-    >
-      Acervo
-    </a>
-    <a
-      href="/admin/colagens"
-      data-nav="colagens"
-      class:list={['admin-nav__link', path === '/admin/colagens' && 'is-active']}
-    >
-      Colagens
-    </a>
-    <a
-      href="/admin/branding"
-      data-nav="branding"
-      class:list={['admin-nav__link', path === '/admin/branding' && 'is-active']}
-    >
-      Branding
-    </a>
-    <a
-      href="/admin/trabalhos"
-      data-nav="trabalhos"
-      class:list={['admin-nav__link', (path === '/admin/trabalhos' || path === '/admin/showcase') && 'is-active']}
-    >
-      Trabalhos
-    </a>
-    <a
-      href="/admin/music"
-      data-nav="music"
-      class:list={['admin-nav__link', path === '/admin/music' && 'is-active']}
-    >
-      Música
-    </a>
-    <a
-      href="/admin/site"
-      data-nav="site"
-      class:list={['admin-nav__link', path === '/admin/site' && 'is-active']}
-    >
-      Sobre e contato
-    </a>
-    <a
-      href="/admin/limpeza"
-      data-nav="limpeza"
-      class:list={['admin-nav__link', path === '/admin/limpeza' && 'is-active']}
-    >
-      Limpeza
-    </a>
-    <a
-      class="admin-nav__link"
-      data-nav="metrics"
-      data-metrics-link
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Métricas (abre em nova aba)"
-      hidden
-    >
-      Métricas
-    </a>
+    {
+      groups.map((group) => (
+        <div class="admin-nav__group" data-nav-group={group.id}>
+          <p class="admin-nav__group-label" id={`admin-nav-${group.id}`}>
+            {group.label}
+          </p>
+          <ul class="admin-nav__list" aria-labelledby={`admin-nav-${group.id}`}>
+            {group.items.map((item) => {
+              const active = isActive(item);
+              return (
+                <li>
+                  <a
+                    href={item.href}
+                    data-nav={item.nav}
+                    class:list={['admin-nav__link', active && 'is-active']}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
+            {group.id === 'maintenance' && (
+              <li>
+                <a
+                  class="admin-nav__link"
+                  data-nav="metrics"
+                  data-metrics-link
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Métricas (abre em nova aba)"
+                  hidden
+                >
+                  Métricas
+                  <svg class="admin-nav__icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+                    <path d="M4 2h6v6M10 2 2 10" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  </svg>
+                </a>
+              </li>
+            )}
+          </ul>
+        </div>
+      ))
+    }
   </nav>
-  <a class="admin-nav__site" href={siteHref} data-nav="public">Ver site</a>
+  <a
+    class="admin-nav__site"
+    href={siteHref}
+    data-nav="public"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    Ver site<span class="visually-hidden"> (abre em nova aba)</span>
+    <svg class="admin-nav__icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <path d="M4 2h6v6M10 2 2 10" fill="none" stroke="currentColor" stroke-width="1.5" />
+    </svg>
+  </a>
 </aside>
 
 <script>

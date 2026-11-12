@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   isShowcaseMedia,
+  isVisibleShowcaseItem,
   localizeDocument,
   mediaObjectKeys,
   parseShowcaseCase,
@@ -85,10 +86,18 @@ describe('item de texto no case (#348)', () => {
       ...base,
       media: [image('showcase/a-leste-01.jpg'), { type: 'text', text: 'Olá' }],
     });
-    const keys = mediaObjectKeys({ cases: [doc] });
-    expect([...keys].every((key) => key.startsWith('showcase/') || key.startsWith('hover/'))).toBe(
-      true
+    const withoutText = parseShowcaseCase({ ...doc, media: [image('showcase/a-leste-01.jpg')] });
+    expect([...mediaObjectKeys({ cases: [doc] })].sort()).toEqual(
+      [...mediaObjectKeys({ cases: [withoutText] })].sort()
     );
+    expect([...mediaObjectKeys({ cases: [doc] })]).not.toContain(undefined);
+  });
+
+  it('bloco vira seção com texto ou título; vazio, não', () => {
+    expect(isVisibleShowcaseItem({ type: 'text', text: '  ' })).toBe(false);
+    expect(isVisibleShowcaseItem({ type: 'text', text: '', title: 'FICHA TÉCNICA' })).toBe(true);
+    expect(isVisibleShowcaseItem({ type: 'text', text: 'Olá' })).toBe(true);
+    expect(isVisibleShowcaseItem({ type: 'image' })).toBe(true);
   });
 });
 

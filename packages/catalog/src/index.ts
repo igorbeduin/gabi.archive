@@ -96,6 +96,7 @@ export {
   ImageFormatSchema,
   imageFormatsOf,
   isShowcaseMedia,
+  isVisibleShowcaseItem,
   type MusicManifest,
   MusicManifestSchema,
   type MusicMode,

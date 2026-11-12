@@ -244,6 +244,15 @@ export function isShowcaseMedia<T extends { type: string }>(
 ): item is Exclude<T, { type: 'text' }> {
   return item.type !== 'text';
 }
+/**
+ * O item vira uma seção da página do case: mídia sempre; bloco de texto só com texto ou título
+ * (um bloco recém-criado no admin, vazio, não vira uma tela em branco, #348).
+ */
+export function isVisibleShowcaseItem(
+  item: { type: 'text'; text: string; title?: string } | { type: 'image' | 'video' | 'gif' }
+): boolean {
+  return item.type !== 'text' || item.text.trim() !== '' || Boolean(item.title?.trim());
+}
 /** A case read in one locale (`localizeDocument`). */
 export type ResolvedShowcaseCase = Resolved<ShowcaseCase>;
 

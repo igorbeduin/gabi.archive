@@ -1,6 +1,6 @@
 ---
 import type { ResolvedShowcaseCase } from '@gabi/catalog';
-import { resolveMediaUrl, showcaseFallbackExt } from '@gabi/catalog';
+import { isVisibleShowcaseItem, resolveMediaUrl, showcaseFallbackExt } from '@gabi/catalog';
 import ResponsiveImage from '@ui/ResponsiveImage/ResponsiveImage.astro';
 import ShowcaseText from './ShowcaseText.astro';
 
@@ -10,11 +10,8 @@ interface Props {
   media: ShowcaseItem[];
 }
 
-// Bloco sem texto nem título (recém-criado no admin) não vira uma tela em branco (#348).
 const { media } = Astro.props;
-const items = media.filter(
-  (item) => item.type !== 'text' || item.text.trim() !== '' || Boolean(item.title?.trim())
-);
+const items = media.filter(isVisibleShowcaseItem);
 ---
 
 {

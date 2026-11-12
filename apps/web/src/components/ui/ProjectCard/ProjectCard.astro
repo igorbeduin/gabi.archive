@@ -12,7 +12,10 @@ interface Props {
    * pixelada), como nas pranchas 08 e 12.
    */
   index?: number;
-  /** Sufixo `.01` no Branding; prefixo `01.` nos Trabalhos. */
+  /**
+   * Sufixo `.01` no Branding; prefixo `01.` nos Trabalhos. Um espaço separa o
+   * número do título, como no Figma (#354): "01. Fylhas", "Langart .01".
+   */
   numberPosition?: 'prefix' | 'suffix';
 }
 
@@ -26,9 +29,7 @@ const numberLabel =
 <VideoHoverTrigger videoSrc={videoSrc} slug={slug}>
   <span class:list={['project-card__label', { 'project-card__label--numbered': !!numberLabel }]}>
     {numberLabel && numberPosition === 'prefix' && (
-      <span class="project-card__number" data-text={numberLabel} aria-hidden="true">
-        {numberLabel}
-      </span>
+      <span class="project-card__number" data-text={`${numberLabel} `} aria-hidden="true">{`${numberLabel} `}</span>
     )}
     {/*
       Halo branco só no hover (global.scss): em repouso a camada de halo
@@ -43,9 +44,7 @@ const numberLabel =
       class="project-card__title"
     />
     {numberLabel && numberPosition === 'suffix' && (
-      <span class="project-card__number" data-text={` ${numberLabel}`} aria-hidden="true">
-        {' '}{numberLabel}
-      </span>
+      <span class="project-card__number" data-text={` ${numberLabel}`} aria-hidden="true">{` ${numberLabel}`}</span>
     )}
   </span>
 </VideoHoverTrigger>
@@ -68,7 +67,8 @@ const numberLabel =
     font-size: inherit;
     line-height: 1;
     letter-spacing: -0.08em;
-    white-space: nowrap;
+    // `pre`: o espaço entre o número e o título aparece (#354).
+    white-space: pre;
     color: $color-text-dark;
     position: relative;
     z-index: 0;

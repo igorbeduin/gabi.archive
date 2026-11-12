@@ -37,6 +37,15 @@ const t = ui(Astro.locals.locale);
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+
+  // Quadro do Figma (#354): as medidas da issue estão em px num quadro de
+  // 1920 × 1080. `--u` é 1 px desse quadro, escalado para caber na viewport sem
+  // cortar (a menor das duas razões), como no Sobre mim (#353). O quadro fica no
+  // topo, centrado na horizontal.
+  @function u($px) {
+    @return calc(#{$px} * var(--u));
+  }
+
   .directory {
     display: flex;
     flex-direction: column;
@@ -49,6 +58,28 @@ const t = ui(Astro.locals.locale);
     // Mockup: Trabalhos à esquerda, texto alinhado à esquerda, sem diagonal.
     &--left {
       align-items: flex-start;
+    }
+  }
+
+  // Desktop: tela `selected works` do Figma (nó `30:81`). Lista alinhada à
+  // esquerda a partir de (73, 594), com linhas de 140 px num bloco de 430 px.
+  @media (min-width: #{$bp-desktop + 1px}) {
+    .directory {
+      --u: min(calc(100vw / 1920), calc(100dvh / 1080));
+      justify-content: flex-start;
+      gap: u(5);
+      padding: u(594) 0 0 calc(50% - #{u(887)});
+
+      > :global(.video-hover-trigger) {
+        height: u(140);
+      }
+
+      // Letra de 112 px: "01. Fylhas do Dragão" ocupa os ~961 px do Figma.
+      & :global(.project-card__label--numbered),
+      & :global(.project-card__label .dynamic-title--hero .dynamic-title__pixel),
+      & :global(.project-card__label .dynamic-title--hero .dynamic-title__display) {
+        font-size: u(112);
+      }
     }
   }
 </style>

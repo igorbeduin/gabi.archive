@@ -173,4 +173,40 @@ describe('TextComposition', () => {
       fontFamily: 'pixel',
     });
   });
+
+  // #347: arranjo salvo antes da troca dos sinais (PT e EN) mostra a dica nova,
+  // com a tipografia que o visitante salvou.
+  it.each([
+    [
+      '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+      TEXT_COMPOSITION_DEFAULT_HINT_TEXT,
+    ],
+    [
+      '(° ｡ * Feel free to explore every section * ｡ °)',
+      '(˚｡* Feel free to explore every section ˚｡*)',
+    ],
+  ])('replaces the saved legacy default %s with the page copy', (legacy, current) => {
+    const hint = mountComposition({ ...hintDefault, text: current });
+    localStorage.setItem(
+      HOME_COLLAGE_STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        items: {},
+        texts: { hint: { ...hintDefault, text: legacy, textSize: 'lg', fontWeight: 'bold' } },
+      })
+    );
+
+    initTextCompositions(hint.root);
+
+    expect(hint.paragraph.textContent).toBe(current);
+    expect(hint.textarea.value).toBe(current);
+    expect(hint.el.dataset.textSize).toBe('lg');
+    expect(hint.el.dataset.fontWeight).toBe('bold');
+  });
+
+  it('shows the Figma signs in the default hint (#347)', () => {
+    expect(TEXT_COMPOSITION_DEFAULT_HINT_TEXT).toBe(
+      '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)'
+    );
+  });
 });

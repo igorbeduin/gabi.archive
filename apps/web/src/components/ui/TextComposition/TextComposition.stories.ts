@@ -33,7 +33,7 @@ const meta = {
   },
   args: {
     id: 'hint',
-    text: '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+    text: '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)',
     textSize: 'xs',
     fontWeight: 'regular',
     fontFamily: 'body',

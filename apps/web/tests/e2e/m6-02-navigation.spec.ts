@@ -374,47 +374,60 @@ test.describe('Nav Drawer disables the current-route item', () => {
   });
 });
 
+interface DrawerItem {
+  href: string;
+  current: boolean;
+  ariaCurrent: string | null;
+  halos: string[];
+}
+
+/** Lê do menu aberto, por item: `data-nav-href`, estado de atual e o halo de cada linha. */
+function readDrawerItems(page: import('@playwright/test').Page): Promise<DrawerItem[]> {
+  return page.locator('.nav-drawer__link').evaluateAll((els) =>
+    els.map((el) => ({
+      href: el.getAttribute('data-nav-href') ?? '',
+      current: el.classList.contains('nav-drawer__link--current'),
+      ariaCurrent: el.getAttribute('aria-current'),
+      halos: [...el.querySelectorAll('.halo-title')].map((t) =>
+        getComputedStyle(t).getPropertyValue('--halo-color')
+      ),
+    }))
+  );
+}
+
+/** Item atual: classe, `aria-current` e halo rosa; os demais, sem os dois e com halo branco. */
+function expectDrawerItem(item: DrawerItem, currentHref: string): void {
+  const isCurrent = item.href === currentHref;
+  const halo = isCurrent ? DRAWER_HALO_CURRENT : DRAWER_HALO;
+  expect(item.current, item.href).toBe(isCurrent);
+  expect(item.ariaCurrent, item.href).toBe(isCurrent ? 'page' : null);
+  expect(item.halos.length, item.href).toBeGreaterThan(0);
+  expect(item.halos.map(hex), item.href).toEqual(item.halos.map(() => halo));
+}
+
 test.describe('Current menu item is pink in both languages (#387)', () => {
   /**
    * O item da página atual tem o halo rosa claro (`#f795e6`) e os demais o
    * branco, em PT e em `/en`. `data-nav-href` não leva o prefixo de idioma, e
-   * "Trabalhos / Selecionados" tem um `.halo-title` por linha.
+   * "Trabalhos / Selecionados" tem um `.halo-title` por linha (as duas rosa).
    */
-  for (const [path, currentHref] of [
-    ['/archive', '/archive'],
-    ['/en/about', '/about'],
-    ['/trabalhos', '/trabalhos'],
+  for (const [path, currentHref, currentLines] of [
+    ['/archive', '/archive', 1],
+    ['/en/about', '/about', 1],
+    ['/trabalhos', '/trabalhos', 2],
   ] as const) {
     test(`only the current item has the pink halo on ${path}`, async ({ page }) => {
       await page.goto(path);
       await page.locator('#nav-trigger').click();
       await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
 
-      const items = await page.locator('.nav-drawer__link').evaluateAll((els) =>
-        els.map((el) => ({
-          href: el.getAttribute('data-nav-href'),
-          current: el.classList.contains('nav-drawer__link--current'),
-          ariaCurrent: el.getAttribute('aria-current'),
-          halos: [...el.querySelectorAll('.halo-title')].map((t) =>
-            getComputedStyle(t).getPropertyValue('--halo-color')
-          ),
-        }))
-      );
-
+      const items = await readDrawerItems(page);
       expect(items.length).toBeGreaterThan(1);
-      expect(items.filter((item) => item.current).map((item) => item.href)).toEqual([currentHref]);
+      const current = items.filter((item) => item.current);
+      expect(current.map((item) => item.href)).toEqual([currentHref]);
+      expect(current[0].halos).toHaveLength(currentLines);
       for (const item of items) {
-        const isCurrent = item.href === currentHref;
-        expect(item.current, item.href ?? '').toBe(isCurrent);
-        expect(item.ariaCurrent, item.href ?? '').toBe(isCurrent ? 'page' : null);
-        expect(item.halos.length, item.href ?? '').toBeGreaterThan(0);
-        for (const halo of item.halos) {
-          expect(hex(halo), item.href ?? '').toBe(isCurrent ? DRAWER_HALO_CURRENT : DRAWER_HALO);
-        }
-      }
-      if (currentHref === '/trabalhos') {
-        const current = items.find((item) => item.href === currentHref);
-        expect(current?.halos).toHaveLength(2);
+        expectDrawerItem(item, currentHref);
       }
     });
   }

@@ -261,3 +261,57 @@ test.describe('Showcase text blocks (#348)', () => {
     await expect(page.locator('.showcase-text__title')).toHaveText('CREDITS');
   });
 });
+
+/**
+ * #357 (decisão do dono de 12/11/2026) — mídia de ponta a ponta: sem margem lateral, ocupando a
+ * largura toda; mais alta que a tela na largura toda, fica contida na altura, centralizada e sem
+ * corte. A mídia do fixture é um PNG quadrado: numa tela estreita ela encosta nas laterais, numa
+ * tela larga encosta em cima e embaixo. Mede o retângulo pintado (`object-fit: contain`).
+ */
+test.describe('Showcase edge-to-edge media (#357)', () => {
+  async function paintedRect(page: import('@playwright/test').Page) {
+    const img = page.locator('.showcase-section--active .showcase-media__image img');
+    await expect(img).toHaveAttribute('data-loaded', 'true');
+    return img.evaluate((el: HTMLImageElement) => {
+      const box = el.getBoundingClientRect();
+      const fit = getComputedStyle(el).objectFit;
+      const scale =
+        fit === 'contain'
+          ? Math.min(box.width / el.naturalWidth, box.height / el.naturalHeight)
+          : Math.max(box.width / el.naturalWidth, box.height / el.naturalHeight);
+      const width = el.naturalWidth * scale;
+      const height = el.naturalHeight * scale;
+      const left = box.left + (box.width - width) / 2;
+      const top = box.top + (box.height - height) / 2;
+      return { left, top, right: left + width, bottom: top + height };
+    });
+  }
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`fills the width on a narrow screen and the height on a wide one (${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/showcase/leticia-piercer');
+      const narrow = await paintedRect(page);
+      expect(narrow.left).toBeCloseTo(0, 0);
+      expect(narrow.right).toBeCloseTo(390, 0);
+      expect(narrow.top).toBeGreaterThanOrEqual(0);
+      expect(narrow.bottom).toBeLessThanOrEqual(844);
+      // Centralizada na altura.
+      expect(narrow.top).toBeCloseTo(844 - narrow.bottom, 0);
+
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto('/showcase/leticia-piercer');
+      const wide = await paintedRect(page);
+      expect(wide.top).toBeCloseTo(0, 0);
+      expect(wide.bottom).toBeCloseTo(720, 0);
+      // Sem corte e centralizada na largura.
+      expect(wide.left).toBeGreaterThanOrEqual(0);
+      expect(wide.right).toBeLessThanOrEqual(1280);
+      expect(wide.left).toBeCloseTo(1280 - wide.right, 0);
+    });
+  }
+});

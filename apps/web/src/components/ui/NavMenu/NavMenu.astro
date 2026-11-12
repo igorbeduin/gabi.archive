@@ -110,6 +110,9 @@ const t = ui(Astro.locals.locale);
             trigger?.setAttribute("aria-expanded", "true");
             drawer?.setAttribute("aria-modal", "true");
             drawer?.classList.add("is-open");
+            // Página que desfoca o conteúdo com o menu aberto (About, #353) lê
+            // esta marca. O body troca a cada rota, e o `astro:page-load` fecha o menu.
+            document.body.dataset.navOpen = "true";
             // Precisa sair da árvore de foco inerte antes do tween começar,
             // senão o primeiro Tab durante a animação não alcança os links.
             if (drawer) {
@@ -137,6 +140,7 @@ const t = ui(Astro.locals.locale);
             isOpen = false;
             trigger?.setAttribute("aria-expanded", "false");
             drawer?.setAttribute("aria-modal", "false");
+            delete document.body.dataset.navOpen;
             // Fechado, os links do drawer não devem mais ser alcançáveis por
             // Tab (item 7.12) — a classe `is-open` só controlava opacidade e
             // pointer-events, que não tiram elemento do fluxo de foco.

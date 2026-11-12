@@ -25,7 +25,7 @@ const { caseData } = Astro.props;
   <h1 class="visually-hidden">{caseData.title}</h1>
 
   <div class="showcase-layout__sections">
-    <ShowcaseMedia media={caseData.media} />
+    <ShowcaseMedia media={caseData.media} title={caseData.title} />
   </div>
 </div>
 

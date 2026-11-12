@@ -45,7 +45,7 @@ test.describe('Admin Colagens (/admin/colagens)', () => {
 
     await page.locator('[data-action="new"]').click();
     await expect(page.locator('[data-inspector-form]')).toBeVisible();
-    await expect(page.locator('[data-field="alt"]')).toHaveValue('Nova peça');
+    await expect(page.locator('[data-field="title"]')).toHaveValue('Nova peça');
     await expect(page.locator('.board__card')).toHaveCount(2);
     await expect(page.locator('[data-total-count]')).toHaveText('2');
     await expect(save).toBeEnabled();

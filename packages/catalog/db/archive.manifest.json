@@ -56,7 +56,7 @@
     "projetopessoal-camisetacavalo": {
       "id": "projetopessoal-camisetacavalo",
       "key": "archive/projetopessoal-camisetacavalo",
-      "alt": "Projetopessoal camisetacavalo",
+      "alt": { "pt": "Alt antigo gravado", "en": "Old stored alt" },
       "title": "Projetopessoal camisetacavalo",
       "date": "2025",
       "width": 1080,

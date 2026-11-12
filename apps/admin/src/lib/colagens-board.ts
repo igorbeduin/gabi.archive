@@ -105,7 +105,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       if (!q) {
         return true;
       }
-      return [item.alt, item.id].join(' ').toLowerCase().includes(q);
+      return [item.title, item.id].join(' ').toLowerCase().includes(q);
     });
   }
 
@@ -128,7 +128,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
         }
         const src = previewSrc(item);
         const selected = id === selectedId ? ' is-selected' : '';
-        const label = item.alt || item.id;
+        const label = item.title || item.id;
         return `<article class="board__card${selected}" data-item="${escapeHtml(id)}">
           <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
             ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}" />` : '<div class="board__card-empty">Sem arquivo</div>'}
@@ -156,13 +156,13 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     const src = previewSrc(item);
     inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
       <div class="inspector__preview">
-        ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.alt || item.id)}" />` : '<div class="board__card-empty">Envie o arquivo</div>'}
+        ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title || item.id)}" />` : '<div class="board__card-empty">Envie o arquivo</div>'}
       </div>
       <label class="inspector__label">Arquivo
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
       </label>
-      <label class="inspector__label">Alt
-        <input type="text" data-field="alt" value="${escapeHtml(item.alt)}" />
+      <label class="inspector__label">Título
+        <input type="text" data-field="title" value="${escapeHtml(item.title)}" />
       </label>
       <label class="inspector__label">Z
         <input type="number" data-field="z" value="${escapeHtml(String(item.z))}" />
@@ -197,8 +197,8 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     item.height = size.height;
     item.ext = ext;
     item.formats = formats;
-    if (!item.alt) {
-      item.alt = item.id;
+    if (!item.title) {
+      item.title = item.id;
     }
     markDirty();
     renderList();
@@ -251,7 +251,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       const item: ColagensItem = {
         id,
         key: 'colagens/pending.jpg',
-        alt: 'Nova peça',
+        title: 'Nova peça',
         width: 1,
         height: 1,
         ext: 'jpg',
@@ -275,7 +275,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       if (!item) {
         return;
       }
-      if (!window.confirm(`Apagar “${item.alt || item.id}”?`)) {
+      if (!window.confirm(`Apagar “${item.title || item.id}”?`)) {
         return;
       }
       const items = { ...manifest.items };
@@ -345,12 +345,12 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     }
 
     const name = field.dataset.field;
-    if (name === 'alt') {
-      item.alt = field.value;
+    if (name === 'title') {
+      item.title = field.value;
       markDirty();
       const titleNode = listEl.querySelector(`[data-item="${item.id}"] [data-item-title]`);
       if (titleNode) {
-        titleNode.textContent = item.alt || item.id;
+        titleNode.textContent = item.title || item.id;
       }
       return;
     }

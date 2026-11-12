@@ -45,11 +45,11 @@ const colagens: ColagensManifest = {
   catalog: 'colagens',
   order: ['p', 'q', 'g'],
   items: {
-    p: { id: 'p', key: 'colagens/p', alt: '', width: 1, height: 1, z: 0, rotation: 0, scale: 1 },
+    p: { id: 'p', key: 'colagens/p', title: '', width: 1, height: 1, z: 0, rotation: 0, scale: 1 },
     q: {
       id: 'q',
       key: 'colagens/q',
-      alt: '',
+      title: '',
       width: 1,
       height: 1,
       ext: 'png',
@@ -60,7 +60,7 @@ const colagens: ColagensManifest = {
     g: {
       id: 'g',
       key: 'colagens/g-123.gif',
-      alt: '',
+      title: '',
       width: 1,
       height: 1,
       z: 0,
@@ -146,7 +146,7 @@ describe('mediaObjectKeys (#60) — contrato com o que o site pede', () => {
       }
       return out;
     };
-    const piece = { alt: '', width: 1, height: 1, z: 0, rotation: 0, scale: 1 };
+    const piece = { title: '', width: 1, height: 1, z: 0, rotation: 0, scale: 1 };
     const items = {
       a: { ...piece, id: 'a', key: 'colagens/a' },
       b: {
@@ -163,7 +163,7 @@ describe('mediaObjectKeys (#60) — contrato com o que o site pede', () => {
     };
     const background = {
       key: 'colagens/fundo',
-      alt: '',
+      title: '',
       width: 1,
       height: 1,
       ext: 'webp' as const,

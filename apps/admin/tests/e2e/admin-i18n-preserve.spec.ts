@@ -20,14 +20,13 @@ async function save(page: Page) {
   await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
 }
 
-test('Acervo: editar título e alt em PT mantém o EN', async ({ page }) => {
+test('Acervo: editar o título em PT mantém o EN', async ({ page }) => {
   const archive = fixture('archive.manifest.json');
   const id = archive.order[0];
   archive.items[id].title = { pt: 'Camiseta cavalo', en: 'Horse t-shirt' };
-  archive.items[id].alt = { pt: 'Camiseta com cavalo', en: 'T-shirt with a horse' };
   await mockCatalogApi(page, { archive });
 
-  const saved: { items?: Record<string, { title: unknown; alt: unknown }> } = {};
+  const saved: { items?: Record<string, { title: unknown }> } = {};
   await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
   await page.route('**/api/catalogs/*', async (route) => {
     if (route.request().method() === 'PUT') {
@@ -41,29 +40,22 @@ test('Acervo: editar título e alt em PT mantém o EN', async ({ page }) => {
   await page.goto('/admin');
   await page.locator(`[data-item="${id}"] [data-action="select"]`).click();
   await expect(page.locator('[data-field="title"]')).toHaveValue('Camiseta cavalo');
-  await expect(page.locator('[data-field="alt"]')).toHaveValue('Camiseta com cavalo');
 
   await page.locator('[data-field="title"]').fill('Camiseta do cavalo');
-  await page.locator('[data-field="alt"]').fill('Camiseta branca com cavalo');
   await save(page);
 
   expect(saved.items?.[id].title).toEqual({ pt: 'Camiseta do cavalo', en: 'Horse t-shirt' });
-  expect(saved.items?.[id].alt).toEqual({
-    pt: 'Camiseta branca com cavalo',
-    en: 'T-shirt with a horse',
-  });
 });
 
-test('Branding: editar título e alt da mídia em PT mantém o EN do case', async ({ page }) => {
+test('Branding: editar o título em PT mantém o EN do case', async ({ page }) => {
   const langart = fixture('showcase/langart.json');
   langart.title = { pt: 'Langart', en: 'Langart (EN)' };
-  langart.media[0].alt = { pt: 'Identidade Langart', en: 'Langart identity' };
   await mockCatalogApi(page);
   await page.route('**/catalogs/showcase/langart.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
   );
 
-  const cases: Record<string, { title: unknown; media: { alt: unknown }[] }> = {};
+  const cases: Record<string, { title: unknown }> = {};
   await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
   await page.route('**/api/showcase/*', async (route) => {
     if (route.request().method() === 'PUT') {
@@ -88,16 +80,8 @@ test('Branding: editar título e alt da mídia em PT mantém o EN do case', asyn
     .locator('[data-action="select"]')
     .first()
     .click();
-  const mediaAlt = page.locator('[data-field="media-alt"]').first();
-  await expect(mediaAlt).toHaveValue('Identidade Langart');
-
-  await mediaAlt.fill('Identidade Langart — cores');
   await page.locator('[data-field="title"]').fill('Langart Studio');
   await save(page);
 
   expect(cases.langart.title).toEqual({ pt: 'Langart Studio', en: 'Langart (EN)' });
-  expect(cases.langart.media[0].alt).toEqual({
-    pt: 'Identidade Langart — cores',
-    en: 'Langart identity',
-  });
 });

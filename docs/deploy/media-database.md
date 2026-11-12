@@ -62,7 +62,7 @@ projetos/
   "order": 1,
   "cover": "escolhida.jpg",
   "media": [
-    { "file": "02-papelaria.png", "alt": "Papelaria" },
+    { "file": "02-papelaria.png" },
     { "file": "01-cartao.png", "fullWidth": false }
   ],
   "hidden": false
@@ -95,8 +95,7 @@ Vídeo (`.mp4`, `.webm`, `.mov`) vira still: o ingest extrai o primeiro frame co
       "id": "cianotipia-01",
       "title": "Cianotipia",
       "date": "2019",
-      "client": "Ateliê",
-      "alt": "Cianotipia sobre papel de algodão"
+      "client": "Ateliê"
     }
   }
 }
@@ -140,16 +139,16 @@ O **estado anterior** (listagens, cases, Acervo, colagens e música) vem do **R2
 | :--- | :--- | :--- | :--- |
 | Título do Case | `title` do `projeto.json` | título do Case (inclusive `{ pt, en }`) | nome da pasta |
 | Descrição do Case | `description` do `projeto.json`, senão o primeiro parágrafo de `descricao.txt` / `descrição.txt` / `description.txt` / `README.md` | descrição do Case | — |
-| Alt de mídia do Case | `alt` em `media` do `projeto.json` | alt da mídia com a mesma chave (`showcase/<slug>-NN`, posicional) | nome do arquivo |
-| Alt do hover | — | alt do hover na listagem | "Título — prévia" |
-| Título / alt no Acervo | sidecar (`archive.json`) | item com o mesmo `id` | nome do arquivo, com prefixo conhecido no alt (abaixo) |
-| Alt nas colagens | — | item com o mesmo `id` | nome do arquivo |
+| Título no Acervo | sidecar (`archive.json`) | item com o mesmo `id` | nome do arquivo, sem o prefixo conhecido (abaixo) |
+| Título nas colagens | — | item com o mesmo `id` | nome do arquivo |
 
-A pasta só declara PT: um valor declarado substitui o PT salvo e mantém o EN traduzido no admin (como o `setLocalized` do admin, ADR 013). Um alt salvo igual ao que o ingest geraria do título antigo (ou do nome do arquivo/pasta) é tratado como derivado e acompanha o título novo, mantendo o EN; um alt reescrito no admin fica.
+A pasta só declara PT: um valor declarado substitui o PT salvo e mantém o EN traduzido no admin (como o `setLocalized` do admin, ADR 013).
 
-**Título e alt de item novo do Acervo pelo nome do arquivo (#292):** no padrão `<cliente-ou-categoria>-<peça><n>[-<ano>]`, o trecho antes do primeiro `-` é o prefixo. Se ele é conhecido (slug de um case nas listagens, comparado sem hífens: `aleste` casa com `a-leste`; ou `projetopessoal` → "Projeto pessoal", `ilustracoes` → "Ilustrações"), sai do título e vira o nome legível do alt: `aleste-cartazinbloom2-2026.jpg` → título "Cartazinbloom 2", alt "A Leste — Cartazinbloom 2", ano 2026. Prefixo desconhecido fica no título (`xyz-cartaz.jpg` → "Xyz cartaz"). O número colado no fim de uma palavra vira palavra (`flores2` → "Flores 2"), só a primeira letra fica maiúscula e palavras grudadas não são separadas. Vale só para item novo sem título no sidecar: o `id`/`key` continua vindo do nome como antes, e item que já existe não é reescrito. O alt com prefixo acompanha o título editado no admin como o alt derivado acima, com o mesmo limite: compara com o que o nome do arquivo geraria, não com um título editado antes.
+**Alt = título (#384):** o banco não guarda alt. O alt de toda imagem de conteúdo é o título do que ela mostra, no idioma da página: a peça do Acervo, o projeto (fundo de hover e mídias do case) e a peça das Colagens. O ingest e o admin não escrevem `alt`; um `alt` que ainda esteja num manifesto do R2 é lido e ignorado, e as Colagens antigas, que guardavam o título em `alt`, são lidas com ele como `title`. Um `alt` no `archive.json` ou no `projeto.json` é ignorado.
 
-A chave das mídias de um Case é posicional: inserir um arquivo no meio da pasta desloca os alts salvos das posições seguintes. Renomear o arquivo de origem do Acervo ou das colagens muda o `id`, e o item renomeado não herda nada.
+**Título de item novo do Acervo pelo nome do arquivo (#292):** no padrão `<cliente-ou-categoria>-<peça><n>[-<ano>]`, o trecho antes do primeiro `-` é o prefixo. Se ele é conhecido (slug de um case nas listagens, comparado sem hífens: `aleste` casa com `a-leste`; ou `projetopessoal` → "Projeto pessoal", `ilustracoes` → "Ilustrações"), sai do título: `aleste-cartazinbloom2-2026.jpg` → título "Cartazinbloom 2", ano 2026. Prefixo desconhecido fica no título (`xyz-cartaz.jpg` → "Xyz cartaz"). O número colado no fim de uma palavra vira palavra (`flores2` → "Flores 2"), só a primeira letra fica maiúscula e palavras grudadas não são separadas. Vale só para item novo sem título no sidecar: o `id`/`key` continua vindo do nome como antes, e item que já existe não é reescrito.
+
+A chave das mídias de um Case é posicional. Renomear o arquivo de origem do Acervo ou das colagens muda o `id`, e o item renomeado não herda nada.
 
 O ingest só escreve a cópia local (`packages/catalog/db`, fixture de teste versionada) com `--offline` ou com `GABI_DB_DIR` definido (a pasta do mirror); no modo normal, que lê do R2, ela fica intocada (#91).
 
@@ -230,14 +229,14 @@ git add packages/catalog/db && git commit
 
 ## Campos em dois idiomas (ADR 013, #71)
 
-Textos que o site mostra em PT e EN — `site.json` (SEO, `/about`), `title`/`alt` do Acervo e `title`/`description`/`alt` dos cases — aceitam dois formatos:
+Textos que o site mostra em PT e EN — `site.json` (SEO, `/about`), `title` do Acervo e `title`/`description` dos cases — aceitam dois formatos:
 
 ```json
 "title": "Cartaz da exposição"
 "title": { "pt": "Cartaz da exposição", "en": "Exhibition poster" }
 ```
 
-A string sozinha vale como PT, e um `en` ausente ou vazio mostra o PT. O admin edita PT e EN lado a lado (#72): EN vazio aparece como "usa o PT" e não grava nada (apagar um EN existente volta o campo a `{ pt }`); editar um idioma preserva o outro. Hoje são o título e o alt das peças do Acervo e o título e o alt das mídias de cada case; o `site.json` ainda não tem tela no admin (#130).
+A string sozinha vale como PT, e um `en` ausente ou vazio mostra o PT. O admin edita PT e EN lado a lado (#72): EN vazio aparece como "usa o PT" e não grava nada (apagar um EN existente volta o campo a `{ pt }`); editar um idioma preserva o outro. Hoje são o título das peças do Acervo e o título de cada case (o alt não é campo: é o título, #384); o `site.json` ainda não tem tela no admin (#130).
 
 Para deixar todo o banco no formato `{ pt }`:
 

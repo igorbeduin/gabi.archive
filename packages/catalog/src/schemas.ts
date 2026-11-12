@@ -36,7 +36,8 @@ export const ProjectSlugSchema = z.string().refine(isProjectSlug, {
 export const ArchiveItemSchema = z.object({
   id: z.string().min(1),
   key: MediaKeySchema,
-  alt: LocalizedTextSchema,
+  /** Ignorado (#384): o alt de toda imagem é o título. Fica opcional para ler manifestos antigos. */
+  alt: LocalizedTextSchema.optional(),
   title: LocalizedTextSchema,
   date: z.string(),
   client: z.string().optional(),
@@ -79,6 +80,7 @@ export const DirectoryHoverSchema = z.object({
   key: MediaKeySchema,
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
+  /** Ignorado (#384): o alt do fundo de hover é o título do projeto. */
   alt: z.string().optional(),
 });
 
@@ -98,28 +100,47 @@ export const DirectoryManifestSchema = z.object({
   items: z.record(z.string(), DirectoryItemSchema),
 });
 
-export const ColagensItemSchema = z.object({
-  id: z.string().min(1),
-  key: MediaKeySchema,
-  alt: z.string(),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
-  /** Derivados ao lado do fallback (#192), mesma regra do Acervo: `colagensFormatsOf`. */
-  formats: z.array(ImageFormatSchema).optional(),
-  z: z.number().default(0),
-  rotation: z.number().default(0),
-  scale: z.number().positive().default(1),
-});
+/**
+ * As Colagens gravavam o título da peça no campo `alt` antes da #384. Um manifesto antigo (só com
+ * `alt`) é lido com esse valor como `title`; o `alt` em si é descartado, porque o alt da imagem é
+ * sempre o título.
+ */
+function colagensTitleFromAlt(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return value;
+  }
+  const { alt, ...rest } = value as Record<string, unknown>;
+  return rest.title === undefined && alt !== undefined ? { ...rest, title: alt } : rest;
+}
 
-export const ColagensBackgroundSchema = z.object({
-  key: MediaKeySchema,
-  alt: z.string(),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
-  formats: z.array(ImageFormatSchema).optional(),
-});
+export const ColagensItemSchema = z.preprocess(
+  colagensTitleFromAlt,
+  z.object({
+    id: z.string().min(1),
+    key: MediaKeySchema,
+    title: z.string(),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+    /** Derivados ao lado do fallback (#192), mesma regra do Acervo: `colagensFormatsOf`. */
+    formats: z.array(ImageFormatSchema).optional(),
+    z: z.number().default(0),
+    rotation: z.number().default(0),
+    scale: z.number().positive().default(1),
+  })
+);
+
+export const ColagensBackgroundSchema = z.preprocess(
+  colagensTitleFromAlt,
+  z.object({
+    key: MediaKeySchema,
+    title: z.string(),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+    formats: z.array(ImageFormatSchema).optional(),
+  })
+);
 
 /**
  * O objeto de fallback de uma peça das Colagens (#196): a chave como está quando tem extensão (peça
@@ -181,7 +202,8 @@ export const MusicManifestSchema = z.object({
 export const ShowcaseMediaItemSchema = z.object({
   type: z.enum(['image', 'video', 'gif']),
   src: MediaKeySchema,
-  alt: LocalizedTextSchema,
+  /** Ignorado (#384): o alt da mídia é o título do projeto. Opcional para ler manifestos antigos. */
+  alt: LocalizedTextSchema.optional(),
   fullWidth: z.boolean().default(true),
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
@@ -215,11 +237,10 @@ export const ShowcaseCaseSchema = z.object({
 });
 
 /** Translatable fields (ADR 013), for `normalizeLocalized` and the migration. */
-export const ARCHIVE_LOCALIZED_PATHS: LocalizedPaths = ['items.*.title', 'items.*.alt'];
+export const ARCHIVE_LOCALIZED_PATHS: LocalizedPaths = ['items.*.title'];
 export const SHOWCASE_LOCALIZED_PATHS: LocalizedPaths = [
   'title',
   'description',
-  'media.*.alt',
   'media.*.title',
   'media.*.text',
 ];
@@ -338,7 +359,7 @@ export function migrateColagensBackground(manifest: ColagensManifest): ColagensM
       [id]: {
         id,
         key: background.key,
-        alt: background.alt,
+        title: background.title,
         width: background.width,
         height: background.height,
         ...(background.ext ? { ext: background.ext } : {}),

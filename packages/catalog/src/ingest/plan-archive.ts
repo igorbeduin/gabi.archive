@@ -1,7 +1,6 @@
-import { localize } from '../locale.ts';
 import type { ArchiveItem, ArchiveManifest, DirectoryManifest } from '../schemas.ts';
 import { archiveFormatsOf, archiveKeyHasExt } from '../schemas.ts';
-import { declaredOver, savedOrDerived } from './inherit.ts';
+import { declaredOver } from './inherit.ts';
 import {
   baseImageExtOf,
   DERIVATIVE_EXTS,
@@ -13,7 +12,6 @@ import {
   ARCHIVE_CATEGORY_LABELS,
   compactPrefix,
   compareNatural,
-  labelledAlt,
   parseArchiveName,
   parseTitleAndDate,
   slugify,
@@ -33,7 +31,7 @@ export type ArchivePlanOptions = {
   mode?: 'replace' | 'merge';
   /**
    * Manifestos de Directory: o slug de cada case é um prefixo conhecido nos
-   * nomes de arquivo, com o título do case como nome legível no alt (#292).
+   * nomes de arquivo, que sai do título da peça (#292).
    */
   directories?: { branding?: DirectoryManifest; trabalhos?: DirectoryManifest };
 };
@@ -181,26 +179,11 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     const title = entry?.title
       ? declaredOver(inherited?.title, entry.title)
       : inherited?.title || named.title || id;
-    const titledByFileName = !entry?.title && !inherited && Boolean(named.title);
-    const titlePt = localize(title, 'pt');
-    // Alt que o ingest gerou com o prefixo (#292) acompanha o título novo e
-    // mantém o prefixo; os demais seguem a regra do #91.
-    const savedAltPt = inherited?.alt === undefined ? undefined : localize(inherited.alt, 'pt');
-    const labelledBefore = Boolean(named.label) && savedAltPt === named.alt;
 
+    // Sem `alt`: o alt da imagem é sempre o título (#384).
     items[id] = {
       id,
       key: keyBase,
-      // Sem alt próprio, o alt é o título: acompanha o título novo (#91).
-      alt: entry?.alt
-        ? declaredOver(inherited?.alt, entry.alt)
-        : labelledBefore
-          ? savedOrDerived(inherited?.alt, [named.alt], labelledAlt(named.label, titlePt))
-          : savedOrDerived(
-              inherited?.alt,
-              [inherited && localize(inherited.title, 'pt'), parsed.title, named.title, id],
-              titledByFileName ? named.alt : titlePt
-            ),
       title,
       date: entry?.date ?? (parsed.date || inherited?.date || ''),
       ...(entry?.client || inherited?.client ? { client: entry?.client || inherited?.client } : {}),

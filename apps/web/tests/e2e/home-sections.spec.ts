@@ -13,7 +13,7 @@ const VIEWPORTS = [
 ] as const;
 
 test.describe('Home section layout', () => {
-  test('collage stage is a centered frame, not inset 0 on the viewport', async ({ page }) => {
+  test('collage, hint and menu stack as the Figma frame (#352)', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.addInitScript(() => {
       localStorage.setItem('gabi-debug', '0');
@@ -23,41 +23,39 @@ test.describe('Home section layout', () => {
 
     const metrics = await page.evaluate(() => {
       const stageSection = document.querySelector<HTMLElement>('[data-home-section="stage"]');
-      const stage = document.getElementById('home-collage-stage');
       const hint = document.querySelector<HTMLElement>('[data-home-section="hint"]');
       const nav = document.querySelector<HTMLElement>('[data-home-section="nav"]');
-      if (!stageSection || !stage || !hint || !nav) {
+      if (!stageSection || !hint || !nav) {
         return null;
       }
       const stageBox = stageSection.getBoundingClientRect();
       const hintBox = hint.getBoundingClientRect();
       const navBox = nav.getBoundingClientRect();
       return {
-        viewport: { w: window.innerWidth, h: window.innerHeight },
         stage: {
           width: stageBox.width,
           height: stageBox.height,
           left: stageBox.left,
           top: stageBox.top,
+          bottom: stageBox.bottom,
         },
         hintCentered: Math.abs(hintBox.left + hintBox.width / 2 - window.innerWidth / 2) < 8,
         navCentered: Math.abs(navBox.left + navBox.width / 2 - window.innerWidth / 2) < 8,
-        navBelowStage: navBox.top >= stageBox.bottom - 1,
-        hintBelowStage: hintBox.top >= stageBox.bottom - 1,
-        insetFullBleed:
-          stageBox.width >= window.innerWidth - 2 && stageBox.height >= window.innerHeight - 2,
+        hintTop: hintBox.top,
+        navTop: navBox.top,
+        navBottom: navBox.bottom,
+        hintBottom: hintBox.bottom,
       };
     });
 
     expect(metrics).not.toBeNull();
-    expect(metrics?.insetFullBleed).toBe(false);
-    expect(metrics?.stage.width).toBeLessThan(1920);
-    expect(metrics?.stage.height).toBeLessThan(1080);
-    expect(metrics?.stage.left).toBeGreaterThan(50);
+    // O quadro do Figma é a tela inteira: colagem de 0 a 866, dica até 938, menu até 1080.
+    expect(metrics?.stage).toMatchObject({ width: 1920, height: 866, left: 0, top: 0 });
     expect(metrics?.hintCentered).toBe(true);
     expect(metrics?.navCentered).toBe(true);
-    expect(metrics?.hintBelowStage).toBe(true);
-    expect(metrics?.navBelowStage).toBe(true);
+    expect(metrics?.hintTop).toBe(metrics?.stage.bottom);
+    expect(metrics?.navTop).toBe(metrics?.hintBottom);
+    expect(metrics?.navBottom).toBe(1080);
   });
 
   test('section drag handles appear only in debug', async ({ page }) => {

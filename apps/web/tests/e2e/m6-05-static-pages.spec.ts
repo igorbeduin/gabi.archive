@@ -1,23 +1,23 @@
 import { expect, test } from './fixtures/test';
 
 test.describe('Home collage adjustments (M6-05)', () => {
-  test('chaveiro should not overlap ARTISTA MULTIMÍDIA', async ({ page }) => {
+  // No Figma (#352) o chaveiro (caixa em x 281) encosta no ARTISTA MULTIMÍDIA (até x 342): o
+  // texto fica por cima, legível, em vez de afastado como no mockup antigo do M6-05.
+  test('ARTISTA MULTIMÍDIA fica por cima do chaveiro', async ({ page }) => {
     await page.goto('/');
 
-    const overlap = await page.evaluate(() => {
-      const chaveiro = document.querySelector('.collage__chaveiro');
-      const text = document.querySelector('.collage__text--artista');
-      if (!(chaveiro instanceof HTMLElement) || !(text instanceof HTMLElement)) {
-        throw new Error('missing collage elements');
-      }
-      const a = chaveiro.getBoundingClientRect();
-      const b = text.getBoundingClientRect();
-      const xOverlap = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-      const yOverlap = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      return xOverlap * yOverlap;
+    const layers = await page.evaluate(() => {
+      const zOf = (selector: string) => {
+        const visual = document.querySelector(`${selector} .collage-editable__visual`);
+        if (!(visual instanceof HTMLElement)) {
+          throw new Error(`missing collage element: ${selector}`);
+        }
+        return Number(getComputedStyle(visual).zIndex);
+      };
+      return { chaveiro: zOf('.collage__chaveiro'), text: zOf('.collage__text--artista') };
     });
 
-    expect(overlap).toBe(0);
+    expect(layers.text).toBeGreaterThan(layers.chaveiro);
   });
 
   test('stars above text blocks should be larger than the old 40px cap', async ({ page }) => {

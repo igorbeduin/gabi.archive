@@ -97,8 +97,8 @@ export const COLLAGE_SECTION_CONFIG: CollageEditorConfig = {
 export const COLLAGE_STAGE_SECTION_CONFIG: CollageEditorConfig = {
   drag: false,
   dragY: true,
-  width: { min: 200, step: 1, default: 1280 },
-  height: { min: 120, step: 1, default: 640 },
+  width: { min: 200, step: 1, default: 1920 },
+  height: { min: 120, step: 1, default: 866 },
   background: true,
 };
 

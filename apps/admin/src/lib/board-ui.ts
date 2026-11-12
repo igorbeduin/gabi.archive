@@ -94,12 +94,22 @@ export function showToast(root: HTMLElement, message: string, durationMs = 2600)
 }
 
 export function moveId(order: string[], id: string, dir: -1 | 1): string[] {
-  const index = order.indexOf(id);
+  return moveItem(order, order.indexOf(id), dir);
+}
+
+/** Troca o item `index` com o vizinho; fora dos limites, devolve a mesma lista. */
+export function moveItem<T>(list: T[], index: number, dir: -1 | 1): T[] {
   const nextIndex = index + dir;
-  if (index < 0 || nextIndex < 0 || nextIndex >= order.length) {
-    return order;
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= list.length ||
+    nextIndex < 0 ||
+    nextIndex >= list.length
+  ) {
+    return list;
   }
-  const next = order.slice();
+  const next = list.slice();
   const swap = next[index];
   next[index] = next[nextIndex];
   next[nextIndex] = swap;

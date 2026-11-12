@@ -74,7 +74,7 @@ As etapas fundacionais do repositório foram implementadas, auditadas e validada
 ## 🗺️ Onde ler o que (Mapa de Documentação)
 
 - **Domínio e Glossário**: [`CONTEXT.md`](CONTEXT.md) e [`docs/agents/domain.md`](docs/agents/domain.md)
-- **Decisões de Arquitetura**: [`docs/architecture/`](docs/architecture/) (ADRs 001–016)
+- **Decisões de Arquitetura**: [`docs/architecture/`](docs/architecture/) (ADRs 001–017)
 - **Segurança e Threat Model**: [ADR 016](docs/architecture/016-invariantes-de-seguranca.md) e [`docs/security/threat-model.md`](docs/security/threat-model.md)
 - **Observabilidade e RUM**: [ADR 015](docs/architecture/015-observabilidade.md) e [`docs/performance/`](docs/performance/)
 - **Banco de Mídia no R2**: [ADR 010](docs/architecture/010-r2-media-database.md) e [`docs/deploy/media-database.md`](docs/deploy/media-database.md)

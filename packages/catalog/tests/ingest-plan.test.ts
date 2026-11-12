@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isShowcaseMedia,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
   parseShowcaseCase,
+  type ShowcaseCase,
 } from '../src/index';
 import { buildDatabaseIndex } from '../src/ingest/build-index.ts';
 import { planArchive } from '../src/ingest/plan-archive.ts';
 import { planColagens } from '../src/ingest/plan-colagens.ts';
 import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
 import type { SourceFile } from '../src/ingest/types.ts';
+
+/** Só as mídias do case (sem os blocos de texto da #348). */
+const mediaOf = (entry: ShowcaseCase) => entry.media.filter(isShowcaseMedia);
 
 function file(relPath: string, width = 1600, height = 1200): SourceFile {
   return { relPath, fileName: relPath.split('/').pop() || relPath, width, height };
@@ -414,7 +419,7 @@ describe('planProjects', () => {
 
     const [showcase] = plan.cases;
     expect(parseShowcaseCase(showcase)).toBeTruthy();
-    expect(showcase.media.map((item) => item.src)).toEqual([
+    expect(mediaOf(showcase).map((item) => item.src)).toEqual([
       'showcase/langart-01.png',
       'showcase/langart-02.png',
     ]);
@@ -458,7 +463,7 @@ describe('planProjects', () => {
     });
 
     expect(plan.cases[0].media).toHaveLength(1);
-    expect(plan.cases[0].media[0].src).toBe('showcase/catarine-01.jpg');
+    expect(mediaOf(plan.cases[0])[0].src).toBe('showcase/catarine-01.jpg');
   });
 
   it('lets the metadata pick the cover, the order and the alt text', () => {
@@ -494,7 +499,7 @@ describe('planProjects', () => {
       projects: [project({ dirName: 'Langart', files: [file('capa.jpg'), file('IMG_2043.jpg')] })],
     });
 
-    expect(plan.cases[0].media[0].alt).toBe('Langart — imagem 1');
+    expect(mediaOf(plan.cases[0])[0].alt).toBe('Langart — imagem 1');
   });
 
   it('skips a folder with no image, since the hover background is an <img>', () => {
@@ -615,7 +620,7 @@ describe('planProjects', () => {
     const saved = parseShowcaseCase(before.cases[0]);
     saved.title = { pt: 'Langart Estúdio', en: 'Langart Studio' };
     saved.description = { pt: 'Escrito no admin', en: 'Written in the admin' };
-    saved.media[0].alt = { pt: 'Alt do admin', en: 'Admin alt' };
+    mediaOf(saved)[0].alt = { pt: 'Alt do admin', en: 'Admin alt' };
     const previous = before.manifests;
     previous.branding.items.langart.title = 'Langart Estúdio';
     previous.branding.items.langart.hover.alt = 'Prévia do admin';
@@ -639,6 +644,34 @@ describe('planProjects', () => {
     }
   });
 
+  it('keeps the text blocks written in the admin after the same media key (#348)', () => {
+    const langart = () =>
+      project({
+        dirName: 'Langart',
+        files: [file('capa.jpg'), file('IMG_0001.jpg'), file('IMG_0002.jpg')],
+      });
+    const before = planProjects({ projects: [langart()] });
+    const saved = parseShowcaseCase(before.cases[0]);
+    const [first, second] = mediaOf(saved);
+    saved.media = [
+      first,
+      { type: 'text', text: { pt: 'Texto do admin', en: 'Admin text' } },
+      second,
+    ];
+
+    const plan = planProjects({
+      projects: [langart()],
+      previous: before.manifests,
+      previousCases: { langart: saved },
+      mode: 'merge',
+    });
+    expect(plan.cases[0].media.map((item) => item.type)).toEqual(['image', 'text', 'image']);
+    expect(plan.cases[0].media[1]).toEqual({
+      type: 'text',
+      text: { pt: 'Texto do admin', en: 'Admin text' },
+    });
+  });
+
   it('lets projeto.json and descricao.txt override what the admin saved (#91)', () => {
     const before = planProjects({
       projects: [project({ dirName: 'Langart', files: [file('capa.jpg'), file('IMG_0001.jpg')] })],
@@ -646,7 +679,7 @@ describe('planProjects', () => {
     const saved = parseShowcaseCase(before.cases[0]);
     saved.title = { pt: 'Do admin', en: 'From the admin' };
     saved.description = 'Do admin';
-    saved.media[0].alt = 'Alt do admin';
+    mediaOf(saved)[0].alt = 'Alt do admin';
 
     const plan = planProjects({
       projects: [
@@ -675,8 +708,8 @@ describe('planProjects', () => {
     const before = planProjects({ projects: [project({ dirName: 'Langart', files: files() })] });
     const saved = parseShowcaseCase(before.cases[0]);
     // Derivado, mas traduzido no admin; o segundo foi reescrito à mão.
-    saved.media[0].alt = { pt: 'Langart — imagem 1', en: 'Langart — image 1' };
-    saved.media[1].alt = 'Escrito no admin';
+    mediaOf(saved)[0].alt = { pt: 'Langart — imagem 1', en: 'Langart — image 1' };
+    mediaOf(saved)[1].alt = 'Escrito no admin';
 
     const plan = planProjects({
       projects: [
@@ -686,7 +719,7 @@ describe('planProjects', () => {
       previousCases: { langart: saved },
     });
 
-    expect(plan.cases[0].media.map((item) => item.alt)).toEqual([
+    expect(mediaOf(plan.cases[0]).map((item) => item.alt)).toEqual([
       { pt: 'Langart Estúdio — imagem 1', en: 'Langart — image 1' },
       'Escrito no admin',
     ]);

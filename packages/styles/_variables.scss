@@ -15,6 +15,8 @@ $nav-drawer-halo:         #ffffff;
 // Bandejas do /colagens (#273): o rosa claro do "About me" do menu da Home
 // (`apps/web/src/lib/home-nav.ts`, #267).
 $colagens-tray: #f795e6;
+// Bloco de texto do case (#348): fundo cinza claro do Figma (#f3f3f3).
+$color-showcase-text-bg: #f3f3f3;
 
 // --- Espaçamento e Layout ---
 $viewport-width:  100vw;
@@ -36,6 +38,10 @@ $nav-drawer-font-size:   clamp(1.5rem, 2.4vw, 46px);
 // Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no
 // Lightbox (Figma, `image 2`, 135 × 69).
 $archive-label-radius: 8px;
+// Bloco de texto do case (#348): no Figma, em 1920 de largura, a caixa tem 1400
+// e começa a ~253 da esquerda.
+$showcase-text-width: 72.917%;
+$showcase-text-left:  13.177%;
 // Botão "contato" do canto inferior direito (#266): a folga que ele pede a quem
 // divide o canto, de lado e de altura, e quanto ele sobe na Home (acima dos
 // links da colagem).

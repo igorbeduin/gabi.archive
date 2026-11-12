@@ -9,6 +9,7 @@ import {
   type DirectoryManifest,
   type ImageFormat,
   imageFormatsOf,
+  isShowcaseMedia,
   type MusicManifest,
   type ShowcaseCase,
 } from './schemas.ts';
@@ -108,7 +109,7 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
   // Cases (`ShowcaseMedia`): imagem pede `<stem>.<fallbackExt>` + formats; vídeo e gif, a chave.
   for (const entry of state.cases ?? []) {
     add(entry.videoPreview, (key) => still(key, [], DEFAULT_IMAGE_FORMATS));
-    for (const item of entry.media) {
+    for (const item of entry.media.filter(isShowcaseMedia)) {
       add(item.src, (key) =>
         item.type === 'image'
           ? still(key, [showcaseFallbackExt(key)], imageFormatsOf(item.formats))

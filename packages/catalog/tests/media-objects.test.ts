@@ -3,12 +3,16 @@ import {
   type ArchiveManifest,
   type ColagensManifest,
   imageFormatsOf,
+  isShowcaseMedia,
   listArchiveEntries,
   listColagensEntries,
   mediaObjectKeys,
   type ShowcaseCase,
   showcaseFallbackExt,
 } from '../src/index';
+
+/** Só as mídias do case (sem os blocos de texto da #348). */
+const mediaOf = (entry: ShowcaseCase) => entry.media.filter(isShowcaseMedia);
 
 const BASE = 'https://media.test';
 const keyOf = (url: string) => url.replace(`${BASE}/`, '');
@@ -181,7 +185,7 @@ describe('mediaObjectKeys (#60) — contrato com o que o site pede', () => {
 
   it('protege cada objeto que um case pede (ShowcaseMedia)', () => {
     const keys = mediaObjectKeys({ cases: [showcase] });
-    for (const item of showcase.media.filter((media) => !media.src.startsWith('http'))) {
+    for (const item of mediaOf(showcase).filter((media) => !media.src.startsWith('http'))) {
       if (item.type !== 'image') {
         expect(keys).toContain(item.src);
         continue;

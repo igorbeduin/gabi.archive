@@ -188,18 +188,41 @@ export const ShowcaseMediaItemSchema = z.object({
   formats: z.array(ImageFormatSchema).optional(),
 });
 
+/**
+ * Bloco de texto entre as mídias do case (#348, ADR 017). Fica na mesma lista `media`: a ordem da
+ * lista é a ordem da página. `title` é opcional (ex.: a ficha técnica do S2 Studio).
+ */
+export const ShowcaseTextItemSchema = z.object({
+  type: z.literal('text'),
+  title: LocalizedTextSchema.optional(),
+  text: LocalizedTextSchema,
+});
+
+/** Um item da página do case: mídia (imagem, vídeo, gif) ou bloco de texto. */
+export const ShowcaseItemSchema = z.discriminatedUnion('type', [
+  ShowcaseMediaItemSchema,
+  ShowcaseTextItemSchema,
+]);
+
 export const ShowcaseCaseSchema = z.object({
   title: localized(z.string().min(1), z.string()),
   slug: ProjectSlugSchema,
   category: z.enum(['branding', 'trabalhos']),
+  /** Só SEO (#348): o texto visível da página vem dos itens `text` de `media`. */
   description: LocalizedTextSchema.optional(),
-  media: z.array(ShowcaseMediaItemSchema),
+  media: z.array(ShowcaseItemSchema),
   videoPreview: MediaKeySchema.optional(),
 });
 
 /** Translatable fields (ADR 013), for `normalizeLocalized` and the migration. */
 export const ARCHIVE_LOCALIZED_PATHS: LocalizedPaths = ['items.*.title', 'items.*.alt'];
-export const SHOWCASE_LOCALIZED_PATHS: LocalizedPaths = ['title', 'description', 'media.*.alt'];
+export const SHOWCASE_LOCALIZED_PATHS: LocalizedPaths = [
+  'title',
+  'description',
+  'media.*.alt',
+  'media.*.title',
+  'media.*.text',
+];
 
 export type ArchiveItem = z.infer<typeof ArchiveItemSchema>;
 export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
@@ -212,7 +235,24 @@ export type MusicTrack = z.infer<typeof MusicTrackSchema>;
 export type MusicMode = z.infer<typeof MusicModeSchema>;
 export type MusicManifest = z.infer<typeof MusicManifestSchema>;
 export type ShowcaseMediaItem = z.infer<typeof ShowcaseMediaItemSchema>;
+export type ShowcaseTextItem = z.infer<typeof ShowcaseTextItemSchema>;
+export type ShowcaseItem = z.infer<typeof ShowcaseItemSchema>;
 export type ShowcaseCase = z.infer<typeof ShowcaseCaseSchema>;
+/** Estreita um item do case para mídia (tudo o que não é bloco de texto). */
+export function isShowcaseMedia<T extends { type: string }>(
+  item: T
+): item is Exclude<T, { type: 'text' }> {
+  return item.type !== 'text';
+}
+/**
+ * O item vira uma seção da página do case: mídia sempre; bloco de texto só com texto ou título
+ * (um bloco recém-criado no admin, vazio, não vira uma tela em branco, #348).
+ */
+export function isVisibleShowcaseItem(
+  item: { type: 'text'; text: string; title?: string } | { type: 'image' | 'video' | 'gif' }
+): boolean {
+  return item.type !== 'text' || item.text.trim() !== '' || Boolean(item.title?.trim());
+}
 /** A case read in one locale (`localizeDocument`). */
 export type ResolvedShowcaseCase = Resolved<ShowcaseCase>;
 

@@ -161,3 +161,103 @@ test.describe('Showcase rendered per request (ADR 011)', () => {
     expect(response?.status()).toBe(404);
   });
 });
+
+/**
+ * #348 / ADR 017 — blocos de texto do case entre as mídias, na ordem da lista `media`. O fixture
+ * de A Leste: imagem → texto (2 parágrafos) → imagem → ficha técnica (com título).
+ */
+test.describe('Showcase text blocks (#348)', () => {
+  test('text blocks are sections between the media, reached by the Observer', async ({ page }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/showcase/a-leste');
+
+    const sections = page.locator('.showcase-section');
+    await expect(sections).toHaveCount(4);
+    await expect(sections.nth(0).locator('.showcase-media')).toHaveCount(1);
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--text/);
+    await expect(sections.nth(2).locator('.showcase-media')).toHaveCount(1);
+    await expect(sections.nth(3)).toHaveClass(/showcase-section--text/);
+
+    const firstText = sections.nth(1).locator('.showcase-text__paragraph');
+    await expect(firstText).toHaveText([
+      'Texto de exemplo do case (fixture da #348).',
+      'Segundo parágrafo do mesmo bloco.',
+    ]);
+    await expect(sections.nth(3).locator('.showcase-text__title')).toHaveText('FICHA TÉCNICA');
+    // A descrição do case continua só no SEO, fora da página.
+    await expect(page.locator('main')).not.toContainText('Case selecionado');
+
+    await waitShowcaseBound(page);
+    await wheelDown(page);
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await expect(firstText.first()).toBeInViewport();
+    await waitShowcaseIdle(page);
+
+    await wheelDown(page);
+    await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await waitShowcaseIdle(page);
+
+    await wheelDown(page);
+    await expect(sections.nth(3)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await expect(sections.nth(3).locator('.showcase-text__title')).toBeInViewport();
+  });
+
+  test('the text box follows the Figma (1400 of 1920, ~253 from the left, #f3f3f3)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/showcase/a-leste');
+
+    const box = await page.locator('.showcase-text').first().boundingBox();
+    expect(box?.width).toBeCloseTo(1400, -1);
+    expect(box?.x).toBeCloseTo(253, -1);
+    await expect(page.locator('.showcase-section--text').first()).toHaveCSS(
+      'background-color',
+      'rgb(243, 243, 243)'
+    );
+  });
+
+  test('with reduced motion, every text block is reachable by native scroll', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/showcase/a-leste');
+
+    const title = page.locator('.showcase-text__title');
+    await title.scrollIntoViewIfNeeded();
+    await expect(title).toBeInViewport();
+    await expect(title).toHaveText('FICHA TÉCNICA');
+  });
+
+  test('a text longer than the screen starts at the top, without the title cut off', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/showcase/a-leste');
+
+    // Só o layout: alonga o texto da ficha técnica no próprio DOM do teste.
+    const box = page.locator('.showcase-text').last();
+    await box.evaluate((el) => {
+      const paragraph = el.querySelector('.showcase-text__paragraph');
+      for (let i = 0; i < 40; i++) {
+        el.append(paragraph?.cloneNode(true) as Node);
+      }
+    });
+    const [boxRect, titleRect] = await Promise.all([
+      box.boundingBox(),
+      box.locator('.showcase-text__title').boundingBox(),
+    ]);
+    expect(boxRect && titleRect).toBeTruthy();
+    // Com `center` puro, o excesso subia além do topo da caixa e o título ficava inalcançável.
+    expect(titleRect?.y ?? -1).toBeGreaterThanOrEqual(boxRect?.y ?? 0);
+  });
+
+  test('the English page shows the English text', async ({ page }) => {
+    await page.goto('/en/showcase/a-leste');
+    await expect(page.locator('.showcase-text__paragraph').first()).toHaveText(
+      'Sample case text (fixture for #348).'
+    );
+    await expect(page.locator('.showcase-text__title')).toHaveText('CREDITS');
+  });
+});

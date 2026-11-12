@@ -11,6 +11,32 @@
       "fullWidth": true,
       "width": 843,
       "height": 578
+    },
+    {
+      "type": "text",
+      "text": {
+        "pt": "Texto de exemplo do case (fixture da #348).\n\nSegundo parágrafo do mesmo bloco.",
+        "en": "Sample case text (fixture for #348).\n\nSecond paragraph of the same block."
+      }
+    },
+    {
+      "type": "image",
+      "src": "hover/a-leste.jpg",
+      "alt": "Prévia placeholder — A Leste",
+      "fullWidth": true,
+      "width": 843,
+      "height": 578
+    },
+    {
+      "type": "text",
+      "title": {
+        "pt": "FICHA TÉCNICA",
+        "en": "CREDITS"
+      },
+      "text": {
+        "pt": "Direção: fixture\nFotografia: fixture",
+        "en": "Direction: fixture\nPhotography: fixture"
+      }
     }
   ],
   "videoPreview": "hover/a-leste.jpg"

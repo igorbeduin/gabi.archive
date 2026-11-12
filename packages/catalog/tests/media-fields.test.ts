@@ -119,7 +119,7 @@ describe('campos de mídia (#206)', () => {
         'colagens.items{}.key',
         'directory.items{}.hover.key',
         'music.items{}.key',
-        'showcase.media[].src',
+        'showcase.media[]|0.src',
         'showcase.videoPreview',
         'site.site.ogImage',
       ].sort()

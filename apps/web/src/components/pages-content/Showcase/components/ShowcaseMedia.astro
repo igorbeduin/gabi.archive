@@ -1,19 +1,34 @@
 ---
 import type { ResolvedShowcaseCase } from '@gabi/catalog';
-import { resolveMediaUrl, showcaseFallbackExt } from '@gabi/catalog';
+import { isVisibleShowcaseItem, resolveMediaUrl, showcaseFallbackExt } from '@gabi/catalog';
 import ResponsiveImage from '@ui/ResponsiveImage/ResponsiveImage.astro';
+import ShowcaseText from './ShowcaseText.astro';
 
-type ShowcaseMedia = ResolvedShowcaseCase['media'][number];
+type ShowcaseItem = ResolvedShowcaseCase['media'][number];
 
 interface Props {
-  media: ShowcaseMedia[];
+  media: ShowcaseItem[];
 }
 
 const { media } = Astro.props;
+const items = media.filter(isVisibleShowcaseItem);
 ---
 
 {
-  media.map((item, index) => {
+  items.map((item, index) => {
+    if (item.type === 'text') {
+      return (
+        <section
+          class:list={[
+            'showcase-section',
+            'showcase-section--text',
+            { 'showcase-section--active': index === 0 },
+          ]}
+        >
+          <ShowcaseText title={item.title} text={item.text} />
+        </section>
+      );
+    }
     const resolvedSrc = resolveMediaUrl(item.src);
     return (
       <section class:list={['showcase-section', { 'showcase-section--active': index === 0 }]}>

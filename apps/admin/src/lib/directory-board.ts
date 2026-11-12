@@ -4,7 +4,6 @@ import {
   type DirectoryItem,
   type DirectoryManifest,
   directorySlugs,
-  localize,
   parseDirectoryManifest,
   parseShowcaseCase,
   resolveMediaImageUrl,
@@ -36,6 +35,7 @@ import {
   escapeHtml,
   leftoverMediaToast,
   moveId,
+  moveItem,
   SAVED_TOAST,
   selectVisible,
   showToast,
@@ -60,6 +60,7 @@ import {
   versionedObjectKey,
   versionedObjectStem,
 } from '@lib/media-keys';
+import { editTextBlock, isTextBlockField, showcaseItemRows } from '@lib/showcase-items';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -291,32 +292,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const src = hoverSrc(item);
     const showcase = caseFor(item);
     const publicUrl = publicHref(`/showcase/${item.slug}`);
-    const mediaRows = showcase.media
-      .map((media, index) => {
-        let thumb = '';
-        try {
-          thumb = resolveMediaImageUrl(media.src);
-        } catch {
-          thumb = media.src;
-        }
-        return `<li class="inspector__media" data-media-index="${index}">
-          ${
-            media.type === 'video'
-              ? `<span class="inspector__media-kind">vídeo</span>`
-              : `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(localize(media.alt, 'pt'))}" />`
-          }
-          <div class="inspector__media-alts">
-            <label><span class="inspector__locale">PT</span>
-              <input type="text" data-field="media-alt" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'pt'))}" aria-label="Alt da mídia (PT)" />
-            </label>
-            <label><span class="inspector__locale">EN</span>
-              <input type="text" data-field="media-alt-en" data-index="${index}" value="${escapeHtml(storedText(media.alt, 'en'))}" placeholder="${EN_FALLBACK_HINT}" aria-label="Alt da mídia (EN)" />
-            </label>
-          </div>
-          <button type="button" data-action="remove-media" data-index="${index}">Remover</button>
-        </li>`;
-      })
-      .join('');
+    const mediaRows = showcaseItemRows(showcase.media);
 
     inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
       <div class="inspector__preview">
@@ -350,6 +326,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         <label class="inspector__label">Adicionar arquivo
           <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-action="add-media" />
         </label>
+        <button type="button" class="board__btn" data-action="add-text">Adicionar texto</button>
+        <p class="inspector__hint">Blocos de texto aparecem na página do projeto na posição da lista (linha em branco separa parágrafos).</p>
       </section>
       <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
     </form>`;
@@ -634,6 +612,27 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
+    if (action === 'add-text' || action === 'move-media-up' || action === 'move-media-down') {
+      const item = selectedId ? manifest.items[selectedId] : null;
+      if (!item) {
+        return;
+      }
+      const showcase = caseFor(item);
+      if (action === 'add-text') {
+        showcase.media = [...showcase.media, { type: 'text', text: '' }];
+      } else {
+        const index = Number(target.dataset.index);
+        const next = moveItem(showcase.media, index, action === 'move-media-up' ? -1 : 1);
+        if (next === showcase.media) {
+          return;
+        }
+        showcase.media = next;
+      }
+      markDirty();
+      renderInspector();
+      return;
+    }
+
     if (action === 'remove-media') {
       const item = selectedId ? manifest.items[selectedId] : null;
       if (!item) {
@@ -833,6 +832,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
   root.addEventListener('input', (event) => {
     const field = event.target;
+    if (field instanceof HTMLTextAreaElement) {
+      editTextBlockField(field);
+      return;
+    }
     if (!(field instanceof HTMLInputElement)) {
       return;
     }
@@ -916,25 +919,31 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    if (field.dataset.field === 'media-alt') {
+    if (field.dataset.field === 'media-alt' || field.dataset.field === 'media-alt-en') {
       const index = Number(field.dataset.index);
-      const showcase = caseFor(item);
-      if (showcase.media[index]) {
-        showcase.media[index].alt = setLocalized(showcase.media[index].alt, 'pt', field.value);
+      const media = caseFor(item).media[index];
+      if (media && media.type !== 'text') {
+        const locale = field.dataset.field === 'media-alt' ? 'pt' : 'en';
+        media.alt = setLocalized(media.alt, locale, field.value);
         markDirty();
       }
       return;
     }
 
-    if (field.dataset.field === 'media-alt-en') {
-      const index = Number(field.dataset.index);
-      const showcase = caseFor(item);
-      if (showcase.media[index]) {
-        showcase.media[index].alt = setLocalized(showcase.media[index].alt, 'en', field.value);
-        markDirty();
-      }
-    }
+    editTextBlockField(field);
   });
+
+  /** Título e texto de um bloco de texto do case (#348), em PT ou EN. */
+  function editTextBlockField(field: HTMLInputElement | HTMLTextAreaElement) {
+    const kind = field.dataset.field;
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
+    const block = item ? caseFor(item).media[Number(field.dataset.index)] : undefined;
+    if (!isTextBlockField(kind) || block?.type !== 'text') {
+      return;
+    }
+    editTextBlock(block, kind, field.value);
+    markDirty();
+  }
 
   root.addEventListener('change', async (event) => {
     const field = event.target;

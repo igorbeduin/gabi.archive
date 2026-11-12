@@ -3,11 +3,16 @@ import {
   archiveFormatsOf,
   DEFAULT_IMAGE_FORMATS,
   imageFormatsOf,
+  isShowcaseMedia,
   listArchiveEntries,
   parseArchiveManifest,
   parseShowcaseCase,
+  type ShowcaseCase,
 } from '../src/index';
 import { planArchive } from '../src/ingest/plan-archive.ts';
+
+/** Só as mídias do case (sem os blocos de texto da #348). */
+const mediaOf = (entry: ShowcaseCase) => entry.media.filter(isShowcaseMedia);
 
 /** #41 — o manifesto diz quais derivados existem ao lado de cada still. */
 function archive(items: Record<string, Record<string, unknown>>) {
@@ -77,7 +82,7 @@ describe('image formats', () => {
       category: 'branding',
       media: [{ type: 'image', src: 'showcase/langart-x.png', alt: '', formats: ['webp'] }],
     });
-    expect(parsed.media[0].formats).toEqual(['webp']);
+    expect(mediaOf(parsed)[0].formats).toEqual(['webp']);
   });
 
   it('prune only lists objects that exist for a dropped item', () => {

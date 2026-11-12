@@ -288,6 +288,7 @@ describe('classifyRisk', () => {
       ['scripts/dev-all.test.mjs', 'teste do `dev:all` local'],
       ['apps/web/README.md', 'documentação'],
       ['apps/admin/README.md', 'documentação'],
+      ['apps/admin/DESIGN.md', 'documentação de design do admin (#378)'],
       ['apps/admin/.env.example', 'exemplo de env, sem segredo'],
       [
         'observability/grafana/',

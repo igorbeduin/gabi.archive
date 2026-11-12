@@ -395,7 +395,8 @@
 
 .inspector__label input,
 .inspector__label textarea,
-.inspector__media-alts input {
+.inspector__media-alts input,
+.inspector__media-alts textarea {
   padding: 0.45rem 0.55rem;
   border: 1px solid rgba(245, 245, 240, 0.16);
   background: #111;
@@ -458,7 +459,7 @@
 
 .inspector__media {
   display: grid;
-  grid-template-columns: 48px 1fr auto;
+  grid-template-columns: 48px 1fr auto auto;
   gap: 0.45rem;
   align-items: center;
   margin-bottom: 0.45rem;
@@ -478,8 +479,24 @@
   gap: 0.3rem;
 }
 
-.inspector__media-alts input {
+.inspector__media-alts input,
+.inspector__media-alts textarea {
   min-width: 0;
+}
+
+// Bloco de texto do case (#348): o parágrafo corre em várias linhas.
+.inspector__media-alts textarea {
+  resize: vertical;
+}
+
+.inspector__media-order {
+  display: flex;
+  flex-direction: column;
+}
+
+.inspector__media button:disabled {
+  color: rgba(245, 245, 240, 0.3);
+  cursor: default;
 }
 
 .inspector__media img {

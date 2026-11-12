@@ -1,0 +1,66 @@
+import type { ShowcaseItem, ShowcaseTextItem } from '@gabi/catalog';
+import { describe, expect, it } from 'vitest';
+import { moveItem } from '../../src/lib/board-ui';
+import { editTextBlock, isTextBlockField, showcaseItemRows } from '../../src/lib/showcase-items';
+
+/** Blocos de texto do case no inspector do admin (#348). */
+
+describe('editTextBlock', () => {
+  it('grava texto e título em PT e EN sem apagar o outro idioma', () => {
+    const block: ShowcaseTextItem = { type: 'text', text: '' };
+    editTextBlock(block, 'text-body', 'Olá');
+    editTextBlock(block, 'text-body-en', 'Hello');
+    editTextBlock(block, 'text-title', 'FICHA');
+    editTextBlock(block, 'text-title-en', 'CREDITS');
+    expect(block).toEqual({
+      type: 'text',
+      text: { pt: 'Olá', en: 'Hello' },
+      title: { pt: 'FICHA', en: 'CREDITS' },
+    });
+  });
+
+  it('título vazio nos dois idiomas sai do documento', () => {
+    const block: ShowcaseTextItem = { type: 'text', title: 'FICHA', text: 'x' };
+    editTextBlock(block, 'text-title', '');
+    expect(block).toEqual({ type: 'text', text: 'x' });
+  });
+
+  it('só os campos do bloco de texto são aceitos', () => {
+    expect(isTextBlockField('text-body-en')).toBe(true);
+    expect(isTextBlockField('media-alt')).toBe(false);
+    expect(isTextBlockField(undefined)).toBe(false);
+  });
+});
+
+describe('moveItem', () => {
+  it('troca com o vizinho e devolve a mesma lista fora dos limites', () => {
+    const list = ['a', 'b', 'c'];
+    expect(moveItem(list, 2, -1)).toEqual(['a', 'c', 'b']);
+    expect(moveItem(list, 0, -1)).toBe(list);
+    expect(moveItem(list, 2, 1)).toBe(list);
+    expect(moveItem(list, 3, -1)).toBe(list);
+    expect(moveItem(list, Number.NaN, 1)).toBe(list);
+  });
+});
+
+describe('showcaseItemRows', () => {
+  const items: ShowcaseItem[] = [
+    { type: 'video', src: 'showcase/x-01.mp4', alt: 'Vídeo', fullWidth: true },
+    { type: 'text', title: 'FICHA', text: '<script>alert(1)</script>' },
+  ];
+
+  it('uma linha por item, com o bloco de texto marcado e os botões de ordem nos limites', () => {
+    const html = showcaseItemRows(items);
+    expect(html.match(/<li /g)).toHaveLength(2);
+    expect(html).toContain('data-media-text');
+    expect(html).toMatch(/data-action="move-media-up" data-index="0"[^>]*disabled/);
+    expect(html).toMatch(/data-action="move-media-down" data-index="1"[^>]*disabled/);
+    expect(html).not.toMatch(/data-action="move-media-down" data-index="0"[^>]*disabled/);
+  });
+
+  it('o texto do banco é escapado, nunca vira HTML', () => {
+    const html = showcaseItemRows(items);
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+});

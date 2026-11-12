@@ -129,12 +129,19 @@ test.describe('Home como no Figma (#352, #375)', () => {
       { x: 372, y: 140, width: 200, height: 212 },
       'DESIGNER GRÁFICO'
     );
-    await expect(page.locator(`${item('text-designer')} .starred-label__text`)).toHaveText(
-      'DESIGNERGRÁFICO'
-    );
-    await expect(page.locator(`${item('text-artista')} .starred-label__text`)).toHaveText(
-      'ARTISTAMULTIMÍDIA'
-    );
+    for (const [id, text] of [
+      ['text-designer', 'DESIGNER GRÁFICO'],
+      ['text-artista', 'ARTISTA MULTIMÍDIA'],
+    ] as const) {
+      const label = page.locator(`${item(id)} .starred-label__text`);
+      await expect(label).toHaveText(text);
+      await expect(label).toHaveClass(/visually-hidden/);
+      expect((await label.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+      await expect(page.locator(`${item(id)} .starred-label__image`)).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    }
 
     // Dica centrada, começando em y 866. No Figma ela mede 489,6 de largura (Archivo Narrow
     // 28 px); com a fonte atual, 23 px dá a mesma largura (#375).

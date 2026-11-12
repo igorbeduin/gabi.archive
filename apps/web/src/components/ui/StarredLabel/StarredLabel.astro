@@ -19,7 +19,10 @@ import './StarredLabel.styles.scss';
 interface Props {
   /** Stacked lines (e.g. `['DESIGNER', 'GRÁFICO']`). */
   lines: readonly string[];
-  /** Label drawn as one picture (star + lettering), with its intrinsic size. */
+  /**
+   * Label drawn as one picture (star + lettering), with its intrinsic size. `src` must be a
+   * static path of the site (`/images/…`), never a value from the database or the URL.
+   */
   image?: { src: string; width: number; height: number };
   class?: string;
 }
@@ -53,6 +56,6 @@ const rootClass = ['starred-label', image && 'starred-label--image', className]
     )
   }
   <p class:list={['starred-label__text collage__text-label', image && 'visually-hidden']}>
-    {lines.map((line) => <span>{line}</span>)}
+    {lines.map((line, i) => (i === 0 ? <span>{line}</span> : <>{' '}<span>{line}</span></>))}
   </p>
 </div>

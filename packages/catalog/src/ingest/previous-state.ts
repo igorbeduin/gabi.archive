@@ -14,7 +14,7 @@ import {
 } from '../schemas.ts';
 
 /**
- * Estado atual do banco que o ingest preserva (títulos, alts, tooltips
+ * Estado atual do banco que o ingest preserva (títulos e tooltips
  * editados no admin). Vem do R2, a fonte de verdade (#46, ADR 011): o mirror
  * local pode estar atrás do que o admin salvou.
  */

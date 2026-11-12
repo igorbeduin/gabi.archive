@@ -11,7 +11,7 @@
  * (`packages/catalog/db`, a versioned test fixture) is written only with
  * `--offline` or `GABI_DB_DIR` (#91).
  *
- * The previous state (titles, alts and tooltips edited in the admin) is read
+ * The previous state (titles and tooltips edited in the admin) is read
  * from R2 — the source of truth — not from the mirror (#46). `--offline`
  * reads the mirror instead and cannot be combined with `--push`.
  *

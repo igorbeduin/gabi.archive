@@ -46,7 +46,7 @@
 
   // Dica e menu têm a largura do quadro de desenho, não a da janela: com a Home encolhida
   // (#330), o menu não quebra linha e a escala conta a largura inteira dele (#352).
-  @media (min-width: $bp-tablet) {
+  @media (min-width: #{$bp-tablet + 1px}) {
     &--hint,
     &--nav {
       width: $home-frame-width;

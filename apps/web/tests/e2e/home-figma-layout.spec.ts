@@ -269,4 +269,17 @@ test.describe('Home como no Figma (#352)', () => {
       expect(link.bottom).toBeLessThanOrEqual(657);
     }
   });
+
+  test('em 768 px (sem a escala da #330), dica e menu ficam na largura da janela', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    await settleHome(page);
+
+    for (const id of ['hint', 'nav']) {
+      const box = await boxOf(page, `[data-home-section="${id}"]`);
+      expect(box.width, id).toBeLessThanOrEqual(768);
+    }
+  });
 });

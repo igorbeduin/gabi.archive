@@ -29,7 +29,7 @@ const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+
     {mediaBaseUrl && <link rel="preconnect" href={mediaBaseUrl} crossorigin />}
     <SeoHead title={title} description={description} noindex />
   </head>
-  <body class="bg-dark" data-path={Astro.url.pathname} data-public-origin={publicSiteOrigin || undefined}>
+  <body data-path={Astro.url.pathname} data-public-origin={publicSiteOrigin || undefined}>
     <div class="admin-app">
       <AdminNav />
       <main id="main-content" class="admin-shell">

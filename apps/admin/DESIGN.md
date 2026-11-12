@@ -1,0 +1,52 @@
+# Design do admin — "Mesa de luz"
+
+Base visual do painel de mídia (`apps/admin`), escolhida pelo dono em 12/11/2026: a direção 01 "Mesa de luz", misturada com a 02 "Planilha" (#378). O quadro novo do Acervo é a #379 e os Guias, a #380.
+
+## Modo
+
+**Contido.** É um painel de trabalho, não uma vitrine: fundo claro e neutro, uma folha branca para o que se edita, nenhuma animação além do toast. A marca aparece em poucos pontos, e cada um tem um papel. O site público (`apps/web`) tem a própria linguagem; o admin só lê os tokens dele.
+
+## Tokens
+
+Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do admin aponta para `packages/styles/_variables.scss`, que o admin **nunca** altera.
+
+| Token | Valor | Papel |
+| :--- | :--- | :--- |
+| `$admin-bg` | `#f2f2f2` (`$color-bg-light`) | Fundo da página e do menu |
+| `$admin-sheet` | `#ffffff` | Folha: ficha, cards, campos, seções, toast |
+| `$admin-selection` | `#fdeef4` | Fundo do card marcado para ação em lote |
+| `$admin-text` | `#1a1a1a` (`$color-text-dark`) | Texto |
+| `$admin-text-muted` | `#5f5f5a` | Texto secundário, rótulos dos grupos do menu |
+| `$admin-text-pink` | `#a3134d` | Texto rosa: avisos, links, "Apagar", "Ver site" |
+| `$admin-text-ok` | `#1f7a3a` | Estado bom ("R2 conectado") |
+| `$admin-border-field` | `#8a8a85` | Borda de campo e botão (>= 3:1 contra o branco) |
+| `$admin-divider` / `$admin-divider-soft` | `#c9c9c3` / `#e2e2de` | Divisórias |
+| `$admin-accent` | `#e8528a` (`$color-accent`) | Rosa da marca (ver regra abaixo) |
+| `$admin-on-accent` | `#1a1a1a` | Texto sobre o rosa da marca (Salvar, 4,98:1, #372) |
+| `$admin-focus` | `#1a1a1a` | Contorno de 2px do `:focus-visible` |
+| `$admin-target` | `44px` | Altura mínima de botões, campos e itens do menu |
+
+Fonte: Aptos (`$font-body`), regular 400 e bold 700. Títulos também em Aptos bold.
+
+## Escala de espaço
+
+Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px. Raio padrão `$admin-radius` (6px).
+
+## Regras
+
+- **Rosa da marca só em seleção, item ativo e Salvar.** `$admin-accent` é o quadradinho de 8 × 8 px do item ativo do menu, a borda do card selecionado e o fundo do botão Salvar. Nunca é cor de texto.
+- **Texto rosa é sempre `#a3134d`** (`$admin-text-pink`, >= 7:1 sobre o branco).
+- Nenhum par texto/fundo abaixo de 4,5:1. O teste `tests/unit/admin-contrast.test.ts` mede cada `color` das folhas do admin contra o fundo em que ela pode cair e reprova cor literal (hex, `rgb`) fora do arquivo de tokens.
+- Item ativo do menu: bold, o quadradinho rosa e `aria-current="page"`, sem fundo colorido.
+- Link que abre em nova aba leva o ícone SVG inline de seta diagonal (nunca o caractere ↗, que alguns sistemas desenham como emoji) e diz isso ao leitor de tela.
+- Sem biblioteca de componentes, framework CSS, outra fonte ou pacote de ícones.
+
+## Menu
+
+Três grupos, com rótulo de 12px em `$admin-text-muted`:
+
+- **Conteúdo:** Acervo, Colagens, Branding, Trabalhos, Música
+- **Página:** Sobre e contato
+- **Manutenção:** Limpeza, Métricas (escondido até a URL chegar, #162)
+
+"Ver site" fica no pé do menu.

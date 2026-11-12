@@ -125,7 +125,11 @@ test.describe('Acervo como no Figma (#356)', () => {
     await expect(item).toHaveCSS('box-shadow', 'none');
   });
 
-  test('peça cresce ~10% no hover e no foco, sem mexer nas vizinhas (#396)', async ({ page }) => {
+  test('peça cresce ~10% no hover e no foco, sem mexer nas vizinhas (#396)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'hover só em aparelho com hover de verdade');
     await page.goto('/archive');
     const items = page.locator('[data-archive-set] .archive-gallery__row--top .archive-item');
     const item = items.first();
@@ -265,6 +269,7 @@ test.describe('Acervo como no Figma (#356)', () => {
 
 test.describe('Acervo sem hover (toque, #396)', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
+  test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
 
   test('tocar numa peça não deixa ela ampliada', async ({ page }) => {
     await page.goto('/archive');
@@ -273,11 +278,11 @@ test.describe('Acervo sem hover (toque, #396)', () => {
     await expect(item).toBeVisible();
     const piece = item.locator('.archive-item__piece');
 
-    // O toque abre o Lightbox; ao fechá-lo, o dedo "ficou" sobre a peça.
+    // O toque abre o Lightbox; fecha pelo X, também com toque.
     await piece.tap();
     const dialog = page.locator('[data-archive-lightbox]');
     await expect(dialog).toHaveJSProperty('open', true);
-    await page.keyboard.press('Escape');
+    await dialog.locator('[data-archive-lightbox-close]').tap();
     await expect(dialog).toHaveJSProperty('open', false);
     // O celular emula o hover depois do toque (eventos de mouse de
     // compatibilidade), e o `tap` do Playwright não: o mouse sobre a peça faz

@@ -2,12 +2,16 @@
 /**
  * NavMenu — flor-trigger + NavDrawer.
  *
- * A flor PNG é rosa. `.nav-trigger--light` aplica `brightness(2)` para
- * ficar branca em fundos escuros (`dark` / Contato) e no rosa do About.
- * Sem contorno/halo no trigger — os outliers coloridos ficam nos links
- * do drawer (HaloTitle), não na flor.
+ * Tamanho e posição do Figma (#355): em 1920 × 1080, a flor fica em (74, 67),
+ * 218 × 195 (tokens `$nav-flower-*`). Variantes (tela `ICONES MENU` do Figma):
+ * - rosa preenchida (o PNG) no fundo claro: Archive, Branding, Trabalhos, cases;
+ * - contorno preto sem preenchimento no rosa do About (`--outline-dark`);
+ * - contorno branco no fundo escuro de Contato e 404 (`--outline-light`).
+ * Os contornos saem do mesmo PNG por um filtro SVG (silhueta + letras), sem
+ * outro arquivo de imagem. Sem halo no trigger: os halos ficam nos links.
  */
 import { ui } from '../../../lib/i18n';
+import { flowerVariantClass } from '../../../lib/nav-flower';
 import NavDrawer from '../NavDrawer/NavDrawer.astro';
 
 interface Props {
@@ -18,20 +22,59 @@ interface Props {
 }
 
 const { bgColor = 'light', currentHref } = Astro.props;
-const useLightFlower = bgColor === 'dark' || bgColor === 'pink';
 const t = ui(Astro.locals.locale);
 ---
 
 <div class="nav-menu-wrapper">
     <button
-        class:list={['nav-trigger', { 'nav-trigger--light': useLightFlower }]}
+        class:list={['nav-trigger', flowerVariantClass(bgColor)]}
         id="nav-trigger"
         aria-label={t.navMenu.open}
         aria-expanded="false"
         aria-controls="nav-drawer"
     >
-        <img src="/images/flor-menu.png" alt="" class="nav-trigger__icon" />
+        <img
+            src="/images/flor-menu.png"
+            alt=""
+            width="512"
+            height="458"
+            class="nav-trigger__icon"
+        />
     </button>
+    {/*
+      Contorno da flor (#355): borda da silhueta (alpha − alpha erodido) somada às
+      letras pretas do PNG (alpha = 1 − luminância, cortado em 0,5), pintadas na
+      cor do `feFlood`. O raio está em px do ícone já redimensionado.
+    */}
+    <svg class="nav-trigger__filters" aria-hidden="true" focusable="false" width="0" height="0">
+        <defs>
+            {[
+                { id: 'nav-flower-outline-dark', color: '#1a1a1a' },
+                { id: 'nav-flower-outline-light', color: '#f5f5f0' },
+            ].map(({ id, color }) => (
+                <filter id={id} x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+                    <feMorphology in="SourceAlpha" operator="erode" radius="2.5" result="inner" />
+                    <feComposite in="SourceAlpha" in2="inner" operator="out" result="edge" />
+                    <feColorMatrix
+                        in="SourceGraphic"
+                        type="matrix"
+                        values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.333 -0.333 -0.333 0 1"
+                        result="ink"
+                    />
+                    <feComponentTransfer in="ink" result="inkHard">
+                        <feFuncA type="discrete" tableValues="0 1" />
+                    </feComponentTransfer>
+                    <feComposite in="inkHard" in2="SourceAlpha" operator="in" result="letters" />
+                    <feMerge result="lines">
+                        <feMergeNode in="edge" />
+                        <feMergeNode in="letters" />
+                    </feMerge>
+                    <feFlood flood-color={color} />
+                    <feComposite in2="lines" operator="in" />
+                </filter>
+            ))}
+        </defs>
+    </svg>
     <NavDrawer currentHref={currentHref} />
 </div>
 
@@ -39,6 +82,7 @@ const t = ui(Astro.locals.locale);
     import { gsap } from "gsap";
     import { isHomePath } from "../../../lib/i18n";
     import { applyDrawerCurrentState } from "../../../lib/nav-current";
+    import { FLOWER_VARIANT_CLASSES, flowerVariantClass } from "../../../lib/nav-flower";
 
     function initNavMenu() {
         const trigger = document.getElementById("nav-trigger");
@@ -167,10 +211,11 @@ const t = ui(Astro.locals.locale);
         function syncBgColorState() {
             // NavMenu é transition:persist — a prop SSR só vale no 1º paint.
             // Layout espelha o fundo em body[data-bg-color]; relê a cada
-            // astro:page-load. Flor branca em `dark` (Contato) e `pink` (About).
-            const pageBg = document.body.dataset.bgColor;
-            const light = pageBg === 'dark' || pageBg === 'pink';
-            trigger?.classList.toggle('nav-trigger--light', light);
+            // astro:page-load e troca a variante da flor (#355).
+            const variant = flowerVariantClass(document.body.dataset.bgColor);
+            for (const cls of FLOWER_VARIANT_CLASSES) {
+                trigger?.classList.toggle(cls, cls === variant);
+            }
         }
 
         function syncHomeVisibility() {
@@ -240,32 +285,41 @@ const t = ui(Astro.locals.locale);
             pointer-events: none;
         }
 
-        // Celular (#294): o drawer vira coluna e, mesmo fechado, ocupa espaço.
-        // Centrada nele, a flor desceria; pelo topo, fica onde sempre esteve.
-        @media (max-width: $bp-tablet) {
-            align-items: flex-start;
-        }
+        // Pelo topo: no Figma a linha do menu aberto começa abaixo do topo da
+        // flor (#355, `NavDrawer`); no celular o drawer vira coluna (#294) e,
+        // centrada nele, a flor desceria.
+        align-items: flex-start;
+    }
+
+    .nav-trigger__filters {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
     }
 
     .nav-trigger {
         background: none;
         border: none;
         cursor: pointer;
-        padding: 8px;
+        padding: 0;
         pointer-events: auto;
         transition: transform $transition-fast $ease-default;
         &:hover {
             transform: scale(1.1);
         }
         &__icon {
-            width: 120px;
-            height: 120px;
-            object-fit: contain;
-            transition: width $transition-default $ease-default, height $transition-default $ease-default;
+            display: block;
+            width: $nav-flower-width;
+            height: auto;
         }
 
-        &--light &__icon {
-            filter: brightness(2);
+        &--outline-dark &__icon {
+            filter: url('#nav-flower-outline-dark');
+        }
+
+        &--outline-light &__icon {
+            filter: url('#nav-flower-outline-light');
         }
     }
 </style>

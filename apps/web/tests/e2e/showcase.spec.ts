@@ -1,4 +1,7 @@
-import { expect, test } from './fixtures/test';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, type Locator, type Page, test } from './fixtures/test';
 
 async function wheelDown(page: import('@playwright/test').Page) {
   await page.evaluate(() => {
@@ -263,15 +266,33 @@ test.describe('Showcase text blocks (#348)', () => {
 });
 
 /**
- * #357 (decisão do dono de 12/11/2026) — mídia de ponta a ponta: sem margem lateral, ocupando a
- * largura toda; mais alta que a tela na largura toda, fica contida na altura, centralizada e sem
- * corte. A mídia do fixture é um PNG quadrado: numa tela estreita ela encosta nas laterais, numa
- * tela larga encosta em cima e embaixo. Mede o retângulo pintado (`object-fit: contain`).
+ * #391 (decisão do dono de 12/11/2026, sobre a caixa de ponta a ponta do #357): a mídia cobre a tela
+ * quando o corte fica em até 10% (`SHOWCASE_COVER_MAX_CROP`); senão fica contida, inteira e
+ * centralizada. O fixture serve um PNG 8×8 para toda imagem do R2; para langart (1920×1080 no
+ * catálogo) a spec serve um PNG 16:9, para o corte medido ser o de verdade. Mede o retângulo pintado.
  */
-test.describe('Showcase edge-to-edge media (#357)', () => {
-  async function paintedRect(page: import('@playwright/test').Page) {
-    const img = page.locator('.showcase-section--active .showcase-media__image img');
+test.describe('Showcase media fit (#391)', () => {
+  const PNG_16x9 = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'fixtures/r2-image-16x9.png')
+  );
+
+  async function serveLangart16x9(page: Page) {
+    await page.route(/\/showcase\/langart\.(png|webp|avif)$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: PNG_16x9 })
+    );
+  }
+
+  /** O `img` da mídia ativa, já carregado e com o enquadramento decidido. */
+  async function activeImage(page: Page, fit: 'cover' | 'contain') {
+    const box = page.locator('.showcase-section--active .showcase-media');
+    await expect(box).toHaveAttribute('data-fit', fit);
+    const img = box.locator('img');
     await expect(img).toHaveAttribute('data-loaded', 'true');
+    await expect(img).toHaveCSS('object-fit', fit);
+    return img;
+  }
+
+  async function paintedRect(img: Locator) {
     return img.evaluate((el: HTMLImageElement) => {
       const box = el.getBoundingClientRect();
       const fit = getComputedStyle(el).objectFit;
@@ -283,35 +304,131 @@ test.describe('Showcase edge-to-edge media (#357)', () => {
       const height = el.naturalHeight * scale;
       const left = box.left + (box.width - width) / 2;
       const top = box.top + (box.height - height) / 2;
-      return { left, top, right: left + width, bottom: top + height };
+      return {
+        left,
+        top,
+        width,
+        height,
+        right: left + width,
+        bottom: top + height,
+        natural: el.naturalWidth / el.naturalHeight,
+      };
     });
   }
 
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-    test(`fills the width on a narrow screen and the height on a wide one (${reducedMotion})`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ reducedMotion });
+    test.describe(`(${reducedMotion})`, () => {
+      test.beforeEach(async ({ page }) => {
+        await page.emulateMedia({ reducedMotion });
+        await serveLangart16x9(page);
+      });
 
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto('/showcase/leticia-piercer');
-      const narrow = await paintedRect(page);
-      expect(narrow.left).toBeCloseTo(0, 0);
-      expect(narrow.right).toBeCloseTo(390, 0);
-      expect(narrow.top).toBeGreaterThanOrEqual(0);
-      expect(narrow.bottom).toBeLessThanOrEqual(844);
-      // Centralizada na altura.
-      expect(narrow.top).toBeCloseTo(844 - narrow.bottom, 0);
+      test('a 16:9 media covers exactly a 1920×1080 screen', async ({ page }) => {
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        await page.goto('/showcase/langart');
+        const rect = await paintedRect(await activeImage(page, 'cover'));
+        // A rota pegou: o arquivo servido é 16:9, não o PNG 8×8 do fixture.
+        expect(rect.natural).toBeCloseTo(16 / 9, 3);
+        expect(Math.abs(rect.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rect.top)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rect.right - 1920)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rect.bottom - 1080)).toBeLessThanOrEqual(1);
+      });
 
-      await page.setViewportSize({ width: 1280, height: 720 });
-      await page.goto('/showcase/leticia-piercer');
-      const wide = await paintedRect(page);
-      expect(wide.top).toBeCloseTo(0, 0);
-      expect(wide.bottom).toBeCloseTo(720, 0);
-      // Sem corte e centralizada na largura.
-      expect(wide.left).toBeGreaterThanOrEqual(0);
-      expect(wide.right).toBeLessThanOrEqual(1280);
-      expect(wide.left).toBeCloseTo(1280 - wide.right, 0);
+      test('a square media stays contained and centred on 1920×1080', async ({ page }) => {
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        await page.goto('/showcase/catarine-camargo');
+        const rect = await paintedRect(await activeImage(page, 'contain'));
+        expect(rect.width).toBeCloseTo(1080, 0);
+        expect(rect.height).toBeCloseTo(1080, 0);
+        expect(rect.left).toBeCloseTo(420, 0);
+        expect(rect.top).toBeCloseTo(0, 0);
+      });
+
+      test('on 1280×657, 16:9 covers with a small crop and the square stays contained', async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1280, height: 657 });
+        await page.goto('/showcase/langart');
+        const cover = await paintedRect(await activeImage(page, 'cover'));
+        expect(cover.width).toBeCloseTo(1280, 0);
+        expect(cover.height).toBeCloseTo(720, 0);
+        expect(cover.left).toBeLessThanOrEqual(0.5);
+        expect(cover.top).toBeLessThanOrEqual(0.5);
+        expect(cover.right).toBeGreaterThanOrEqual(1279.5);
+        expect(cover.bottom).toBeGreaterThanOrEqual(656.5);
+        // Corte de no máximo 10% da mídia.
+        expect(1 - 657 / cover.height).toBeLessThanOrEqual(0.1);
+
+        await page.goto('/showcase/catarine-camargo');
+        const contain = await paintedRect(await activeImage(page, 'contain'));
+        expect(contain.width).toBeCloseTo(657, 0);
+        expect(contain.left).toBeCloseTo(311.5, 0);
+      });
+
+      test('on a phone, the 16:9 media is contained, full width and centred', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/showcase/langart');
+        const rect = await paintedRect(await activeImage(page, 'contain'));
+        expect(rect.left).toBeCloseTo(0, 0);
+        expect(rect.right).toBeCloseTo(390, 0);
+        expect(rect.top).toBeGreaterThanOrEqual(0);
+        expect(rect.bottom).toBeLessThanOrEqual(844);
+        expect(rect.top).toBeCloseTo(844 - rect.bottom, 0);
+      });
+
+      test('resizing the window switches cover to contain without reloading', async ({ page }) => {
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        await page.goto('/showcase/langart');
+        await activeImage(page, 'cover');
+        await page.setViewportSize({ width: 390, height: 844 });
+        const rect = await paintedRect(await activeImage(page, 'contain'));
+        expect(rect.right).toBeCloseTo(390, 0);
+      });
     });
   }
+
+  test('the floating controls stay on top of a media that covers the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.route('**/catalogs/music.manifest.json', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: JSON.stringify({
+          version: 1,
+          catalog: 'music',
+          mode: 'loop',
+          order: ['lullaby'],
+          items: {
+            lullaby: { id: 'lullaby', key: 'music/lullaby.mp3', title: 'Lullaby', ext: 'mp3' },
+          },
+        }),
+      })
+    );
+    await serveLangart16x9(page);
+    await page.goto('/showcase/langart');
+    await activeImage(page, 'cover');
+
+    const controls = [
+      '#return-button',
+      '#nav-trigger',
+      '[data-locale-switch]',
+      '[data-music-toggle]',
+    ];
+    for (const selector of controls) {
+      const control = page.locator(selector);
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box, selector).toBeTruthy();
+      const onTop = await control.evaluate(
+        (el, point) => {
+          const hit = document.elementFromPoint(point.x, point.y);
+          return hit !== null && el.contains(hit);
+        },
+        { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 }
+      );
+      expect(onTop, selector).toBe(true);
+    }
+  });
 });

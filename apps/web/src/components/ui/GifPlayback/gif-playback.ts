@@ -3,10 +3,15 @@
  *
  * By default, fetch + gifuct-js decode are deferred until the first play request
  * so paused instances keep a lightweight static `<img>` (poster / frame 0) only.
+ *
+ * Também toca WebP animado com alpha (#29), quadro a quadro pelo `ImageDecoder`
+ * (`animated-webp.ts`). Sem `ImageDecoder` no navegador, o WebP toca no próprio `<img>`:
+ * ao tocar, o `src` vira o arquivo animado; ao parar, volta ao poster (quadro 0).
  */
 
 import { decompressFrames, type ParsedFrame, parseGIF } from 'gifuct-js';
 import { homePerfRecord, homePerfTimeAsync, isHomePerfEnabled } from '../../../lib/home-perf';
+import { createWebpFrameSource, isWebp, isWebpUrl, supportsImageDecoder } from './animated-webp';
 
 export const GIF_PLAYBACK_EVENTS = {
   play: 'gif-playback:play',
@@ -16,6 +21,15 @@ export const GIF_PLAYBACK_EVENTS = {
 
 export type GifPlaybackSetDetail = {
   playing: boolean;
+};
+
+/** Quadros prontos para pintar no canvas: GIF (gifuct-js) ou WebP animado (`ImageDecoder`). */
+export type FrameSource = {
+  width: number;
+  height: number;
+  delaysMs: readonly number[];
+  draw: (ctx: CanvasRenderingContext2D, frameIndex: number) => void;
+  dispose: () => void;
 };
 
 export type GifPlaybackController = {
@@ -178,9 +192,28 @@ export function resolveGifSrc(el: HTMLElement, img: HTMLImageElement): string {
   return img.currentSrc || img.src;
 }
 
-async function loadGifFrames(
-  src: string
-): Promise<{ frames: ParsedFrame[]; width: number; height: number }> {
+function createGifFrameSource(buffer: ArrayBuffer): FrameSource {
+  const parsed = parseGIF(buffer);
+  const frames = decompressFrames(parsed, true);
+  const width = parsed.lsd.width;
+  const height = parsed.lsd.height;
+  return {
+    width,
+    height,
+    delaysMs: frames.map((frame) => gifDelayToMs(frame.delay)),
+    draw: (ctx, frameIndex) => compositeGifThroughFrame(ctx, frames, frameIndex, width, height),
+    dispose: () => {},
+  };
+}
+
+async function decodeFrameSource(buffer: ArrayBuffer): Promise<FrameSource> {
+  if (isWebp(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 12)))) {
+    return createWebpFrameSource(buffer, gifDelayToMs);
+  }
+  return createGifFrameSource(buffer);
+}
+
+async function loadFrameSource(src: string): Promise<FrameSource> {
   const label = src.split('/').pop() || src;
 
   const run = async () => {
@@ -194,8 +227,7 @@ async function loadGifFrames(
     const fetchMs = performance.now() - fetchStart;
 
     const decodeStart = performance.now();
-    const parsed = parseGIF(buffer);
-    const frames = decompressFrames(parsed, true);
+    const source = await decodeFrameSource(buffer);
     const decodeMs = performance.now() - decodeStart;
 
     if (isHomePerfEnabled()) {
@@ -204,21 +236,28 @@ async function loadGifFrames(
         src: label,
       });
       homePerfRecord(`gif:decode:${label}`, decodeMs, {
-        frames: frames.length,
-        w: parsed.lsd.width,
-        h: parsed.lsd.height,
+        frames: source.delaysMs.length,
+        w: source.width,
+        h: source.height,
         bytes: buffer.byteLength,
       });
     }
 
-    return {
-      frames,
-      width: parsed.lsd.width,
-      height: parsed.lsd.height,
-    };
+    return source;
   };
 
   return homePerfTimeAsync(`gif:total:${label}`, run, { src: label });
+}
+
+/**
+ * WebP animado sem `ImageDecoder`: o próprio `<img>` toca o arquivo. Tocar troca o `src` pelo
+ * animado; parar volta ao poster (o quadro 0, com o mesmo recorte).
+ */
+function createNativeToggle(img: HTMLImageElement, animatedSrc: string) {
+  const posterSrc = img.getAttribute('src') ?? animatedSrc;
+  return (playing: boolean) => {
+    img.setAttribute('src', playing ? animatedSrc : posterSrc);
+  };
 }
 
 export type BindGifPlaybackOptions = {
@@ -254,21 +293,23 @@ export function bindGifPlayback(
   let rafId: number | undefined;
   let lastTimestamp = 0;
   let scheduler: GifFrameScheduler | undefined;
-  let frames: ParsedFrame[] = [];
+  let source: FrameSource | undefined;
   let canvas: HTMLCanvasElement | undefined;
   let ctx: CanvasRenderingContext2D | null = null;
   let decodePromise: Promise<void> | null = null;
   let decoded = false;
+  const nativeWebp =
+    isWebpUrl(src) && !supportsImageDecoder() ? createNativeToggle(img, src) : undefined;
 
   const setDatasetPlaying = (value: boolean) => {
     el.dataset.gifPlaying = String(value);
   };
 
   const paintFrame = (frameIndex: number) => {
-    if (!ctx || !canvas || frames.length === 0) {
+    if (!ctx || !source) {
       return;
     }
-    compositeGifThroughFrame(ctx, frames, frameIndex, canvas.width, canvas.height);
+    source.draw(ctx, frameIndex);
   };
 
   const stopLoop = () => {
@@ -305,12 +346,12 @@ export function bindGifPlayback(
     }
   };
 
-  const mountCanvas = (decodedFrames: ParsedFrame[], width: number, height: number) => {
-    frames = decodedFrames;
+  const mountCanvas = (frameSource: FrameSource) => {
+    source = frameSource;
     canvas = document.createElement('canvas');
     canvas.className = 'gif-playback__canvas';
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = frameSource.width;
+    canvas.height = frameSource.height;
     canvas.setAttribute('aria-hidden', 'true');
     ctx = canvas.getContext('2d');
 
@@ -321,8 +362,7 @@ export function bindGifPlayback(
     img.insertAdjacentElement('afterend', canvas);
     img.classList.add('gif-playback__source--ready');
 
-    const delays = frames.map((frame) => gifDelayToMs(frame.delay));
-    scheduler = new GifFrameScheduler(delays);
+    scheduler = new GifFrameScheduler(frameSource.delaysMs);
     scheduler.setPlaying(playing);
 
     paintFrame(0);
@@ -331,19 +371,20 @@ export function bindGifPlayback(
   };
 
   const ensureDecoded = (): Promise<void> => {
-    if (decoded) {
+    if (decoded || nativeWebp) {
       return Promise.resolve();
     }
     if (decodePromise) {
       return decodePromise;
     }
 
-    decodePromise = loadGifFrames(src)
-      .then(({ frames: decodedFrames, width, height }) => {
+    decodePromise = loadFrameSource(src)
+      .then((frameSource) => {
         if (disposed) {
+          frameSource.dispose();
           return;
         }
-        mountCanvas(decodedFrames, width, height);
+        mountCanvas(frameSource);
       })
       .catch((error: unknown) => {
         console.error('[GifPlayback] decode failed — keeping native <img>:', error);
@@ -364,6 +405,7 @@ export function bindGifPlayback(
     playing = next;
     scheduler?.setPlaying(next);
     setDatasetPlaying(next);
+    nativeWebp?.(next);
 
     if (next) {
       void ensureDecoded().then(() => {
@@ -420,6 +462,9 @@ export function bindGifPlayback(
   if (!lazy || playing) {
     void ensureDecoded();
   }
+  if (playing) {
+    nativeWebp?.(true);
+  }
 
   return {
     setPlaying: (next: boolean) => {
@@ -439,6 +484,8 @@ export function bindGifPlayback(
       el.removeEventListener(GIF_PLAYBACK_EVENTS.play, onPlayEvent);
       el.removeEventListener(GIF_PLAYBACK_EVENTS.pause, onPauseEvent);
       canvas?.remove();
+      source?.dispose();
+      nativeWebp?.(false);
       img.classList.remove('gif-playback__source--ready');
     },
   };

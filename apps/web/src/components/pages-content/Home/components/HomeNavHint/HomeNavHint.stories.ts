@@ -19,7 +19,7 @@ const meta = {
     text: { control: 'text' },
   },
   args: {
-    text: '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+    text: '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)',
   },
 };
 
@@ -31,6 +31,6 @@ export const Default = {};
 /** Texto customizado via Controls. */
 export const CustomText = {
   args: {
-    text: '(° ｡ * Explore o acervo * ｡ °)',
+    text: '(˚｡* Explore o acervo ˚｡*)',
   },
 };

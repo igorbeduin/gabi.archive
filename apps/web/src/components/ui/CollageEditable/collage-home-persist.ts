@@ -136,7 +136,27 @@ export const TEXT_COMPOSITION_FONT_FAMILIES: readonly TextCompositionFontFamily[
 export const TEXT_COMPOSITION_MAX_CHARS = 500;
 
 export const TEXT_COMPOSITION_DEFAULT_HINT_TEXT =
-  '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)';
+  '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)';
+
+/**
+ * Textos padrão da dica antes da #347 (sinais antigos, PT e EN). Um arranjo
+ * salvo no `localStorage` com um deles guarda só o padrão de então, não uma
+ * edição: ao carregar, ele cede o lugar ao texto atual da página.
+ */
+export const TEXT_COMPOSITION_LEGACY_HINT_TEXTS: readonly string[] = [
+  '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+  '(° ｡ * Feel free to explore every section * ｡ °)',
+];
+
+/** Troca um texto padrão antigo salvo pelo `currentText`; mantém a tipografia salva. */
+export function replaceLegacyDefaultText(
+  saved: TextCompositionRecord,
+  currentText: string
+): TextCompositionRecord {
+  return TEXT_COMPOSITION_LEGACY_HINT_TEXTS.includes(saved.text)
+    ? { ...saved, text: currentText }
+    : saved;
+}
 
 /** Copy + typography for a TextComposition instance, keyed by stable id. */
 export type TextCompositionRecord = {

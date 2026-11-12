@@ -95,8 +95,8 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
       en: ['My work is a mix of', 'digital and analog processes.'],
     });
     expect(about.branding).toEqual([
-      'Langart, Brasil',
-      'Leticila Piercer, Brasil',
+      "Lang'Art, Brasil",
+      'Leticila Piercing, Brasil',
       { pt: 'Catarine Camargo, Brasil', en: 'Catarine Camargo, Brazil' },
       'Estúdio Portra, Brasil',
     ]);
@@ -154,7 +154,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
     const about = calls.puts[0]?.body.about as typeof site.about | undefined;
     expect(about?.branding).toEqual([
-      'Leticila Piercer, Brasil',
+      'Leticila Piercing, Brasil',
       'Catarine Camargo, Brasil',
       'Estúdio Portra, Brasil',
       { pt: 'Estúdio Novo, Brasil', en: 'Estúdio Novo, Brazil' },

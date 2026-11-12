@@ -13,6 +13,7 @@ import {
   HOME_COLLAGE_STORAGE_KEY,
   mergeAndWriteHomeTexts,
   readHomeCollagePersist,
+  replaceLegacyDefaultText,
   TEXT_COMPOSITION_FONT_FAMILIES,
   TEXT_COMPOSITION_HINT_DEFAULT,
   TEXT_COMPOSITION_MAX_CHARS,
@@ -181,7 +182,9 @@ export function loadTextCompositions(
     if (!id) {
       continue;
     }
-    applyTextComposition(el, stored?.texts?.[id] ?? markupDefault(el));
+    const markup = markupDefault(el);
+    const saved = stored?.texts?.[id];
+    applyTextComposition(el, saved ? replaceLegacyDefaultText(saved, markup.text) : markup);
   }
   return true;
 }

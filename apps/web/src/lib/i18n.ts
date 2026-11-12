@@ -200,7 +200,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     notFound: { title: 'Não encontrado', heading: 'Esta página não existe.' },
     home: {
-      hint: '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+      hint: '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)',
       collage: 'Colagem da Home',
     },
     colagens: {
@@ -265,7 +265,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     notFound: { title: 'Not found', heading: 'This page does not exist.' },
     home: {
-      hint: '(° ｡ * Feel free to explore every section * ｡ °)',
+      hint: '(˚｡* Feel free to explore every section ˚｡*)',
       collage: 'Home collage',
     },
     colagens: {

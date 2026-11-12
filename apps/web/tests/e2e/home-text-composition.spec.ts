@@ -94,4 +94,49 @@ test.describe('Home TextComposition hint', () => {
     await expect(composition.locator('[data-text-composition-text]')).toHaveValue('Olá do storage');
     await expect(composition.locator('[data-text-composition-family]')).toHaveValue('display');
   });
+
+  // #347: os sinais da dica seguem o Figma (tela TELA INICIAL), em PT e em EN.
+  test('hint shows the Figma signs in PT and EN', async ({ page }) => {
+    const body = page.locator('[data-text-composition="hint"] [data-text-composition-body]');
+    await page.goto('/');
+    await settleHome(page);
+    await expect(body).toHaveText('(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)');
+
+    await page.goto('/en');
+    await settleHome(page);
+    await expect(body).toHaveText('(˚｡* Feel free to explore every section ˚｡*)');
+  });
+
+  test('a layout saved with the old default hint shows the new signs', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'gabi:home-collage',
+        JSON.stringify({
+          v: 1,
+          items: {},
+          texts: {
+            hint: {
+              id: 'hint',
+              text: '(° ｡ * Fique à vontade para explorar todas as sessões * ｡ °)',
+              textSize: 'lg',
+              fontWeight: 'regular',
+              fontFamily: 'body',
+              italic: false,
+            },
+          },
+        })
+      );
+    });
+    await page.goto('/');
+    await settleHome(page);
+
+    const composition = page.locator('[data-text-composition="hint"]');
+    await expect(composition.locator('[data-text-composition-body]')).toHaveText(
+      '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)'
+    );
+    await expect(composition).toHaveAttribute('data-text-size', 'lg');
+    expect(errors).toEqual([]);
+  });
 });

@@ -8,9 +8,11 @@ type ShowcaseItem = ResolvedShowcaseCase['media'][number];
 
 interface Props {
   media: ShowcaseItem[];
+  /** Título do projeto, no idioma da página: é o alt de toda mídia (#384). */
+  title: string;
 }
 
-const { media } = Astro.props;
+const { media, title } = Astro.props;
 const items = media.filter(isVisibleShowcaseItem);
 ---
 
@@ -49,12 +51,12 @@ const items = media.filter(isVisibleShowcaseItem);
             />
           )}
           {item.type === 'gif' && (
-            <img src={resolvedSrc} alt={item.alt} loading="lazy" class="showcase-media__image" />
+            <img src={resolvedSrc} alt={title} loading="lazy" class="showcase-media__image" />
           )}
           {item.type === 'image' && (
             <ResponsiveImage
               src={resolvedSrc.replace(/\.[^/.]+$/, '')}
-              alt={item.alt}
+              alt={title}
               width={item.width}
               height={item.height}
               ext={showcaseFallbackExt(item.src)}

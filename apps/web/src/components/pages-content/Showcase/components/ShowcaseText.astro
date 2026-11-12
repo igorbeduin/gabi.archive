@@ -29,7 +29,8 @@ const paragraphs = text
     align-self: stretch;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    // `safe`: texto maior que a tela começa no topo em vez de ser cortado em cima (#348).
+    justify-content: safe center;
     gap: 1.25em;
     width: $showcase-text-width;
     max-height: 100%;

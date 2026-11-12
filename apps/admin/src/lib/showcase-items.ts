@@ -14,17 +14,11 @@ import { EN_FALLBACK_HINT, escapeHtml, storedText } from './board-ui';
  */
 
 /** Campos de um bloco de texto no inspector: título e texto, PT e EN. */
-export type TextBlockField = 'text-title' | 'text-title-en' | 'text-body' | 'text-body-en';
-
-const TEXT_BLOCK_FIELDS = new Set<string>([
-  'text-title',
-  'text-title-en',
-  'text-body',
-  'text-body-en',
-]);
+const TEXT_BLOCK_FIELDS = ['text-title', 'text-title-en', 'text-body', 'text-body-en'] as const;
+export type TextBlockField = (typeof TEXT_BLOCK_FIELDS)[number];
 
 export function isTextBlockField(field: string | undefined): field is TextBlockField {
-  return TEXT_BLOCK_FIELDS.has(field ?? '');
+  return (TEXT_BLOCK_FIELDS as readonly string[]).includes(field ?? '');
 }
 
 /**

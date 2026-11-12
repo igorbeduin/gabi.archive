@@ -10,9 +10,11 @@ interface Props {
   media: ShowcaseItem[];
 }
 
-// Bloco de texto vazio (recém-criado no admin) não vira uma tela em branco (#348).
+// Bloco sem texto nem título (recém-criado no admin) não vira uma tela em branco (#348).
 const { media } = Astro.props;
-const items = media.filter((item) => item.type !== 'text' || item.text.trim() !== '');
+const items = media.filter(
+  (item) => item.type !== 'text' || item.text.trim() !== '' || Boolean(item.title?.trim())
+);
 ---
 
 {

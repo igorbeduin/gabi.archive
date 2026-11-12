@@ -20,12 +20,12 @@ No Figma, toda página de case tem texto visível entre as mídias: capa → tex
 - `title` e `text` são traduzíveis (ADR 013): entram em `SHOWCASE_LOCALIZED_PATHS`, então `localizeDocument` e o `db:migrate-locales` os tratam como os outros campos.
 - `description` continua existindo **só para o SEO**.
 - Quem precisa só das mídias filtra com `isShowcaseMedia` (chaves no bucket, `mediaObjectKeys`, `db:check`, imagem de compartilhamento).
-- **Site:** cada bloco de texto é uma seção própria do Showcase, entre as mídias (as seções do GSAP continuam, #357), com `prefers-reduced-motion` caindo na rolagem nativa como antes. Visual do Figma: caixa de 1400 px numa tela de 1920 (`$showcase-text-width`), a ~253 px da esquerda (`$showcase-text-left`), texto alinhado à esquerda sobre `#f3f3f3` (`$color-showcase-text-bg`). Linha em branco separa parágrafos; o texto é escapado pelo Astro, nunca vira HTML (invariante 5). Bloco com texto vazio não vira seção.
+- **Site:** cada bloco de texto é uma seção própria do Showcase, entre as mídias (as seções do GSAP continuam, #357), com `prefers-reduced-motion` caindo na rolagem nativa como antes. Visual do Figma: caixa de 1400 px numa tela de 1920 (`$showcase-text-width`), a ~253 px da esquerda (`$showcase-text-left`), texto alinhado à esquerda sobre `#f3f3f3` (`$color-showcase-text-bg`). Linha em branco separa parágrafos; o texto é escapado pelo Astro, nunca vira HTML (invariante 5). Bloco sem texto nem título não vira seção.
 - **Admin:** a board do case cria, edita (título e texto, PT e EN), reordena (↑/↓, junto com as mídias) e apaga blocos de texto.
-- **Ingest:** os blocos vêm do admin, não das pastas. O `db:ingest` os devolve depois da mesma mídia (`src`) que os precedia; bloco cuja mídia saiu vai para o fim (`withSavedTexts`).
+- **Ingest:** os blocos vêm do admin, não das pastas. O `db:ingest` os devolve depois da mesma chave (`src`) que os precedia; como as chaves do ingest são posicionais (`showcase/<slug>-NN`), isso é a mesma posição, não necessariamente a mesma imagem, quando a pasta muda de ordem. Bloco cuja chave saiu vai para o fim (`withSavedTexts`).
 
 ## Consequências
 
 - Todo código novo que percorre `media` tem de tratar o item de texto (o TypeScript obriga: `src` e `alt` só existem na mídia).
 - Os textos reais chegam pelo admin (#38, #344); o mirror `packages/catalog/db/` só tem texto de fixture em `showcase/a-leste.json`.
-- Texto longo demais para uma tela rola dentro da própria caixa; a navegação entre seções continua pelo `Observer`.
+- Texto maior que a tela começa no topo da caixa (`justify-content: safe center`), mas com animação o `Observer` cancela a roda e o toque na janela inteira: o fim de um texto longo só se alcança com `prefers-reduced-motion`. Acompanhamento na #370.

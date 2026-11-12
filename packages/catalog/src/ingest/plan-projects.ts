@@ -399,9 +399,10 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
 }
 
 /**
- * Os blocos de texto vêm do admin, não das pastas (#348): o ingest os devolve no lugar em que
- * estavam, depois da mesma mídia (chave `src`) que os precedia. Bloco cuja mídia de antes saiu vai
- * para o fim; bloco no começo continua no começo.
+ * Os blocos de texto vêm do admin, não das pastas (#348): o ingest os devolve depois da mesma chave
+ * (`src`) que os precedia. As chaves do ingest são posicionais (`showcase/<slug>-NN`), então o
+ * bloco fica depois da mesma posição, não necessariamente da mesma imagem, se a pasta mudar de
+ * ordem. Bloco cuja chave de antes saiu vai para o fim; bloco no começo continua no começo.
  */
 export function withSavedTexts(
   media: ShowcaseMediaItem[],

@@ -644,6 +644,34 @@ describe('planProjects', () => {
     }
   });
 
+  it('keeps the text blocks written in the admin after the same media key (#348)', () => {
+    const langart = () =>
+      project({
+        dirName: 'Langart',
+        files: [file('capa.jpg'), file('IMG_0001.jpg'), file('IMG_0002.jpg')],
+      });
+    const before = planProjects({ projects: [langart()] });
+    const saved = parseShowcaseCase(before.cases[0]);
+    const [first, second] = mediaOf(saved);
+    saved.media = [
+      first,
+      { type: 'text', text: { pt: 'Texto do admin', en: 'Admin text' } },
+      second,
+    ];
+
+    const plan = planProjects({
+      projects: [langart()],
+      previous: before.manifests,
+      previousCases: { langart: saved },
+      mode: 'merge',
+    });
+    expect(plan.cases[0].media.map((item) => item.type)).toEqual(['image', 'text', 'image']);
+    expect(plan.cases[0].media[1]).toEqual({
+      type: 'text',
+      text: { pt: 'Texto do admin', en: 'Admin text' },
+    });
+  });
+
   it('lets projeto.json and descricao.txt override what the admin saved (#91)', () => {
     const before = planProjects({
       projects: [project({ dirName: 'Langart', files: [file('capa.jpg'), file('IMG_0001.jpg')] })],

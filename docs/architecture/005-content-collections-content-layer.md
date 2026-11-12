@@ -4,6 +4,8 @@
 >
 > **Superseded em parte pelo [ADR 010](./010-r2-media-database.md) (04/09/2026):** a coleção `showcase`, o schema e o consumo via `getCollection('showcase')` continuam valendo, mas o loader `glob()` sobre `src/content/showcase/` foi substituído por um loader que lê os documentos do banco de mídia no R2 (com `packages/catalog/db/showcase/` como fallback). A convenção de rascunho mudou junto: em vez do prefixo `_` no nome do arquivo, um projeto fica fora do ar quando não está em nenhum manifesto de Directory — o índice só publica cases listados.
 
+> **Atualizado pelo [ADR 017](./017-showcase-text-blocks.md) (12/11/2026):** a lista `media` do case aceita também blocos de texto (`{ type: 'text', title?, text }`), e o `description` fica só para o SEO.
+
 ## Contexto
 
 A rota `/showcase/[slug]` precisa renderizar a página imersiva de um Case a partir de dados estruturados: título, descrição, categoria e uma lista ordenada de mídias (imagem, vídeo ou GIF). Esses dados precisam ser tipados — um erro de digitação numa chave não pode chegar em produção como página quebrada — e precisam alimentar `getStaticPaths()` para que o build gere uma página por Case.

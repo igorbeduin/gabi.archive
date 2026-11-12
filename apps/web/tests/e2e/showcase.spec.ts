@@ -229,6 +229,30 @@ test.describe('Showcase text blocks (#348)', () => {
     await expect(title).toHaveText('FICHA TÉCNICA');
   });
 
+  test('a text longer than the screen starts at the top, without the title cut off', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/showcase/a-leste');
+
+    // Só o layout: alonga o texto da ficha técnica no próprio DOM do teste.
+    const box = page.locator('.showcase-text').last();
+    await box.evaluate((el) => {
+      const paragraph = el.querySelector('.showcase-text__paragraph');
+      for (let i = 0; i < 40; i++) {
+        el.append(paragraph?.cloneNode(true) as Node);
+      }
+    });
+    const [boxRect, titleRect] = await Promise.all([
+      box.boundingBox(),
+      box.locator('.showcase-text__title').boundingBox(),
+    ]);
+    expect(boxRect && titleRect).toBeTruthy();
+    // Com `center` puro, o excesso subia além do topo da caixa e o título ficava inalcançável.
+    expect(titleRect?.y ?? -1).toBeGreaterThanOrEqual(boxRect?.y ?? 0);
+  });
+
   test('the English page shows the English text', async ({ page }) => {
     await page.goto('/en/showcase/a-leste');
     await expect(page.locator('.showcase-text__paragraph').first()).toHaveText(

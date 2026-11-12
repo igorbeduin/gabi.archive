@@ -82,29 +82,52 @@ test.describe('Nav Menu background awareness', () => {
 });
 
 /**
- * Medidas do Figma em 1920 × 1080 (#355): flor em (74, 67), 218 × 195; menu
- * aberto numa linha à direita dela, na faixa que começa em (299, 89) com 136 de
- * altura. Os 7 itens do site (o Figma mostra 5) cabem na tela.
+ * Tamanho da flor de antes da #355, a pedido do dono (#388): ícone de 120 × 120
+ * dentro do botão com 8 px de respiro, no canto de `$gutter`
+ * (`clamp(16px, 2vw, 32px)`), como o botão de voltar do outro canto: botão de
+ * 136 × 136, medido igual no build de antes da #355.
  */
-test.describe('Nav Menu matches the Figma at 1920 × 1080 (#355)', () => {
+const FLOWER_SIZES = [
+  { width: 1920, height: 1080, gutter: 32 },
+  { width: 1280, height: 657, gutter: 25.6 },
+  { width: 1024, height: 576, gutter: 20.48 },
+] as const;
+
+for (const { width, height, gutter } of FLOWER_SIZES) {
+  test.describe(`Nav Menu flower size at ${width} × ${height} (#388)`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const route of ['/archive', '/about', '/contato']) {
+      test(`flower button is 136 × 136 at the gutter on ${route}`, async ({ page, isMobile }) => {
+        test.skip(isMobile, 'medidas do desktop');
+        await page.goto(route);
+
+        const button = await page.locator('#nav-trigger').boundingBox();
+        expect(button).not.toBeNull();
+        expect(Math.abs((button?.x ?? 0) - gutter)).toBeLessThanOrEqual(1);
+        expect(Math.abs((button?.y ?? 0) - gutter)).toBeLessThanOrEqual(1);
+        expect(Math.abs((button?.width ?? 0) - 136)).toBeLessThanOrEqual(1);
+        expect(Math.abs((button?.height ?? 0) - 136)).toBeLessThanOrEqual(1);
+
+        const icon = await page.locator('.nav-trigger__icon').boundingBox();
+        expect(icon).not.toBeNull();
+        expect(Math.abs((icon?.x ?? 0) - (gutter + 8))).toBeLessThanOrEqual(1);
+        expect(Math.abs((icon?.y ?? 0) - (gutter + 8))).toBeLessThanOrEqual(1);
+        expect(Math.abs((icon?.width ?? 0) - 120)).toBeLessThanOrEqual(1);
+        expect(Math.abs((icon?.height ?? 0) - 120)).toBeLessThanOrEqual(1);
+      });
+    }
+  });
+}
+
+/**
+ * Menu aberto no desktop: uma linha à direita da flor, centrada na altura do
+ * botão, com a letra da #355. Os 7 itens do site cabem na tela.
+ */
+test.describe('Nav Menu open row at 1920 × 1080', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('flower sits at (74, 67) with 218 × 195', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'medidas do desktop');
-    await page.goto('/archive');
-
-    const box = await page.locator('.nav-trigger__icon').boundingBox();
-    expect(box).not.toBeNull();
-    expect(box?.x).toBeCloseTo(74, 0);
-    expect(box?.y).toBeCloseTo(67, 0);
-    expect(box?.width).toBeCloseTo(218, 0);
-    expect(box?.height).toBeCloseTo(195, 0);
-  });
-
-  test('open menu is one row in the Figma band, right of the flower', async ({
-    page,
-    isMobile,
-  }) => {
+  test('open menu is one row right of the flower, centred on it', async ({ page, isMobile }) => {
     test.skip(isMobile, 'medidas do desktop');
     await page.goto('/archive');
     await page.locator('#nav-trigger').click();
@@ -112,26 +135,30 @@ test.describe('Nav Menu matches the Figma at 1920 × 1080 (#355)', () => {
       .poll(() => page.locator('#nav-drawer').evaluate((el) => getComputedStyle(el).opacity))
       .toBe('1');
 
+    const button = await page.locator('#nav-trigger').boundingBox();
     const band = await page.locator('#nav-drawer').boundingBox();
+    expect(button).not.toBeNull();
     expect(band).not.toBeNull();
-    expect(Math.abs((band?.x ?? 0) - 299)).toBeLessThanOrEqual(3);
-    expect(Math.abs((band?.y ?? 0) - 89)).toBeLessThanOrEqual(3);
-    expect(Math.abs((band?.height ?? 0) - 136)).toBeLessThanOrEqual(3);
+    if (!button || !band) {
+      return;
+    }
+    expect(band.x).toBeGreaterThanOrEqual(button.x + button.width);
+    const buttonCentre = button.y + button.height / 2;
+    expect(Math.abs(band.y + band.height / 2 - buttonCentre)).toBeLessThanOrEqual(3);
 
     const items = await page
       .locator('.nav-drawer__item')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
     expect(items).toHaveLength(7);
     for (const [i, item] of items.entries()) {
-      // Uma linha: cada item na faixa e à direita do anterior, sem sair da tela.
-      expect(item.top).toBeGreaterThanOrEqual(89 - 3);
-      expect(item.bottom).toBeLessThanOrEqual(89 + 136 + 3);
+      // Uma linha: cada item à direita do anterior, sem sair da tela nem sobrepor a flor.
+      expect(item.left).toBeGreaterThanOrEqual(button.x + button.width);
       expect(item.right).toBeLessThanOrEqual(1920 - 32);
       if (i > 0) {
         expect(item.left).toBeGreaterThan(items[i - 1].right);
       }
     }
-    // Letra maior que o `xl` antigo (32 px), como no Figma.
+    // Letra maior que o `xl` antigo (32 px), da #355.
     const fontSize = await page
       .locator('.nav-drawer__link[data-nav-href="/archive"] .dynamic-title__display')
       .first()
@@ -147,9 +174,10 @@ test.describe('Nav Menu flower keeps its size on medium screens (#355)', () => {
     test.skip(isMobile, 'medidas do desktop');
     await page.goto('/archive');
 
-    // O mínimo do token `$nav-flower-width`; antes o flex encolhia o botão a 16 px.
+    // Ícone de 120 px + 8 px de respiro de cada lado; sem o `flex-shrink: 0`
+    // o flex encolhia o botão a 16 px.
     const box = await page.locator('#nav-trigger').boundingBox();
-    expect(box?.width).toBeCloseTo(120, 0);
+    expect(box?.width).toBeCloseTo(136, 0);
   });
 });
 

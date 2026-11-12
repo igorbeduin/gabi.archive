@@ -20,7 +20,6 @@
 // com o `xl`.
 @media (min-width: #{$bp-tablet + 1px}) {
   .nav-drawer {
-    margin-top: $nav-drawer-band-offset;
     min-height: $nav-drawer-band-height;
   }
 

@@ -23,16 +23,9 @@ $viewport-width:  100vw;
 $viewport-height: 100dvh;      // dvh é mais confiável em mobile que vh
 $gutter:          clamp(16px, 2vw, 32px);
 $nav-z-index:     1000;
-// Flor do menu (#355): no Figma, em 1920 × 1080, fica em (74, 67) com 218 × 195
-// (a altura sai da proporção do PNG). Escala com a largura da tela, sem
-// passar do Figma nem ficar menor que a flor antiga no celular.
-$nav-flower-width: clamp(120px, 11.354vw, 218px);
-$nav-flower-left:  clamp(24px, 3.854vw, 74px);
-$nav-flower-top:   clamp(24px, 3.49vw, 67px);
-// Menu aberto (#355): no Figma a linha de itens ocupa a faixa que começa em
-// (299, 89), 136 de altura, 22 abaixo do topo da flor. Com os 7 itens do site
-// (o Figma mostra 5), a letra cresce só até a linha caber na tela.
-$nav-drawer-band-offset: clamp(0px, 1.146vw, 22px);
+// Menu aberto (#355): a linha de itens ocupa uma faixa de 136 de altura em 1920
+// (Figma). Com os 7 itens do site (o Figma mostra 5), a letra cresce só até a
+// linha caber na tela.
 $nav-drawer-band-height: clamp(59px, 7.083vw, 136px);
 $nav-drawer-font-size:   clamp(1.5rem, 2.4vw, 46px);
 // Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no

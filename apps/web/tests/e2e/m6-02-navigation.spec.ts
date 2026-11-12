@@ -1,10 +1,11 @@
 import { expect, test } from './fixtures/test';
 
 /**
- * Halo do NavDrawer (#30): branco em todos os rótulos, inclusive no item atual:
- * o menu aberto do Figma não pinta o "você está aqui" (#355).
+ * Halo do NavDrawer (#30): branco nos rótulos; no item atual, o rosa claro do
+ * "About me" da Home (`lib/home-nav.ts`), não o `$color-accent` (#267, #387).
  */
 const DRAWER_HALO = '#ffffff';
+const DRAWER_HALO_CURRENT = '#f795e6';
 
 /** `#fff` → `#ffffff`, lower-case: o minificador pode encurtar o hex. */
 function hex(value: string): string {
@@ -203,7 +204,7 @@ test.describe('Menu label halo is white on every route (#30)', () => {
   /**
    * Os rótulos do NavDrawer têm halo branco em qualquer fundo (rosa do
    * About, claro do Archive, preto do Contato). HaloTitle expõe a cor em
-   * `--halo-color` (SVG flood). O item atual também (ver abaixo, #355).
+   * `--halo-color` (SVG flood). O item atual fica rosa (ver abaixo, #387).
    */
   for (const [path, href] of [
     ['/about', '/archive'],
@@ -229,7 +230,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
   }
 
-  test('About item is not a link and keeps the white halo when already on /about', async ({
+  test('About item is not a link and uses the pink current halo when already on /about', async ({
     page,
   }) => {
     await page.goto('/about');
@@ -251,7 +252,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
       .locator('.halo-title')
       .first()
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
-    expect(hex(currentHalo)).toBe(DRAWER_HALO);
+    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
 
     await expect(other).toHaveAttribute('href', '/archive');
     await expect(other).not.toHaveClass(/nav-drawer__link--current/);
@@ -262,7 +263,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
     expect(hrefs).not.toContain('/about');
   });
 
-  test('current Colagens item keeps the white halo, not grayscale', async ({ page }) => {
+  test('current Colagens item uses the pink halo, not grayscale', async ({ page }) => {
     await page.goto('/colagens');
     await openDrawer(page);
 
@@ -283,7 +284,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(hex(currentHalo)).toBe(DRAWER_HALO);
+    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
     expect(hex(otherHalo)).toBe(DRAWER_HALO);
   });
 
@@ -368,7 +369,53 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(hex(archiveHalo)).toBe(DRAWER_HALO);
+    expect(hex(archiveHalo)).toBe(DRAWER_HALO_CURRENT);
     expect(hex(aboutHalo)).toBe(DRAWER_HALO);
   });
+});
+
+test.describe('Current menu item is pink in both languages (#387)', () => {
+  /**
+   * O item da página atual tem o halo rosa claro (`#f795e6`) e os demais o
+   * branco, em PT e em `/en`. `data-nav-href` não leva o prefixo de idioma, e
+   * "Trabalhos / Selecionados" tem um `.halo-title` por linha.
+   */
+  for (const [path, currentHref] of [
+    ['/archive', '/archive'],
+    ['/en/about', '/about'],
+    ['/trabalhos', '/trabalhos'],
+  ] as const) {
+    test(`only the current item has the pink halo on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await page.locator('#nav-trigger').click();
+      await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+
+      const items = await page.locator('.nav-drawer__link').evaluateAll((els) =>
+        els.map((el) => ({
+          href: el.getAttribute('data-nav-href'),
+          current: el.classList.contains('nav-drawer__link--current'),
+          ariaCurrent: el.getAttribute('aria-current'),
+          halos: [...el.querySelectorAll('.halo-title')].map((t) =>
+            getComputedStyle(t).getPropertyValue('--halo-color')
+          ),
+        }))
+      );
+
+      expect(items.length).toBeGreaterThan(1);
+      expect(items.filter((item) => item.current).map((item) => item.href)).toEqual([currentHref]);
+      for (const item of items) {
+        const isCurrent = item.href === currentHref;
+        expect(item.current, item.href ?? '').toBe(isCurrent);
+        expect(item.ariaCurrent, item.href ?? '').toBe(isCurrent ? 'page' : null);
+        expect(item.halos.length, item.href ?? '').toBeGreaterThan(0);
+        for (const halo of item.halos) {
+          expect(hex(halo), item.href ?? '').toBe(isCurrent ? DRAWER_HALO_CURRENT : DRAWER_HALO);
+        }
+      }
+      if (currentHref === '/trabalhos') {
+        const current = items.find((item) => item.href === currentHref);
+        expect(current?.halos).toHaveLength(2);
+      }
+    });
+  }
 });

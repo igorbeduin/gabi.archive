@@ -37,6 +37,24 @@ async function wheelEvent(page: import('@playwright/test').Page, deltaY: number)
   }, deltaY);
 }
 
+/**
+ * Assinatura dos pixels do canvas da flor: muda quando o quadro visível muda (#386).
+ * Lê o canvas que o GifPlayback monta, sem depender de API interna dele.
+ */
+async function flowerCanvasSignature(page: import('@playwright/test').Page) {
+  return page
+    .locator('.collage__polaroid canvas.gif-playback__canvas')
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext('2d');
+      const data = ctx?.getImageData(0, 0, canvas.width, canvas.height).data ?? [];
+      let hash = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        hash = (hash * 31 + data[i]) | 0;
+      }
+      return hash;
+    });
+}
+
 test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
   test('should render star keychain inside scroll observer', async ({ page }) => {
     await page.goto('/');
@@ -222,7 +240,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(home).toHaveAttribute('data-scrolling-up', 'true', { timeout: 2000 });
   });
 
-  test('home gif playback uses posters until scroll triggers decode', async ({ page }) => {
+  test('retrato central usa o poster até o scroll decodificar', async ({ page }) => {
     await page.goto('/');
 
     const gifPlaybacks = page.locator('[data-gif-playback]');
@@ -244,7 +262,52 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     });
   });
 
-  test('polaroid poster keeps GIF aspect ratio before scroll decode', async ({ page }) => {
+  test('flor da polaroid toca sozinha, sem scroll (#386)', async ({ page }) => {
+    await page.goto('/');
+
+    const flowerPlayback = page
+      .locator('[data-home-right-flower]')
+      .locator('xpath=ancestor::*[@data-gif-playback][1]');
+    const canvas = page.locator('.collage__polaroid canvas.gif-playback__canvas');
+
+    // Nenhum wheel: a flor decodifica depois do `load` e passa a tocar sozinha.
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
+    await expect(flowerPlayback).toHaveAttribute('data-gif-playing', 'true');
+
+    // Os quadros avançam e continuam avançando (flores.gif: 10 fps).
+    let previous = await flowerCanvasSignature(page);
+    for (let round = 0; round < 3; round += 1) {
+      const before = previous;
+      await expect.poll(() => flowerCanvasSignature(page), { timeout: 5000 }).not.toBe(before);
+      previous = await flowerCanvasSignature(page);
+    }
+
+    // O retrato central continua parado no poster enquanto não há scroll.
+    const centerPlayback = page
+      .locator('[data-home-center-portrait]')
+      .locator('xpath=ancestor::*[@data-gif-playback][1]');
+    await expect(centerPlayback).toHaveAttribute('data-gif-playing', 'false');
+  });
+
+  test('flor da polaroid fica no poster com prefers-reduced-motion (#386)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    const flower = page.locator('[data-home-right-flower]');
+    const flowerPlayback = flower.locator('xpath=ancestor::*[@data-gif-playback][1]');
+    await expect(flower).toBeVisible();
+    await page.waitForLoadState('load');
+    // Passa do teto do `requestIdleCallback` (2 s) que, sem a preferência, ligaria a flor.
+    await page.waitForTimeout(2500); // espera-fixa: provar que a flor não liga exige deixar o tempo passar
+
+    await expect(flowerPlayback).toHaveAttribute('data-gif-playing', 'false');
+    await expect(page.locator('.collage__polaroid canvas.gif-playback__canvas')).toHaveCount(0);
+    await expect(flower).toHaveAttribute('src', /flores-poster\.webp/);
+  });
+
+  test('polaroid poster keeps GIF aspect ratio before decode', async ({ page }) => {
+    // A flor toca sozinha (#386); com reduced motion ela fica no poster, que é o que se mede aqui.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
     const polaroid = page.locator('.collage__polaroid');

@@ -53,8 +53,13 @@ WebP animado com alpha, vindo do Figma) com `gabi-poster.webp` (~56 KB, primeiro
 O `GifPlayback` decodifica um quadro por vez com o `ImageDecoder` (sem guardar os 18 na memória);
 sem `ImageDecoder`, o próprio `<img>` toca o WebP. O `gabi.gif` saiu.
 
-Boot no longer fetches/decodes the animated GIFs until first scroll/play. HaloTitle
+Boot no longer fetches/decodes the animated GIFs until first scroll/play (exceto a flor, abaixo). HaloTitle
 ghost builds on first hover; PixelTrail pauses rAF while `particles.length === 0`.
+
+Exceção da flor (#386): `flores.gif` toca sempre, sem scroll. A decodificação dela começa
+depois do `load`, num `requestIdleCallback` (teto de 2 s), com o poster visível até o primeiro
+quadro. Com `prefers-reduced-motion: reduce` não decodifica, e pausa com a aba oculta. O retrato
+central continua só no scroll.
 
 ## Chrome DevTools MCP
 

@@ -32,7 +32,12 @@ const items = media.filter(isVisibleShowcaseItem);
     const resolvedSrc = resolveMediaUrl(item.src);
     return (
       <section class:list={['showcase-section', { 'showcase-section--active': index === 0 }]}>
-        <div class="showcase-media">
+        <div
+          class="showcase-media"
+          data-fit="contain"
+          data-media-width={item.width}
+          data-media-height={item.height}
+        >
           {item.type === 'video' && (
             <video
               src={resolvedSrc}
@@ -66,9 +71,10 @@ const items = media.filter(isVisibleShowcaseItem);
 <style lang="scss">
   @use '@gabi/styles' as *;
 
-  // Mídia de ponta a ponta (#357, decisão do dono de 12/11/2026): sem margem lateral, a peça
-  // ocupa a largura toda da seção; se, na largura toda, ela for mais alta que a tela, fica
-  // contida na altura da tela, centralizada e sem corte (`object-fit: contain`).
+  // Enquadramento (#391, decisão do dono de 12/11/2026): a caixa é a tela inteira, sem margem
+  // (#357). A mídia cobre a caixa (`data-fit="cover"`) quando o corte fica dentro do
+  // `SHOWCASE_COVER_MAX_CROP` (`lib/showcase-fit.ts`); senão, e até a medida chegar, fica contida
+  // (`contain`): inteira e centralizada. Quem decide é o script do `Showcase.astro`.
   .showcase-media {
     display: flex;
     align-items: center;
@@ -85,10 +91,18 @@ const items = media.filter(isVisibleShowcaseItem);
       object-fit: contain;
     }
 
-    // O <img> de dentro do `ResponsiveImage` vem com `object-fit: cover`, que cortaria a peça. O
-    // wrapper é de outro componente (sem o escopo deste), daí o `:global`.
+    // O <img> de dentro do `ResponsiveImage` vem com `object-fit: cover`. O wrapper é de outro
+    // componente (sem o escopo deste), daí o `:global`; a troca fica só dentro do Showcase.
     :global(.responsive-image-wrapper.showcase-media__image img) {
       object-fit: contain;
+    }
+
+    &[data-fit='cover'] {
+      .showcase-media__video,
+      .showcase-media__image,
+      :global(.responsive-image-wrapper.showcase-media__image img) {
+        object-fit: cover;
+      }
     }
   }
 </style>

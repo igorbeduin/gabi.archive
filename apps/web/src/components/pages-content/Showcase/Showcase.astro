@@ -2,7 +2,8 @@
 /**
  * Casca do Showcase (case detail). Viewport travada: cada bloco de mídia
  * ocupa a tela; o Observer do GSAP avança entre seções.
- * Com `prefers-reduced-motion`, cai em rolagem nativa vertical.
+ * Com `prefers-reduced-motion`, cai em rolagem nativa vertical. Com ou sem
+ * movimento, cada mídia cobre a tela quando o corte é pequeno (#391).
  */
 import type { ResolvedShowcaseCase } from '@gabi/catalog';
 import ShowcaseMedia from './components/ShowcaseMedia.astro';
@@ -83,6 +84,7 @@ const { caseData } = Astro.props;
   import { gsap } from 'gsap';
   import { Observer } from 'gsap/Observer';
   import { stripLocale } from '../../../lib/i18n';
+  import { type Size, showcaseMediaFit } from '../../../lib/showcase-fit';
 
   gsap.registerPlugin(Observer);
 
@@ -197,8 +199,86 @@ const { caseData } = Astro.props;
     document.addEventListener('astro:before-swap', cleanup);
   }
 
+  let disposeShowcaseFit: (() => void) | undefined;
+
+  /** Tamanho da mídia: o do catálogo quando há; senão, o do arquivo depois de carregar. */
+  function mediaSize(box: HTMLElement): Size | null {
+    const width = Number(box.dataset.mediaWidth);
+    const height = Number(box.dataset.mediaHeight);
+    if (width > 0 && height > 0) {
+      return { width, height };
+    }
+    const video = box.querySelector('video');
+    if (video) {
+      return { width: video.videoWidth, height: video.videoHeight };
+    }
+    const img = box.querySelector('img');
+    return img ? { width: img.naturalWidth, height: img.naturalHeight } : null;
+  }
+
+  function updateFit(box: HTMLElement) {
+    const media = mediaSize(box);
+    const fit = media
+      ? showcaseMediaFit(media, { width: box.clientWidth, height: box.clientHeight })
+      : 'contain';
+    if (box.dataset.fit !== fit) {
+      box.dataset.fit = fit;
+    }
+  }
+
+  /**
+   * Enquadramento (#391): roda com e sem `prefers-reduced-motion`, fora da init das animações (que
+   * retorna cedo com movimento reduzido). Um `ResizeObserver` recalcula quando a caixa muda
+   * (janela, rotação, `dvh` da barra do celular); `load`/`loadedmetadata` (que não borbulham, daí a
+   * captura na raiz) cobrem a mídia sem tamanho no catálogo.
+   */
+  function initShowcaseFit() {
+    disposeShowcaseFit?.();
+
+    const root = document.querySelector('.showcase-layout');
+    if (!(root instanceof HTMLElement)) {
+      return;
+    }
+    const boxes = root.querySelectorAll<HTMLElement>('.showcase-media');
+    if (boxes.length === 0) {
+      return;
+    }
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        updateFit(entry.target as HTMLElement);
+      }
+    });
+    for (const box of boxes) {
+      resizeObserver.observe(box);
+    }
+
+    const onMediaReady = (event: Event) => {
+      const box = event.target instanceof Element ? event.target.closest('.showcase-media') : null;
+      if (box instanceof HTMLElement) {
+        updateFit(box);
+      }
+    };
+    root.addEventListener('load', onMediaReady, true);
+    root.addEventListener('loadedmetadata', onMediaReady, true);
+
+    const cleanup = () => {
+      resizeObserver.disconnect();
+      root.removeEventListener('load', onMediaReady, true);
+      root.removeEventListener('loadedmetadata', onMediaReady, true);
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeShowcaseFit === cleanup) {
+        disposeShowcaseFit = undefined;
+      }
+    };
+
+    disposeShowcaseFit = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
+
   document.addEventListener('astro:page-load', () => {
     if (stripLocale(window.location.pathname).startsWith('/showcase/')) {
+      initShowcaseFit();
       initShowcaseAnimations();
     }
   });

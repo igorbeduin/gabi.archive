@@ -192,6 +192,11 @@ const t = ui(Astro.locals.locale);
       white-space: normal;
       overflow-wrap: anywhere;
     }
+
+    // O `display: block` acima venceria o `[hidden]` do navegador (#356).
+    &__date[hidden] {
+      display: none;
+    }
   }
 
   // Sem backdrop-filter, um véu claro separa a peça da fila (nunca preto).

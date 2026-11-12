@@ -37,14 +37,14 @@ test.describe('Acervo como no Figma (#356)', () => {
     expect(Math.abs(rows.bottom.top - 557)).toBeLessThanOrEqual(TOLERANCE_PX);
     expect(Math.abs(rows.bottom.bottom - 940)).toBeLessThanOrEqual(TOLERANCE_PX);
 
-    // Caixa ~302 × 378, primeira coluna em x ~195, segunda em ~492 a 518 (passo do Figma).
+    // Caixa ~302 × 378 e primeira coluna em x ~195. O Figma tem passos irregulares
+    // (297, 318, 317, 343; média ~319); a grade usa um passo uniforme na média.
     const first = rows.top.first;
     expect(Math.abs(first.width - 302)).toBeLessThanOrEqual(TOLERANCE_PX);
     expect(Math.abs(first.height - 378)).toBeLessThanOrEqual(TOLERANCE_PX);
     expect(Math.abs(first.left - 195)).toBeLessThanOrEqual(TOLERANCE_PX);
     const step = rows.top.second.left - first.left;
-    expect(step).toBeGreaterThanOrEqual(297 - TOLERANCE_PX);
-    expect(step).toBeLessThanOrEqual(343 + TOLERANCE_PX);
+    expect(Math.abs(step - 319)).toBeLessThanOrEqual(TOLERANCE_PX);
   });
 
   test('cada imagem fica centrada na caixa, com a própria proporção', async ({ page }) => {
@@ -205,7 +205,9 @@ test.describe('Acervo como no Figma (#356)', () => {
     await page.keyboard.press('Enter');
     const dialog = page.locator('[data-archive-lightbox]');
     await expect(dialog).toHaveJSProperty('open', true);
-    await expect(dialog.locator('[data-archive-lightbox-date]')).toBeHidden();
+    const dateLine = dialog.locator('[data-archive-lightbox-date]');
+    await expect(dateLine).toHaveAttribute('hidden', '');
+    await expect(dateLine).toHaveCSS('display', 'none');
     await expect(dialog.locator('[data-archive-lightbox-title]')).toBeVisible();
   });
 });

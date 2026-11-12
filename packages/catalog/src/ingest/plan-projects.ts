@@ -1,11 +1,14 @@
 import type { DirectoryCategory } from '../db-paths.ts';
 import { crossDirectorySlugConflicts } from '../directory-slugs.ts';
 import { localize } from '../locale.ts';
-import type {
-  DirectoryItem,
-  DirectoryManifest,
-  ShowcaseCase,
-  ShowcaseMediaItem,
+import {
+  type DirectoryItem,
+  type DirectoryManifest,
+  isShowcaseMedia,
+  type ShowcaseCase,
+  type ShowcaseItem,
+  type ShowcaseMediaItem,
+  type ShowcaseTextItem,
 } from '../schemas.ts';
 import { declaredOver, savedOrDerived } from './inherit.ts';
 import {
@@ -239,7 +242,9 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
 
     const caseMedia: ShowcaseMediaItem[] = [];
     // A chave é posicional (`showcase/<slug>-NN`): é por ela que o alt salvo volta.
-    const savedAlts = new Map((saved?.media ?? []).map((item) => [item.src, item.alt]));
+    const savedAlts = new Map(
+      (saved?.media ?? []).filter(isShowcaseMedia).map((item) => [item.src, item.alt])
+    );
     const gallery = galleryFor(media, cover, project.meta, warnings, label);
     gallery.forEach((entry, index) => {
       const kind = mediaKindOf(entry.file.fileName) || 'image';
@@ -289,7 +294,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       slug,
       category,
       ...(description ? { description } : {}),
-      media: caseMedia,
+      media: withSavedTexts(caseMedia, saved?.media),
       videoPreview: coverKey,
     });
   }
@@ -367,7 +372,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     if (listedNow.has(entry.slug)) {
       continue;
     }
-    for (const item of entry.media) {
+    for (const item of entry.media.filter(isShowcaseMedia)) {
       if (!nextKeys.has(item.src) && !/^(https?:|\/)/i.test(item.src)) {
         droppedKeys.add(item.src);
       }
@@ -391,4 +396,37 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     removedCases: [...removedCases].sort(),
     warnings,
   };
+}
+
+/**
+ * Os blocos de texto vêm do admin, não das pastas (#348): o ingest os devolve no lugar em que
+ * estavam, depois da mesma mídia (chave `src`) que os precedia. Bloco cuja mídia de antes saiu vai
+ * para o fim; bloco no começo continua no começo.
+ */
+export function withSavedTexts(
+  media: ShowcaseMediaItem[],
+  saved: ShowcaseItem[] | undefined
+): ShowcaseItem[] {
+  const after = new Map<string | null, ShowcaseTextItem[]>();
+  let anchor: string | null = null;
+  for (const item of saved ?? []) {
+    if (item.type === 'text') {
+      after.set(anchor, [...(after.get(anchor) ?? []), item]);
+    } else {
+      anchor = item.src;
+    }
+  }
+  if (after.size === 0) {
+    return media;
+  }
+  const result: ShowcaseItem[] = [...(after.get(null) ?? [])];
+  after.delete(null);
+  for (const item of media) {
+    result.push(item, ...(after.get(item.src) ?? []));
+    after.delete(item.src);
+  }
+  for (const texts of after.values()) {
+    result.push(...texts);
+  }
+  return result;
 }

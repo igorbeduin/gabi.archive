@@ -95,6 +95,7 @@ export {
   type ImageFormat,
   ImageFormatSchema,
   imageFormatsOf,
+  isShowcaseMedia,
   type MusicManifest,
   MusicManifestSchema,
   type MusicMode,
@@ -111,6 +112,10 @@ export {
   SHOWCASE_LOCALIZED_PATHS,
   type ShowcaseCase,
   ShowcaseCaseSchema,
+  type ShowcaseItem,
+  ShowcaseItemSchema,
   type ShowcaseMediaItem,
   ShowcaseMediaItemSchema,
+  type ShowcaseTextItem,
+  ShowcaseTextItemSchema,
 } from './schemas';

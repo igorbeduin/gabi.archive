@@ -16,6 +16,7 @@ import {
   colagensFallbackKey,
   colagensFormatsOf,
   imageFormatsOf,
+  isShowcaseMedia,
 } from '../src/schemas.ts';
 import {
   readMirrorArchive,
@@ -138,10 +139,11 @@ async function main(): Promise<void> {
   }
 
   for (const entry of Object.values(cases)) {
-    if (entry.media.length === 0) {
+    const media = entry.media.filter(isShowcaseMedia);
+    if (media.length === 0) {
       warnings.push(`case ${entry.slug}: sem mídia — a página abre vazia`);
     }
-    for (const item of entry.media) {
+    for (const item of media) {
       if (item.type === 'image') {
         const base = item.src.replace(/\.[^/.]+$/, '');
         mediaUrls.add(resolveMediaUrl(item.src));

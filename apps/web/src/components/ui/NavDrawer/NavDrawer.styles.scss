@@ -14,22 +14,41 @@
   @include stacked-nav-label-second-line;
 }
 
-// Halo branco em todos os rótulos, em qualquer rota (#30).
+// Menu aberto no desktop (#355): linha na faixa do Figma, com a letra
+// proporcional à largura da tela (46 px em 1920, acima do `xl`; em telas médias
+// fica abaixo dele para os 7 itens caberem). O celular mantém a coluna da #294
+// com o `xl`.
+@media (min-width: #{$bp-tablet + 1px}) {
+  .nav-drawer {
+    margin-top: $nav-drawer-band-offset;
+    min-height: $nav-drawer-band-height;
+  }
+
+  .nav-drawer .nav-drawer__link {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+      font-size: $nav-drawer-font-size;
+    }
+  }
+
+  .nav-drawer .nav-drawer__link--stacked {
+    --nav-size-token: #{$nav-drawer-font-size};
+  }
+}
+
+// Contorno branco em todos os rótulos, em qualquer rota (#30), inclusive no
+// item atual: o Figma não pinta o "você está aqui" (#355).
 .nav-drawer__link .halo-title {
   --halo-color: #{$nav-drawer-halo};
 }
 
 // Folha não-scoped: a classe também é ligada/desligada no persist (NavMenu JS).
-// Item atual: halo rosa claro (o do About da Home, #267), sem fade/grayscale.
+// Item atual: só deixa de ser link, sem cor própria, fade nem grayscale.
 .nav-drawer__link--current {
   pointer-events: none;
   cursor: default;
 
   &:hover {
     transform: none;
-  }
-
-  .halo-title {
-    --halo-color: #{$nav-drawer-halo-current};
   }
 }

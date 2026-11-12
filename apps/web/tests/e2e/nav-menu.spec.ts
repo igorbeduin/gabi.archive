@@ -1,25 +1,38 @@
 import { expect, test } from './fixtures/test';
 
-const LIGHT_VARIANT = /nav-trigger--light/;
+// Variantes da flor (#355, tela `ICONES MENU` do Figma).
+const OUTLINE_DARK = /nav-trigger--outline-dark/;
+const OUTLINE_LIGHT = /nav-trigger--outline-light/;
 const HIDDEN_WRAPPER = /nav-menu-wrapper--hidden/;
 
 test.describe('Nav Menu background awareness', () => {
-  test('should apply the light variant on a dark background route', async ({ page }) => {
+  test('uses the white outline flower on a dark background route', async ({ page }) => {
     await page.goto('/contato');
 
-    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('.nav-trigger__icon')).toHaveCSS(
+      'filter',
+      /url\("?#nav-flower-outline-light"?\)/
+    );
   });
 
-  test('should apply the light variant on the pink About background', async ({ page }) => {
+  test('uses the black outline flower on the pink About background', async ({ page }) => {
     await page.goto('/about');
 
-    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_DARK);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('.nav-trigger__icon')).toHaveCSS(
+      'filter',
+      /url\("?#nav-flower-outline-dark"?\)/
+    );
   });
 
-  test('should not apply the light variant on a light background route', async ({ page }) => {
+  test('uses the filled pink flower on a light background route', async ({ page }) => {
     await page.goto('/archive');
 
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('.nav-trigger__icon')).toHaveCSS('filter', 'none');
   });
 
   test('flower trigger has no halo outline', async ({ page }) => {
@@ -44,25 +57,99 @@ test.describe('Nav Menu background awareness', () => {
   }) => {
     test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
     await page.goto('/about');
-    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_DARK);
 
     await page.locator('#nav-trigger').click();
     await page.locator('.nav-drawer__link[href="/contato"]').click();
 
     await expect(page).toHaveURL(/\/contato/);
-    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
 
     await page.locator('#nav-trigger').click();
     await page.locator('.nav-drawer__link[href="/archive"]').click();
 
     await expect(page).toHaveURL(/\/archive/);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
 
     await page.locator('#nav-trigger').click();
     await page.locator('.nav-drawer__link[href="/about"]').click();
 
     await expect(page).toHaveURL(/\/about/);
-    await expect(page.locator('#nav-trigger')).toHaveClass(LIGHT_VARIANT);
+    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_DARK);
+  });
+});
+
+/**
+ * Medidas do Figma em 1920 × 1080 (#355): flor em (74, 67), 218 × 195; menu
+ * aberto numa linha à direita dela, na faixa que começa em (299, 89) com 136 de
+ * altura. Os 7 itens do site (o Figma mostra 5) cabem na tela.
+ */
+test.describe('Nav Menu matches the Figma at 1920 × 1080 (#355)', () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test('flower sits at (74, 67) with 218 × 195', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'medidas do desktop');
+    await page.goto('/archive');
+
+    const box = await page.locator('.nav-trigger__icon').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.x).toBeCloseTo(74, 0);
+    expect(box?.y).toBeCloseTo(67, 0);
+    expect(box?.width).toBeCloseTo(218, 0);
+    expect(box?.height).toBeCloseTo(195, 0);
+  });
+
+  test('open menu is one row in the Figma band, right of the flower', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'medidas do desktop');
+    await page.goto('/archive');
+    await page.locator('#nav-trigger').click();
+    await expect
+      .poll(() => page.locator('#nav-drawer').evaluate((el) => getComputedStyle(el).opacity))
+      .toBe('1');
+
+    const band = await page.locator('#nav-drawer').boundingBox();
+    expect(band).not.toBeNull();
+    expect(Math.abs((band?.x ?? 0) - 299)).toBeLessThanOrEqual(3);
+    expect(Math.abs((band?.y ?? 0) - 89)).toBeLessThanOrEqual(3);
+    expect(Math.abs((band?.height ?? 0) - 136)).toBeLessThanOrEqual(3);
+
+    const items = await page
+      .locator('.nav-drawer__item')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+    expect(items).toHaveLength(7);
+    for (const [i, item] of items.entries()) {
+      // Uma linha: cada item na faixa e à direita do anterior, sem sair da tela.
+      expect(item.top).toBeGreaterThanOrEqual(89 - 3);
+      expect(item.bottom).toBeLessThanOrEqual(89 + 136 + 3);
+      expect(item.right).toBeLessThanOrEqual(1920 - 32);
+      if (i > 0) {
+        expect(item.left).toBeGreaterThan(items[i - 1].right);
+      }
+    }
+    // Letra maior que o `xl` antigo (32 px), como no Figma.
+    const fontSize = await page
+      .locator('.nav-drawer__link[data-nav-href="/archive"] .dynamic-title__display')
+      .first()
+      .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+    expect(fontSize).toBeGreaterThan(40);
+  });
+});
+
+test.describe('Nav Menu flower keeps its size on medium screens (#355)', () => {
+  test.use({ viewport: { width: 1024, height: 576 } });
+
+  test('the drawer row does not shrink the flower button', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'medidas do desktop');
+    await page.goto('/archive');
+
+    // O mínimo do token `$nav-flower-width`; antes o flex encolhia o botão a 16 px.
+    const box = await page.locator('#nav-trigger').boundingBox();
+    expect(box?.width).toBeCloseTo(120, 0);
   });
 });
 

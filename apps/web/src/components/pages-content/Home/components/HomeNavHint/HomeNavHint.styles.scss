@@ -5,31 +5,32 @@
   width: 100%;
 }
 
-// No quadro fixo da Home (a escala da #330 encolhe o conjunto), a dica usa px de desenho: o
-// padrão (`xs`) é o corpo do Figma, 28 px com −1,4 px de entrelinha horizontal (#352), e os
-// outros tamanhos do editor sobem a partir dele. No celular (#312) ficam os tokens fluidos.
+// No quadro fixo da Home (a escala da #330 encolhe o conjunto), a dica usa px de desenho. No
+// Figma ela é Archivo Narrow 28 px e mede 489,6 × 26; com a fonte do site, 23 px dá a mesma
+// largura e quase a mesma altura (#375). Os outros tamanhos do editor sobem a partir dele. No
+// celular (#312) ficam os tokens fluidos.
 @media (min-width: #{$bp-tablet + 1px}) {
   .home-nav-hint.text-composition {
     letter-spacing: -0.05em;
 
     &[data-text-size='xs'] {
-      font-size: 28px;
+      font-size: 23px;
     }
 
     &[data-text-size='sm'] {
-      font-size: 32px;
+      font-size: 26px;
     }
 
     &[data-text-size='base'] {
-      font-size: 36px;
+      font-size: 30px;
     }
 
     &[data-text-size='lg'] {
-      font-size: 40px;
+      font-size: 33px;
     }
 
     &[data-text-size='xl'] {
-      font-size: 48px;
+      font-size: 40px;
     }
   }
 }

@@ -32,6 +32,10 @@
   @media (min-width: #{$bp-tablet + 1px}) {
     --nav-size-token: 52px;
 
+    // As letras dos botões no Figma ficam 8 px acima do centro da faixa de 142 px (#375).
+    position: relative;
+    top: -8px;
+
     &[data-nav-size='2xl'] {
       --nav-size-token: 64px;
     }

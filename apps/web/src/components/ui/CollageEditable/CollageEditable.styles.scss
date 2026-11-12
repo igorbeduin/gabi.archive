@@ -702,7 +702,8 @@ $collage-hud-z-collapsed: 10000;
   position: absolute;
   top: 0;
   left: 0;
-  width: 591px;
+  // A área visível da camada `GABI_brilho` no Figma: 334,07 × 207,16 antes do giro (#375).
+  width: 334.07px;
 
   > .collage-editable__visual {
     z-index: 15;
@@ -790,7 +791,8 @@ $collage-hud-z-collapsed: 10000;
   position: absolute;
   top: 0;
   left: 0;
-  width: 538px;
+  // A imagem da camada `chaveiro` do Figma em 540 × 540 (#375).
+  width: 540px;
 
   > .collage-editable__visual {
     z-index: 12;
@@ -853,19 +855,18 @@ $collage-hud-z-collapsed: 10000;
   }
 }
 
-// Tamanhos do Figma (#352): ARTISTA MULTIMÍDIA cabe em 205 × 200 com a estrela; DESIGNER
-// GRÁFICO fica sob a estrela de 200 px. Mesmo corpo de texto nos dois.
+// Os dois rótulos são as imagens do Figma (estrela + letras, #375): DESIGNER GRÁFICO em
+// 200 × 212 (camada `image 1`) e ARTISTA MULTIMÍDIA em 205 × 200 (camada `designer/artista`).
 .collage__text--designer.collage-editable,
 .collage__text--artista.collage-editable {
   top: 0;
   left: 0;
-  --starred-label-font-size: 42px;
 }
 
 .collage__text--designer.collage-editable {
-  --starred-label-star-width: 200px;
+  width: 200px;
 }
 
 .collage__text--artista.collage-editable {
-  --starred-label-star-width: 130px;
+  width: 205px;
 }

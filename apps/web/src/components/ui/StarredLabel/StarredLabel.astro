@@ -2,10 +2,14 @@
 /**
  * StarredLabel — stacked display label with the large Home star above the copy.
  *
- * Always uses `/images/estrela.png` (not `estrelinha.png`, not colored stars).
- * Layout is star-then-text (column). Home wraps instances with CollageEditable
- * and positioning classes (`.collage__text--designer` / `--artista`).
+ * Default: `/images/estrela.png` + the lines as text (column, right-aligned).
  * `collage__star` / `collage__text-label` stay on internals for e2e hooks.
+ *
+ * With `image`, the whole label (star + lettering) is that picture, as in the Figma
+ * "Portfólio" (#375: the Home labels are images there). The lines stay in the DOM as visually
+ * hidden text, so screen readers and text search still find them.
+ * Home wraps instances with CollageEditable and positioning classes
+ * (`.collage__text--designer` / `--artista`).
  *
  * Scroll tilt lives in `TiltOnScroll` — wrap this component when needed:
  * `<TiltOnScroll invert><StarredLabel lines={…} /></TiltOnScroll>`.
@@ -15,22 +19,40 @@ import './StarredLabel.styles.scss';
 interface Props {
   /** Stacked lines (e.g. `['DESIGNER', 'GRÁFICO']`). */
   lines: readonly string[];
+  /** Label drawn as one picture (star + lettering), with its intrinsic size. */
+  image?: { src: string; width: number; height: number };
   class?: string;
 }
 
-const { lines, class: className } = Astro.props;
+const { lines, image, class: className } = Astro.props;
 
-const rootClass = ['starred-label', className].filter(Boolean).join(' ');
+const rootClass = ['starred-label', image && 'starred-label--image', className]
+  .filter(Boolean)
+  .join(' ');
 ---
 
 <div class={rootClass} data-starred-label>
-  <img
-    class="starred-label__star collage__star"
-    src="/images/estrela.png"
-    alt=""
-    draggable="false"
-  />
-  <p class="starred-label__text collage__text-label">
+  {
+    image ? (
+      <img
+        class="starred-label__image"
+        src={image.src}
+        width={image.width}
+        height={image.height}
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+      />
+    ) : (
+      <img
+        class="starred-label__star collage__star"
+        src="/images/estrela.png"
+        alt=""
+        draggable="false"
+      />
+    )
+  }
+  <p class:list={['starred-label__text collage__text-label', image && 'visually-hidden']}>
     {lines.map((line) => <span>{line}</span>)}
   </p>
 </div>

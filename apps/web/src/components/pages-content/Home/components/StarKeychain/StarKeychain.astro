@@ -1,6 +1,7 @@
 ---
 /**
- * StarKeychain — chaveiro-estrela da colagem da Home (`/images/chaveiro.png`).
+ * StarKeychain — chaveiro-estrela da colagem da Home (`/images/chaveiro.webp`, a imagem da
+ * camada `chaveiro` do Figma, 1080 × 1080, #375).
  * Composes ScrollObserver internally (up/down → rotate + estrelinhas).
  * Home wraps only with CollageEditable id=`chaveiro`.
  *
@@ -12,7 +13,14 @@ import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 
 <ScrollObserver>
   <span class="star-keychain__mirror" data-home-chaveiro-mirror>
-    <img src="/images/chaveiro.png" alt="Chaveiro estrela" data-home-chaveiro draggable="false" />
+    <img
+      src="/images/chaveiro.webp"
+      alt="Chaveiro estrela"
+      width="1080"
+      height="1080"
+      data-home-chaveiro
+      draggable="false"
+    />
   </span>
 </ScrollObserver>
 

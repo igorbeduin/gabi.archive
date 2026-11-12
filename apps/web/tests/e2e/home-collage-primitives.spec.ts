@@ -347,8 +347,8 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(img).toBeVisible();
     await expect(pearls.locator('[data-tilt-on-scroll]')).toBeVisible();
 
-    // HTML attrs are 900×834 (~1.08). Without width:100%/height:auto on the
-    // nested img, global max-width:100% + attr height stretches to ~154×834.
+    // HTML attrs are 696×431 (~1.61, o recorte do Figma, #375). Without width:100%/height:auto
+    // on the nested img, global max-width:100% + attr height stretches it.
     const box = await pearls.boundingBox();
     expect(box).toBeTruthy();
     if (!box) {
@@ -356,10 +356,10 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     }
 
     const ratio = box.width / box.height;
-    expect(ratio).toBeGreaterThan(0.95);
-    expect(ratio).toBeLessThan(1.25);
-    // Altura do Figma (591 de largura, 900 × 834, #352), no máximo com a escala 1.
-    expect(box.height).toBeLessThan(560);
+    expect(ratio).toBeGreaterThan(1.5);
+    expect(ratio).toBeLessThan(1.72);
+    // 334,07 × 207,16 no Figma (#375), no máximo com a escala 1.
+    expect(box.height).toBeLessThan(220);
 
     const contato = page
       .getByRole('navigation', { name: 'Navegação principal' })

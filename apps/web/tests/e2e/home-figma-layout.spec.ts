@@ -41,7 +41,7 @@ function expectCenter(box: Box, cx: number, cy: number, label: string) {
 const item = (id: string) => `[data-collage-editor-item="${id}"]`;
 const visual = (id: string) => `${item(id)} .collage-editable__visual`;
 
-test.describe('Home como no Figma (#352)', () => {
+test.describe('Home como no Figma (#352, #375)', () => {
   test.beforeEach(async ({ page, isMobile }) => {
     test.skip(isMobile, 'o quadro do Figma é o do desktop');
     await page.addInitScript(() => {
@@ -86,15 +86,17 @@ test.describe('Home como no Figma (#352)', () => {
       'flor'
     );
 
-    // "Gabi" em pérolas, centrado na caixa 591 × 591 em (1117, −168).
+    // "Gabi" em pérolas: a área visível da camada `GABI_brilho`, 334,07 × 207,16 antes do giro,
+    // centrada em (1416,05, 137) (#375).
     const pearls = await boxOf(page, item('g'));
-    expectCenter(pearls, 1117 + 591 / 2, -168 + 591 / 2, 'Gabi em pérolas');
-    expectNear(pearls.width, 591, 'Gabi em pérolas largura');
+    expectCenter(pearls, 1416.05, 137, 'Gabi em pérolas');
+    expectNear(pearls.width, 334.07, 'Gabi em pérolas largura');
+    expectNear(pearls.height, 207.16, 'Gabi em pérolas altura');
 
-    // Chaveiro na caixa 538 × 538 em (281, 350), espelhado na horizontal.
+    // Chaveiro: a imagem da camada `chaveiro` em 540 × 540 a partir de (278,8, 350), espelhada na
+    // horizontal (#375).
     const keychain = await boxOf(page, item('chaveiro'));
-    expectCenter(keychain, 281 + 538 / 2, 350 + 538 / 2, 'chaveiro');
-    expectNear(keychain.width, 538, 'chaveiro largura');
+    expectBox(keychain, { x: 278.8, y: 350, width: 540, height: 540 }, 'chaveiro');
     await expect(page.locator('[data-home-chaveiro-mirror]')).toHaveCSS(
       'transform',
       'matrix(-1, 0, 0, 1, 0, 0)'
@@ -114,26 +116,28 @@ test.describe('Home como no Figma (#352)', () => {
       'estrela prateada'
     );
 
-    // ARTISTA MULTIMÍDIA com a estrela em 205 × 200; DESIGNER GRÁFICO sob a estrela de 200 px
-    // em (372, 140) (decisão do dono na #352).
+    // Os dois rótulos são as imagens do Figma (estrela + letras, #375): ARTISTA MULTIMÍDIA em
+    // 205 × 200 a partir de (137, 442), DESIGNER GRÁFICO em 200 × 212 a partir de (372, 140). O
+    // texto continua no DOM para leitor de tela.
     expectBox(
-      await boxOf(page, item('text-artista')),
-      {
-        x: 137,
-        y: 442,
-        width: 205,
-        height: 200,
-      },
+      await boxOf(page, `${item('text-artista')} .starred-label__image`),
+      { x: 137, y: 442, width: 205, height: 200 },
       'ARTISTA MULTIMÍDIA'
     );
-    const designerStar = await boxOf(page, `${item('text-designer')} .starred-label__star`);
-    expectNear(designerStar.x, 372, 'estrela do DESIGNER x');
-    expectNear(designerStar.y, 140, 'estrela do DESIGNER y');
-    expectNear(designerStar.width, 200, 'estrela do DESIGNER largura');
-    const designerText = await boxOf(page, `${item('text-designer')} .starred-label__text`);
-    expect(designerText.y).toBeGreaterThanOrEqual(designerStar.y + designerStar.height);
+    expectBox(
+      await boxOf(page, `${item('text-designer')} .starred-label__image`),
+      { x: 372, y: 140, width: 200, height: 212 },
+      'DESIGNER GRÁFICO'
+    );
+    await expect(page.locator(`${item('text-designer')} .starred-label__text`)).toHaveText(
+      'DESIGNERGRÁFICO'
+    );
+    await expect(page.locator(`${item('text-artista')} .starred-label__text`)).toHaveText(
+      'ARTISTAMULTIMÍDIA'
+    );
 
-    // Dica centrada, começando em y 866, no corpo do Figma (28 px, −1,4 px), com a fonte atual.
+    // Dica centrada, começando em y 866. No Figma ela mede 489,6 de largura (Archivo Narrow
+    // 28 px); com a fonte atual, 23 px dá a mesma largura (#375).
     const hint = page.locator('[data-home-section="hint"] .text-composition__body');
     const hintBox = await boxOf(page, '[data-home-section="hint"] .text-composition__body');
     expectNear(hintBox.y, 866, 'dica y');
@@ -141,14 +145,15 @@ test.describe('Home como no Figma (#352)', () => {
       const range = document.createRange();
       range.selectNodeContents(el);
       const r = range.getBoundingClientRect();
-      return { center: r.left + r.width / 2 };
+      return { center: r.left + r.width / 2, width: r.width };
     });
     expectNear(hintText.center, 960, 'dica centro');
-    await expect(hint).toHaveCSS('font-size', '28px');
-    await expect(hint).toHaveCSS('letter-spacing', '-1.4px');
+    expectNear(hintText.width, 489.6, 'dica largura');
+    await expect(hint).toHaveCSS('font-size', '23px');
+    await expect(hint).toHaveCSS('letter-spacing', '-1.15px');
 
-    // Botões numa linha em y 938 com 149 de altura (centro em 1012,5), Colagens entre Archive e
-    // Branding; About me com ~210 de largura.
+    // Botões numa linha na faixa de y 938 com 149 de altura, 8 px acima do centro (1012,5), como
+    // as letras do Figma (#375); Colagens entre Archive e Branding; About me com ~210 de largura.
     const links = page.locator('.collage__nav a');
     await expect(links).toHaveText([
       /About me/,
@@ -165,7 +170,7 @@ test.describe('Home como no Figma (#352)', () => {
       })
     );
     for (const [i, box] of linkBoxes.entries()) {
-      expectNear(box.cy, 938 + 149 / 2, `botão ${i} centro y`);
+      expectNear(box.cy, 938 + 149 / 2 - 8, `botão ${i} centro y`);
     }
     expectNear(linkBoxes[0].width, 210, 'About me largura');
   });

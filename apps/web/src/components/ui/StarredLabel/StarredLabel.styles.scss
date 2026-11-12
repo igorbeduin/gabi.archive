@@ -17,6 +17,14 @@
     height: auto;
   }
 
+  // Rótulo desenhado numa imagem só (estrela + letras, como no Figma, #375): ocupa a largura
+  // da peça, e o texto fica só para leitor de tela.
+  &__image {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
   &__text {
     display: flex;
     flex-direction: column;

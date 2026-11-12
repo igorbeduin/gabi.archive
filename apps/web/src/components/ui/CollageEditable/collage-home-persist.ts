@@ -55,11 +55,12 @@ export const HOME_COLLAGE_DEFAULT_ITEMS: Record<string, HomeCollageItemRecord> =
     rotation: -11.99,
     z: 60,
   },
-  // "Gabi" em pérolas, 591 de largura (900 × 834), centrado na caixa 591 × 591 em (1117, −168).
+  // "Gabi" em pérolas: o recorte do Figma, 334,07 × 207,16 girado −8,45°, centrado em
+  // (1416,05, 137) como a camada `GABI_brilho` (#375).
   g: {
     id: 'g',
-    x: 1117,
-    y: -146.31,
+    x: 1249.02,
+    y: 33.42,
     scale: 1,
     rotation: -8.45,
     z: 191,
@@ -74,11 +75,12 @@ export const HOME_COLLAGE_DEFAULT_ITEMS: Record<string, HomeCollageItemRecord> =
     rotation: 0,
     z: 183,
   },
-  // Chaveiro espelhado, 538 de largura (700 × 650), centrado na caixa 538 × 538 em (281, 350).
+  // Chaveiro espelhado: a imagem do Figma (1080 × 1080) em 540 × 540, em (278,8, 350) como a
+  // camada `chaveiro` (#375).
   chaveiro: {
     id: 'chaveiro',
-    x: 281,
-    y: 369.2,
+    x: 278.8,
+    y: 350,
     scale: 1,
     rotation: 0,
     z: 194,

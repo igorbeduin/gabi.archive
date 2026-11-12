@@ -1,4 +1,35 @@
+@use '@gabi/styles' as *;
 // Home hint wrapper — typography tokens live on TextComposition.
+
 .home-nav-hint {
   width: 100%;
+}
+
+// No quadro fixo da Home (a escala da #330 encolhe o conjunto), a dica usa px de desenho: o
+// padrão (`xs`) é o corpo do Figma, 28 px com −1,4 px de entrelinha horizontal (#352), e os
+// outros tamanhos do editor sobem a partir dele. No celular (#312) ficam os tokens fluidos.
+@media (min-width: $bp-tablet) {
+  .home-nav-hint.text-composition {
+    letter-spacing: -0.05em;
+
+    &[data-text-size='xs'] {
+      font-size: 28px;
+    }
+
+    &[data-text-size='sm'] {
+      font-size: 32px;
+    }
+
+    &[data-text-size='base'] {
+      font-size: 36px;
+    }
+
+    &[data-text-size='lg'] {
+      font-size: 40px;
+    }
+
+    &[data-text-size='xl'] {
+      font-size: 48px;
+    }
+  }
 }

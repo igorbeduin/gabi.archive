@@ -660,36 +660,49 @@ $collage-hud-z-collapsed: 10000;
   }
 }
 
-// Home landing stickers. Natural CSS size (no canvas zoom).
+// Peças da colagem da Home, com a largura do Figma em px de desenho (quadro de 1920 × 1080,
+// #352). A posição, a rotação e a escala vêm do layout (`HOME_COLLAGE_DEFAULT_ITEMS` ou o
+// salvo); a escala da #330 encolhe a Home inteira, então nada aqui depende da janela.
 .collage__main-img.collage-editable {
   position: absolute;
-  top: 22%;
-  left: 36%;
-  width: clamp(104px, 15vw, 200px);
+  top: 0;
+  left: 0;
+  width: 945px;
   max-height: none;
 
   > .collage-editable__visual {
     z-index: 10;
   }
 
+  // O `gabi-poster.webp` (480 × 480) tem uma moldura branca em volta da foto. O quadrado de
+  // 340 × 340 em (67, 67) é só foto: ele preenche a peça (`cover`), sem a moldura. O canvas do
+  // GIF tem o mesmo tamanho do poster e leva o mesmo recorte. A troca do arquivo é a #29.
   .collage-editable__visual {
     max-height: none;
 
-    img,
     .gif-playback {
-      width: 100%;
+      aspect-ratio: 1;
+      overflow: hidden;
+    }
+
+    img:not(.gif-playback__source--ready),
+    .gif-playback__canvas {
+      position: absolute;
+      top: calc(-67 / 340 * 100%);
+      left: calc(-67 / 340 * 100%);
+      width: calc(480 / 340 * 100%);
+      max-width: none;
       height: auto;
       max-height: none;
-      object-fit: contain;
     }
   }
 }
 
 .collage__g-img.collage-editable {
   position: absolute;
-  top: 8%;
-  right: 18%;
-  width: clamp(88px, 12vw, 160px);
+  top: 0;
+  left: 0;
+  width: 591px;
 
   > .collage-editable__visual {
     z-index: 15;
@@ -709,16 +722,16 @@ $collage-hud-z-collapsed: 10000;
 
 .collage__polaroid.collage-editable {
   position: absolute;
-  top: 22%;
-  right: 12%;
-  width: clamp(88px, 12vw, 150px);
+  top: 0;
+  left: 0;
+  width: 438px;
   max-height: none;
 
   > .collage-editable__visual {
     z-index: 5;
   }
 
-  // Same as `.collage__main-img`: poster/canvas must size to wrapper width
+  // Poster/canvas must size to wrapper width
   // (GifPlayback also enforces this; keep here for non-GifPlayback slots).
   .collage-editable__visual {
     max-height: none;
@@ -737,11 +750,10 @@ $collage-hud-z-collapsed: 10000;
 // Label stars live inside StarredLabel, not as sibling collage items.
 .collage__star.collage__star--right-gif.collage-editable {
   position: absolute;
-  // Polaroid: top 22% / right 12%. Label stars are clamp(36px, 4.5vw, 64px);
-  // this estrelinha sits closer (17%) and is clearly smaller.
-  top: 17%;
-  right: 12%;
-  width: clamp(20px, 2.5vw, 32px);
+  top: 0;
+  left: 0;
+  // A estrela visível: o quadro de 1080 do arquivo tem 586 px no Figma (117 × 586 / 1080).
+  width: 63.5px;
 
   > .collage-editable__visual {
     z-index: 6;
@@ -776,9 +788,9 @@ $collage-hud-z-collapsed: 10000;
 
 .collage__chaveiro.collage-editable {
   position: absolute;
-  bottom: 12%;
-  left: 2%;
-  width: clamp(72px, 10vw, 120px);
+  top: 0;
+  left: 0;
+  width: 538px;
 
   > .collage-editable__visual {
     z-index: 12;
@@ -791,6 +803,9 @@ $collage-hud-z-collapsed: 10000;
   }
 
   img[data-home-chaveiro] {
+    display: block;
+    width: 100%;
+    height: auto;
     transform-origin: top center;
   }
 }
@@ -838,14 +853,19 @@ $collage-hud-z-collapsed: 10000;
   }
 }
 
+// Tamanhos do Figma (#352): ARTISTA MULTIMÍDIA cabe em 205 × 200 com a estrela; DESIGNER
+// GRÁFICO fica sob a estrela de 200 px. Mesmo corpo de texto nos dois.
+.collage__text--designer.collage-editable,
+.collage__text--artista.collage-editable {
+  top: 0;
+  left: 0;
+  --starred-label-font-size: 42px;
+}
+
 .collage__text--designer.collage-editable {
-  top: 20%;
-  left: 14%;
+  --starred-label-star-width: 200px;
 }
 
 .collage__text--artista.collage-editable {
-  // Above the keychain, further right — mockup keeps the keychain
-  // below/left without touching this text block.
-  top: 38%;
-  left: 18%;
+  --starred-label-star-width: 130px;
 }

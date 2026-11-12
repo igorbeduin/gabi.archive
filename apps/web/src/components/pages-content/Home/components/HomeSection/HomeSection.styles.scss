@@ -39,6 +39,20 @@
     align-items: center;
   }
 
+  // A dica começa no topo da seção, como no Figma (texto em y 866, #352).
+  &--hint &__body {
+    align-items: flex-start;
+  }
+
+  // Dica e menu têm a largura do quadro de desenho, não a da janela: com a Home encolhida
+  // (#330), o menu não quebra linha e a escala conta a largura inteira dele (#352).
+  @media (min-width: $bp-tablet) {
+    &--hint,
+    &--nav {
+      width: $home-frame-width;
+    }
+  }
+
   &__drag,
   &__resize,
   &__hud {

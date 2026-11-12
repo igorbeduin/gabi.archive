@@ -114,7 +114,8 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     justify-content: center;
     width: 100%;
     min-height: 0;
-    gap: 0.75rem;
+    // Seções coladas: as alturas padrão já somam o quadro de 1920 × 1080 do Figma (#352).
+    gap: 0;
   }
 
   .collage__stage {

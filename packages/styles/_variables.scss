@@ -55,6 +55,11 @@ $bp-tablet:  768px;
 $bp-desktop: 1024px;
 $bp-wide:    1440px;
 
+// --- Quadro da Home (#352) ---
+// Largura do quadro de desenho do Figma (1920 × 1080). A Home é composta nele em px e
+// encolhe inteira para caber na janela (#330).
+$home-frame-width: 1920px;
+
 // --- Timing (Animações GSAP) ---
 $transition-fast:    0.2s;
 $transition-default: 0.3s;

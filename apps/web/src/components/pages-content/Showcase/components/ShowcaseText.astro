@@ -1,0 +1,64 @@
+---
+/**
+ * Bloco de texto entre as mídias do case (#348, ADR 017). Como no Figma: texto
+ * corrido alinhado à esquerda, caixa de 1400 px numa tela de 1920 (margem
+ * esquerda de ~253 px), sobre fundo cinza claro. Linha em branco separa
+ * parágrafos; o texto vem do banco e só é escapado pelo Astro (nunca HTML).
+ */
+interface Props {
+  title?: string;
+  text: string;
+}
+
+const { title, text } = Astro.props;
+const paragraphs = text
+  .split(/\n\s*\n/)
+  .map((paragraph) => paragraph.trim())
+  .filter(Boolean);
+---
+
+<div class="showcase-text">
+  {title && <h2 class="showcase-text__title">{title}</h2>}
+  {paragraphs.map((paragraph) => <p class="showcase-text__paragraph">{paragraph}</p>)}
+</div>
+
+<style lang="scss">
+  @use '@gabi/styles' as *;
+
+  .showcase-text {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25em;
+    width: $showcase-text-width;
+    max-height: 100%;
+    margin-left: $showcase-text-left;
+    margin-right: auto;
+    padding-block: clamp(1rem, 6vh, 4rem);
+    overflow-y: auto;
+    color: $color-text-dark;
+    font-size: clamp(1rem, 1.25vw, 1.5rem);
+    line-height: 1.5;
+    text-align: left;
+
+    @media (max-width: $bp-tablet) {
+      width: auto;
+      margin-inline: $gutter;
+    }
+
+    &__title {
+      margin: 0;
+      font-size: 1em;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    &__paragraph {
+      margin: 0;
+      // Quebra de linha simples dentro do parágrafo (ex.: ficha técnica) continua quebra.
+      white-space: pre-line;
+    }
+  }
+</style>

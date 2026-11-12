@@ -303,6 +303,9 @@ const t = ui(Astro.locals.locale);
         border: none;
         cursor: pointer;
         padding: 0;
+        // A linha do drawer, mais larga que a tela em telas médias, encolhia o
+        // botão (chegava a 16 px de largura em 1024): a flor fica do tamanho dela.
+        flex-shrink: 0;
         pointer-events: auto;
         transition: transform $transition-fast $ease-default;
         &:hover {

@@ -140,6 +140,19 @@ test.describe('Nav Menu matches the Figma at 1920 × 1080 (#355)', () => {
   });
 });
 
+test.describe('Nav Menu flower keeps its size on medium screens (#355)', () => {
+  test.use({ viewport: { width: 1024, height: 576 } });
+
+  test('the drawer row does not shrink the flower button', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'medidas do desktop');
+    await page.goto('/archive');
+
+    // O mínimo do token `$nav-flower-width`; antes o flex encolhia o botão a 16 px.
+    const box = await page.locator('#nav-trigger').boundingBox();
+    expect(box?.width).toBeCloseTo(120, 0);
+  });
+});
+
 test.describe('Nav Menu reopened mid-close (#189)', () => {
   test('a drawer reopened before the close tween ends stays clickable', async ({
     page,

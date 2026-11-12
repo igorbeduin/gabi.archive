@@ -165,7 +165,7 @@ Invariantes que não se negociam. Mudá-las exige um ADR mergeado por humano. Te
 - Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
 - Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
 - Backlog antigo congelado → `docs/history/milestones-archive.md`
-- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 016)
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 017)
 - Invariantes de segurança → seção "Segurança" acima ([ADR 016](./docs/architecture/016-invariantes-de-seguranca.md))
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`

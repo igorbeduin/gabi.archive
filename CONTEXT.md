@@ -25,6 +25,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 
 - **Case / Project**: cada trabalho de design da Gabi. No código: `project`, componente `ProjectCard`.
 - **Showcase (Trabalho de Destaque)**: detalhe imersivo de um Case — cada mídia é uma seção de viewport navegada por Observer. Código: `pages-content/Showcase/` (`Showcase.astro`, `ShowcaseMedia.astro`), rota `/showcase/[slug]`. Conteúdo: documento `catalogs/showcase/<slug>.json` no R2, lido por requisição; só vira página o slug listado no `db.json`.
+- **Bloco de texto do case**: item `{ type: 'text', title?, text }` da lista `media` do Showcase, entre as mídias, na ordem da página (#348, [ADR 017](./docs/architecture/017-showcase-text-blocks.md)). Vira uma seção própria; o `description` do case fica só para o SEO.
 - **Archive (Acervo)**: galeria de experimentos e artes menores, scroll horizontal finito. Código: `pages-content/Archive/Archive.astro`, `ui/ArchiveItem`. "Archive" não se traduz.
 - **Lightbox do Acervo**: visualização ampliada de uma peça do Acervo ao clicar, com fundo borrado (#32). Código: `ArchiveLightbox` (`pages-content/Archive/components/`).
 - **Directory (Diretório)**: nome genérico das listagens de Cases — **Branding** e **Trabalhos Selecionados**. Mesma mecânica de hover; Branding alinhado à direita (sufixo `.01`), Trabalhos à esquerda (prefixo `01.`). Classe CSS `.directory`. Um slug não pode estar nas duas listagens (#61).

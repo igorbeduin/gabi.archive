@@ -1,5 +1,4 @@
 import {
-  localize,
   resolveMediaImageUrl,
   type ShowcaseItem,
   type ShowcaseMediaItem,
@@ -78,7 +77,8 @@ function textRow(block: ShowcaseTextItem, index: number): string {
           </div>`;
 }
 
-function mediaThumb(media: ShowcaseMediaItem): string {
+/** O alt da miniatura é o título do projeto (#384): as mídias não têm alt nem título próprio. */
+function mediaThumb(media: ShowcaseMediaItem, projectTitle: string): string {
   if (media.type === 'video') {
     return '<span class="inspector__media-kind">vídeo</span>';
   }
@@ -88,24 +88,24 @@ function mediaThumb(media: ShowcaseMediaItem): string {
   } catch {
     // Chave fora do padrão: mostra a própria chave.
   }
-  return `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(localize(media.alt, 'pt'))}" />`;
+  return `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(projectTitle)}" />`;
 }
 
-function mediaRow(media: ShowcaseMediaItem, index: number): string {
-  return `${mediaThumb(media)}
+function mediaRow(media: ShowcaseMediaItem, projectTitle: string): string {
+  const fileName = media.src.split('/').pop() || media.src;
+  return `${mediaThumb(media, projectTitle)}
           <div class="inspector__media-alts">
-            ${localeInput('media-alt', index, storedText(media.alt, 'pt'), 'Alt da mídia (PT)', false)}
-            ${localeInput('media-alt-en', index, storedText(media.alt, 'en'), 'Alt da mídia (EN)', true)}
+            <span class="inspector__hint">${escapeHtml(fileName)}</span>
           </div>`;
 }
 
 /** As linhas `<li>` do inspector, uma por item do case, na ordem da página. */
-export function showcaseItemRows(items: ShowcaseItem[]): string {
+export function showcaseItemRows(items: ShowcaseItem[], projectTitle: string): string {
   const last = items.length - 1;
   return items
     .map((item, index) => {
       const isText = item.type === 'text';
-      const body = isText ? textRow(item, index) : mediaRow(item, index);
+      const body = isText ? textRow(item, index) : mediaRow(item, projectTitle);
       return `<li class="inspector__media${isText ? ' inspector__media--text' : ''}" data-media-index="${index}"${isText ? ' data-media-text' : ''}>
           ${body}
           ${orderButtons(index, last)}

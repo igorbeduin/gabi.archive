@@ -91,7 +91,7 @@ describe('createMediaJanitor (#60)', () => {
         a: {
           id: 'a',
           key: 'colagens/a',
-          alt: '',
+          title: '',
           width: 1,
           height: 1,
           z: 0,
@@ -99,7 +99,7 @@ describe('createMediaJanitor (#60)', () => {
           scale: 1,
         },
       },
-      background: { key: 'colagens/colagem12', alt: 'Céu', width: 1, height: 1, ext: 'png' },
+      background: { key: 'colagens/colagem12', title: 'Céu', width: 1, height: 1, ext: 'png' },
     });
     janitor.reset({ colagens: legacy });
     expect(await janitor.afterSave({ colagens: legacy })).toEqual([]);

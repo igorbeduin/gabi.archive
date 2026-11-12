@@ -260,7 +260,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
             ${
               src && !item.hover.key.endsWith('/pending.jpg')
-                ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.hover.alt || item.title)}" />`
+                ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" />`
                 : '<div class="board__card-empty">Sem hover</div>'
             }
             <h2 class="board__card-title" data-item-title>${escapeHtml(item.title || item.slug)}</h2>
@@ -292,13 +292,13 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const src = hoverSrc(item);
     const showcase = caseFor(item);
     const publicUrl = publicHref(`/showcase/${item.slug}`);
-    const mediaRows = showcaseItemRows(showcase.media);
+    const mediaRows = showcaseItemRows(showcase.media, item.title || item.slug);
 
     inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
       <div class="inspector__preview">
         ${
           src && !item.hover.key.endsWith('/pending.jpg')
-            ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.hover.alt || item.title)}" />`
+            ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" />`
             : '<div class="board__card-empty">Envie o fundo de hover</div>'
         }
       </div>
@@ -358,7 +358,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       key,
       width: size.width,
       height: size.height,
-      alt: item.hover.alt || item.title,
     };
     const showcase = caseFor(item);
     showcase.videoPreview = key;
@@ -389,7 +388,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const media: ShowcaseMediaItem = {
       type,
       src,
-      alt: item.title,
       fullWidth: true,
       width: size.width,
       height: size.height,
@@ -916,17 +914,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       }
       item.slug = nextSlug || item.slug;
       markDirty();
-      return;
-    }
-
-    if (field.dataset.field === 'media-alt' || field.dataset.field === 'media-alt-en') {
-      const index = Number(field.dataset.index);
-      const media = caseFor(item).media[index];
-      if (media && media.type !== 'text') {
-        const locale = field.dataset.field === 'media-alt' ? 'pt' : 'en';
-        media.alt = setLocalized(media.alt, locale, field.value);
-        markDirty();
-      }
       return;
     }
 

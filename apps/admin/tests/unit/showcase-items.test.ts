@@ -45,12 +45,12 @@ describe('moveItem', () => {
 
 describe('showcaseItemRows', () => {
   const items: ShowcaseItem[] = [
-    { type: 'video', src: 'showcase/x-01.mp4', alt: 'Vídeo', fullWidth: true },
+    { type: 'video', src: 'showcase/x-01.mp4', fullWidth: true },
     { type: 'text', title: 'FICHA', text: '<script>alert(1)</script>' },
   ];
 
   it('uma linha por item, com o bloco de texto marcado e os botões de ordem nos limites', () => {
-    const html = showcaseItemRows(items);
+    const html = showcaseItemRows(items, 'Langart');
     expect(html.match(/<li /g)).toHaveLength(2);
     expect(html).toContain('data-media-text');
     expect(html).toMatch(/data-action="move-media-up" data-index="0"[^>]*disabled/);
@@ -59,8 +59,21 @@ describe('showcaseItemRows', () => {
   });
 
   it('o texto do banco é escapado, nunca vira HTML', () => {
-    const html = showcaseItemRows(items);
+    const html = showcaseItemRows(items, 'Langart');
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+
+  it('a mídia não tem campo de alt; a miniatura usa o título do projeto (#384)', () => {
+    const image: ShowcaseItem = {
+      type: 'image',
+      src: 'showcase/x-02.jpg',
+      alt: 'Alt antigo',
+      fullWidth: true,
+    };
+    const html = showcaseItemRows([image], 'Langart <Estúdio>');
+    expect(html).not.toContain('data-field="media-alt');
+    expect(html).not.toContain('Alt antigo');
+    expect(html).toContain('alt="Langart &lt;Estúdio&gt;"');
   });
 });

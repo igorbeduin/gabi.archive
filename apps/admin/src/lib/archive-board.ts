@@ -36,7 +36,7 @@ import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/med
 import { encodeWebp, uploadStill } from '@lib/still-upload';
 import { reindexAfterSave } from './index-update';
 
-/** Card, busca e preenchimento automático do alt seguem o português (ADR 013). */
+/** Card e busca seguem o português (ADR 013). */
 const pt = (value: LocalizedText) => localize(value, 'pt');
 
 function requireEl(root: HTMLElement, selector: string): HTMLElement {
@@ -65,7 +65,8 @@ function previewMarkup(item: ArchiveItem, emptyLabel: string): string {
   if (!src) {
     return `<div class="board__card-empty">${emptyLabel}</div>`;
   }
-  const alt = escapeHtml(pt(item.alt) || pt(item.title));
+  // O alt é sempre o título (#384).
+  const alt = escapeHtml(pt(item.title));
   const img = `<img src="${escapeHtml(src)}" alt="${alt}" />`;
   if (KEY_HAS_EXT.test(item.key)) {
     return img;
@@ -173,7 +174,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       if (!q) {
         return true;
       }
-      return [pt(item.title), item.date, item.client || '', item.id, pt(item.alt)]
+      return [pt(item.title), item.date, item.client || '', item.id]
         .join(' ')
         .toLowerCase()
         .includes(q);
@@ -243,7 +244,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       <label class="inspector__label">Cliente
         <input type="text" data-field="client" value="${escapeHtml(item.client || '')}" />
       </label>
-      ${localizedInputs('alt', 'Alt', item.alt)}
       <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
       <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
     </form>`;
@@ -270,9 +270,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     item.height = size.height;
     item.ext = ext;
     item.formats = formats;
-    if (!pt(item.alt)) {
-      item.alt = setLocalized(item.alt, 'pt', pt(item.title));
-    }
     markDirty();
     renderList();
     renderInspector();
@@ -398,7 +395,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       const item: ArchiveItem = {
         id,
         key: 'archive/pending.jpg',
-        alt: '',
         title: 'Novo item',
         date: String(new Date().getFullYear()),
         width: 1,
@@ -498,9 +494,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     const name = field.dataset.field;
     if (name === 'title') {
       item.title = setLocalized(item.title, 'pt', field.value);
-      if (!pt(item.alt)) {
-        item.alt = setLocalized(item.alt, 'pt', field.value);
-      }
       markDirty();
       const titleNode = listEl.querySelector(`[data-item="${item.id}"] [data-item-title]`);
       if (titleNode) {
@@ -518,18 +511,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       markDirty();
       return;
     }
-    if (name === 'alt') {
-      item.alt = setLocalized(item.alt, 'pt', field.value);
-      markDirty();
-      return;
-    }
     if (name === 'title-en') {
       item.title = setLocalized(item.title, 'en', field.value);
-      markDirty();
-      return;
-    }
-    if (name === 'alt-en') {
-      item.alt = setLocalized(item.alt, 'en', field.value);
       markDirty();
       return;
     }

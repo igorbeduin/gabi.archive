@@ -33,6 +33,9 @@ $nav-flower-top:   clamp(24px, 3.49vw, 67px);
 $nav-drawer-band-offset: clamp(0px, 1.146vw, 22px);
 $nav-drawer-band-height: clamp(59px, 7.083vw, 136px);
 $nav-drawer-font-size:   clamp(1.5rem, 2.4vw, 46px);
+// Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no
+// Lightbox (Figma, `image 2`, 135 × 69).
+$archive-label-radius: 8px;
 // Botão "contato" do canto inferior direito (#266): a folga que ele pede a quem
 // divide o canto, de lado e de altura, e quanto ele sobe na Home (acima dos
 // links da colagem).

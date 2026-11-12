@@ -1,23 +1,26 @@
 import { expect, test } from './fixtures/test';
 
 test.describe('Archive item proportions (M6-04)', () => {
-  test('items should keep original aspect ratios, not a fixed 50% height', async ({ page }) => {
+  // #356: a caixa é 4:5 para todas (Figma); a proporção própria fica na peça
+  // dentro dela (`archive-figma.spec.ts`).
+  test('pieces keep their own aspect ratio inside the 4:5 box', async ({ page }) => {
     await page.goto('/archive');
 
-    const items = page.locator('[data-archive-set] .archive-item');
-    await expect(items.first()).toBeVisible();
+    const pieces = page.locator('[data-archive-set] .archive-item__piece');
+    await expect(pieces.first()).toBeVisible();
 
-    const heights = await items.evaluateAll((els) =>
-      els.map((el) => Math.round(el.getBoundingClientRect().height))
+    const ratios = await pieces.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.round((r.width / r.height) * 100);
+      })
     );
+    expect(new Set(ratios).size).toBeGreaterThan(1);
 
-    // Com altura fixa de 50%, todas as peças teriam a mesma altura.
-    // Proporção original → pelo menos duas alturas distintas na fileira.
-    const unique = new Set(heights);
-    expect(unique.size).toBeGreaterThan(1);
-
-    // Nenhuma peça pode ocupar metade exata da galeria (a regra antiga).
     const galleryHeight = await page.locator('#archive-gallery').evaluate((el) => el.clientHeight);
+    const heights = await page
+      .locator('[data-archive-set] .archive-item')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
     for (const h of heights) {
       expect(h).toBeLessThan(galleryHeight * 0.48);
     }
@@ -61,63 +64,6 @@ test.describe('Archive item proportions (M6-04)', () => {
 });
 
 test.describe('Archive tooltip (M6-04)', () => {
-  test('tooltip should sit below the pink frame at bottom-right (max 45% width)', async ({
-    page,
-  }) => {
-    await page.goto('/archive');
-
-    const item = page.locator('[data-archive-set] .archive-item').first();
-    // force: a flor do menu pode interceptar o centro do primeiro item.
-    await item.hover({ force: true });
-
-    const tooltip = item.locator('.archive-item__tooltip');
-    await expect(tooltip).toBeVisible();
-
-    const bg = await tooltip.evaluate((el) => getComputedStyle(el).backgroundColor);
-    // $color-bg-pink: #ffc6f8
-    expect(bg).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
-
-    const color = await tooltip.evaluate((el) => getComputedStyle(el).color);
-    expect(color).toMatch(/rgb\(\s*26,\s*26,\s*26\s*\)/);
-
-    const lines = tooltip.locator('span');
-    await expect(lines).toHaveCount(2);
-    await expect(lines.nth(0)).toHaveText(/,$/);
-    await expect(lines.nth(1)).toHaveText(/\.$/);
-
-    const { itemBox, tipBox, framePx, tipMaxWidth } = await item.evaluate((el) => {
-      const tip = el.querySelector('.archive-item__tooltip') as HTMLElement;
-      const ib = el.getBoundingClientRect();
-      const tb = tip.getBoundingClientRect();
-      const frame =
-        Number.parseFloat(getComputedStyle(el).getPropertyValue('--archive-frame')) || 0;
-      const rawMax = getComputedStyle(tip).maxWidth;
-      // Alguns engines devolvem "45%" em vez do px resolvido.
-      const maxW = rawMax.endsWith('%')
-        ? (ib.width * Number.parseFloat(rawMax)) / 100
-        : Number.parseFloat(rawMax) || 0;
-      return {
-        itemBox: { right: ib.right, bottom: ib.bottom, width: ib.width },
-        tipBox: {
-          right: tb.right,
-          top: tb.top,
-          bottom: tb.bottom,
-          left: tb.left,
-          width: tb.width,
-        },
-        framePx: frame,
-        tipMaxWidth: maxW,
-      };
-    });
-
-    // Canto superior direito do tip = canto inferior direito da moldura.
-    expect(Math.abs(tipBox.top - (itemBox.bottom + framePx))).toBeLessThanOrEqual(2);
-    expect(Math.abs(tipBox.right - (itemBox.right + framePx))).toBeLessThanOrEqual(2);
-    expect(Math.abs(tipMaxWidth - itemBox.width * 0.45)).toBeLessThanOrEqual(2);
-    expect(tipBox.width).toBeLessThanOrEqual(itemBox.width * 0.45 + 2);
-    expect(tipBox.top).toBeGreaterThan(itemBox.bottom);
-  });
-
   test('long tooltip title truncates with ellipsis', async ({ page }) => {
     await page.goto('/archive');
 
@@ -189,55 +135,25 @@ test.describe('Archive tooltip (M6-04)', () => {
     expect(metrics.tipTop).toBeLessThan(metrics.tipBottom);
   });
 
-  test('pink frame should appear on image hover', async ({ page }) => {
-    await page.goto('/archive');
-
-    // Moldura no <figure>.archive-item (pai sem overflow:hidden);
-    // box-shadow no __image-container era clipado.
-    const item = page.locator('[data-archive-set] .archive-item').first();
-
-    const before = await item.evaluate((el) => getComputedStyle(el).boxShadow);
-    // Hover com cursor real no centro da imagem
-    await item.locator('img').hover({ force: true });
-    const boxShadow = () => item.evaluate((el) => getComputedStyle(el).boxShadow);
-    // Em repouso a sombra já é rosa, com spread 0: espera mudar, depois confere a cor.
-    await expect.poll(boxShadow).not.toEqual(before);
-    expect(await boxShadow()).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
-  });
-
-  test('frame and tooltip appear only on hover, not stuck after click (item 7.14)', async ({
-    page,
-  }) => {
+  test('tooltip appears only on hover, not stuck after click (item 7.14)', async ({ page }) => {
     await page.goto('/archive');
 
     const item = page.locator('[data-archive-set] .archive-item').first();
     const tooltip = item.locator('.archive-item__tooltip');
-
-    const frameSpread = () =>
-      item.evaluate((el) => {
-        // Moldura ativa: box-shadow com spread 14px (ver --archive-frame).
-        const shadow = getComputedStyle(el).boxShadow;
-        const match = shadow.match(/0px\s+0px\s+0px\s+(\d+)px/);
-        return match ? Number(match[1]) : 0;
-      });
     const tipOpacity = () => tooltip.evaluate((el) => getComputedStyle(el).opacity);
 
-    // Hover → moldura + tooltip visíveis.
     // force: a flor do menu pode interceptar o centro do primeiro item.
     await item.hover({ force: true });
     await expect.poll(tipOpacity).toBe('1');
-    expect(await frameSpread()).toBe(14);
 
     // Sai do hover → some (não fica “selecionado”).
     await page.mouse.move(0, 0);
     await expect.poll(tipOpacity).toBe('0');
-    await expect.poll(frameSpread).toBe(0);
 
-    // Click no item e depois sai do hover → não gruda moldura/tooltip.
-    await item.click();
+    // Click no item e depois sai do hover → não gruda a etiqueta.
+    await item.click({ force: true });
     await page.mouse.move(0, 0);
     await expect.poll(tipOpacity).toBe('0');
-    await expect.poll(frameSpread).toBe(0);
   });
 });
 

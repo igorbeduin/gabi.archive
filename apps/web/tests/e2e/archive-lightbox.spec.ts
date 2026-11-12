@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures/test';
 
 test.describe('Archive lightbox', () => {
-  test('clicking an item opens modal with frame, wrapping caption, and closes via X / backdrop / Escape', async ({
+  test('clicking an item opens modal with wrapping caption, and closes via X / backdrop / Escape', async ({
     page,
   }) => {
     await page.goto('/archive');
@@ -44,14 +44,9 @@ test.describe('Archive lightbox', () => {
     expect(titleWrap.whiteSpace).not.toBe('nowrap');
     expect(titleWrap.textOverflow).not.toBe('ellipsis');
 
-    const figure = dialog.locator('[data-archive-lightbox-figure]');
-    const frameShadow = await figure.evaluate((el) => getComputedStyle(el).boxShadow);
-    expect(frameShadow).not.toBe('none');
-
+    // Figma (#356): o "x" é texto em fonte pixelada, não mais o PNG.
     const close = dialog.locator('[data-archive-lightbox-close]');
-    const closeImg = close.locator('img');
-    await expect(closeImg).toBeVisible();
-    await expect(closeImg).toHaveAttribute('src', /icon-close/);
+    await expect(close.locator('.archive-lightbox__close-glyph')).toBeVisible();
 
     await close.click();
     await expect(dialog).toHaveJSProperty('open', false);
@@ -80,7 +75,7 @@ test.describe('Archive lightbox', () => {
       const dialog = page.locator('[data-archive-lightbox]');
       await expect(dialog).toHaveJSProperty('open', true);
       const close = dialog.locator('[data-archive-lightbox-close]');
-      const closeImg = close.locator('img');
+      const closeImg = close.locator('.archive-lightbox__close-glyph');
       const opacity = () => closeImg.evaluate((el) => Number(getComputedStyle(el).opacity));
       const transition = await closeImg.evaluate((el) => {
         const cs = getComputedStyle(el);

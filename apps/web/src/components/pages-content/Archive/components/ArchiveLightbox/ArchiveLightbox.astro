@@ -1,8 +1,11 @@
 ---
 /**
- * Modal do Acervo: imagem grande com a mesma moldura rosa + legenda do card,
- * mas a descrição quebra linha (sem truncar). Fecha no X, backdrop ou Escape.
- * O `<dialog>` nativo cobre focus trap leve via showModal().
+ * Modal do Acervo (Figma, tela `archive`, nó `30:2`, #356): a peça grande
+ * (~1018 px de largura em 1920), centrada e sangrando acima e abaixo da tela,
+ * sobre o fundo desfocado, com o "x" pixelado no canto superior direito e a
+ * mesma etiqueta rosa do card no inferior direito (aqui o título quebra linha,
+ * sem truncar). Fecha no X, backdrop ou Escape. O `<dialog>` nativo cobre
+ * focus trap leve via showModal().
  */
 import { ui } from '../../../../../lib/i18n';
 
@@ -21,7 +24,7 @@ const t = ui(Astro.locals.locale);
       data-archive-lightbox-close
       aria-label={t.archive.close}
     >
-      <img src="/images/icon-close.png" alt="" width="36" height="36" />
+      <span class="archive-lightbox__close-glyph" aria-hidden="true">x</span>
     </button>
 
     <figure class="archive-lightbox__figure" data-archive-lightbox-figure>
@@ -50,12 +53,14 @@ const t = ui(Astro.locals.locale);
   .archive-lightbox {
     // Reset do dialog nativo — o “backdrop” é o próprio dialog (fullscreen).
     margin: 0;
-    padding: $gutter;
+    padding: 0;
     border: none;
     max-width: none;
     max-height: none;
     width: 100vw;
     height: 100dvh;
+    // A peça sangra acima e abaixo da tela (Figma): o dialog corta.
+    overflow: hidden;
     // Só borra o que está atrás (#32): sem tinta escura. Blur estático não é
     // movimento, então vale também com prefers-reduced-motion.
     background: transparent;
@@ -77,18 +82,20 @@ const t = ui(Astro.locals.locale);
       background: transparent;
     }
 
+    // Coluna da peça: 1018 / 1920 da largura (Figma), sem ficar estreita no
+    // celular. A altura acompanha a peça até a altura da tela; o que passa
+    // disso sangra igual em cima e embaixo (centro do flex, sem `safe`), e o
+    // "x" e a etiqueta ficam nos cantos visíveis da peça.
     &__shell {
       position: relative;
       display: flex;
-      align-items: center;
+      flex-direction: column;
       justify-content: center;
-      max-width: min(92vw, 1100px);
-      max-height: min(88dvh, 920px);
-      // Espaço para a legenda abaixo da moldura + botão X.
-      padding: 2.5rem calc(var(--archive-frame, 14px) + 0.5rem)
-        calc(var(--archive-frame, 14px) + 5rem);
+      width: max(53.02vw, min(92vw, 480px));
+      max-height: 100%;
     }
 
+    // Botão de fechar do Figma: quadrado pequeno com o "x" em fonte pixelada.
     &__close {
       position: absolute;
       top: 0;
@@ -98,32 +105,23 @@ const t = ui(Astro.locals.locale);
       height: 2.25rem;
       padding: 0;
       border: none;
-      border-radius: 0;
-      background: transparent;
-      line-height: 0;
+      border-radius: $archive-label-radius;
+      background: $color-bg-pink;
+      color: $color-text-dark;
       cursor: pointer;
       display: grid;
       place-items: center;
 
-      img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        image-rendering: pixelated;
-        image-rendering: crisp-edges;
-        transition: opacity $transition-fast ease;
-      }
-
       // O X parecia só uma imagem (#272): no hover ele esmaece, para mostrar
       // que é um botão. Só onde há hover de verdade (sem hover preso no toque).
       @media (hover: hover) {
-        &:hover img {
+        &:hover .archive-lightbox__close-glyph {
           opacity: 0.5;
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        img {
+        .archive-lightbox__close-glyph {
           transition: none;
         }
       }
@@ -134,47 +132,44 @@ const t = ui(Astro.locals.locale);
       }
     }
 
+    &__close-glyph {
+      font-family: $font-pixel;
+      font-size: $text-lg;
+      line-height: 1;
+      transition: opacity $transition-fast ease;
+    }
+
+    // Sem posição própria: a etiqueta se ancora no shell, que é a parte
+    // visível da peça.
     &__figure {
-      position: relative;
-      // Mesma moldura rosa do card (ArchiveItem --archive-frame).
-      --archive-frame: 14px;
       margin: 0;
-      max-width: 100%;
-      max-height: 100%;
-      box-shadow: 0 0 0 var(--archive-frame) $color-bg-pink;
-      background: transparent;
+      width: 100%;
     }
 
     &__image-wrap {
-      max-width: min(80vw, 960px);
-      max-height: min(70dvh, 720px);
-      overflow: hidden;
+      width: 100%;
 
       picture,
       img {
         display: block;
-        max-width: min(80vw, 960px);
-        max-height: min(70dvh, 720px);
-        width: auto;
+        width: 100%;
         height: auto;
-        object-fit: contain;
       }
     }
 
+    // Mesma etiqueta rosa do card (ArchiveItem), no canto inferior direito.
     &__caption {
       position: absolute;
-      // Mesmo ancoramento do tip do card: canto inferior direito da moldura.
-      top: calc(100% + var(--archive-frame));
-      right: calc(-1 * var(--archive-frame));
-      left: auto;
-      bottom: auto;
-      max-width: min(70vw, 28rem);
+      right: 0;
+      bottom: 0;
+      max-width: min(90%, 28rem);
       width: max-content;
       min-width: 0;
       background: $color-bg-pink;
       color: $color-text-dark;
-      padding: 0.4rem 0.7rem;
-      font-size: $text-xs;
+      padding: 0.5rem 0.75rem;
+      border-radius: $archive-label-radius;
+      font-size: $text-sm;
       font-family: $font-body;
       display: flex;
       flex-direction: column;
@@ -267,7 +262,11 @@ const t = ui(Astro.locals.locale);
       if (payload.height) img.height = payload.height;
       else img.removeAttribute('height');
     }
-    if (dateEl) dateEl.textContent = payload.dateLine;
+    if (dateEl) {
+      // Sem ano no banco: só o título (#356).
+      dateEl.textContent = payload.dateLine;
+      dateEl.hidden = payload.dateLine === '';
+    }
     if (titleEl) titleEl.textContent = payload.titleLine;
   }
 

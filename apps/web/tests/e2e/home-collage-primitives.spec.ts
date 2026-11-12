@@ -231,7 +231,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
 
     const center = page.locator('[data-home-center-portrait]');
     await expect(center).toBeVisible();
-    await expect(center).toHaveAttribute('data-gif-src', '/images/gabi.gif');
+    await expect(center).toHaveAttribute('data-gif-src', '/images/gabi.webp');
     await expect(center).toHaveAttribute('src', /gabi-poster\.webp/);
 
     const centerPlayback = center.locator('xpath=ancestor::*[@data-gif-playback][1]');

@@ -298,7 +298,7 @@ export function bindGifPlayback(
   let ctx: CanvasRenderingContext2D | null = null;
   let decodePromise: Promise<void> | null = null;
   let decoded = false;
-  const nativeWebp =
+  let nativeWebp =
     isWebpUrl(src) && !supportsImageDecoder() ? createNativeToggle(img, src) : undefined;
 
   const setDatasetPlaying = (value: boolean) => {
@@ -389,6 +389,11 @@ export function bindGifPlayback(
       .catch((error: unknown) => {
         console.error('[GifPlayback] decode failed — keeping native <img>:', error);
         decodePromise = null;
+        // `ImageDecoder` que não decodifica o WebP: o próprio `<img>` toca o arquivo (#29).
+        if (!disposed && isWebpUrl(src)) {
+          nativeWebp = createNativeToggle(img, src);
+          nativeWebp(playing);
+        }
       });
 
     return decodePromise;

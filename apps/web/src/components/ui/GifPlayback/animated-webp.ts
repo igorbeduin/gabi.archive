@@ -16,6 +16,9 @@ export type AnimatedWebpInfo = {
   delaysMs: number[];
 };
 
+/** Teto da largura e da altura declaradas no `VP8X`: o canvas é dimensionado por elas. */
+export const MAX_WEBP_SIDE = 4096;
+
 function fourCC(bytes: Uint8Array, offset: number): string {
   return String.fromCharCode(
     bytes[offset] ?? 0,
@@ -41,7 +44,8 @@ export function isWebpUrl(src: string): boolean {
 
 /**
  * Tamanho da tela (`VP8X`) e duração de cada quadro (`ANMF`). Sem `ANMF`, um quadro só.
- * Lança erro se não for WebP ou se faltar o `VP8X` (formato estendido, o único com animação).
+ * Lança erro se não for WebP, se faltar o `VP8X` (formato estendido, o único com animação) ou se
+ * um lado passar de `MAX_WEBP_SIDE`.
  */
 export function parseAnimatedWebp(buffer: ArrayBuffer): AnimatedWebpInfo {
   const bytes = new Uint8Array(buffer);
@@ -71,6 +75,9 @@ export function parseAnimatedWebp(buffer: ArrayBuffer): AnimatedWebpInfo {
 
   if (width === 0 || height === 0) {
     throw new Error('WebP: sem o chunk VP8X; não dá para ler o tamanho da animação.');
+  }
+  if (width > MAX_WEBP_SIDE || height > MAX_WEBP_SIDE) {
+    throw new Error(`WebP: ${width} × ${height} passa do teto de ${MAX_WEBP_SIDE} px por lado.`);
   }
 
   return { width, height, delaysMs: delaysMs.length > 0 ? delaysMs : [0] };
@@ -125,10 +132,13 @@ export async function createWebpFrameSource(
       decoder
         .decode({ frameIndex })
         .then(({ image }) => {
-          if (!closed && requested === frameIndex) {
-            paint(ctx, image);
+          try {
+            if (!closed && requested === frameIndex) {
+              paint(ctx, image);
+            }
+          } finally {
+            image.close();
           }
-          image.close();
         })
         .catch((error: unknown) => {
           if (!closed) {

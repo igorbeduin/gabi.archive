@@ -5,6 +5,7 @@ import {
   createWebpFrameSource,
   isWebp,
   isWebpUrl,
+  MAX_WEBP_SIDE,
   parseAnimatedWebp,
 } from '../../src/components/ui/GifPlayback/animated-webp';
 import { bindGifPlayback } from '../../src/components/ui/GifPlayback/gif-playback';
@@ -40,6 +41,14 @@ describe('parseAnimatedWebp', () => {
 
   it('WebP parado (sem ANMF) vira um quadro só', () => {
     expect(parseAnimatedWebp(fakeWebp(10, 20, [])).delaysMs).toEqual([0]);
+  });
+
+  it('recusa um VP8X acima do teto antes de dimensionar o canvas', () => {
+    expect(() => parseAnimatedWebp(fakeWebp(MAX_WEBP_SIDE + 1, 10, [200]))).toThrow(/teto/);
+    expect(() => parseAnimatedWebp(fakeWebp(10, MAX_WEBP_SIDE + 1, [200]))).toThrow(/teto/);
+    expect(parseAnimatedWebp(fakeWebp(MAX_WEBP_SIDE, MAX_WEBP_SIDE, [200])).width).toBe(
+      MAX_WEBP_SIDE
+    );
   });
 
   it('recusa o que não é WebP', () => {
@@ -112,17 +121,22 @@ describe('GifPlayback com WebP sem ImageDecoder', () => {
 });
 
 /** `ImageDecoder` falso: cada `decode` fica pendente até o teste resolver. */
-function installFakeDecoder() {
+function installFakeDecoder(fail: { ready?: boolean; firstFrame?: boolean } = {}) {
   const pending: { frameIndex: number; resolve: () => void; reject: (e: Error) => void }[] = [];
   const frames: { index: number; close: ReturnType<typeof vi.fn> }[] = [];
   let closedDecoder = false;
   class FakeImageDecoder {
-    tracks = { ready: Promise.resolve() };
+    tracks = {
+      ready: fail.ready ? Promise.reject(new Error('sem suporte a image/webp')) : Promise.resolve(),
+    };
     decode({ frameIndex }: { frameIndex: number }) {
       const image = { index: frameIndex, close: vi.fn() };
       frames.push(image);
+      // Só o primeiro `decode(0)` (o que `createWebpFrameSource` aguarda) resolve na hora.
       if (frameIndex === 0 && frames.length === 1) {
-        return Promise.resolve({ image });
+        return fail.firstFrame
+          ? Promise.reject(new Error('quadro 0 ilegível'))
+          : Promise.resolve({ image });
       }
       return new Promise((resolve, reject) => {
         pending.push({ frameIndex, resolve: () => resolve({ image }), reject });
@@ -197,5 +211,66 @@ describe('createWebpFrameSource', () => {
     expect(drawn).toEqual([]);
     expect(fake.isClosed()).toBe(true);
     expect(fake.frames.every((f) => f.close.mock.calls.length > 0)).toBe(true);
+  });
+
+  it.each([
+    ['tracks.ready', { ready: true }],
+    ['o decode do quadro 0', { firstFrame: true }],
+  ])('fecha o decodificador quando %s rejeita', async (_label, fail) => {
+    const fake = installFakeDecoder(fail);
+    await expect(createWebpFrameSource(fakeWebp(8, 8, [200]), (d) => d)).rejects.toThrow();
+    expect(fake.isClosed()).toBe(true);
+  });
+
+  it('fecha o quadro mesmo quando pintar lança erro', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200]), (d) => d);
+    const ctx = {
+      clearRect: vi.fn(),
+      drawImage: vi.fn(() => {
+        throw new Error('canvas perdido');
+      }),
+    } as unknown as CanvasRenderingContext2D;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    source.draw(ctx, 1);
+    fake.pending[0]?.resolve();
+    await flush();
+
+    expect(fake.frames[1]?.close).toHaveBeenCalled();
+    errorSpy.mockRestore();
+    source.dispose();
+  });
+});
+
+describe('GifPlayback com ImageDecoder que não decodifica o WebP', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('cai no <img> nativo, que toca o WebP, em vez de ficar parado no poster', async () => {
+    installFakeDecoder({ ready: true });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(fakeWebp(8, 8, [200, 200]), { status: 200 })
+    );
+
+    const host = document.createElement('div');
+    const img = document.createElement('img');
+    img.setAttribute('src', '/images/gabi-poster.webp');
+    img.dataset.gifSrc = '/images/gabi.webp';
+    host.appendChild(img);
+    document.body.appendChild(host);
+
+    const controller = bindGifPlayback(host, { playing: false });
+    controller.setPlaying(true);
+    await vi.waitFor(() => expect(img.getAttribute('src')).toBe('/images/gabi.webp'));
+    expect(host.querySelector('canvas')).toBeNull();
+
+    controller.setPlaying(false);
+    expect(img.getAttribute('src')).toBe('/images/gabi-poster.webp');
+    controller.dispose();
   });
 });

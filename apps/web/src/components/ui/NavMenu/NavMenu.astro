@@ -275,7 +275,10 @@ const t = ui(Astro.locals.locale);
   @use '@gabi/styles' as *;
     .nav-menu-wrapper {
         display: flex;
-        align-items: center;
+        // Pelo topo: no Figma a linha do menu aberto começa abaixo do topo da
+        // flor (#355, `NavDrawer`); no celular o drawer vira coluna (#294) e,
+        // centrada nele, a flor desceria.
+        align-items: flex-start;
         opacity: 1;
         pointer-events: none;
         transition: opacity $transition-default $ease-default;
@@ -284,11 +287,6 @@ const t = ui(Astro.locals.locale);
             opacity: 0;
             pointer-events: none;
         }
-
-        // Pelo topo: no Figma a linha do menu aberto começa abaixo do topo da
-        // flor (#355, `NavDrawer`); no celular o drawer vira coluna (#294) e,
-        // centrada nele, a flor desceria.
-        align-items: flex-start;
     }
 
     .nav-trigger__filters {

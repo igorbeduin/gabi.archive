@@ -14,8 +14,10 @@
   @include stacked-nav-label-second-line;
 }
 
-// Menu aberto no desktop (#355): linha na faixa do Figma, letra maior que o
-// `xl`. O celular mantém a coluna da #294 com o `xl`.
+// Menu aberto no desktop (#355): linha na faixa do Figma, com a letra
+// proporcional à largura da tela (46 px em 1920, acima do `xl`; em telas médias
+// fica abaixo dele para os 7 itens caberem). O celular mantém a coluna da #294
+// com o `xl`.
 @media (min-width: #{$bp-tablet + 1px}) {
   .nav-drawer {
     margin-top: $nav-drawer-band-offset;

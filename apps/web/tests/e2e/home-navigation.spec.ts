@@ -78,6 +78,10 @@ test.describe('Showcase Navigation (Observer)', () => {
     await page.goto('/');
     await page.locator('.collage__nav a[href="/branding"]').click();
     await expect(page).toHaveURL(/\/branding/);
+    // O ponteiro fica onde estava o link da Home, que no layout do Figma (#354) cai sobre uma
+    // linha do Branding: o hover dela esconde as outras. Tira o ponteiro da lista, como faz quem
+    // move o mouse até o item.
+    await page.mouse.move(8, 360);
 
     await page.locator('a[href="/showcase/leticia-piercer"]').first().click();
     await expect(page).toHaveURL(/\/showcase\/leticia-piercer/);

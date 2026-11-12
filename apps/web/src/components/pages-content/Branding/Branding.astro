@@ -36,6 +36,15 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+
+  // Quadro do Figma (#354): as medidas da issue estão em px num quadro de
+  // 1920 × 1080. `--u` é 1 px desse quadro, escalado para caber na viewport sem
+  // cortar (a menor das duas razões), como no Sobre mim (#353). O quadro fica no
+  // topo, centrado na horizontal.
+  @function u($px) {
+    @return calc(#{$px} * var(--u));
+  }
+
   .directory {
     display: flex;
     flex-direction: column;
@@ -49,6 +58,30 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
     &--right {
       align-items: flex-end;
       text-align: right;
+    }
+  }
+
+  // Desktop: tela `branding` do Figma (nó `55:306`). Lista alinhada à direita
+  // em x 1850, com a base do bloco em y 1084 e uma linha a cada 175 px. O
+  // Branding tem mais cases que as 3 linhas do Figma: a lista cresce para cima
+  // a partir da mesma base, com a letra do tamanho do Figma.
+  @media (min-width: #{$bp-desktop + 1px}) {
+    .directory {
+      --u: min(calc(100vw / 1920), calc(100dvh / 1080));
+      justify-content: flex-end;
+      gap: u(35);
+      padding: 0 calc(50% - #{u(890)}) max(0px, calc(100dvh - #{u(1084)})) 0;
+
+      > :global(.video-hover-trigger) {
+        height: u(140);
+      }
+
+      // Letra de 112 px: "Leticila Piercer .02" ocupa os ~850 px do Figma.
+      & :global(.project-card__label--numbered),
+      & :global(.project-card__label .dynamic-title--hero .dynamic-title__pixel),
+      & :global(.project-card__label .dynamic-title--hero .dynamic-title__display) {
+        font-size: u(112);
+      }
     }
   }
 </style>

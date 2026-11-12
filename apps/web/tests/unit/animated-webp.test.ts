@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  createWebpFrameSource,
   isWebp,
   isWebpUrl,
   parseAnimatedWebp,
@@ -107,5 +108,94 @@ describe('GifPlayback com WebP sem ImageDecoder', () => {
     controller.setPlaying(true);
     controller.dispose();
     expect(img.getAttribute('src')).toBe('/images/gabi-poster.webp');
+  });
+});
+
+/** `ImageDecoder` falso: cada `decode` fica pendente até o teste resolver. */
+function installFakeDecoder() {
+  const pending: { frameIndex: number; resolve: () => void; reject: (e: Error) => void }[] = [];
+  const frames: { index: number; close: ReturnType<typeof vi.fn> }[] = [];
+  let closedDecoder = false;
+  class FakeImageDecoder {
+    tracks = { ready: Promise.resolve() };
+    decode({ frameIndex }: { frameIndex: number }) {
+      const image = { index: frameIndex, close: vi.fn() };
+      frames.push(image);
+      if (frameIndex === 0 && frames.length === 1) {
+        return Promise.resolve({ image });
+      }
+      return new Promise((resolve, reject) => {
+        pending.push({ frameIndex, resolve: () => resolve({ image }), reject });
+      });
+    }
+    close() {
+      closedDecoder = true;
+    }
+  }
+  vi.stubGlobal('ImageDecoder', FakeImageDecoder);
+  return { pending, frames, isClosed: () => closedDecoder };
+}
+
+function fakeCtx() {
+  const drawn: number[] = [];
+  const ctx = {
+    clearRect: vi.fn(),
+    drawImage: vi.fn((image: { index: number }) => drawn.push(image.index)),
+  } as unknown as CanvasRenderingContext2D;
+  return { ctx, drawn };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('createWebpFrameSource', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('pinta o quadro 0 na hora: o canvas nunca fica vazio no lugar do poster', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+
+    source.draw(ctx, 0);
+    expect(drawn).toEqual([0]);
+    expect(fake.frames[0]?.close).toHaveBeenCalled();
+    expect(source.delaysMs).toEqual([200, 200]);
+    source.dispose();
+  });
+
+  it('descarta o quadro velho que chega depois do novo e fecha todos', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+
+    source.draw(ctx, 1);
+    source.draw(ctx, 2);
+    fake.pending[1]?.resolve();
+    await flush();
+    fake.pending[0]?.resolve();
+    await flush();
+
+    expect(drawn).toEqual([2]);
+    // O quadro 0 pré-decodificado (nunca pintado) fecha no dispose.
+    source.dispose();
+    for (const frame of fake.frames) {
+      expect(frame.close).toHaveBeenCalled();
+    }
+  });
+
+  it('não pinta depois do dispose e fecha o decodificador', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+
+    source.draw(ctx, 1);
+    source.dispose();
+    fake.pending[0]?.resolve();
+    await flush();
+
+    expect(drawn).toEqual([]);
+    expect(fake.isClosed()).toBe(true);
+    expect(fake.frames.every((f) => f.close.mock.calls.length > 0)).toBe(true);
   });
 });

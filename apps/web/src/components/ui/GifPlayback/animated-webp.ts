@@ -82,8 +82,10 @@ export function supportsImageDecoder(): boolean {
 }
 
 /**
- * Fonte de quadros para o canvas do GifPlayback. Cada `draw` pede um quadro ao decodificador;
- * se outro `draw` chegar antes da resposta, o quadro velho é descartado sem pintar.
+ * Fonte de quadros para o canvas do GifPlayback. O quadro 0 já vem decodificado, e o primeiro
+ * `draw(ctx, 0)` o pinta na hora: o canvas troca de lugar com o poster sem ficar vazio. Os outros
+ * `draw` pedem o quadro ao decodificador; se outro `draw` chegar antes da resposta, o quadro velho
+ * é descartado sem pintar.
  */
 export async function createWebpFrameSource(
   buffer: ArrayBuffer,
@@ -91,10 +93,22 @@ export async function createWebpFrameSource(
 ): Promise<FrameSource> {
   const info = parseAnimatedWebp(buffer);
   const decoder = new ImageDecoder({ data: buffer, type: 'image/webp' });
-  await decoder.tracks.ready;
+  let firstFrame: VideoFrame | undefined;
+  try {
+    await decoder.tracks.ready;
+    firstFrame = (await decoder.decode({ frameIndex: 0 })).image;
+  } catch (error) {
+    decoder.close();
+    throw error;
+  }
 
   let requested = -1;
   let closed = false;
+
+  const paint = (ctx: CanvasRenderingContext2D, image: VideoFrame) => {
+    ctx.clearRect(0, 0, info.width, info.height);
+    ctx.drawImage(image, 0, 0, info.width, info.height);
+  };
 
   return {
     width: info.width,
@@ -102,12 +116,17 @@ export async function createWebpFrameSource(
     delaysMs: info.delaysMs.map(delayToMs),
     draw(ctx, frameIndex) {
       requested = frameIndex;
+      if (firstFrame && frameIndex === 0) {
+        paint(ctx, firstFrame);
+        firstFrame.close();
+        firstFrame = undefined;
+        return;
+      }
       decoder
         .decode({ frameIndex })
         .then(({ image }) => {
           if (!closed && requested === frameIndex) {
-            ctx.clearRect(0, 0, info.width, info.height);
-            ctx.drawImage(image, 0, 0, info.width, info.height);
+            paint(ctx, image);
           }
           image.close();
         })
@@ -119,6 +138,8 @@ export async function createWebpFrameSource(
     },
     dispose() {
       closed = true;
+      firstFrame?.close();
+      firstFrame = undefined;
       decoder.close();
     },
   };

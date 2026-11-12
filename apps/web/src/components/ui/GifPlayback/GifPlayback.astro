@@ -11,6 +11,9 @@
  * Optional `data-gif-src` on the wrapper or `<img>` points at the animated GIF
  * while `src` stays on the lightweight poster.
  *
+ * Também toca WebP animado com alpha (#29): o quadro é decodificado pelo `ImageDecoder`, um por
+ * vez; sem ele, o próprio `<img>` toca o WebP e volta ao poster ao parar (`animated-webp.ts`).
+ *
  * Runtime control (Astro props are build-time only after hydrate):
  * - `data-gif-playing="true|false"` + MutationObserver
  * - CustomEvents: `gif-playback:play`, `gif-playback:pause`, `gif-playback:set`

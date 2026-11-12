@@ -131,15 +131,21 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         position: relative;
 
         &.bg-light {
+            // Cor do contorno dos controles do canto (_chrome-halo.scss, #393).
+            --chrome-halo: #{$color-bg-light};
             background-color: $color-bg-light;
             color: $color-text-dark;
         }
 
         &.bg-dark {
+            // Cor do contorno dos controles do canto (_chrome-halo.scss, #393).
+            --chrome-halo: #{$color-bg-dark};
             background-color: $color-bg-dark;
             color: $color-text-light;
         }
         &.bg-pink {
+            // Cor do contorno dos controles do canto (_chrome-halo.scss, #393).
+            --chrome-halo: #{$color-bg-pink};
             background-color: $color-bg-pink;
             color: $color-text-dark;
         }

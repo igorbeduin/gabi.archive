@@ -38,7 +38,9 @@ const t = ui(Astro.locals.locale).music;
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+  @use '../../../styles/chrome-halo' as *;
     .music-player {
+        @include chrome-halo;
         pointer-events: auto;
         transition: color $transition-fast $ease-default;
 
@@ -113,8 +115,10 @@ const t = ui(Astro.locals.locale).music;
     }
 
     @keyframes music-player-blink {
+        // × 0,85 do botão ≈ 0,7: o ponto mais fraco do piscar fica acima de
+        // 4,5:1 no fundo liso (#393).
         50% {
-            opacity: 0.45;
+            opacity: 0.82;
         }
     }
 

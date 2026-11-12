@@ -1,0 +1,29 @@
+@use '@gabi/styles' as *;
+// Contorno "adesivo" dos controles fixos do canto (VOLTAR, PT/EN, MÚSICA, #393).
+//
+// O texto continua na cor de sempre e ganha um aro de 1 a 3px na cor do fundo
+// da página (`--chrome-halo`, definido por classe no `body` do `Layout`). Nas
+// páginas lisas o aro tem a cor do próprio fundo e some; sobre mídia escura
+// ou colorida ele separa o glifo do que está atrás. O `filter` cobre também a
+// seta do VOLTAR, o sublinhado do PT, as barras do MÚSICA e o anel de foco.
+//
+// Vai em cada controle, e não no wrapper: o `data-hover-bg='dark'` do #81
+// (texto claro sobre mídia de hover escura) troca o aro do próprio controle
+// para escuro.
+//
+// Descartados na issue: `mix-blend-mode: difference` (some no cinza médio),
+// pílula translúcida (não existe no Figma), amostragem por JS nas páginas de
+// case e `-webkit-text-stroke` (come o glifo e não cobre a seta nem as barras).
+@mixin chrome-halo {
+  --chrome-halo-color: var(--chrome-halo, #{$color-bg-light});
+
+  filter: drop-shadow(1px 0 0 var(--chrome-halo-color))
+    drop-shadow(-1px 0 0 var(--chrome-halo-color))
+    drop-shadow(0 1px 0 var(--chrome-halo-color))
+    drop-shadow(0 -1px 0 var(--chrome-halo-color))
+    drop-shadow(0 0 3px var(--chrome-halo-color));
+
+  &[data-hover-bg='dark'] {
+    --chrome-halo-color: #{$color-bg-dark};
+  }
+}

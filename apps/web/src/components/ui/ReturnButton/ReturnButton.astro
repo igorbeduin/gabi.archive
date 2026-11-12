@@ -17,7 +17,9 @@ const t = ui(locale);
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+  @use '../../../styles/chrome-halo' as *;
     .return-button {
+        @include chrome-halo;
         display: flex;
         align-items: center;
         gap: 0.5rem;

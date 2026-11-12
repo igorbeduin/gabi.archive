@@ -130,16 +130,20 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         overflow: hidden;
         position: relative;
 
+        // `--chrome-halo`: cor do contorno dos controles do canto (_chrome-halo.scss, #393).
         &.bg-light {
+            --chrome-halo: #{$color-bg-light};
             background-color: $color-bg-light;
             color: $color-text-dark;
         }
 
         &.bg-dark {
+            --chrome-halo: #{$color-bg-dark};
             background-color: $color-bg-dark;
             color: $color-text-light;
         }
         &.bg-pink {
+            --chrome-halo: #{$color-bg-pink};
             background-color: $color-bg-pink;
             color: $color-text-dark;
         }

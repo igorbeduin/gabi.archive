@@ -82,6 +82,7 @@ As etapas fundacionais do repositório foram implementadas, auditadas e validada
 - **Convenções e Regras de Agentes**: [`AGENTS.md`](AGENTS.md)
 - **Operação de Backlog e Labels**: [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) e [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md)
 - **Comandos e Guia de Execução**: [`README.md`](README.md)
+- **Referência de Design (Figma da Gabi, telas → rotas)**: [`docs/agents/referencia-de-design.md`](docs/agents/referencia-de-design.md)
 - **Specs Históricas**: [`docs/specs/`](docs/specs/) (Milestones 2–6, 9)
 - **Arquivo Histórico Congelado**: [`docs/history/milestones-archive.md`](docs/history/milestones-archive.md)
 - **Dossiê UX Original (fora do git)**: `~/Projects/gabi.archive/description.md`

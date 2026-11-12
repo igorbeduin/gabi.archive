@@ -175,7 +175,7 @@ Invariantes que não se negociam. Mudá-las exige um ADR mergeado por humano. Te
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
 - Proteção pré-lançamento do portfólio (Cloudflare Access) → `docs/deploy/cloudflare-access-web.md`
 - Procedência das imagens temporárias → `docs/placeholders-credits.md` (gerado; não editar à mão)
-- Projeto de design da Gabi no Figma (arquivo "Portfólio") → https://www.figma.com/design/j8UdjC9hkTbXQyZVb9lAnX/Portf%C3%B3lio?node-id=64-50 (exige login no Figma com acesso dado pela Gabi)
+- Referência de design oficial: arquivo "Portfólio" da Gabi no Figma, com a tabela tela → rota → `docs/agents/referencia-de-design.md` (#53; exige login no Figma com acesso dado pela Gabi)
 - Dossiê funcional original → `~/Projects/gabi.archive/description.md` (wrapper, fora do git; só existe na máquina do dono, não na nuvem)
 
 ## Agent skills

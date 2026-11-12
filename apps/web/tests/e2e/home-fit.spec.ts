@@ -91,12 +91,11 @@ test.describe('Home cabe na janela (#330)', () => {
     await settleHome(page);
 
     const m = await measureHome(page);
-    // Quadro do Figma (#352): colagem 1920 × 866.
-    expect(m.stage?.width).toBe(1920);
+    expect(m.stage?.width).toBe(1280);
     const height = await page
       .locator('[data-home-section="stage"]')
       .evaluate((el) => el.getBoundingClientRect().height);
-    expect(height).toBe(866);
+    expect(height).toBe(640);
   });
 });
 

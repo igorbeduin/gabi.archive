@@ -3,7 +3,6 @@ import {
   clearHomeCollagePersist,
   HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_COLLAGE_STORAGE_KEY,
-  HOME_SECTION_DEFAULTS,
   mergeHomeCollageItems,
   mergeHomeTexts,
   parseHomeCollagePersist,
@@ -27,22 +26,13 @@ describe('collage home persist', () => {
       'text-artista',
       'text-designer',
     ]);
-    // Retrato do Figma (#352): caixa 945 × 945 em (497, −7), girado 5,25°.
     expect(HOME_COLLAGE_DEFAULT_ITEMS.main).toMatchObject({
-      x: 497,
-      y: -7,
-      scale: 1,
-      rotation: 5.25,
+      x: 577.5,
+      y: 204.5,
+      scale: 2.35,
+      rotation: 7,
       z: 50,
     });
-  });
-
-  it('a coluna padrão soma o quadro de 1920 × 1080 do Figma (#352)', () => {
-    const { stage, hint, nav } = HOME_SECTION_DEFAULTS;
-    expect(stage.width).toBe(1920);
-    expect([stage.height, hint.height, nav.height]).toEqual([866, 72, 142]);
-    expect(stage.height + hint.height + nav.height).toBe(1080);
-    expect([stage.y, hint.y, nav.y]).toEqual([0, 0, 0]);
   });
 
   it('parses v1 items and rejects junk', () => {

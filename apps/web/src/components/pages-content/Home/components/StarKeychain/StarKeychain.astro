@@ -3,26 +3,13 @@
  * StarKeychain — chaveiro-estrela da colagem da Home (`/images/chaveiro.png`).
  * Composes ScrollObserver internally (up/down → rotate + estrelinhas).
  * Home wraps only with CollageEditable id=`chaveiro`.
- *
- * Espelhado na horizontal como no Figma (#352). O espelho fica num invólucro, fora do `transform`
- * que o GSAP anima no `<img>`, e por isso o giro do scroll também sai espelhado.
  */
 import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 ---
 
 <ScrollObserver>
-  <span class="star-keychain__mirror" data-home-chaveiro-mirror>
-    <img src="/images/chaveiro.png" alt="Chaveiro estrela" data-home-chaveiro draggable="false" />
-  </span>
+  <img src="/images/chaveiro.png" alt="Chaveiro estrela" data-home-chaveiro draggable="false" />
 </ScrollObserver>
-
-<style>
-  .star-keychain__mirror {
-    display: block;
-    width: 100%;
-    transform: scaleX(-1);
-  }
-</style>
 
 <script>
   import { gsap } from 'gsap';

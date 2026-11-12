@@ -78,11 +78,11 @@ describe('parseArchiveName (#292)', () => {
   ]);
 
   it.each([
-    ['aleste-cartazinbloom2-2026.jpg', 'Cartazinbloom 2', 'A Leste — Cartazinbloom 2', '2026'],
-    ['projetopessoal-flores2.png', 'Flores 2', 'Projeto pessoal — Flores 2', ''],
-    ['xyz-cartaz.jpg', 'Xyz cartaz', 'Xyz cartaz', ''],
-  ])('%s → título, alt e ano', (fileName, title, alt, date) => {
-    expect(parseArchiveName(fileName, labels)).toMatchObject({ title, alt, date });
+    ['aleste-cartazinbloom2-2026.jpg', 'Cartazinbloom 2', 'A Leste', '2026'],
+    ['projetopessoal-flores2.png', 'Flores 2', 'Projeto pessoal', ''],
+    ['xyz-cartaz.jpg', 'Xyz cartaz', '', ''],
+  ])('%s → título, rótulo e ano', (fileName, title, label, date) => {
+    expect(parseArchiveName(fileName, labels)).toEqual({ title, label, date });
   });
 
   it('separa o número de sequência colado em cada palavra', () => {
@@ -90,13 +90,15 @@ describe('parseArchiveName (#292)', () => {
   });
 
   it('acha o prefixo sem olhar maiúsculas', () => {
-    expect(parseArchiveName('ALESTE-zine.jpg', labels).alt).toBe('A Leste — Zine');
+    expect(parseArchiveName('ALESTE-zine.jpg', labels)).toMatchObject({
+      title: 'Zine',
+      label: 'A Leste',
+    });
   });
 
   it('mantém o nome inteiro quando só há o prefixo', () => {
     expect(parseArchiveName('aleste.jpg', labels)).toEqual({
       title: 'Aleste',
-      alt: 'Aleste',
       label: '',
       date: '',
     });

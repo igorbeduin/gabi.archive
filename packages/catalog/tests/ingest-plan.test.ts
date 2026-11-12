@@ -95,17 +95,14 @@ describe('planArchive', () => {
     expect(plan.manifest.items['zine-soft-and-gentle'].key).toBe('archive/zine-soft-and-gentle');
   });
 
-  it('falls back to the resolved title for the alt text', () => {
+  it('não grava alt: o alt da imagem é sempre o título (#384)', () => {
     const plan = planArchive({
       files: [file('IMG_0099.jpg')],
       sidecar: { items: { 'IMG_0099.jpg': { title: 'Serpente', date: '2019' } } },
     });
 
-    expect(plan.manifest.items['img-0099']).toMatchObject({
-      title: 'Serpente',
-      alt: 'Serpente',
-      date: '2019',
-    });
+    expect(plan.manifest.items['img-0099']).toMatchObject({ title: 'Serpente', date: '2019' });
+    expect(plan.manifest.items['img-0099']).not.toHaveProperty('alt');
   });
 
   it('keeps metadata typed by hand when a file is re-ingested', () => {
@@ -136,9 +133,8 @@ describe('planArchive', () => {
     });
 
     expect(plan.manifest.items.flor.title).toEqual({ pt: 'Flor de Maio', en: 'May Flower' });
-    // O sidecar vence no PT; o EN do admin fica, e o alt derivado acompanha.
+    // O sidecar vence no PT; o EN do admin fica.
     expect(plan.manifest.items.cavalo.title).toEqual({ pt: 'Cavalo da pasta', en: 'Saved horse' });
-    expect(plan.manifest.items.cavalo.alt).toBe('Cavalo da pasta');
   });
 
   it('lists the items a replace takes off the Acervo, and none in merge (#91)', () => {
@@ -214,7 +210,7 @@ describe('planArchive', () => {
     expect(plan.warnings.join(' ')).toContain('loop.gif');
   });
 
-  describe('título e alt de item novo pelo nome do arquivo (#292)', () => {
+  describe('título de item novo pelo nome do arquivo (#292)', () => {
     const directories = {
       trabalhos: parseDirectoryManifest({
         version: 1,
@@ -233,7 +229,7 @@ describe('planArchive', () => {
       }),
     };
 
-    it('tira o prefixo conhecido do título e o põe no alt, sem mudar o id', () => {
+    it('tira o prefixo conhecido do título, sem mudar o id', () => {
       const plan = planArchive({
         files: [
           file('aleste-cartazinbloom2-2026.jpg'),
@@ -252,25 +248,19 @@ describe('planArchive', () => {
       expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
         key: 'archive/aleste-cartazinbloom2',
         title: 'Cartazinbloom 2',
-        alt: 'A Leste — Cartazinbloom 2',
         date: '2026',
       });
       expect(plan.manifest.items['projetopessoal-flores2']).toMatchObject({
         title: 'Flores 2',
-        alt: 'Projeto pessoal — Flores 2',
         date: '',
       });
-      expect(plan.manifest.items['xyz-cartaz']).toMatchObject({
-        title: 'Xyz cartaz',
-        alt: 'Xyz cartaz',
-      });
+      expect(plan.manifest.items['xyz-cartaz']).toMatchObject({ title: 'Xyz cartaz' });
     });
 
-    it('não reescreve título nem alt de item que já existe', () => {
-      // Como os itens que já estão no R2: título e alt gerados pela regra antiga.
+    it('não reescreve o título de item que já existe', () => {
+      // Como os itens que já estão no R2: título gerado pela regra antiga.
       const previous = planArchive({ files: [file('aleste-cartazinbloom2-2026.jpg')] }).manifest;
       previous.items['aleste-cartazinbloom2'].title = 'ALESTE cartazinbloom2 2026';
-      previous.items['aleste-cartazinbloom2'].alt = 'ALESTE cartazinbloom2 2026';
       const edited = { ...previous.items['aleste-cartazinbloom2'] };
 
       const plan = planArchive({
@@ -279,19 +269,17 @@ describe('planArchive', () => {
         directories,
       });
 
-      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
-        title: 'ALESTE cartazinbloom2 2026',
-        alt: 'ALESTE cartazinbloom2 2026',
-      });
+      expect(plan.manifest.items['aleste-cartazinbloom2'].title).toBe('ALESTE cartazinbloom2 2026');
       expect(plan.manifest.items['aleste-cartazinbloom2']).toEqual(edited);
     });
 
-    it('o alt com prefixo acompanha o título salvo depois no admin', () => {
+    it('um alt antigo salvo no R2 sai na próxima ingestão (#384)', () => {
       const previous = planArchive({
         files: [file('aleste-cartazinbloom2-2026.jpg'), file('xyz-cartaz.jpg')],
         directories,
       }).manifest;
       previous.items['aleste-cartazinbloom2'].title = 'Cartaz In Bloom';
+      previous.items['aleste-cartazinbloom2'].alt = 'A Leste — Cartazinbloom 2';
       previous.items['xyz-cartaz'].title = 'Cartaz XYZ';
 
       const plan = planArchive({
@@ -300,17 +288,12 @@ describe('planArchive', () => {
         directories,
       });
 
-      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
-        title: 'Cartaz In Bloom',
-        alt: 'A Leste — Cartaz In Bloom',
-      });
-      expect(plan.manifest.items['xyz-cartaz']).toMatchObject({
-        title: 'Cartaz XYZ',
-        alt: 'Cartaz XYZ',
-      });
+      expect(plan.manifest.items['aleste-cartazinbloom2'].title).toBe('Cartaz In Bloom');
+      expect(plan.manifest.items['aleste-cartazinbloom2']).not.toHaveProperty('alt');
+      expect(plan.manifest.items['xyz-cartaz'].title).toBe('Cartaz XYZ');
     });
 
-    it('reingerir um item novo sem edição não muda título nem alt', () => {
+    it('reingerir um item novo sem edição não muda o título', () => {
       const first = planArchive({ files: [file('aleste-cartazinbloom2-2026.jpg')], directories });
       const again = planArchive({
         files: [file('aleste-cartazinbloom2-2026.jpg')],
@@ -321,17 +304,14 @@ describe('planArchive', () => {
       expect(again.manifest).toEqual(first.manifest);
     });
 
-    it('com título no sidecar, o alt continua sendo o título', () => {
+    it('o título do sidecar vence o do nome do arquivo', () => {
       const plan = planArchive({
         files: [file('aleste-cartazinbloom2-2026.jpg')],
         sidecar: { items: { 'aleste-cartazinbloom2-2026.jpg': { title: 'Cartaz Bloom' } } },
         directories,
       });
 
-      expect(plan.manifest.items['aleste-cartazinbloom2']).toMatchObject({
-        title: 'Cartaz Bloom',
-        alt: 'Cartaz Bloom',
-      });
+      expect(plan.manifest.items['aleste-cartazinbloom2'].title).toBe('Cartaz Bloom');
     });
   });
 });
@@ -379,11 +359,11 @@ describe('planColagens', () => {
 
   it('keeps edited rotation when the id stays the same', () => {
     const previous = planColagens({ files: [file('colagem1.png')] }).manifest;
-    previous.items.colagem1 = { ...previous.items.colagem1, rotation: -18, alt: 'Envelope' };
+    previous.items.colagem1 = { ...previous.items.colagem1, rotation: -18, title: 'Envelope' };
 
     const plan = planColagens({ files: [file('colagem1.png')], previous });
 
-    expect(plan.manifest.items.colagem1).toMatchObject({ rotation: -18, alt: 'Envelope' });
+    expect(plan.manifest.items.colagem1).toMatchObject({ rotation: -18, title: 'Envelope' });
   });
 
   it('lists the pieces a replace takes off, and none in merge (#91)', () => {
@@ -466,7 +446,7 @@ describe('planProjects', () => {
     expect(mediaOf(plan.cases[0])[0].src).toBe('showcase/catarine-01.jpg');
   });
 
-  it('lets the metadata pick the cover, the order and the alt text', () => {
+  it('lets the metadata pick the cover and the order', () => {
     const plan = planProjects({
       projects: [
         project({
@@ -477,10 +457,7 @@ describe('planProjects', () => {
             slug: 'langart-studio',
             cover: 'c.jpg',
             description: 'Identidade completa.',
-            media: [
-              { file: 'b.jpg', alt: 'Papelaria' },
-              { file: 'a.jpg', fullWidth: false },
-            ],
+            media: [{ file: 'b.jpg' }, { file: 'a.jpg', fullWidth: false }],
           },
         }),
       ],
@@ -490,16 +467,20 @@ describe('planProjects', () => {
     expect(item.title).toBe('Langart Studio');
     expect(item.hover.key).toBe('hover/langart-studio.jpg');
     expect(plan.cases[0].description).toBe('Identidade completa.');
-    expect(plan.cases[0].media[0]).toMatchObject({ alt: 'Papelaria', fullWidth: true });
+    expect(plan.cases[0].media[0]).toMatchObject({
+      src: 'showcase/langart-studio-01.jpg',
+      fullWidth: true,
+    });
     expect(plan.cases[0].media[1]).toMatchObject({ fullWidth: false });
   });
 
-  it('falls back to a readable alt when the file name says nothing', () => {
+  it('não grava alt nas mídias nem no hover: o alt é o título do projeto (#384)', () => {
     const plan = planProjects({
       projects: [project({ dirName: 'Langart', files: [file('capa.jpg'), file('IMG_2043.jpg')] })],
     });
 
-    expect(mediaOf(plan.cases[0])[0].alt).toBe('Langart — imagem 1');
+    expect(mediaOf(plan.cases[0])[0]).not.toHaveProperty('alt');
+    expect(plan.manifests.branding.items.langart.hover).not.toHaveProperty('alt');
   });
 
   it('skips a folder with no image, since the hover background is an <img>', () => {
@@ -613,17 +594,15 @@ describe('planProjects', () => {
     expect(merge.removedCases).toEqual([]);
   });
 
-  it('keeps the title, description and alts edited in the admin for a folder still present (#91)', () => {
+  it('keeps the title and description edited in the admin for a folder still present (#91)', () => {
     const langart = () =>
       project({ dirName: 'Langart', files: [file('capa.jpg'), file('IMG_0001.jpg')] });
     const before = planProjects({ projects: [langart()] });
     const saved = parseShowcaseCase(before.cases[0]);
     saved.title = { pt: 'Langart Estúdio', en: 'Langart Studio' };
     saved.description = { pt: 'Escrito no admin', en: 'Written in the admin' };
-    mediaOf(saved)[0].alt = { pt: 'Alt do admin', en: 'Admin alt' };
     const previous = before.manifests;
     previous.branding.items.langart.title = 'Langart Estúdio';
-    previous.branding.items.langart.hover.alt = 'Prévia do admin';
 
     for (const mode of ['replace', 'merge'] as const) {
       const plan = planProjects({
@@ -635,12 +614,8 @@ describe('planProjects', () => {
       expect(plan.cases[0]).toMatchObject({
         title: { pt: 'Langart Estúdio', en: 'Langart Studio' },
         description: { pt: 'Escrito no admin', en: 'Written in the admin' },
-        media: [{ alt: { pt: 'Alt do admin', en: 'Admin alt' } }],
       });
-      expect(plan.manifests.branding.items.langart).toMatchObject({
-        title: 'Langart Estúdio',
-        hover: { alt: 'Prévia do admin' },
-      });
+      expect(plan.manifests.branding.items.langart.title).toBe('Langart Estúdio');
     }
   });
 
@@ -679,13 +654,12 @@ describe('planProjects', () => {
     const saved = parseShowcaseCase(before.cases[0]);
     saved.title = { pt: 'Do admin', en: 'From the admin' };
     saved.description = 'Do admin';
-    mediaOf(saved)[0].alt = 'Alt do admin';
 
     const plan = planProjects({
       projects: [
         project({
           dirName: 'Langart',
-          meta: { title: 'Da pasta', media: [{ file: 'IMG_0001.jpg', alt: 'Alt da pasta' }] },
+          meta: { title: 'Da pasta', media: [{ file: 'IMG_0001.jpg' }] },
           description: 'Do descricao.txt',
           files: [file('capa.jpg'), file('IMG_0001.jpg')],
         }),
@@ -698,32 +672,8 @@ describe('planProjects', () => {
     expect(plan.cases[0]).toMatchObject({
       title: { pt: 'Da pasta', en: 'From the admin' },
       description: 'Do descricao.txt',
-      media: [{ alt: 'Alt da pasta' }],
     });
     expect(plan.manifests.branding.items.langart.title).toBe('Da pasta');
-  });
-
-  it('regenerates the alts the ingest derived when projeto.json renames the Case (#91)', () => {
-    const files = () => [file('capa.jpg'), file('IMG_0001.jpg'), file('IMG_0002.jpg')];
-    const before = planProjects({ projects: [project({ dirName: 'Langart', files: files() })] });
-    const saved = parseShowcaseCase(before.cases[0]);
-    // Derivado, mas traduzido no admin; o segundo foi reescrito à mão.
-    mediaOf(saved)[0].alt = { pt: 'Langart — imagem 1', en: 'Langart — image 1' };
-    mediaOf(saved)[1].alt = 'Escrito no admin';
-
-    const plan = planProjects({
-      projects: [
-        project({ dirName: 'Langart', meta: { title: 'Langart Estúdio' }, files: files() }),
-      ],
-      previous: before.manifests,
-      previousCases: { langart: saved },
-    });
-
-    expect(mediaOf(plan.cases[0]).map((item) => item.alt)).toEqual([
-      { pt: 'Langart Estúdio — imagem 1', en: 'Langart — image 1' },
-      'Escrito no admin',
-    ]);
-    expect(plan.manifests.branding.items.langart.hover.alt).toBe('Langart Estúdio — prévia');
   });
 
   it('keeps admin-created Cases (id ≠ slug) in merge (#46)', () => {

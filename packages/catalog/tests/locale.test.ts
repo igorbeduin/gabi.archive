@@ -138,14 +138,13 @@ describe('localizeDocument', () => {
     expect(en.about.trajectory).toEqual(site.about.trajectory);
   });
 
-  it('reads the Acervo tooltips and alts per locale', () => {
+  it('reads the Acervo tooltips per locale', () => {
     const manifest = fixture('archive.manifest.json');
     const id = manifest.order[0];
     manifest.items[id].title = { pt: 'Cavalo', en: 'Horse' };
     const parsed = parseArchiveManifest(manifest);
     expect(listArchiveEntries(parsed, 'https://m.test', 'en')[0].title).toBe('Horse');
     expect(listArchiveEntries(parsed, 'https://m.test')[0].title).toBe('Cavalo');
-    expect(listArchiveEntries(parsed, 'https://m.test', 'en')[0].alt).toBe(manifest.items[id].alt);
   });
 });
 
@@ -170,7 +169,7 @@ describe('locale migration', () => {
     langart.title = { pt: 'Langart', en: 'Langart EN' };
     const target = { path: 'showcase/langart.json', kind: 'showcase' as const };
     const first = migrateLocaleDocument(target, langart);
-    expect(first.converted).toBe(2); // description + media[0].alt
+    expect(first.converted).toBe(1); // description (o alt não é mais traduzível, #384)
     expect((first.data as { title: unknown }).title).toEqual({ pt: 'Langart', en: 'Langart EN' });
     expect(migrateLocaleDocument(target, first.data).converted).toBe(0);
   });

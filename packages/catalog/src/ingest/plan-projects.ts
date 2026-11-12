@@ -10,7 +10,7 @@ import {
   type ShowcaseMediaItem,
   type ShowcaseTextItem,
 } from '../schemas.ts';
-import { declaredOver, savedOrDerived } from './inherit.ts';
+import { declaredOver } from './inherit.ts';
 import {
   baseImageExtOf,
   DERIVATIVE_EXTS,
@@ -18,14 +18,7 @@ import {
   isSupportedMedia,
   mediaKindOf,
 } from './media-kind.ts';
-import {
-  compareNatural,
-  isOpaqueName,
-  prettifyName,
-  slugify,
-  stripOrderPrefix,
-  uniqueKey,
-} from './names.ts';
+import { compareNatural, prettifyName, slugify, stripOrderPrefix, uniqueKey } from './names.ts';
 import type { PlannedAsset, ProjectMeta, SourceFile } from './types.ts';
 
 /** One folder under `projetos/`. */
@@ -95,7 +88,7 @@ function pickCover(
   return images.find((file) => COVER_NAME.test(file.fileName)) || images[0];
 }
 
-type GalleryEntry = { file: SourceFile; alt?: string; fullWidth?: boolean };
+type GalleryEntry = { file: SourceFile; fullWidth?: boolean };
 
 function galleryFor(
   files: SourceFile[],
@@ -112,7 +105,7 @@ function galleryFor(
         warnings.push(`${label}: media "${entry.file}" not found in the folder`);
         continue;
       }
-      declared.push({ file, alt: entry.alt, fullWidth: entry.fullWidth });
+      declared.push({ file, fullWidth: entry.fullWidth });
     }
     return declared;
   }
@@ -123,13 +116,6 @@ function galleryFor(
 
   // A folder with only a cover still needs one section, or the page is blank.
   return (rest.length ? rest : cover ? [cover] : []).map((file) => ({ file }));
-}
-
-function altFor(title: string, file: SourceFile, index: number): string {
-  if (isOpaqueName(file.fileName)) {
-    return `${title} — imagem ${index + 1}`;
-  }
-  return `${title} — ${prettifyName(file.fileName)}`;
 }
 
 /**
@@ -158,14 +144,6 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     branding: [],
     trabalhos: [],
   };
-  /** Item salvo de cada slug nas listagens anteriores (ids do admin ≠ slug). */
-  const previousItems = new Map<string, DirectoryItem>();
-  for (const category of CATEGORIES) {
-    for (const item of Object.values(previous?.[category]?.items ?? {})) {
-      previousItems.set(item.slug, item);
-    }
-  }
-
   for (const project of projects) {
     const label = `projetos/${project.relPath}`;
     if (project.meta?.hidden) {
@@ -177,17 +155,10 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     // Precedência (#91): o que a pasta declara vence; o que ela não declara
     // vem do Case salvo (R2, editado no admin); o nome da pasta é o último recurso.
     const saved = previousCases?.[slug];
-    const savedItem = previousItems.get(slug);
     const caseTitle = project.meta?.title
       ? declaredOver(saved?.title, project.meta.title)
       : saved?.title || prettifyName(rest) || rest;
     const title = localize(caseTitle, 'pt') || prettifyName(rest) || rest;
-    /** Títulos com que o ingest pode ter gerado os alts salvos (para reconhecê-los). */
-    const derivedTitles = [
-      saved && localize(saved.title, 'pt'),
-      savedItem?.title,
-      prettifyName(rest) || rest,
-    ].filter((entry): entry is string => Boolean(entry));
     const category = project.meta?.category || project.category || defaultCategory;
 
     const media = project.files.filter((file) => isSupportedMedia(file.fileName));
@@ -224,14 +195,6 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
         key: coverKey,
         ...(cover.width ? { width: cover.width } : {}),
         ...(cover.height ? { height: cover.height } : {}),
-        alt: localize(
-          savedOrDerived(
-            savedItem?.hover.alt,
-            derivedTitles.map((before) => `${before} — prévia`),
-            `${title} — prévia`
-          ),
-          'pt'
-        ),
       },
     };
     ordered[category].push({
@@ -240,11 +203,8 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       title,
     });
 
+    // Sem `alt` nas mídias nem no hover: o alt é sempre o título do projeto (#384).
     const caseMedia: ShowcaseMediaItem[] = [];
-    // A chave é posicional (`showcase/<slug>-NN`): é por ela que o alt salvo volta.
-    const savedAlts = new Map(
-      (saved?.media ?? []).filter(isShowcaseMedia).map((item) => [item.src, item.alt])
-    );
     const gallery = galleryFor(media, cover, project.meta, warnings, label);
     gallery.forEach((entry, index) => {
       const kind = mediaKindOf(entry.file.fileName) || 'image';
@@ -271,13 +231,6 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       caseMedia.push({
         type: kind,
         src: key,
-        alt: entry.alt
-          ? declaredOver(savedAlts.get(key), entry.alt)
-          : savedOrDerived(
-              savedAlts.get(key),
-              derivedTitles.map((before) => altFor(before, entry.file, index)),
-              altFor(title, entry.file, index)
-            ),
         fullWidth: entry.fullWidth ?? true,
         ...(entry.file.width ? { width: entry.file.width } : {}),
         ...(entry.file.height ? { height: entry.file.height } : {}),

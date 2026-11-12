@@ -96,7 +96,7 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
     items[id] = {
       id,
       key,
-      alt: inherited?.alt || prettifyName(file.fileName),
+      title: inherited?.title || prettifyName(file.fileName),
       width: file.width || 1,
       height: file.height || 1,
       ext: baseExt,

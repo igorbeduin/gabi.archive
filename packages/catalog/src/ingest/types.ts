@@ -31,7 +31,6 @@ export const ArchiveSidecarSchema = z.object({
         title: z.string().optional(),
         date: z.string().optional(),
         client: z.string().optional(),
-        alt: z.string().optional(),
       })
     )
     .optional(),
@@ -51,7 +50,6 @@ export const ProjectMetaSchema = z.object({
     .array(
       z.object({
         file: z.string().min(1),
-        alt: z.string().optional(),
         fullWidth: z.boolean().optional(),
       })
     )

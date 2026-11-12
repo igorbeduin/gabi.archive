@@ -11,6 +11,7 @@ import {
 
 export type ArchiveEntry = {
   src: string;
+  /** Sempre o título, no idioma pedido (#384): nunca lido do manifesto. */
   alt: string;
   title: string;
   date: string;
@@ -33,6 +34,8 @@ export type ColagensEntry = {
   src: string;
   /** Derivados que existem no bucket, do mais leve ao mais pesado (#192): viram `<source>`. */
   sources: { srcset: string; type: `image/${ImageFormat}` }[];
+  title: string;
+  /** Sempre o título da peça (#384). */
   alt: string;
   width: number;
   height: number;
@@ -48,10 +51,11 @@ export function listArchiveEntries(
 ): ArchiveEntry[] {
   return manifest.order.map((id) => {
     const item = manifest.items[id];
+    const title = localize(item.title, locale);
     return {
       src: resolveMediaUrl(item.key, baseUrl),
-      alt: localize(item.alt, locale),
-      title: localize(item.title, locale),
+      alt: title,
+      title,
       date: item.date,
       client: item.client,
       width: item.width,
@@ -77,7 +81,8 @@ export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string
         srcset: `${resolveMediaUrl(item.key, baseUrl)}.${format}`,
         type: `image/${format}` as const,
       })),
-      alt: item.alt,
+      title: item.title,
+      alt: item.title,
       width: item.width,
       height: item.height,
       rotation: item.rotation,

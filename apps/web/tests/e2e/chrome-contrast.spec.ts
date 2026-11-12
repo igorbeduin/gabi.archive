@@ -161,6 +161,17 @@ test.describe('Contraste dos controles do canto (#393)', () => {
     await expectReadable(page);
   });
 
+  test('controle: sem o contorno, o VOLTAR some na mídia escura', async ({ page }) => {
+    // Prova que a mídia está mesmo atrás do canto: sem isto, o teste acima passaria à toa.
+    await serveDarkLangart(page);
+    await openLangart(page);
+    await page.addStyleTag({
+      content: '.return-button, .locale-switch, .music-player { filter: none !important; }',
+    });
+    const ratio = await measure(page, controls(page).VOLTAR);
+    expect(ratio, `VOLTAR sem contorno: ${ratio.toFixed(2)}:1`).toBeLessThan(MIN_CONTRAST);
+  });
+
   test('VOLTAR, PT, EN e MÚSICA ficam legíveis sobre a mídia cinza média', async ({ page }) => {
     // O PNG padrão do fixture é rgb(128,128,128): derruba o `mix-blend-mode: difference`.
     await openLangart(page);
@@ -181,7 +192,8 @@ test.describe('Contraste dos controles do canto (#393)', () => {
       expect(ratio, `${name} com foco: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN_CONTRAST);
     }
 
-    await page.locator('#main-content').focus();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
     for (const [name, locator] of Object.entries({ EN, MÚSICA })) {
       await locator.hover();
       const ratio = await measure(page, locator);

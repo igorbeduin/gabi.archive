@@ -1,76 +1,108 @@
 ---
 /**
  * RightFlowerGif — polaroid com o GIF de flores à direita (`/images/flores.gif`).
- * Composes ScrollObserver + GifPlayback internally. Home wraps with CollageEditable
- * id=`polaroid` (`.collage__polaroid`). Estrela acima: `RightGifStar` (irmão no stage).
+ * Usa o GifPlayback por dentro. Home envolve com CollageEditable id=`polaroid`
+ * (`.collage__polaroid`). Estrela acima: `RightGifStar` (irmão no stage).
+ *
+ * A flor toca sempre, em loop, sem depender do scroll (#386). Para não pesar o carregamento,
+ * a decodificação só começa depois do `load` da página, num momento ocioso, com o poster visível
+ * até o primeiro quadro. Com `prefers-reduced-motion: reduce` fica parada no poster, e pausa
+ * enquanto a aba está oculta.
  */
 import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
-import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 ---
 
-<ScrollObserver>
-  <GifPlayback playing={false}>
-    <img
-      src="/images/flores-poster.webp"
-      data-gif-src="/images/flores.gif"
-      alt="Flores"
-      loading="lazy"
-      draggable="false"
-      data-home-right-flower
-      width="420"
-      height="525"
-    />
-  </GifPlayback>
-</ScrollObserver>
+<GifPlayback playing={false}>
+  <img
+    src="/images/flores-poster.webp"
+    data-gif-src="/images/flores.gif"
+    alt="Flores"
+    loading="lazy"
+    draggable="false"
+    data-home-right-flower
+    width="420"
+    height="525"
+  />
+</GifPlayback>
 
 <script>
-  import { GIF_PLAYBACK_EVENTS } from '../../../../ui/GifPlayback/gif-playback';
-  import { SCROLL_OBSERVER_EVENTS } from '../../../../ui/ScrollObserver/scroll-observer';
+  /** Teto de espera do `requestIdleCallback` antes de começar a decodificar a flor. */
+  const IDLE_TIMEOUT_MS = 2000;
+  /** Atraso usado quando o navegador não tem `requestIdleCallback` (Safari). */
+  const FALLBACK_DELAY_MS = 200;
 
-  let disposeRightFlowerScroll: (() => void) | undefined;
+  let disposeRightFlowerLoop: (() => void) | undefined;
 
-  function setGifPlaying(host: HTMLElement, playing: boolean) {
-    host.dispatchEvent(
-      new CustomEvent(GIF_PLAYBACK_EVENTS.set, {
-        detail: { playing },
-      })
-    );
-  }
-
-  function initRightFlowerScroll() {
-    disposeRightFlowerScroll?.();
+  function initRightFlowerLoop() {
+    disposeRightFlowerLoop?.();
 
     const img = document.querySelector<HTMLElement>('[data-home-right-flower]');
-    const observer = img?.closest<HTMLElement>('[data-scroll-observer]');
     const playback = img?.closest<HTMLElement>('[data-gif-playback]');
 
-    if (!img || !observer || !playback) {
-      disposeRightFlowerScroll = undefined;
+    if (!img || !playback) {
+      disposeRightFlowerLoop = undefined;
       return;
     }
 
-    const onScroll = () => setGifPlaying(playback, true);
-    const onIdle = () => setGifPlaying(playback, false);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let ready = false;
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
-    observer.addEventListener(SCROLL_OBSERVER_EVENTS.scroll, onScroll);
-    observer.addEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
-
-    const cleanup = () => {
-      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.scroll, onScroll);
-      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
-      document.removeEventListener('astro:before-swap', cleanup);
-      if (disposeRightFlowerScroll === cleanup) {
-        disposeRightFlowerScroll = undefined;
+    // O `data-gif-playing` vale antes e depois do bind do GifPlayback: antes, é o estado inicial
+    // que ele lê; depois, o MutationObserver dele aplica a troca.
+    const sync = () => {
+      const playing = ready && !reducedMotion.matches && document.visibilityState === 'visible';
+      const next = String(playing);
+      if (playback.dataset.gifPlaying !== next) {
+        playback.dataset.gifPlaying = next;
       }
     };
 
-    disposeRightFlowerScroll = cleanup;
+    const start = () => {
+      idleId = undefined;
+      timeoutId = undefined;
+      ready = true;
+      sync();
+    };
+
+    const scheduleStart = () => {
+      window.removeEventListener('load', scheduleStart);
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(start, { timeout: IDLE_TIMEOUT_MS });
+      } else {
+        timeoutId = setTimeout(start, FALLBACK_DELAY_MS);
+      }
+    };
+
+    if (document.readyState === 'complete') {
+      scheduleStart();
+    } else {
+      window.addEventListener('load', scheduleStart);
+    }
+
+    document.addEventListener('visibilitychange', sync);
+    reducedMotion.addEventListener('change', sync);
+
+    const cleanup = () => {
+      window.removeEventListener('load', scheduleStart);
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', sync);
+      reducedMotion.removeEventListener('change', sync);
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeRightFlowerLoop === cleanup) {
+        disposeRightFlowerLoop = undefined;
+      }
+    };
+
+    disposeRightFlowerLoop = cleanup;
     document.addEventListener('astro:before-swap', cleanup);
   }
 
   const tryInit = () => {
     if (!document.getElementById('home-container')) return;
-    initRightFlowerScroll();
+    initRightFlowerLoop();
   };
 
   document.addEventListener('astro:page-load', tryInit);

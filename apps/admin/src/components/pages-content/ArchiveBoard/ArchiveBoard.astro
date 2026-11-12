@@ -1,4 +1,4 @@
-<div class="board" data-archive-board>
+<div class="board board--archive" data-archive-board>
   <header class="board__toolbar">
     <div class="board__heading">
       <h1>Acervo</h1>
@@ -6,31 +6,38 @@
     </div>
     <div class="board__status">
       <span class="board__badge" data-total-count></span>
-      <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
     </div>
     <div class="board__tools">
       <input
         type="search"
         data-search-input
         placeholder="Buscar título, data, cliente…"
-        aria-label="Buscar itens no acervo"
+        aria-label="Buscar peças no acervo"
       />
-      <button type="button" class="board__btn" data-action="select-visible">Selecionar visíveis</button>
-      <button type="button" class="board__btn" data-action="clear-selection">Limpar seleção</button>
-      <button type="button" class="board__btn board__btn--danger" data-action="bulk-delete" disabled>
-        Apagar 0 itens
-      </button>
-      <button type="button" class="board__btn" data-action="new">Novo</button>
+      <button type="button" class="board__btn" data-action="new">Nova peça</button>
       <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
     </div>
   </header>
 
-  <div class="board__body">
-    <div class="board__list board__list--thumbs" data-list></div>
-    <aside class="board__inspector" data-inspector></aside>
+  <div class="archive__main">
+    <div class="archive__filters" role="group" aria-label="Filtrar peças" data-filters></div>
+    <div class="archive__bulk" data-bulk-bar hidden>
+      <span data-bulk-count></span>
+      <button type="button" class="board__btn" data-action="clear-selection">Desmarcar</button>
+      <button type="button" class="board__btn board__btn--danger" data-action="bulk-delete"></button>
+    </div>
+    <div class="archive__table-wrap" data-list tabindex="0" role="region" aria-label="Tabela de peças"></div>
+    <div class="archive__statusbar">
+      <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
+      <span role="status" data-save-status></span>
+    </div>
   </div>
 
-  <div class="board__toast" data-toast role="status"></div>
+  <dialog class="archive-dialog" data-piece-dialog aria-labelledby="archive-dialog-title">
+    <div class="archive-dialog__body" data-inspector></div>
+  </dialog>
+
+  <div class="board__toast" data-toast role="status" popover="manual"></div>
 </div>
 
 <script>

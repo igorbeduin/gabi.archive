@@ -580,8 +580,9 @@
 
 .board__toast {
   position: fixed;
-  right: $admin-space-5;
-  bottom: $admin-space-5;
+  // O toast do Acervo é um popover (camada de cima, acima do modal): sem o centro do navegador.
+  inset: auto $admin-space-5 $admin-space-5 auto;
+  margin: 0;
   padding: $admin-space-3 $admin-space-4;
   background: $admin-sheet;
   color: $admin-text;
@@ -597,6 +598,279 @@
 .board__toast.is-visible {
   opacity: 1;
   transform: none;
+}
+
+// --- Acervo: Tabela, filtros do que falta e modal (#379) ---
+
+// Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página.
+.board--archive {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.archive__main {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-3;
+  min-height: 0;
+  overflow-y: auto;
+  padding: $admin-space-4 $admin-space-5 0;
+}
+
+.archive__filters,
+.archive__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-2;
+}
+
+.archive__filter {
+  min-height: $admin-target;
+  padding: 0 $admin-space-3;
+  border: 1px solid $admin-border-field;
+  border-radius: 999px;
+  background: $admin-sheet;
+  color: $admin-text;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.archive__filter[aria-pressed='true'] {
+  border-color: $admin-text;
+  box-shadow: inset 0 0 0 1px $admin-text;
+  font-weight: 700;
+}
+
+.archive__filter-count {
+  color: $admin-text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.archive__bulk {
+  padding: $admin-space-2 $admin-space-3;
+  border: 1px solid $admin-accent;
+  border-radius: $admin-radius;
+  background: $admin-selection;
+  color: $admin-text;
+  font-weight: 700;
+}
+
+.archive__bulk[hidden] {
+  display: none;
+}
+
+.archive__bulk .board__btn--danger {
+  margin-top: 0;
+}
+
+.archive__table-wrap {
+  overflow-x: auto;
+  border: 1px solid $admin-divider;
+  border-radius: $admin-radius;
+  background: $admin-sheet;
+}
+
+.archive-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.archive-table th {
+  padding: $admin-space-2 $admin-space-3;
+  border-bottom: 1px solid $admin-divider;
+  color: $admin-text-muted;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.archive-table td {
+  padding: $admin-space-1 $admin-space-3;
+  border-bottom: 1px solid $admin-divider-soft;
+  vertical-align: middle;
+}
+
+.archive-table__row {
+  cursor: pointer;
+}
+
+.archive-table__row:hover {
+  background: $admin-bg;
+}
+
+.archive-table__row.is-selected,
+.archive-table__row.is-bulk-selected {
+  background: $admin-row-selected;
+}
+
+.archive-table__check {
+  width: $admin-target;
+}
+
+.archive-table__check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: $admin-accent;
+  cursor: pointer;
+}
+
+.archive-table__num {
+  width: 3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th.archive-table__num,
+td.archive-table__num {
+  text-align: right;
+}
+
+.archive-table__piece {
+  display: flex;
+  align-items: center;
+  gap: $admin-space-3;
+  width: 100%;
+  min-height: $admin-target;
+  padding: $admin-space-1 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.archive-table__thumb {
+  flex: none;
+  width: 36px;
+  height: 48px;
+}
+
+.archive-table__thumb picture,
+.archive-table__thumb img,
+.archive-table__thumb .board__card-empty {
+  display: block;
+  width: 36px;
+  height: 48px;
+  min-height: 0;
+  aspect-ratio: auto;
+  object-fit: cover;
+  border-radius: 2px;
+  background: $admin-divider-soft;
+  font-size: 0;
+}
+
+.archive-table__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.archive-table__id {
+  color: $admin-text-muted;
+  font-size: 0.75rem;
+}
+
+.archive-table__missing {
+  color: $admin-text-pink;
+}
+
+.archive-table__none,
+.archive-table__empty {
+  color: $admin-text-muted;
+}
+
+.archive-table__empty {
+  padding: $admin-space-4 $admin-space-3;
+}
+
+.archive__statusbar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-3;
+  margin: auto (-$admin-space-5) 0;
+  padding: $admin-space-2 $admin-space-5;
+  border-top: 1px solid $admin-divider;
+  background: $admin-bg;
+  color: $admin-text;
+  font-size: 0.875rem;
+}
+
+.archive-dialog {
+  width: min(560px, calc(100vw - #{$admin-space-4 * 2}));
+  max-height: calc(100dvh - #{$admin-space-4 * 2});
+  margin: auto;
+  padding: 0;
+  border: 1px solid $admin-divider;
+  border-radius: $admin-radius;
+  background: $admin-sheet;
+  color: $admin-text;
+}
+
+.archive-dialog::backdrop {
+  background: $admin-backdrop;
+}
+
+.archive-dialog__body {
+  padding: $admin-space-4 $admin-space-5 $admin-space-5;
+}
+
+.archive-dialog__head,
+.archive-dialog__order,
+.archive-dialog__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-2;
+}
+
+.archive-dialog__head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.archive-dialog__x {
+  width: $admin-target;
+  height: $admin-target;
+  border: 0;
+  background: transparent;
+  color: $admin-text;
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.archive-dialog__order {
+  padding-bottom: $admin-space-3;
+  border-bottom: 1px solid $admin-divider-soft;
+  font-variant-numeric: tabular-nums;
+}
+
+.archive-dialog__order .board__btn--danger {
+  margin: 0 0 0 auto;
+}
+
+.archive-dialog .inspector__preview img {
+  max-height: 40vh;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+
+.archive-dialog__nav {
+  padding-top: $admin-space-3;
+  border-top: 1px solid $admin-divider-soft;
+}
+
+.archive-dialog__done {
+  margin-left: auto;
+  font-weight: 700;
 }
 
 @media (max-width: 768px) {
@@ -638,6 +912,21 @@
 
   .board__tools {
     margin-left: 0;
+  }
+
+  .archive__main {
+    overflow-y: visible;
+    padding: $admin-space-4 $admin-space-4 0;
+  }
+
+  .archive__statusbar {
+    margin: auto (-$admin-space-4) 0;
+    padding: $admin-space-2 $admin-space-4;
+  }
+
+  .board__tools input[type='search'] {
+    min-width: 0;
+    flex: 1 1 12rem;
   }
 }
 

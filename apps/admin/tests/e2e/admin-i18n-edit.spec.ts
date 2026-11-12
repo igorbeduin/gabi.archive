@@ -48,11 +48,14 @@ test('Acervo: edita e salva o título em EN', async ({ page }) => {
   await expect(titleEn).toHaveAttribute('placeholder', 'usa o PT');
 
   await titleEn.fill('Horse t-shirt');
+  // O Acervo edita num modal (#379): fecha antes de abrir outra peça.
+  await page.keyboard.press('Escape');
 
   // Apagar o EN de outra peça volta a usar o PT.
   await page.locator(`[data-item="${other}"] [data-action="select"]`).click();
   await expect(titleEn).toHaveValue('Poster');
   await titleEn.fill('');
+  await page.keyboard.press('Escape');
   await save(page);
 
   expect(saved.items?.[id].title).toEqual({ pt: 'Camiseta cavalo', en: 'Horse t-shirt' });

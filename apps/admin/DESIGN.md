@@ -14,7 +14,9 @@ Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do 
 | :--- | :--- | :--- |
 | `$admin-bg` | `#f2f2f2` (`$color-bg-light`) | Fundo da página e do menu |
 | `$admin-sheet` | `#ffffff` | Folha: ficha, cards, campos, seções, toast |
-| `$admin-selection` | `#fdeef4` | Fundo do card marcado para ação em lote |
+| `$admin-selection` | `#fdeef4` | Fundo do card marcado para ação em lote e da barra de seleção do Acervo |
+| `$admin-row-selected` | `#fbe7ef` | Linha aberta no modal ou marcada na Tabela do Acervo (#379) |
+| `$admin-backdrop` | `#1a1a1a` a 45% | Fundo atrás do modal da peça (#379) |
 | `$admin-text` | `#1a1a1a` (`$color-text-dark`) | Texto |
 | `$admin-text-muted` | `#5f5f5a` | Texto secundário, rótulos dos grupos do menu |
 | `$admin-text-pink` | `#a3134d` | Texto rosa: avisos, links, "Apagar", "Ver site" |
@@ -50,3 +52,9 @@ Três grupos, com rótulo de 12px em `$admin-text-muted`:
 - **Manutenção:** Limpeza, Métricas (escondido até a URL chegar, #162)
 
 "Ver site" fica no pé do menu.
+
+## Acervo (#379)
+
+Uma vista só, a **Tabela** (a Grade saiu, decisão do dono de 12/11/2026): caixa de seleção, Nº, Peça (miniatura 36 × 48, título e id), Data e Cliente, dentro de uma caixa com rolagem horizontal própria. Acima dela, os filtros do que falta (Todas, Sem data, Sem cliente, Sem inglês), com a contagem do catálogo carregado, e a barra de seleção em lote, que só aparece com alguma linha marcada. No pé, a barra fixa com o R2 e as alterações não salvas.
+
+Clicar numa linha abre a peça num **modal** (`<dialog>` com `showModal()`): no alto, Posição, ↑ ↓ e Apagar; depois a prévia e os campos; embaixo, Anterior, Próxima e Concluir. Fecha com Esc, com o X ou clicando fora, e o foco volta para a linha. O toast do Acervo é um popover, para ficar acima do modal. Lógica pura em `src/lib/archive-table.ts`.

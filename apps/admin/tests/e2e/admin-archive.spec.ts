@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
 
@@ -21,45 +24,52 @@ async function mockArchiveImages(page: Page) {
   });
 }
 
+const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');
+const FIXTURE = JSON.parse(readFileSync(join(DB_DIR, 'archive.manifest.json'), 'utf8')) as {
+  order: string[];
+  items: Record<string, { date: string }>;
+};
+const NO_DATE = FIXTURE.order.filter((id) => !FIXTURE.items[id]?.date.trim());
+
+const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
+const dialog = (page: Page) => page.locator('[data-piece-dialog]');
+const saveBtn = (page: Page) => page.locator('[data-action="save"]');
+
+async function openAcervo(page: Page) {
+  await page.goto('/admin');
+  await expect(rows(page).first()).toBeVisible();
+}
+
 test.describe('Admin Acervo (/admin)', () => {
   test.beforeEach(async ({ page }) => {
     await mockCatalogApi(page);
     await mockArchiveImages(page);
   });
 
-  test('should render sidebar, title, counter and R2 badge', async ({ page }) => {
-    await page.goto('/admin');
-    await expect(page.locator('.board__card').first()).toBeVisible();
+  test('mostra menu, título, contagem, R2 e o Salvar sem alterações', async ({ page }) => {
+    await openAcervo(page);
 
     const nav = page.locator('[data-admin-nav]');
-    await expect(nav).toBeVisible();
     await expect(nav.locator('[data-nav="archive"]')).toHaveClass(/is-active/);
-    await expect(nav.locator('[data-nav="branding"]')).toBeVisible();
-    await expect(nav.locator('[data-nav="trabalhos"]')).toBeVisible();
-    await expect(nav.locator('[data-nav="public"]')).toBeVisible();
-
     await expect(page.locator('h1')).toHaveText('Acervo');
-
-    const totalCount = page.locator('[data-total-count]');
-    await expect(totalCount).toBeVisible();
-    const countNumber = Number.parseInt((await totalCount.textContent()) || '0', 10);
-    expect(countNumber).toBeGreaterThan(0);
+    await expect(page.locator('[data-total-count]')).toHaveText(String(FIXTURE.order.length));
 
     const r2Badge = page.locator('[data-r2-status]');
-    await expect(r2Badge).toBeVisible();
-    await expect(r2Badge).toHaveText('R2 Conectado');
+    await expect(r2Badge).toHaveText('R2 conectado');
     await expect(r2Badge).toHaveClass(/is-connected/);
+    await expect(page.locator('[data-save-status]')).toHaveText('Sem alterações.');
+    await expect(page.locator('[data-save-status]')).toHaveAttribute('role', 'status');
 
-    await expect(page.locator('[data-catalog-source]')).toHaveCount(0);
-    await expect(page.locator('text=Catálogo local')).toHaveCount(0);
-
-    await expect(page.locator('[data-action="new"]')).toBeVisible();
-    await expect(page.locator('[data-action="save"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nova peça' })).toBeVisible();
+    await expect(saveBtn(page)).toHaveText('Salvar');
+    await expect(saveBtn(page)).toBeDisabled();
+    // Só a Tabela: sem Grade e sem seletor de vista.
+    await expect(page.getByRole('button', { name: /^Grade/ })).toHaveCount(0);
+    await expect(page.locator('[data-list] table caption')).toHaveCount(1);
+    await expect(page.locator('[data-list] th[scope="col"]')).toHaveCount(5);
   });
 
-  test('should show actionable error and no cards when catalog GET returns 503', async ({
-    page,
-  }) => {
+  test('erro do R2: aviso com "Tentar de novo" e nenhuma linha', async ({ page }) => {
     await page.unroute('**/api/catalogs/*');
     await page.route('**/api/catalogs/*', async (route) => {
       if (route.request().method() !== 'GET') {
@@ -75,92 +85,184 @@ test.describe('Admin Acervo (/admin)', () => {
 
     await page.goto('/admin');
 
-    await expect(page.locator('.board__error')).toBeVisible();
     await expect(page.locator('.board__error')).toContainText(
       'Não foi possível carregar o catálogo do R2'
     );
     await expect(page.locator('[data-action="retry"]')).toBeVisible();
-    await expect(page.locator('.board__card')).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(0);
     await expect(page.locator('[data-r2-status]')).toHaveText('R2 off');
     await expect(page.locator('[data-r2-status]')).not.toHaveClass(/is-connected/);
-    await expect(page.locator('[data-catalog-source]')).toHaveCount(0);
   });
 
-  test('should filter cards via search input in real time', async ({ page }) => {
-    await page.goto('/admin');
-
-    await expect(page.locator('.board__card').first()).toBeVisible();
-
-    const searchInput = page.locator('[data-search-input]');
-    await expect(searchInput).toBeVisible();
-
-    const initialCardsCount = await page.locator('.board__card').count();
-    expect(initialCardsCount).toBeGreaterThan(5);
-
-    await searchInput.fill('Cavalo');
-    const filteredCount = await page.locator('.board__card').count();
-
-    expect(filteredCount).toBeGreaterThan(0);
-    expect(filteredCount).toBeLessThan(initialCardsCount);
-
-    await searchInput.fill('');
-    await expect(page.locator('.board__card')).toHaveCount(initialCardsCount);
+  test('a busca filtra as linhas em tempo real', async ({ page }) => {
+    await openAcervo(page);
+    const search = page.locator('[data-search-input]');
+    await search.fill('Cavalo');
+    const filtered = await rows(page).count();
+    expect(filtered).toBeGreaterThan(0);
+    expect(filtered).toBeLessThan(FIXTURE.order.length);
+    await search.fill('');
+    await expect(rows(page)).toHaveCount(FIXTURE.order.length);
   });
 
-  test('should open inspector for a new item', async ({ page }) => {
-    await page.goto('/admin');
-    await expect(page.locator('.board__card').first()).toBeVisible();
+  test('filtros do que falta: contagens do catálogo e "Sem data"', async ({ page }) => {
+    await openAcervo(page);
+    const filters = page.getByRole('group', { name: 'Filtrar peças' });
+    const n = FIXTURE.order.length;
+    await expect(filters.getByRole('button')).toHaveText([
+      `Todas ${n}`,
+      `Sem data ${NO_DATE.length}`,
+      `Sem cliente ${n}`,
+      `Sem inglês ${n}`,
+    ]);
 
-    await page.locator('[data-action="new"]').click();
-    await expect(page.locator('[data-inspector-form]')).toBeVisible();
-    await expect(page.locator('[data-field="title"]')).toHaveValue('Novo item');
-    await expect(page.locator('.board__card').first().locator('.board__card-empty')).toHaveText(
-      'Sem arquivo'
+    const noDate = filters.getByRole('button', { name: /^Sem data/ });
+    await noDate.click();
+    await expect(noDate).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page)).toHaveCount(NO_DATE.length);
+    await expect(rows(page).locator('.archive-table__missing')).toHaveText(
+      NO_DATE.map(() => 'sem data')
     );
+    expect(await rows(page).evaluateAll((els) => els.map((el) => el.dataset.item))).toEqual(
+      NO_DATE
+    );
+
+    await filters.getByRole('button', { name: /^Todas/ }).click();
+    await expect(rows(page)).toHaveCount(n);
+  });
+
+  test('Nova peça abre o modal e o título vai para a linha', async ({ page }) => {
+    await openAcervo(page);
+    await page.getByRole('button', { name: 'Nova peça' }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.locator('[data-field="title"]')).toHaveValue('Nova peça');
+    await expect(rows(page).first().locator('.board__card-empty')).toHaveText('Sem arquivo');
     await expect(page.locator('.inspector__preview .board__card-empty')).toHaveText(
       'Envie o arquivo'
     );
 
     await page.locator('[data-field="title"]').fill('Zine E2E Special Test');
-    await expect(page.locator('.board__card').first().locator('[data-item-title]')).toHaveText(
+    await expect(rows(page).first().locator('[data-item-title]')).toHaveText(
       'Zine E2E Special Test'
     );
+    await expect(dialog(page).getByRole('heading')).toHaveText('Zine E2E Special Test');
   });
 
-  test('should allow reordering items with move up and move down buttons', async ({ page }) => {
-    await page.goto('/admin');
+  test('clicar na linha abre o modal; ↑ move, Esc fecha, o foco volta e o Salvar grava', async ({
+    page,
+  }) => {
+    const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
+    let saved: { order?: string[] } = {};
+    await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
+    await page.route('**/api/catalogs/*', async (route) => {
+      if (route.request().method() === 'PUT') {
+        saved = route.request().postDataJSON();
+        await route.fulfill(ok);
+        return;
+      }
+      await route.fallback();
+    });
+    await openAcervo(page);
+    const second = FIXTURE.order[1] as string;
 
-    await expect(page.locator('.board__card').nth(1)).toBeVisible();
-    const secondCard = page.locator('.board__card').nth(1);
-    const secondTitle = await secondCard.locator('[data-item-title]').textContent();
+    // Clique na célula de data, fora do botão: a linha inteira abre a peça.
+    await rows(page).nth(1).locator('td').nth(3).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(rows(page).nth(1)).toHaveClass(/is-selected/);
+    await expect(dialog(page).locator('[data-position]')).toHaveText(
+      `Posição 2 de ${FIXTURE.order.length}`
+    );
 
-    await secondCard.locator('[data-action="move-up"]').click();
+    await dialog(page).getByRole('button', { name: 'Mover para cima' }).click();
+    await expect(dialog(page).locator('[data-position]')).toHaveText(
+      `Posição 1 de ${FIXTURE.order.length}`
+    );
+    await expect(page.locator('[data-toast]')).toHaveClass(/is-visible/);
+    await expect(rows(page).first()).toHaveAttribute('data-item', second);
+    await expect(saveBtn(page)).toHaveText('Salvar 1 alteração');
+    await expect(page.locator('[data-save-status]')).toHaveText('1 alteração não salva');
 
-    const newFirstTitle = await page
-      .locator('.board__card')
-      .first()
-      .locator('[data-item-title]')
-      .textContent();
-    expect(newFirstTitle).toBe(secondTitle);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator(`[data-item="${second}"] [data-action="select"]`)).toBeFocused();
 
-    const toast = page.locator('[data-toast]');
-    await expect(toast).toHaveClass(/is-visible/);
+    await saveBtn(page).click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    expect(saved.order?.slice(0, 2)).toEqual([second, FIXTURE.order[0]]);
+    await expect(page.locator('[data-save-status]')).toHaveText('Alterações salvas.');
+    await expect(saveBtn(page)).toBeDisabled();
   });
 
-  test('should decode the first card thumbnail and inspector preview', async ({ page }) => {
-    await page.goto('/admin');
+  test('Anterior e Próxima andam entre as peças do filtro; X e clique fora fecham', async ({
+    page,
+  }) => {
+    await openAcervo(page);
+    await page.getByRole('button', { name: /^Sem data/ }).click();
+    await rows(page).first().click();
+    const id = dialog(page).locator('.inspector__hint code').last();
+    await expect(id).toHaveText(NO_DATE[0] as string);
 
-    const firstCardImg = page.locator('.board__card').first().locator('img');
-    await expect(firstCardImg).toBeVisible();
+    await dialog(page).getByRole('button', { name: 'Próxima' }).click();
+    await expect(id).toHaveText(NO_DATE[1] as string);
+    await expect(dialog(page).getByRole('button', { name: 'Próxima' })).toBeFocused();
+    await dialog(page).getByRole('button', { name: 'Anterior' }).click();
+    await expect(id).toHaveText(NO_DATE[0] as string);
+
+    await dialog(page).getByRole('button', { name: 'Fechar' }).click();
+    await expect(dialog(page)).toBeHidden();
+
+    await rows(page).first().click();
+    await expect(dialog(page)).toBeVisible();
+    // Canto de cima da tela: fora da ficha, no fundo escuro.
+    await page.mouse.click(5, 5);
+    await expect(dialog(page)).toBeHidden();
+  });
+
+  test('1440 × 900: ↑ ↓ e "Apagar peça" visíveis sem rolar, com qualquer peça', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openAcervo(page);
+    for (const index of [0, FIXTURE.order.length - 1]) {
+      await rows(page).nth(index).locator('[data-action="select"]').click();
+      for (const name of ['Mover para cima', 'Mover para baixo', 'Apagar peça']) {
+        await expect(dialog(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      }
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('320px: a página não rola na horizontal; só a tabela rola na caixa dela', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openAcervo(page);
+    const overflow = await page.evaluate(() => {
+      const doc = document.documentElement;
+      const wrap = document.querySelector('[data-list]') as HTMLElement;
+      return {
+        page: doc.scrollWidth - doc.clientWidth,
+        table: wrap.scrollWidth - wrap.clientWidth,
+      };
+    });
+    expect(overflow.page).toBeLessThanOrEqual(0);
+    expect(overflow.table).toBeGreaterThan(0);
+  });
+
+  test('a miniatura da linha e a prévia do modal carregam', async ({ page }) => {
+    await openAcervo(page);
+
+    const thumb = rows(page).first().locator('img');
+    await expect(thumb).toBeVisible();
     await expect
-      .poll(async () => firstCardImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .poll(async () => thumb.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
 
-    await page.locator('.board__card').first().locator('[data-action="select"]').click();
-    const inspectorPreview = page.locator('.inspector__preview img');
-    await expect(inspectorPreview).toBeVisible();
+    await rows(page).first().locator('[data-action="select"]').click();
+    const preview = page.locator('.inspector__preview img');
+    await expect(preview).toBeVisible();
     await expect
-      .poll(async () => inspectorPreview.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .poll(async () => preview.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
   });
 });

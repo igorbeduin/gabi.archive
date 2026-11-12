@@ -70,91 +70,94 @@ async function bulkDeleteTwoVisibleCards(page: Page, path: string) {
 }
 
 test.describe('Admin bulk delete', () => {
-  test('Acervo: mark two cards, delete locally, keep Save required', async ({ page }) => {
-    await bulkDeleteTwoVisibleCards(page, '/admin');
-  });
-
   test('Branding: shared path marks two cards and drops the count by two', async ({ page }) => {
     await bulkDeleteTwoVisibleCards(page, '/admin/branding');
   });
+});
 
-  test('Acervo: bulk-delete stays disabled with an empty selection', async ({ page }) => {
+/**
+ * #379 — no Acervo a seleção em lote só aparece com algo marcado: a barra "N selecionadas ·
+ * Desmarcar · Apagar N peças" surge acima da Tabela.
+ */
+test.describe('Acervo: seleção em lote', () => {
+  const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
+  const bar = (page: Page) => page.locator('[data-bulk-bar]');
+
+  test.beforeEach(async ({ page }) => {
     await mockCatalogApi(page);
     await page.goto('/admin');
-    await expectNamedCheckboxes(page);
+    await expect(rows(page).first()).toBeVisible();
+  });
 
-    const bulkDelete = page.locator('[data-action="bulk-delete"]');
-    await expect(bulkDelete).toBeDisabled();
-
-    await markFirstCards(page, 1);
-    await expect(bulkDelete).toBeEnabled();
-    await expect(bulkDelete).toHaveText('Apagar 1 item');
-
-    await page.locator('[data-action="clear-selection"]').click();
-    await expect(bulkDelete).toBeDisabled();
-    await expect(page.locator('.board__card.is-bulk-selected')).toHaveCount(0);
+  test('marca duas, apaga localmente e o Salvar continua exigido', async ({ page }) => {
     await expect(page.getByRole('checkbox', { name: /^Selecionar / })).toHaveCount(
-      await page.locator('.board__card').count()
+      await rows(page).count()
     );
+    const before = await totalCount(page);
+    await expect(bar(page)).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: /^Selecionar visíveis|^Limpar seleção/ })
+    ).toHaveCount(0);
+
+    await markFirstCards(page, 2);
+    await expect(bar(page)).toBeVisible();
+    await expect(bar(page)).toContainText('2 selecionadas');
+    const bulkDelete = bar(page).locator('[data-action="bulk-delete"]');
+    await expect(bulkDelete).toHaveText('Apagar 2 peças');
+    await expect(page.locator('[data-list] tr.is-bulk-selected')).toHaveCount(2);
+    await expect(page.locator('[data-action="save"]')).toBeDisabled();
+
+    const deletedUrls: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'DELETE') {
+        deletedUrls.push(request.url());
+      }
+    });
+    page.once('dialog', (dialog) => {
+      expect(dialog.message()).toMatch(/^Apagar 2 peças\?/);
+      void dialog.accept();
+    });
+    await bulkDelete.click();
+
+    await expect(page.locator('[data-total-count]')).toHaveText(String(before - 2));
+    await expect(rows(page)).toHaveCount(before - 2);
+    await expect(bar(page)).toBeHidden();
+    await expect(page.locator('[data-action="save"]')).toHaveText('Salvar 2 alterações');
+    await expect(page.locator('[data-action="save"]')).toBeEnabled();
+    expect(deletedUrls).toEqual([]);
+  });
+
+  test('Desmarcar esconde a barra e limpa as caixas', async ({ page }) => {
+    await markFirstCards(page, 1);
+    await expect(bar(page)).toContainText('1 selecionada');
+    await expect(bar(page).locator('[data-action="bulk-delete"]')).toHaveText('Apagar 1 peça');
+
+    await bar(page).getByRole('button', { name: 'Desmarcar' }).click();
+    await expect(bar(page)).toBeHidden();
+    await expect(page.locator('[data-list] tr.is-bulk-selected')).toHaveCount(0);
     await expect(page.locator('[data-action="bulk-toggle"]:checked')).toHaveCount(0);
   });
 
-  test('Acervo: select-visible respects the search filter', async ({ page }) => {
-    await mockCatalogApi(page);
-    await page.goto('/admin');
-    await expect(page.locator('.board__card').first()).toBeVisible();
-
-    const search = page.locator('[data-search-input]');
-    await search.fill('Cavalo');
-
-    const visibleCards = page.locator('.board__card');
-    const visibleCount = await visibleCards.count();
-    expect(visibleCount).toBeGreaterThan(0);
-    expect(visibleCount).toBeLessThan(await totalCount(page));
-
-    await page.locator('[data-action="select-visible"]').click();
-    await expect(page.locator('[data-action="bulk-toggle"]:checked')).toHaveCount(visibleCount);
-    await expect(page.locator('.board__card.is-bulk-selected')).toHaveCount(visibleCount);
-    await expect(page.locator('[data-action="bulk-delete"]')).toHaveText(
-      visibleCount === 1 ? 'Apagar 1 item' : `Apagar ${visibleCount} itens`
-    );
-
-    await search.fill('');
-    await expect(page.locator('[data-action="bulk-toggle"]:checked')).toHaveCount(visibleCount);
-  });
-
-  test('Acervo: checkbox does not open the inspector', async ({ page }) => {
-    await mockCatalogApi(page);
-    await page.goto('/admin');
-    await expect(page.locator('.board__card').first()).toBeVisible();
-    await expect(page.locator('[data-inspector-empty]')).toBeVisible();
-
+  test('a caixa não abre o modal da peça', async ({ page }) => {
     await page.locator('[data-action="bulk-toggle"]').first().check();
-    await expect(page.locator('[data-inspector-empty]')).toBeVisible();
-    await expect(page.locator('[data-inspector-form]')).toHaveCount(0);
-    await expect(page.locator('.board__card').first()).toHaveClass(/is-bulk-selected/);
+    await expect(page.locator('[data-piece-dialog]')).not.toBeVisible();
+    await expect(rows(page).first()).toHaveClass(/is-bulk-selected/);
 
-    await page.locator('.board__card').first().locator('[data-action="select"]').click();
-    await expect(page.locator('[data-inspector-form]')).toBeVisible();
+    await rows(page).first().locator('[data-action="select"]').click();
+    await expect(page.locator('[data-piece-dialog] [data-inspector-form]')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.locator('[data-action="bulk-toggle"]').first()).toBeChecked();
   });
 
-  test('Acervo: dismissing confirm leaves the catalog untouched', async ({ page }) => {
-    await mockCatalogApi(page);
-    await page.goto('/admin');
-    await expect(page.locator('.board__card').first()).toBeVisible();
-
+  test('cancelar a confirmação não mexe no catálogo', async ({ page }) => {
     const before = await totalCount(page);
     await markFirstCards(page, 2);
-
-    page.once('dialog', (dialog) => {
-      void dialog.dismiss();
-    });
+    page.once('dialog', (dialog) => void dialog.dismiss());
     await page.locator('[data-action="bulk-delete"]').click();
 
     await expect(page.locator('[data-total-count]')).toHaveText(String(before));
     await expect(page.locator('[data-action="save"]')).toBeDisabled();
-    await expect(page.locator('[data-action="bulk-delete"]')).toBeEnabled();
-    await expect(page.locator('.board__card.is-bulk-selected')).toHaveCount(2);
+    await expect(bar(page)).toBeVisible();
+    await expect(page.locator('[data-list] tr.is-bulk-selected')).toHaveCount(2);
   });
 });

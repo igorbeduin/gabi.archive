@@ -88,7 +88,7 @@ const sheetRules = SHEETS.flatMap((file) =>
 );
 
 /** Superfícies onde um texto sem fundo próprio pode cair. */
-const SURFACES = ['admin-bg', 'admin-sheet', 'admin-selection'];
+const SURFACES = ['admin-bg', 'admin-sheet', 'admin-selection', 'admin-row-selected'];
 
 const tokenOf = (value: string | undefined): string | null =>
   value?.match(/^\$(admin-[\w-]+)$/)?.[1] ?? null;

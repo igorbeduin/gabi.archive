@@ -54,7 +54,7 @@ async function openBoard(page: Page, path: string): Promise<Writes> {
   await page.route('**/api/showcase/*', capturePut);
 
   await page.goto(path);
-  await expect(page.locator('.board__card').first()).toBeVisible();
+  await expect(page.locator('[data-list] [data-action="select"]').first()).toBeVisible();
   return writes;
 }
 
@@ -69,10 +69,10 @@ test.describe('Admin still upload (#41, #196)', () => {
   }) => {
     const writes = await openBoard(page, '/admin');
     const id = await page
-      .locator('.board__card [data-action="select"]')
+      .locator('[data-list] [data-action="select"]')
       .first()
       .getAttribute('data-id');
-    await page.locator('.board__card [data-action="select"]').first().click();
+    await page.locator('[data-list] [data-action="select"]').first().click();
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
@@ -83,6 +83,8 @@ test.describe('Admin still upload (#41, #196)', () => {
     await expect(preview.locator('source[type="image/webp"]')).toHaveCount(1);
     await expect(preview.locator('source[type="image/avif"]')).toHaveCount(0);
 
+    // O Acervo edita num modal (#379): fecha antes de salvar.
+    await page.keyboard.press('Escape');
     await save(page);
     const manifest = writes.puts['/api/catalogs/archive'] as {
       items: Record<string, { key: string; ext?: string; formats?: string[] }>;

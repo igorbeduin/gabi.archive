@@ -42,6 +42,8 @@ test('Acervo: editar o título em PT mantém o EN', async ({ page }) => {
   await expect(page.locator('[data-field="title"]')).toHaveValue('Camiseta cavalo');
 
   await page.locator('[data-field="title"]').fill('Camiseta do cavalo');
+  // O Acervo edita num modal (#379): fecha antes de salvar.
+  await page.keyboard.press('Escape');
   await save(page);
 
   expect(saved.items?.[id].title).toEqual({ pt: 'Camiseta do cavalo', en: 'Horse t-shirt' });

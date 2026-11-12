@@ -68,8 +68,8 @@ test.describe('About Me content (M6-05)', () => {
     await expect(page.locator('.about-panel__branding li')).toHaveCount(4);
     await expect(page.locator('.about-panel__jobs li')).toHaveCount(4);
     await expect(page.locator('.about-panel__footer')).toContainText('Brasília, Brasil');
-    // Decorative rule may sit outside the mobile viewport; attachment is enough.
-    await expect(page.locator('.about-panel__rule')).toBeAttached();
+    // O Figma não tem a linha vertical entre as colunas (#353).
+    await expect(page.locator('.about-panel__rule')).toHaveCount(0);
   });
 
   test('column titles should use DynamicTitle', async ({ page }) => {

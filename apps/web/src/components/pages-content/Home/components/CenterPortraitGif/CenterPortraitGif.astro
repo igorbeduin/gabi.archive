@@ -1,6 +1,10 @@
 ---
 /**
- * CenterPortraitGif — GIF central da colagem da Home (`/images/gabi.gif`).
+ * CenterPortraitGif — retrato animado central da colagem da Home (`/images/gabi.webp`).
+ * WebP animado com alpha (#29), vindo do Figma: 960 × 960 (2× da peça, que chega a ~470 px CSS),
+ * 18 quadros de 200 ms. O poster é o primeiro quadro do mesmo arquivo, com o mesmo recorte
+ * transparente. O papel ocupa ~79 % da largura do arquivo, como o do `gabi.gif` antigo dentro da
+ * moldura branca: a peça mantém a largura e só o branco em volta some.
  * Composes ScrollObserver + GifPlayback internally. Home wraps only with
  * CollageEditable id=`main`.
  */
@@ -12,14 +16,14 @@ import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
   <GifPlayback playing={false}>
     <img
       src="/images/gabi-poster.webp"
-      data-gif-src="/images/gabi.gif"
+      data-gif-src="/images/gabi.webp"
       alt="Gabi"
       fetchpriority="high"
       loading="eager"
       draggable="false"
       data-home-center-portrait
-      width="480"
-      height="480"
+      width="960"
+      height="960"
     />
   </GifPlayback>
 </ScrollObserver>

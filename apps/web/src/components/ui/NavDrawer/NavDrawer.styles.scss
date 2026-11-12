@@ -35,19 +35,25 @@
   }
 }
 
-// Contorno branco em todos os rótulos, em qualquer rota (#30), inclusive no
-// item atual: o Figma não pinta o "você está aqui" (#355).
+// Contorno branco nos rótulos, em qualquer rota (#30); o item atual é
+// sobrescrito logo abaixo (a regra dele precisa vir depois desta: mesma
+// especificidade).
 .nav-drawer__link .halo-title {
   --halo-color: #{$nav-drawer-halo};
 }
 
 // Folha não-scoped: a classe também é ligada/desligada no persist (NavMenu JS).
-// Item atual: só deixa de ser link, sem cor própria, fade nem grayscale.
+// Item atual: deixa de ser link e ganha o halo rosa claro (o do About da Home,
+// #267), que marca o "você está aqui" (#387); sem fade nem grayscale.
 .nav-drawer__link--current {
   pointer-events: none;
   cursor: default;
 
   &:hover {
     transform: none;
+  }
+
+  .halo-title {
+    --halo-color: #{$nav-drawer-halo-current};
   }
 }

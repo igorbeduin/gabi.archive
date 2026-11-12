@@ -10,11 +10,12 @@ $color-text-dark:  #1a1a1a;    // Tipografia sobre fundo claro
 $color-text-light: #f5f5f0;    // Tipografia sobre fundo escuro
 $color-accent:     #e8528a;    // Rosa — sotaque da marca (flor, highlights)
 $color-sheet:      #ffffff;    // Prancheta do /colagens (#35): folha branca da prancha 15
-// Halo dos rótulos do NavDrawer (#30): branco em todos, inclusive no item atual (#355).
+// Halo dos rótulos do NavDrawer (#30): branco em todos, rosa claro no item da rota atual (#387).
+// O rosa claro é o mesmo do "About me" do menu da Home (`apps/web/src/lib/home-nav.ts`, #267).
 $nav-drawer-halo:         #ffffff;
-// Bandejas do /colagens (#273): o rosa claro do "About me" do menu da Home
-// (`apps/web/src/lib/home-nav.ts`, #267).
-$colagens-tray: #f795e6;
+$nav-drawer-halo-current: #f795e6;
+// Bandejas do /colagens (#273): o mesmo rosa do "About me" do menu da Home.
+$colagens-tray: $nav-drawer-halo-current;
 // Bloco de texto do case (#348): fundo cinza claro do Figma (#f3f3f3).
 $color-showcase-text-bg: #f3f3f3;
 

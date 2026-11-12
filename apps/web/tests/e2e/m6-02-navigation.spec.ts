@@ -1,10 +1,11 @@
 import { expect, test } from './fixtures/test';
 
 /**
- * Halo do NavDrawer (#30): branco em todos os rótulos, inclusive no item atual:
- * o menu aberto do Figma não pinta o "você está aqui" (#355).
+ * Halo do NavDrawer (#30): branco nos rótulos; no item atual, o rosa claro do
+ * "About me" da Home (`lib/home-nav.ts`), não o `$color-accent` (#267, #387).
  */
 const DRAWER_HALO = '#ffffff';
+const DRAWER_HALO_CURRENT = '#f795e6';
 
 /** `#fff` → `#ffffff`, lower-case: o minificador pode encurtar o hex. */
 function hex(value: string): string {
@@ -203,7 +204,7 @@ test.describe('Menu label halo is white on every route (#30)', () => {
   /**
    * Os rótulos do NavDrawer têm halo branco em qualquer fundo (rosa do
    * About, claro do Archive, preto do Contato). HaloTitle expõe a cor em
-   * `--halo-color` (SVG flood). O item atual também (ver abaixo, #355).
+   * `--halo-color` (SVG flood). O item atual fica rosa (ver abaixo, #387).
    */
   for (const [path, href] of [
     ['/about', '/archive'],
@@ -229,7 +230,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
   }
 
-  test('About item is not a link and keeps the white halo when already on /about', async ({
+  test('About item is not a link and uses the pink current halo when already on /about', async ({
     page,
   }) => {
     await page.goto('/about');
@@ -251,7 +252,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
       .locator('.halo-title')
       .first()
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
-    expect(hex(currentHalo)).toBe(DRAWER_HALO);
+    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
 
     await expect(other).toHaveAttribute('href', '/archive');
     await expect(other).not.toHaveClass(/nav-drawer__link--current/);
@@ -262,7 +263,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
     expect(hrefs).not.toContain('/about');
   });
 
-  test('current Colagens item keeps the white halo, not grayscale', async ({ page }) => {
+  test('current Colagens item uses the pink halo, not grayscale', async ({ page }) => {
     await page.goto('/colagens');
     await openDrawer(page);
 
@@ -283,7 +284,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(hex(currentHalo)).toBe(DRAWER_HALO);
+    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
     expect(hex(otherHalo)).toBe(DRAWER_HALO);
   });
 
@@ -368,7 +369,66 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(hex(archiveHalo)).toBe(DRAWER_HALO);
+    expect(hex(archiveHalo)).toBe(DRAWER_HALO_CURRENT);
     expect(hex(aboutHalo)).toBe(DRAWER_HALO);
   });
+});
+
+interface DrawerItem {
+  href: string;
+  current: boolean;
+  ariaCurrent: string | null;
+  halos: string[];
+}
+
+/** Lê do menu aberto, por item: `data-nav-href`, estado de atual e o halo de cada linha. */
+function readDrawerItems(page: import('@playwright/test').Page): Promise<DrawerItem[]> {
+  return page.locator('.nav-drawer__link').evaluateAll((els) =>
+    els.map((el) => ({
+      href: el.getAttribute('data-nav-href') ?? '',
+      current: el.classList.contains('nav-drawer__link--current'),
+      ariaCurrent: el.getAttribute('aria-current'),
+      halos: [...el.querySelectorAll('.halo-title')].map((t) =>
+        getComputedStyle(t).getPropertyValue('--halo-color')
+      ),
+    }))
+  );
+}
+
+/** Item atual: classe, `aria-current` e halo rosa; os demais, sem os dois e com halo branco. */
+function expectDrawerItem(item: DrawerItem, currentHref: string): void {
+  const isCurrent = item.href === currentHref;
+  const halo = isCurrent ? DRAWER_HALO_CURRENT : DRAWER_HALO;
+  expect(item.current, item.href).toBe(isCurrent);
+  expect(item.ariaCurrent, item.href).toBe(isCurrent ? 'page' : null);
+  expect(item.halos.length, item.href).toBeGreaterThan(0);
+  expect(item.halos.map(hex), item.href).toEqual(item.halos.map(() => halo));
+}
+
+test.describe('Current menu item is pink in both languages (#387)', () => {
+  /**
+   * O item da página atual tem o halo rosa claro (`#f795e6`) e os demais o
+   * branco, em PT e em `/en`. `data-nav-href` não leva o prefixo de idioma, e
+   * "Trabalhos / Selecionados" tem um `.halo-title` por linha (as duas rosa).
+   */
+  for (const [path, currentHref, currentLines] of [
+    ['/archive', '/archive', 1],
+    ['/en/about', '/about', 1],
+    ['/trabalhos', '/trabalhos', 2],
+  ] as const) {
+    test(`only the current item has the pink halo on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await page.locator('#nav-trigger').click();
+      await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+
+      const items = await readDrawerItems(page);
+      expect(items.length).toBeGreaterThan(1);
+      const current = items.filter((item) => item.current);
+      expect(current.map((item) => item.href)).toEqual([currentHref]);
+      expect(current[0].halos).toHaveLength(currentLines);
+      for (const item of items) {
+        expectDrawerItem(item, currentHref);
+      }
+    });
+  }
 });

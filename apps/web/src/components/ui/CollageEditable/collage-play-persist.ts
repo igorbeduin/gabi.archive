@@ -45,6 +45,22 @@ function finiteNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+/**
+ * Faixa sã de `z` e `stackTop` (#306). O storage é editável por quem usa o
+ * navegador: sem limite, `1e300` vira um `z-index` inválido ou alto o bastante
+ * para a peça cobrir o hint e os botões da página.
+ */
+export const COLAGENS_STACK_MIN = 0;
+export const COLAGENS_STACK_MAX = 10000;
+
+/** Camada de pilha inteira e presa à faixa sã; fora de número finito, o fallback. */
+function stackLayer<T extends number | undefined>(value: unknown, fallback: T): number | T {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(COLAGENS_STACK_MAX, Math.max(COLAGENS_STACK_MIN, Math.round(value)));
+}
+
 function parsePiece(raw: unknown): CollagePlayPieceRecord | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id.length === 0) {
     return null;
@@ -55,7 +71,7 @@ function parsePiece(raw: unknown): CollagePlayPieceRecord | null {
     y: finiteNumber(raw.y, 0),
     rotation: finiteNumber(raw.rotation, 0),
     scale: typeof raw.scale === 'number' && Number.isFinite(raw.scale) ? raw.scale : undefined,
-    z: typeof raw.z === 'number' && Number.isFinite(raw.z) ? raw.z : undefined,
+    z: stackLayer(raw.z, undefined),
     moved: raw.moved === true,
   };
 }
@@ -79,7 +95,7 @@ export function parseCollagePlayPersist(raw: string | null): CollagePlayPersistV
       v: 1,
       w: finiteNumber(parsed.w, 0),
       h: finiteNumber(parsed.h, 0),
-      stackTop: finiteNumber(parsed.stackTop, 20),
+      stackTop: stackLayer(parsed.stackTop, 20),
       pieces,
     };
   } catch {

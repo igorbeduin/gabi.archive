@@ -116,14 +116,21 @@ const navLinks = navItems.map(({ href, key }) => ({
       align-items: center;
     }
 
-    // Celular (#294): em linha, os itens depois de Archive saíam da tela, e a
-    // viewport travada não rola. Abaixo do tablet a lista vira coluna; o
-    // NavMenu alinha flor e coluna pelo topo.
-    @media (max-width: $bp-tablet) {
+    // Em linha, os itens do fim saíam da tela, e a viewport travada não rola
+    // (#294 no celular em retrato; #308 no celular deitado e no tablet). Sempre
+    // que a linha não cabe, a lista vira coluna; o NavMenu alinha flor e coluna
+    // pelo topo. Na coluna, cada item tem 44 px de área de toque (#308), sem
+    // espaço entre eles para a coluna caber em 390 px de altura.
+    @media (max-width: $nav-drawer-row-min) {
       &__list {
         flex-direction: column;
         align-items: flex-start;
-        gap: 0.75rem;
+        gap: 0;
+      }
+
+      &__link {
+        min-height: 44px;
+        justify-content: center;
       }
     }
 

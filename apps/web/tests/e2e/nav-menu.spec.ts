@@ -53,9 +53,7 @@ test.describe('Nav Menu background awareness', () => {
    */
   test('should keep the persisted trigger in sync across client-side navigation', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
     await page.goto('/about');
     await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_DARK);
 
@@ -182,11 +180,7 @@ test.describe('Nav Menu flower keeps its size on medium screens (#355)', () => {
 });
 
 test.describe('Nav Menu reopened mid-close (#189)', () => {
-  test('a drawer reopened before the close tween ends stays clickable', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
+  test('a drawer reopened before the close tween ends stays clickable', async ({ page }) => {
     await page.goto('/about');
     const trigger = page.locator('#nav-trigger');
     const drawer = page.locator('.nav-drawer');
@@ -272,59 +266,73 @@ const DRAWER_HREFS = [
 
 /**
  * #294: no celular a lista era uma linha só e os itens depois de Archive ficavam
- * fora da tela (viewport travada, sem rolagem). Abaixo de `$bp-tablet` ela vira
- * coluna, e cada item tem de estar inteiro na tela e ser o elemento no ponto
- * do toque.
+ * fora da tela (viewport travada, sem rolagem). #308: o mesmo no celular deitado
+ * e no tablet, acima de 768 px. Sempre que a linha não cabe, ela vira coluna, e
+ * cada item tem de estar inteiro na tela, ser o elemento no ponto do toque e ter
+ * pelo menos 44 px de altura de toque.
  */
-test.describe('Nav drawer no celular (#294)', () => {
-  test.use({ viewport: { width: 393, height: 727 }, hasTouch: true });
+const COLUMN_VIEWPORTS = [
+  { name: 'celular em retrato (#294)', width: 393, height: 727 },
+  { name: 'celular deitado (#308)', width: 844, height: 390 },
+  { name: 'Pixel 5 deitado (#308)', width: 851, height: 393 },
+  { name: 'iPad em retrato (#308)', width: 810, height: 1080 },
+  { name: 'tela de 1024 (#308)', width: 1024, height: 576 },
+] as const;
 
-  test('os 7 itens cabem inteiros na tela e são clicáveis', async ({ page }) => {
-    await page.goto('/about');
-    await page.locator('#nav-trigger').click();
-    const drawer = page.locator('#nav-drawer');
-    await expect(drawer).toHaveClass(/is-open/);
-    await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+for (const { name, width, height } of COLUMN_VIEWPORTS) {
+  test.describe(`Nav drawer em coluna: ${name}, ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true });
 
-    const items = await page.evaluate((hrefs) => {
-      return hrefs.map((href) => {
-        const link = document.querySelector(
-          `.nav-drawer__link[data-nav-href="${href}"]`
-        ) as HTMLElement | null;
-        if (!link) {
-          return { href, found: false, inside: false, onTop: false };
-        }
-        const r = link.getBoundingClientRect();
-        const inside =
-          r.width > 0 &&
-          r.height > 0 &&
-          r.left >= 0 &&
-          r.top >= 0 &&
-          r.right <= window.innerWidth &&
-          r.bottom <= window.innerHeight;
-        // O item da rota atual tem `pointer-events: none` de propósito.
-        const current = link.getAttribute('aria-current') === 'page';
-        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        const onTop = current || (!!top && (top === link || link.contains(top)));
-        return { href, found: true, inside, onTop };
-      });
-    }, DRAWER_HREFS);
+    test('os 7 itens cabem inteiros na tela, são clicáveis e têm 44 px de toque', async ({
+      page,
+    }) => {
+      await page.goto('/about');
+      await page.locator('#nav-trigger').click();
+      const drawer = page.locator('#nav-drawer');
+      await expect(drawer).toHaveClass(/is-open/);
+      await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
 
-    for (const item of items) {
-      expect(item, `item ${item.href}`).toEqual({
-        href: item.href,
-        found: true,
-        inside: true,
-        onTop: true,
-      });
-    }
+      const items = await page.evaluate((hrefs) => {
+        return hrefs.map((href) => {
+          const link = document.querySelector(
+            `.nav-drawer__link[data-nav-href="${href}"]`
+          ) as HTMLElement | null;
+          if (!link) {
+            return { href, found: false, inside: false, onTop: false, tall: false };
+          }
+          const r = link.getBoundingClientRect();
+          const inside =
+            r.width > 0 &&
+            r.height > 0 &&
+            r.left >= 0 &&
+            r.top >= 0 &&
+            r.right <= window.innerWidth &&
+            r.bottom <= window.innerHeight;
+          // O item da rota atual tem `pointer-events: none` de propósito.
+          const current = link.getAttribute('aria-current') === 'page';
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          const onTop = current || (!!top && (top === link || link.contains(top)));
+          return { href, found: true, inside, onTop, tall: r.height >= 44 };
+        });
+      }, DRAWER_HREFS);
 
-    await page.locator('.nav-drawer__link[data-nav-href="/trabalhos"]').click({ timeout: 5_000 });
-    await expect(page).toHaveURL(/\/trabalhos\/?$/);
+      for (const item of items) {
+        expect(item, `item ${item.href}`).toEqual({
+          href: item.href,
+          found: true,
+          inside: true,
+          onTop: true,
+          tall: true,
+        });
+      }
+
+      await page.locator('.nav-drawer__link[data-nav-href="/trabalhos"]').click({ timeout: 5_000 });
+      await expect(page).toHaveURL(/\/trabalhos\/?$/);
+    });
   });
-});
+}
 
-test.describe('Nav drawer no desktop (#294)', () => {
+test.describe('Nav drawer no desktop (#294, #308)', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
   test('a lista continua numa linha só', async ({ page }) => {

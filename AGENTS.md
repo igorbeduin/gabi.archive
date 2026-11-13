@@ -66,7 +66,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 
 **Lint e formatação são só Biome** (`biome.json`). O projeto **não** usa Prettier nem ESLint: não rode `npx prettier`/`npx eslint` nem leve em conta o que eles dizem. Formatação errada se corrige com `npm run lint:fix`.
 
-**A validação vale pelo código de saída, nunca pela saída vazia.** Rode cada comando de forma que o código fique visível (ex.: `npm run lint; echo "exit=$?"`) e só siga com `exit=0`. Com o hook `rtk` ativo, rode a validação com `rtk proxy <cmd>`; fora da máquina do usuário (na nuvem, por exemplo) o `rtk` não existe e o comando roda direto. O mesmo vale para o `npm ci` e para comandos em background: confira o código de saída e o fim do log antes de seguir. Se o `npm ci` falhar no worktree, relate no PR em vez de seguir validando com dependências erradas, e não reaproveite o `node_modules` de outro checkout sem conferir que o `package-lock.json` é o mesmo.
+**A validação vale pelo código de saída, nunca pela saída vazia.** Rode cada comando de forma que o código fique visível (ex.: `npm run lint; echo "exit=$?"`) e só siga com `exit=0`. O mesmo vale para o `npm ci` e para comandos em background: confira o código de saída e o fim do log antes de seguir. Se o `npm ci` falhar no worktree, relate no PR em vez de seguir validando com dependências erradas, e não reaproveite o `node_modules` de outro checkout sem conferir que o `package-lock.json` é o mesmo.
 
 ## Regras obrigatórias
 
@@ -251,7 +251,7 @@ Roteiro: `.claude/commands/work-next-issue-local.md`; publicação: `.claude/com
 
 - Node: `.node-version` (24.18); o Astro 7.4 exige >= 22.22.
 - `astro dev`/`astro preview` dentro de um agente sobem em background (ver acima); o mesmo `env -u …` vale para os E2E do site.
-- O hook `rtk` filtra saída de lint/diff/teste e já escondeu erro de formatação que depois quebrou o job `quality` do CI (#98, #122): use `rtk proxy <cmd>` e julgue pelo código de saída, não pela saída vazia.
+- Lint/diff/teste podem ocultar falhas se você olhar só o texto: julgue pelo código de saída, não pela saída vazia.
 - Lint e formatação são só Biome (`npm run lint`, `npm run lint:fix`, `npm run format`). Prettier e ESLint não fazem parte do projeto: avisos deles não valem.
 - Site bilíngue (ADR 014): página nova precisa do par em `apps/web/src/pages/en/`, texto de UI vai para `apps/web/src/lib/i18n.ts` e código de cliente compara caminhos com `stripLocale`/`isHomePath`. Os E2E do site rodam com `locale: 'pt-BR'`; sem isso o navegador en-US do Playwright é redirecionado para `/en`.
 - **E2E na nuvem do Claude Code:** o Chromium da versão fixada não existe, o CDN do Playwright e o R2 público são bloqueados. Rode com o Chromium de `/opt/pw-browsers` numa config local fora do commit (`apps/*/playwright.cloud.config.ts`, no `.gitignore`), o site com o banco do fixture e sem os testes `@r2-media`, que medem a mídia real do R2 e ficam para o CI. Receita e motivo: [`docs/agents/cloud-e2e.md`](./docs/agents/cloud-e2e.md).

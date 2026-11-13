@@ -509,7 +509,6 @@ describe('/work-next-issue (#103)', () => {
       assert.match(text, /código de saída/, `${where}: julgar pelo código de saída`);
       assert.match(text, /nunca pela saída vazia/, where);
       assert.match(text, /echo "exit=\$\?"/, `${where}: exemplo com o código visível`);
-      assert.match(text, /rtk proxy/, where);
       assert.match(text, /`npm ci`/, `${where}: npm ci também`);
       assert.match(text, /background/, `${where}: comandos em background também`);
       assert.match(

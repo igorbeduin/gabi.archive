@@ -76,9 +76,11 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
   // Atribuição, com ou sem declaração (`let b;\nb = x as R2Bucket`, #316), de um cast para bucket.
   // O cast pode abrir a linha seguinte, depois de `= (` ou `=` (`const b = (\n  x as R2Bucket\n)`,
   // como o Biome formata uma linha longa). Os trechos de espaço não se sobrepõem, para a busca
-  // ficar linear numa sequência longa de espaços.
+  // ficar linear numa sequência longa de espaços. Tudo depois do nome fica num lookahead: o match
+  // consome só o nome, para uma linha que termina em `=` (comentário, atributo) não engolir a
+  // declaração da linha seguinte.
   const cast = new RegExp(
-    `(?<![\\w$.])([\\w$]+)\\s*=(?![=>])(?:[^\\S\\n]*(?:\\([^\\S\\n]*)?\\n)?[^;\\n]*${BUCKET_CAST}`,
+    `(?<![\\w$.])([\\w$]+)(?=\\s*=(?![=>])(?:[^\\S\\n]*(?:\\([^\\S\\n]*)?\\n)?[^;\\n]*${BUCKET_CAST})`,
     'g'
   );
   for (const m of source.matchAll(cast)) {
@@ -189,6 +191,8 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('const b = <DbBucket>x;\nb.delete(k);')).toEqual([2]);
     expect(r2Writes('(x as R2Bucket)["put"](k, v);')).toEqual([1]);
     expect(r2Writes("env.R2_BUCKET?.['delete'](k);")).toEqual([1]);
+    expect(r2Writes('// a =\nconst b = x as R2Bucket;\nb.put(k, v);')).toEqual([3]);
+    expect(r2Writes('<div data-x=(\nconst b = x as R2Bucket;\nb.put(k, v);')).toEqual([3]);
     expect(r2Writes('const b = env.R2_BUCKET;\nb[`put`](k, v);')).toEqual([2]);
   });
 

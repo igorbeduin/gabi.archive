@@ -84,9 +84,10 @@ test.describe('Ghost do menu da Home com a Home escalada (#416)', () => {
     });
   });
 
-  test('1920×1080 (escala 1): o ghost envolve o texto de cada item', async ({ page }) => {
+  // Em 1920×1080 a Home fica a 85% do quadro (HOME_FIT_FACTOR, #375).
+  test('1920×1080 (escala 0,85): o ghost envolve o texto de cada item', async ({ page }) => {
     const { scale, items } = await measureGhosts(page, REFERENCE);
-    expect(scale).toBe(1);
+    expect(scale).toBeCloseTo(0.85, 3);
     expectWrapsHorizontally(items);
   });
 
@@ -96,7 +97,7 @@ test.describe('Ghost do menu da Home com a Home escalada (#416)', () => {
     }) => {
       const reference = await measureGhosts(page, REFERENCE);
       const scaled = await measureGhosts(page, viewport);
-      expect(scaled.scale).toBeLessThan(1);
+      expect(scaled.scale).toBeLessThan(reference.scale);
       expectWrapsHorizontally(scaled.items);
 
       // Mesma forma que em 1920×1080: as folgas, em proporção da altura do texto, não mudam.

@@ -196,9 +196,12 @@ test.describe('Home como no Figma (#352, #375)', () => {
         return { cy: r.top + r.height / 2, width: r.width };
       })
     );
-    // Da tela para o quadro: a escala da Home é em torno do centro da janela (540).
+    // Da tela para o quadro: a escala da Home é em torno do centro do shell.
+    const shellCy = await page
+      .locator('[data-home-sections]')
+      .evaluate((el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2);
     for (const [i, box] of linkBoxes.entries()) {
-      expectNear(540 + (box.cy - 540) / homeScale, 938 + 149 / 2 - 8, `botão ${i} centro y`);
+      expectNear(540 + (box.cy - shellCy) / homeScale, 938 + 149 / 2 - 8, `botão ${i} centro y`);
     }
     expectNear(linkBoxes[0].width / homeScale, 210, 'About me largura');
   });

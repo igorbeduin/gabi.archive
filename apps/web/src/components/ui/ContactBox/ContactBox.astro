@@ -1,12 +1,14 @@
 ---
 /**
- * ContactBox — botão "contato" fixo no canto inferior direito, que abre uma
- * caixa preta pixelada com o e-mail, os Instagrams e os sites da Gabi (#266).
+ * ContactBox — botão "★ contato.exe" fixo no canto inferior direito, que abre
+ * uma janela preta de sistema anos 2000 com o e-mail, os Instagrams e os sites
+ * da Gabi (#266; visual "contato.exe" da #423).
  *
- * Os dados vêm do `site.json` (`contact`, editável no admin). Sem nenhum
- * dado, o componente não renderiza nada. Não tem `transition:persist`: cada
- * página traz a sua cópia, e o script liga a cópia nova a cada
- * `astro:page-load` e desliga a anterior no `astro:before-swap`.
+ * Os dados vêm do `site.json` (`contact`, editável no admin); a linha do
+ * kaomoji usa a função do rodapé do /about (`about.footer.role`). Sem nenhum
+ * dado de contato, o componente não renderiza nada. Não tem
+ * `transition:persist`: cada página traz a sua cópia, e o script liga a cópia
+ * nova a cada `astro:page-load` e desliga a anterior no `astro:before-swap`.
  */
 import type { ContactInfo } from '@gabi/catalog';
 import { contactLinks } from '../../../lib/contact';
@@ -14,11 +16,15 @@ import { ui } from '../../../lib/i18n';
 
 interface Props {
   contact?: ContactInfo;
+  /** Função da Gabi, já no idioma da página (`about.footer.role`). Vazia: a linha some. */
+  role?: string;
 }
 
 const strings = ui(Astro.locals.locale);
 const t = strings.contact;
 const links = contactLinks(Astro.props.contact, t);
+const role = Astro.props.role?.trim();
+const windowName = `${t.word}.exe`;
 ---
 
 {
@@ -32,26 +38,40 @@ const links = contactLinks(Astro.props.contact, t);
         aria-labelledby="contact-box-title"
         hidden
       >
-        <button type="button" class="contact-box__close" data-contact-close aria-label={t.close}>
-          <img src="/images/icon-close.png" alt="" width="36" height="36" />
-        </button>
-        <h2 class="contact-box__title" id="contact-box-title">{t.title}</h2>
-        <ul class="contact-box__list">
-          {links.map((link) => (
-            <li class="contact-box__item">
-              <span class="contact-box__label">{link.label}</span>
-              <a
-                class="contact-box__link"
-                href={link.href}
-                target={link.external ? '_blank' : undefined}
-                rel={link.external ? 'noopener noreferrer' : undefined}
-              >
-                {link.text}
-                {link.external && <span class="visually-hidden"> {strings.newTab}</span>}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div class="contact-box__bar">
+          <span class="contact-box__bar-name" aria-hidden="true">
+            ★ {windowName}
+          </span>
+          <button type="button" class="contact-box__close" data-contact-close aria-label={t.close}>
+            <span aria-hidden="true">x</span>
+          </button>
+        </div>
+        <div class="contact-box__body">
+          <h2 class="contact-box__title" id="contact-box-title">{t.title}</h2>
+          {role && (
+            <p class="contact-box__role" data-contact-role>
+              (˚｡* {role} ˚｡*)
+            </p>
+          )}
+          <ul class="contact-box__list">
+            {links.map((link) => (
+              <li class="contact-box__item">
+                <span class="contact-box__label">{link.label}</span>
+                <span class="contact-box__field">
+                  <a
+                    class="contact-box__link"
+                    href={link.href}
+                    target={link.external ? '_blank' : undefined}
+                    rel={link.external ? 'noopener noreferrer' : undefined}
+                  >
+                    {link.text}
+                    {link.external && <span class="visually-hidden"> {strings.newTab}</span>}
+                  </a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
       <button
         type="button"
@@ -61,7 +81,7 @@ const links = contactLinks(Astro.props.contact, t);
         aria-controls="contact-box-panel"
         aria-label={t.open}
       >
-        {t.word}
+        <span class="contact-box__star" aria-hidden="true">★</span> {windowName}
       </button>
     </div>
   )
@@ -129,9 +149,16 @@ const links = contactLinks(Astro.props.contact, t);
 
 <style lang="scss">
   @use '@gabi/styles' as *;
-  // Sombra em degrau, sem desfoque: o mesmo "pixel" da primeira letra do
-  // DynamicTitle e do X da Lightbox do Acervo.
-  $contact-pixel-shadow: 4px 4px 0 $color-accent;
+
+  // 13px da especificação (#423): gatilho, barra de título e linha da função.
+  $contact-text-small: 0.8125rem;
+
+  // Relevo de 2px de botão de sistema: claro em cima e à esquerda (saltado) ou
+  // escuro em cima e à esquerda (afundado).
+  $bevel-raised: $color-contact-bevel-light $color-contact-bevel-dark $color-contact-bevel-dark
+    $color-contact-bevel-light;
+  $bevel-sunken: $color-contact-bevel-dark $color-contact-bevel-light $color-contact-bevel-light
+    $color-contact-bevel-dark;
 
   .contact-box {
     display: flex;
@@ -141,103 +168,137 @@ const links = contactLinks(Astro.props.contact, t);
     pointer-events: auto;
   }
 
+  // Botão da barra de tarefas.
   .contact-box__toggle {
-    padding: 0.4rem 0.7rem;
-    border: 0;
+    height: 44px;
+    padding: 0 16px;
+    border: 2px solid;
+    border-color: $bevel-raised;
     border-radius: 0;
     background: $color-bg-dark;
     color: $color-text-light;
-    box-shadow: $contact-pixel-shadow;
     font-family: $font-body;
-    font-size: $text-sm;
-    text-transform: uppercase;
-    line-height: 1.2;
+    font-size: $contact-text-small;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
-    transition: transform $transition-fast $ease-default;
 
-    &:hover,
     &[aria-expanded='true'] {
-      transform: translate(-2px, -2px);
+      border-color: $bevel-sunken;
+      background: $color-contact-bar;
     }
 
     &:focus-visible {
-      outline: 2px solid $color-accent;
-      outline-offset: 4px;
+      outline: 2px solid $color-text-dark;
+      outline-offset: 3px;
     }
   }
 
+  .contact-box__star {
+    color: $color-bg-pink;
+  }
+
   .contact-box__panel {
-    position: relative;
-    width: min(20rem, calc(100vw - 2 * #{$gutter}));
+    width: min(420px, calc(100vw - 2 * #{$gutter}));
     // Desconta o deslocamento do canto (`--contact-offset`, Layout), o botão e o respiro do topo.
     max-height: calc(#{$viewport-height} - var(--contact-offset, #{$gutter}) - 4rem);
     overflow-y: auto;
-    padding: 1.25rem 1.25rem 1.5rem;
+    padding: 3px;
+    border: 2px solid;
+    border-color: $bevel-raised;
     background: $color-bg-dark;
     color: $color-text-light;
-    box-shadow: $contact-pixel-shadow;
+    transform-origin: bottom right;
+    animation: contact-box-open 0.28s steps(4, end);
 
     &[hidden] {
       display: none;
     }
   }
 
-  .contact-box__close {
-    position: absolute;
-    top: 0.75rem;
-    right: 0.75rem;
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    line-height: 0;
-    cursor: pointer;
-
-    img {
-      width: 100%;
-      height: 100%;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
+  @keyframes contact-box-open {
+    from {
+      transform: scale(0.3);
     }
 
-    &:focus-visible {
-      outline: 2px solid $color-text-light;
-      outline-offset: 2px;
+    to {
+      transform: scale(1);
     }
   }
 
+  .contact-box__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 44px;
+    padding: 0 4px 0 10px;
+    border-bottom: 1px solid $color-bg-pink;
+    background: $color-contact-bar;
+  }
+
+  .contact-box__bar-name {
+    font-family: $font-body;
+    font-size: $contact-text-small;
+    color: $color-bg-pink;
+    white-space: nowrap;
+  }
+
+  .contact-box__close {
+    @include close-x-button($color-bg-pink);
+    flex: none;
+  }
+
+  .contact-box__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 16px 16px;
+  }
+
   .contact-box__title {
-    margin: 0 2.5rem 1rem 0;
-    font-family: $font-pixel;
-    font-size: $text-2xl;
+    margin: 0;
+    font-family: $font-display;
+    font-size: 3rem;
     font-weight: 400;
     line-height: 1;
+    letter-spacing: -0.045em;
     color: $color-bg-pink;
+
+    &::first-letter {
+      font-family: $font-pixel;
+    }
+  }
+
+  .contact-box__role {
+    margin: 0;
+    font-family: $font-body;
+    font-size: $contact-text-small;
+    text-transform: lowercase;
+    color: $color-contact-muted;
   }
 
   .contact-box__list {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .contact-box__item {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    min-width: 0;
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
   }
 
   .contact-box__label {
     font-family: $font-body;
-    font-size: $text-xs;
-    text-transform: uppercase;
-    opacity: 0.7;
+    font-size: 0.6875rem;
+    text-transform: lowercase;
+    color: $color-contact-muted;
 
     &::before {
       // Texto alternativo vazio: o leitor de tela não lê "estrela".
@@ -247,10 +308,20 @@ const links = contactLinks(Astro.props.contact, t);
     }
   }
 
+  // Campo "rebaixado" do valor.
+  .contact-box__field {
+    min-width: 0;
+    padding: 7px 9px;
+    border: 2px solid;
+    border-color: $color-contact-bevel-dark $color-contact-field-bevel $color-contact-field-bevel
+      $color-contact-bevel-dark;
+    background: $color-contact-field;
+  }
+
   .contact-box__link {
     font-family: $font-body;
-    font-size: $text-sm;
-    color: inherit;
+    font-size: 0.9375rem;
+    color: $color-text-light;
     text-decoration: underline;
     text-underline-offset: 3px;
     overflow-wrap: anywhere;
@@ -265,14 +336,20 @@ const links = contactLinks(Astro.props.contact, t);
     }
   }
 
-  // Em página escura (/contato), o contorno claro separa o botão do fundo.
+  // Em página escura (/contato), o contorno claro separa o botão do fundo, e o
+  // foco também fica claro.
   :global(body.bg-dark) .contact-box__toggle {
     outline: 1px solid $color-text-light;
+
+    &:focus-visible {
+      outline: 2px solid $color-text-light;
+      outline-offset: 3px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .contact-box__toggle {
-      transition: none;
+    .contact-box__panel {
+      animation: none;
     }
   }
 </style>

@@ -3,7 +3,11 @@ import { expect, type Page, test } from './fixtures/test';
 /**
  * #266 — botão "contato" no canto inferior direito de todas as páginas, que
  * abre uma caixa preta com os dados do `site.json` (fixture com placeholders).
+ * #423 — visual de janela "contato.exe": X rosa, sem sombra nem `$color-accent`.
  */
+
+const PINK = 'rgb(255, 198, 248)'; // $color-bg-pink
+const ACCENT = '232, 82, 138'; // $color-accent (#e8528a), que não pode aparecer na caixa
 
 const toggle = (page: Page) => page.locator('[data-contact-toggle]');
 const panel = (page: Page) => page.locator('[data-contact-panel]');
@@ -73,7 +77,10 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     // O X tem foco ao abrir e fecha devolvendo o foco ao botão.
     const close = panel(page).locator('[data-contact-close]');
     await expect(close).toBeFocused();
-    await expect(close.locator('img')).toHaveAttribute('src', '/images/icon-close.png');
+    // #423: o X rosa em CSS da Lightbox do Acervo, sem imagem.
+    await expect(close.locator('img')).toHaveCount(0);
+    await expect(close).toHaveText('x');
+    await expect(close.evaluate((el) => getComputedStyle(el).backgroundColor)).resolves.toBe(PINK);
     await close.click();
     await expect(panel(page)).toBeHidden();
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
@@ -84,6 +91,65 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();
     await expect(toggle(page)).toBeFocused();
+  });
+
+  for (const path of ['/', '/en', '/contato']) {
+    test(`janela "contato.exe" em ${path} (#423)`, async ({ page }) => {
+      await page.goto(path);
+      const en = path.startsWith('/en');
+      await expect(toggle(page)).toHaveText(en ? '★ contact.exe' : '★ contato.exe');
+      await expect(toggle(page)).toHaveCSS('height', '44px');
+      await toggle(page).click();
+      await expect(panel(page)).toBeVisible();
+      // Afundado quando aberto.
+      await expect(toggle(page)).toHaveCSS('background-color', 'rgb(28, 28, 28)');
+      await expect(panel(page)).toContainText(en ? '★ contact.exe' : '★ contato.exe');
+
+      const title = panel(page).getByRole('heading', { name: en ? 'Contact' : 'Contato' });
+      await expect(title).toHaveCSS('color', PINK);
+      // A função vem do `about.footer.role` do site.json (fixture), em minúsculas.
+      const role = panel(page).locator('[data-contact-role]');
+      await expect(role).toHaveText('(˚｡* Designer & artista multimídia ˚｡*)');
+      await expect(role).toHaveCSS('text-transform', 'lowercase');
+
+      // Nenhuma sombra e nenhum rosa choque na caixa nem no botão.
+      const styles = await page
+        .locator('[data-contact-box], [data-contact-box] *')
+        .evaluateAll((els) =>
+          els.flatMap((el) =>
+            [null, '::before', '::first-letter'].map((pseudo) => {
+              const cs = getComputedStyle(el, pseudo);
+              return [cs.boxShadow, cs.color, cs.backgroundColor, cs.borderTopColor].join('|');
+            })
+          )
+        );
+      for (const style of styles) {
+        expect(style).not.toContain(ACCENT);
+        expect(style.split('|')[0]).toBe('none');
+      }
+    });
+  }
+
+  test('em 320px a janela cabe sem rolagem horizontal (#423)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    // Sem a animação de abertura: mede a janela já no tamanho final.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/about');
+    await toggle(page).click();
+    await expect(panel(page)).toBeVisible();
+    const box = await panel(page).boundingBox();
+    if (!box) {
+      throw new Error('sem caixa');
+    }
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    // Nenhum filho passa da borda da janela (valor longo quebra dentro do campo).
+    const childOverflow = await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(childOverflow).toBe(0);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
   });
 
   test('continua funcionando depois de trocar de rota (View Transitions)', async ({

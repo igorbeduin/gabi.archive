@@ -216,48 +216,13 @@ const t = ui(Astro.locals.locale);
       height: auto;
     }
 
-    // Botão de fechar do Figma: quadrado pequeno com o "x" em fonte pixelada.
+    // Botão de fechar do Figma: o X rosa compartilhado com a caixa de contato (#423).
     &__close {
+      @include close-x-button;
       position: absolute;
       top: 0;
       right: 0;
       z-index: 2;
-      width: 2.25rem;
-      height: 2.25rem;
-      padding: 0;
-      border: none;
-      border-radius: $archive-label-radius;
-      background: $color-bg-pink;
-      color: $color-text-dark;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-
-      // O X parecia só uma imagem (#272): no hover ele esmaece, para mostrar
-      // que é um botão. Só onde há hover de verdade (sem hover preso no toque).
-      @media (hover: hover) {
-        &:hover .archive-lightbox__close-glyph {
-          opacity: 0.5;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .archive-lightbox__close-glyph {
-          transition: none;
-        }
-      }
-
-      &:focus-visible {
-        outline: 2px solid $color-text-dark;
-        outline-offset: 2px;
-      }
-    }
-
-    &__close-glyph {
-      font-family: $font-pixel;
-      font-size: $text-lg;
-      line-height: 1;
-      transition: opacity $transition-fast ease;
     }
 
     // A etiqueta rosa da peça, maior: data, título e descrição (#417).

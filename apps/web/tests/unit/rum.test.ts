@@ -466,6 +466,25 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
     expect(normalizeErrorMessage(message)).toBe('erro');
   });
 
+  it.each([
+    ['espaço no fim do corte e @ logo depois', 502, 'maria @gmail.com'],
+    ['corte no meio dos espaços', 500, 'maria   @gmail.com'],
+    ['corte logo depois do @', 501, 'maria @gmail.com'],
+    ['corte logo depois do @, com dois espaços', 500, 'maria  @gmail.com'],
+    ['corte depois do espaço que segue o @', 500, 'maria @ gmail.com'],
+    ['corte no meio do domínio', 499, 'maria @gmail.com'],
+  ])('o corte da entrada tira a parte local (%s)', (_variant, pad, tail) => {
+    const message = `erro${' '.repeat(pad)}${tail}`;
+    expect(message.length).toBeGreaterThan(512);
+    expect(normalizeErrorMessage(message)).not.toContain('maria');
+  });
+
+  it('o corte da entrada com muitos @ num termo não retrocede em tempo exponencial', () => {
+    const started = performance.now();
+    normalizeErrorMessage(`erro ${'a@'.repeat(253)} ${'x'.repeat(20)}`);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
   it('o corte de 512 não parte um par surrogate', () => {
     const message = `erro ${'😀'.repeat(300)}`;
     expect(message.slice(511, 513)).toBe('😀');

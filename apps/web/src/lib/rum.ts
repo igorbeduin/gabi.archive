@@ -142,10 +142,16 @@ function sliceWhole(text: string, max: number): string {
 /**
  * Corta a entrada em `RUM_MESSAGE_INPUT_MAX` sem deixar um termo pela metade no fim: o resto de
  * um e-mail partido logo depois do `@` (`maria.souza@`) escaparia da expressão de e-mail. Também
- * tira o último termo quando o texto cortado continua com um `@` depois de espaços (`maria @x`):
- * a junção de espaços em volta do `@` não o alcançaria. O termo tirado leva junto um par
- * surrogate que o corte partiria.
+ * tira o último termo quando o texto cortado continua com um `@` depois de espaços (`maria @x`),
+ * mesmo com o corte no meio ou no fim desses espaços: a junção em volta do `@` não o alcançaria.
+ * O termo tirado leva junto um par surrogate que o corte partiria.
  */
+/**
+ * O último termo do corte, com a parte local antes de um `@` espaçado (`maria @`, `maria @ x`).
+ * Cada `@` entra numa só repetição, sem espaço depois dele: sem caminhos ambíguos no retrocesso.
+ */
+const TRAILING_TERM = /[^\s@]*(?:\s*@[^\s@]*)*\s*$/;
+
 function clipInput(message: string): string {
   if (message.length <= RUM_MESSAGE_INPUT_MAX) {
     return message;
@@ -154,7 +160,7 @@ function clipInput(message: string): string {
   const atSign = /\s*@/y;
   atSign.lastIndex = RUM_MESSAGE_INPUT_MAX;
   const endsTerm = /\s/.test(message[RUM_MESSAGE_INPUT_MAX]) && !atSign.test(message);
-  return endsTerm ? head : head.replace(/\S+$/, '');
+  return endsTerm ? head : head.replace(TRAILING_TERM, '');
 }
 
 /** Caracteres de controle e de formatação invisíveis (`\u200B`, `\u2060`), fora os espaços. */
@@ -191,6 +197,7 @@ export function normalizeErrorMessage(message: string): string {
     .replace(/\S*[/\\]\S*/g, '[caminho]')
     // Texto livre para quem lê o dataset: sem marcação nem caracteres de controle.
     .replace(/[<>"'`\\]/g, '')
+    // Defesa: os invisíveis já saíram antes do NFKC; aqui, o que algum mapeamento devolvesse.
     .replace(INVISIBLE, '')
     .replace(/\p{N}+/gu, '0')
     .replace(/\s+/g, ' ')

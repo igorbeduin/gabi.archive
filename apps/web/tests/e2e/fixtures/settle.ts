@@ -21,24 +21,80 @@ export async function settleHome(page: Page) {
   await expect(page.locator('[data-home-section-bound="true"]').first()).toBeAttached();
 }
 
+/** Os elementos que o scroll da Home anima (tilt, rotação e chaveiro). */
+const SCROLL_TWEEN_SELECTOR = '[data-scroll-tilt], [data-scroll-rotate], [data-home-chaveiro]';
+
 /**
  * Espera os tweens do scroll da Home (tilt, rotação e chaveiro) assentarem: o GSAP muda o
- * `transform` a cada quadro enquanto anima, então dois quadros seguidos iguais = parado.
+ * `transform` a cada quadro enquanto anima, então dois quadros seguidos iguais = parado. Sem
+ * nenhum elemento casando com os seletores (atributo renomeado), falha: um snapshot vazio passaria
+ * no segundo quadro sem esperar nada (#329).
  */
 export async function settleScrollTweens(page: Page) {
+  await expect(
+    page.locator(SCROLL_TWEEN_SELECTOR),
+    `settleScrollTweens: nenhum elemento casa com ${SCROLL_TWEEN_SELECTOR}`
+  ).not.toHaveCount(0);
   await page.waitForFunction(
-    () => {
+    (selector) => {
       const state = window as Window & { __scrollTweenSnapshot?: string };
-      const snapshot = Array.from(
-        document.querySelectorAll('[data-scroll-tilt], [data-scroll-rotate], [data-home-chaveiro]')
-      )
-        .map((el) => getComputedStyle(el).transform)
-        .join('|');
+      const elements = Array.from(document.querySelectorAll(selector));
+      if (elements.length === 0) {
+        return false;
+      }
+      const snapshot = elements.map((el) => getComputedStyle(el).transform).join('|');
       const still = snapshot === state.__scrollTweenSnapshot;
       state.__scrollTweenSnapshot = snapshot;
       return still;
     },
-    undefined,
+    SCROLL_TWEEN_SELECTOR,
     { polling: 'raf' }
   );
+}
+
+/**
+ * Arma, antes da ação que o dispara, a espera de um pulso de um atributo: `name` vai a `'true'` e
+ * depois volta a `'false'` em `selector`. Um `MutationObserver` na página registra cada troca, então
+ * o pulso conta mesmo quando o `'true'` dura menos que o intervalo de leitura de um `expect` (runner
+ * carregado, #329). Devolve a função que espera o pulso terminar.
+ */
+export async function armAttributePulse(page: Page, selector: string, name: string) {
+  const key = `__attributePulse:${selector}:${name}`;
+  await page.evaluate(
+    ({ selector, name, key }) => {
+      const element = document.querySelector(selector);
+      if (!element) {
+        throw new Error(`armAttributePulse: nenhum elemento casa com ${selector}`);
+      }
+      const state = window as unknown as Record<string, boolean>;
+      state[key] = false;
+      let sawTrue = false;
+      const observer = new MutationObserver((records) => {
+        // O valor depois de cada troca é o `oldValue` da troca seguinte; o da última, o atual.
+        // Assim, um `true` → `false` no mesmo lote de registros não se perde.
+        records.forEach((_, index) => {
+          const value =
+            index + 1 < records.length ? records[index + 1].oldValue : element.getAttribute(name);
+          if (value === 'true') {
+            sawTrue = true;
+          } else if (value === 'false' && sawTrue) {
+            observer.disconnect();
+            state[key] = true;
+          }
+        });
+      });
+      observer.observe(element, {
+        attributes: true,
+        attributeFilter: [name],
+        attributeOldValue: true,
+      });
+    },
+    { selector, name, key }
+  );
+  return (options?: { timeout?: number }) =>
+    page.waitForFunction(
+      (key) => (window as unknown as Record<string, boolean>)[key] === true,
+      key,
+      options
+    );
 }

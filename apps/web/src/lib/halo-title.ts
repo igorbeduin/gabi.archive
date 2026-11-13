@@ -215,6 +215,11 @@ function layoutWidthOf(el: HTMLElement): number {
  * px de layout, mas `getBoundingClientRect` devolve px de tela. Sem dividir
  * pelo fator, a escala entra duas vezes e o contorno sai encolhido e puxado
  * para o canto superior esquerdo (#416).
+ *
+ * Premissas: escala uniforme mais translate nos ancestrais (o fator sai da
+ * largura e vale para os dois eixos; rotação ou `scale(x, y)` desigual não
+ * são cobertos) e nenhum `scale` na própria fill ou no lift, que o ghost não
+ * acompanha (o HaloTitle já proíbe scale na fill: desalinha as camadas).
  */
 type FillFrame = {
   /** Canto superior esquerdo da fill na tela. */
@@ -224,27 +229,28 @@ type FillFrame = {
   width: number;
   height: number;
   /** Px de tela por px de layout (1 sem transform de escala nos ancestrais). */
-  scale: number;
+  screenPerLayout: number;
 };
 
 function measureFillFrame(fillEl: HTMLElement): FillFrame {
   const rect = fillEl.getBoundingClientRect();
-  const scale = screenPxPerLayoutPx(rect.width, layoutWidthOf(fillEl));
+  const screenPerLayout = screenPxPerLayoutPx(rect.width, layoutWidthOf(fillEl));
   return {
     screenLeft: rect.left,
     screenTop: rect.top,
-    width: rect.width / scale,
-    height: rect.height / scale,
-    scale,
+    width: rect.width / screenPerLayout,
+    height: rect.height / screenPerLayout,
+    screenPerLayout,
   };
 }
 
 /**
- * Paint title glyphs into a canvas in CSS-px space (caller may ctx.scale).
- * Uses layout boxes from the live fill layer so kerning/pixel offset match.
- * Multi-glyph spans are drawn glyph-by-glyph via Range rects to honor CSS
- * letter-spacing the same way the HTML halo does.
- * Rects vêm em px de tela e são convertidos para px de layout (`frame.scale`).
+ * Pinta os glifos do título num canvas em px de layout (quem chama pode dar
+ * `ctx.scale` para supersampling). Usa as caixas da fill viva para o kerning e
+ * o deslocamento da fonte pixel baterem. Spans com vários glifos são pintados
+ * glifo a glifo pelos rects de `Range`, para respeitar o letter-spacing do CSS
+ * como o halo HTML. Os rects vêm em px de tela e passam para px de layout
+ * (`frame.screenPerLayout`).
  */
 function paintTitleSilhouette(
   ctx: CanvasRenderingContext2D,
@@ -254,8 +260,11 @@ function paintTitleSilhouette(
 ): void {
   // Centro vertical-esquerdo de um rect de tela, em px de layout do canvas.
   const anchor = (r: DOMRect | DOMRectReadOnly) => ({
-    x: (r.left - frame.screenLeft) / frame.scale + pad,
-    y: (r.top - frame.screenTop) / frame.scale + pad + r.height / frame.scale / 2,
+    x: (r.left - frame.screenLeft) / frame.screenPerLayout + pad,
+    y:
+      (r.top - frame.screenTop) / frame.screenPerLayout +
+      pad +
+      r.height / frame.screenPerLayout / 2,
   });
   const parts = fillEl.querySelectorAll<HTMLElement>(
     '.dynamic-title__pixel, .dynamic-title__display'
@@ -327,7 +336,7 @@ function rasterizeHaloSilhouetteMask(
   fillEl: HTMLElement,
   frame: FillFrame,
   pad: number,
-  scale: number,
+  rasterScale: number,
   radius: number,
   std: number
 ): { mask: Uint8Array; cw: number; ch: number } | null {
@@ -343,8 +352,8 @@ function rasterizeHaloSilhouetteMask(
 
   const vbW = frame.width + pad * 2;
   const vbH = frame.height + pad * 2;
-  const cw = Math.ceil(vbW * scale);
-  const ch = Math.ceil(vbH * scale);
+  const cw = Math.ceil(vbW * rasterScale);
+  const ch = Math.ceil(vbH * rasterScale);
   if (cw < 2 || ch < 2 || cw * ch > 6_000_000) {
     return null;
   }
@@ -358,7 +367,7 @@ function rasterizeHaloSilhouetteMask(
   }
   srcCtx.clearRect(0, 0, cw, ch);
   srcCtx.save();
-  srcCtx.scale(scale, scale);
+  srcCtx.scale(rasterScale, rasterScale);
   paintTitleSilhouette(srcCtx, fillEl, frame, pad);
   srcCtx.restore();
 
@@ -371,14 +380,14 @@ function rasterizeHaloSilhouetteMask(
   }
 
   // Scale filter kernel to the hi-res canvas so user-space radius matches CSS px
-  // when the source glyphs are painted at `scale`. Restore immediately after
+  // when the source glyphs are painted at `rasterScale`. Restore immediately after
   // draw so the visible pink halo never keeps the scaled attrs.
   const prevRadius = morph.getAttribute('radius');
   const prevStd =
     blur instanceof SVGFEGaussianBlurElement ? blur.getAttribute('stdDeviation') : null;
-  morph.setAttribute('radius', (radius * scale).toFixed(2));
+  morph.setAttribute('radius', (radius * rasterScale).toFixed(2));
   if (blur instanceof SVGFEGaussianBlurElement) {
-    blur.setAttribute('stdDeviation', (std * scale).toFixed(2));
+    blur.setAttribute('stdDeviation', (std * rasterScale).toFixed(2));
   }
 
   try {
@@ -460,9 +469,9 @@ function syncGhostPerimeter(
   }
 
   const pad = Math.ceil(radius + std * 4 + fontSize * popDashThicknessEm(root) + 8);
-  const scale = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 1) + 1));
+  const rasterScale = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 1) + 1));
 
-  const raster = rasterizeHaloSilhouetteMask(root, fillEl, frame, pad, scale, radius, std);
+  const raster = rasterizeHaloSilhouetteMask(root, fillEl, frame, pad, rasterScale, radius, std);
   if (!raster) {
     path.setAttribute('d', '');
     return;
@@ -471,10 +480,10 @@ function syncGhostPerimeter(
   const { mask, cw, ch } = raster;
   const contour = extractOuterContour(mask, cw, ch);
   const simplified = smoothContour(
-    simplifyContour(contour, Math.max(2, Math.round(scale * 1.5))),
+    simplifyContour(contour, Math.max(2, Math.round(rasterScale * 1.5))),
     2
   );
-  const d = pointsToPath(simplified, scale);
+  const d = pointsToPath(simplified, rasterScale);
 
   const strokeW = Math.max(1, fontSize * popDashThicknessEm(root));
   const dash = Math.max(1, fontSize * popDashLengthEm(root));

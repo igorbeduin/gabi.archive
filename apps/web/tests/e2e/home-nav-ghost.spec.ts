@@ -16,7 +16,12 @@ import { expect, test } from './fixtures/test';
 
 const REFERENCE = { width: 1920, height: 1080 } as const;
 
-/** Janelas do #330 em que a Home encolhe. */
+/**
+ * Janelas do #330 em que a Home encolhe. Todas com 1280 px ou mais de largura: o `size="xl"` do
+ * menu (`clamp(1.5rem, 1.2rem + 1vw, 2rem)`) satura em 32 px a partir daí, então o texto tem o
+ * mesmo tamanho de layout que em 1920×1080 e só a escala muda. Abaixo disso a fonte encolhe e a
+ * comparação com a referência deixa de valer.
+ */
 const SCALED_VIEWPORTS = [
   { width: 1280, height: 657 },
   { width: 1280, height: 720 },
@@ -26,6 +31,9 @@ const SCALED_VIEWPORTS = [
 
 /** Diferença tolerada, em px de layout (antialias e arredondamento do traço do contorno). */
 const TOLERANCE_PX = 1.5;
+
+/** Diferença tolerada entre a folga esquerda e a direita na referência, em px de layout. */
+const SYMMETRY_PX = 3;
 
 type Ghost = {
   /** Texto do item, para a mensagem do teste. */
@@ -49,7 +57,6 @@ async function homeScale(page: Page): Promise<number> {
  * Selecionados" tem dois). O ghost só é construído no primeiro hover.
  */
 async function measureGhosts(page: Page): Promise<Ghost[]> {
-  const scale = await homeScale(page);
   const links = page.locator('.collage__nav a');
   const count = await links.count();
   expect(count, 'itens do menu da Home').toBeGreaterThanOrEqual(6);
@@ -65,7 +72,11 @@ async function measureGhosts(page: Page): Promise<Ghost[]> {
       )
       .toBe(true);
 
-    const measured = await link.evaluate((el, s) => {
+    const measured = await link.evaluate((el) => {
+      // Escala lida junto com a medição: um reajuste tardio do `home-fit.ts` não a desatualiza.
+      const raw = el.closest('[data-home-sections]')?.getAttribute('data-home-scale');
+      const parsed = Number.parseFloat(raw ?? '1');
+      const s = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
       return [...el.querySelectorAll<HTMLElement>('[data-halo-title][data-pop-on-hover]')].map(
         (root) => {
           // A raiz do HaloTitle não sobe no hover (o lift e as camadas é que sobem).
@@ -85,7 +96,7 @@ async function measureGhosts(page: Page): Promise<Ghost[]> {
           };
         }
       );
-    }, scale);
+    });
     ghosts.push(...measured);
   }
   return ghosts;
@@ -115,6 +126,10 @@ test.describe('Contorno tracejado do menu da Home acompanha o texto com a Home e
       expect(g.left, `${g.label}: contorno à esquerda do texto`).toBeLessThan(0);
       expect(g.right, `${g.label}: contorno à direita do texto`).toBeGreaterThan(0);
       expect(g.top, `${g.label}: contorno acima do texto`).toBeLessThan(0);
+      expect(
+        Math.abs(-g.left - g.right),
+        `${g.label}: folga parecida dos dois lados (${(-g.left).toFixed(2)} e ${g.right.toFixed(2)})`
+      ).toBeLessThanOrEqual(SYMMETRY_PX);
     }
   });
 
@@ -122,6 +137,8 @@ test.describe('Contorno tracejado do menu da Home acompanha o texto com a Home e
     test(`${viewport.width}×${viewport.height}: mesmo contorno que em 1920×1080, em px de layout`, async ({
       page,
     }) => {
+      // Duas cargas da Home e um hover por item: passa dos 30 s padrão em máquina carregada.
+      test.slow();
       await openHome(page, REFERENCE);
       const reference = await measureGhosts(page);
 

@@ -178,17 +178,85 @@ function smoothContour(points: Pt[], iterations: number): Pt[] {
 }
 
 /**
+ * Px de tela por px de layout, a partir da largura medida na tela
+ * (`getBoundingClientRect`) e da largura de layout do mesmo elemento.
+ * Sem largura de layout válida, 1.
+ */
+function screenPxPerLayoutPx(screenWidth: number, layoutWidth: number): number {
+  if (!(layoutWidth > 0) || !(screenWidth > 0)) {
+    return 1;
+  }
+  const ratio = screenWidth / layoutWidth;
+  return Number.isFinite(ratio) ? ratio : 1;
+}
+
+/** Largura de layout (border-box, fracionária; o `offsetWidth` arredonda para inteiro). */
+function layoutWidthOf(el: HTMLElement): number {
+  const cs = getComputedStyle(el);
+  const width = Number.parseFloat(cs.width);
+  if (!Number.isFinite(width)) {
+    return el.offsetWidth;
+  }
+  if (cs.boxSizing === 'border-box') {
+    return width;
+  }
+  const extra = [cs.paddingLeft, cs.paddingRight, cs.borderLeftWidth, cs.borderRightWidth]
+    .map((v) => Number.parseFloat(v) || 0)
+    .reduce((sum, v) => sum + v, 0);
+  return width + extra;
+}
+
+/**
+ * Caixa da camada fill: origem em px de tela (para subtrair dos rects) e
+ * tamanho em px de layout, com o fator entre os dois.
+ *
+ * O ghost é um SVG dentro do mesmo ancestral escalado que o texto (a Home
+ * encolhe com `transform: scale` para caber na janela, #330): ele desenha em
+ * px de layout, mas `getBoundingClientRect` devolve px de tela. Sem dividir
+ * pelo fator, a escala entra duas vezes e o contorno sai encolhido e puxado
+ * para o canto superior esquerdo (#416).
+ */
+type FillFrame = {
+  /** Canto superior esquerdo da fill na tela. */
+  screenLeft: number;
+  screenTop: number;
+  /** Tamanho da fill em px de layout. */
+  width: number;
+  height: number;
+  /** Px de tela por px de layout (1 sem transform de escala nos ancestrais). */
+  scale: number;
+};
+
+function measureFillFrame(fillEl: HTMLElement): FillFrame {
+  const rect = fillEl.getBoundingClientRect();
+  const scale = screenPxPerLayoutPx(rect.width, layoutWidthOf(fillEl));
+  return {
+    screenLeft: rect.left,
+    screenTop: rect.top,
+    width: rect.width / scale,
+    height: rect.height / scale,
+    scale,
+  };
+}
+
+/**
  * Paint title glyphs into a canvas in CSS-px space (caller may ctx.scale).
  * Uses layout boxes from the live fill layer so kerning/pixel offset match.
  * Multi-glyph spans are drawn glyph-by-glyph via Range rects to honor CSS
  * letter-spacing the same way the HTML halo does.
+ * Rects vêm em px de tela e são convertidos para px de layout (`frame.scale`).
  */
 function paintTitleSilhouette(
   ctx: CanvasRenderingContext2D,
   fillEl: HTMLElement,
-  origin: DOMRect,
+  frame: FillFrame,
   pad: number
 ): void {
+  // Centro vertical-esquerdo de um rect de tela, em px de layout do canvas.
+  const anchor = (r: DOMRect | DOMRectReadOnly) => ({
+    x: (r.left - frame.screenLeft) / frame.scale + pad,
+    y: (r.top - frame.screenTop) / frame.scale + pad + r.height / frame.scale / 2,
+  });
   const parts = fillEl.querySelectorAll<HTMLElement>(
     '.dynamic-title__pixel, .dynamic-title__display'
   );
@@ -215,8 +283,7 @@ function paintTitleSilhouette(
       // for display/pixel fonts with line-height:1, box bottom tracks well
       // after a small ascent-based nudge from actualBoundingBox.
       ctx.textBaseline = 'middle';
-      const x = r.left - origin.left + pad;
-      const y = r.top - origin.top + pad + r.height / 2;
+      const { x, y } = anchor(r);
       ctx.fillText(text, x, y);
       continue;
     }
@@ -224,9 +291,9 @@ function paintTitleSilhouette(
     // Per-glyph Range boxes match CSS layout (letter-spacing, transforms).
     const textNode = el.firstChild;
     if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
-      const r = el.getBoundingClientRect();
+      const { x, y } = anchor(el.getBoundingClientRect());
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, r.left - origin.left + pad, r.top - origin.top + pad + r.height / 2);
+      ctx.fillText(text, x, y);
       continue;
     }
 
@@ -244,8 +311,9 @@ function paintTitleSilhouette(
       if (!r || r.width < 0.1) {
         continue;
       }
+      const { x, y } = anchor(r);
       ctx.textBaseline = 'middle';
-      ctx.fillText(ch, r.left - origin.left + pad, r.top - origin.top + pad + r.height / 2);
+      ctx.fillText(ch, x, y);
     }
   }
 }
@@ -257,7 +325,7 @@ function paintTitleSilhouette(
 function rasterizeHaloSilhouetteMask(
   root: HTMLElement,
   fillEl: HTMLElement,
-  origin: DOMRect,
+  frame: FillFrame,
   pad: number,
   scale: number,
   radius: number,
@@ -273,8 +341,8 @@ function rasterizeHaloSilhouetteMask(
     return null;
   }
 
-  const vbW = origin.width + pad * 2;
-  const vbH = origin.height + pad * 2;
+  const vbW = frame.width + pad * 2;
+  const vbH = frame.height + pad * 2;
   const cw = Math.ceil(vbW * scale);
   const ch = Math.ceil(vbH * scale);
   if (cw < 2 || ch < 2 || cw * ch > 6_000_000) {
@@ -291,7 +359,7 @@ function rasterizeHaloSilhouetteMask(
   srcCtx.clearRect(0, 0, cw, ch);
   srcCtx.save();
   srcCtx.scale(scale, scale);
-  paintTitleSilhouette(srcCtx, fillEl, origin, pad);
+  paintTitleSilhouette(srcCtx, fillEl, frame, pad);
   srcCtx.restore();
 
   const out = document.createElement('canvas');
@@ -385,8 +453,8 @@ function syncGhostPerimeter(
     return;
   }
 
-  const origin = fillEl.getBoundingClientRect();
-  if (origin.width < 1 || origin.height < 1) {
+  const frame = measureFillFrame(fillEl);
+  if (frame.width < 1 || frame.height < 1) {
     path.setAttribute('d', '');
     return;
   }
@@ -394,7 +462,7 @@ function syncGhostPerimeter(
   const pad = Math.ceil(radius + std * 4 + fontSize * popDashThicknessEm(root) + 8);
   const scale = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 1) + 1));
 
-  const raster = rasterizeHaloSilhouetteMask(root, fillEl, origin, pad, scale, radius, std);
+  const raster = rasterizeHaloSilhouetteMask(root, fillEl, frame, pad, scale, radius, std);
   if (!raster) {
     path.setAttribute('d', '');
     return;
@@ -416,8 +484,8 @@ function syncGhostPerimeter(
     getComputedStyle(root).getPropertyValue('--pop-dash-color').trim() ||
     '#000000';
 
-  const vbW = origin.width + pad * 2;
-  const vbH = origin.height + pad * 2;
+  const vbW = frame.width + pad * 2;
+  const vbH = frame.height + pad * 2;
   wrap.style.left = `${-pad}px`;
   wrap.style.top = `${-pad}px`;
   wrap.style.width = `${vbW}px`;

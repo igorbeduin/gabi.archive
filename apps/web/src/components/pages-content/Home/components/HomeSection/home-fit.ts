@@ -59,7 +59,7 @@ function sectionY(el: HTMLElement): number {
 }
 
 /** Caixa das seções em coordenadas do shell, sem a escala (offset* ignoram transform). */
-function measureContent(shell: HTMLElement): HomeFitBox | null {
+function measureSections(shell: HTMLElement): HomeFitBox | null {
   const sections = [...shell.querySelectorAll<HTMLElement>(':scope > [data-home-section]')];
   if (sections.length === 0) {
     return null;
@@ -71,6 +71,42 @@ function measureContent(shell: HTMLElement): HomeFitBox | null {
     box.bottom = Math.max(box.bottom, top + el.offsetHeight);
     box.left = Math.min(box.left, el.offsetLeft);
     box.right = Math.max(box.right, el.offsetLeft + el.offsetWidth);
+  }
+  return box;
+}
+
+/**
+ * Estende a caixa com as peças da colagem (#332): o stage tem `overflow: visible`, então uma peça
+ * arrastada para fora dele ainda aparece e também precisa caber na janela. A caixa de tela da peça
+ * (rotação inclusa) volta às coordenadas do shell sem escala: `(tela - borda do shell) / escala`.
+ */
+function extendWithPieces(shell: HTMLElement, box: HomeFitBox): void {
+  const pieces = shell.querySelectorAll<HTMLElement>('[data-collage-editor-item]');
+  if (pieces.length === 0 || !(shell.offsetWidth > 0)) {
+    return;
+  }
+  const shellRect = shell.getBoundingClientRect();
+  const scale = shellRect.width / shell.offsetWidth;
+  if (!(Number.isFinite(scale) && scale > 0)) {
+    return;
+  }
+  for (const el of pieces) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) {
+      continue;
+    }
+    box.top = Math.min(box.top, (r.top - shellRect.top) / scale);
+    box.bottom = Math.max(box.bottom, (r.bottom - shellRect.top) / scale);
+    box.left = Math.min(box.left, (r.left - shellRect.left) / scale);
+    box.right = Math.max(box.right, (r.right - shellRect.left) / scale);
+  }
+}
+
+/** Caixa do conteúdo da Home: as seções e as peças da colagem, em coordenadas do shell. */
+function measureContent(shell: HTMLElement): HomeFitBox | null {
+  const box = measureSections(shell);
+  if (box) {
+    extendWithPieces(shell, box);
   }
   return box;
 }
@@ -94,6 +130,13 @@ export function fitHome(shell: HTMLElement): number {
 /** Evento que as seções disparam quando o layout delas muda (fim de drag, resize, HUD). */
 export const HOME_SECTIONS_CHANGE_EVENT = 'home-sections:change';
 
+/**
+ * Fim de um gesto numa peça da colagem (arrastar, girar, redimensionar, campo do inspetor): a
+ * escala reajusta só no fim, como nas seções, para a peça não fugir do ponteiro no meio (#332).
+ * No `document`, porque o ponteiro pode soltar fora do shell.
+ */
+const PIECE_GESTURE_END_EVENTS = ['pointerup', 'pointercancel', 'change'] as const;
+
 /** Liga o ajuste à janela; devolve o teardown. */
 export function initHomeFit(shell: HTMLElement): () => void {
   let frame = 0;
@@ -105,12 +148,32 @@ export function initHomeFit(shell: HTMLElement): () => void {
   const observer = new ResizeObserver(schedule);
   observer.observe(shell);
   shell.addEventListener(HOME_SECTIONS_CHANGE_EVENT, schedule);
+  for (const type of PIECE_GESTURE_END_EVENTS) {
+    document.addEventListener(type, schedule, true);
+  }
   return () => {
     cancelAnimationFrame(frame);
     observer.disconnect();
     shell.removeEventListener(HOME_SECTIONS_CHANGE_EVENT, schedule);
+    for (const type of PIECE_GESTURE_END_EVENTS) {
+      document.removeEventListener(type, schedule, true);
+    }
     shell.style.removeProperty(HOME_SCALE_VAR);
     shell.style.removeProperty('transform');
     delete shell.dataset.homeScale;
   };
+}
+
+/**
+ * Na chegada à Home por View Transition (#332): o `astro:after-swap` roda dentro do callback da
+ * transição, antes da captura do estado novo, e o init da Home (`astro:page-load`) só depois dela.
+ * Ajustar aqui faz a transição já mostrar a Home na escala certa, sem salto no fim. Registrado uma
+ * vez pelo script do layout, que persiste entre as rotas (o módulo da Home só carrega depois do
+ * swap na primeira visita).
+ */
+export function fitHomeAfterSwap(): void {
+  const shell = document.querySelector<HTMLElement>('[data-home-sections]');
+  if (shell) {
+    fitHome(shell);
+  }
 }

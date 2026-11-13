@@ -9,6 +9,7 @@ import HomeNav from './components/HomeNav/HomeNav.astro';
 import HomeNavHint from './components/HomeNavHint/HomeNavHint.astro';
 import HomeScrollDebug from './components/HomeScrollDebug/HomeScrollDebug.astro';
 import HomeSection from './components/HomeSection/HomeSection.astro';
+import { HOME_FIT_FACTOR, HOME_SCALE_VAR } from './components/HomeSection/home-fit';
 import MultimediaArtist from './components/MultimediaArtist/MultimediaArtist.astro';
 import PearlWordmark from './components/PearlWordmark/PearlWordmark.astro';
 import RightFlowerGif from './components/RightFlowerGif/RightFlowerGif.astro';
@@ -92,6 +93,63 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       <HomeNav />
     </HomeSection>
   </div>
+  {
+    /*
+     * Escala antes da primeira pintura na carga direta (#332): script clássico logo depois do
+     * shell, que roda durante o parse, antes de o navegador pintar a Home. Mesma conta de `fitHome`
+     * (home-fit.ts: seções + peças da colagem, maior escala ≤ 1 em torno do centro, vezes o fator);
+     * o init da Home refaz a conta com o layout salvo. O E2E `home-fit.spec.ts` confere que as duas
+     * dão o mesmo valor.
+     */
+  }
+  <script is:inline define:vars={{ fitFactor: HOME_FIT_FACTOR, scaleVar: HOME_SCALE_VAR }}>
+    (function (shell) {
+      // Na View Transition o Astro roda este script de novo depois do swap, quando o
+      // `astro:after-swap` (fitHomeAfterSwap) já pôs a escala: não refaz a conta.
+      if (!shell || shell.dataset.homeScale) return;
+      var w = shell.clientWidth;
+      var h = shell.clientHeight;
+      if (!(w > 0 && h > 0)) return;
+      var box = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
+      var add = function (top, bottom, left, right) {
+        box.top = Math.min(box.top, top);
+        box.bottom = Math.max(box.bottom, bottom);
+        box.left = Math.min(box.left, left);
+        box.right = Math.max(box.right, right);
+      };
+      var sections = shell.querySelectorAll(':scope > [data-home-section]');
+      if (sections.length === 0) return;
+      sections.forEach(function (el) {
+        var y = Number.parseFloat(el.style.getPropertyValue('--home-section-y'));
+        var top = el.offsetTop + (Number.isFinite(y) ? y : 0);
+        add(top, top + el.offsetHeight, el.offsetLeft, el.offsetLeft + el.offsetWidth);
+      });
+      var origin = shell.getBoundingClientRect();
+      shell.querySelectorAll('[data-collage-editor-item]').forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        add(r.top - origin.top, r.bottom - origin.top, r.left - origin.left, r.right - origin.left);
+      });
+      var cx = w / 2;
+      var cy = h / 2;
+      var fit = 1;
+      [
+        [cy, cy - box.top],
+        [cy, box.bottom - cy],
+        [cx, cx - box.left],
+        [cx, box.right - cx],
+      ].forEach(function (pair) {
+        if (pair[1] > pair[0]) fit = Math.min(fit, pair[0] / pair[1]);
+      });
+      fit = Math.max(0.1, Math.floor(fit * 1000) / 1000);
+      var scale = Math.floor(fit * fitFactor * 1000 + 1e-9) / 1000;
+      if (scale < 1) {
+        shell.style.setProperty(scaleVar, String(scale));
+        shell.style.transform = 'scale(' + scale + ')';
+      }
+      shell.dataset.homeScale = String(scale);
+    })(document.currentScript && document.currentScript.previousElementSibling);
+  </script>
 </div>
 
 <style lang="scss">
@@ -134,7 +192,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
   } from '../../ui/CollageEditable/collage-editable';
   import { bindScrollObserver } from '../../ui/ScrollObserver/scroll-observer';
   import { homePerfMark, homePerfTimeSync, installHomePerf } from '../../../lib/home-perf';
-  import { initHomeFit } from './components/HomeSection/home-fit';
+  import { HOME_SECTIONS_CHANGE_EVENT, initHomeFit } from './components/HomeSection/home-fit';
   import { initHomeSections } from './components/HomeSection/home-section';
   import { initTextCompositions } from '../../ui/TextComposition/text-composition';
 
@@ -238,6 +296,8 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     homePerfTimeSync('home:collage-play', () => {
       const unbindItems = initCollageEditable(stage, { mode: 'play' });
       loadHomeCollageLayout(stage);
+      // As peças entram na conta da escala (#332): reajusta com as posições carregadas.
+      stage.dispatchEvent(new CustomEvent(HOME_SECTIONS_CHANGE_EVENT, { bubbles: true }));
 
       const cleanup = () => {
         unbindItems();

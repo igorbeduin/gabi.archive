@@ -1,8 +1,9 @@
 ---
 /**
- * GraphicDesigner — rótulo duas linhas (DESIGNER / GRÁFICO) com estrela grande.
+ * GraphicDesigner — rótulo duas linhas (DESIGNER / GRÁFICO) com estrela.
  * Presentational. Home wraps with CollageEditable id=`text-designer`
- * (`.collage__text--designer`). Star + copy live in `StarredLabel`.
+ * (`.collage__text--designer`). Desenhado com a imagem da camada `image 1` do Figma
+ * (estrela + letras, 754 × 799 → 200 × 212, #375); o texto fica para leitor de tela.
  *
  * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s) — smaller
  * and centered vs the chaveiro (top pivot, 18°, 0.3s).
@@ -12,5 +13,8 @@ import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
 ---
 
 <TiltOnScroll>
-  <StarredLabel lines={['DESIGNER', 'GRÁFICO']} />
+  <StarredLabel
+    lines={['DESIGNER', 'GRÁFICO']}
+    image={{ src: '/images/rotulo-designer.png', width: 400, height: 424 }}
+  />
 </TiltOnScroll>

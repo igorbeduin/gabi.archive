@@ -96,7 +96,7 @@ test.describe('Colagens playground', () => {
     for (const src of srcs) {
       expect(src).toMatch(/^https:\/\/[^/]+\/colagens\//);
       expect(src).not.toMatch(
-        /flor-suave|polaroid\.png|chaveiro\.png|coelho_|\/relogio|gabi-perolas/
+        /flor-suave|polaroid\.png|chaveiro\.(png|webp)|coelho_|\/relogio|gabi-perolas/
       );
     }
 

@@ -12,7 +12,16 @@
 
   &__star {
     display: block;
-    width: clamp(36px, 4.5vw, 64px);
+    // A Home fixa o tamanho em px de desenho (#352); fora dela, o fluido de antes.
+    width: var(--starred-label-star-width, clamp(36px, 4.5vw, 64px));
+    height: auto;
+  }
+
+  // Rótulo desenhado numa imagem só (estrela + letras, como no Figma, #375): ocupa a largura
+  // da peça, e o texto fica só para leitor de tela.
+  &__image {
+    display: block;
+    width: 100%;
     height: auto;
   }
 
@@ -22,7 +31,7 @@
     gap: 0;
     margin: 0;
     font-family: $font-display;
-    font-size: clamp(1.6rem, 1.1rem + 2.2vw, 3rem);
+    font-size: var(--starred-label-font-size, clamp(1.6rem, 1.1rem + 2.2vw, 3rem));
     line-height: 0.85;
     letter-spacing: -0.04em;
     font-weight: 700;

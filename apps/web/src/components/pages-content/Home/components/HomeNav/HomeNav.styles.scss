@@ -25,6 +25,34 @@
   &[data-nav-size='hero'] {
     --nav-size-token: #{$text-hero};
   }
+
+  // No quadro fixo da Home (a escala da #330 encolhe o conjunto), o menu usa px de desenho, com os
+  // botões do tamanho dos do Figma (#352): About me ~210 px de largura no padrão (`xl`). No
+  // celular (#312) ficam os tokens fluidos.
+  @media (min-width: #{$bp-tablet + 1px}) {
+    --nav-size-token: 52px;
+
+    // As letras dos botões no Figma ficam 8 px acima do centro da faixa de 142 px (#375).
+    position: relative;
+    top: -8px;
+
+    &[data-nav-size='2xl'] {
+      --nav-size-token: 64px;
+    }
+
+    &[data-nav-size='3xl'] {
+      --nav-size-token: 88px;
+    }
+
+    &[data-nav-size='hero'] {
+      --nav-size-token: 128px;
+    }
+
+    .dynamic-title .dynamic-title__pixel,
+    .dynamic-title .dynamic-title__display {
+      font-size: var(--nav-size-token);
+    }
+  }
 }
 
 .collage__nav-link {

@@ -29,60 +29,78 @@ export type HomeCollageItemRecord = {
   fontWeight?: CollageFontWeight;
 };
 
-/** Build-time default layout for the Home sticker stage (no localStorage). */
+/**
+ * Composição padrão da colagem da Home (sem `localStorage`), em px de desenho do quadro de
+ * 1920 × 1080 do Figma (tela `TELA INICIAL`, #352). A colagem ocupa 1920 × 866 a partir do topo,
+ * então x/y aqui são os do Figma. Cada peça tem a largura do Figma no CSS
+ * (`CollageEditable.styles.scss`) e roda em torno do próprio centro: x/y é o canto da peça sem a
+ * rotação, com o centro no centro da caixa do Figma.
+ */
 export const HOME_COLLAGE_DEFAULT_ITEMS: Record<string, HomeCollageItemRecord> = {
+  // Retrato 869,42 × 869,42 girado 5,25°, centrado em (969,9, 465,6): a caixa girada é a de
+  // 945 × 945 em (497, −7) da camada `gif_foto` (#375).
   main: {
     id: 'main',
-    x: 577.5,
-    y: 204.5,
-    scale: 2.35,
-    rotation: 7,
+    x: 535.19,
+    y: 30.89,
+    scale: 1,
+    rotation: 5.25,
     z: 50,
   },
+
+  // Flor 438 × 547,5 girada −11,99°; a caixa girada é 542 × 626 em (1280, 246).
   polaroid: {
     id: 'polaroid',
-    x: 927.41,
-    y: 262.86,
-    scale: 1.5,
-    rotation: -15,
+    x: 1332,
+    y: 285.25,
+    scale: 1,
+    rotation: -11.99,
     z: 60,
   },
+  // "Gabi" em pérolas: o recorte do Figma, 334,07 × 207,16 girado −8,45°, centrado em
+  // (1416,05, 137) como a camada `GABI_brilho` (#375).
   g: {
     id: 'g',
-    x: 843.51,
-    y: 50.54,
-    scale: 1.23,
-    rotation: -25,
+    x: 1249.02,
+    y: 33.42,
+    scale: 1,
+    rotation: -8.45,
     z: 191,
   },
+  // Estrela prateada: o quadro de 1080 do arquivo vira 586 × 586 em (1485, 175); a estrela
+  // visível (117 × 113 em (407, 320) do quadro) fica em 63,5 × 61,3.
   'star-right-gif': {
     id: 'star-right-gif',
-    x: 1079.41,
-    y: 233.7,
+    x: 1705.84,
+    y: 348.63,
     scale: 1,
-    rotation: -0.4,
+    rotation: 0,
     z: 183,
   },
+  // Chaveiro espelhado: a imagem do Figma (1080 × 1080) em 540 × 540, em (278,8, 350) como a
+  // camada `chaveiro` (#375).
   chaveiro: {
     id: 'chaveiro',
-    x: 293.09,
-    y: 318.52,
-    scale: 2,
-    rotation: -15,
+    x: 278.8,
+    y: 350,
+    scale: 1,
+    rotation: 0,
     z: 194,
   },
+  // ARTISTA MULTIMÍDIA com a estrela, 205 × 200 em (137, 442) (decisão do dono, #352).
   'text-artista': {
     id: 'text-artista',
-    x: 35.4,
-    y: 299.44,
+    x: 137,
+    y: 442,
     scale: 1,
     rotation: 0,
     z: 201,
   },
+  // DESIGNER GRÁFICO: a estrela de 200 × 212 em (372, 140), o texto logo abaixo.
   'text-designer': {
     id: 'text-designer',
-    x: 202.7,
-    y: 28.09,
+    x: 372,
+    y: 140,
     scale: 1,
     rotation: 0,
     z: 202,
@@ -100,25 +118,29 @@ export type HomeSectionRecord = {
   width?: number;
 };
 
-/** Build-time defaults for the Home flex column (no localStorage). */
+/**
+ * Coluna da Home (sem `localStorage`): as três seções somam o quadro de 1920 × 1080 do Figma
+ * (#352), sem espaço entre elas. Colagem de 0 a 866, dica de 866 a 938 (o texto começa em 866) e
+ * menu de 938 a 1080. Em janelas menores, a escala da #330 encolhe o conjunto.
+ */
 export const HOME_SECTION_DEFAULTS: Record<HomeSectionId, HomeSectionRecord> = {
   stage: {
     id: 'stage',
     y: 0,
-    width: 1280,
-    height: 640,
+    width: 1920,
+    height: 866,
     background: '#ffc6f8',
   },
   hint: {
     id: 'hint',
     y: 0,
-    height: 56,
+    height: 72,
     background: '#c6e4ff',
   },
   nav: {
     id: 'nav',
     y: 0,
-    height: 140,
+    height: 142,
     background: '#d4f5c6',
   },
 };

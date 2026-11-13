@@ -138,7 +138,9 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     await expect(panel(page)).toContainText('Archive Instagram');
   });
 
-  test('na Home, fica acima dos links da colagem', async ({ page }) => {
+  // Com a composição a 85% e centrada (#375), o menu da colagem não fica mais colado no rodapé:
+  // o que importa é o botão não cobrir nenhum link.
+  test('na Home, não cobre os links da colagem', async ({ page }) => {
     await page.goto('/');
     const contact = await toggle(page).boundingBox();
     if (!contact) {
@@ -149,7 +151,12 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     for (const box of await links.evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect)
     )) {
-      expect(contact.y + contact.height).toBeLessThanOrEqual(box.y);
+      const overlaps =
+        box.x < contact.x + contact.width &&
+        contact.x < box.x + box.width &&
+        box.y < contact.y + contact.height &&
+        contact.y < box.y + box.height;
+      expect(overlaps, JSON.stringify({ box, contact })).toBe(false);
     }
   });
 

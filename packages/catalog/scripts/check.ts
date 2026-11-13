@@ -86,6 +86,12 @@ async function main(): Promise<void> {
     for (const derivative of archiveFormatsOf(item)) {
       mediaUrls.add(resolveMediaUrl(`${item.key}.${derivative}`));
     }
+    // Auxiliares (#417): o upload do admin, key sem extensão como a principal.
+    for (const image of item.images ?? []) {
+      for (const ext of [image.ext || 'jpg', ...archiveFormatsOf(image)]) {
+        mediaUrls.add(resolveMediaUrl(`${image.key}.${ext}`));
+      }
+    }
   }
 
   const directories: Partial<Record<DirectoryCategory, DirectoryManifest>> = {};

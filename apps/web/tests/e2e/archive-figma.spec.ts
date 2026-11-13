@@ -209,11 +209,11 @@ test.describe('Acervo como no Figma (#356)', () => {
     const imgBox = await img.evaluate((el) => el.getBoundingClientRect().toJSON());
     expect(Math.abs(imgBox.width - 1018)).toBeLessThanOrEqual(TOLERANCE_PX);
     expect(Math.abs(imgBox.left + imgBox.width / 2 - 960)).toBeLessThanOrEqual(2);
-    expect(Math.abs(imgBox.top + imgBox.height / 2 - 540)).toBeLessThanOrEqual(2);
-    // Peça em retrato: sangra acima e abaixo da tela.
-    if (imgBox.height > 1080) {
-      expect(imgBox.top).toBeLessThan(0);
-      expect(imgBox.bottom).toBeGreaterThan(1080);
+    // Cabe na tela: centrada na altura. Mais alta: começa no topo e rola na coluna (#417).
+    if (imgBox.height <= 1080) {
+      expect(Math.abs(imgBox.top + imgBox.height / 2 - 540)).toBeLessThanOrEqual(2);
+    } else {
+      expect(imgBox.top).toBe(0);
     }
 
     const blur = await dialog.evaluate(
@@ -236,12 +236,12 @@ test.describe('Acervo como no Figma (#356)', () => {
     expect(closeBox.top).toBeGreaterThanOrEqual(Math.max(0, imgBox.top) - 1);
     expect(closeBox.top).toBeLessThanOrEqual(Math.max(0, imgBox.top) + 2);
 
-    // A mesma etiqueta rosa no canto inferior direito visível da peça.
+    // A etiqueta rosa virou a caixa à direita da coluna, alinhada embaixo da peça (#417).
     const caption = dialog.locator('[data-archive-lightbox-caption]');
     await expect(caption).toBeVisible();
     await expect(dialog.locator('[data-archive-lightbox-date]')).toHaveText(expectedDate ?? '');
     const capBox = await caption.evaluate((el) => el.getBoundingClientRect().toJSON());
-    expect(Math.abs(capBox.right - imgBox.right)).toBeLessThanOrEqual(2);
+    expect(capBox.left).toBeGreaterThan(imgBox.right);
     expect(Math.abs(capBox.bottom - Math.min(1080, imgBox.bottom))).toBeLessThanOrEqual(2);
     expect(
       Number.parseFloat(await caption.evaluate((el) => getComputedStyle(el).borderRadius))

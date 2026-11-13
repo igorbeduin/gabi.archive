@@ -101,7 +101,26 @@
       "date": "2026",
       "width": 1080,
       "height": 1350,
-      "ext": "png"
+      "ext": "png",
+      "description": {
+        "pt": "Cartaz para a exposição In Bloom.\nImpressão em risografia, duas cores.",
+        "en": "Poster for the In Bloom exhibition.\nRisograph print, two colours."
+      },
+      "images": [
+        {
+          "key": "archive/aleste-cartazinbloom-aux-detalhe",
+          "width": 1080,
+          "height": 720,
+          "ext": "jpg",
+          "formats": ["webp"]
+        },
+        {
+          "key": "archive/aleste-cartazinbloom-aux-parede",
+          "width": 1080,
+          "height": 1350,
+          "ext": "png"
+        }
+      ]
     },
     "aleste-cartazinbloom2-2026": {
       "id": "aleste-cartazinbloom2-2026",
@@ -111,7 +130,8 @@
       "date": "",
       "width": 1080,
       "height": 1350,
-      "ext": "png"
+      "ext": "png",
+      "description": "A peça nasceu de uma pesquisa sobre cartazes de shows independentes, com tipografia desenhada à mão, recortes de revistas antigas e uma paleta reduzida de duas cores. Impressa em risografia no ateliê, em tiragem curta, cada cópia ganhou pequenas diferenças de registro que viraram parte do desenho. A peça nasceu de uma pesquisa sobre cartazes de shows independentes, com tipografia desenhada à mão, recortes de revistas antigas e uma paleta reduzida de duas cores. Impressa em risografia no ateliê, em tiragem curta, cada cópia ganhou pequenas diferenças de registro que viraram parte do desenho. A peça nasceu de uma pesquisa sobre cartazes de shows independentes, com tipografia desenhada à mão, recortes de revistas antigas e uma paleta reduzida de duas cores. Impressa em risografia no ateliê, em tiragem curta, cada cópia ganhou pequenas diferenças de registro que viraram parte do desenho. A peça nasceu de uma pesquisa sobre cartazes de shows independentes, com tipografia desenhada à mão, r."
     },
     "aleste-cartazopencall": {
       "id": "aleste-cartazopencall",

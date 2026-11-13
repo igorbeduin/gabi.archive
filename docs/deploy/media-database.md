@@ -103,6 +103,8 @@ Vídeo (`.mp4`, `.webm`, `.mov`) vira still: o ingest extrai o primeiro frame co
 
 Arquivos fora do `order` vão para o fim, em ordem natural.
 
+A **descrição** e as **imagens auxiliares** de uma peça (#417, campos `description` e `images` do item) só se editam no admin: a pasta não as declara, e o `db:ingest` as preserva do manifesto anterior. Uma peça que sai da pasta leva as auxiliares junto para as chaves descartadas (`--allow-remove`).
+
 ### `colagens/` — peças de `/colagens`
 
 Não entra no `db:ingest` padrão. Rode à parte:

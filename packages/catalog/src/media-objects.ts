@@ -95,8 +95,13 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
   };
 
   // Acervo (`ArchiveItem`): tira a extensão da chave e pede `<stem>.<ext ?? jpg>`.
-  for (const item of Object.values(state.archive?.items ?? {})) {
-    add(item.key, (key) => still(key, [item.ext ?? 'jpg'], archiveFormatsOf(item)));
+  // As auxiliares (#417) seguem a mesma regra da principal: sem elas aqui, a limpeza as apagaria.
+  const archiveImages = Object.values(state.archive?.items ?? {}).flatMap((item) => [
+    item,
+    ...(item.images ?? []),
+  ]);
+  for (const image of archiveImages) {
+    add(image.key, (key) => still(key, [image.ext ?? 'jpg'], archiveFormatsOf(image)));
   }
 
   // Hover e videoPreview: a chave como está; os derivados do ingest por garantia.

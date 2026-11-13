@@ -1,4 +1,6 @@
 import {
+  ARCHIVE_DESCRIPTION_MAX_LENGTH,
+  type ArchiveImage,
   type ArchiveItem,
   type ArchiveManifest,
   imageFormatsOf,
@@ -18,6 +20,18 @@ import {
   uploadMedia,
 } from '@lib/admin-api';
 import { bindAdminDialog, dialogHeadMarkup, dialogNavMarkup } from '@lib/admin-dialog';
+import {
+  addExtraImage,
+  applyDescription,
+  DESCRIPTION_FIELDS,
+  descriptionFieldsMarkup,
+  extraImagesMarkup,
+  hasDescriptionTooLong,
+  isDescriptionField,
+  moveExtraImage,
+  removeExtraImage,
+  syncDescriptionCount,
+} from '@lib/archive-extras';
 import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
@@ -62,7 +76,7 @@ function requireEl<T extends HTMLElement = HTMLElement>(root: HTMLElement, selec
 
 const KEY_HAS_EXT = /\.[a-z0-9]{2,5}$/i;
 
-function previewSrc(item: ArchiveItem): string {
+function previewSrc(item: ArchiveImage): string {
   if (item.key.endsWith('/pending.jpg')) {
     return '';
   }
@@ -83,12 +97,21 @@ function fileName(item: ArchiveItem): string {
 }
 
 function previewMarkup(item: ArchiveItem, emptyLabel: string, lazy = false): string {
+  return imagePreviewMarkup(item, pt(item.title), emptyLabel, lazy);
+}
+
+/** Miniatura de uma imagem da peça, principal ou auxiliar (#417); o alt é o título (#384). */
+function imagePreviewMarkup(
+  item: ArchiveImage,
+  title: string,
+  emptyLabel: string,
+  lazy = false
+): string {
   const src = previewSrc(item);
   if (!src) {
     return `<div class="board__card-empty">${emptyLabel}</div>`;
   }
-  // O alt é sempre o título (#384).
-  const alt = escapeHtml(pt(item.title));
+  const alt = escapeHtml(title);
   const size = `width="${item.width}" height="${item.height}"`;
   const img = `<img src="${escapeHtml(src)}" alt="${alt}" ${size}${lazy ? ' loading="lazy"' : ''} />`;
   if (KEY_HAS_EXT.test(item.key)) {
@@ -176,10 +199,24 @@ function inspectorMarkup(item: ArchiveItem, order: readonly string[]): string {
       <label class="inspector__label">Cliente
         <input type="text" data-field="client" value="${escapeHtml(item.client || '')}" />
       </label>
+      ${descriptionFieldsMarkup(item)}
+      ${extraImagesMarkup(item, (image) => imagePreviewMarkup(image, pt(item.title), 'Sem arquivo', true))}
       <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
       ${dialogNavMarkup(`<button type="button" class="board__btn" data-action="prev">Anterior</button>
         <button type="button" class="board__btn" data-action="next">Próxima</button>`)}
     </form>`;
+}
+
+/** O que impede o save antes de gravar: peça nova sem arquivo ou descrição longa demais (#417). */
+function saveBlocker(current: ArchiveManifest): string | null {
+  const items = current.order.map((id) => current.items[id]).filter(Boolean) as ArchiveItem[];
+  if (items.some((item) => item.key.endsWith('/pending.jpg'))) {
+    return 'Envie o arquivo de cada peça nova antes de salvar.';
+  }
+  if (items.some(hasDescriptionTooLong)) {
+    return `A descrição passa de ${ARCHIVE_DESCRIPTION_MAX_LENGTH} caracteres. Encurte antes de salvar.`;
+  }
+  return null;
 }
 
 type Action = (target: HTMLElement) => void | Promise<void>;
@@ -500,8 +537,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (saving || !current) {
       return;
     }
-    if (current.order.some((id) => current.items[id]?.key.endsWith('/pending.jpg'))) {
-      toast('Envie o arquivo de cada peça nova antes de salvar.');
+    const blocker = saveBlocker(current);
+    if (blocker) {
+      toast(blocker);
       return;
     }
     saving = true;
@@ -551,6 +589,50 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     toast('Arquivo enviado.');
   }
 
+  /** Redesenha a ficha aberta depois de mexer nas auxiliares (#417) e devolve o foco a `focus`. */
+  function renderExtraImages(focus: string) {
+    renderInspector();
+    inspectorEl.querySelector<HTMLElement>(`[data-extra-images] ${focus}`)?.focus();
+  }
+
+  /** Auxiliar nova (#417): mesmo upload da principal, num stem próprio da peça. */
+  async function uploadExtraImage(item: ArchiveItem, file: File) {
+    const stem = versionedObjectStem('archive', `${item.id}-aux`);
+    const ext = archiveExtFromFile(file);
+    const size = await readImageSize(file);
+    const formats = await uploadStill(file, stem, ext, {
+      upload: uploadMedia,
+      encode: encodeWebp,
+    });
+    janitor.track(`${stem}.${ext}`);
+    addExtraImage(item, { key: stem, width: size.width, height: size.height, ext, formats });
+    if (item.id === selectedId) {
+      renderExtraImages('[data-field="extra-file"]');
+    }
+    refresh();
+    toast('Imagem auxiliar enviada.');
+  }
+
+  /** ↑ ↓ e Remover de uma auxiliar da ficha aberta. */
+  function editExtraImage(
+    target: HTMLElement,
+    edit: (item: ArchiveItem, index: number) => boolean
+  ) {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    const index = Number(target.dataset.index);
+    if (!item || !Number.isInteger(index) || !edit(item, index)) {
+      return;
+    }
+    const action = target.dataset.action;
+    const moved = action === 'extra-up' ? index - 1 : index + 1;
+    renderExtraImages(
+      action === 'extra-remove'
+        ? '[data-field="extra-file"]'
+        : `[data-action="${action}"][data-index="${moved}"]`
+    );
+    refresh();
+  }
+
   async function loadFromR2() {
     try {
       const raw = await fetchCatalogFromR2('archive');
@@ -591,6 +673,11 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     next: () => step(1, 'next'),
     new: addPiece,
     delete: deleteOpenPiece,
+    'extra-up': (target) =>
+      editExtraImage(target, (item, index) => moveExtraImage(item, index, -1)),
+    'extra-down': (target) =>
+      editExtraImage(target, (item, index) => moveExtraImage(item, index, 1)),
+    'extra-remove': (target) => editExtraImage(target, removeExtraImage),
     save,
   };
 
@@ -637,8 +724,38 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     return false;
   }
 
+  /** Descrição PT/EN da ficha (#417): grava, atualiza o contador e o Salvar. */
+  function onDescriptionInput(field: HTMLTextAreaElement) {
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
+    const name = field.dataset.field;
+    if (item && isDescriptionField(name)) {
+      applyDescription(item, DESCRIPTION_FIELDS[name], field.value);
+      syncDescriptionCount(field);
+      refresh();
+    }
+  }
+
+  /** Arquivo principal ou auxiliar escolhido na ficha. */
+  async function onFileChange(field: HTMLInputElement) {
+    const isExtra = field.dataset.field === 'extra-file';
+    const file = field.dataset.field === 'file' || isExtra ? field.files?.[0] : undefined;
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
+    if (!file || !item) {
+      return;
+    }
+    try {
+      await (isExtra ? uploadExtraImage(item, file) : replaceFile(item, file));
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Falha no upload.');
+    }
+  }
+
   root.addEventListener('input', (event) => {
     const field = event.target;
+    if (field instanceof HTMLTextAreaElement) {
+      onDescriptionInput(field);
+      return;
+    }
     if (!(field instanceof HTMLInputElement) || field.type === 'file') {
       return;
     }
@@ -674,16 +791,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       syncBulkBar();
       return;
     }
-    const file = field.dataset.field === 'file' ? field.files?.[0] : undefined;
-    const item = selectedId && manifest ? manifest.items[selectedId] : null;
-    if (!file || !item) {
-      return;
-    }
-    try {
-      await replaceFile(item, file);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Falha no upload.');
-    }
+    await onFileChange(field);
   });
 
   if (searchInput instanceof HTMLInputElement) {

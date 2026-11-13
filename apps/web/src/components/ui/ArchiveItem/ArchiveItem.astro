@@ -1,5 +1,5 @@
 ---
-import { DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
+import { type ArchiveEntryImage, DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
 import { archiveDateLine, archiveTitleLine } from '../../../lib/archive-label';
 import ResponsiveImage from '../ResponsiveImage/ResponsiveImage.astro';
 
@@ -18,6 +18,10 @@ interface Props {
   interactive?: boolean;
   loading?: 'lazy' | 'eager';
   fetchpriority?: 'high' | 'low' | 'auto';
+  /** Descrição da peça (#417): só o Lightbox a mostra. */
+  description?: string;
+  /** Imagens auxiliares (#417): só o Lightbox as mostra, abaixo da principal. */
+  images?: readonly ArchiveEntryImage[];
 }
 
 const {
@@ -32,6 +36,8 @@ const {
   interactive = true,
   loading = 'lazy',
   fetchpriority,
+  description = '',
+  images = [],
 } = Astro.props;
 
 // Figma (#356): cada peça numa caixa 4:5 (~302 × 378 em 1920 × 1080), com a
@@ -47,6 +53,20 @@ const tooltipId = interactive ? `archive-tip-${src.replace(/[^a-z0-9_-]/gi, '')}
 // no banco, só o título (#356).
 const dateLine = archiveDateLine(date);
 const titleLine = archiveTitleLine(title);
+
+// Auxiliares para o Lightbox (#417), no mesmo formato da principal: stem, fallback e derivados.
+// O Astro escapa o atributo, e o Lightbox lê o JSON com `JSON.parse` (nunca vira HTML).
+const imagesPayload = images.length
+  ? JSON.stringify(
+      images.map((image) => ({
+        srcBase: image.src.replace(/\.[^/.]+$/, ''),
+        ext: image.ext ?? 'jpg',
+        formats: image.formats,
+        width: image.width,
+        height: image.height,
+      }))
+    )
+  : undefined;
 ---
 
 <div
@@ -64,6 +84,8 @@ const titleLine = archiveTitleLine(title);
   data-archive-title={interactive ? titleLine : undefined}
   data-archive-width={interactive && width ? String(width) : undefined}
   data-archive-height={interactive && height ? String(height) : undefined}
+  data-archive-description={interactive && description ? description : undefined}
+  data-archive-images={interactive ? imagesPayload : undefined}
   style={`--piece-width: ${pieceWidthPct.toFixed(3)}%; --piece-height: ${pieceHeightPct.toFixed(3)}%;`}
 >
   <figure class="archive-item__piece">

@@ -32,6 +32,14 @@ $nav-drawer-font-size:   clamp(1.5rem, 2.4vw, 46px);
 // Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no
 // Lightbox (Figma, `image 2`, 135 × 69).
 $archive-label-radius: 8px;
+// Lightbox do Acervo (#417): barra de rolagem rosa "Windows 98" da coluna das
+// imagens (polegar em `$color-bg-pink`, bisel claro/escuro, trilho xadrez).
+$archive-scrollbar-size:         17px;
+$color-archive-scrollbar-track:  #ffe9fb;
+$color-archive-scrollbar-light:  #ffffff;
+$color-archive-scrollbar-dark:   #b04f97;
+$color-archive-scrollbar-inner:  #e08acb;
+$color-archive-scrollbar-thumb-firefox: #ff8fe0;
 // Bloco de texto do case (#348): no Figma, em 1920 de largura, a caixa tem 1400
 // e começa a ~253 da esquerda.
 $showcase-text-width: 72.917%;

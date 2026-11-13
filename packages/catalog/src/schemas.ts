@@ -33,6 +33,35 @@ export const ProjectSlugSchema = z.string().refine(isProjectSlug, {
   message: 'slug de projeto inválido: minúsculas, dígitos e hífen',
 });
 
+/** Acervo keys that still carry the fallback's extension (`archive/<id>-<stamp>.png`). */
+const ARCHIVE_KEY_WITH_EXT = /\.(jpe?g|png|webp|avif)$/i;
+
+/**
+ * Limite de caracteres da descrição de uma peça do Acervo (#417), em cada idioma. Medido no
+ * Lightbox em 1920 × 1080 e 1366 × 768 (vale o menor): com a descrição no limite, a caixa rosa
+ * (data, título de duas linhas e descrição) não passa da altura visível da coluna das imagens.
+ * É a única fonte do número: o schema e o contador do admin leem daqui.
+ */
+export const ARCHIVE_DESCRIPTION_MAX_LENGTH = 1000;
+
+/**
+ * Imagem auxiliar de uma peça do Acervo (#417): mesma convenção da principal (key sem extensão,
+ * fallback em `ext`, derivados em `formats`). O site a mostra abaixo da principal, no Lightbox.
+ */
+export const ArchiveImageSchema = z
+  .object({
+    key: MediaKeySchema,
+    width: z.number().positive(),
+    height: z.number().positive(),
+    ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+    formats: z.array(ImageFormatSchema).optional(),
+  })
+  // Sempre sem extensão (o fallback vem de `ext`): só o upload do admin cria auxiliares.
+  .refine((image) => !ARCHIVE_KEY_WITH_EXT.test(image.key), {
+    message: 'key de imagem auxiliar com extensão: use a key sem extensão e o campo "ext"',
+    path: ['key'],
+  });
+
 export const ArchiveItemSchema = z.object({
   id: z.string().min(1),
   key: MediaKeySchema,
@@ -45,10 +74,11 @@ export const ArchiveItemSchema = z.object({
   height: z.number().positive(),
   ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
   formats: z.array(ImageFormatSchema).optional(),
+  /** Texto da peça no Lightbox (#417), só texto (nunca HTML). Opcional: peças antigas não têm. */
+  description: localized(z.string().max(ARCHIVE_DESCRIPTION_MAX_LENGTH)).optional(),
+  /** Imagens auxiliares, na ordem de exibição (#417). A principal continua sendo `key`. */
+  images: z.array(ArchiveImageSchema).optional(),
 });
-
-/** Acervo keys that still carry the fallback's extension (`archive/<id>-<stamp>.png`). */
-const ARCHIVE_KEY_WITH_EXT = /\.(jpe?g|png|webp|avif)$/i;
 
 export function archiveKeyHasExt(key: string): boolean {
   return ARCHIVE_KEY_WITH_EXT.test(key);
@@ -239,7 +269,7 @@ export const ShowcaseCaseSchema = z.object({
 });
 
 /** Translatable fields (ADR 013), for `normalizeLocalized` and the migration. */
-export const ARCHIVE_LOCALIZED_PATHS: LocalizedPaths = ['items.*.title'];
+export const ARCHIVE_LOCALIZED_PATHS: LocalizedPaths = ['items.*.title', 'items.*.description'];
 export const SHOWCASE_LOCALIZED_PATHS: LocalizedPaths = [
   'title',
   'description',
@@ -248,6 +278,7 @@ export const SHOWCASE_LOCALIZED_PATHS: LocalizedPaths = [
 ];
 
 export type ArchiveItem = z.infer<typeof ArchiveItemSchema>;
+export type ArchiveImage = z.infer<typeof ArchiveImageSchema>;
 export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
 export type DirectoryItem = z.infer<typeof DirectoryItemSchema>;
 export type DirectoryManifest = z.infer<typeof DirectoryManifestSchema>;

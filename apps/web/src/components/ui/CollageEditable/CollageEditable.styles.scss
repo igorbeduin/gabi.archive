@@ -667,34 +667,17 @@ $collage-hud-z-collapsed: 10000;
   position: absolute;
   top: 0;
   left: 0;
-  width: 945px;
+  // A camada `gif_foto` do Figma mede 869,42 × 869,42 sem o giro; 945 é a caixa já girada. O
+  // `gabi.webp` (#29) tem o mesmo enquadramento do GIF do Figma e preenche a peça inteira (#375).
+  width: 869.42px;
   max-height: none;
 
   > .collage-editable__visual {
     z-index: 10;
   }
 
-  // O `gabi-poster.webp` (480 × 480) tem uma moldura branca em volta da foto. O quadrado de
-  // 340 × 340 em (67, 67) é só foto: ele preenche a peça (`cover`), sem a moldura. O canvas do
-  // GIF tem o mesmo tamanho do poster e leva o mesmo recorte. A troca do arquivo é a #29.
   .collage-editable__visual {
     max-height: none;
-
-    .gif-playback {
-      aspect-ratio: 1;
-      overflow: hidden;
-    }
-
-    img:not(.gif-playback__source--ready),
-    .gif-playback__canvas {
-      position: absolute;
-      top: calc(-67 / 340 * 100%);
-      left: calc(-67 / 340 * 100%);
-      width: calc(480 / 340 * 100%);
-      max-width: none;
-      height: auto;
-      max-height: none;
-    }
   }
 }
 

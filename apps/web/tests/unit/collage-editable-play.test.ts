@@ -1092,8 +1092,8 @@ describe('CollageEditable play mode', () => {
 
     initCollageEditable(stage, { mode: 'play' });
     expect(loadHomeCollageLayout(stage)).toBe(true);
-    expect(main.style.left).toBe('497px');
-    expect(main.style.top).toBe('-7px');
+    expect(main.style.left).toBe('535.19px');
+    expect(main.style.top).toBe('30.89px');
     expect(readCollageItemParams(main, stage).scale).toBe(1);
     // 5,25° do Figma; o dump arredonda a rotação a uma casa.
     expect(readCollageItemParams(main, stage).rotation).toBe(5.3);

@@ -1,12 +1,19 @@
 /**
  * Escala de apresentação da Home (#330): o conjunto colagem + dica + menu tem tamanho fixo em px
  * "de desenho" (`HOME_SECTION_DEFAULTS` ou o layout salvo). Quando a janela é menor que isso, o
- * `.home-shell` encolhe por inteiro (transform em torno do centro) até caber, sem passar de 1.
+ * `.home-shell` encolhe por inteiro (transform em torno do centro) até caber, sem passar de 1, e
+ * fica em `HOME_FIT_FACTOR` dessa escala (#375).
  * O layout salvo não muda: a escala é só de apresentação.
  */
 
 /** Abaixo disto (`$bp-tablet`) a composição do celular é outra decisão (#312): sem escala. */
 export const HOME_FIT_MIN_VIEWPORT_PX = 768;
+
+/**
+ * Fração da escala que cabe na janela usada na apresentação (#375): o dono escolheu ver a
+ * composição do Figma a 85% do tamanho que caberia, em qualquer tela, centrada.
+ */
+export const HOME_FIT_FACTOR = 0.85;
 
 /** Variável CSS com a escala aplicada, lida pelo drag das seções e da colagem. */
 export const HOME_SCALE_VAR = '--home-scale';
@@ -69,7 +76,11 @@ export function fitHome(shell: HTMLElement): number {
   const content = measureContent(shell);
   const scale =
     content && window.innerWidth > HOME_FIT_MIN_VIEWPORT_PX
-      ? computeHomeFitScale(content, shell.clientWidth, shell.clientHeight)
+      ? Math.floor(
+          computeHomeFitScale(content, shell.clientWidth, shell.clientHeight) *
+            HOME_FIT_FACTOR *
+            1000
+        ) / 1000
       : 1;
   if (scale < 1) {
     shell.style.setProperty(HOME_SCALE_VAR, String(scale));

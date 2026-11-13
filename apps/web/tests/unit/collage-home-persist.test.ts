@@ -27,10 +27,11 @@ describe('collage home persist', () => {
       'text-artista',
       'text-designer',
     ]);
-    // Retrato do Figma (#352): caixa 945 × 945 em (497, −7), girado 5,25°.
+    // Retrato do Figma: 869,42 × 869,42 girado 5,25°, centrado na caixa 945 × 945 em (497, −7)
+    // (#352, #375).
     expect(HOME_COLLAGE_DEFAULT_ITEMS.main).toMatchObject({
-      x: 497,
-      y: -7,
+      x: 535.19,
+      y: 30.89,
       scale: 1,
       rotation: 5.25,
       z: 50,

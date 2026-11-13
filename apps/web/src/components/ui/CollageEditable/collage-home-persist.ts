@@ -37,15 +37,17 @@ export type HomeCollageItemRecord = {
  * rotação, com o centro no centro da caixa do Figma.
  */
 export const HOME_COLLAGE_DEFAULT_ITEMS: Record<string, HomeCollageItemRecord> = {
-  // Retrato 945 × 945 (recortado sem a moldura branca), caixa em (497, −7), girado 5,25°.
+  // Retrato 869,42 × 869,42 girado 5,25°, centrado em (969,9, 465,6): a caixa girada é a de
+  // 945 × 945 em (497, −7) da camada `gif_foto` (#375).
   main: {
     id: 'main',
-    x: 497,
-    y: -7,
+    x: 535.19,
+    y: 30.89,
     scale: 1,
     rotation: 5.25,
     z: 50,
   },
+
   // Flor 438 × 547,5 girada −11,99°; a caixa girada é 542 × 626 em (1280, 246).
   polaroid: {
     id: 'polaroid',

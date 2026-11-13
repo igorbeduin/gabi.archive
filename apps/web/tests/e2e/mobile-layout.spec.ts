@@ -8,8 +8,8 @@ import { expect, test } from './fixtures/test';
  * - Páginas estáticas (`/about`, `/contato`): nenhum bloco de texto se sobrepõe a outro (caixas
  *   do texto de cada bloco) e nada interativo fica fora da tela.
  * - Listagens, Showcase, Acervo e Colagens têm layout próprio: só "nada interativo fora da tela".
- *
- * A Home fica de fora: o menu dela não faz parte desta varredura (#302, "O que não fazer").
+ * - A Home (`/`, `/en`) encolhe a composição inteira até caber (#312): "nada interativo fora da
+ *   tela" (a sobreposição da dica com o botão de contato fica em `home-fit.spec.ts`).
  */
 
 const VIEWPORTS = [
@@ -19,6 +19,8 @@ const VIEWPORTS = [
 
 const STATIC_ROUTES = ['/about', '/contato', '/en/about', '/en/contato'];
 const OWN_LAYOUT_ROUTES = [
+  '/',
+  '/en',
   '/branding',
   '/trabalhos',
   '/en/branding',

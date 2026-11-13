@@ -250,16 +250,20 @@ test.describe('Home como no Figma (#352, #375)', () => {
     }
   });
 
-  test('em 768 px (sem a escala da #330), dica e menu ficam na largura da janela', async ({
+  test('em 768 px a escala da #330 também vale: dica e menu na largura do quadro (#312)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto('/');
     await settleHome(page);
 
+    const scale = Number(
+      await page.locator('[data-home-sections]').getAttribute('data-home-scale')
+    );
+    expect(scale).toBeLessThan(1);
     for (const id of ['hint', 'nav']) {
       const box = await boxOf(page, `[data-home-section="${id}"]`);
-      expect(box.width, id).toBeLessThanOrEqual(768);
+      expect(Math.abs(box.width - 1920), id).toBeLessThanOrEqual(TOLERANCE);
     }
   });
 });

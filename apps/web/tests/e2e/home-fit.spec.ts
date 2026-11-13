@@ -101,6 +101,56 @@ test.describe('Home cabe na janela (#330)', () => {
   });
 });
 
+const PHONE_VIEWPORTS = [
+  { width: 393, height: 727 },
+  { width: 360, height: 640 },
+] as const;
+
+test.describe('Home no celular (#312)', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '0');
+    });
+  });
+
+  for (const path of PATHS) {
+    for (const viewport of PHONE_VIEWPORTS) {
+      test(`${path} em ${viewport.width}×${viewport.height}: menu inteiro e dica fora do botão de contato`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        await settleHome(page);
+
+        const m = await measureHome(page);
+        expect(m.links.length).toBeGreaterThanOrEqual(6);
+        for (const link of m.links) {
+          expect(inside(link, m.viewport), JSON.stringify(link)).toBe(true);
+          expect(link.hit, JSON.stringify(link)).toBe(true);
+        }
+
+        // O fixture tem contatos (o R2 de produção ainda não, #269): o botão aparece.
+        const contact = await page
+          .locator('.contact-box__toggle')
+          .evaluate((el) => el.getBoundingClientRect().toJSON());
+        const hint = m.hint;
+        expect(hint).not.toBeNull();
+        if (hint) {
+          expect(inside(hint, m.viewport)).toBe(true);
+          const crosses =
+            hint.left < contact.right &&
+            hint.right > contact.left &&
+            hint.top < contact.bottom &&
+            hint.bottom > contact.top;
+          expect(crosses, JSON.stringify({ hint, contact })).toBe(false);
+        }
+      });
+    }
+  }
+});
+
 test.describe('Edição com a Home encolhida (#330)', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 657 });

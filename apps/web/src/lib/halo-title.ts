@@ -182,6 +182,7 @@ function smoothContour(points: Pt[], iterations: number): Pt[] {
  * Um ancestral com `transform: scale` (a Home encolhida, #330) faz o
  * `getBoundingClientRect` medir em px de tela, mas o SVG do ghost vive dentro
  * desse ancestral, em px de layout (#416): toda medida passa por `sx`/`sy`.
+ * Cobre escala e translação; ancestral girado ou com skew não é tratado.
  */
 type LayoutFrame = {
   left: number;

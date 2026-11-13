@@ -29,6 +29,7 @@ async function measureGhosts(page: Page, viewport: { width: number; height: numb
 
   const titles = page.locator('.collage__nav [data-halo-title][data-pop-on-hover]');
   const count = await titles.count();
+  // Cinco links no menu, e "Trabalhos Selecionados" tem um HaloTitle por linha.
   expect(count).toBeGreaterThanOrEqual(6);
 
   // Caixas do texto em repouso, antes de qualquer hover: no hover o texto sobe e o ghost fica no
@@ -76,7 +77,8 @@ function expectWrapsHorizontally(items: Awaited<ReturnType<typeof measureGhosts>
 }
 
 test.describe('Ghost do menu da Home com a Home escalada (#416)', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, isMobile }) => {
+    test.skip(isMobile, 'hover de mouse');
     await page.addInitScript(() => {
       localStorage.setItem('gabi-debug', '0');
     });

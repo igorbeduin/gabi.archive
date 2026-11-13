@@ -49,13 +49,17 @@ test.describe('Home section layout', () => {
     });
 
     expect(metrics).not.toBeNull();
-    // O quadro do Figma é a tela inteira: colagem de 0 a 866, dica até 938, menu até 1080.
-    expect(metrics?.stage).toMatchObject({ width: 1920, height: 866, left: 0, top: 0 });
+    // O quadro do Figma (colagem de 0 a 866, dica até 938, menu até 1080) apresentado a 85%,
+    // centrado na tela (#375): 1632 × 918 a partir de (144, 81).
+    expect(metrics?.stage.width).toBeCloseTo(1920 * 0.85, 0);
+    expect(metrics?.stage.height).toBeCloseTo(866 * 0.85, 0);
+    expect(metrics?.stage.left).toBeCloseTo(144, 0);
+    expect(metrics?.stage.top).toBeCloseTo(81, 0);
     expect(metrics?.hintCentered).toBe(true);
     expect(metrics?.navCentered).toBe(true);
-    expect(metrics?.hintTop).toBe(metrics?.stage.bottom);
-    expect(metrics?.navTop).toBe(metrics?.hintBottom);
-    expect(metrics?.navBottom).toBe(1080);
+    expect(metrics?.hintTop).toBeCloseTo(metrics?.stage.bottom ?? 0, 1);
+    expect(metrics?.navTop).toBeCloseTo(metrics?.hintBottom ?? 0, 1);
+    expect(metrics?.navBottom).toBeCloseTo(81 + 1080 * 0.85, 0);
   });
 
   test('section drag handles appear only in debug', async ({ page }) => {

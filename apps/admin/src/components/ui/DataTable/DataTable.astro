@@ -1,0 +1,23 @@
+---
+/**
+ * DataTable — caixa da tabela do admin (#379), reaproveitável pelos outros quadros.
+ *
+ * A caixa rola na horizontal sozinha (a página não rola em 320px) e recebe foco
+ * pelo teclado. A tabela em si sai de `dataTableMarkup` (`@lib/data-table`), que
+ * monta `<caption>`, `<th scope="col">` e a linha de "vazio".
+ */
+import './DataTable.styles.scss';
+
+interface Props {
+  /** Nome da região para leitor de tela. */
+  label: string;
+  class?: string;
+  [attr: `data-${string}`]: string | boolean | undefined;
+}
+
+const { label, class: className, ...attrs } = Astro.props;
+---
+
+<div class:list={['data-table-wrap', className]} tabindex="0" role="region" aria-label={label} {...attrs}>
+  <slot />
+</div>

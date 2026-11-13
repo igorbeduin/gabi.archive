@@ -120,7 +120,7 @@ test.describe('Admin Acervo (/admin)', () => {
     await noDate.click();
     await expect(noDate).toHaveAttribute('aria-pressed', 'true');
     await expect(rows(page)).toHaveCount(NO_DATE.length);
-    await expect(rows(page).locator('.archive-table__missing')).toHaveText(
+    await expect(rows(page).locator('.data-table__missing')).toHaveText(
       NO_DATE.map(() => 'sem data')
     );
     expect(await rows(page).evaluateAll((els) => els.map((el) => el.dataset.item))).toEqual(
@@ -135,6 +135,9 @@ test.describe('Admin Acervo (/admin)', () => {
     await openAcervo(page);
     await page.getByRole('button', { name: 'Nova peça' }).click();
     await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toHaveAttribute('aria-modal', 'true');
+    // Peça sem arquivo: o campo é "Enviar arquivo" (com arquivo, "Trocar arquivo").
+    await expect(dialog(page).getByLabel('Enviar arquivo')).toBeAttached();
     await expect(page.locator('[data-field="title"]')).toHaveValue('Nova peça');
     await expect(rows(page).first().locator('.board__card-empty')).toHaveText('Sem arquivo');
     await expect(page.locator('.inspector__preview .board__card-empty')).toHaveText(
@@ -172,6 +175,7 @@ test.describe('Admin Acervo (/admin)', () => {
     await expect(dialog(page).locator('[data-position]')).toHaveText(
       `Posição 2 de ${FIXTURE.order.length}`
     );
+    await expect(dialog(page).getByLabel('Trocar arquivo')).toBeAttached();
 
     await dialog(page).getByRole('button', { name: 'Mover para cima' }).click();
     await expect(dialog(page).locator('[data-position]')).toHaveText(
@@ -193,7 +197,7 @@ test.describe('Admin Acervo (/admin)', () => {
     await expect(saveBtn(page)).toBeDisabled();
   });
 
-  test('Anterior e Próxima andam entre as peças do filtro; X e clique fora fecham', async ({
+  test('Anterior e Próxima andam entre as peças do filtro; X, Concluir e clique fora fecham', async ({
     page,
   }) => {
     await openAcervo(page);
@@ -210,6 +214,11 @@ test.describe('Admin Acervo (/admin)', () => {
 
     await dialog(page).getByRole('button', { name: 'Fechar' }).click();
     await expect(dialog(page)).toBeHidden();
+
+    await rows(page).first().click();
+    await dialog(page).getByRole('button', { name: 'Concluir' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator(`[data-item="${NO_DATE[0]}"] [data-action="select"]`)).toBeFocused();
 
     await rows(page).first().click();
     await expect(dialog(page)).toBeVisible();

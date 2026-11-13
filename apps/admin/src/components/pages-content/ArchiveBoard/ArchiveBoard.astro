@@ -1,3 +1,8 @@
+---
+import AdminDialog from '@ui/AdminDialog/AdminDialog.astro';
+import DataTable from '@ui/DataTable/DataTable.astro';
+---
+
 <div class="board board--archive" data-archive-board>
   <header class="board__toolbar">
     <div class="board__heading">
@@ -26,16 +31,16 @@
       <button type="button" class="board__btn" data-action="clear-selection">Desmarcar</button>
       <button type="button" class="board__btn board__btn--danger" data-action="bulk-delete"></button>
     </div>
-    <div class="archive__table-wrap" data-list tabindex="0" role="region" aria-label="Tabela de peças"></div>
+    <DataTable label="Tabela de peças" data-list />
     <div class="archive__statusbar">
       <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
       <span role="status" data-save-status></span>
     </div>
   </div>
 
-  <dialog class="archive-dialog" data-piece-dialog aria-labelledby="archive-dialog-title">
-    <div class="archive-dialog__body" data-inspector></div>
-  </dialog>
+  <AdminDialog class="archive-dialog" labelledby="archive-dialog-title" data-piece-dialog>
+    <div data-inspector></div>
+  </AdminDialog>
 
   <div class="board__toast" data-toast role="status" popover="manual"></div>
 </div>

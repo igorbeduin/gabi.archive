@@ -17,6 +17,7 @@ import {
   reindexDatabase,
   uploadMedia,
 } from '@lib/admin-api';
+import { bindAdminDialog, dialogHeadMarkup, dialogNavMarkup } from '@lib/admin-dialog';
 import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
@@ -41,6 +42,7 @@ import {
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
+import { dataTableMarkup } from '@lib/data-table';
 import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
@@ -136,13 +138,13 @@ function rowMarkup(item: ArchiveItem, position: number, classes: string, checked
   const title = escapeHtml(pt(item.title) || item.id);
   const date = item.date?.trim()
     ? escapeHtml(item.date)
-    : '<span class="archive-table__missing">sem data</span>';
+    : '<span class="data-table__missing">sem data</span>';
   const client = item.client?.trim()
     ? escapeHtml(item.client)
-    : '<span class="archive-table__none">—</span>';
-  return `<tr class="archive-table__row${classes}" data-item="${id}">
-      <td class="archive-table__check"><input type="checkbox" data-action="bulk-toggle" data-id="${id}" aria-label="Selecionar ${title}"${checked ? ' checked' : ''} /></td>
-      <td class="archive-table__num">${position}</td>
+    : '<span class="data-table__none">—</span>';
+  return `<tr class="data-table__row${classes}" data-item="${id}">
+      <td class="data-table__check"><input type="checkbox" data-action="bulk-toggle" data-id="${id}" aria-label="Selecionar ${title}"${checked ? ' checked' : ''} /></td>
+      <td class="data-table__num">${position}</td>
       <td><button type="button" class="archive-table__piece" data-action="select" data-id="${id}">
         <span class="archive-table__thumb">${previewMarkup(item, 'Sem arquivo', true)}</span>
         <span class="archive-table__name"><span class="archive-table__title" data-item-title>${title}</span><span class="archive-table__id">${id}</span></span>
@@ -153,12 +155,9 @@ function rowMarkup(item: ArchiveItem, position: number, classes: string, checked
 }
 
 function inspectorMarkup(item: ArchiveItem, order: readonly string[]): string {
-  const title = escapeHtml(pt(item.title) || item.id);
+  const hasFile = Boolean(previewSrc(item));
   return `<form class="inspector archive-dialog__form" data-inspector-form>
-      <header class="archive-dialog__head">
-        <h2 id="archive-dialog-title" data-dialog-title>${title}</h2>
-        <button type="button" class="archive-dialog__x" data-action="close" aria-label="Fechar">×</button>
-      </header>
+      ${dialogHeadMarkup('archive-dialog-title', pt(item.title) || item.id)}
       <div class="archive-dialog__order">
         <span data-position>${positionLabel(order, item.id)}</span>
         <button type="button" class="board__btn" data-action="move-up" aria-label="Mover para cima">↑</button>
@@ -167,7 +166,7 @@ function inspectorMarkup(item: ArchiveItem, order: readonly string[]): string {
       </div>
       <div class="inspector__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>
       <p class="inspector__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>
-      <label class="inspector__label">Trocar arquivo
+      <label class="inspector__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
       </label>
       ${localizedInputs('title', 'Título', item.title)}
@@ -178,15 +177,20 @@ function inspectorMarkup(item: ArchiveItem, order: readonly string[]): string {
         <input type="text" data-field="client" value="${escapeHtml(item.client || '')}" />
       </label>
       <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
-      <footer class="archive-dialog__nav">
-        <button type="button" class="board__btn" data-action="prev">Anterior</button>
-        <button type="button" class="board__btn" data-action="next">Próxima</button>
-        <button type="button" class="board__btn archive-dialog__done" data-action="close">Concluir</button>
-      </footer>
+      ${dialogNavMarkup(`<button type="button" class="board__btn" data-action="prev">Anterior</button>
+        <button type="button" class="board__btn" data-action="next">Próxima</button>`)}
     </form>`;
 }
 
 type Action = (target: HTMLElement) => void | Promise<void>;
+
+const ARCHIVE_COLUMNS = [
+  { label: 'Seleção', className: 'data-table__check', hiddenLabel: true },
+  { label: 'Nº', className: 'data-table__num' },
+  { label: 'Peça' },
+  { label: 'Data' },
+  { label: 'Cliente' },
+] as const;
 
 export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   let manifest: ArchiveManifest | null = null;
@@ -210,8 +214,16 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   const listEl = requireEl(root, '[data-list]');
   const filtersEl = requireEl(root, '[data-filters]');
   const bulkBar = requireEl(root, '[data-bulk-bar]');
-  const dialogEl = requireEl<HTMLDialogElement>(root, '[data-piece-dialog]');
   const inspectorEl = requireEl(root, '[data-inspector]');
+  // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
+  const dialog = bindAdminDialog(requireEl<HTMLDialogElement>(root, '[data-piece-dialog]'), () => {
+    const back = openerId;
+    selectedId = null;
+    openerId = null;
+    inspectorEl.innerHTML = '';
+    renderList();
+    focusRow(back);
+  });
   const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
   const saveStatus = requireEl(root, '[data-save-status]');
   const toastEl = requireEl(root, '[data-toast]');
@@ -317,18 +329,12 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         return rowMarkup(item, position.get(id) ?? 0, classes, bulkSelected.has(id));
       })
       .join('');
-    const empty = '<tr><td colspan="5" class="archive-table__empty">Nenhuma peça aqui.</td></tr>';
-    listEl.innerHTML = `<table class="archive-table">
-      <caption class="visually-hidden">Peças do Acervo, na ordem do catálogo</caption>
-      <thead><tr>
-        <th scope="col" class="archive-table__check"><span class="visually-hidden">Seleção</span></th>
-        <th scope="col" class="archive-table__num">Nº</th>
-        <th scope="col">Peça</th>
-        <th scope="col">Data</th>
-        <th scope="col">Cliente</th>
-      </tr></thead>
-      <tbody>${rows || empty}</tbody>
-    </table>`;
+    listEl.innerHTML = dataTableMarkup({
+      caption: 'Peças do Acervo, na ordem do catálogo',
+      columns: ARCHIVE_COLUMNS,
+      rows,
+      emptyLabel: 'Nenhuma peça aqui.',
+    });
   }
 
   /** Tudo o que depende da lista: tabela, filtros, seleção em lote e Salvar. */
@@ -365,9 +371,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     selectedId = id;
     renderInspector();
     renderList();
-    if (!dialogEl.open) {
+    if (!dialog.isOpen) {
       openerId = id;
-      dialogEl.showModal();
+      dialog.open();
     }
   }
 
@@ -460,7 +466,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     const order = manifest.order;
     openerId = order[order.indexOf(item.id) + 1] ?? order[order.indexOf(item.id) - 1] ?? null;
     removePieces([item.id]);
-    dialogEl.close();
+    dialog.close();
     refresh();
     toast('Peça removida da lista. Salve para gravar.');
   }
@@ -583,7 +589,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     'move-down': () => movePiece(1),
     prev: () => step(-1, 'prev'),
     next: () => step(1, 'next'),
-    close: () => dialogEl.close(),
     new: addPiece,
     delete: deleteOpenPiece,
     save,
@@ -591,11 +596,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
 
   root.addEventListener('click', (event) => {
     const el = event.target as HTMLElement;
-    // Clique no fundo escuro, fora da ficha, fecha o modal.
-    if (el === dialogEl) {
-      dialogEl.close();
-      return;
-    }
     const target = el.closest('[data-action]');
     if (target instanceof HTMLElement) {
       const action = target.dataset.action ?? '';
@@ -609,18 +609,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     // A linha inteira abre a peça (menos a célula da caixa); o botão da coluna Peça é o caminho
     // do teclado.
     const row = el.closest('tr[data-item]');
-    if (row instanceof HTMLElement && row.dataset.item && !el.closest('.archive-table__check')) {
+    if (row instanceof HTMLElement && row.dataset.item && !el.closest('.data-table__check')) {
       openPiece(row.dataset.item);
     }
-  });
-
-  dialogEl.addEventListener('close', () => {
-    const back = openerId;
-    selectedId = null;
-    openerId = null;
-    inspectorEl.innerHTML = '';
-    renderList();
-    focusRow(back);
   });
 
   inspectorEl.addEventListener('submit', (event) => event.preventDefault());

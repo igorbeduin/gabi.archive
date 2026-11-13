@@ -1,0 +1,24 @@
+---
+/**
+ * AdminDialog — modal do admin (#379), reaproveitável pelos outros quadros.
+ *
+ * É um `<dialog>` aberto com `showModal()` (foco preso e fundo inerte nativos).
+ * O conteúdo vem pelo slot; a ligação (abrir, fechar no X, em "Concluir", no Esc
+ * ou no clique no fundo, devolver o foco) fica em `@lib/admin-dialog`, e o
+ * cabeçalho e o rodapé saem de `dialogHeadMarkup` e `dialogNavMarkup`.
+ */
+import './AdminDialog.styles.scss';
+
+interface Props {
+  /** Id do título do modal (o `<h2>` do `dialogHeadMarkup`). */
+  labelledby: string;
+  class?: string;
+  [attr: `data-${string}`]: string | boolean | undefined;
+}
+
+const { labelledby, class: className, ...attrs } = Astro.props;
+---
+
+<dialog class:list={['admin-dialog', className]} aria-modal="true" aria-labelledby={labelledby} {...attrs}>
+  <div class="admin-dialog__body"><slot /></div>
+</dialog>

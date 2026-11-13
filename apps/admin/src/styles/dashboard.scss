@@ -664,69 +664,6 @@
   margin-top: 0;
 }
 
-.archive__table-wrap {
-  overflow-x: auto;
-  border: 1px solid $admin-divider;
-  border-radius: $admin-radius;
-  background: $admin-sheet;
-}
-
-.archive-table {
-  width: 100%;
-  min-width: 560px;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-.archive-table th {
-  padding: $admin-space-2 $admin-space-3;
-  border-bottom: 1px solid $admin-divider;
-  color: $admin-text-muted;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-align: left;
-}
-
-.archive-table td {
-  padding: $admin-space-1 $admin-space-3;
-  border-bottom: 1px solid $admin-divider-soft;
-  vertical-align: middle;
-}
-
-.archive-table__row {
-  cursor: pointer;
-}
-
-.archive-table__row:hover {
-  background: $admin-bg;
-}
-
-.archive-table__row.is-selected,
-.archive-table__row.is-bulk-selected {
-  background: $admin-row-selected;
-}
-
-.archive-table__check {
-  width: $admin-target;
-}
-
-.archive-table__check input {
-  width: 1.15rem;
-  height: 1.15rem;
-  accent-color: $admin-accent;
-  cursor: pointer;
-}
-
-.archive-table__num {
-  width: 3rem;
-  font-variant-numeric: tabular-nums;
-}
-
-th.archive-table__num,
-td.archive-table__num {
-  text-align: right;
-}
-
 .archive-table__piece {
   display: flex;
   align-items: center;
@@ -773,19 +710,6 @@ td.archive-table__num {
   font-size: 0.75rem;
 }
 
-.archive-table__missing {
-  color: $admin-text-pink;
-}
-
-.archive-table__none,
-.archive-table__empty {
-  color: $admin-text-muted;
-}
-
-.archive-table__empty {
-  padding: $admin-space-4 $admin-space-3;
-}
-
 .archive__statusbar {
   position: sticky;
   bottom: 0;
@@ -801,53 +725,11 @@ td.archive-table__num {
   font-size: 0.875rem;
 }
 
-.archive-dialog {
-  width: min(560px, calc(100vw - #{$admin-space-4 * 2}));
-  max-height: calc(100dvh - #{$admin-space-4 * 2});
-  margin: auto;
-  padding: 0;
-  border: 1px solid $admin-divider;
-  border-radius: $admin-radius;
-  background: $admin-sheet;
-  color: $admin-text;
-}
-
-.archive-dialog::backdrop {
-  background: $admin-backdrop;
-}
-
-.archive-dialog__body {
-  padding: $admin-space-4 $admin-space-5 $admin-space-5;
-}
-
-.archive-dialog__head,
-.archive-dialog__order,
-.archive-dialog__nav {
+.archive-dialog__order {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: $admin-space-2;
-}
-
-.archive-dialog__head h2 {
-  flex: 1;
-  min-width: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-
-.archive-dialog__x {
-  width: $admin-target;
-  height: $admin-target;
-  border: 0;
-  background: transparent;
-  color: $admin-text;
-  font: inherit;
-  font-size: 1.5rem;
-  cursor: pointer;
-}
-
-.archive-dialog__order {
   padding-bottom: $admin-space-3;
   border-bottom: 1px solid $admin-divider-soft;
   font-variant-numeric: tabular-nums;
@@ -861,16 +743,6 @@ td.archive-table__num {
   max-height: 40vh;
   aspect-ratio: auto;
   object-fit: contain;
-}
-
-.archive-dialog__nav {
-  padding-top: $admin-space-3;
-  border-top: 1px solid $admin-divider-soft;
-}
-
-.archive-dialog__done {
-  margin-left: auto;
-  font-weight: 700;
 }
 
 @media (max-width: 768px) {

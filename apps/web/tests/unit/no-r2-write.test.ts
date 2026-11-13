@@ -18,8 +18,11 @@ const BUCKET_TYPES = ['R2Bucket', 'DbBucket'];
 const BUCKET_TYPE = `(?:${BUCKET_TYPES.join('|')})`;
 /** Cast com `as`/`satisfies` para um tipo de bucket (`as R2Bucket`, `satisfies DbBucket`, #253). */
 const AS_CAST = `\\b(?:as|satisfies)\\s+${BUCKET_TYPE}\\b`;
-/** Cast com `<>` para um tipo de bucket (`<R2Bucket>x`, #316). */
-const ANGLE_CAST = `<\\s*${BUCKET_TYPE}\\s*>`;
+/**
+ * Cast com `<>` para um tipo de bucket (`<R2Bucket>x`, #316). O `<` não vem colado num nome, para
+ * não confundir com um argumento genérico (`new Set<R2Bucket>()`, `Promise<R2Bucket>`).
+ */
+const ANGLE_CAST = `(?<![\\w$])<\\s*${BUCKET_TYPE}\\s*>`;
 /** Cast para um tipo de bucket, de qualquer nome e nas duas formas. */
 const BUCKET_CAST = `(?:${AS_CAST}|${ANGLE_CAST})`;
 /**
@@ -96,6 +99,12 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
  * - a variável que recebe uma expressão em que aparece um cast para bucket conta como bucket,
  *   mesmo quando o cast não é o valor dela (`const b = foo(x as R2Bucket);\nb.delete(k)`, ou
  *   `const m = x as R2Bucket[];\nm.delete(k)`): acusa a mais, de propósito (#316);
+ * - formas vizinhas das cobertas não são seguidas (#316): atribuição composta (`b ??= x as
+ *   R2Bucket`), propriedade (`this.b = x as R2Bucket;\nthis.b.put`), declaração múltipla
+ *   (`const a = 1, b = x as R2Bucket`), tipo anotado antes do cast (`const b: Foo = x as R2Bucket`),
+ *   união antes do tipo, com genérico ou entre parênteses (`as undefined | R2Bucket`,
+ *   `as (R2Bucket | undefined)`), linha em branco entre o `=` e o cast e método entre colchetes
+ *   vindo de uma variável (`bucket[PUT](`);
  * - a varredura é por arquivo, então um bucket passado a uma função sem tipo de bucket (aqui ou
  *   noutro pacote) não é seguido;
  * - no cast de um bucket para outro tipo (`(env.R2_BUCKET as Foo).put`), a quebra depois do `as`
@@ -200,7 +209,9 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('const b = x as R2Bucket;\nawait b.get(k);')).toEqual([]);
     expect(r2Writes('const m = x as Map<string, R2Bucket>;\nm.delete(k);')).toEqual([]);
     expect(r2Writes('if (b == x as R2Bucket) {\n  b.delete(k);\n}')).toEqual([]);
-    expect(r2Writes('this.b = x as R2Bucket;\nmap["get"](k);')).toEqual([]);
+    expect(r2Writes('this.b = x as R2Bucket;\nb.put(k, v);')).toEqual([]);
+    expect(r2Writes('const s = new Set<R2Bucket>();\ns.delete(b);')).toEqual([]);
+    expect(r2Writes('const f = (): Promise<R2Bucket> => g();\nf.delete(k);')).toEqual([]);
     expect(r2Writes('const b = (\n  x as Headers\n);\nb.delete(k);')).toEqual([]);
   });
 

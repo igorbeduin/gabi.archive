@@ -236,49 +236,6 @@
   min-height: 0;
 }
 
-.board__list {
-  overflow: auto;
-  padding: $admin-space-4 $admin-space-5 $admin-space-6;
-}
-
-.board__card {
-  position: relative;
-  border: 1px solid $admin-divider;
-  border-radius: $admin-radius;
-  overflow: hidden;
-  background: $admin-sheet;
-}
-
-.board__card.is-selected {
-  border-color: $admin-accent;
-  box-shadow: 0 0 0 1px $admin-accent;
-}
-
-.board__card-hit {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-
-.board__card picture {
-  display: block;
-  width: 100%;
-}
-
-.board__card img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  background: $admin-divider-soft;
-}
-
 .board__card-empty {
   display: grid;
   place-items: center;
@@ -287,67 +244,6 @@
   background: $admin-bg;
   color: $admin-text-muted;
   font-size: 0.8rem;
-}
-
-.board__card-title {
-  padding: $admin-space-2 $admin-space-3 2px;
-  font-size: 0.9rem;
-  font-weight: 400;
-}
-
-.board__card-meta {
-  padding: 0 $admin-space-3 $admin-space-3;
-  font-size: 0.8rem;
-  color: $admin-text-muted;
-}
-
-.board__card-actions {
-  position: absolute;
-  top: $admin-space-2;
-  right: $admin-space-2;
-  display: flex;
-  gap: $admin-space-1;
-}
-
-.board__card-actions button {
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid $admin-border-field;
-  border-radius: 4px;
-  background: $admin-sheet;
-  color: $admin-text;
-  cursor: pointer;
-}
-
-.board__list--tracks {
-  display: flex;
-  flex-direction: column;
-  gap: $admin-space-2;
-}
-
-.board__card--track .board__card-hit {
-  display: grid;
-  grid-template-columns: 2rem 1fr;
-  grid-template-rows: auto auto;
-  align-items: center;
-  padding: $admin-space-2 4.5rem $admin-space-2 $admin-space-3;
-}
-
-.board__card--track .board__card-title,
-.board__card--track .board__card-meta {
-  grid-column: 2;
-  padding: 0;
-}
-
-.board__card-index {
-  grid-row: 1 / span 2;
-  color: $admin-text-muted;
-  font-size: 0.8rem;
-}
-
-.board__card--track .board__card-actions {
-  top: 50%;
-  transform: translateY(-50%);
 }
 
 .board__empty {
@@ -367,6 +263,15 @@
   font-size: 0.875rem;
 }
 
+// Rótulo visível de um campo da barra (Reprodução da Música, #413).
+.board__field {
+  display: flex;
+  align-items: center;
+  gap: $admin-space-2;
+  font-size: 0.875rem;
+  color: $admin-text-muted;
+}
+
 .board__upload input {
   display: none;
 }
@@ -375,23 +280,10 @@
   width: 100%;
 }
 
-.board__inspector {
-  border-left: 1px solid $admin-divider;
-  overflow: auto;
-  padding: $admin-space-5 $admin-space-4 $admin-space-6;
-  background: $admin-sheet;
-}
-
 .inspector {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
-}
-
-.inspector__empty {
-  color: $admin-text-muted;
-  font-size: 0.9rem;
-  padding-top: $admin-space-4;
 }
 
 .inspector__preview picture {
@@ -489,8 +381,8 @@
 
 .board__toast {
   position: fixed;
-  // Nos quadros com modal (Acervo, Colagens, Branding e Trabalhos) o toast é um popover (camada
-  // de cima, acima do modal): sem o centro do navegador.
+  // Nos quadros com modal (Acervo, Colagens, Branding, Trabalhos e Música) o toast é um popover
+  // (camada de cima, acima do modal): sem o centro do navegador.
   inset: auto $admin-space-5 $admin-space-5 auto;
   margin: 0;
   padding: $admin-space-3 $admin-space-4;
@@ -510,7 +402,8 @@
   transform: none;
 }
 
-// --- Quadros em tabela + modal: Acervo (#379), Colagens (#411), Branding e Trabalhos (#412) ---
+// --- Quadros em tabela + modal: Acervo (#379), Colagens (#411), Branding e Trabalhos (#412) e
+// Música (#413) ---
 
 // Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página.
 .board--table {
@@ -756,11 +649,6 @@
 
   .board__body {
     grid-template-columns: 1fr;
-  }
-
-  .board__inspector {
-    border-left: 0;
-    border-top: 1px solid $admin-divider;
   }
 
   .board__tools {

@@ -1,40 +1,46 @@
 ---
-import { isR2Active } from '@gabi/catalog';
-import { MODE_LABELS } from '@lib/music-board';
-
-const hasR2 = isR2Active();
+import { MODE_LABELS, MUSIC_DIALOG_TITLE_ID } from '@lib/music-board';
+import AdminDialog from '@ui/AdminDialog/AdminDialog.astro';
+import DataTable from '@ui/DataTable/DataTable.astro';
 ---
 
-<div class="board" data-music-board>
+<div class="board board--table" data-music-board>
   <header class="board__toolbar">
     <div class="board__heading">
       <h1>Música</h1>
       <p>Faixas do player do site — ordem, modo de reprodução e créditos.</p>
     </div>
     <div class="board__status">
-      <span class="board__badge" data-total-count>0</span>
-      <span class={`board__badge board__badge--r2 ${hasR2 ? 'is-connected' : ''}`} data-r2-status>
-        {hasR2 ? 'R2 Conectado' : 'R2 off'}
-      </span>
+      <span class="board__badge" data-total-count></span>
     </div>
     <div class="board__tools">
-      <select class="board__select" data-field="mode" aria-label="Modo de reprodução">
-        {Object.entries(MODE_LABELS).map(([value, label]) => <option value={value}>{label}</option>)}
-      </select>
+      <label class="board__field">
+        Reprodução
+        <select class="board__select" data-field="mode" disabled>
+          {Object.entries(MODE_LABELS).map(([value, label]) => <option value={value}>{label}</option>)}
+        </select>
+      </label>
       <label class="board__btn board__upload">
-        Enviar faixas
-        <input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" multiple data-upload-input />
+        Enviar faixa
+        <input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" multiple data-upload-input disabled />
       </label>
       <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
     </div>
   </header>
 
-  <div class="board__body">
-    <div class="board__list board__list--tracks" data-list></div>
-    <aside class="board__inspector" data-inspector></aside>
+  <div class="board__main">
+    <DataTable label="Tabela de faixas da Música" data-list />
+    <div class="board__statusbar">
+      <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
+      <span role="status" data-save-status></span>
+    </div>
   </div>
 
-  <div class="board__toast" data-toast role="status"></div>
+  <AdminDialog labelledby={MUSIC_DIALOG_TITLE_ID} data-track-dialog>
+    <div data-inspector></div>
+  </AdminDialog>
+
+  <div class="board__toast" data-toast role="status" popover="manual"></div>
 </div>
 
 <script>

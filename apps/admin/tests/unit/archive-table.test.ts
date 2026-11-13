@@ -2,15 +2,17 @@ import type { ArchiveItem, ArchiveManifest } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   archiveFilterCounts,
-  countArchiveChanges,
   deletePiecesLabel,
   matchesArchiveFilter,
+  selectedLabel,
+} from '../../src/lib/archive-table';
+import {
+  countListChanges,
   neighborId,
   positionLabel,
   saveLabel,
-  selectedLabel,
   unsavedLabel,
-} from '../../src/lib/archive-table';
+} from '../../src/lib/data-table';
 
 /** #379 — filtros do que falta, contagem de alterações e navegação do modal do Acervo. */
 
@@ -65,7 +67,7 @@ describe('alterações não salvas', () => {
   const base = manifestOf([piece('a'), piece('b'), piece('c')]);
 
   it('nada mudou: zero', () => {
-    expect(countArchiveChanges(base, structuredClone(base))).toBe(0);
+    expect(countListChanges(base, structuredClone(base))).toBe(0);
   });
 
   it('cada peça editada, nova ou apagada conta uma; a ordem conta uma', () => {
@@ -75,15 +77,15 @@ describe('alterações não salvas', () => {
     delete current.items.c;
     current.order = ['d', 'b', 'a'];
     // a editada, d nova, c apagada, e b antes de a.
-    expect(countArchiveChanges(base, current)).toBe(4);
+    expect(countListChanges(base, current)).toBe(4);
   });
 
   it('desfazer a edição volta a zero', () => {
     const current = structuredClone(base);
     current.order = ['b', 'a', 'c'];
-    expect(countArchiveChanges(base, current)).toBe(1);
+    expect(countListChanges(base, current)).toBe(1);
     current.order = ['a', 'b', 'c'];
-    expect(countArchiveChanges(base, current)).toBe(0);
+    expect(countListChanges(base, current)).toBe(0);
   });
 
   it('rótulos no singular e no plural', () => {

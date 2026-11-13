@@ -83,6 +83,13 @@ export function showToast(root: HTMLElement, message: string, durationMs = 2600)
   if (!(toast instanceof HTMLElement)) {
     return;
   }
+  // Toast em popover (quadros com modal, #379): sobe para a camada de cima, acima do modal aberto.
+  if (toast.hasAttribute('popover') && typeof toast.showPopover === 'function') {
+    if (toast.matches(':popover-open')) {
+      toast.hidePopover();
+    }
+    toast.showPopover();
+  }
   // Um toast anterior não pode esconder este antes da hora.
   window.clearTimeout(toastTimers.get(toast));
   toast.textContent = message;

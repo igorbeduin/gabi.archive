@@ -2,7 +2,9 @@
  * Markup da tabela do admin (#379), para o `DataTable.astro` e os quadros que o usam.
  *
  * As linhas chegam prontas (cada quadro sabe as suas colunas) e já escapadas por
- * quem as monta; aqui só o cabeçalho, a legenda e a linha de "vazio".
+ * quem as monta; aqui só o cabeçalho, a legenda e a linha de "vazio". Também a lógica
+ * pura comum aos quadros em tabela + modal (contagem de alterações, rótulos do Salvar,
+ * posição e Anterior/Próxima), sem DOM, para o teste unitário.
  */
 import { escapeHtml } from './board-ui';
 
@@ -30,6 +32,19 @@ function headerCell({ label, className, hiddenLabel }: DataTableColumn): string 
   return `<th scope="col"${cls}>${content}</th>`;
 }
 
+/**
+ * Célula da coluna Peça (#379, #411): o botão que abre o modal (o caminho do teclado), com a
+ * miniatura (`thumb`, já montada), o título e o id. `id` e `title` chegam já escapados.
+ */
+export function pieceCellMarkup(id: string, title: string, thumb: string, contain = false): string {
+  return [
+    `<td><button type="button" class="data-table__piece" data-action="select" data-id="${id}">`,
+    `<span class="data-table__thumb${contain ? ' data-table__thumb--contain' : ''}">${thumb}</span>`,
+    `<span class="data-table__name"><span data-item-title>${title}</span><span class="data-table__id">${id}</span></span>`,
+    '</button></td>',
+  ].join('');
+}
+
 export function dataTableMarkup({ caption, columns, rows, emptyLabel }: DataTableOptions): string {
   const body =
     rows ||
@@ -39,4 +54,73 @@ export function dataTableMarkup({ caption, columns, rows, emptyLabel }: DataTabl
       <thead><tr>${columns.map(headerCell).join('')}</tr></thead>
       <tbody>${body}</tbody>
     </table>`;
+}
+
+/** Lista ordenada de um quadro (o `order` + `items` dos manifestos do admin). */
+export interface OrderedList {
+  order: readonly string[];
+  items: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Alterações entre o que foi carregado (ou salvo por último) e a lista atual (#379): cada item
+ * novo, apagado ou editado conta um, e a ordem dos que ficaram, se mudou, conta mais um. Desfazer
+ * a edição volta a zero.
+ */
+export function countListChanges(base: OrderedList, current: OrderedList): number {
+  const ids = new Set([...Object.keys(base.items), ...Object.keys(current.items)]);
+  let changes = 0;
+  for (const id of ids) {
+    const before = base.items[id];
+    const after = current.items[id];
+    if (!before || !after || JSON.stringify(before) !== JSON.stringify(after)) {
+      changes += 1;
+    }
+  }
+  const kept = (order: readonly string[], other: OrderedList) =>
+    order.filter((id) => other.items[id]);
+  if (kept(base.order, current).join('\n') !== kept(current.order, base).join('\n')) {
+    changes += 1;
+  }
+  return changes;
+}
+
+const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+
+/** Texto do Salvar do cabeçalho, com a contagem de alterações. */
+export function saveLabel(changes: number): string {
+  return changes > 0 ? `Salvar ${changes} ${plural(changes, 'alteração', 'alterações')}` : 'Salvar';
+}
+
+/** Texto da barra fixa do pé. */
+export function unsavedLabel(changes: number): string {
+  return `${changes} ${plural(changes, 'alteração não salva', 'alterações não salvas')}`;
+}
+
+/** "Posição N de M" na ordem do catálogo. */
+export function positionLabel(order: readonly string[], id: string): string {
+  return `Posição ${order.indexOf(id) + 1} de ${order.length}`;
+}
+
+/**
+ * O item anterior (`-1`) ou o próximo (`1`) entre os visíveis, seguindo a ordem do catálogo. O
+ * item aberto pode ter saído da lista visível (ex.: ganhou data em "Sem data"): a busca parte da
+ * posição dele no catálogo. Sem vizinho, `null`.
+ */
+export function neighborId(
+  order: readonly string[],
+  visible: ReadonlySet<string>,
+  id: string,
+  dir: -1 | 1
+): string | null {
+  const start = order.indexOf(id);
+  if (start < 0) {
+    return null;
+  }
+  for (let i = start + dir; i >= 0 && i < order.length; i += dir) {
+    if (visible.has(order[i])) {
+      return order[i];
+    }
+  }
+  return null;
 }

@@ -5,43 +5,69 @@ import {
   parseColagensManifest,
   resolveMediaImageUrl,
 } from '@gabi/catalog';
+// Imports relativos, como o `site-board.ts`: o teste unitário importa o markup daqui.
 import {
   type BaseVersion,
   fetchCatalogFromR2,
   pruneMedia,
   putCatalog,
-  reindexDatabase,
   uploadMedia,
-} from '@lib/admin-api';
+} from './admin-api';
 import {
-  escapeHtml,
-  leftoverMediaToast,
-  moveId,
-  SAVED_TOAST,
-  showToast,
-  uniqueId,
-} from '@lib/board-ui';
-import { uploadColagensPiece } from '@lib/colagens-upload';
-import { documentVersion } from '@lib/document-version';
-import { createMediaJanitor } from '@lib/media-janitor';
-import { readImageSize } from '@lib/media-keys';
-import { encodeWebp } from '@lib/still-upload';
-import { reindexAfterSave } from './index-update';
+  bindAdminDialog,
+  DIALOG_STEP_BUTTONS,
+  dialogHeadMarkup,
+  dialogNavMarkup,
+  dialogOrderMarkup,
+} from './admin-dialog';
+import { escapeHtml, showToast, uniqueId } from './board-ui';
+import { uploadColagensPiece } from './colagens-upload';
+import {
+  countListChanges,
+  type DataTableColumn,
+  dataTableMarkup,
+  pieceCellMarkup,
+  positionLabel,
+} from './data-table';
+import { documentVersion } from './document-version';
+import { createMediaJanitor } from './media-janitor';
+import { readImageSize } from './media-keys';
+import { encodeWebp } from './still-upload';
+import {
+  focusRow,
+  moveInDialog,
+  requireEl,
+  rowAfterRemoval,
+  saveAndPrune,
+  setR2Status,
+  stepInDialog,
+  syncSaveControls,
+} from './table-board';
 
-function requireEl(root: HTMLElement, selector: string): HTMLElement {
-  const el = root.querySelector(selector);
-  if (!(el instanceof HTMLElement)) {
-    throw new Error(`Missing ${selector}`);
-  }
-  return el;
+/**
+ * Quadro das Colagens (#411): tabela na largura toda e edição da peça num modal, no padrão do
+ * Acervo (#379). Cada peça só tem arquivo e título (#407): a posição no palco se ajusta
+ * arrastando na página /colagens. O markup é puro (sem DOM), para o teste unitário; o modal só
+ * edita o estado local, e o Salvar do cabeçalho grava no R2.
+ */
+
+export const COLAGENS_COLUMNS: readonly DataTableColumn[] = [
+  { label: 'Nº', className: 'data-table__num' },
+  { label: 'Peça' },
+];
+
+/** Id do título do modal (o `labelledby` do `AdminDialog` no `ColagensBoard.astro`). */
+export const COLAGENS_DIALOG_TITLE_ID = 'colagens-dialog-title';
+
+export const STAGE_POSITION_HINT = 'A posição no palco se ajusta arrastando na página /colagens.';
+
+/** Peça nova ainda sem arquivo: o save recusa até o envio. */
+export function isPendingPiece(item: ColagensItem): boolean {
+  return item.key.endsWith('/pending.jpg');
 }
 
-function emptyManifest(): ColagensManifest {
-  return { version: 1, catalog: 'colagens', order: [], items: {} };
-}
-
-function previewSrc(item: ColagensItem): string {
-  if (item.key.endsWith('/pending.jpg')) {
+export function previewSrc(item: ColagensItem): string {
+  if (isPendingPiece(item)) {
     return '';
   }
   try {
@@ -51,128 +77,277 @@ function previewSrc(item: ColagensItem): string {
   }
 }
 
+/** Imagem da peça; o alt é o título (#384). */
+export function piecePreviewMarkup(item: ColagensItem, emptyLabel: string, lazy = false): string {
+  const src = previewSrc(item);
+  if (!src) {
+    return `<div class="board__card-empty">${escapeHtml(emptyLabel)}</div>`;
+  }
+  const size = `width="${item.width}" height="${item.height}"`;
+  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title || item.id)}" ${size}${lazy ? ' loading="lazy"' : ''} />`;
+}
+
+/** Linha da tabela: Nº (posição no catálogo) e Peça (miniatura inteira, título e id). */
+export function colagensRowMarkup(item: ColagensItem, position: number, selected: boolean): string {
+  const id = escapeHtml(item.id);
+  const title = escapeHtml(item.title || item.id);
+  return [
+    `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${id}">`,
+    `<td class="data-table__num">${position}</td>`,
+    pieceCellMarkup(id, title, piecePreviewMarkup(item, 'Sem arquivo', true), true),
+    '</tr>',
+  ].join('');
+}
+
+/** Ficha da peça no modal: posição, ↑ ↓ e Apagar; prévia, arquivo, título e a dica do palco. */
+export function colagensDialogMarkup(item: ColagensItem, order: readonly string[]): string {
+  const hasFile = Boolean(previewSrc(item));
+  // Sem quebras de linha nem recuo dentro do markup: é texto que vai inteiro para o bundle.
+  return [
+    '<form class="inspector" data-inspector-form>',
+    dialogHeadMarkup(COLAGENS_DIALOG_TITLE_ID, item.title || item.id),
+    dialogOrderMarkup(positionLabel(order, item.id), 'Apagar peça'),
+    `<div class="inspector__preview" data-preview>${piecePreviewMarkup(item, 'Envie o arquivo')}</div>`,
+    `<label class="inspector__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
+    '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" /></label>',
+    '<label class="inspector__label">Título',
+    `<input type="text" data-field="title" value="${escapeHtml(item.title)}" /></label>`,
+    `<p class="inspector__hint" data-stage-hint>${escapeHtml(STAGE_POSITION_HINT)}</p>`,
+    `<p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
+    dialogNavMarkup(DIALOG_STEP_BUTTONS),
+    '</form>',
+  ].join('');
+}
+
+type Action = () => void | Promise<void>;
+
 export async function mountColagensBoard(root: HTMLElement): Promise<void> {
-  let loadError = false;
-  let manifest: ColagensManifest = emptyManifest();
+  let manifest: ColagensManifest | null = null;
+  /** O que o R2 tinha na carga ou no último save: a base da contagem de alterações. */
+  let baseline: ColagensManifest | null = null;
   /** Versão do manifesto que esta aba carregou ou salvou por último (#93). */
   let baseVersion: BaseVersion = null;
   const janitor = createMediaJanitor(pruneMedia);
+  /** Peça aberta no modal. */
   let selectedId: string | null = null;
+  /** Linha que abriu o modal: o foco volta para ela ao fechar. */
+  let openerId: string | null = null;
   let search = '';
-  let dirty = false;
   let saving = false;
+  let savedOnce = false;
+  /** Save que deixou arquivos antigos no bucket ou o índice sem atualizar: o Salvar fica ligado. */
+  let pendingPrune = false;
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
+  // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
+  const dialog = bindAdminDialog(requireEl<HTMLDialogElement>(root, '[data-piece-dialog]'), () => {
+    const back = openerId;
+    selectedId = null;
+    openerId = null;
+    inspectorEl.innerHTML = '';
+    renderList();
+    focusRow(listEl, back);
+  });
+  const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
+  const newBtn = requireEl<HTMLButtonElement>(root, '[data-action="new"]');
+  const saveStatus = requireEl(root, '[data-save-status]');
   const countEl = root.querySelector('[data-total-count]');
+  const r2StatusEl = root.querySelector('[data-r2-status]');
   const searchInput = root.querySelector('[data-search-input]');
-  const saveBtn = root.querySelector('[data-action="save"]');
-  const newBtn = root.querySelector('[data-action="new"]');
 
-  function markDirty(next = true) {
-    dirty = next;
-    if (saveBtn instanceof HTMLButtonElement) {
-      saveBtn.disabled = saving || !dirty || loadError;
-    }
-    if (newBtn instanceof HTMLButtonElement) {
-      newBtn.disabled = loadError;
-    }
+  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
+
+  function changeCount(): number {
+    return manifest && baseline ? countListChanges(baseline, manifest) : 0;
   }
 
-  async function loadCatalog() {
-    try {
-      // Manifesto antigo com `background`: o céu entra como peça e o próximo
-      // save grava sem o campo (#34).
-      const raw = await fetchCatalogFromR2('colagens');
-      manifest = migrateColagensBackground(parseColagensManifest(raw));
-      baseVersion = await documentVersion(raw);
-      janitor.reset({ colagens: manifest });
-      loadError = false;
-    } catch {
-      loadError = true;
-      manifest = emptyManifest();
-      selectedId = null;
-    }
+  function syncSaveState() {
+    newBtn.disabled = !manifest;
+    syncSaveControls(saveBtn, saveStatus, {
+      changes: changeCount(),
+      saving,
+      loaded: Boolean(manifest),
+      pendingPrune,
+      savedOnce,
+    });
   }
 
   function visibleIds(): string[] {
+    const current = manifest;
+    if (!current) {
+      return [];
+    }
     const q = search.trim().toLowerCase();
-    return manifest.order.filter((id) => {
-      const item = manifest.items[id];
+    return current.order.filter((id) => {
+      const item = current.items[id];
       if (!item) {
         return false;
       }
-      if (!q) {
-        return true;
-      }
-      return [item.title, item.id].join(' ').toLowerCase().includes(q);
+      return !q || [item.title, item.id].join(' ').toLowerCase().includes(q);
     });
   }
 
   function renderList() {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
     if (countEl) {
-      countEl.textContent = String(loadError ? 0 : manifest.order.length);
+      countEl.textContent = String(current.order.length);
     }
-
-    if (loadError) {
-      listEl.innerHTML = `<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" data-action="retry">Tentar de novo</button></div>`;
-      return;
-    }
-
-    const ids = visibleIds();
-    listEl.innerHTML = ids
-      .map((id) => {
-        const item = manifest.items[id];
-        if (!item) {
-          return '';
-        }
-        const src = previewSrc(item);
-        const selected = id === selectedId ? ' is-selected' : '';
-        const label = item.title || item.id;
-        return `<article class="board__card${selected}" data-item="${escapeHtml(id)}">
-          <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
-            ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}" />` : '<div class="board__card-empty">Sem arquivo</div>'}
-            <h2 class="board__card-title" data-item-title>${escapeHtml(label)}</h2>
-            <p class="board__card-meta">${item.width}×${item.height}</p>
-          </button>
-          <div class="board__card-actions">
-            <button type="button" data-action="move-up" data-id="${escapeHtml(id)}" aria-label="Mover para cima">↑</button>
-            <button type="button" data-action="move-down" data-id="${escapeHtml(id)}" aria-label="Mover para baixo">↓</button>
-          </div>
-        </article>`;
-      })
+    const position = new Map(current.order.map((id, index) => [id, index + 1]));
+    const rows = visibleIds()
+      .map((id) =>
+        colagensRowMarkup(
+          current.items[id] as ColagensItem,
+          position.get(id) ?? 0,
+          id === selectedId
+        )
+      )
       .join('');
+    listEl.innerHTML = dataTableMarkup({
+      caption: 'Peças das Colagens, na ordem do catálogo',
+      columns: COLAGENS_COLUMNS,
+      rows,
+      emptyLabel: 'Nenhuma peça aqui.',
+    });
   }
 
-  function renderInspector() {
-    const item = selectedId ? manifest.items[selectedId] : null;
-    if (!item) {
-      inspectorEl.innerHTML = `<div class="inspector__empty" data-inspector-empty>
-        <p>Selecione um item ou crie um novo.</p>
-      </div>`;
+  /** Tudo o que depende da lista: tabela e Salvar. */
+  function refresh() {
+    renderList();
+    syncSaveState();
+  }
+
+  function renderLoadError() {
+    if (countEl) {
+      countEl.textContent = '0';
+    }
+    listEl.innerHTML =
+      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
+    syncSaveState();
+  }
+
+  /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
+  function renderInspector(focusAction?: string) {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    inspectorEl.innerHTML = item && manifest ? colagensDialogMarkup(item, manifest.order) : '';
+    if (focusAction) {
+      inspectorEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
+    }
+  }
+
+  function openPiece(id: string) {
+    if (!manifest?.items[id]) {
       return;
     }
-
-    const src = previewSrc(item);
-    inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
-      <div class="inspector__preview">
-        ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title || item.id)}" />` : '<div class="board__card-empty">Envie o arquivo</div>'}
-      </div>
-      <label class="inspector__label">Arquivo
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
-      </label>
-      <label class="inspector__label">Título
-        <input type="text" data-field="title" value="${escapeHtml(item.title)}" />
-      </label>
-      <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
-      <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
-    </form>`;
+    selectedId = id;
+    renderInspector();
+    renderList();
+    if (!dialog.isOpen) {
+      openerId = id;
+      dialog.open();
+    }
   }
 
-  function select(id: string | null) {
-    selectedId = id;
+  function movePiece(dir: -1 | 1) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    if (!next) {
+      return;
+    }
+    manifest = { ...manifest, order: next };
+    refresh();
+    toast('Ordem atualizada.');
+  }
+
+  function step(dir: -1 | 1, action: string) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, toast);
+    if (!next) {
+      return;
+    }
+    selectedId = next;
+    renderInspector(action);
     renderList();
-    renderInspector();
+  }
+
+  /** "Nova peça" cria a peça no topo da lista e já abre o modal dela. */
+  function addPiece() {
+    if (!manifest) {
+      return;
+    }
+    const taken = new Set(Object.keys(manifest.items));
+    const id = uniqueId(`piece-${Date.now().toString(36)}`, taken);
+    const item: ColagensItem = {
+      id,
+      key: 'colagens/pending.jpg',
+      title: 'Nova peça',
+      width: 1,
+      height: 1,
+      ext: 'jpg',
+    };
+    manifest = {
+      ...manifest,
+      order: [id, ...manifest.order],
+      items: { ...manifest.items, [id]: item },
+    };
+    refresh();
+    openPiece(id);
+    toast('Preencha os dados e envie o arquivo.');
+  }
+
+  function deleteOpenPiece() {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    if (!manifest || !item) {
+      return;
+    }
+    if (!window.confirm(`Apagar “${item.title || item.id}”?`)) {
+      return;
+    }
+    // O foco volta para a peça que ficou no lugar da apagada.
+    openerId = rowAfterRemoval(manifest.order, item.id);
+    const items = { ...manifest.items };
+    delete items[item.id];
+    manifest = { ...manifest, order: manifest.order.filter((entry) => entry !== item.id), items };
+    dialog.close();
+    refresh();
+    toast('Peça removida da lista. Salve para gravar.');
+  }
+
+  async function save() {
+    const current = manifest;
+    if (saving || !current) {
+      return;
+    }
+    const pending = current.order.some((id) => {
+      const item = current.items[id];
+      return item ? isPendingPiece(item) : false;
+    });
+    if (pending) {
+      toast('Envie o arquivo de cada peça nova antes de salvar.');
+      return;
+    }
+    saving = true;
+    syncSaveState();
+    const retry = await saveAndPrune(
+      async () => {
+        parseColagensManifest(current);
+        baseVersion = await putCatalog('colagens', current, baseVersion);
+        baseline = structuredClone(current);
+        savedOnce = true;
+      },
+      () => janitor.afterSave({ colagens: current }),
+      toast
+    );
+    pendingPrune = retry ?? pendingPrune;
+    saving = false;
+    syncSaveState();
   }
 
   async function replaceFile(item: ColagensItem, file: File) {
@@ -191,156 +366,88 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     if (!item.title) {
       item.title = item.id;
     }
-    markDirty();
-    renderList();
-    renderInspector();
-    showToast(root, 'Arquivo enviado.');
+    // A prévia aparece e o rótulo do campo passa de "Enviar arquivo" para "Trocar arquivo".
+    if (item.id === selectedId) {
+      renderInspector();
+    }
+    refresh();
+    toast('Arquivo enviado.');
   }
 
-  root.addEventListener('click', async (event) => {
-    const target = (event.target as HTMLElement).closest('[data-action]');
-    if (!(target instanceof HTMLElement)) {
+  async function loadFromR2() {
+    try {
+      // Manifesto antigo com `background`: o céu entra como peça e o próximo
+      // save grava sem o campo (#34).
+      const raw = await fetchCatalogFromR2('colagens');
+      manifest = migrateColagensBackground(parseColagensManifest(raw));
+      baseline = structuredClone(manifest);
+      baseVersion = await documentVersion(raw);
+      janitor.reset({ colagens: manifest });
+      pendingPrune = false;
+      setR2Status(r2StatusEl, true);
+      refresh();
+    } catch {
+      manifest = null;
+      baseline = null;
+      selectedId = null;
+      setR2Status(r2StatusEl, false);
+      renderLoadError();
+    }
+  }
+
+  const actions: Record<string, Action> = {
+    'move-up': () => movePiece(-1),
+    'move-down': () => movePiece(1),
+    prev: () => step(-1, 'prev'),
+    next: () => step(1, 'next'),
+    new: addPiece,
+    delete: deleteOpenPiece,
+    save,
+  };
+
+  root.addEventListener('click', (event) => {
+    const el = event.target as HTMLElement;
+    const target = el.closest('[data-action]');
+    if (target instanceof HTMLElement) {
+      const action = target.dataset.action ?? '';
+      if (action === 'retry') {
+        void loadFromR2();
+      } else if (action === 'select') {
+        openPiece(target.dataset.id ?? '');
+      } else if (manifest && actions[action]) {
+        void actions[action]();
+      }
       return;
     }
-    const action = target.dataset.action;
-    const id = target.dataset.id || selectedId;
-
-    if (action === 'retry') {
-      await loadCatalog();
-      markDirty(false);
-      renderList();
-      renderInspector();
-      return;
-    }
-
-    if (action === 'select' && id) {
-      select(id);
-      return;
-    }
-
-    if (action === 'move-up' || action === 'move-down') {
-      if (!id || loadError) {
-        return;
-      }
-      const next = moveId(manifest.order, id, action === 'move-up' ? -1 : 1);
-      if (next === manifest.order) {
-        return;
-      }
-      manifest = { ...manifest, order: next };
-      markDirty();
-      renderList();
-      showToast(root, 'Ordem atualizada.');
-      return;
-    }
-
-    if (action === 'new') {
-      if (loadError) {
-        return;
-      }
-      const taken = new Set(Object.keys(manifest.items));
-      const id = uniqueId(`piece-${Date.now().toString(36)}`, taken);
-      const item: ColagensItem = {
-        id,
-        key: 'colagens/pending.jpg',
-        title: 'Nova peça',
-        width: 1,
-        height: 1,
-        ext: 'jpg',
-      };
-      manifest = {
-        ...manifest,
-        order: [id, ...manifest.order],
-        items: { ...manifest.items, [id]: item },
-      };
-      markDirty();
-      select(id);
-      showToast(root, 'Preencha os dados e envie o arquivo.');
-      return;
-    }
-
-    if (action === 'delete' && selectedId) {
-      const item = manifest.items[selectedId];
-      if (!item) {
-        return;
-      }
-      if (!window.confirm(`Apagar “${item.title || item.id}”?`)) {
-        return;
-      }
-      const items = { ...manifest.items };
-      delete items[selectedId];
-      manifest = {
-        ...manifest,
-        order: manifest.order.filter((entry) => entry !== selectedId),
-        items,
-      };
-      markDirty();
-      select(null);
-      showToast(root, 'Item removido da lista. Salve para persistir.');
-      return;
-    }
-
-    if (action === 'save') {
-      if (saving || loadError) {
-        return;
-      }
-      const missingFile = manifest.order.some((entry) =>
-        manifest.items[entry]?.key.endsWith('/pending.jpg')
-      );
-      if (missingFile) {
-        showToast(root, 'Envie o arquivo de cada item novo antes de salvar.');
-        return;
-      }
-      saving = true;
-      markDirty(dirty);
-      try {
-        parseColagensManifest(manifest);
-        baseVersion = await putCatalog('colagens', manifest, baseVersion);
-        // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
-        await reindexAfterSave(reindexDatabase);
-        // Só depois do documento novo gravado: o que saiu dele sai do bucket.
-        const leftover = await janitor.afterSave({ colagens: manifest });
-        markDirty(leftover.length > 0);
-        renderList();
-        showToast(
-          root,
-          leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
-          leftover.length ? 10000 : undefined
-        );
-      } catch (err) {
-        showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
-      } finally {
-        saving = false;
-        markDirty(dirty);
-      }
+    // A linha inteira abre a peça; o botão da coluna Peça é o caminho do teclado.
+    const row = el.closest('tr[data-item]');
+    if (row instanceof HTMLElement && row.dataset.item) {
+      openPiece(row.dataset.item);
     }
   });
 
+  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
+
   root.addEventListener('input', (event) => {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement)) {
+    if (!(field instanceof HTMLInputElement) || field.type === 'file') {
       return;
     }
-
     if (field.matches('[data-search-input]')) {
       search = field.value;
       renderList();
       return;
     }
-
-    const item = selectedId ? manifest.items[selectedId] : null;
-    if (!item) {
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
+    if (!item || field.dataset.field !== 'title') {
       return;
     }
-
-    const name = field.dataset.field;
-    if (name === 'title') {
-      item.title = field.value;
-      markDirty();
-      const titleNode = listEl.querySelector(`[data-item="${item.id}"] [data-item-title]`);
-      if (titleNode) {
-        titleNode.textContent = item.title || item.id;
-      }
+    item.title = field.value;
+    const heading = inspectorEl.querySelector('[data-dialog-title]');
+    if (heading) {
+      heading.textContent = item.title || item.id;
     }
+    refresh();
   });
 
   root.addEventListener('change', async (event) => {
@@ -349,14 +456,14 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       return;
     }
     const file = field.files?.[0];
-    const item = selectedId ? manifest.items[selectedId] : null;
+    const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!file || !item) {
       return;
     }
     try {
       await replaceFile(item, file);
     } catch (err) {
-      showToast(root, err instanceof Error ? err.message : 'Falha no upload.');
+      toast(err instanceof Error ? err.message : 'Falha no upload.');
     }
   });
 
@@ -364,8 +471,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     searchInput.value = '';
   }
 
-  await loadCatalog();
-  markDirty(false);
-  renderList();
-  renderInspector();
+  syncSaveState();
+  await loadFromR2();
 }

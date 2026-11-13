@@ -1,5 +1,6 @@
 // Casca e quadros do admin no tema claro "Mesa de luz" (#378). Tokens e regras de uso em
 // `_admin-tokens.scss` e `apps/admin/DESIGN.md`: nenhuma cor literal aqui.
+@use 'sass:meta';
 @use 'admin-tokens' as *;
 
 .admin-app {
@@ -238,13 +239,6 @@
 .board__list {
   overflow: auto;
   padding: $admin-space-4 $admin-space-5 $admin-space-6;
-}
-
-.board__list--thumbs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: $admin-space-3;
-  align-content: start;
 }
 
 .board__list--hover {
@@ -580,7 +574,8 @@
 
 .board__toast {
   position: fixed;
-  // O toast do Acervo é um popover (camada de cima, acima do modal): sem o centro do navegador.
+  // Nos quadros com modal (Acervo, Colagens) o toast é um popover (camada de cima, acima do
+  // modal): sem o centro do navegador.
   inset: auto $admin-space-5 $admin-space-5 auto;
   margin: 0;
   padding: $admin-space-3 $admin-space-4;
@@ -600,14 +595,14 @@
   transform: none;
 }
 
-// --- Acervo: Tabela, filtros do que falta e modal (#379) ---
+// --- Quadros em tabela + modal: Acervo (#379), Colagens (#411) ---
 
 // Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página.
-.board--archive {
+.board--table {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.archive__main {
+.board__main {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
@@ -664,53 +659,7 @@
   margin-top: 0;
 }
 
-.archive-table__piece {
-  display: flex;
-  align-items: center;
-  gap: $admin-space-3;
-  width: 100%;
-  min-height: $admin-target;
-  padding: $admin-space-1 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.archive-table__thumb {
-  flex: none;
-  width: 36px;
-  height: 48px;
-}
-
-.archive-table__thumb picture,
-.archive-table__thumb img,
-.archive-table__thumb .board__card-empty {
-  display: block;
-  width: 36px;
-  height: 48px;
-  min-height: 0;
-  aspect-ratio: auto;
-  object-fit: cover;
-  border-radius: 2px;
-  background: $admin-divider-soft;
-  font-size: 0;
-}
-
-.archive-table__name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.archive-table__id {
-  color: $admin-text-muted;
-  font-size: 0.75rem;
-}
-
-.archive__statusbar {
+.board__statusbar {
   position: sticky;
   bottom: 0;
   display: flex;
@@ -725,21 +674,7 @@
   font-size: 0.875rem;
 }
 
-.archive-dialog__order {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: $admin-space-2;
-  padding-bottom: $admin-space-3;
-  border-bottom: 1px solid $admin-divider-soft;
-  font-variant-numeric: tabular-nums;
-}
-
-.archive-dialog__order .board__btn--danger {
-  margin: 0 0 0 auto;
-}
-
-.archive-dialog .inspector__preview img {
+.admin-dialog .inspector__preview img {
   max-height: 40vh;
   aspect-ratio: auto;
   object-fit: contain;
@@ -843,12 +778,12 @@
     margin-left: 0;
   }
 
-  .archive__main {
+  .board__main {
     overflow-y: visible;
     padding: $admin-space-4 $admin-space-4 0;
   }
 
-  .archive__statusbar {
+  .board__statusbar {
     margin: auto (-$admin-space-4) 0;
     padding: $admin-space-2 $admin-space-4;
   }
@@ -910,3 +845,9 @@
 .site-form .board__btn {
   align-self: flex-start;
 }
+
+// Estilos dos componentes de tabela e modal (#379, #411), carregados aqui e não no `.astro` de
+// cada um: o `additionalData` do Vite repete os `@font-face` em toda folha que é ponto de
+// entrada, e cada componente traria uma cópia deles para o CSS do admin.
+@include meta.load-css('../components/ui/DataTable/DataTable.styles');
+@include meta.load-css('../components/ui/AdminDialog/AdminDialog.styles');

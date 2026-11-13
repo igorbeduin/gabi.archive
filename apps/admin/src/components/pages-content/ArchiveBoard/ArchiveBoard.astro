@@ -1,9 +1,10 @@
 ---
+import { ARCHIVE_DIALOG_TITLE_ID } from '@lib/archive-board';
 import AdminDialog from '@ui/AdminDialog/AdminDialog.astro';
 import DataTable from '@ui/DataTable/DataTable.astro';
 ---
 
-<div class="board board--archive" data-archive-board>
+<div class="board board--table" data-archive-board>
   <header class="board__toolbar">
     <div class="board__heading">
       <h1>Acervo</h1>
@@ -24,7 +25,7 @@ import DataTable from '@ui/DataTable/DataTable.astro';
     </div>
   </header>
 
-  <div class="archive__main">
+  <div class="board__main">
     <div class="archive__filters" role="group" aria-label="Filtrar peças" data-filters></div>
     <div class="archive__bulk" data-bulk-bar hidden>
       <span data-bulk-count></span>
@@ -32,13 +33,13 @@ import DataTable from '@ui/DataTable/DataTable.astro';
       <button type="button" class="board__btn board__btn--danger" data-action="bulk-delete"></button>
     </div>
     <DataTable label="Tabela de peças" data-list />
-    <div class="archive__statusbar">
+    <div class="board__statusbar">
       <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
       <span role="status" data-save-status></span>
     </div>
   </div>
 
-  <AdminDialog class="archive-dialog" labelledby="archive-dialog-title" data-piece-dialog>
+  <AdminDialog labelledby={ARCHIVE_DIALOG_TITLE_ID} data-piece-dialog>
     <div data-inspector></div>
   </AdminDialog>
 

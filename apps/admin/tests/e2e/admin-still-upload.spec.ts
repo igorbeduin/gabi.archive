@@ -109,14 +109,16 @@ test.describe('Admin still upload (#41, #196)', () => {
   }) => {
     const writes = await openBoard(page, '/admin/colagens');
     const id = await page
-      .locator('.board__card [data-action="select"]')
+      .locator('[data-list] [data-action="select"]')
       .first()
       .getAttribute('data-id');
-    await page.locator('.board__card [data-action="select"]').first().click();
+    await page.locator('[data-list] [data-action="select"]').first().click();
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'peca.png', mimeType: 'image/png', buffer: TINY_PNG });
     await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    // As Colagens editam num modal (#411): fecha antes de salvar.
+    await page.getByRole('button', { name: 'Concluir' }).click();
 
     await save(page);
     const manifest = writes.puts['/api/catalogs/colagens'] as {

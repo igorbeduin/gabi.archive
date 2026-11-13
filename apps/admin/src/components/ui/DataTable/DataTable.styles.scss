@@ -76,3 +76,55 @@ td.data-table__num {
 .data-table__empty {
   padding: $admin-space-4 $admin-space-3;
 }
+
+// Coluna "Peça" (#379, #411): miniatura, título e id num botão, o caminho do teclado até o modal.
+.data-table__piece {
+  display: flex;
+  align-items: center;
+  gap: $admin-space-3;
+  width: 100%;
+  min-height: $admin-target;
+  padding: $admin-space-1 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.data-table__thumb {
+  flex: none;
+  width: 36px;
+  height: 48px;
+}
+
+.data-table__thumb picture,
+.data-table__thumb img,
+.data-table__thumb .board__card-empty {
+  display: block;
+  width: 36px;
+  height: 48px;
+  min-height: 0;
+  aspect-ratio: auto;
+  object-fit: cover;
+  border-radius: 2px;
+  background: $admin-divider-soft;
+  font-size: 0;
+}
+
+// A peça inteira na miniatura, sem corte (Colagens, #411).
+.data-table__thumb--contain img {
+  object-fit: contain;
+}
+
+.data-table__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.data-table__id {
+  color: $admin-text-muted;
+  font-size: 0.75rem;
+}

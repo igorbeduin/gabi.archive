@@ -158,11 +158,13 @@ test.describe('Admin save prunes removed media (#60)', () => {
 
   test('Colagens: replacing a piece + save prunes the old file', async ({ page }) => {
     const calls = await openBoard(page, '/admin/colagens');
-    await page.locator('.board__card [data-action="select"]').first().click();
+    await page.locator('[data-list] [data-action="select"]').first().click();
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
     await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    // As Colagens editam num modal (#411): fecha antes de salvar.
+    await page.getByRole('button', { name: 'Concluir' }).click();
     await save(page);
     expect(calls.prunes[0]).toContain('colagens/colagem-02.png');
   });
@@ -187,5 +189,64 @@ test.describe('Admin save prunes removed media (#60)', () => {
     await page.locator('[data-action="remove-media"]').first().click();
     await save(page);
     expect(calls.prunes[0]).toContain('showcase/langart.png');
+  });
+
+  /** O primeiro reindex responde 500; os seguintes, 200 (a ordem das chamadas vai para `calls`). */
+  async function failFirstReindex(page: Page, calls: Calls) {
+    let reindexes = 0;
+    await page.route('**/api/db/reindex', async (route) => {
+      calls.order.push('reindex');
+      reindexes += 1;
+      await route.fulfill(
+        reindexes === 1
+          ? {
+              status: 500,
+              contentType: 'application/json',
+              body: JSON.stringify({ error: 'catálogo inválido' }),
+            }
+          : { status: 200, contentType: 'application/json', body: '{"success":true}' }
+      );
+    });
+  }
+
+  /** Reindex falhou depois do PUT: o Salvar fica ligado e o segundo clique reindexa e poda (#411). */
+  async function expectRetryAfterFailedReindex(page: Page, calls: Calls) {
+    const saveBtn = page.locator('[data-action="save"]');
+    await saveBtn.click();
+    await expect(page.locator('[data-toast]')).toContainText('não foi atualizado');
+    await expect(saveBtn).toBeEnabled();
+    expect(calls.prunes).toHaveLength(0);
+
+    await save(page);
+    expect(calls.order).toEqual(['put catalog', 'reindex', 'put catalog', 'reindex', 'prune']);
+    expect(calls.prunes).toHaveLength(1);
+    await expect(saveBtn).toBeDisabled();
+  }
+
+  test('Colagens: a failed reindex keeps Save on, and the next save reindexes and prunes', async ({
+    page,
+  }) => {
+    const calls = await openBoard(page, '/admin/colagens');
+    await failFirstReindex(page, calls);
+    await page.locator('[data-list] [data-action="select"]').first().click();
+    await page
+      .locator('[data-field="file"]')
+      .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    await page.getByRole('button', { name: 'Concluir' }).click();
+
+    await expectRetryAfterFailedReindex(page, calls);
+    expect(calls.prunes[0]).toContain('colagens/colagem-02.png');
+  });
+
+  test('Acervo: a failed reindex keeps Save on, and the next save reindexes and prunes', async ({
+    page,
+  }) => {
+    const calls = await openBoard(page, '/admin');
+    await failFirstReindex(page, calls);
+    await bulkDeleteTwo(page);
+
+    await expectRetryAfterFailedReindex(page, calls);
+    expect(calls.prunes[0]).toContain('archive/projetopessoal-camisetacavalo.png');
   });
 });

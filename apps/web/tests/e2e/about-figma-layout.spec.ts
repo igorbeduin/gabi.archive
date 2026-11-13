@@ -64,6 +64,56 @@ test.describe('Sobre mim como no Figma (#353)', () => {
     await expect(page.locator('.about-panel__rule')).toHaveCount(0);
   });
 
+  // #359: a lista de Clientes não passa por baixo do rodapé. O SSR liga a classe de duas
+  // colunas acima de N (`@lib/about-clients`, provado em `tests/unit/about-clients.test.ts`); o
+  // banco dos E2E tem 23 clientes, então o caso N+1 acrescenta um item e a classe no DOM.
+  for (const path of ['/about', '/en/about']) {
+    test(`Clientes em uma coluna com 23 e em duas com N+1, sem cruzar o rodapé (${path})`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const clients = page.locator('.about-panel__clients');
+      const items = clients.locator('li');
+      const footerTop = async () =>
+        (await page.locator('.about-panel__footer > *').first().boundingBox())?.y ?? 0;
+      const layout = () =>
+        items.evaluateAll((lis) => {
+          const boxes = lis.map((li) => li.getBoundingClientRect());
+          return {
+            columns: new Set(boxes.map((box) => Math.round(box.x))).size,
+            bottom: Math.max(...boxes.map((box) => box.bottom)),
+          };
+        });
+
+      await expect(items).toHaveCount(23);
+      await expect(clients).not.toHaveClass(/about-panel__clients--two-columns/);
+      const oneColumn = await layout();
+      expect(oneColumn.columns).toBe(1);
+      // A folga de ~24 px da decisão do dono.
+      expect(oneColumn.bottom).toBeLessThanOrEqual((await footerTop()) - 20);
+
+      await clients.evaluate((element) => {
+        // Clone de um item do SSR, para levar o atributo de escopo do CSS do Astro.
+        const list = element.querySelector('ul');
+        const extra = list?.lastElementChild?.cloneNode() as HTMLElement | undefined;
+        if (!list || !extra) {
+          throw new Error('lista de Clientes vazia');
+        }
+        extra.textContent = 'Casa de Biscoitos Mineiros Extra, Brasil';
+        list.append(extra);
+        element.classList.add('about-panel__clients--two-columns');
+      });
+      await expect(items).toHaveCount(24);
+      const twoColumns = await layout();
+      expect(twoColumns.columns).toBe(2);
+      expect(twoColumns.bottom).toBeLessThan(await footerTop());
+      // As duas colunas ficam na largura da coluna de Clientes (até antes de Branding, x 1495).
+      const listBox = await clients.locator('ul').boundingBox();
+      expect((listBox?.x ?? 0) + (listBox?.width ?? 0)).toBeLessThanOrEqual(1435 + TOLERANCE);
+    });
+  }
+
   test('com o menu aberto, o conteúdo fica desfocado', async ({ page }) => {
     await page.goto('/about');
     const panel = page.locator('.about-panel');

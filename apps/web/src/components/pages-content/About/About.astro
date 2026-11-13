@@ -4,6 +4,7 @@
  * no banco de mídia (ADR 010) — prancha 03 / M6-05.
  */
 import { localizeDocument } from '@gabi/catalog';
+import { clientColumns } from '@lib/about-clients';
 import { navLangOf, ui } from '@lib/i18n';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
@@ -32,7 +33,12 @@ const t = ui(Astro.locals.locale);
     )}
   </div>
 
-  <div class="about-panel__clients">
+  <div
+    class:list={[
+      'about-panel__clients',
+      { 'about-panel__clients--two-columns': clientColumns(about.clients.length) === 2 },
+    ]}
+  >
     <DynamicTitle text={t.about.clients} tag="h2" size="2xl" class="about-panel__heading" />
     <ul class="about-panel__list">
       {about.clients.map((client) => (
@@ -285,6 +291,18 @@ const t = ui(Astro.locals.locale);
 
       &__clients &__list {
         margin-left: u(4);
+      }
+
+      // Mais clientes do que cabem em uma coluna antes do rodapé: duas colunas
+      // na mesma largura (#359, N em `@lib/about-clients`). Só no desktop: no
+      // celular e no tablet o painel rola.
+      &__clients--two-columns &__list {
+        columns: 2;
+        column-gap: u(24);
+      }
+
+      &__clients--two-columns &__list > li {
+        break-inside: avoid;
       }
 
       &__branding &__list {

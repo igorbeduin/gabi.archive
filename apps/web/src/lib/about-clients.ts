@@ -1,0 +1,17 @@
+/**
+ * Colunas da lista de Clientes do `/about` no quadro do Figma (desktop, #359).
+ *
+ * No desktop o painel reproduz o quadro de 1920 × 1080 em escala e não rola (#353). A lista começa
+ * em y 188 e cada cliente ocupa uma linha de 24 px × 1,437 ≈ 34,5 px; com a Archivo Narrow (#351),
+ * o texto do rodapé começa em y ≈ 1011. Com ~24 px de folga, a lista pode ir até y ≈ 987, o que dá
+ * 23 linhas: (987 − 188) / 34,5 ≈ 23,2. Acima disso, a lista passa a duas colunas (decisão do
+ * dono na #359), que é o que a classe `about-panel__clients--two-columns` liga no CSS.
+ *
+ * N é fixo de propósito: muda só se o quadro do Figma (posições, tamanhos ou fonte) mudar.
+ */
+export const CLIENTS_ONE_COLUMN_MAX = 23;
+
+/** Número de colunas da lista de Clientes para `count` clientes. */
+export function clientColumns(count: number): 1 | 2 {
+  return count > CLIENTS_ONE_COLUMN_MAX ? 2 : 1;
+}

@@ -243,13 +243,23 @@ export const ShowcaseMediaItemSchema = z.object({
 });
 
 /**
+ * Limites de caracteres de um bloco de texto do case (#369, decisão do dono de 12/11/2026), em
+ * cada idioma: 3.000 no texto e 120 no título. O maior `text` no R2 em 13/11/2026 tem 1.200
+ * (fylhas-do-dragao); o dono pediu folga. Um texto sem limite custa CPU no Worker de forma linear
+ * (o `split` dos parágrafos e o escape). É a única fonte dos números: o schema e o `maxlength` do
+ * admin leem daqui.
+ */
+export const SHOWCASE_TEXT_MAX_LENGTH = 3000;
+export const SHOWCASE_TEXT_TITLE_MAX_LENGTH = 120;
+
+/**
  * Bloco de texto entre as mídias do case (#348, ADR 017). Fica na mesma lista `media`: a ordem da
  * lista é a ordem da página. `title` é opcional (ex.: a ficha técnica do S2 Studio).
  */
 export const ShowcaseTextItemSchema = z.object({
   type: z.literal('text'),
-  title: LocalizedTextSchema.optional(),
-  text: LocalizedTextSchema,
+  title: localized(z.string().max(SHOWCASE_TEXT_TITLE_MAX_LENGTH)).optional(),
+  text: localized(z.string().max(SHOWCASE_TEXT_MAX_LENGTH)),
 });
 
 /** Um item da página do case: mídia (imagem, vídeo, gif) ou bloco de texto. */

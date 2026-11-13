@@ -6,8 +6,11 @@ import {
   localizeDocument,
   mediaObjectKeys,
   parseShowcaseCase,
+  SHOWCASE_TEXT_MAX_LENGTH,
+  SHOWCASE_TEXT_TITLE_MAX_LENGTH,
   type ShowcaseItem,
   type ShowcaseMediaItem,
+  ShowcaseTextItemSchema,
 } from '../src/index';
 import { withSavedTexts } from '../src/ingest/plan-projects.ts';
 import { migrateLocaleDocument } from '../src/migrate-locales.ts';
@@ -136,5 +139,47 @@ describe('ingest preserva os blocos de texto do admin (#348)', () => {
     expect(withSavedTexts(media, saved).at(-1)).toEqual(text('órfão'));
     expect(withSavedTexts(media, undefined)).toBe(media);
     expect(withSavedTexts(media, [image('showcase/x-01.jpg')])).toBe(media);
+  });
+});
+
+describe('limites do bloco de texto (#369)', () => {
+  const text = (length: number) => 'a'.repeat(length);
+
+  it('3.000 caracteres no texto e 120 no título, em cada idioma', () => {
+    expect(SHOWCASE_TEXT_MAX_LENGTH).toBe(3000);
+    expect(SHOWCASE_TEXT_TITLE_MAX_LENGTH).toBe(120);
+  });
+
+  it('aceita texto e título no limite, em PT e EN', () => {
+    const atText = text(SHOWCASE_TEXT_MAX_LENGTH);
+    const atTitle = text(SHOWCASE_TEXT_TITLE_MAX_LENGTH);
+    for (const block of [
+      { type: 'text', title: atTitle, text: atText },
+      { type: 'text', title: { pt: atTitle, en: atTitle }, text: { pt: atText, en: atText } },
+    ]) {
+      expect(ShowcaseTextItemSchema.safeParse(block).success).toBe(true);
+    }
+  });
+
+  it('recusa texto ou título um caractere acima do limite, em qualquer idioma', () => {
+    const overText = text(SHOWCASE_TEXT_MAX_LENGTH + 1);
+    const overTitle = text(SHOWCASE_TEXT_TITLE_MAX_LENGTH + 1);
+    for (const block of [
+      { type: 'text', text: overText },
+      { type: 'text', text: { pt: 'ok', en: overText } },
+      { type: 'text', title: overTitle, text: 'ok' },
+      { type: 'text', title: { pt: 'ok', en: overTitle }, text: 'ok' },
+    ]) {
+      expect(ShowcaseTextItemSchema.safeParse(block).success).toBe(false);
+    }
+  });
+
+  it('o case inteiro não passa com um bloco acima do limite', () => {
+    expect(() =>
+      parseShowcaseCase({
+        ...base,
+        media: [{ type: 'text', text: text(SHOWCASE_TEXT_MAX_LENGTH + 1) }],
+      })
+    ).toThrow();
   });
 });

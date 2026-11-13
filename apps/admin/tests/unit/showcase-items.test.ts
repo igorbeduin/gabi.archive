@@ -1,4 +1,9 @@
-import type { ShowcaseItem, ShowcaseTextItem } from '@gabi/catalog';
+import {
+  SHOWCASE_TEXT_MAX_LENGTH,
+  SHOWCASE_TEXT_TITLE_MAX_LENGTH,
+  type ShowcaseItem,
+  type ShowcaseTextItem,
+} from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import { moveItem } from '../../src/lib/board-ui';
 import { editTextBlock, isTextBlockField, showcaseItemRows } from '../../src/lib/showcase-items';
@@ -56,6 +61,20 @@ describe('showcaseItemRows', () => {
     expect(html).toMatch(/data-action="move-media-up" data-index="0"[^>]*disabled/);
     expect(html).toMatch(/data-action="move-media-down" data-index="1"[^>]*disabled/);
     expect(html).not.toMatch(/data-action="move-media-down" data-index="0"[^>]*disabled/);
+  });
+
+  it('os campos do bloco de texto têm o maxlength do schema (#369)', () => {
+    const html = showcaseItemRows(items, 'Langart');
+    const titles = html.match(/<input type="text" data-field="text-title(?:-en)?"[^>]*>/g) ?? [];
+    const bodies = html.match(/<textarea [^>]*data-field="text-body(?:-en)?"[^>]*>/g) ?? [];
+    expect(titles).toHaveLength(2);
+    expect(bodies).toHaveLength(2);
+    for (const tag of titles) {
+      expect(tag).toContain(`maxlength="${SHOWCASE_TEXT_TITLE_MAX_LENGTH}"`);
+    }
+    for (const tag of bodies) {
+      expect(tag).toContain(`maxlength="${SHOWCASE_TEXT_MAX_LENGTH}"`);
+    }
   });
 
   it('o texto do banco é escapado, nunca vira HTML', () => {

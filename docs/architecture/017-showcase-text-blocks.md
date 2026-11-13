@@ -29,3 +29,7 @@ No Figma, toda página de case tem texto visível entre as mídias: capa → tex
 - Todo código novo que percorre `media` tem de tratar o item de texto (o TypeScript obriga: `src` e `alt` só existem na mídia).
 - Os textos reais chegam pelo admin (#38, #344); o mirror `packages/catalog/db/` só tem texto de fixture em `showcase/a-leste.json`.
 - Texto maior que a tela começa no topo da caixa (`justify-content: safe center`), mas com animação o `Observer` cancela a roda e o toque na janela inteira: o fim de um texto longo só se alcança com `prefers-reduced-motion`. Acompanhamento na #370.
+
+## Atualização (13/11/2026, #369)
+
+`title` e `text` do bloco de texto têm limite de caracteres em cada idioma: `SHOWCASE_TEXT_TITLE_MAX_LENGTH` = 120 e `SHOWCASE_TEXT_MAX_LENGTH` = 3000, em `packages/catalog/src/schemas.ts` (decisão do dono de 12/11/2026, com folga sobre o maior texto real). O schema é a única fonte dos números, então o limite vale em todo lugar que lê o case por `parseShowcaseCase`: no admin, cujos campos do bloco têm o `maxlength` igual, e na Function do PUT do case (`apps/admin/functions/api/showcase/[slug].ts`), que recusa o documento acima do limite. Na leitura (`packages/catalog/src/db-client.ts`), um case acima do limite no R2 lança erro: a página dele responde 500 genérico (#475) e o admin não o abre. Por isso a escrita é barrada antes, no admin e no PUT. Motivo: um texto sem limite custa CPU no Worker de forma linear (o `split` dos parágrafos e o escape do Astro).

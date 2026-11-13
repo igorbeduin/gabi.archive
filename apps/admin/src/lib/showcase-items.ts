@@ -1,5 +1,7 @@
 import {
   resolveMediaImageUrl,
+  SHOWCASE_TEXT_MAX_LENGTH,
+  SHOWCASE_TEXT_TITLE_MAX_LENGTH,
   type ShowcaseItem,
   type ShowcaseMediaItem,
   type ShowcaseTextItem,
@@ -47,12 +49,12 @@ function localeInput(
   hint = en ? EN_FALLBACK_HINT : ''
 ) {
   const placeholder = hint ? ` placeholder="${hint}"` : '';
-  return `<label><span class="inspector__locale">${en ? 'EN' : 'PT'}</span><input type="text" data-field="${field}" data-index="${index}" value="${escapeHtml(value)}"${placeholder} aria-label="${label}" /></label>`;
+  return `<label><span class="inspector__locale">${en ? 'EN' : 'PT'}</span><input type="text" data-field="${field}" data-index="${index}" maxlength="${SHOWCASE_TEXT_TITLE_MAX_LENGTH}" value="${escapeHtml(value)}"${placeholder} aria-label="${label}" /></label>`;
 }
 
 function localeTextarea(field: string, index: number, value: string, label: string, en: boolean) {
   const placeholder = en ? ` placeholder="${EN_FALLBACK_HINT}"` : '';
-  return `<label><span class="inspector__locale">${en ? 'EN' : 'PT'}</span><textarea rows="4" data-field="${field}" data-index="${index}"${placeholder} aria-label="${label}">${escapeHtml(value)}</textarea></label>`;
+  return `<label><span class="inspector__locale">${en ? 'EN' : 'PT'}</span><textarea rows="4" data-field="${field}" data-index="${index}" maxlength="${SHOWCASE_TEXT_MAX_LENGTH}"${placeholder} aria-label="${label}">${escapeHtml(value)}</textarea></label>`;
 }
 
 function textRow(block: ShowcaseTextItem, index: number): string {

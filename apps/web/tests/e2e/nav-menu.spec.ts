@@ -332,6 +332,46 @@ for (const { name, width, height } of COLUMN_VIEWPORTS) {
   });
 }
 
+/**
+ * #308: logo acima de `$nav-drawer-row-min` (1180 px) a lista volta a ser uma
+ * linha, e a linha tem de caber inteira na tela, com os itens clicáveis.
+ */
+test.describe('Nav drawer em linha logo acima do corte (#308)', () => {
+  test.use({ viewport: { width: 1181, height: 720 } });
+
+  test('em 1181 × 720 a linha cabe inteira na tela', async ({ page }) => {
+    await page.goto('/about');
+    await page.locator('#nav-trigger').click();
+    const drawer = page.locator('#nav-drawer');
+    await expect(drawer).toHaveClass(/is-open/);
+    await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+
+    const direction = await page
+      .locator('.nav-drawer__list')
+      .evaluate((el) => getComputedStyle(el).flexDirection);
+    expect(direction).toBe('row');
+
+    const items = await page.evaluate((hrefs) => {
+      return hrefs.map((href) => {
+        const link = document.querySelector(
+          `.nav-drawer__link[data-nav-href="${href}"]`
+        ) as HTMLElement;
+        const r = link.getBoundingClientRect();
+        const current = link.getAttribute('aria-current') === 'page';
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return {
+          href,
+          inside: r.left >= 0 && r.right <= window.innerWidth,
+          onTop: current || (!!top && (top === link || link.contains(top))),
+        };
+      });
+    }, DRAWER_HREFS);
+    for (const item of items) {
+      expect(item, `item ${item.href}`).toEqual({ href: item.href, inside: true, onTop: true });
+    }
+  });
+});
+
 test.describe('Nav drawer no desktop (#294, #308)', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 

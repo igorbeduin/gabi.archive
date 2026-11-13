@@ -75,10 +75,30 @@ function measureSections(shell: HTMLElement): HomeFitBox | null {
   return box;
 }
 
+/** Escala própria e origem do transform da peça, no `.collage-editable__visual` (`applyVisual`). */
+function pieceGrowth(piece: HTMLElement): { grow: number; ox: number; oy: number } | null {
+  const visual = piece.querySelector<HTMLElement>('.collage-editable__visual');
+  if (!visual) {
+    return null;
+  }
+  const style = getComputedStyle(visual);
+  // `rotate(...) scale(...)` vira `matrix(a, b, ...)`: o comprimento de (a, b) é a escala.
+  const match = /^matrix\(([^,]+),([^,]+),/.exec(style.transform);
+  const grow = match ? Math.hypot(Number(match[1]), Number(match[2])) : 1;
+  const [ox, oy] = style.transformOrigin.split(' ').map(Number.parseFloat);
+  if (!(Number.isFinite(grow) && grow > 0 && Number.isFinite(ox) && Number.isFinite(oy))) {
+    return null;
+  }
+  return { grow, ox, oy };
+}
+
 /**
  * Estende a caixa com as peças da colagem (#332): o stage tem `overflow: visible`, então uma peça
  * arrastada para fora dele ainda aparece e também precisa caber na janela. A caixa de tela da peça
- * (rotação inclusa) volta às coordenadas do shell sem escala: `(tela - borda do shell) / escala`.
+ * volta às coordenadas do shell sem escala (`(tela - borda do shell) / escala`) e cresce pela
+ * escala própria da peça em torno da origem do transform dela (o chaveiro pende do topo). A
+ * rotação fica de fora de propósito: no quadro do Figma o retrato girado passa uns px da borda, e
+ * contá-la mudaria a escala aprovada na #375.
  */
 function extendWithPieces(shell: HTMLElement, box: HomeFitBox): void {
   const pieces = shell.querySelectorAll<HTMLElement>('[data-collage-editor-item]');
@@ -90,19 +110,29 @@ function extendWithPieces(shell: HTMLElement, box: HomeFitBox): void {
   if (!(Number.isFinite(scale) && scale > 0)) {
     return;
   }
-  for (const el of pieces) {
-    const r = el.getBoundingClientRect();
+  for (const piece of pieces) {
+    const r = piece.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) {
       continue;
     }
-    box.top = Math.min(box.top, (r.top - shellRect.top) / scale);
-    box.bottom = Math.max(box.bottom, (r.bottom - shellRect.top) / scale);
-    box.left = Math.min(box.left, (r.left - shellRect.left) / scale);
-    box.right = Math.max(box.right, (r.right - shellRect.left) / scale);
+    // Em coordenadas do shell sem escala; a origem do transform já é em px de layout.
+    const left = (r.left - shellRect.left) / scale;
+    const top = (r.top - shellRect.top) / scale;
+    const width = r.width / scale;
+    const height = r.height / scale;
+    const g = pieceGrowth(piece) ?? { grow: 1, ox: 0, oy: 0 };
+    box.left = Math.min(box.left, left + g.ox * (1 - g.grow));
+    box.right = Math.max(box.right, left + g.ox + (width - g.ox) * g.grow);
+    box.top = Math.min(box.top, top + g.oy * (1 - g.grow));
+    box.bottom = Math.max(box.bottom, top + g.oy + (height - g.oy) * g.grow);
   }
 }
 
-/** Caixa do conteúdo da Home: as seções e as peças da colagem, em coordenadas do shell. */
+/**
+ * Caixa do conteúdo da Home: as seções e as peças da colagem, em coordenadas do shell.
+ * O script inline de `Home.astro` repete esta conta para a primeira pintura (#332): mudou aqui,
+ * mude lá (o E2E `home-fit.spec.ts` confere que os dois dão a mesma escala).
+ */
 function measureContent(shell: HTMLElement): HomeFitBox | null {
   const box = measureSections(shell);
   if (box) {

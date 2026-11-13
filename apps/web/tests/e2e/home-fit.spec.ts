@@ -1,3 +1,4 @@
+import { HOME_FIT_FACTOR } from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
 import { settleHome, settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
@@ -291,6 +292,26 @@ test.describe('Escala antes da primeira pintura (#332)', () => {
   });
 });
 
+test.describe('Escala antes da primeira pintura no celular (#332)', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('carga direta em 393×727: o HTML já chega escalado', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '0');
+    });
+    await page.setViewportSize({ width: 393, height: 727 });
+    await page.goto('/en');
+    await settleHome(page);
+    const final = await shellScale(page);
+    expect(Number(final.scale)).toBeLessThan(1);
+
+    await page.route(/\/_astro\/.*\.js(\?.*)?$/, (route) => route.abort());
+    await page.goto('/en');
+    await expect(page.locator('[data-home-section-bound]')).toHaveCount(0);
+    expect(await shellScale(page)).toEqual(final);
+  });
+});
+
 test.describe('Peças da colagem fora do stage (#332)', () => {
   test('a peça arrastada para cima do stage encolhe a Home até ela caber', async ({ page }) => {
     await page.addInitScript(() => {
@@ -300,7 +321,7 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
     await page.goto('/');
     await settleHome(page);
     const shell = page.locator('[data-home-sections]');
-    await expect(shell).toHaveAttribute('data-home-scale', '0.85');
+    await expect(shell).toHaveAttribute('data-home-scale', String(HOME_FIT_FACTOR));
 
     const piece = page.locator('[data-collage-editor-item="chaveiro"]');
     const stage = page.locator('[data-home-section="stage"]');
@@ -327,8 +348,39 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
 
     await expect
       .poll(async () => Number(await shell.getAttribute('data-home-scale')))
-      .toBeLessThan(0.85);
+      .toBeLessThan(HOME_FIT_FACTOR);
     const after = await piece.boundingBox();
     expect(after?.y ?? -1).toBeGreaterThanOrEqual(0);
+  });
+
+  test('a peça aumentada no inspetor encolhe a Home até ela caber', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '1');
+    });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/');
+    await settleHome(page);
+    const shell = page.locator('[data-home-sections]');
+    await expect(shell).toHaveAttribute('data-home-scale', String(HOME_FIT_FACTOR));
+
+    const inspector = page.locator('[data-collage-inspector="chaveiro"]');
+    await inspector.locator('[data-collage-edit-toggle]').click();
+    // A escala da peça fica no visual, não na caixa da peça: só ele cresce, e a conta a lê dele.
+    const input = page.locator(
+      '[data-collage-editor-item="chaveiro"] [data-collage-scale-input], [data-collage-inspector="chaveiro"] [data-collage-scale-input]'
+    );
+    await input.first().fill('6');
+    await input.first().press('Enter');
+
+    await expect
+      .poll(async () => Number(await shell.getAttribute('data-home-scale')))
+      .toBeLessThan(HOME_FIT_FACTOR);
+    const visual = await page
+      .locator('[data-collage-editor-item="chaveiro"] .collage-editable__visual')
+      .evaluate((el) => el.getBoundingClientRect().toJSON());
+    expect(visual.top).toBeGreaterThanOrEqual(-1);
+    expect(visual.bottom).toBeLessThanOrEqual(1081);
+    expect(visual.left).toBeGreaterThanOrEqual(-1);
+    expect(visual.right).toBeLessThanOrEqual(1921);
   });
 });

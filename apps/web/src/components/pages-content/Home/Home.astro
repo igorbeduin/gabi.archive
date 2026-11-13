@@ -97,14 +97,14 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     /*
      * Escala antes da primeira pintura na carga direta (#332): script clássico logo depois do
      * shell, que roda durante o parse, antes de o navegador pintar a Home. Mesma conta de `fitHome`
-     * (home-fit.ts: seções + peças da colagem, maior escala ≤ 1 em torno do centro, vezes o fator);
+     * (home-fit.ts: seções + peças da colagem com a escala própria, maior escala ≤ 1 em torno do centro, vezes o fator);
      * o init da Home refaz a conta com o layout salvo. O E2E `home-fit.spec.ts` confere que as duas
      * dão o mesmo valor.
      */
   }
   <script is:inline define:vars={{ fitFactor: HOME_FIT_FACTOR, scaleVar: HOME_SCALE_VAR }}>
     (function (shell) {
-      // Na View Transition o Astro roda este script de novo depois do swap, quando o
+      // Na primeira chegada por View Transition o Astro roda este script depois do swap, quando o
       // `astro:after-swap` (fitHomeAfterSwap) já pôs a escala: não refaz a conta.
       if (!shell || shell.dataset.homeScale) return;
       var w = shell.clientWidth;
@@ -125,10 +125,32 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
         add(top, top + el.offsetHeight, el.offsetLeft, el.offsetLeft + el.offsetWidth);
       });
       var origin = shell.getBoundingClientRect();
-      shell.querySelectorAll('[data-collage-editor-item]').forEach(function (el) {
-        var r = el.getBoundingClientRect();
+      shell.querySelectorAll('[data-collage-editor-item]').forEach(function (piece) {
+        var r = piece.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) return;
-        add(r.top - origin.top, r.bottom - origin.top, r.left - origin.left, r.right - origin.left);
+        var g = 1;
+        var ox = 0;
+        var oy = 0;
+        var visual = piece.querySelector('.collage-editable__visual');
+        if (visual) {
+          var style = getComputedStyle(visual);
+          var m = /^matrix\(([^,]+),([^,]+),/.exec(style.transform);
+          var grow = m ? Math.hypot(Number(m[1]), Number(m[2])) : 1;
+          var o = style.transformOrigin.split(' ').map(Number.parseFloat);
+          if (Number.isFinite(grow) && grow > 0 && Number.isFinite(o[0]) && Number.isFinite(o[1])) {
+            g = grow;
+            ox = o[0];
+            oy = o[1];
+          }
+        }
+        var left = r.left - origin.left;
+        var top = r.top - origin.top;
+        add(
+          top + oy * (1 - g),
+          top + oy + (r.height - oy) * g,
+          left + ox * (1 - g),
+          left + ox + (r.width - ox) * g
+        );
       });
       var cx = w / 2;
       var cy = h / 2;

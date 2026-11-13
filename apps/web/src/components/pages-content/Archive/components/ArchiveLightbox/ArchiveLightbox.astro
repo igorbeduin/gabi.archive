@@ -1,13 +1,14 @@
 ---
 /**
- * Modal do Acervo (Figma, tela `archive`, nó `30:2`, #356; duas colunas desde a #417).
+ * Modal do Acervo (#356; duas colunas desde a #417; no centro da tela desde a #449).
  *
- * - **Coluna das imagens**, no lugar e na largura da peça grande (~1018 px em 1920): a principal
- *   e, abaixo, as auxiliares, na ordem do catálogo. Rola na vertical, com a barra rosa "anos
- *   2000" ao lado da peça, e o "x" pixelado fica no canto superior direito dela.
- * - **Caixa rosa** à direita da coluna, alinhada embaixo: data, título e descrição (só texto). O
- *   limite de caracteres da descrição (`ARCHIVE_DESCRIPTION_MAX_LENGTH`) a mantém mais baixa que
- *   a altura visível da coluna. Abaixo de `$bp-desktop`, a caixa vai para baixo das imagens.
+ * - **Coluna das imagens**, no centro da tela e menor que ela (decisão do dono na #449, contra a
+ *   peça de ~1018 px do Figma): a principal cabe inteira em até ~960 × ~820 px e, abaixo, vêm as
+ *   auxiliares, na ordem do catálogo. Rola na vertical, com a barra rosa "anos 2000" ao lado da
+ *   peça, e o "x" pixelado fica no canto superior direito da imagem.
+ * - **Caixa rosa** de cantos retos, colada à direita da coluna e alinhada em cima: data, título e
+ *   descrição (só texto). O conjunto coluna + caixa fica centralizado na tela. Abaixo de
+ *   `$bp-desktop`, a caixa vai para baixo das imagens.
  *
  * Fecha no X, no fundo (fora da coluna e da caixa) ou com Escape. O `<dialog>` nativo cobre
  * o focus trap leve via showModal().
@@ -66,8 +67,15 @@ const t = ui(Astro.locals.locale);
 <style lang="scss">
   @use '@gabi/styles' as *;
 
-  // Largura da peça grande: 1018 / 1920 da largura (Figma), sem ficar estreita no
-  // celular e sempre com espaço para a barra de rolagem dos dois lados.
+  // Desktop (#449): a principal cabe inteira nesta caixa, no centro da tela, e sobra
+  // espaço ao lado para a barra de rolagem e para a caixa rosa na largura máxima.
+  $caption-max-width: 26rem;
+  $lightbox-max-height: min(80dvh, 820px);
+  $lightbox-max-width: min(
+    960px,
+    calc(100vw - 2 * #{$gutter} - #{$archive-scrollbar-size} - #{$caption-max-width})
+  );
+  // Tablet e celular: a coluna como antes, sempre com espaço para a barra dos dois lados.
   $lightbox-column: min(
     max(53.02vw, min(92vw, 480px)),
     calc(100vw - 2 * (#{$archive-scrollbar-size} + 0.5rem))
@@ -104,6 +112,12 @@ const t = ui(Astro.locals.locale);
     backdrop-filter: blur(24px);
     color: $color-text-dark;
     z-index: calc(#{$nav-z-index} + 50);
+    // Largura das imagens: a da principal inteira na caixa acima. A proporção
+    // (largura / altura) vem do script; sem ela, a largura máxima.
+    --lightbox-image-width: min(
+      #{$lightbox-max-width},
+      calc(#{$lightbox-max-height} * var(--lightbox-ratio, 100))
+    );
 
     &[open] {
       display: flex;
@@ -116,35 +130,38 @@ const t = ui(Astro.locals.locale);
       background: transparent;
     }
 
-    // Três colunas: a do meio é a das imagens, sempre centrada; a caixa fica na
-    // da direita, alinhada embaixo. A altura da linha é a maior das duas, e
-    // nenhuma passa da tela (a coluna rola; a caixa tem o limite de caracteres).
+    // Coluna e caixa lado a lado, alinhadas em cima; o dialog centraliza o
+    // conjunto (#449).
     &__shell {
       margin: 0;
-      display: grid;
-      grid-template-columns: 1fr $lightbox-column 1fr;
-      align-items: center;
-      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      max-width: 100%;
       max-height: 100%;
     }
 
     &__media {
-      grid-column: 2;
+      flex: none;
       position: relative;
       min-width: 0;
     }
 
-    // A barra fica do lado de fora da peça (margem negativa): a imagem mantém a
-    // largura e o centro de antes, e o "x" continua no canto dela.
+    // Sem largura própria: a das imagens, mais a barra só quando há o que rolar.
+    // Assim a caixa encosta na imagem, ou na barra, que é a borda da coluna.
     &__images {
-      width: calc(100% + #{$archive-scrollbar-size});
-      margin-right: -$archive-scrollbar-size;
-      max-height: $viewport-height;
+      max-height: $lightbox-max-height;
       overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
-      scrollbar-gutter: stable;
       display: flex;
+
+      // Com auxiliares a coluna rola: a barra fica reservada fora das imagens. O
+      // Firefox não soma a barra de `overflow: auto` à largura intrínseca e a
+      // desenharia por cima da peça.
+      &:has(.archive-lightbox__extra:not(:empty)) {
+        scrollbar-gutter: stable;
+      }
+
       flex-direction: column;
       gap: $images-gap;
 
@@ -194,8 +211,10 @@ const t = ui(Astro.locals.locale);
       }
     }
 
+    // As auxiliares são criadas pelo script, sem o atributo do escopo do Astro:
+    // sem `:global`, elas ficavam no tamanho natural e cortadas pela coluna (#449).
     &__picture,
-    &__extra picture {
+    &__extra :global(picture) {
       display: block;
       flex: none;
     }
@@ -210,32 +229,43 @@ const t = ui(Astro.locals.locale);
       }
     }
 
-    &__images img {
+    &__images :global(img) {
       display: block;
-      width: 100%;
+      width: var(--lightbox-image-width);
+      max-width: none;
       height: auto;
     }
 
+    // A principal nunca passa da altura máxima, mesmo com largura e altura do
+    // catálogo diferentes do arquivo (ou ausentes): encolhe dentro da caixa.
+    &__img {
+      max-height: $lightbox-max-height;
+      object-fit: contain;
+    }
+
     // Botão de fechar do Figma: o X rosa compartilhado com a caixa de contato (#423).
+    // Preso à borda direita da imagem, não da coluna: a barra fica fora dele.
     &__close {
       @include close-x-button;
       position: absolute;
       top: 0;
-      right: 0;
+      left: var(--lightbox-image-width);
+      transform: translateX(-100%);
       z-index: 2;
     }
 
-    // A etiqueta rosa da peça, maior: data, título e descrição (#417).
+    // A etiqueta rosa da peça, maior: data, título e descrição (#417), de cantos
+    // retos e colada no canto superior direito da coluna (#449).
     &__caption {
-      grid-column: 3;
-      align-self: end;
-      max-width: 26rem;
+      flex: none;
+      width: max-content;
+      max-width: $caption-max-width;
       min-width: 0;
-      margin: 0 $lightbox-gap 0 calc(#{$archive-scrollbar-size} + #{$lightbox-gap});
+      margin: 0;
       background: $color-bg-pink;
       color: $color-text-dark;
       padding: 0.75rem 1rem;
-      border-radius: $archive-label-radius;
+      border-radius: 0;
       font-size: $text-sm;
       font-family: $font-body;
       display: flex;
@@ -243,9 +273,10 @@ const t = ui(Astro.locals.locale);
       gap: 0.1rem;
       text-align: left;
       line-height: 1.25;
-      // Rede de segurança: o limite foi medido em 1920 e 1366; numa tela mais
-      // estreita (ou com muitas quebras de linha) a caixa rola em vez de cortar.
-      max-height: $viewport-height;
+      // Pode passar da altura da imagem (começa no topo dela), nunca da tela: o
+      // limite foi medido em 1920 e 1366; numa tela menor (ou com muitas quebras
+      // de linha) a caixa rola em vez de cortar.
+      max-height: calc(#{$viewport-height} - 2 * #{$gutter});
       overflow-y: auto;
       box-sizing: border-box;
     }
@@ -278,10 +309,13 @@ const t = ui(Astro.locals.locale);
 
     // Tablet e celular: a caixa desce para baixo das imagens, que encolhem para
     // as duas caberem na tela; a caixa rola só aqui, se não couber.
+    // A barra fica do lado de fora da peça (margem negativa), como antes da #449.
     @media (max-width: calc(#{$bp-desktop} - 1px)) {
+      --lightbox-image-width: 100%;
+
       &__shell {
-        display: flex;
         flex-direction: column;
+        align-items: stretch;
         width: $lightbox-column;
         padding-block: $lightbox-gap;
         box-sizing: border-box;
@@ -295,17 +329,20 @@ const t = ui(Astro.locals.locale);
       }
 
       &__images {
+        width: calc(100% + #{$archive-scrollbar-size});
+        margin-right: -$archive-scrollbar-size;
         max-height: 100%;
         min-height: 0;
+        scrollbar-gutter: stable;
       }
 
       &__caption {
         flex: none;
         align-self: stretch;
+        width: auto;
         max-width: none;
         max-height: 40dvh;
         overflow-y: auto;
-        margin: 0.5rem 0 0;
       }
     }
   }
@@ -449,6 +486,14 @@ const t = ui(Astro.locals.locale);
       img.src = `${payload.srcBase}.${payload.ext}`;
       img.alt = payload.alt;
       setSize(img, payload);
+    }
+    // A coluna toma a largura em que a principal cabe inteira na altura máxima (#449).
+    const width = positiveNumber(payload.width);
+    const height = positiveNumber(payload.height);
+    if (width && height) {
+      dialog.style.setProperty('--lightbox-ratio', String(width / height));
+    } else {
+      dialog.style.removeProperty('--lightbox-ratio');
     }
   }
 

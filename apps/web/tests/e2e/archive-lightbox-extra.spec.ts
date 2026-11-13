@@ -66,14 +66,21 @@ test.describe('Lightbox com auxiliares e descrição (#417)', () => {
     );
     await expect(description).toHaveCSS('white-space', 'pre-line');
     await expect(caption).toHaveCSS('background-color', 'rgb(255, 198, 248)');
+    // Mede depois da carga: o fixture serve um PNG quadrado, que muda a altura da peça.
+    await expect
+      .poll(() =>
+        dialog
+          .locator('[data-archive-lightbox-img]')
+          .evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)
+      )
+      .toBe(true);
     const columnBox = await box(page, '[data-archive-lightbox-images]');
     const imgBox = await box(page, '[data-archive-lightbox-img]');
     const captionBox = await caption.evaluate((el) => el.getBoundingClientRect().toJSON());
-    expect(captionBox.left).toBeGreaterThanOrEqual(columnBox.right);
+    // Colada na coluna (a barra é a borda dela) e no topo da principal (#449).
+    expect(Math.abs(captionBox.left - columnBox.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(captionBox.top - imgBox.top)).toBeLessThanOrEqual(1);
     expect(captionBox.bottom).toBeLessThanOrEqual(1080);
-    // A principal continua no lugar e na largura da peça grande (Figma, #356).
-    expect(Math.abs(imgBox.width - 1018)).toBeLessThanOrEqual(2);
-    expect(Math.abs(imgBox.left + imgBox.width / 2 - 960)).toBeLessThanOrEqual(2);
 
     // Barra de rolagem rosa ao lado da peça (Chromium: `::-webkit-scrollbar`).
     const scrollbar = await column.evaluate((el) => ({
@@ -148,19 +155,19 @@ for (const viewport of [
   test.describe(`descrição no limite em ${viewport.width} × ${viewport.height} (#417)`, () => {
     test.use({ viewport });
 
-    test('a caixa não passa da altura visível da coluna das imagens', async ({ page }) => {
+    // Desde a #449 a caixa começa no topo da peça e pode passar da altura dela,
+    // mas cabe na tela sem rolar.
+    test('a caixa cabe na tela, sem rolar dentro dela', async ({ page }) => {
       await page.goto('/archive');
       const { dialog } = await openPiece(page, AT_LIMIT);
       const description = dialog.locator('[data-archive-lightbox-description]');
       expect(((await description.textContent()) ?? '').length).toBe(1000);
+      const caption = dialog.locator('[data-archive-lightbox-caption]');
       const captionBox = await box(page, '[data-archive-lightbox-caption]');
-      const columnMax = await dialog
-        .locator('[data-archive-lightbox-images]')
-        .evaluate((el) => Number.parseFloat(getComputedStyle(el).maxHeight));
-      expect(columnMax).toBe(viewport.height);
-      expect(captionBox.height).toBeLessThanOrEqual(columnMax);
       expect(captionBox.top).toBeGreaterThanOrEqual(0);
       expect(captionBox.bottom).toBeLessThanOrEqual(viewport.height);
+      const overflow = await caption.evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect(overflow).toBeLessThanOrEqual(1);
     });
   });
 }

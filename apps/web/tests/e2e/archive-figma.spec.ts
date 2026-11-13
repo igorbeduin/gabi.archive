@@ -189,7 +189,7 @@ test.describe('Acervo como no Figma (#356)', () => {
     await expect(lines.first()).toHaveClass(/archive-item__title/);
   });
 
-  test('Lightbox: peça de ~1018 px centrada, fundo desfocado, "x" pixelado e etiqueta', async ({
+  test('Lightbox: peça no centro da tela, fundo desfocado, "x" pixelado e etiqueta', async ({
     page,
   }) => {
     await page.goto('/archive');
@@ -206,15 +206,16 @@ test.describe('Acervo como no Figma (#356)', () => {
 
     const img = dialog.locator('[data-archive-lightbox-img]');
     await expect(img).toBeVisible();
+    // Mede depois da carga: o fixture serve um PNG quadrado, que muda a altura da peça.
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+      .toBe(true);
     const imgBox = await img.evaluate((el) => el.getBoundingClientRect().toJSON());
-    expect(Math.abs(imgBox.width - 1018)).toBeLessThanOrEqual(TOLERANCE_PX);
-    expect(Math.abs(imgBox.left + imgBox.width / 2 - 960)).toBeLessThanOrEqual(2);
-    // Cabe na tela: centrada na altura. Mais alta: começa no topo e rola na coluna (#417).
-    if (imgBox.height <= 1080) {
-      expect(Math.abs(imgBox.top + imgBox.height / 2 - 540)).toBeLessThanOrEqual(2);
-    } else {
-      expect(imgBox.top).toBe(0);
-    }
+    // No centro da tela e menor que ela (#449): a principal cabe inteira em ~960 × 820.
+    expect(imgBox.width).toBeLessThanOrEqual(961);
+    expect(imgBox.height).toBeLessThanOrEqual(821);
+    expect(imgBox.top).toBeGreaterThan(0);
+    expect(imgBox.bottom).toBeLessThan(1080);
 
     const blur = await dialog.evaluate(
       (el) =>
@@ -236,16 +237,15 @@ test.describe('Acervo como no Figma (#356)', () => {
     expect(closeBox.top).toBeGreaterThanOrEqual(Math.max(0, imgBox.top) - 1);
     expect(closeBox.top).toBeLessThanOrEqual(Math.max(0, imgBox.top) + 2);
 
-    // A etiqueta rosa virou a caixa à direita da coluna, alinhada embaixo da peça (#417).
+    // A etiqueta rosa virou a caixa à direita da coluna (#417): reta e colada no
+    // canto superior direito da peça (#449).
     const caption = dialog.locator('[data-archive-lightbox-caption]');
     await expect(caption).toBeVisible();
     await expect(dialog.locator('[data-archive-lightbox-date]')).toHaveText(expectedDate ?? '');
     const capBox = await caption.evaluate((el) => el.getBoundingClientRect().toJSON());
-    expect(capBox.left).toBeGreaterThan(imgBox.right);
-    expect(Math.abs(capBox.bottom - Math.min(1080, imgBox.bottom))).toBeLessThanOrEqual(2);
-    expect(
-      Number.parseFloat(await caption.evaluate((el) => getComputedStyle(el).borderRadius))
-    ).toBeGreaterThan(0);
+    expect(capBox.left).toBeGreaterThanOrEqual(imgBox.right - 1);
+    expect(Math.abs(capBox.top - imgBox.top)).toBeLessThanOrEqual(1);
+    await expect(caption).toHaveCSS('border-radius', '0px');
 
     // Escape fecha e devolve o foco à peça.
     await page.keyboard.press('Escape');

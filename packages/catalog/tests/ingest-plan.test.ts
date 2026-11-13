@@ -357,13 +357,14 @@ describe('planColagens', () => {
     expect(plan.warnings.join(' ')).toContain('ignoring unsupported file "colagem"');
   });
 
-  it('keeps edited rotation when the id stays the same', () => {
+  it('keeps the edited title when the id stays the same, without z, rotation or scale (#305)', () => {
     const previous = planColagens({ files: [file('colagem1.png')] }).manifest;
-    previous.items.colagem1 = { ...previous.items.colagem1, rotation: -18, title: 'Envelope' };
+    previous.items.colagem1 = { ...previous.items.colagem1, title: 'Envelope' };
 
     const plan = planColagens({ files: [file('colagem1.png')], previous });
 
-    expect(plan.manifest.items.colagem1).toMatchObject({ rotation: -18, title: 'Envelope' });
+    expect(plan.manifest.items.colagem1).toMatchObject({ title: 'Envelope' });
+    expect(plan.manifest.items.colagem1).not.toHaveProperty('rotation');
   });
 
   it('lists the pieces a replace takes off, and none in merge (#91)', () => {

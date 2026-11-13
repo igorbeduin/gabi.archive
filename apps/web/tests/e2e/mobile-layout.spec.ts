@@ -77,27 +77,36 @@ async function overlappingTextBlocks(page: Page): Promise<string[]> {
 
 /**
  * Elementos interativos visíveis fora da tela. Um elemento dentro de um contêiner que rola (o painel
- * do About, a trilha do Acervo) conta só se estiver fora do próprio contêiner também, porque a
- * rolagem dele o alcança. O link "pular para o conteúdo" só aparece com o foco: fica de fora.
+ * do About, a trilha do Acervo) fica isento só no eixo em que um ancestral rola (#314): fora da tela
+ * na horizontal, só um ancestral com `overflow-x` `auto`/`scroll` e conteúdo mais largo o alcança;
+ * na vertical, o mesmo com `overflow-y`. O link "pular para o conteúdo" só aparece com o foco: fica
+ * de fora.
  */
 async function offscreenInteractive(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const scrolls = (el: Element) => {
-      const s = getComputedStyle(el);
-      return (
-        (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight) ||
-        (/(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth)
-      );
-    };
-    const reachableByScroll = (el: Element) => {
+    const scrollsX = (el: Element) =>
+      /(auto|scroll)/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth;
+    const scrollsY = (el: Element) =>
+      /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
+    const hasScrollingAncestor = (el: Element, scrolls: (p: Element) => boolean) => {
       for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
         if (scrolls(p)) {
           return true;
         }
       }
       return false;
+    };
+    // Cada eixo em que o elemento sai da tela precisa de um ancestral que role naquele eixo.
+    const reachableByScroll = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const outX = r.left < -1 || r.right > vw + 1;
+      const outY = r.top < -1 || r.bottom > vh + 1;
+      return (
+        (!outX || hasScrollingAncestor(el, scrollsX)) &&
+        (!outY || hasScrollingAncestor(el, scrollsY))
+      );
     };
     return [
       ...document.querySelectorAll<HTMLElement>(
@@ -123,6 +132,38 @@ async function offscreenInteractive(page: Page): Promise<string[]> {
       });
   });
 }
+
+test.describe('guarda de elemento fora da tela (#314)', () => {
+  test.use({ viewport: VIEWPORTS[0] });
+
+  // Contêiner que rola só na vertical (como o painel do About): um link que transborda na
+  // horizontal fica inalcançável e tem de ser acusado; o que está abaixo da dobra, não.
+  const fixture = (overflowX: string) => `
+    <main>
+      <div style="height: 200px; overflow-y: auto; overflow-x: ${overflowX};">
+        <div style="height: 2000px; width: 3000px; position: relative;">
+          <a id="right" href="#" style="position: absolute; left: 2000px; top: 10px;">direita</a>
+          <a id="below" href="#" style="position: absolute; left: 10px; top: 1500px;">abaixo</a>
+        </div>
+      </div>
+    </main>`;
+
+  test('acusa o link fora na horizontal num contêiner que rola só na vertical', async ({
+    page,
+  }) => {
+    await page.setContent(fixture('hidden'));
+    const found = await offscreenInteractive(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('"direita"');
+  });
+
+  test('isenta o link fora na horizontal num contêiner que rola na horizontal', async ({
+    page,
+  }) => {
+    await page.setContent(fixture('auto'));
+    expect(await offscreenInteractive(page)).toEqual([]);
+  });
+});
 
 for (const viewport of VIEWPORTS) {
   test.describe(`layout no celular ${viewport.width} × ${viewport.height} (#302)`, () => {

@@ -12,18 +12,21 @@ import {
   startGuide,
   trackPiece,
 } from './archive-guide';
-import { escapeHtml } from './board-ui';
 
 /**
  * Botão "Guias" e cartão de passos no menu lateral (#380). O cartão ocupa o lugar dos links do
  * menu; com o modal da peça aberto, ele sobe para a camada de cima (popover) para continuar
  * visível sobre o fundo escurecido. Lá ele fica inerte (o modal prende o foco): os botões dele
  * só valem com o modal fechado, e o texto do passo diz isso quando precisa.
+ *
+ * O cartão é montado com nós do DOM e `textContent`, sem HTML cru (invariante 5).
  */
+
+type BoardState = GuideSnapshot & { dialogOpen: boolean };
 
 export interface GuideHost {
   /** Estado atual do quadro; `null` sem catálogo carregado. */
-  snapshot(): (GuideSnapshot & { dialogOpen: boolean }) | null;
+  snapshot(): BoardState | null;
   /** Ao começar um guia: liga o filtro da tarefa, se houver. */
   onStart(task: GuideTaskId): void;
   openPiece(id: string): void;
@@ -39,80 +42,123 @@ export interface ArchiveGuide {
 const TARGET_CLASS = 'is-guide-target';
 
 /** Controles destacados de cada passo (vários, no caso de ↑ ↓). */
-function targetElements(board: HTMLElement, target: GuideTarget, dialogOpen: boolean): Element[] {
+function targetSelector(target: GuideTarget, dialogOpen: boolean): string {
+  const inspector = (selector: string) => `[data-inspector] ${selector}`;
   const selectors: Record<GuideTarget, string> = {
     new: '[data-action="new"]',
-    file: '[data-inspector] label:has(> [data-field="file"])',
-    title: '[data-inspector] [data-field="title"]',
-    date: '[data-inspector] [data-field="date"]',
-    'title-en': '[data-inspector] [data-field="title-en"]',
-    move: '[data-inspector] [data-action="move-up"], [data-inspector] [data-action="move-down"]',
-    delete: '[data-inspector] [data-action="delete"]',
-    save: dialogOpen
-      ? '[data-inspector] [data-dialog-close].admin-dialog__done'
-      : '[data-action="save"]',
+    file: inspector('label:has(> [data-field="file"])'),
+    title: inspector('[data-field="title"]'),
+    date: inspector('[data-field="date"]'),
+    'title-en': inspector('[data-field="title-en"]'),
+    move: `${inspector('[data-action="move-up"]')}, ${inspector('[data-action="move-down"]')}`,
+    delete: inspector('[data-action="delete"]'),
+    save: dialogOpen ? inspector('.admin-dialog__done') : '[data-action="save"]',
     list: '[data-list]',
   };
-  return [...board.querySelectorAll(selectors[target])];
+  return selectors[target];
 }
 
-function taskListMarkup(byTask: Partial<Record<GuideTaskId, number>>): string {
+/** Elemento com classe e filhos (texto vira nó de texto). */
+function node(tag: string, className: string, ...children: (Node | string)[]): HTMLElement {
+  const el = document.createElement(tag);
+  if (className) {
+    el.className = className;
+  }
+  el.append(...children);
+  return el;
+}
+
+function actionButton(action: string, label: string): HTMLElement {
+  const button = node('button', 'board__btn', label);
+  button.setAttribute('type', 'button');
+  button.dataset.guideAction = action;
+  return button;
+}
+
+function heading(text: string): HTMLElement {
+  const h = node('h2', 'guide__title', text);
+  h.tabIndex = -1;
+  h.dataset.guideHeading = '';
+  return h;
+}
+
+function taskListNodes(byTask: Partial<Record<GuideTaskId, number>>): Node[] {
   const items = GUIDE_TASKS.map((task) => {
+    const button = node(
+      'button',
+      'guide__task',
+      node('span', 'guide__task-name', task.name),
+      node('span', 'guide__task-desc', task.description)
+    );
+    button.setAttribute('type', 'button');
+    button.dataset.guideAction = 'start';
+    button.dataset.guideTask = task.id;
     const pending = byTask[task.id];
-    const count =
-      pending && task.pendingLabel
-        ? `<span class="guide__task-count">${pending} ${escapeHtml(task.pendingLabel)}</span>`
-        : '';
-    return `<li><button type="button" class="guide__task" data-guide-action="start" data-guide-task="${task.id}">
-        <span class="guide__task-name">${escapeHtml(task.name)}</span>
-        <span class="guide__task-desc">${escapeHtml(task.description)}</span>${count}
-      </button></li>`;
-  }).join('');
-  return `<h2 class="guide__title" tabindex="-1" data-guide-heading>O que você quer fazer?</h2>
-    <ul class="guide__tasks">${items}</ul>
-    <div class="guide__actions">
-      <button type="button" class="board__btn" data-guide-action="end">Fechar</button>
-    </div>`;
+    if (pending && task.pendingLabel) {
+      button.append(node('span', 'guide__task-count', `${pending} ${task.pendingLabel}`));
+    }
+    return node('li', '', button);
+  });
+  return [
+    heading('O que você quer fazer?'),
+    node('ul', 'guide__tasks', ...items),
+    node('div', 'guide__actions', actionButton('end', 'Fechar')),
+  ];
 }
 
-function runMarkup(run: GuideRun, snap: GuideSnapshot & { dialogOpen: boolean }): string {
+function stepNode(label: string, index: number, done: number, hint: string): HTMLElement {
+  if (index < done) {
+    return node(
+      'li',
+      'guide__step is-done',
+      node('span', 'guide__marker', '✓'),
+      node('span', '', label, node('span', 'visually-hidden', ' (feito)'))
+    );
+  }
+  const current = index === done;
+  const text = node('span', '', current ? node('strong', '', label) : label);
+  if (hint) {
+    text.append(node('span', 'guide__hint', hint));
+  }
+  const li = node(
+    'li',
+    current ? 'guide__step is-current' : 'guide__step',
+    node('span', 'guide__marker', String(index + 1)),
+    text
+  );
+  if (current) {
+    li.setAttribute('aria-current', 'step');
+  }
+  return li;
+}
+
+function runNodes(run: GuideRun, snap: BoardState): Node[] {
   const task = guideTask(run.task);
   const done = completedSteps(run, snap);
-  const finished = done >= task.steps.length;
-  const offer = finished ? null : reopenOffer(run, snap);
-  const steps = task.steps
-    .map((step, index) => {
-      if (index < done) {
-        return `<li class="guide__step is-done"><span class="guide__marker" aria-hidden="true">✓</span><span>${escapeHtml(step.label)}<span class="visually-hidden"> (feito)</span></span></li>`;
-      }
-      const current = index === done;
-      let hint = current && step.hint ? step.hint : '';
-      if (current && offer?.other) {
-        hint = `Você abriu outra peça. Clique em Concluir e depois em “${offer.label}”.`;
-      }
-      const label = current ? `<strong>${escapeHtml(step.label)}</strong>` : escapeHtml(step.label);
-      return `<li class="guide__step${current ? ' is-current' : ''}"${current ? ' aria-current="step"' : ''}><span class="guide__marker" aria-hidden="true">${index + 1}</span><span>${label}${hint ? `<span class="guide__hint">${escapeHtml(hint)}</span>` : ''}</span></li>`;
-    })
-    .join('');
-  const canOpenOne = !finished && done === 0 && task.filter && snap.selectedId === null;
-  const extra = [
-    canOpenOne
-      ? '<button type="button" class="board__btn" data-guide-action="open-one">Abrir uma</button>'
-      : '',
-    offer
-      ? `<button type="button" class="board__btn" data-guide-action="reopen">${escapeHtml(offer.label)}</button>`
-      : '',
-  ].join('');
-  const footer = finished
-    ? `<p class="guide__done"><strong>Pronto.</strong> ${escapeHtml(task.finished)}</p>
-      <div class="guide__actions"><button type="button" class="board__btn" data-guide-action="end">Fechar</button></div>`
-    : `<div class="guide__actions">${extra}
-        <button type="button" class="board__btn" data-guide-action="end">Encerrar</button>
-        <button type="button" class="board__btn" data-guide-action="list">Escolher outro guia</button>
-      </div>`;
-  return `<h2 class="guide__title" tabindex="-1" data-guide-heading>${escapeHtml(task.name)}</h2>
-    <ol class="guide__steps">${steps}</ol>
-    ${footer}`;
+  if (done >= task.steps.length) {
+    return [
+      heading(task.name),
+      node('ol', 'guide__steps', ...task.steps.map((step, i) => stepNode(step.label, i, done, ''))),
+      node('p', 'guide__done', node('strong', '', 'Pronto.'), ` ${task.finished}`),
+      node('div', 'guide__actions', actionButton('end', 'Fechar')),
+    ];
+  }
+  const offer = reopenOffer(run, snap);
+  const otherOpen = offer?.other
+    ? `Você abriu outra peça. Clique em Concluir e depois em “${offer.label}”.`
+    : '';
+  const steps = task.steps.map((step, i) =>
+    stepNode(step.label, i, done, i === done ? otherOpen || step.hint || '' : '')
+  );
+  const actions = node('div', 'guide__actions');
+  if (done === 0 && task.filter && snap.selectedId === null) {
+    actions.append(actionButton('open-one', 'Abrir uma'));
+  }
+  if (offer) {
+    actions.append(actionButton('reopen', offer.label));
+  }
+  actions.append(actionButton('end', 'Encerrar'), actionButton('list', 'Escolher outro guia'));
+  return [heading(task.name), node('ol', 'guide__steps', ...steps), actions];
 }
 
 function requireIn<T extends HTMLElement>(root: ParentNode, selector: string): T {
@@ -134,6 +180,7 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
   const status = requireIn(card, '[data-guide-status]');
   const body = requireIn(card, '[data-guide-body]');
   const badge = requireIn(button, '[data-guide-badge]');
+  const count = requireIn(badge, '[data-guide-count]');
   const links = document.querySelector<HTMLElement>('[data-admin-nav] .admin-nav__links');
 
   let open = false;
@@ -151,16 +198,16 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
   }
 
   /** Com o modal aberto, o cartão vai para a camada de cima, no mesmo lugar da tela. */
-  function layer(dialogOpen: boolean) {
+  function layer(raise: boolean) {
     const raised = card.matches(':popover-open');
-    if (dialogOpen && open && !raised) {
+    if (raise && !raised) {
       const rect = card.getBoundingClientRect();
       card.style.setProperty('--guide-top', `${rect.top}px`);
       card.style.setProperty('--guide-left', `${rect.left}px`);
       card.style.setProperty('--guide-width', `${rect.width}px`);
       card.popover = 'manual';
       card.showPopover();
-    } else if ((!dialogOpen || !open) && raised) {
+    } else if (!raise && raised) {
       card.hidePopover();
       card.removeAttribute('popover');
     }
@@ -168,9 +215,7 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
 
   function highlight(targets: Element[]) {
     for (const el of highlighted) {
-      if (!targets.includes(el)) {
-        el.classList.remove(TARGET_CLASS);
-      }
+      el.classList.remove(TARGET_CLASS);
     }
     for (const el of targets) {
       el.classList.add(TARGET_CLASS);
@@ -179,8 +224,10 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
   }
 
   /** Troca o miolo do cartão só se mudou, e devolve o foco ao botão equivalente. */
-  function setBody(html: string) {
-    if (body.dataset.html === html) {
+  function setBody(nodes: Node[]) {
+    const holder = node('div', '', ...nodes);
+    // Todo passo que muda troca o texto (✓, número, dica, botões): mesmo texto, nada a redesenhar.
+    if (body.dataset.view === holder.textContent) {
       return;
     }
     const focused = document.activeElement;
@@ -188,11 +235,23 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
       focused instanceof HTMLElement && body.contains(focused)
         ? focused.dataset.guideAction
         : undefined;
-    body.innerHTML = html;
-    body.dataset.html = html;
+    body.replaceChildren(...holder.childNodes);
+    body.dataset.view = body.textContent ?? '';
     if (action) {
       body.querySelector<HTMLElement>(`[data-guide-action="${action}"]`)?.focus();
     }
+  }
+
+  /** Passo atual: status, cartão e o anel no controle. */
+  function renderRun(current: GuideRun, snap: BoardState) {
+    run = trackPiece(current, snap);
+    const task = guideTask(run.task);
+    const done = completedSteps(run, snap);
+    const finished = done >= task.steps.length;
+    status.textContent = finished ? 'Pronto.' : `Passo ${done + 1} de ${task.steps.length}`;
+    setBody(runNodes(run, snap));
+    const selector = finished ? '' : targetSelector(task.steps[done].target, snap.dialogOpen);
+    highlight(selector ? [...board.querySelectorAll(selector)] : []);
   }
 
   function render() {
@@ -200,27 +259,17 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
     const snap = host.snapshot();
     const suggestions = snap ? guideSuggestions(snap.manifest) : { total: 0, byTask: {} };
     badge.hidden = suggestions.total === 0;
-    requireIn(badge, '[data-guide-count]').textContent = String(suggestions.total);
-    if (!open) {
+    count.textContent = String(suggestions.total);
+    if (open && run && snap) {
+      renderRun(run, snap);
+    } else {
       highlight([]);
-      layer(false);
-      return;
-    }
-    if (!run || !snap) {
       status.textContent = '';
-      setBody(taskListMarkup(suggestions.byTask));
-      highlight([]);
-      layer(snap?.dialogOpen ?? false);
-      return;
+      if (open) {
+        setBody(taskListNodes(suggestions.byTask));
+      }
     }
-    run = trackPiece(run, snap);
-    const task = guideTask(run.task);
-    const done = completedSteps(run, snap);
-    const finished = done >= task.steps.length;
-    status.textContent = finished ? 'Pronto.' : `Passo ${done + 1} de ${task.steps.length}`;
-    setBody(runMarkup(run, snap));
-    highlight(finished ? [] : targetElements(board, task.steps[done].target, snap.dialogOpen));
-    layer(snap.dialogOpen);
+    layer(open && Boolean(snap?.dialogOpen));
   }
 
   function sync() {
@@ -247,28 +296,32 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
     focusHeading();
   }
 
+  function start(task: string | undefined) {
+    const snap = host.snapshot();
+    if (!snap || !isGuideTaskId(task)) {
+      return;
+    }
+    run = startGuide(task, snap.manifest);
+    host.onStart(task);
+    render();
+    focusHeading();
+  }
+
+  const actions: Record<string, (target: HTMLElement) => void> = {
+    end,
+    list: showList,
+    start: (target) => start(target.dataset.guideTask),
+    'open-one': () => run && host.openFirst(run.task),
+    reopen: () => run?.pieceId && host.openPiece(run.pieceId),
+  };
+
   button.addEventListener('click', () => (open ? end() : showList()));
 
   card.addEventListener('click', (event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-guide-action]');
     const action = target?.dataset.guideAction;
-    if (action === 'end') {
-      end();
-    } else if (action === 'list') {
-      showList();
-    } else if (action === 'start' && isGuideTaskId(target?.dataset.guideTask)) {
-      const snap = host.snapshot();
-      if (!snap) {
-        return;
-      }
-      run = startGuide(target.dataset.guideTask, snap.manifest);
-      host.onStart(run.task);
-      render();
-      focusHeading();
-    } else if (action === 'open-one' && run) {
-      host.openFirst(run.task);
-    } else if (action === 'reopen' && run?.pieceId) {
-      host.openPiece(run.pieceId);
+    if (target && action && actions[action]) {
+      actions[action](target);
     }
   });
 

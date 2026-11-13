@@ -17,8 +17,9 @@ const FIXTURE = JSON.parse(readFileSync(join(DB_DIR, 'archive.manifest.json'), '
 };
 const items = FIXTURE.order.map((id) => FIXTURE.items[id]);
 const NO_DATE = items.filter((item) => !item?.date.trim()).length;
-const NO_EN = items.filter((item) => typeof item?.title === 'string' || !item?.title.en?.trim())
-  .length;
+const NO_EN = items.filter(
+  (item) => typeof item?.title === 'string' || !item?.title.en?.trim()
+).length;
 
 /** 1×1 PNG. */
 const TINY_PNG = Buffer.from(
@@ -97,7 +98,9 @@ test.describe('Admin Guias do Acervo (#380)', () => {
   test('Subir uma peça nova: Nova peça → arquivo → título → ano → salvar', async ({ page }) => {
     const saved = await openAcervo(page);
     await guidesBtn(page).click();
-    await card(page).getByRole('button', { name: /^Subir uma peça nova/ }).click();
+    await card(page)
+      .getByRole('button', { name: /^Subir uma peça nova/ })
+      .click();
 
     await expect(status(page)).toHaveText('Passo 1 de 5');
     await expectTarget(page, '[data-action="new"]');
@@ -148,7 +151,9 @@ test.describe('Admin Guias do Acervo (#380)', () => {
   test('Pôr a data numa peça: liga "Sem data", "Abrir uma", ano, salvar', async ({ page }) => {
     await openAcervo(page);
     await guidesBtn(page).click();
-    await card(page).getByRole('button', { name: /^Pôr a data numa peça/ }).click();
+    await card(page)
+      .getByRole('button', { name: /^Pôr a data numa peça/ })
+      .click();
 
     await expect(page.getByRole('button', { name: /^Sem data/ })).toHaveAttribute(
       'aria-pressed',
@@ -182,7 +187,9 @@ test.describe('Admin Guias do Acervo (#380)', () => {
   }) => {
     await openAcervo(page);
     await guidesBtn(page).click();
-    await card(page).getByRole('button', { name: /^Mudar a ordem no site/ }).click();
+    await card(page)
+      .getByRole('button', { name: /^Mudar a ordem no site/ })
+      .click();
     await expect(page.locator('.is-guide-target')).toHaveCount(1);
     await card(page).getByRole('button', { name: 'Encerrar' }).click();
     await expect(card(page)).toBeHidden();

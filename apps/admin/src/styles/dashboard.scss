@@ -381,8 +381,8 @@
 
 .board__toast {
   position: fixed;
-  // Nos quadros com modal (Acervo, Colagens, Branding, Trabalhos e Música) o toast é um popover
-  // (camada de cima, acima do modal): sem o centro do navegador.
+  // Nos quadros com modal (Acervo, Colagens, Branding, Trabalhos e Música) e em Sobre e contato o
+  // toast é um popover (camada de cima, acima do modal): sem o centro do navegador.
   inset: auto $admin-space-5 $admin-space-5 auto;
   margin: 0;
   padding: $admin-space-3 $admin-space-4;
@@ -405,8 +405,10 @@
 // --- Quadros em tabela + modal: Acervo (#379), Colagens (#411), Branding e Trabalhos (#412) e
 // Música (#413) ---
 
-// Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página.
-.board--table {
+// Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página. Sobre e contato
+// (`board--doc`, #414) usa a mesma coluna, sem tabela.
+.board--table,
+.board--doc {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -671,19 +673,22 @@
   }
 }
 
-// Sobre e contato (#130): um formulário só, em seções, em vez de lista + inspector.
+// Sobre e contato (#130, #414): um documento só, numa coluna de cartões brancos, um por seção, sem
+// tabela nem modal. A coluna e a barra do pé são as dos quadros em tabela (`board__main`).
 .site-form {
-  overflow: auto;
-  padding: $admin-space-5 $admin-space-5 $admin-space-6;
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-5;
+  width: 100%;
+  max-width: 760px;
+  padding-bottom: $admin-space-5;
 }
 
 .site-form__section {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
-  max-width: 960px;
   padding: $admin-space-5;
-  margin-bottom: $admin-space-5;
   border: 1px solid $admin-divider-soft;
   border-radius: $admin-radius;
   background: $admin-sheet;
@@ -710,8 +715,51 @@
   color: $admin-text-muted;
 }
 
-.site-form .inspector__locales {
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+// Trajetória: Onde / Período / Função numa linha, com o PT em cima do EN em cada coluna.
+.site-form__job {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: $admin-space-2;
+}
+
+.site-form__job .inspector__locales {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+// Clientes e branding: grade de campos (~240px de mínimo), cada um com o X de tirar.
+.site-form__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: $admin-space-3;
+}
+
+.site-form__item {
+  display: flex;
+  align-items: flex-end;
+  gap: $admin-space-2;
+}
+
+.site-form__item > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-form__item > .board__btn--icon {
+  flex: none;
+}
+
+.board__btn--icon {
+  display: inline-grid;
+  place-items: center;
+  width: $admin-target;
+  padding: 0;
+}
+
+.board__btn--icon path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .site-form textarea {
@@ -719,7 +767,8 @@
   line-height: 1.4;
 }
 
-.site-form .board__btn {
+.site-form__section > .board__btn,
+.site-form__group > .board__btn {
   align-self: flex-start;
 }
 

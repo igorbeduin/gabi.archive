@@ -16,9 +16,10 @@ import {
   showToast,
   storedText,
 } from './board-ui';
+import { requireEl, setR2Status, syncSaveControls } from './table-board';
 
 /**
- * Tela "Sobre e contato" (#130): os campos traduzíveis do `site.json`
+ * Tela "Sobre e contato" (#130, cartões por seção na #414): os campos traduzíveis do `site.json`
  * (`SITE_LOCALIZED_PATHS`) com PT e EN lado a lado. Cada campo tem
  * `data-field="<caminho no documento>"` (PT) e `"<caminho>-en"` (EN).
  */
@@ -195,13 +196,83 @@ export function saveErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Falha ao salvar.';
 }
 
+/** Campo traduzível (texto ou linhas) como texto comparável: `'x'` e `{ pt: 'x' }` são o mesmo. */
+function localizedKey(value: unknown): string {
+  return JSON.stringify(isLocalizedObject(value) ? [value.pt, value.en ?? ''] : [value ?? '', '']);
+}
+
+/** O que conta como alteração: os campos fixos, na ordem, e cada lista como texto por item. */
+function changeKeys(config: SiteConfig): { fields: string[]; lists: string[][] } {
+  const { about, site, contact = emptyContact() } = configToSave(config, '');
+  return {
+    fields: [
+      ...about.manifesto.map((block) => localizedKey(block.lines)),
+      ...[about.footer.location, about.footer.role].map(localizedKey),
+      ...[site.titleTemplate, site.description, site.author.jobTitle].map(localizedKey),
+      ...CONTACT_FIELDS.map((field) => contact[field]),
+    ],
+    lists: [
+      about.clients.map(localizedKey),
+      about.branding.map(localizedKey),
+      about.trajectory.map((job) => [job.title, job.period, job.role].map(localizedKey).join()),
+      contact.sites.map((entry) => JSON.stringify([entry.label, entry.url])),
+    ],
+  };
+}
+
+/** Itens que entraram ou saíram da lista; um item editado conta uma vez. */
+function listChangeCount(before: readonly string[], after: readonly string[]): number {
+  const left = [...before];
+  let added = 0;
+  for (const item of after) {
+    const index = left.indexOf(item);
+    if (index === -1) {
+      added += 1;
+    } else {
+      left.splice(index, 1);
+    }
+  }
+  return Math.max(added, left.length);
+}
+
+/**
+ * Alterações de `current` em relação a `saved` (o `site.json` que está no R2), para a contagem do
+ * Salvar e da barra do pé (#414). Um campo mudado conta um; numa lista (clientes, branding,
+ * trajetória, sites do contato), cada item que entrou, saiu ou mudou conta um. Linha deixada vazia
+ * não conta: o save não a grava (`configToSave`).
+ */
+export function siteChangeCount(saved: SiteConfig, current: SiteConfig): number {
+  const before = changeKeys(saved);
+  const after = changeKeys(current);
+  const fields = after.fields.filter((key, i) => key !== before.fields[i]).length;
+  return after.lists.reduce(
+    (count, list, i) => count + listChangeCount(before.lists[i] ?? [], list),
+    fields
+  );
+}
+
+/** Botão "Tirar" de uma linha: o X, com o que sai no `aria-label`. */
+function removeButton(attrs: string, label: string): string {
+  return `<button type="button" class="board__btn board__btn--icon" ${attrs} aria-label="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></button>`;
+}
+
+/** Um cartão por seção: título, a linha de explicação (quando ajuda) e os campos. */
+function sectionCard(name: string, title: string, hint: string, body: string): string {
+  return `<section class="site-form__section" data-section="${name}">
+      <h2>${title}</h2>${hint ? `<p class="inspector__hint">${hint}</p>` : ''}
+      ${body}
+    </section>`;
+}
+
 function jobFields(job: SiteConfig['about']['trajectory'][number], index: number): string {
   const base = `about.trajectory.${index}`;
   return `<fieldset class="site-form__group" data-job="${index}">
       <legend>Cargo ${index + 1}</legend>
-      ${localizedInputs(`${base}.title`, 'Empresa / título', job.title)}
-      ${localizedInputs(`${base}.period`, 'Período', job.period)}
-      ${localizedInputs(`${base}.role`, 'Função', job.role ?? '')}
+      <div class="site-form__job">
+        ${localizedInputs(`${base}.title`, 'Onde', job.title)}
+        ${localizedInputs(`${base}.period`, 'Período', job.period)}
+        ${localizedInputs(`${base}.role`, 'Função', job.role ?? '')}
+      </div>
       <button type="button" class="board__btn board__btn--danger" data-action="remove-job" data-index="${index}">Remover cargo</button>
     </fieldset>`;
 }
@@ -218,7 +289,7 @@ function contactFields(contact: ContactInfo): string {
       (site, i) => `<div class="site-form__item" data-contact-site="${i}">
           ${contactInput(`sites.${i}.label`, `Site ${i + 1}: rótulo`, site.label)}
           ${contactInput(`sites.${i}.url`, `Site ${i + 1}: link`, site.url, 'url')}
-          <button type="button" class="board__btn board__btn--danger" data-action="remove-site" data-index="${i}" aria-label="Remover site ${i + 1}">Remover</button>
+          ${removeButton(`data-action="remove-site" data-index="${i}"`, `Tirar site ${i + 1}`)}
         </div>`
     )
     .join('');
@@ -231,7 +302,28 @@ function contactFields(contact: ContactInfo): string {
       <button type="button" class="board__btn" data-action="add-site">Adicionar site</button>`;
 }
 
-function renderForm(config: SiteConfig): string {
+/** Clientes e branding: grade de campos, cada um com o X de tirar, e "Adicionar …" no fim. */
+function listFields(config: SiteConfig): string {
+  return (Object.keys(LIST_FIELDS) as ListField[])
+    .map((field) => {
+      const label = LIST_FIELDS[field];
+      const items = (getAt(config, field) as LocalizedText[])
+        .map(
+          (item, i) => `<div class="site-form__item" data-list-item="${field}">
+          ${localizedInputs(`${field}.${i}`, `${label} ${i + 1}`, item)}
+          ${removeButton(`data-action="remove-item" data-list="${field}" data-index="${i}"`, `Tirar ${label.toLowerCase()} ${i + 1}`)}
+        </div>`
+        )
+        .join('');
+      return `<h3>${field === 'about.clients' ? 'Clientes' : 'Branding'}</h3>
+      <div class="site-form__list">${items}</div>
+      <button type="button" class="board__btn" data-action="add-item" data-list="${field}">Adicionar ${label.toLowerCase()}</button>`;
+    })
+    .join('');
+}
+
+/** A tela inteira (#414): uma coluna de cartões, um por seção, com PT e EN lado a lado. */
+export function siteFormMarkup(config: SiteConfig): string {
   const { about, site } = config;
   const manifesto = about.manifesto
     .map((block, i) =>
@@ -243,103 +335,117 @@ function renderForm(config: SiteConfig): string {
       )
     )
     .join('');
-  const lists = (Object.keys(LIST_FIELDS) as ListField[])
-    .map((field) => {
-      const label = LIST_FIELDS[field];
-      const items = (getAt(config, field) as LocalizedText[])
-        .map(
-          (item, i) => `<div class="site-form__item" data-list-item="${field}">
-          ${localizedInputs(`${field}.${i}`, `${label} ${i + 1}`, item)}
-          <button type="button" class="board__btn board__btn--danger" data-action="remove-item" data-list="${field}" data-index="${i}" aria-label="Remover ${label.toLowerCase()} ${i + 1}">Remover</button>
-        </div>`
-        )
-        .join('');
-      return `<h3>${field === 'about.clients' ? 'Clientes' : 'Branding'}</h3>
-      ${items}
-      <button type="button" class="board__btn" data-action="add-item" data-list="${field}">Adicionar ${label.toLowerCase()}</button>`;
-    })
-    .join('');
-
-  return `<section class="site-form__section" data-section="manifesto">
-      <h2>Manifesto</h2>
-      <p class="inspector__hint">Uma linha do site por linha. O inglês pode quebrar as linhas de outro jeito.</p>
-      ${manifesto}
-    </section>
-    <section class="site-form__section" data-section="trajectory">
-      <h2>Trajetória</h2>
-      ${about.trajectory.map(jobFields).join('')}
-      <button type="button" class="board__btn" data-action="add-job">Adicionar cargo</button>
-    </section>
-    <section class="site-form__section" data-section="lists">
-      <h2>Clientes e branding</h2>
-      ${lists}
-    </section>
-    <section class="site-form__section" data-section="footer">
-      <h2>Rodapé</h2>
-      ${localizedInputs('about.footer.location', 'Local', about.footer.location)}
-      ${localizedInputs('about.footer.role', 'Função', about.footer.role)}
-    </section>
-    <section class="site-form__section" data-section="contact">
-      <h2>Contato</h2>
-      <p class="inspector__hint">A caixa “contato” do canto inferior direito do site. Campo vazio não aparece; sem telefone.</p>
-      ${contactFields(config.contact ?? emptyContact())}
-    </section>
-    <section class="site-form__section" data-section="seo">
-      <h2>SEO</h2>
-      ${localizedInputs('site.titleTemplate', `${FIELD_LABELS['site.titleTemplate']} (%s = página)`, site.titleTemplate)}
+  return [
+    sectionCard(
+      'manifesto',
+      'Manifesto',
+      'Cada linha do campo vira uma linha na página Sobre. O inglês pode quebrar as linhas de outro jeito.',
+      manifesto
+    ),
+    sectionCard(
+      'trajectory',
+      'Trajetória',
+      'Uma linha por cargo: onde, período e função.',
+      `${about.trajectory.map(jobFields).join('')}
+      <button type="button" class="board__btn" data-action="add-job">Adicionar cargo</button>`
+    ),
+    sectionCard('lists', 'Clientes e branding', '', listFields(config)),
+    sectionCard(
+      'footer',
+      'Rodapé',
+      '',
+      `${localizedInputs('about.footer.location', 'Local', about.footer.location)}
+      ${localizedInputs('about.footer.role', 'Função', about.footer.role)}`
+    ),
+    sectionCard(
+      'contact',
+      'Contato',
+      'A caixa “contato” do canto inferior direito do site. Campo vazio não aparece; sem telefone.',
+      contactFields(config.contact ?? emptyContact())
+    ),
+    sectionCard(
+      'seo',
+      'SEO',
+      'Aparece no Google e quando o link é compartilhado.',
+      `${localizedInputs('site.titleTemplate', `${FIELD_LABELS['site.titleTemplate']} (%s = página)`, site.titleTemplate)}
       ${localizedInputs('site.description', FIELD_LABELS['site.description'] ?? '', site.description)}
-      ${localizedInputs('site.author.jobTitle', FIELD_LABELS['site.author.jobTitle'] ?? '', site.author.jobTitle)}
-    </section>`;
+      ${localizedInputs('site.author.jobTitle', FIELD_LABELS['site.author.jobTitle'] ?? '', site.author.jobTitle)}`
+    ),
+  ].join('');
+}
+
+/** Campo editado → `config`: contato, texto ou bloco de linhas, PT ou EN. `false`: não é campo. */
+function applyInput(config: SiteConfig, field: EventTarget | null): boolean {
+  if (field instanceof HTMLInputElement && field.dataset.contactField) {
+    setContactField(config, field.dataset.contactField, field.value);
+    return true;
+  }
+  if (
+    !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) ||
+    !field.dataset.field
+  ) {
+    return false;
+  }
+  const name = field.dataset.field;
+  const locale: Locale = name.endsWith('-en') ? 'en' : 'pt';
+  const path = locale === 'en' ? name.slice(0, -3) : name;
+  setLocalizedField(
+    config,
+    path,
+    locale,
+    path.endsWith('.lines') ? textToLines(field.value) : field.value
+  );
+  return true;
 }
 
 export async function mountSiteBoard(root: HTMLElement): Promise<void> {
   let config: SiteConfig | null = null;
+  /** O `site.json` como está no R2 (carregado ou salvo por esta aba): base da contagem do Salvar. */
+  let saved: SiteConfig | null = null;
   /** Versão do `site.json` que esta aba carregou ou salvou por último (#93). */
   let baseVersion: BaseVersion = null;
-  let dirty = false;
   let saving = false;
-  /** Conta as edições: uma feita durante o PUT mantém o Salvar ligado. */
-  let revision = 0;
+  let savedOnce = false;
 
-  const form = root.querySelector('[data-site-form]');
-  if (!(form instanceof HTMLElement)) {
-    throw new Error('Missing [data-site-form]');
-  }
-  const formEl: HTMLElement = form;
-  const saveBtn = root.querySelector('[data-action="save"]');
+  const formEl = requireEl(root, '[data-site-form]');
+  const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
+  const saveStatus = requireEl(root, '[data-save-status]');
 
-  function syncControls() {
-    if (saveBtn instanceof HTMLButtonElement) {
-      saveBtn.disabled = saving || !dirty || config === null;
-    }
-  }
-
-  function markDirty(next = true) {
-    dirty = next;
-    if (next) {
-      revision += 1;
-    }
-    syncControls();
+  function sync() {
+    syncSaveControls(saveBtn, saveStatus, {
+      changes: config && saved ? siteChangeCount(saved, config) : 0,
+      saving,
+      loaded: config !== null,
+      pendingPrune: false,
+      savedOnce,
+    });
   }
 
-  function render() {
-    if (!config) {
-      return;
+  /** Lista mudou: redesenha, recalcula o Salvar e põe o foco no campo `focus`, se houver. */
+  function rerender(focus?: string) {
+    if (config) {
+      formEl.innerHTML = siteFormMarkup(config);
     }
-    formEl.innerHTML = renderForm(config);
+    sync();
+    if (focus) {
+      formEl.querySelector<HTMLElement>(focus)?.focus();
+    }
   }
 
   async function load() {
     try {
       const loaded = await fetchSiteConfigFromR2();
+      setR2Status(root.querySelector('[data-r2-status]'), true);
       if (!loaded) {
         formEl.innerHTML = `<div class="board__empty">O <code>site.json</code> ainda não foi publicado no R2. Rode <code>npm run db:ingest</code> antes de editar por aqui.</div>`;
         return;
       }
       config = loaded.config;
+      saved = structuredClone(loaded.config);
       baseVersion = loaded.version;
-      render();
+      rerender();
     } catch (err) {
+      setR2Status(root.querySelector('[data-r2-status]'), false);
       const message = err instanceof Error ? err.message : 'erro de rede';
       formEl.innerHTML = `<div class="board__error">Não foi possível carregar o <code>site.json</code> do R2 (${escapeHtml(message)}). <button type="button" data-action="retry">Tentar de novo</button></div>`;
     }
@@ -350,13 +456,12 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
       return;
     }
     saving = true;
-    syncControls();
-    const savedRevision = revision;
+    sync();
     try {
+      // Cópia do que vai ao R2: o que for digitado durante o PUT continua contando como alteração.
       const next = configToSave(config, new Date().toISOString().slice(0, 10));
-      let version: BaseVersion;
       try {
-        version = await putSiteConfig(next, baseVersion);
+        baseVersion = await putSiteConfig(next, baseVersion);
       } catch (err) {
         const message =
           err instanceof AdminApiError
@@ -367,123 +472,99 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
         showToast(root, message, 5000);
         return;
       }
-      baseVersion = version;
-      config.updatedAt = next.updatedAt;
-      // O que foi digitado durante o PUT não está no R2: o Salvar continua ligado.
-      if (revision === savedRevision) {
-        markDirty(false);
+      saved = next;
+      savedOnce = true;
+      if (config) {
+        config.updatedAt = next.updatedAt;
       }
       showToast(root, SAVED_TOAST);
     } finally {
       saving = false;
-      syncControls();
+      sync();
     }
   }
 
-  root.addEventListener('click', async (event) => {
+  /** Botões das listas e da trajetória; cada um recebe o `config` carregado e o botão clicado. */
+  const editActions = new Map<string, (doc: SiteConfig, button: HTMLElement) => void>([
+    [
+      'add-job',
+      (doc) => {
+        doc.about.trajectory.push({ title: '', period: '', role: null });
+        rerender(`[data-field="about.trajectory.${doc.about.trajectory.length - 1}.title"]`);
+      },
+    ],
+    [
+      'add-item',
+      (doc, button) => {
+        const field = button.dataset.list;
+        if (isListField(field)) {
+          const list = getAt(doc, field) as LocalizedText[];
+          list.push('');
+          rerender(`[data-field="${field}.${list.length - 1}"]`);
+        }
+      },
+    ],
+    [
+      'remove-item',
+      (doc, button) => {
+        if (isListField(button.dataset.list)) {
+          (getAt(doc, button.dataset.list) as LocalizedText[]).splice(
+            Number(button.dataset.index),
+            1
+          );
+          rerender();
+        }
+      },
+    ],
+    [
+      'remove-job',
+      (doc, button) => {
+        const index = Number(button.dataset.index);
+        const job = doc.about.trajectory[index];
+        const title = job ? storedText(job.title, 'pt') : '';
+        if (job && window.confirm(`Remover o cargo “${title || index + 1}”?`)) {
+          doc.about.trajectory.splice(index, 1);
+          rerender();
+        }
+      },
+    ],
+  ]);
+
+  root.addEventListener('click', (event) => {
     const target = (event.target as HTMLElement).closest('[data-action]');
     if (!(target instanceof HTMLElement)) {
       return;
     }
     const action = target.dataset.action;
     if (action === 'retry') {
-      await load();
+      void load();
       return;
     }
     if (action === 'save') {
-      await save();
+      void save();
       return;
     }
     if (!config) {
       return;
     }
-    if (action === 'add-job') {
-      config.about.trajectory.push({ title: '', period: '', role: null });
-      markDirty();
-      render();
-      formEl
-        .querySelector<HTMLInputElement>(
-          `[data-field="about.trajectory.${config.about.trajectory.length - 1}.title"]`
-        )
-        ?.focus();
+    const edit = action ? editActions.get(action) : undefined;
+    if (edit) {
+      edit(config, target);
       return;
     }
-    if (action === 'add-item' && isListField(target.dataset.list)) {
-      const field = target.dataset.list;
-      const list = getAt(config, field) as LocalizedText[];
-      list.push('');
-      markDirty();
-      render();
-      formEl.querySelector<HTMLInputElement>(`[data-field="${field}.${list.length - 1}"]`)?.focus();
-      return;
-    }
-    if (action === 'remove-item' && isListField(target.dataset.list)) {
-      const list = getAt(config, target.dataset.list) as LocalizedText[];
-      list.splice(Number(target.dataset.index), 1);
-      markDirty();
-      render();
-      return;
-    }
-    if (action === 'remove-job') {
-      const index = Number(target.dataset.index);
-      const job = config.about.trajectory[index];
-      const title = job ? storedText(job.title, 'pt') : '';
-      if (!job || !window.confirm(`Remover o cargo “${title || index + 1}”?`)) {
-        return;
-      }
-      config.about.trajectory.splice(index, 1);
-      markDirty();
-      render();
-    }
-  });
-
-  // Sites do contato (#266): listener à parte, para não engordar o de cima.
-  root.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest('[data-action]');
-    if (!config || !(target instanceof HTMLElement)) {
-      return;
-    }
-    const focusField = applyContactAction(
-      config,
-      target.dataset.action,
-      Number(target.dataset.index)
-    );
-    if (focusField === false) {
-      return;
-    }
-    markDirty();
-    render();
-    if (focusField) {
-      formEl.querySelector<HTMLInputElement>(`[data-contact-field="${focusField}"]`)?.focus();
+    // Sites do contato (#266).
+    const focusField = applyContactAction(config, action, Number(target.dataset.index));
+    if (focusField !== false) {
+      rerender(focusField ? `[data-contact-field="${focusField}"]` : undefined);
     }
   });
 
   root.addEventListener('input', (event) => {
-    const field = event.target;
-    if (config && field instanceof HTMLInputElement && field.dataset.contactField) {
-      setContactField(config, field.dataset.contactField, field.value);
-      markDirty();
-      return;
+    if (config && applyInput(config, event.target)) {
+      sync();
     }
-    if (
-      !config ||
-      !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) ||
-      !field.dataset.field
-    ) {
-      return;
-    }
-    const name = field.dataset.field;
-    const locale: Locale = name.endsWith('-en') ? 'en' : 'pt';
-    const path = locale === 'en' ? name.slice(0, -3) : name;
-    if (path.endsWith('.lines')) {
-      setLocalizedField(config, path, locale, textToLines(field.value));
-    } else {
-      setLocalizedField(config, path, locale, field.value);
-    }
-    markDirty();
   });
 
-  syncControls();
+  sync();
   await load();
-  syncControls();
 }

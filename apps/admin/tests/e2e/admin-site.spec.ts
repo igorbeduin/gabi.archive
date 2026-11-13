@@ -162,6 +162,77 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     expect(about?.clients).toEqual(site.about.clients);
   });
 
+  test('cartões por seção: edita um cliente, adiciona outro e salva (#414)', async ({ page }) => {
+    const calls = await mockSiteApi(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/admin/site');
+
+    // Coluna de cartões brancos de até 760px, um por seção, com o título h2.
+    const cards = page.locator('[data-site-form] > section');
+    await expect(cards).toHaveCount(6);
+    await expect(cards.locator('> h2')).toHaveText([
+      'Manifesto',
+      'Trajetória',
+      'Clientes e branding',
+      'Rodapé',
+      'Contato',
+      'SEO',
+    ]);
+    await expect(cards.first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const width = await page.locator('[data-site-form]').evaluate((el) => el.clientWidth);
+    expect(width).toBeLessThanOrEqual(760);
+    await expect(page.locator('[data-section="seo"]')).toContainText(
+      'Aparece no Google e quando o link é compartilhado.'
+    );
+
+    // Salvar no cabeçalho e a barra de estado no pé, com o R2.
+    const save = page.locator('.board__toolbar [data-action="save"]');
+    const status = page.locator('.board__statusbar [data-save-status]');
+    await expect(save).toHaveText('Salvar');
+    await expect(save).toBeDisabled();
+    await expect(page.locator('.board__statusbar [data-r2-status]')).toHaveText('R2 conectado');
+    await expect(status).toHaveText('Sem alterações.');
+
+    // Clientes em grade, cada um com o X de tirar (aria-label), e "Adicionar cliente" no fim.
+    const lists = page.locator('[data-section="lists"]');
+    const clients = lists.locator('[data-list-item="about.clients"]');
+    await expect(clients).toHaveCount(site.about.clients.length);
+    await expect(lists.getByRole('button', { name: 'Tirar cliente 1', exact: true })).toBeVisible();
+    const [first, second] = await clients.evaluateAll((items) =>
+      items.slice(0, 2).map((item) => item.getBoundingClientRect().top)
+    );
+    expect(first).toBe(second);
+
+    await page.locator('[data-field="about.clients.0"]').fill('ABDI, Brasil (editado)');
+    await expect(save).toHaveText('Salvar 1 alteração');
+    await lists.getByRole('button', { name: 'Adicionar cliente' }).click();
+    const added = `about.clients.${site.about.clients.length}`;
+    await expect(page.locator(`[data-field="${added}"]`)).toBeFocused();
+    await page.locator(`[data-field="${added}"]`).fill('Cliente Novo, Brasil');
+    await page.locator(`[data-field="${added}-en"]`).fill('Cliente Novo, Brazil');
+    await expect(save).toHaveText('Salvar 2 alterações');
+    await expect(status).toHaveText('2 alterações não salvas');
+
+    await save.click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    await expect(save).toBeDisabled();
+    await expect(status).toHaveText('Alterações salvas.');
+
+    expect(calls.puts).toHaveLength(1);
+    const body = calls.puts[0]?.body as typeof site;
+    expect(body.about.clients).toEqual([
+      'ABDI, Brasil (editado)',
+      ...site.about.clients.slice(1),
+      { pt: 'Cliente Novo, Brasil', en: 'Cliente Novo, Brazil' },
+    ]);
+    // O resto do documento sai como entrou.
+    expect({ ...body, about: { ...body.about, clients: [] }, updatedAt: '' }).toEqual({
+      ...site,
+      about: { ...site.about, clients: [] },
+      updatedAt: '',
+    });
+  });
+
   test('edits the floating contact box data (#266)', async ({ page }) => {
     const calls = await mockSiteApi(page);
     await page.goto('/admin/site');

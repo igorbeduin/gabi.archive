@@ -34,7 +34,10 @@ const currentPath = Astro.url.pathname;
 const navCurrent = resolveNavCurrent(currentPath, navSection);
 const mediaBaseUrl = getMediaBaseUrl();
 // Configuração do site vem do banco de mídia (ADR 010), lida na requisição (ADR 011).
-const { site, contact } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
+const { site, contact, about } = localizeDocument(
+  await Astro.locals.db.site(),
+  Astro.locals.locale
+);
 const htmlLang = htmlLangOf(Astro.locals.locale, site.locale);
 const t = ui(Astro.locals.locale);
 // RUM (#161, ADR 015): o Worker só manda a amostragem com `RUM_ENABLED=true`; sem ela, nada coleta.
@@ -117,7 +120,7 @@ const rumSample = Astro.locals.rumSample ?? undefined;
 
         {/* Depois do <main>: no Tab, o conteúdo vem antes do botão fixo (#266). */}
         <div class="global-contact">
-            <ContactBox contact={contact} />
+            <ContactBox contact={contact} role={about.footer.role} />
         </div>
     </body>
 </html>

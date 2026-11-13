@@ -43,7 +43,7 @@ interface Props {
   haloThreshold?: number;
   /**
    * Letter-spacing em em — encaminhado às duas camadas DynamicTitle
-   * (halo + fill). Número = em. Default `-0.10em`.
+   * (halo + fill). Número = em. Default `-0.05em` (Figma, #351).
    */
   letterSpacing?: string | number;
   /**
@@ -95,7 +95,7 @@ const {
   haloThickness = '0.12em',
   haloSoftness = 0.02,
   haloThreshold = 0,
-  letterSpacing = '-0.10em',
+  letterSpacing = '-0.05em',
   popOnHover = false,
   popOffset = '0.15em',
   popDashThickness = '0.04em',

@@ -6,6 +6,7 @@ import { defineConfig } from 'astro/config';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const stylesDir = path.resolve(__dirname, '../../packages/styles');
+const adminStylesDir = path.resolve(__dirname, 'src/styles');
 
 export default defineConfig({
   site: 'https://gabi-archive-admin.pages.dev',
@@ -34,7 +35,8 @@ export default defineConfig({
     css: {
       preprocessorOptions: {
         scss: {
-          additionalData: `@use "${path.join(stylesDir, '_variables.scss').replace(/\\/g, '/')}" as *; @use "${path.join(stylesDir, '_typography.scss').replace(/\\/g, '/')}" as *;`,
+          // A tipografia vem do módulo do admin, que mantém a Aptos (#351).
+          additionalData: `@use "${path.join(stylesDir, '_variables.scss').replace(/\\/g, '/')}" as *; @use "${path.join(adminStylesDir, '_typography.scss').replace(/\\/g, '/')}" as *;`,
         },
       },
     },

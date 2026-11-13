@@ -1,0 +1,60 @@
+// Tipografia do admin (#351): o site trocou a Aptos pela Archivo Narrow, e o admin fica fora dessa
+// troca. A escala fluida e a PF Pixel Script vêm dos tokens neutros compartilhados; as famílias de
+// corpo e título são a Aptos, servida de `apps/admin/fonts/` (copiada para `public/fonts/` pelo
+// `scripts/sync-brand-assets.mjs`).
+@forward '../../../../packages/styles/type-tokens';
+
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptosregular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    size-adjust: 100%;
+    ascent-override: 90%;
+}
+
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptosbold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptositalic.woff2') format('woff2');
+    font-weight: 400;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Aptos';
+    src: url('/fonts/aptosbolditalic.woff2') format('woff2');
+    font-weight: 700;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Aptos Display';
+    src: url('/fonts/aptosdisplay.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    size-adjust: 100%;
+    ascent-override: 90%;
+}
+
+@font-face {
+    font-family: 'Aptos Display';
+    src: url('/fonts/aptosdisplaybold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+$font-body: 'Aptos', system-ui, -apple-system, sans-serif;
+$font-display: 'Aptos Display', 'Aptos', system-ui, sans-serif;

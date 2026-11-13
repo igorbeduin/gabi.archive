@@ -1,0 +1,28 @@
+// ==============================================
+// Tokens de tipografia neutros — gabi.archive
+// ==============================================
+// A escala fluida e a PF Pixel Script valem para o site e para o admin. As famílias de corpo e
+// título ficam em cada app (`_typography.scss`): o site usa Archivo Narrow (#351), o admin Aptos.
+
+// --- @font-face: PF Pixel Script (primeira letra do DynamicTitle) ---
+@font-face {
+    font-family: 'PF Pixel Script';
+    src: url('/fonts/pfpixelscript.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+$font-pixel: 'PF Pixel Script', monospace;
+
+// --- Escala Tipográfica (fluid) ---
+$text-xs: clamp(0.7rem, 0.65rem + 0.25vw, 0.8rem);
+$text-sm: clamp(0.8rem, 0.75rem + 0.3vw, 0.95rem);
+$text-base: clamp(0.95rem, 0.85rem + 0.4vw, 1.1rem);
+$text-lg: clamp(1.15rem, 1rem + 0.6vw, 1.4rem);
+$text-xl: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+$text-2xl: clamp(2rem, 1.5rem + 2vw, 3.5rem);
+$text-3xl: clamp(3rem, 2rem + 3vw, 5.5rem);
+$text-hero: clamp(4rem, 2.5rem + 5vw, 8rem);
+// Hero no celular (#302): o mínimo de 4rem do `$text-hero` não cabe numa linha em 393 px.
+$text-hero-compact: clamp(2rem, 10vw, 4rem);

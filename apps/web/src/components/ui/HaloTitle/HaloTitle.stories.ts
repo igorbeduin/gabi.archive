@@ -67,7 +67,7 @@ const meta = {
     haloThickness: 0.12,
     haloSoftness: 0.02,
     haloThreshold: 0,
-    letterSpacing: -0.1,
+    letterSpacing: -0.05,
     popOnHover: false,
     popOffset: 0.25,
     popDashThickness: 0.04,

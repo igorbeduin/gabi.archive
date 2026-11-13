@@ -110,11 +110,23 @@ html #home-container[data-debug-active='true']
 }
 
 body {
+    // Archivo Narrow (família no `html`) com o -5% do Figma em todo o site (#351).
+    letter-spacing: $letter-spacing-body;
     min-height: $viewport-height;
     width: $viewport-width;
     overflow: hidden;
     color: $color-text-dark;
     background-color: $color-bg-light;
+}
+
+// O -5% em cada elemento, não só no `body` (#351): `em` em letter-spacing vira px no elemento
+// que o declara, e os filhos herdam o px. Com a regra só no `body` (16px), um texto de 28px
+// ficaria com -0,8px em vez do -1,4px do Figma. Declarado em cada elemento, o -0.05em resolve
+// contra o font-size dele. `:where` zera a especificidade: um componente com espaçamento próprio
+// (os rótulos em caixa alta de Colagens, ShowcaseText, 404) vence, mas só no elemento que o
+// declara; os filhos dele voltam ao -5%.
+:where(body *) {
+    letter-spacing: $letter-spacing-body;
 }
 
 a {

@@ -33,7 +33,7 @@
     font-family: $font-display;
     font-size: var(--starred-label-font-size, clamp(1.6rem, 1.1rem + 2.2vw, 3rem));
     line-height: 0.85;
-    letter-spacing: -0.04em;
+    letter-spacing: $letter-spacing-body;
     font-weight: 700;
 
     // Stable two lines under scale/drag (no <br />: avoids empty extra line).

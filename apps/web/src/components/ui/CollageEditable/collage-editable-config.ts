@@ -52,7 +52,7 @@ export type CollageEditorConfig = {
   size?: CollageSelectControl;
   /** Body `$text-*` token (`textSize` in dump). */
   textSize?: CollageSelectControl;
-  /** Aptos weight: regular | bold (`fontWeight` in dump). */
+  /** Archivo Narrow weight: regular | bold (`fontWeight` in dump). */
   fontWeight?: CollageSelectControl;
   /**
    * Body / display / pixel (`fontFamily` in dump).

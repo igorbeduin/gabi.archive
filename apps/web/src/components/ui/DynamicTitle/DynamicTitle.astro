@@ -19,8 +19,8 @@ interface Props {
    */
   preserveCase?: boolean;
   /**
-   * Letter-spacing em em (ex.: `-0.10em` ou `-0.10`). Número = em.
-   * Default preserva o kerning atual do título.
+   * Letter-spacing em em (ex.: `-0.05em` ou `-0.05`). Número = em.
+   * Default: o -5% do Figma para a Archivo Narrow (#351).
    */
   letterSpacing?: string | number;
 }
@@ -40,15 +40,15 @@ const {
   class: className = '',
   style,
   preserveCase = false,
-  letterSpacing = '-0.10em',
+  letterSpacing = '-0.05em',
 } = Astro.props;
 
 const firstLetter = text.charAt(0);
 const restOfText = text.slice(1);
-const letterSpacingVar = `--letter-spacing: ${toEmVar(letterSpacing, '-0.10em')}`;
+const letterSpacingVar = `--letter-spacing: ${toEmVar(letterSpacing, '-0.05em')}`;
 const resolvedStyle =
   typeof style === 'object' && style !== null
-    ? { '--letter-spacing': toEmVar(letterSpacing, '-0.10em'), ...style }
+    ? { '--letter-spacing': toEmVar(letterSpacing, '-0.05em'), ...style }
     : [letterSpacingVar, style].filter(Boolean).join('; ');
 ---
 

@@ -5,12 +5,17 @@
   display: inline-flex;
   align-items: baseline;
   line-height: 1;
-  // Iteração visual vs prancha "about me": -0.04/-0.06 afrouxam o bloco;
-  // -0.12 empurra a pixelada sobre o "b" (já há margin-right: -0.04em).
-  // -0.10em aproxima o kerning “quase colado” da referência sem cobrir glifos.
-  // Override via prop `letterSpacing` → CSS var (Storybook / HaloTitle).
-  letter-spacing: var(--letter-spacing, -0.10em);
   white-space: nowrap;
+
+  // Padrão do Figma (#351): -5% na inicial pixelada e no resto do título. O -0.10em
+  // anterior compensava a Aptos, mais larga. Override via prop `letterSpacing` → CSS
+  // var (Storybook / HaloTitle). Fica nos spans, não na raiz: `em` em letter-spacing vira
+  // px no elemento que o declara, e o tamanho da letra está nos spans. A custom property
+  // herda o texto (`-0.05em`) e resolve contra o font-size de cada span.
+  &__pixel,
+  &__display {
+    letter-spacing: var(--letter-spacing, #{$letter-spacing-body});
+  }
 
   &__pixel {
     font-family: $font-pixel;

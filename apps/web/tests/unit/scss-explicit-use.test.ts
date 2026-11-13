@@ -11,7 +11,7 @@ const stylesDir = resolve(webRoot, '../../packages/styles');
 const USE = /^\s*@use '@gabi\/styles' as \*;/m;
 
 /** Variáveis de `_variables.scss` e `_typography.scss`, sem o `$`. */
-const sharedVars = ['_variables.scss', '_typography.scss'].flatMap((name) =>
+const sharedVars = ['_variables.scss', '_typography.scss', '_type-tokens.scss'].flatMap((name) =>
   [...readFileSync(join(stylesDir, name), 'utf8').matchAll(/^\$([\w-]+)\s*:/gm)].map((m) => m[1])
 );
 

@@ -28,7 +28,7 @@ Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do 
 | `$admin-focus` | `#1a1a1a` | Contorno de 2px do `:focus-visible` |
 | `$admin-target` | `44px` | Altura mínima de botões, campos e itens do menu |
 
-Fonte: Aptos (`$font-body`), regular 400 e bold 700. Títulos também em Aptos bold.
+Fonte: Aptos (`$font-body`), regular 400 e bold 700. Títulos também em Aptos bold. O site usa a Archivo Narrow (#351); o admin fica na Aptos, com os tokens de família em `src/styles/_typography.scss` e os arquivos em `fonts/`.
 
 ## Escala de espaço
 

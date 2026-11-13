@@ -28,7 +28,7 @@ const meta = {
     tag: 'h2',
     size: '2xl',
     preserveCase: false,
-    letterSpacing: -0.1,
+    letterSpacing: -0.05,
   },
 };
 

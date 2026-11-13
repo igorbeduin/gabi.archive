@@ -10,7 +10,7 @@
 // largura e quase a mesma altura (#375). Os outros tamanhos do editor sobem a partir dele. No
 // celular vale o mesmo quadro, encolhido até caber (#312).
 .home-nav-hint.text-composition {
-  letter-spacing: -0.05em;
+  letter-spacing: $letter-spacing-body;
 
   &[data-text-size='xs'] {
     font-size: 23px;

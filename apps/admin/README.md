@@ -28,4 +28,4 @@ npm run dev:admin
 npm run pages:deploy:admin
 ```
 
-Fonts and favicon are copied from `@gabi/web` on `predev` / `prebuild` (`scripts/sync-brand-assets.mjs`). Do not commit `public/`.
+Fonts (the admin's own Aptos in `fonts/`, plus PF Pixel Script) and the favicon from `@gabi/web` are copied to `public/` on `predev` / `prebuild` (`scripts/sync-brand-assets.mjs`). Do not commit `public/`.

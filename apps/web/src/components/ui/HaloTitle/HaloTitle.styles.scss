@@ -17,7 +17,7 @@
 // expandir a caixa e deslocar um stack centrado.
 //
 // Importante: as duas camadas usam a MESMA tag e o mesmo font-size base —
-// `letter-spacing: -0.08em` no DynamicTitle resolve contra o font-size do
+// `letter-spacing` em `em` no DynamicTitle resolve contra o font-size do
 // elemento (UA: span 16px vs h2 24px), o que deslocava letra a letra.
 
 .halo-title {

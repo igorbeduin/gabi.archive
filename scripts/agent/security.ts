@@ -27,6 +27,9 @@ export const PERIMETER = [
   'apps/admin/astro.config.mjs',
   'apps/admin/wrangler.toml',
   'apps/admin/tests/',
+  // Fontes do admin (#351): copiadas para `public/` pelo `sync-brand-assets.mjs` e servidas pelo
+  // admin atrás do Access, como os assets do site.
+  'apps/admin/fonts/',
   'packages/catalog/scripts/',
   'packages/catalog/db/',
   // Travas de chave do R2 (`isSafeR2ObjectKey`), referências do prune e leitura do banco pelo site.

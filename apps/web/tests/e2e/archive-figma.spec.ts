@@ -209,9 +209,10 @@ test.describe('Acervo como no Figma (#356)', () => {
     const imgBox = await img.evaluate((el) => el.getBoundingClientRect().toJSON());
     expect(Math.abs(imgBox.width - 1018)).toBeLessThanOrEqual(TOLERANCE_PX);
     expect(Math.abs(imgBox.left + imgBox.width / 2 - 960)).toBeLessThanOrEqual(2);
-    expect(Math.abs(imgBox.top + imgBox.height / 2 - 540)).toBeLessThanOrEqual(2);
-    // Peça mais alta que a tela: começa no topo e rola na coluna das imagens (#417).
-    if (imgBox.height > 1080) {
+    // Cabe na tela: centrada na altura. Mais alta: começa no topo e rola na coluna (#417).
+    if (imgBox.height <= 1080) {
+      expect(Math.abs(imgBox.top + imgBox.height / 2 - 540)).toBeLessThanOrEqual(2);
+    } else {
       expect(imgBox.top).toBe(0);
     }
 

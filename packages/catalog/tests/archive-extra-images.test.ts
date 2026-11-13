@@ -68,7 +68,13 @@ describe('ArchiveItemSchema — descrição e auxiliares (#417)', () => {
   });
 
   it('recusa auxiliar com key fora do bucket ou que quebraria o srcset', () => {
-    for (const key of ['https://evil.test/x', 'archive/a b', 'archive/a,b', '../db.json']) {
+    for (const key of [
+      'https://evil.test/x',
+      'archive/a b',
+      'archive/a,b',
+      '../db.json',
+      'archive/flor-aux.png',
+    ]) {
       expect(() => manifestWith({ images: [{ key, width: 1, height: 1 }] })).toThrow();
     }
   });

@@ -33,6 +33,9 @@ export const ProjectSlugSchema = z.string().refine(isProjectSlug, {
   message: 'slug de projeto inválido: minúsculas, dígitos e hífen',
 });
 
+/** Acervo keys that still carry the fallback's extension (`archive/<id>-<stamp>.png`). */
+const ARCHIVE_KEY_WITH_EXT = /\.(jpe?g|png|webp|avif)$/i;
+
 /**
  * Limite de caracteres da descrição de uma peça do Acervo (#417), em cada idioma. Medido no
  * Lightbox em 1920 × 1080 e 1366 × 768 (vale o menor): com a descrição no limite, a caixa rosa
@@ -45,13 +48,19 @@ export const ARCHIVE_DESCRIPTION_MAX_LENGTH = 1000;
  * Imagem auxiliar de uma peça do Acervo (#417): mesma convenção da principal (key sem extensão,
  * fallback em `ext`, derivados em `formats`). O site a mostra abaixo da principal, no Lightbox.
  */
-export const ArchiveImageSchema = z.object({
-  key: MediaKeySchema,
-  width: z.number().positive(),
-  height: z.number().positive(),
-  ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
-  formats: z.array(ImageFormatSchema).optional(),
-});
+export const ArchiveImageSchema = z
+  .object({
+    key: MediaKeySchema,
+    width: z.number().positive(),
+    height: z.number().positive(),
+    ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+    formats: z.array(ImageFormatSchema).optional(),
+  })
+  // Sempre sem extensão (o fallback vem de `ext`): só o upload do admin cria auxiliares.
+  .refine((image) => !ARCHIVE_KEY_WITH_EXT.test(image.key), {
+    message: 'key de imagem auxiliar com extensão: use a key sem extensão e o campo "ext"',
+    path: ['key'],
+  });
 
 export const ArchiveItemSchema = z.object({
   id: z.string().min(1),
@@ -70,9 +79,6 @@ export const ArchiveItemSchema = z.object({
   /** Imagens auxiliares, na ordem de exibição (#417). A principal continua sendo `key`. */
   images: z.array(ArchiveImageSchema).optional(),
 });
-
-/** Acervo keys that still carry the fallback's extension (`archive/<id>-<stamp>.png`). */
-const ARCHIVE_KEY_WITH_EXT = /\.(jpe?g|png|webp|avif)$/i;
 
 export function archiveKeyHasExt(key: string): boolean {
   return ARCHIVE_KEY_WITH_EXT.test(key);

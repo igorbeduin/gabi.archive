@@ -278,6 +278,11 @@ const t = ui(Astro.locals.locale);
       gap: 0.1rem;
       text-align: left;
       line-height: 1.25;
+      // Rede de segurança: o limite foi medido em 1920 e 1366; numa tela mais
+      // estreita (ou com muitas quebras de linha) a caixa rola em vez de cortar.
+      max-height: $viewport-height;
+      overflow-y: auto;
+      box-sizing: border-box;
     }
 
     &__date,
@@ -374,6 +379,7 @@ const t = ui(Astro.locals.locale);
   };
 
   const IMAGE_FORMATS = ['avif', 'webp'] as const;
+  const FALLBACK_EXTS = new Set(['jpg', 'png', 'webp', 'avif']);
 
   let disposeLightbox: (() => void) | undefined;
   let lastActive: HTMLElement | null = null;
@@ -402,6 +408,7 @@ const t = ui(Astro.locals.locale);
       if (typeof entry !== 'object' || entry === null) return [];
       const { srcBase, ext, formats, width, height } = entry as Record<string, unknown>;
       if (typeof srcBase !== 'string' || !srcBase || typeof ext !== 'string') return [];
+      if (!FALLBACK_EXTS.has(ext)) return [];
       return [
         {
           srcBase,

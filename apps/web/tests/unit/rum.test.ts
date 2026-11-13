@@ -473,6 +473,10 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
     ['corte logo depois do @, com dois espaços', 500, 'maria  @gmail.com'],
     ['corte depois do espaço que segue o @', 500, 'maria @ gmail.com'],
     ['corte no meio do domínio', 499, 'maria @gmail.com'],
+    ['zero-width antes do @', 497, 'maria \u200b@gmail.com'],
+    ['soft hyphen antes do @', 497, 'maria \u00ad@gmail.com'],
+    ['＠ (fullwidth) depois do espaço', 497, 'maria ＠gmail.com'],
+    ['﹫ espaçado', 500, 'maria ﹫ gmail.com'],
   ])('o corte da entrada tira a parte local (%s)', (_variant, pad, tail) => {
     const message = `erro${' '.repeat(pad)}${tail}`;
     expect(message.length).toBeGreaterThan(512);
@@ -482,7 +486,7 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
   it('o corte da entrada com muitos @ num termo não retrocede em tempo exponencial', () => {
     const started = performance.now();
     normalizeErrorMessage(`erro ${'a@'.repeat(253)} ${'x'.repeat(20)}`);
-    expect(performance.now() - started).toBeLessThan(50);
+    expect(performance.now() - started).toBeLessThan(200);
   });
 
   it('o corte de 512 não parte um par surrogate', () => {

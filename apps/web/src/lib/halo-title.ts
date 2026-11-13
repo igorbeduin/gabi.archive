@@ -178,6 +178,54 @@ function smoothContour(points: Pt[], iterations: number): Pt[] {
 }
 
 /**
+ * Caixa da camada fill em px de layout, com a origem e a escala em px de tela.
+ * Um ancestral com `transform: scale` (a Home encolhida, #330) faz o
+ * `getBoundingClientRect` medir em px de tela, mas o SVG do ghost vive dentro
+ * desse ancestral, em px de layout (#416): toda medida passa por `sx`/`sy`.
+ */
+type LayoutFrame = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  sx: number;
+  sy: number;
+};
+
+function measureLayoutFrame(fillEl: HTMLElement): LayoutFrame | null {
+  const rect = fillEl.getBoundingClientRect();
+  // `width`/`height` computados são px de layout com fração (offset* arredonda).
+  const cs = getComputedStyle(fillEl);
+  const width = Number.parseFloat(cs.width) || fillEl.offsetWidth;
+  const height = Number.parseFloat(cs.height) || fillEl.offsetHeight;
+  if (!(width >= 1 && height >= 1 && rect.width > 0 && rect.height > 0)) {
+    return null;
+  }
+  return {
+    left: rect.left,
+    top: rect.top,
+    width,
+    height,
+    sx: rect.width / width,
+    sy: rect.height / height,
+  };
+}
+
+/** Desenha `text` centrado na vertical da caixa `r` (px de tela), em px de layout. */
+function fillGlyphAt(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  r: DOMRect,
+  frame: LayoutFrame,
+  pad: number
+): void {
+  ctx.textBaseline = 'middle';
+  const x = (r.left - frame.left) / frame.sx + pad;
+  const y = (r.top - frame.top + r.height / 2) / frame.sy + pad;
+  ctx.fillText(text, x, y);
+}
+
+/**
  * Paint title glyphs into a canvas in CSS-px space (caller may ctx.scale).
  * Uses layout boxes from the live fill layer so kerning/pixel offset match.
  * Multi-glyph spans are drawn glyph-by-glyph via Range rects to honor CSS
@@ -186,7 +234,7 @@ function smoothContour(points: Pt[], iterations: number): Pt[] {
 function paintTitleSilhouette(
   ctx: CanvasRenderingContext2D,
   fillEl: HTMLElement,
-  origin: DOMRect,
+  frame: LayoutFrame,
   pad: number
 ): void {
   const parts = fillEl.querySelectorAll<HTMLElement>(
@@ -209,24 +257,10 @@ function paintTitleSilhouette(
       (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
     }
 
-    if (text.length === 1) {
-      const r = el.getBoundingClientRect();
-      // alphabetic baseline ≈ bottom of content box minus descender slack;
-      // for display/pixel fonts with line-height:1, box bottom tracks well
-      // after a small ascent-based nudge from actualBoundingBox.
-      ctx.textBaseline = 'middle';
-      const x = r.left - origin.left + pad;
-      const y = r.top - origin.top + pad + r.height / 2;
-      ctx.fillText(text, x, y);
-      continue;
-    }
-
     // Per-glyph Range boxes match CSS layout (letter-spacing, transforms).
     const textNode = el.firstChild;
-    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
-      const r = el.getBoundingClientRect();
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, r.left - origin.left + pad, r.top - origin.top + pad + r.height / 2);
+    if (text.length === 1 || !textNode || textNode.nodeType !== Node.TEXT_NODE) {
+      fillGlyphAt(ctx, text, el.getBoundingClientRect(), frame, pad);
       continue;
     }
 
@@ -244,8 +278,7 @@ function paintTitleSilhouette(
       if (!r || r.width < 0.1) {
         continue;
       }
-      ctx.textBaseline = 'middle';
-      ctx.fillText(ch, r.left - origin.left + pad, r.top - origin.top + pad + r.height / 2);
+      fillGlyphAt(ctx, ch, r, frame, pad);
     }
   }
 }
@@ -257,7 +290,7 @@ function paintTitleSilhouette(
 function rasterizeHaloSilhouetteMask(
   root: HTMLElement,
   fillEl: HTMLElement,
-  origin: DOMRect,
+  frame: LayoutFrame,
   pad: number,
   scale: number,
   radius: number,
@@ -273,8 +306,8 @@ function rasterizeHaloSilhouetteMask(
     return null;
   }
 
-  const vbW = origin.width + pad * 2;
-  const vbH = origin.height + pad * 2;
+  const vbW = frame.width + pad * 2;
+  const vbH = frame.height + pad * 2;
   const cw = Math.ceil(vbW * scale);
   const ch = Math.ceil(vbH * scale);
   if (cw < 2 || ch < 2 || cw * ch > 6_000_000) {
@@ -291,7 +324,7 @@ function rasterizeHaloSilhouetteMask(
   srcCtx.clearRect(0, 0, cw, ch);
   srcCtx.save();
   srcCtx.scale(scale, scale);
-  paintTitleSilhouette(srcCtx, fillEl, origin, pad);
+  paintTitleSilhouette(srcCtx, fillEl, frame, pad);
   srcCtx.restore();
 
   const out = document.createElement('canvas');
@@ -385,8 +418,8 @@ function syncGhostPerimeter(
     return;
   }
 
-  const origin = fillEl.getBoundingClientRect();
-  if (origin.width < 1 || origin.height < 1) {
+  const frame = measureLayoutFrame(fillEl);
+  if (!frame) {
     path.setAttribute('d', '');
     return;
   }
@@ -394,7 +427,7 @@ function syncGhostPerimeter(
   const pad = Math.ceil(radius + std * 4 + fontSize * popDashThicknessEm(root) + 8);
   const scale = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 1) + 1));
 
-  const raster = rasterizeHaloSilhouetteMask(root, fillEl, origin, pad, scale, radius, std);
+  const raster = rasterizeHaloSilhouetteMask(root, fillEl, frame, pad, scale, radius, std);
   if (!raster) {
     path.setAttribute('d', '');
     return;
@@ -416,8 +449,8 @@ function syncGhostPerimeter(
     getComputedStyle(root).getPropertyValue('--pop-dash-color').trim() ||
     '#000000';
 
-  const vbW = origin.width + pad * 2;
-  const vbH = origin.height + pad * 2;
+  const vbW = frame.width + pad * 2;
+  const vbH = frame.height + pad * 2;
   wrap.style.left = `${-pad}px`;
   wrap.style.top = `${-pad}px`;
   wrap.style.width = `${vbW}px`;

@@ -1,4 +1,6 @@
 // Tabela do admin (#379): caixa com rolagem horizontal própria, linhas clicáveis.
+@use '../../../styles/admin-tokens' as *;
+
 .data-table-wrap {
   overflow-x: auto;
   border: 1px solid $admin-divider;

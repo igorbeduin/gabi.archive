@@ -1,4 +1,6 @@
 // Modal do admin (#379): folha branca no meio da tela, fundo escurecido.
+@use '../../../styles/admin-tokens' as *;
+
 .admin-dialog {
   width: min(560px, calc(100vw - #{$admin-space-4 * 2}));
   max-height: calc(100dvh - #{$admin-space-4 * 2});

@@ -147,7 +147,7 @@ export type UiStrings = {
     titleLines: readonly string[];
     region: string;
   };
-  archive: { region: string; lightbox: string; close: string };
+  archive: { region: string; lightbox: string; close: string; images: string };
   directory: { branding: string; trabalhos: string };
   about: { clients: string; branding: string; studies: string; work: string };
   music: { play: string; pause: string; word: string; waiting: string };
@@ -214,7 +214,12 @@ export const UI: Record<Locale, UiStrings> = {
       titleLines: ['Faça', 'Uma', 'Colagem'],
       region: 'Colagem interativa',
     },
-    archive: { region: 'Acervo', lightbox: 'Detalhe do item do acervo', close: 'Fechar' },
+    archive: {
+      region: 'Acervo',
+      lightbox: 'Detalhe do item do acervo',
+      close: 'Fechar',
+      images: 'Imagens da peça',
+    },
     directory: { branding: 'Cases de Branding', trabalhos: 'Trabalhos selecionados' },
     about: { clients: 'Clientes', branding: 'Branding', studies: 'Estudos', work: 'Trabalhos' },
     music: {
@@ -279,7 +284,12 @@ export const UI: Record<Locale, UiStrings> = {
       titleLines: ['Make', 'A', 'Collage'],
       region: 'Interactive collage',
     },
-    archive: { region: 'Archive', lightbox: 'Archive item detail', close: 'Close' },
+    archive: {
+      region: 'Archive',
+      lightbox: 'Archive item detail',
+      close: 'Close',
+      images: 'Images of the piece',
+    },
     directory: { branding: 'Branding cases', trabalhos: 'Selected works' },
     about: { clients: 'Clients', branding: 'Branding', studies: 'Studies', work: 'Work' },
     music: {

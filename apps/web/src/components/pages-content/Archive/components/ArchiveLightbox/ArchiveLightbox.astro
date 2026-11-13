@@ -1,11 +1,16 @@
 ---
 /**
- * Modal do Acervo (Figma, tela `archive`, nó `30:2`, #356): a peça grande
- * (~1018 px de largura em 1920), centrada e sangrando acima e abaixo da tela,
- * sobre o fundo desfocado, com o "x" pixelado no canto superior direito e a
- * mesma etiqueta rosa do card no inferior direito (aqui o título quebra linha,
- * sem truncar). Fecha no X, backdrop ou Escape. O `<dialog>` nativo cobre
- * focus trap leve via showModal().
+ * Modal do Acervo (Figma, tela `archive`, nó `30:2`, #356; duas colunas desde a #417).
+ *
+ * - **Coluna das imagens**, no lugar e na largura da peça grande (~1018 px em 1920): a principal
+ *   e, abaixo, as auxiliares, na ordem do catálogo. Rola na vertical, com a barra rosa "anos
+ *   2000" ao lado da peça, e o "x" pixelado fica no canto superior direito dela.
+ * - **Caixa rosa** à direita da coluna, alinhada embaixo: data, título e descrição (só texto). O
+ *   limite de caracteres da descrição (`ARCHIVE_DESCRIPTION_MAX_LENGTH`) a mantém mais baixa que
+ *   a altura visível da coluna. Abaixo de `$bp-desktop`, a caixa vai para baixo das imagens.
+ *
+ * Fecha no X, no fundo (fora da coluna e da caixa) ou com Escape. O `<dialog>` nativo cobre
+ * o focus trap leve via showModal().
  */
 import { ui } from '../../../../../lib/i18n';
 
@@ -17,19 +22,26 @@ const t = ui(Astro.locals.locale);
   data-archive-lightbox
   aria-label={t.archive.lightbox}
 >
-  <div class="archive-lightbox__shell">
-    <button
-      type="button"
-      class="archive-lightbox__close"
-      data-archive-lightbox-close
-      aria-label={t.archive.close}
-    >
-      <span class="archive-lightbox__close-glyph" aria-hidden="true">x</span>
-    </button>
+  <figure class="archive-lightbox__shell" data-archive-lightbox-figure>
+    <div class="archive-lightbox__media" data-archive-lightbox-media>
+      <button
+        type="button"
+        class="archive-lightbox__close"
+        data-archive-lightbox-close
+        aria-label={t.archive.close}
+      >
+        <span class="archive-lightbox__close-glyph" aria-hidden="true">x</span>
+      </button>
 
-    <figure class="archive-lightbox__figure" data-archive-lightbox-figure>
-      <div class="archive-lightbox__image-wrap">
-        <picture data-archive-lightbox-picture>
+      <!-- Focável para rolar com as setas e PageDown (#417). -->
+      <div
+        class="archive-lightbox__images"
+        data-archive-lightbox-images
+        tabindex="0"
+        role="region"
+        aria-label={t.archive.images}
+      >
+        <picture class="archive-lightbox__picture" data-archive-lightbox-picture>
           <source data-archive-lightbox-avif type="image/avif" />
           <source data-archive-lightbox-webp type="image/webp" />
           <img
@@ -39,17 +51,40 @@ const t = ui(Astro.locals.locale);
             decoding="async"
           />
         </picture>
+        <div class="archive-lightbox__extra" data-archive-lightbox-extra></div>
       </div>
-      <figcaption class="archive-lightbox__caption" data-archive-lightbox-caption>
-        <span class="archive-lightbox__date" data-archive-lightbox-date></span>
-        <span class="archive-lightbox__title" data-archive-lightbox-title></span>
-      </figcaption>
-    </figure>
-  </div>
+    </div>
+
+    <figcaption class="archive-lightbox__caption" data-archive-lightbox-caption>
+      <span class="archive-lightbox__date" data-archive-lightbox-date></span>
+      <span class="archive-lightbox__title" data-archive-lightbox-title></span>
+      <p class="archive-lightbox__description" data-archive-lightbox-description></p>
+    </figcaption>
+  </figure>
 </dialog>
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+
+  // Largura da peça grande: 1018 / 1920 da largura (Figma), sem ficar estreita no
+  // celular e sempre com espaço para a barra de rolagem dos dois lados.
+  $lightbox-column: min(
+    max(53.02vw, min(92vw, 480px)),
+    calc(100vw - 2 * (#{$archive-scrollbar-size} + 0.5rem))
+  );
+  $lightbox-gap: 1rem;
+  $images-gap: calc(#{$gutter} / 2);
+
+  // Setinhas pixeladas de 7 × 4 em `$color-text-dark` (#1a1a1a).
+  $arrow-up: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v1h1v1h1v1h1v1H0V3h1V2h1V1h1z' fill='%231a1a1a'/%3E%3C/svg%3E";
+  $arrow-down: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z' fill='%231a1a1a'/%3E%3C/svg%3E";
+
+  @mixin bevel {
+    border: 2px solid;
+    border-color: $color-archive-scrollbar-light $color-archive-scrollbar-dark
+      $color-archive-scrollbar-dark $color-archive-scrollbar-light;
+  }
+
   .archive-lightbox {
     // Reset do dialog nativo — o “backdrop” é o próprio dialog (fullscreen).
     margin: 0;
@@ -59,7 +94,6 @@ const t = ui(Astro.locals.locale);
     max-height: none;
     width: 100vw;
     height: 100dvh;
-    // A peça sangra acima e abaixo da tela (Figma): o dialog corta.
     overflow: hidden;
     // Só borra o que está atrás (#32): sem tinta escura. Blur estático não é
     // movimento, então vale também com prefers-reduced-motion.
@@ -82,17 +116,104 @@ const t = ui(Astro.locals.locale);
       background: transparent;
     }
 
-    // Coluna da peça: 1018 / 1920 da largura (Figma), sem ficar estreita no
-    // celular. A altura acompanha a peça até a altura da tela; o que passa
-    // disso sangra igual em cima e embaixo (centro do flex, sem `safe`), e o
-    // "x" e a etiqueta ficam nos cantos visíveis da peça.
+    // Três colunas: a do meio é a das imagens, sempre centrada; a caixa fica na
+    // da direita, alinhada embaixo. A altura da linha é a maior das duas, e
+    // nenhuma passa da tela (a coluna rola; a caixa tem o limite de caracteres).
     &__shell {
+      margin: 0;
+      display: grid;
+      grid-template-columns: 1fr $lightbox-column 1fr;
+      align-items: center;
+      width: 100%;
+      max-height: 100%;
+    }
+
+    &__media {
+      grid-column: 2;
       position: relative;
+      min-width: 0;
+    }
+
+    // A barra fica do lado de fora da peça (margem negativa): a imagem mantém a
+    // largura e o centro de antes, e o "x" continua no canto dela.
+    &__images {
+      width: calc(100% + #{$archive-scrollbar-size});
+      margin-right: -$archive-scrollbar-size;
+      max-height: $viewport-height;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      width: max(53.02vw, min(92vw, 480px));
-      max-height: 100%;
+      gap: $images-gap;
+
+      &:focus-visible {
+        outline: 2px solid $color-text-dark;
+        outline-offset: -2px;
+      }
+
+      // Barra rosa "Windows 98" (#417, variante A da triagem): Chrome, Edge e Safari.
+      &::-webkit-scrollbar {
+        width: $archive-scrollbar-size;
+      }
+
+      &::-webkit-scrollbar-track {
+        background-color: $color-archive-scrollbar-track;
+        background-image:
+          linear-gradient(45deg, $color-bg-pink 25%, transparent 25%, transparent 75%, $color-bg-pink 75%),
+          linear-gradient(45deg, $color-bg-pink 25%, transparent 25%, transparent 75%, $color-bg-pink 75%);
+        background-size: 4px 4px;
+        background-position: 0 0, 2px 2px;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: $color-bg-pink;
+        @include bevel;
+        box-shadow:
+          inset -1px -1px 0 $color-archive-scrollbar-inner,
+          inset 1px 1px 0 $color-archive-scrollbar-track;
+      }
+
+      &::-webkit-scrollbar-button:single-button {
+        display: block;
+        height: $archive-scrollbar-size;
+        background-color: $color-bg-pink;
+        @include bevel;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 7px 4px;
+      }
+
+      &::-webkit-scrollbar-button:single-button:vertical:decrement {
+        background-image: url($arrow-up);
+      }
+
+      &::-webkit-scrollbar-button:single-button:vertical:increment {
+        background-image: url($arrow-down);
+      }
+    }
+
+    &__picture,
+    &__extra picture {
+      display: block;
+      flex: none;
+    }
+
+    &__extra {
+      display: flex;
+      flex-direction: column;
+      gap: $images-gap;
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    &__images img {
+      display: block;
+      width: 100%;
+      height: auto;
     }
 
     // Botão de fechar do Figma: quadrado pequeno com o "x" em fonte pixelada.
@@ -139,35 +260,16 @@ const t = ui(Astro.locals.locale);
       transition: opacity $transition-fast ease;
     }
 
-    // Sem posição própria: a etiqueta se ancora no shell, que é a parte
-    // visível da peça.
-    &__figure {
-      margin: 0;
-      width: 100%;
-    }
-
-    &__image-wrap {
-      width: 100%;
-
-      picture,
-      img {
-        display: block;
-        width: 100%;
-        height: auto;
-      }
-    }
-
-    // Mesma etiqueta rosa do card (ArchiveItem), no canto inferior direito.
+    // A etiqueta rosa da peça, maior: data, título e descrição (#417).
     &__caption {
-      position: absolute;
-      right: 0;
-      bottom: 0;
-      max-width: min(90%, 28rem);
-      width: max-content;
+      grid-column: 3;
+      align-self: end;
+      max-width: 26rem;
       min-width: 0;
+      margin: 0 $lightbox-gap 0 calc(#{$archive-scrollbar-size} + #{$lightbox-gap});
       background: $color-bg-pink;
       color: $color-text-dark;
-      padding: 0.5rem 0.75rem;
+      padding: 0.75rem 1rem;
       border-radius: $archive-label-radius;
       font-size: $text-sm;
       font-family: $font-body;
@@ -176,26 +278,73 @@ const t = ui(Astro.locals.locale);
       gap: 0.1rem;
       text-align: left;
       line-height: 1.25;
-      z-index: 1;
     }
 
     &__date,
-    &__title {
+    &__title,
+    &__description {
       display: block;
       min-width: 0;
       max-width: 100%;
       font-weight: 400;
       color: $color-text-dark;
-      // Lightbox: quebra linha — sem ellipsis do card pequeno.
       overflow: visible;
       text-overflow: unset;
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
+    // Só texto (nunca HTML): as quebras de linha que a Gabi digitou no admin.
+    &__description {
+      margin: 0.5rem 0 0;
+      white-space: pre-line;
+    }
+
     // O `display: block` acima venceria o `[hidden]` do navegador (#356).
-    &__date[hidden] {
+    &__date[hidden],
+    &__description[hidden] {
       display: none;
+    }
+
+    // Tablet e celular: a caixa desce para baixo das imagens, que encolhem para
+    // as duas caberem na tela; a caixa rola só aqui, se não couber.
+    @media (max-width: calc(#{$bp-desktop} - 1px)) {
+      &__shell {
+        display: flex;
+        flex-direction: column;
+        width: $lightbox-column;
+        padding-block: $lightbox-gap;
+        box-sizing: border-box;
+      }
+
+      &__media {
+        display: flex;
+        flex-direction: column;
+        flex: 0 1 auto;
+        min-height: 0;
+      }
+
+      &__images {
+        max-height: 100%;
+        min-height: 0;
+      }
+
+      &__caption {
+        flex: none;
+        align-self: stretch;
+        max-width: none;
+        max-height: 40dvh;
+        overflow-y: auto;
+        margin: 0.5rem 0 0;
+      }
+    }
+  }
+
+  // Firefox não tem `::-webkit-scrollbar`: só as cores. Isolado para o Chrome
+  // não trocar a barra desenhada pela colorida.
+  @supports not selector(::-webkit-scrollbar) {
+    .archive-lightbox__images {
+      scrollbar-color: $color-archive-scrollbar-thumb-firefox $color-archive-scrollbar-track;
     }
   }
 
@@ -208,22 +357,64 @@ const t = ui(Astro.locals.locale);
 </style>
 
 <script>
-  type ArchiveItemPayload = {
+  type ImagePayload = {
     srcBase: string;
     ext: string;
     formats: string[];
-    alt: string;
-    dateLine: string;
-    titleLine: string;
     width?: number;
     height?: number;
   };
+
+  type ArchiveItemPayload = ImagePayload & {
+    alt: string;
+    dateLine: string;
+    titleLine: string;
+    description: string;
+    images: ImagePayload[];
+  };
+
+  const IMAGE_FORMATS = ['avif', 'webp'] as const;
 
   let disposeLightbox: (() => void) | undefined;
   let lastActive: HTMLElement | null = null;
   let dragStart: { x: number; y: number } | null = null;
 
   const DRAG_THRESHOLD_PX = 8;
+
+  function positiveNumber(value: unknown): number | undefined {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+
+  /**
+   * Auxiliares que o card montou no servidor (#417), a partir de keys que passaram pelo
+   * `MediaKeySchema`. Mesmo assim, só passa o que tem a forma esperada.
+   */
+  function parseImages(raw: string | undefined): ImagePayload[] {
+    if (!raw) return [];
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((entry): ImagePayload[] => {
+      if (typeof entry !== 'object' || entry === null) return [];
+      const { srcBase, ext, formats, width, height } = entry as Record<string, unknown>;
+      if (typeof srcBase !== 'string' || !srcBase || typeof ext !== 'string') return [];
+      return [
+        {
+          srcBase,
+          ext,
+          formats: Array.isArray(formats)
+            ? formats.filter((format): format is string => typeof format === 'string')
+            : [],
+          width: positiveNumber(width),
+          height: positiveNumber(height),
+        },
+      ];
+    });
+  }
 
   function parsePayload(el: HTMLElement): ArchiveItemPayload | null {
     const srcBase = el.dataset.archiveSrc;
@@ -240,21 +431,44 @@ const t = ui(Astro.locals.locale);
       titleLine: el.dataset.archiveTitle || '',
       width: widthRaw ? Number(widthRaw) : undefined,
       height: heightRaw ? Number(heightRaw) : undefined,
+      description: el.dataset.archiveDescription || '',
+      images: parseImages(el.dataset.archiveImages),
     };
   }
 
-  function fillDialog(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
-    const avif = dialog.querySelector<HTMLSourceElement>('[data-archive-lightbox-avif]');
-    const webp = dialog.querySelector<HTMLSourceElement>('[data-archive-lightbox-webp]');
-    const img = dialog.querySelector<HTMLImageElement>('[data-archive-lightbox-img]');
-    const dateEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-date]');
-    const titleEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-title]');
+  function setSize(img: HTMLImageElement, image: ImagePayload) {
+    if (image.width) img.width = image.width;
+    else img.removeAttribute('width');
+    if (image.height) img.height = image.height;
+    else img.removeAttribute('height');
+  }
 
+  /** Uma auxiliar: `<picture>` com só os derivados que existem, preguiçosa (#417). */
+  function extraPicture(image: ImagePayload, alt: string): HTMLPictureElement {
+    const picture = document.createElement('picture');
+    for (const format of IMAGE_FORMATS) {
+      if (!image.formats.includes(format)) continue;
+      const source = document.createElement('source');
+      source.type = `image/${format}`;
+      source.srcset = `${image.srcBase}.${format}`;
+      picture.append(source);
+    }
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = alt;
+    img.dataset.archiveLightboxExtraImg = '';
+    setSize(img, image);
+    img.src = `${image.srcBase}.${image.ext}`;
+    picture.append(img);
+    return picture;
+  }
+
+  function fillMain(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
+    const img = dialog.querySelector<HTMLImageElement>('[data-archive-lightbox-img]');
     // `<source>` sem srcset é ignorado: só aponta para derivados que existem.
-    for (const [source, format] of [
-      [avif, 'avif'],
-      [webp, 'webp'],
-    ] as const) {
+    for (const format of IMAGE_FORMATS) {
+      const source = dialog.querySelector<HTMLSourceElement>(`[data-archive-lightbox-${format}]`);
       if (!source) continue;
       if (payload.formats.includes(format)) source.srcset = `${payload.srcBase}.${format}`;
       else source.removeAttribute('srcset');
@@ -262,17 +476,36 @@ const t = ui(Astro.locals.locale);
     if (img) {
       img.src = `${payload.srcBase}.${payload.ext}`;
       img.alt = payload.alt;
-      if (payload.width) img.width = payload.width;
-      else img.removeAttribute('width');
-      if (payload.height) img.height = payload.height;
-      else img.removeAttribute('height');
+      setSize(img, payload);
     }
+  }
+
+  function fillCaption(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
+    const dateEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-date]');
+    const titleEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-title]');
+    const descriptionEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-description]');
     if (dateEl) {
       // Sem ano no banco: só o título (#356).
       dateEl.textContent = payload.dateLine;
       dateEl.hidden = payload.dateLine === '';
     }
     if (titleEl) titleEl.textContent = payload.titleLine;
+    if (descriptionEl) {
+      // Só texto (ADR 016): a descrição do banco nunca vira HTML.
+      descriptionEl.textContent = payload.description;
+      descriptionEl.hidden = payload.description === '';
+    }
+  }
+
+  function fillDialog(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
+    fillMain(dialog, payload);
+    fillCaption(dialog, payload);
+    // O alt das auxiliares é o título da peça (#384).
+    dialog
+      .querySelector<HTMLElement>('[data-archive-lightbox-extra]')
+      ?.replaceChildren(...payload.images.map((image) => extraPicture(image, payload.alt)));
+    const scroller = dialog.querySelector<HTMLElement>('[data-archive-lightbox-images]');
+    if (scroller) scroller.scrollTop = 0;
   }
 
   function openLightbox(dialog: HTMLDialogElement, item: HTMLElement) {
@@ -341,6 +574,18 @@ const t = ui(Astro.locals.locale);
       openLightbox(dialog, target);
     };
 
+    // Fundo = fora da coluna das imagens e da caixa rosa.
+    const isBackdrop = (target: EventTarget | null) =>
+      target instanceof Element &&
+      !target.closest('[data-archive-lightbox-media], [data-archive-lightbox-caption]');
+    // O toque que abre o Lightbox gera um clique de compatibilidade depois de abrir, no ponto
+    // em que estava a peça: só fecha o clique que também começou no fundo.
+    let pressedOnBackdrop = false;
+
+    const onDialogPointerDown = (e: PointerEvent) => {
+      pressedOnBackdrop = isBackdrop(e.target);
+    };
+
     const onDialogClick = (e: MouseEvent) => {
       const target = e.target;
       if (!(target instanceof Element)) return;
@@ -348,8 +593,9 @@ const t = ui(Astro.locals.locale);
         closeLightbox(dialog);
         return;
       }
-      // Clique no backdrop (área do dialog fora do shell/figure).
-      if (target === dialog) {
+      const fromBackdrop = pressedOnBackdrop;
+      pressedOnBackdrop = false;
+      if (fromBackdrop && isBackdrop(target)) {
         closeLightbox(dialog);
       }
     };
@@ -363,6 +609,7 @@ const t = ui(Astro.locals.locale);
     gallery.addEventListener('pointerdown', onPointerDown);
     gallery.addEventListener('pointerup', onPointerUp);
     gallery.addEventListener('keydown', onKeyDownItem);
+    dialog.addEventListener('pointerdown', onDialogPointerDown);
     dialog.addEventListener('click', onDialogClick);
     dialog.addEventListener('cancel', onDialogCancel);
 
@@ -370,6 +617,7 @@ const t = ui(Astro.locals.locale);
       gallery.removeEventListener('pointerdown', onPointerDown);
       gallery.removeEventListener('pointerup', onPointerUp);
       gallery.removeEventListener('keydown', onKeyDownItem);
+      dialog.removeEventListener('pointerdown', onDialogPointerDown);
       dialog.removeEventListener('click', onDialogClick);
       dialog.removeEventListener('cancel', onDialogCancel);
       if (dialog.open) closeLightbox(dialog);

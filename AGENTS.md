@@ -4,7 +4,7 @@ Este arquivo vale para qualquer agente ou pessoa que edite este repositório. `C
 
 ## O que é este projeto
 
-Portfólio de uma designer (`apps/web`, Worker SSR que lê o banco do R2 a cada requisição, ADR 011) e um painel de mídia separado (`apps/admin`), no mesmo git. Sem servidor próprio além disso: o login do painel é **Cloudflare Access + Google** na origem `gabi-archive-admin.pages.dev`, não código Astro. A experiência do site público depende de duas coisas frágeis e fáceis de quebrar sem perceber:
+Portfólio de uma designer (`apps/web`, Worker SSR que lê o banco do R2 a cada requisição, ADR 011) e um painel de mídia separado (`apps/admin`), no mesmo git. Sem backend de autenticação próprio: o login do painel é **Cloudflare Access + Google** na origem `gabi-archive-admin.pages.dev`, não código Astro. A experiência do site público depende de duas coisas frágeis e fáceis de quebrar sem perceber:
 
 1. **A viewport é travada** (`100vw` × `100dvh`, `overflow: hidden`). A navegação por intenção de scroll usa o `Observer` do GSAP: no **Showcase**, entre seções de mídia; no **Acervo**, para scroll horizontal **finito** (sem loop). Com `prefers-reduced-motion`, Showcase e Acervo caem em rolagem nativa.
 2. **A navegação usa View Transitions** (`ClientRouter`). A página não recarrega, então **instâncias de GSAP e listeners sobrevivem à troca de rota se não forem destruídos**.

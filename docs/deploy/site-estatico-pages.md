@@ -82,7 +82,7 @@ Quem roda estes passos é o **dono**, com o login do wrangler da máquina dele (
 
 1. Crie um projeto **novo e temporário**, por **Direct Upload** e **sem Git connect**: `wrangler pages project create <nome> --production-branch=main`. O Git connect do projeto antigo gerou um build com falha e um check vermelho "Cloudflare Pages" em todo commit da `main`, por três semanas.
 2. Anote o subdomínio que o comando imprimir: pode não ser `<nome>.pages.dev` (com o nome ocupado, a Cloudflare acrescenta um sufixo). Ponha `<subdomínio>.pages.dev` e `*.<subdomínio>.pages.dev` como destinos do app do Access `gabi-archive`.
-3. Confira numa aba anônima que `https://<subdomínio>.pages.dev/` pede login. Só então publique: `wrangler pages deploy dist --project-name=<nome>`. O conteúdo é pré-lançamento.
+3. Confira numa aba anônima que `https://<subdomínio>.pages.dev/` pede login (a tela do Access). Só então publique: `wrangler pages deploy dist --project-name=<nome>`. O conteúdo é pré-lançamento. Não está confirmado como um projeto sem nenhum deploy responde nesse endereço. Se a aba não mostrar o login do Access (uma página da Cloudflare, um erro ou qualquer outra coisa), **não publique**: reconfira os destinos do app do Access do passo 2 (o subdomínio exato que o comando imprimiu e o curinga `*.<subdomínio>.pages.dev`) e repita a conferência. Sem ver o login, não há deploy.
 4. Meça (#69) e, ao terminar, **apague o projeto e os destinos do Access**. Uma URL velha no ar já causou um falso alarme de regressão numa revisão gravada (comentário de 06/11/2026 na #82).
 
 ## O que foi removido em 11/11/2026 (#82)

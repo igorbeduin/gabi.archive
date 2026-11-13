@@ -745,6 +745,63 @@
   object-fit: contain;
 }
 
+// Contador "N / limite" da descrição da peça (#417).
+.inspector__count {
+  align-self: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+// Imagens auxiliares da peça (#417): miniatura, ↑ ↓ e Remover.
+.archive-extras {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-2;
+  margin: 0;
+  padding: $admin-space-3;
+  border: 1px solid $admin-divider-soft;
+  border-radius: $admin-radius;
+}
+
+.archive-extras legend {
+  padding: 0 $admin-space-1;
+  font-size: 0.8rem;
+  color: $admin-text-muted;
+}
+
+.archive-extras__list {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-extras__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-2;
+}
+
+.archive-extras__thumb {
+  flex: none;
+  width: 3.5rem;
+}
+
+.archive-extras__thumb img {
+  display: block;
+  width: 100%;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: $admin-radius;
+}
+
+.archive-extras__name {
+  flex: 1 1 auto;
+  font-size: 0.875rem;
+}
+
 @media (max-width: 768px) {
   .admin-app {
     grid-template-columns: 1fr;

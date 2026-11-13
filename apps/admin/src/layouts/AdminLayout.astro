@@ -10,9 +10,11 @@ interface Props {
   description?: string;
   /** Ignored — kept so existing pages can pass the old Layout API. */
   bgColor?: string;
+  /** Liga os Guias no menu lateral (#380). */
+  guides?: boolean;
 }
 
-const { title, description = 'Painel de mídia — gabi.archive' } = Astro.props;
+const { title, description = 'Painel de mídia — gabi.archive', guides = false } = Astro.props;
 
 const mediaBaseUrl = getMediaBaseUrl();
 const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+$/, '');
@@ -31,7 +33,7 @@ const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+
   </head>
   <body data-path={Astro.url.pathname} data-public-origin={publicSiteOrigin || undefined}>
     <div class="admin-app">
-      <AdminNav />
+      <AdminNav guides={guides} />
       <main id="main-content" class="admin-shell">
         <slot />
       </main>

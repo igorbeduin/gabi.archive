@@ -32,6 +32,8 @@ import {
   removeExtraImage,
   syncDescriptionCount,
 } from '@lib/archive-extras';
+import { guideTask } from '@lib/archive-guide';
+import { mountArchiveGuide } from '@lib/archive-guide-ui';
 import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
@@ -260,6 +262,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     inspectorEl.innerHTML = '';
     renderList();
     focusRow(back);
+    guide?.sync();
   });
   const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
   const saveStatus = requireEl(root, '[data-save-status]');
@@ -374,12 +377,13 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     });
   }
 
-  /** Tudo o que depende da lista: tabela, filtros, seleção em lote e Salvar. */
+  /** Tudo o que depende da lista: tabela, filtros, seleção em lote, Salvar e o guia. */
   function refresh() {
     renderList();
     syncFilters();
     syncBulkBar();
     syncSaveState();
+    guide?.sync();
   }
 
   function renderLoadError() {
@@ -412,6 +416,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       openerId = id;
       dialog.open();
     }
+    guide?.sync();
   }
 
   function focusRow(id: string | null) {
@@ -464,6 +469,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     selectedId = next;
     renderInspector(action);
     renderList();
+    guide?.sync();
   }
 
   function addPiece() {
@@ -563,6 +569,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     } finally {
       saving = false;
       syncSaveState();
+      guide?.sync();
     }
   }
 
@@ -797,6 +804,40 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   if (searchInput instanceof HTMLInputElement) {
     searchInput.value = '';
   }
+
+  /** Abre a primeira peça visível do filtro que o guia ligou (o "Abrir uma" dos Guias). */
+  function openFirstOf(next: ArchiveFilter) {
+    filter = next;
+    refresh();
+    const first = visibleIds()[0];
+    if (first) {
+      openPiece(first);
+    } else {
+      toast('Nenhuma peça para abrir neste filtro.');
+    }
+  }
+
+  const guide = mountArchiveGuide(root, {
+    snapshot: () =>
+      manifest && baseline
+        ? {
+            manifest,
+            baseline,
+            selectedId,
+            changes: changeCount(),
+            dialogOpen: dialog.isOpen,
+          }
+        : null,
+    onStart: (task) => {
+      const taskFilter = guideTask(task).filter;
+      if (taskFilter) {
+        filter = taskFilter;
+        refresh();
+      }
+    },
+    openPiece,
+    openFirst: (task) => openFirstOf(guideTask(task).filter ?? 'all'),
+  });
 
   bindBrokenImageFallback(listEl);
   bindBrokenImageFallback(inspectorEl);

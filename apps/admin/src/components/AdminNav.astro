@@ -1,6 +1,12 @@
 ---
 import { publicHref } from '@lib/public-site';
 
+interface Props {
+  /** Botão "Guias" no pé do menu e o cartão de passos (#380); hoje só no Acervo. */
+  guides?: boolean;
+}
+
+const { guides = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const siteHref = publicHref('/');
 
@@ -94,6 +100,37 @@ const isActive = (item: NavItem): boolean =>
       ))
     }
   </nav>
+  {
+    guides && (
+      <section
+        class="guide"
+        id="admin-guide-card"
+        aria-label="Guia"
+        data-guide-card
+        hidden
+      >
+        <p class="guide__progress" role="status" data-guide-status />
+        <div data-guide-body />
+      </section>
+    )
+  }
+  {
+    guides && (
+      <button
+        type="button"
+        class="admin-nav__guides"
+        aria-expanded="false"
+        aria-controls="admin-guide-card"
+        data-guide-button
+      >
+        Guias
+        <span class="admin-nav__badge" data-guide-badge hidden>
+          <span data-guide-count />
+          <span class="visually-hidden"> pendências</span>
+        </span>
+      </button>
+    )
+  }
   <a
     class="admin-nav__site"
     href={siteHref}

@@ -27,5 +27,5 @@ No Figma, toda página de case tem texto visível entre as mídias: capa → tex
 ## Consequências
 
 - Todo código novo que percorre `media` tem de tratar o item de texto (o TypeScript obriga: `src` e `alt` só existem na mídia).
-- Os textos reais chegam pelo admin (#38, #344); o mirror `packages/catalog/db/` só tem texto de fixture em `showcase/a-leste.json`.
-- Texto maior que a tela começa no topo da caixa (`justify-content: safe center`), mas com animação o `Observer` cancela a roda e o toque na janela inteira: o fim de um texto longo só se alcança com `prefers-reduced-motion`. Acompanhamento na #370.
+- Os textos reais chegam pelo admin (#38, #344); o mirror `packages/catalog/db/` só tem texto de fixture, em `showcase/a-leste.json` e, com um texto maior que a tela (#370), em `showcase/fylhas-do-dragao.json`.
+- Texto maior que a tela começa no topo da caixa (`justify-content: safe center`). Com animação, o `Observer` cancela a roda e o toque na janela inteira; desde a #370, o gesto que começa na seção de texto ativa e ainda pode rolar a caixa naquela direção a rola (`apps/web/src/lib/showcase-text-scroll.ts`, ouvindo antes do `Observer`, que ignora o evento), e só o gesto seguinte, com o texto no fim (ou no início, subindo), troca de seção.

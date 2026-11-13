@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WHEEL_GESTURE_GAP_MS } from '../../src/lib/showcase-text-scroll';
+import { settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 async function wheelDown(page: import('@playwright/test').Page) {
@@ -262,6 +264,210 @@ test.describe('Showcase text blocks (#348)', () => {
       'Sample case text (fixture for #348).'
     );
     await expect(page.locator('.showcase-text__title')).toHaveText('CREDITS');
+  });
+});
+
+/**
+ * #370 — com animação, o texto maior que a tela (fixture de Fylhas do Dragão: capa → texto longo →
+ * imagem) se lê até o fim dentro da caixa, pela roda, pelo arrasto e pelo toque, sem trocar de
+ * seção; com o texto no fim (ou no início, subindo), o gesto seguinte troca de seção.
+ */
+test.describe('Showcase long text (#370)', () => {
+  const LONG_TEXT_CASE = '/showcase/fylhas-do-dragao';
+
+  async function scrollState(box: Locator) {
+    return box.evaluate((el) => ({
+      top: el.scrollTop,
+      max: el.scrollHeight - el.clientHeight,
+    }));
+  }
+
+  /** Dois quadros: o `update` do Observer roda no rAF, e a troca de seção sairia nele. */
+  async function nextFrames(page: Page) {
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+  }
+
+  /** Pausa sem roda que encerra o gesto da roda (`WHEEL_GESTURE_GAP_MS`): o próximo é outro gesto. */
+  async function endWheelGesture(page: Page) {
+    const pause = WHEEL_GESTURE_GAP_MS + 150;
+    await page.waitForTimeout(pause); // espera-fixa: o gesto da roda só acaba com o tempo sem roda
+  }
+
+  /** Abre o case com animação e chega à seção do texto longo, que precisa transbordar a caixa. */
+  async function openLongText(page: Page, advance: () => Promise<void>) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(LONG_TEXT_CASE);
+    await settlePage(page);
+    const sections = page.locator('.showcase-section');
+    await expect(sections).toHaveCount(3);
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--text/);
+    await waitShowcaseBound(page);
+
+    await advance();
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await waitShowcaseIdle(page);
+
+    const box = sections.nth(1).locator('.showcase-text');
+    const { top, max } = await scrollState(box);
+    expect(top).toBe(0);
+    // Com a fonte do site (Archivo Narrow), o texto do fixture passa bem da altura da caixa.
+    expect(max).toBeGreaterThan(200);
+    return { sections, box };
+  }
+
+  /**
+   * Repete `gesture` até a caixa chegar ao fim (`direction` 1) ou ao início (-1), conferindo que a
+   * seção do texto continua a ativa. Devolve quantos gestos foram.
+   */
+  async function readText(
+    page: Page,
+    textSection: Locator,
+    box: Locator,
+    direction: 1 | -1,
+    gesture: () => Promise<void>
+  ) {
+    for (let count = 1; count <= 40; count++) {
+      await gesture();
+      await nextFrames(page);
+      await expect(textSection).toHaveClass(/showcase-section--active/);
+      const { top, max } = await scrollState(box);
+      if (direction === 1 ? top >= max - 1 : top <= 1) {
+        return count;
+      }
+    }
+    throw new Error('a caixa de texto não chegou ao fim');
+  }
+
+  test.describe('desktop', () => {
+    test.use({ viewport: { width: 1280, height: 720 } });
+
+    test('the wheel reads the long text to the end, then the next gesture changes section', async ({
+      page,
+    }) => {
+      test.slow();
+      const { sections, box } = await openLongText(page, async () => {
+        await page.mouse.move(640, 360);
+        await page.mouse.wheel(0, 120);
+      });
+      const boxRect = await box.boundingBox();
+      expect(boxRect).toBeTruthy();
+      await page.mouse.move(
+        (boxRect?.x ?? 0) + (boxRect?.width ?? 0) / 2,
+        (boxRect?.y ?? 0) + (boxRect?.height ?? 0) / 2
+      );
+      await endWheelGesture(page);
+
+      const gestures = await readText(page, sections.nth(1), box, 1, () =>
+        page.mouse.wheel(0, 120)
+      );
+      expect(gestures).toBeGreaterThan(1);
+      await expect(box.locator('.showcase-text__paragraph').last()).toBeInViewport();
+
+      await endWheelGesture(page);
+      await page.mouse.wheel(0, 120);
+      await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+      await waitShowcaseIdle(page);
+
+      // Subindo: volta ao texto (no fim), lê até o início e só então volta à capa.
+      await page.mouse.wheel(0, -120);
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+      await waitShowcaseIdle(page);
+      await endWheelGesture(page);
+      await readText(page, sections.nth(1), box, -1, () => page.mouse.wheel(0, -120));
+      await expect(box.locator('.showcase-text__paragraph').first()).toBeInViewport();
+
+      await endWheelGesture(page);
+      await page.mouse.wheel(0, -120);
+      await expect(sections.nth(0)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    });
+
+    test('dragging with the mouse scrolls the long text instead of changing section', async ({
+      page,
+    }) => {
+      const { sections, box } = await openLongText(page, async () => {
+        await page.mouse.move(640, 360);
+        await page.mouse.wheel(0, 120);
+      });
+      await page.mouse.move(640, 600);
+      await page.mouse.down();
+      await page.mouse.move(640, 200, { steps: 12 });
+      await page.mouse.up();
+      await nextFrames(page);
+
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/);
+      const { top } = await scrollState(box);
+      expect(top).toBeGreaterThan(300);
+    });
+
+    test('a text that fits the screen still changes section on the first gesture', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto('/showcase/a-leste');
+      await settlePage(page);
+      const sections = page.locator('.showcase-section');
+      await waitShowcaseBound(page);
+      await page.mouse.move(640, 360);
+      await page.mouse.wheel(0, 120);
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+      await waitShowcaseIdle(page);
+
+      const { max } = await scrollState(sections.nth(1).locator('.showcase-text'));
+      expect(max).toBeLessThanOrEqual(0);
+      await endWheelGesture(page);
+      await page.mouse.wheel(0, 120);
+      await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    });
+  });
+
+  test.describe('phone (touch)', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('swipes read the long text to the end and back, then change section', async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'touch via CDP');
+      test.slow();
+      const cdp = await page.context().newCDPSession(page);
+      const x = 195;
+      const swipe = async (fromY: number, toY: number) => {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x, y: fromY }],
+        });
+        for (let i = 1; i <= 10; i++) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x, y: Math.round(fromY + ((toY - fromY) * i) / 10) }],
+          });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      const swipeUp = () => swipe(600, 300);
+      const swipeDown = () => swipe(300, 600);
+
+      const { sections, box } = await openLongText(page, swipeUp);
+
+      const gestures = await readText(page, sections.nth(1), box, 1, swipeUp);
+      expect(gestures).toBeGreaterThan(1);
+      await expect(box.locator('.showcase-text__paragraph').last()).toBeInViewport();
+
+      await swipeUp();
+      await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+      await waitShowcaseIdle(page);
+
+      await swipeDown();
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+      await waitShowcaseIdle(page);
+      await readText(page, sections.nth(1), box, -1, swipeDown);
+      await expect(box.locator('.showcase-text__paragraph').first()).toBeInViewport();
+
+      await swipeDown();
+      await expect(sections.nth(0)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    });
   });
 });
 

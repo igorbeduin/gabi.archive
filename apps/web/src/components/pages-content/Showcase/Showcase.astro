@@ -85,6 +85,7 @@ const { caseData } = Astro.props;
   import { Observer } from 'gsap/Observer';
   import { stripLocale } from '../../../lib/i18n';
   import { type Size, showcaseMediaFit } from '../../../lib/showcase-fit';
+  import { bindShowcaseTextScroll } from '../../../lib/showcase-text-scroll';
 
   gsap.registerPlugin(Observer);
 
@@ -161,6 +162,10 @@ const { caseData } = Astro.props;
       currentIndex = index;
     }
 
+    // Texto longo (#370): o gesto que ainda pode rolar a caixa do texto ativo a rola, e o Observer
+    // ignora o evento; só o gesto seguinte, com o texto no fim (ou no início), troca de seção.
+    const textScroll = bindShowcaseTextScroll(root);
+
     // Arrastar (touch/pointer) para cima dispara `onUp`; a roda para baixo,
     // `onDown`. `wheelSpeed: -1` alinha a roda ao arrasto, então `onUp` é
     // sempre "avançar" (padrão do GSAP para seções em tela cheia).
@@ -170,6 +175,7 @@ const { caseData } = Astro.props;
       wheelSpeed: -1,
       onUp: () => goToSection(currentIndex + 1, 'down'),
       onDown: () => goToSection(currentIndex - 1, 'up'),
+      ignoreCheck: (event) => textScroll.consumes(event),
       tolerance: 50,
       preventDefault: true,
     });
@@ -185,6 +191,7 @@ const { caseData } = Astro.props;
     // Cleanup colocalizado: o próprio componente ouve before-swap e se remove.
     const cleanup = () => {
       observer.kill();
+      textScroll.dispose();
       delete root.dataset.showcaseBound;
       delete root.dataset.showcaseAnimating;
       root.removeEventListener('dragstart', preventNativeDrag);

@@ -62,6 +62,8 @@ test.describe('Listas de Branding e Trabalhos como no Figma (#354)', () => {
   // Calibrado com a Aptos: com a Archivo Narrow (#351) as linhas ficam ~30 px mais curtas.
   // A #354 reajusta a tela com a fonte nova e tira este fixme:
   // https://github.com/igorbeduin/gabi.archive/issues/354
+  // A #361 subiu a base da lista de y 1084 para ~988 (livra o botão "contato", ver
+  // `directory-contact-clearance.spec.ts`): em 1920 × 1080 as linhas ficam em 498, 673 e 848.
   test.fixme('Branding: à direita em x 1850, a partir de y 594, linhas a cada ~175 px', async ({
     page,
   }) => {

@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { settlePage, settleScrollTweens } from './fixtures/settle';
+import { armAttributePulse, settlePage, settleScrollTweens } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -57,13 +57,14 @@ test.describe('Captura da baseline visual', () => {
     await page.goto('/');
     await settlePage(page);
 
+    // O wheel liga o scroll para baixo e, parado, a Home volta ao repouso (IDLE_MS); a captura sai
+    // com os tweens de volta (tilt, rotação, chaveiro) já assentados. O pulso `true` → `false` é
+    // observado na página, armado antes do wheel: num runner lento, o `true` pode durar menos que
+    // o intervalo de leitura de um `expect` (#329).
+    const scrollPulse = await armAttributePulse(page, '#home-container', 'data-scrolling-down');
     await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height / 2);
     await page.mouse.wheel(0, 400);
-    // O wheel liga o scroll para baixo e, parado, a Home volta ao repouso (IDLE_MS); a captura sai
-    // com os tweens de volta (tilt, rotação, chaveiro) já assentados.
-    const home = page.locator('#home-container');
-    await expect(home).toHaveAttribute('data-scrolling-down', 'true');
-    await expect(home).toHaveAttribute('data-scrolling-down', 'false');
+    await scrollPulse();
     await settleScrollTweens(page);
 
     await shoot(page, '02-home-demonstracao-scroll');

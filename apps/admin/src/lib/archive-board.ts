@@ -17,34 +17,47 @@ import {
   reindexDatabase,
   uploadMedia,
 } from '@lib/admin-api';
+import { bindAdminDialog, dialogHeadMarkup, dialogNavMarkup } from '@lib/admin-dialog';
 import {
-  bulkDeleteLabel,
-  clearSelection,
+  ARCHIVE_FILTERS,
+  type ArchiveFilter,
+  archiveFilterCounts,
+  countArchiveChanges,
+  deletePiecesLabel,
+  isArchiveFilter,
+  matchesArchiveFilter,
+  neighborId,
+  positionLabel,
+  saveLabel,
+  selectedLabel,
+  unsavedLabel,
+} from '@lib/archive-table';
+import {
   escapeHtml,
   leftoverMediaToast,
   localizedInputs,
   moveId,
   SAVED_TOAST,
-  selectVisible,
   showToast,
   toggleInSet,
   uniqueId,
 } from '@lib/board-ui';
+import { dataTableMarkup } from '@lib/data-table';
 import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
 import { reindexAfterSave } from './index-update';
 
-/** Card e busca seguem o português (ADR 013). */
+/** Tabela e busca seguem o português (ADR 013). */
 const pt = (value: LocalizedText) => localize(value, 'pt');
 
-function requireEl(root: HTMLElement, selector: string): HTMLElement {
+function requireEl<T extends HTMLElement = HTMLElement>(root: HTMLElement, selector: string): T {
   const el = root.querySelector(selector);
   if (!(el instanceof HTMLElement)) {
-    throw new Error(`Missing ${selector}`);
+    throw new Error(`Falta ${selector} no quadro do Acervo`);
   }
-  return el;
+  return el as T;
 }
 
 const KEY_HAS_EXT = /\.[a-z0-9]{2,5}$/i;
@@ -60,14 +73,24 @@ function previewSrc(item: ArchiveItem): string {
   }
 }
 
-function previewMarkup(item: ArchiveItem, emptyLabel: string): string {
+/** Nome do arquivo de fallback no bucket (a chave do Acervo não tem extensão, #41). */
+function fileName(item: ArchiveItem): string {
+  if (item.key.endsWith('/pending.jpg')) {
+    return 'sem arquivo';
+  }
+  const name = item.key.split('/').pop() ?? item.key;
+  return KEY_HAS_EXT.test(name) ? name : `${name}.${item.ext ?? 'jpg'}`;
+}
+
+function previewMarkup(item: ArchiveItem, emptyLabel: string, lazy = false): string {
   const src = previewSrc(item);
   if (!src) {
     return `<div class="board__card-empty">${emptyLabel}</div>`;
   }
   // O alt é sempre o título (#384).
   const alt = escapeHtml(pt(item.title));
-  const img = `<img src="${escapeHtml(src)}" alt="${alt}" />`;
+  const size = `width="${item.width}" height="${item.height}"`;
+  const img = `<img src="${escapeHtml(src)}" alt="${alt}" ${size}${lazy ? ' loading="lazy"' : ''} />`;
   if (KEY_HAS_EXT.test(item.key)) {
     return img;
   }
@@ -96,7 +119,7 @@ function bindBrokenImageFallback(host: HTMLElement) {
       if (!(target instanceof HTMLImageElement)) {
         return;
       }
-      // Skip speculative <picture> source failures; only replace a finished broken img.
+      // Ignora a falha especulativa de uma <source>; só troca um <img> que terminou quebrado.
       if (!target.complete || target.naturalWidth > 0) {
         return;
       }
@@ -110,131 +133,40 @@ function bindBrokenImageFallback(host: HTMLElement) {
   );
 }
 
-export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
-  let manifest: ArchiveManifest | null = null;
-  /** Versão do manifesto que esta aba carregou ou salvou por último (#93). */
-  let baseVersion: BaseVersion = null;
-  const janitor = createMediaJanitor(pruneMedia);
-  let selectedId: string | null = null;
-  let search = '';
-  let dirty = false;
-  let saving = false;
-  const bulkSelected = new Set<string>();
+function rowMarkup(item: ArchiveItem, position: number, classes: string, checked: boolean) {
+  const id = escapeHtml(item.id);
+  const title = escapeHtml(pt(item.title) || item.id);
+  const date = item.date?.trim()
+    ? escapeHtml(item.date)
+    : '<span class="data-table__missing">sem data</span>';
+  const client = item.client?.trim()
+    ? escapeHtml(item.client)
+    : '<span class="data-table__none">—</span>';
+  return `<tr class="data-table__row${classes}" data-item="${id}">
+      <td class="data-table__check"><input type="checkbox" data-action="bulk-toggle" data-id="${id}" aria-label="Selecionar ${title}"${checked ? ' checked' : ''} /></td>
+      <td class="data-table__num">${position}</td>
+      <td><button type="button" class="archive-table__piece" data-action="select" data-id="${id}">
+        <span class="archive-table__thumb">${previewMarkup(item, 'Sem arquivo', true)}</span>
+        <span class="archive-table__name"><span class="archive-table__title" data-item-title>${title}</span><span class="archive-table__id">${id}</span></span>
+      </button></td>
+      <td>${date}</td>
+      <td>${client}</td>
+    </tr>`;
+}
 
-  const listEl = requireEl(root, '[data-list]');
-  const inspectorEl = requireEl(root, '[data-inspector]');
-  const countEl = root.querySelector('[data-total-count]');
-  const r2StatusEl = root.querySelector('[data-r2-status]');
-  const searchInput = root.querySelector('[data-search-input]');
-  const saveBtn = root.querySelector('[data-action="save"]');
-
-  function setR2Status(connected: boolean) {
-    if (!(r2StatusEl instanceof HTMLElement)) {
-      return;
-    }
-    r2StatusEl.textContent = connected ? 'R2 Conectado' : 'R2 off';
-    r2StatusEl.classList.toggle('is-connected', connected);
-  }
-
-  function renderLoadError() {
-    if (countEl) {
-      countEl.textContent = '0';
-    }
-    listEl.innerHTML =
-      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
-    inspectorEl.innerHTML = '';
-  }
-
-  function markDirty(next = true) {
-    dirty = next;
-    if (saveBtn instanceof HTMLButtonElement) {
-      saveBtn.disabled = saving || !dirty;
-    }
-  }
-
-  function syncBulkToolbar() {
-    const bulkDeleteBtn = root.querySelector('[data-action="bulk-delete"]');
-    if (bulkDeleteBtn instanceof HTMLButtonElement) {
-      bulkDeleteBtn.disabled = bulkSelected.size === 0;
-      bulkDeleteBtn.textContent = bulkDeleteLabel(bulkSelected.size);
-    }
-  }
-
-  function visibleIds(): string[] {
-    const current = manifest;
-    if (!current) {
-      return [];
-    }
-    const q = search.trim().toLowerCase();
-    return current.order.filter((id) => {
-      const item = current.items[id];
-      if (!item) {
-        return false;
-      }
-      if (!q) {
-        return true;
-      }
-      return [pt(item.title), item.date, item.client || '', item.id]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
-  }
-
-  function renderList() {
-    const current = manifest;
-    if (!current) {
-      return;
-    }
-    const ids = visibleIds();
-    if (countEl) {
-      countEl.textContent = String(current.order.length);
-    }
-
-    listEl.innerHTML = ids
-      .map((id) => {
-        const item = current.items[id];
-        if (!item) {
-          return '';
-        }
-        const selected = id === selectedId ? ' is-selected' : '';
-        const bulkClass = bulkSelected.has(id) ? ' is-bulk-selected' : '';
-        const title = pt(item.title) || item.id;
-        return `<article class="board__card${selected}${bulkClass}" data-item="${escapeHtml(id)}">
-          <input type="checkbox" class="board__card-check" data-action="bulk-toggle" data-id="${escapeHtml(id)}" aria-label="Selecionar ${escapeHtml(title)}"${bulkSelected.has(id) ? ' checked' : ''} />
-          <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
-            ${previewMarkup(item, 'Sem arquivo')}
-            <h2 class="board__card-title" data-item-title>${escapeHtml(pt(item.title) || item.id)}</h2>
-            <p class="board__card-meta">${escapeHtml(item.date || '')}</p>
-          </button>
-          <div class="board__card-actions">
-            <button type="button" data-action="move-up" data-id="${escapeHtml(id)}" aria-label="Mover para cima">↑</button>
-            <button type="button" data-action="move-down" data-id="${escapeHtml(id)}" aria-label="Mover para baixo">↓</button>
-          </div>
-        </article>`;
-      })
-      .join('');
-    syncBulkToolbar();
-  }
-
-  function renderInspector() {
-    if (!manifest) {
-      inspectorEl.innerHTML = '';
-      return;
-    }
-    const item = selectedId ? manifest.items[selectedId] : null;
-    if (!item) {
-      inspectorEl.innerHTML = `<div class="inspector__empty" data-inspector-empty>
-        <p>Selecione um item ou crie um novo.</p>
-      </div>`;
-      return;
-    }
-
-    inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
-      <div class="inspector__preview">
-        ${previewMarkup(item, 'Envie o arquivo')}
+function inspectorMarkup(item: ArchiveItem, order: readonly string[]): string {
+  const hasFile = Boolean(previewSrc(item));
+  return `<form class="inspector archive-dialog__form" data-inspector-form>
+      ${dialogHeadMarkup('archive-dialog-title', pt(item.title) || item.id)}
+      <div class="archive-dialog__order">
+        <span data-position>${positionLabel(order, item.id)}</span>
+        <button type="button" class="board__btn" data-action="move-up" aria-label="Mover para cima">↑</button>
+        <button type="button" class="board__btn" data-action="move-down" aria-label="Mover para baixo">↓</button>
+        <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar peça</button>
       </div>
-      <label class="inspector__label">Arquivo
+      <div class="inspector__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>
+      <p class="inspector__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>
+      <label class="inspector__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
       </label>
       ${localizedInputs('title', 'Título', item.title)}
@@ -245,14 +177,355 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         <input type="text" data-field="client" value="${escapeHtml(item.client || '')}" />
       </label>
       <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
-      <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
+      ${dialogNavMarkup(`<button type="button" class="board__btn" data-action="prev">Anterior</button>
+        <button type="button" class="board__btn" data-action="next">Próxima</button>`)}
     </form>`;
+}
+
+type Action = (target: HTMLElement) => void | Promise<void>;
+
+const ARCHIVE_COLUMNS = [
+  { label: 'Seleção', className: 'data-table__check', hiddenLabel: true },
+  { label: 'Nº', className: 'data-table__num' },
+  { label: 'Peça' },
+  { label: 'Data' },
+  { label: 'Cliente' },
+] as const;
+
+export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
+  let manifest: ArchiveManifest | null = null;
+  /** O que o R2 tinha na carga ou no último save: a base da contagem de alterações. */
+  let baseline: ArchiveManifest | null = null;
+  /** Versão do manifesto que esta aba carregou ou salvou por último (#93). */
+  let baseVersion: BaseVersion = null;
+  const janitor = createMediaJanitor(pruneMedia);
+  /** Peça aberta no modal. */
+  let selectedId: string | null = null;
+  /** Linha que abriu o modal: o foco volta para ela ao fechar. */
+  let openerId: string | null = null;
+  let search = '';
+  let filter: ArchiveFilter = 'all';
+  let saving = false;
+  let savedOnce = false;
+  /** Save que entrou com arquivos antigos no bucket: o Salvar fica ligado para tentar de novo. */
+  let pendingPrune = false;
+  const bulkSelected = new Set<string>();
+
+  const listEl = requireEl(root, '[data-list]');
+  const filtersEl = requireEl(root, '[data-filters]');
+  const bulkBar = requireEl(root, '[data-bulk-bar]');
+  const inspectorEl = requireEl(root, '[data-inspector]');
+  // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
+  const dialog = bindAdminDialog(requireEl<HTMLDialogElement>(root, '[data-piece-dialog]'), () => {
+    const back = openerId;
+    selectedId = null;
+    openerId = null;
+    inspectorEl.innerHTML = '';
+    renderList();
+    focusRow(back);
+  });
+  const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
+  const saveStatus = requireEl(root, '[data-save-status]');
+  const toastEl = requireEl(root, '[data-toast]');
+  const countEl = root.querySelector('[data-total-count]');
+  const r2StatusEl = root.querySelector('[data-r2-status]');
+  const searchInput = root.querySelector('[data-search-input]');
+
+  /** O toast fica na camada de cima (popover), acima do modal aberto. */
+  function toast(message: string, durationMs?: number) {
+    if (typeof toastEl.showPopover === 'function') {
+      if (toastEl.matches(':popover-open')) {
+        toastEl.hidePopover();
+      }
+      toastEl.showPopover();
+    }
+    showToast(root, message, durationMs);
   }
 
-  function select(id: string | null) {
-    selectedId = id;
+  function setR2Status(connected: boolean) {
+    if (!(r2StatusEl instanceof HTMLElement)) {
+      return;
+    }
+    r2StatusEl.textContent = connected ? 'R2 conectado' : 'R2 off';
+    r2StatusEl.classList.toggle('is-connected', connected);
+  }
+
+  function changeCount(): number {
+    return manifest && baseline ? countArchiveChanges(baseline, manifest) : 0;
+  }
+
+  function syncSaveState() {
+    const changes = changeCount();
+    saveBtn.disabled = saving || !manifest || (changes === 0 && !pendingPrune);
+    saveBtn.textContent = saveLabel(changes);
+    let status = savedOnce ? 'Alterações salvas.' : 'Sem alterações.';
+    if (changes > 0) {
+      status = unsavedLabel(changes);
+    }
+    saveStatus.textContent = manifest ? status : '';
+  }
+
+  function visibleIds(): string[] {
+    const current = manifest;
+    if (!current) {
+      return [];
+    }
+    const q = search.trim().toLowerCase();
+    return current.order.filter((id) => {
+      const item = current.items[id];
+      if (!item || !matchesArchiveFilter(item, filter)) {
+        return false;
+      }
+      const haystack = [pt(item.title), item.date, item.client || '', item.id].join(' ');
+      return !q || haystack.toLowerCase().includes(q);
+    });
+  }
+
+  function renderFilters() {
+    filtersEl.innerHTML = ARCHIVE_FILTERS.map(
+      ({ id, label }) =>
+        `<button type="button" class="archive__filter" data-action="filter" data-filter="${id}" aria-pressed="${id === filter}">${label} <span class="archive__filter-count" data-filter-count></span></button>`
+    ).join('');
+  }
+
+  /** Só os números e o botão ativo: o botão com foco continua no lugar. */
+  function syncFilters() {
+    const counts = manifest ? archiveFilterCounts(manifest) : null;
+    for (const button of filtersEl.querySelectorAll<HTMLElement>('[data-filter]')) {
+      const id = button.dataset.filter;
+      if (!isArchiveFilter(id)) {
+        continue;
+      }
+      button.setAttribute('aria-pressed', String(id === filter));
+      const count = button.querySelector('[data-filter-count]');
+      if (count) {
+        count.textContent = counts ? String(counts[id]) : '';
+      }
+    }
+  }
+
+  function syncBulkBar() {
+    const count = bulkSelected.size;
+    bulkBar.hidden = count === 0;
+    requireEl(bulkBar, '[data-bulk-count]').textContent = selectedLabel(count);
+    requireEl(bulkBar, '[data-action="bulk-delete"]').textContent = deletePiecesLabel(count);
+  }
+
+  function renderList() {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
+    if (countEl) {
+      countEl.textContent = String(current.order.length);
+    }
+    const position = new Map(current.order.map((id, index) => [id, index + 1]));
+    const rows = visibleIds()
+      .map((id) => {
+        const item = current.items[id] as ArchiveItem;
+        const classes =
+          (id === selectedId ? ' is-selected' : '') +
+          (bulkSelected.has(id) ? ' is-bulk-selected' : '');
+        return rowMarkup(item, position.get(id) ?? 0, classes, bulkSelected.has(id));
+      })
+      .join('');
+    listEl.innerHTML = dataTableMarkup({
+      caption: 'Peças do Acervo, na ordem do catálogo',
+      columns: ARCHIVE_COLUMNS,
+      rows,
+      emptyLabel: 'Nenhuma peça aqui.',
+    });
+  }
+
+  /** Tudo o que depende da lista: tabela, filtros, seleção em lote e Salvar. */
+  function refresh() {
     renderList();
+    syncFilters();
+    syncBulkBar();
+    syncSaveState();
+  }
+
+  function renderLoadError() {
+    if (countEl) {
+      countEl.textContent = '0';
+    }
+    listEl.innerHTML =
+      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
+    syncFilters();
+    syncSaveState();
+  }
+
+  /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
+  function renderInspector(focusAction?: string) {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    inspectorEl.innerHTML = item && manifest ? inspectorMarkup(item, manifest.order) : '';
+    if (focusAction) {
+      inspectorEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
+    }
+  }
+
+  function openPiece(id: string) {
+    if (!manifest?.items[id]) {
+      return;
+    }
+    selectedId = id;
     renderInspector();
+    renderList();
+    if (!dialog.isOpen) {
+      openerId = id;
+      dialog.open();
+    }
+  }
+
+  function focusRow(id: string | null) {
+    const button = id
+      ? listEl.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] [data-action="select"]`)
+      : null;
+    (button ?? listEl).focus();
+  }
+
+  function removePieces(ids: string[]) {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
+    const removed = new Set(ids);
+    const items = { ...current.items };
+    for (const id of ids) {
+      delete items[id];
+      bulkSelected.delete(id);
+    }
+    manifest = { ...current, order: current.order.filter((id) => !removed.has(id)), items };
+  }
+
+  function movePiece(dir: -1 | 1) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = moveId(manifest.order, selectedId, dir);
+    if (next === manifest.order) {
+      return;
+    }
+    manifest = { ...manifest, order: next };
+    const position = inspectorEl.querySelector('[data-position]');
+    if (position) {
+      position.textContent = positionLabel(next, selectedId);
+    }
+    refresh();
+    toast('Ordem atualizada.');
+  }
+
+  function step(dir: -1 | 1, action: string) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = neighborId(manifest.order, new Set(visibleIds()), selectedId, dir);
+    if (!next) {
+      toast(dir < 0 ? 'Esta é a primeira peça da lista.' : 'Esta é a última peça da lista.');
+      return;
+    }
+    selectedId = next;
+    renderInspector(action);
+    renderList();
+  }
+
+  function addPiece() {
+    if (!manifest) {
+      return;
+    }
+    const taken = new Set(Object.keys(manifest.items));
+    const id = uniqueId(`ph-${Date.now().toString(36)}`, taken);
+    const item: ArchiveItem = {
+      id,
+      key: 'archive/pending.jpg',
+      title: 'Nova peça',
+      date: String(new Date().getFullYear()),
+      width: 1,
+      height: 1,
+      ext: 'jpg',
+    };
+    manifest = {
+      ...manifest,
+      order: [id, ...manifest.order],
+      items: { ...manifest.items, [id]: item },
+    };
+    refresh();
+    openPiece(id);
+    toast('Preencha os dados e envie o arquivo.');
+  }
+
+  function deleteOpenPiece() {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    if (!manifest || !item) {
+      return;
+    }
+    if (!window.confirm(`Apagar “${pt(item.title) || item.id}”?`)) {
+      return;
+    }
+    // O foco volta para a peça que ficou no lugar da apagada.
+    const order = manifest.order;
+    openerId = order[order.indexOf(item.id) + 1] ?? order[order.indexOf(item.id) - 1] ?? null;
+    removePieces([item.id]);
+    dialog.close();
+    refresh();
+    toast('Peça removida da lista. Salve para gravar.');
+  }
+
+  function deleteMarked() {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
+    const ids = [...bulkSelected].filter((id) => current.items[id]);
+    if (ids.length === 0) {
+      return;
+    }
+    const titles = ids.map((id) => pt(current.items[id]?.title ?? '') || id);
+    const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
+    if (
+      !window.confirm(
+        `${deletePiecesLabel(ids.length)}?\n\n${titles.slice(0, 8).join('\n')}${extra}`
+      )
+    ) {
+      return;
+    }
+    removePieces(ids);
+    refresh();
+    listEl.focus();
+    toast('Peças removidas da lista. Salve para gravar.');
+  }
+
+  async function save() {
+    const current = manifest;
+    if (saving || !current) {
+      return;
+    }
+    if (current.order.some((id) => current.items[id]?.key.endsWith('/pending.jpg'))) {
+      toast('Envie o arquivo de cada peça nova antes de salvar.');
+      return;
+    }
+    saving = true;
+    syncSaveState();
+    try {
+      parseArchiveManifest(current);
+      baseVersion = await putCatalog('archive', current, baseVersion);
+      baseline = structuredClone(current);
+      savedOnce = true;
+      // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
+      await reindexAfterSave(reindexDatabase);
+      // Só depois do documento novo gravado: o que saiu dele sai do bucket.
+      const leftover = await janitor.afterSave({ archive: current });
+      pendingPrune = leftover.length > 0;
+      toast(
+        leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
+        leftover.length ? 10000 : undefined
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Falha ao salvar.');
+    } finally {
+      saving = false;
+      syncSaveState();
+    }
   }
 
   async function replaceFile(item: ArchiveItem, file: File) {
@@ -270,252 +543,121 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     item.height = size.height;
     item.ext = ext;
     item.formats = formats;
-    markDirty();
-    renderList();
-    renderInspector();
-    showToast(root, 'Arquivo enviado.');
+    if (item.id === selectedId) {
+      requireEl(inspectorEl, '[data-preview]').innerHTML = previewMarkup(item, 'Envie o arquivo');
+      requireEl(inspectorEl, '[data-file-name]').textContent = fileName(item);
+    }
+    refresh();
+    toast('Arquivo enviado.');
   }
 
   async function loadFromR2() {
     try {
       const raw = await fetchCatalogFromR2('archive');
       manifest = parseArchiveManifest(raw);
+      baseline = structuredClone(manifest);
       baseVersion = await documentVersion(raw);
       janitor.reset({ archive: manifest });
+      pendingPrune = false;
       setR2Status(true);
-      markDirty(false);
-      renderList();
-      renderInspector();
+      refresh();
     } catch {
       manifest = null;
+      baseline = null;
       selectedId = null;
       setR2Status(false);
       renderLoadError();
     }
   }
 
-  root.addEventListener('click', async (event) => {
-    const target = (event.target as HTMLElement).closest('[data-action]');
-    if (!(target instanceof HTMLElement)) {
-      return;
-    }
-    const action = target.dataset.action;
-    if (action === 'retry') {
-      await loadFromR2();
-      return;
-    }
-    if (!manifest) {
-      return;
-    }
-    const id = target.dataset.id || selectedId;
+  const actions: Record<string, Action> = {
+    select: (target) => openPiece(target.dataset.id ?? ''),
+    filter: (target) => {
+      const next = target.dataset.filter;
+      if (isArchiveFilter(next)) {
+        filter = next;
+        refresh();
+      }
+    },
+    'clear-selection': () => {
+      bulkSelected.clear();
+      refresh();
+      listEl.focus();
+    },
+    'bulk-delete': deleteMarked,
+    'move-up': () => movePiece(-1),
+    'move-down': () => movePiece(1),
+    prev: () => step(-1, 'prev'),
+    next: () => step(1, 'next'),
+    new: addPiece,
+    delete: deleteOpenPiece,
+    save,
+  };
 
-    if (action === 'select' && id) {
-      select(id);
+  root.addEventListener('click', (event) => {
+    const el = event.target as HTMLElement;
+    const target = el.closest('[data-action]');
+    if (target instanceof HTMLElement) {
+      const action = target.dataset.action ?? '';
+      if (action === 'retry') {
+        void loadFromR2();
+      } else if (manifest && actions[action]) {
+        void actions[action](target);
+      }
       return;
     }
-
-    if (action === 'bulk-toggle') {
-      return;
-    }
-
-    if (action === 'select-visible') {
-      selectVisible(bulkSelected, visibleIds());
-      renderList();
-      return;
-    }
-
-    if (action === 'clear-selection') {
-      clearSelection(bulkSelected);
-      renderList();
-      return;
-    }
-
-    if (action === 'bulk-delete') {
-      const current = manifest;
-      if (!current) {
-        return;
-      }
-      const ids = [...bulkSelected].filter((entry) => current.items[entry]);
-      if (ids.length === 0) {
-        return;
-      }
-      const titles = ids.map(
-        (entry) => (current.items[entry] && pt(current.items[entry].title)) || entry
-      );
-      const heading = ids.length === 1 ? 'Apagar 1 item?' : `Apagar ${ids.length} itens?`;
-      const preview = titles.slice(0, 8).join('\n');
-      const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
-      if (!window.confirm(`${heading}\n\n${preview}${extra}`)) {
-        return;
-      }
-      const items = { ...current.items };
-      for (const entry of ids) {
-        const item = items[entry];
-        if (!item) {
-          continue;
-        }
-        delete items[entry];
-        bulkSelected.delete(entry);
-      }
-      const removed = new Set(ids);
-      manifest = {
-        ...current,
-        order: current.order.filter((entry) => !removed.has(entry)),
-        items,
-      };
-      markDirty();
-      if (selectedId && removed.has(selectedId)) {
-        select(null);
-      } else {
-        renderList();
-        renderInspector();
-      }
-      showToast(root, 'Itens removidos da lista. Salve para persistir.');
-      return;
-    }
-
-    if (action === 'move-up' || action === 'move-down') {
-      if (!id) {
-        return;
-      }
-      const next = moveId(manifest.order, id, action === 'move-up' ? -1 : 1);
-      if (next === manifest.order) {
-        return;
-      }
-      manifest = { ...manifest, order: next };
-      markDirty();
-      renderList();
-      showToast(root, 'Ordem atualizada.');
-      return;
-    }
-
-    if (action === 'new') {
-      const taken = new Set(Object.keys(manifest.items));
-      const id = uniqueId(`ph-${Date.now().toString(36)}`, taken);
-      const item: ArchiveItem = {
-        id,
-        key: 'archive/pending.jpg',
-        title: 'Novo item',
-        date: String(new Date().getFullYear()),
-        width: 1,
-        height: 1,
-        ext: 'jpg',
-      };
-      manifest = {
-        ...manifest,
-        order: [id, ...manifest.order],
-        items: { ...manifest.items, [id]: item },
-      };
-      markDirty();
-      select(id);
-      showToast(root, 'Preencha os dados e envie o arquivo.');
-      return;
-    }
-
-    if (action === 'delete' && selectedId) {
-      const item = manifest.items[selectedId];
-      if (!item) {
-        return;
-      }
-      if (!window.confirm(`Apagar “${pt(item.title) || item.id}”?`)) {
-        return;
-      }
-      const items = { ...manifest.items };
-      delete items[selectedId];
-      bulkSelected.delete(selectedId);
-      manifest = {
-        ...manifest,
-        order: manifest.order.filter((entry) => entry !== selectedId),
-        items,
-      };
-      markDirty();
-      select(null);
-      showToast(root, 'Item removido da lista. Salve para persistir.');
-      return;
-    }
-
-    if (action === 'save') {
-      if (saving) {
-        return;
-      }
-      const current = manifest;
-      if (!current) {
-        return;
-      }
-      const missingFile = current.order.some((entry) =>
-        current.items[entry]?.key.endsWith('/pending.jpg')
-      );
-      if (missingFile) {
-        showToast(root, 'Envie o arquivo de cada item novo antes de salvar.');
-        return;
-      }
-      saving = true;
-      markDirty(dirty);
-      try {
-        parseArchiveManifest(current);
-        baseVersion = await putCatalog('archive', current, baseVersion);
-        // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
-        await reindexAfterSave(reindexDatabase);
-        // Só depois do documento novo gravado: o que saiu dele sai do bucket.
-        const leftover = await janitor.afterSave({ archive: current });
-        markDirty(leftover.length > 0);
-        renderList();
-        showToast(
-          root,
-          leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
-          leftover.length ? 10000 : undefined
-        );
-      } catch (err) {
-        showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
-      } finally {
-        saving = false;
-        markDirty(dirty);
-      }
+    // A linha inteira abre a peça (menos a célula da caixa); o botão da coluna Peça é o caminho
+    // do teclado.
+    const row = el.closest('tr[data-item]');
+    if (row instanceof HTMLElement && row.dataset.item && !el.closest('.data-table__check')) {
+      openPiece(row.dataset.item);
     }
   });
 
+  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
+
+  /** Edição de um campo da ficha; devolve se o título PT mudou. */
+  function applyField(item: ArchiveItem, name: string | undefined, value: string): boolean {
+    if (name === 'title') {
+      item.title = setLocalized(item.title, 'pt', value);
+      return true;
+    }
+    if (name === 'title-en') {
+      item.title = setLocalized(item.title, 'en', value);
+    } else if (name === 'date') {
+      item.date = value;
+    } else if (name === 'client') {
+      // Vazio sai do documento: apagar o que se digitou volta a "sem alterações".
+      if (value) {
+        item.client = value;
+      } else {
+        delete item.client;
+      }
+    }
+    return false;
+  }
+
   root.addEventListener('input', (event) => {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement)) {
+    if (!(field instanceof HTMLInputElement) || field.type === 'file') {
       return;
     }
-
     if (field.matches('[data-search-input]')) {
       search = field.value;
       renderList();
       return;
     }
-
     const item = selectedId && manifest ? manifest.items[selectedId] : null;
-    if (!item) {
+    if (!item || !field.dataset.field) {
       return;
     }
-
-    const name = field.dataset.field;
-    if (name === 'title') {
-      item.title = setLocalized(item.title, 'pt', field.value);
-      markDirty();
-      const titleNode = listEl.querySelector(`[data-item="${item.id}"] [data-item-title]`);
-      if (titleNode) {
-        titleNode.textContent = pt(item.title);
+    if (applyField(item, field.dataset.field, field.value)) {
+      const heading = inspectorEl.querySelector('[data-dialog-title]');
+      if (heading) {
+        heading.textContent = pt(item.title) || item.id;
       }
-      return;
     }
-    if (name === 'date') {
-      item.date = field.value;
-      markDirty();
-      return;
-    }
-    if (name === 'client') {
-      item.client = field.value;
-      markDirty();
-      return;
-    }
-    if (name === 'title-en') {
-      item.title = setLocalized(item.title, 'en', field.value);
-      markDirty();
-      return;
-    }
+    refresh();
   });
 
   root.addEventListener('change', async (event) => {
@@ -523,22 +665,16 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (!(field instanceof HTMLInputElement)) {
       return;
     }
-
     if (field.dataset.action === 'bulk-toggle' && field.dataset.id) {
       const id = field.dataset.id;
       if (field.checked !== bulkSelected.has(id)) {
         toggleInSet(bulkSelected, id);
       }
-      const card = listEl.querySelector(`[data-item="${CSS.escape(id)}"]`);
-      card?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
-      syncBulkToolbar();
+      field.closest('tr')?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
+      syncBulkBar();
       return;
     }
-
-    if (field.dataset.field !== 'file') {
-      return;
-    }
-    const file = field.files?.[0];
+    const file = field.dataset.field === 'file' ? field.files?.[0] : undefined;
     const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!file || !item) {
       return;
@@ -546,7 +682,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     try {
       await replaceFile(item, file);
     } catch (err) {
-      showToast(root, err instanceof Error ? err.message : 'Falha no upload.');
+      toast(err instanceof Error ? err.message : 'Falha no upload.');
     }
   });
 
@@ -557,6 +693,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   bindBrokenImageFallback(listEl);
   bindBrokenImageFallback(inspectorEl);
 
-  markDirty(false);
+  renderFilters();
+  syncBulkBar();
+  syncSaveState();
   await loadFromR2();
 }

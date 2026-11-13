@@ -12,6 +12,8 @@
 $admin-bg:         base.$color-bg-light;   // fundo da página (#f2f2f2, Home do site)
 $admin-sheet:      #ffffff;                // folha: ficha, painéis, campos, toast
 $admin-selection:  #fdeef4;                // fundo de card selecionado (rosa claro)
+$admin-row-selected: #fbe7ef;              // linha aberta ou marcada na Tabela do Acervo (#379)
+$admin-backdrop:   rgba(26, 26, 26, 0.45); // fundo atrás do modal (#379)
 
 // --- Texto ---
 $admin-text:       base.$color-text-dark;  // #1a1a1a

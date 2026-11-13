@@ -72,7 +72,7 @@ async function openBoard(page: Page, path: string, pruneStatus?: () => number): 
   await mockCatalogApi(page);
   const calls = await mockWrites(page, pruneStatus);
   await page.goto(path);
-  await expect(page.locator('.board__card').first()).toBeVisible();
+  await expect(page.locator('[data-list] [data-action="select"]').first()).toBeVisible();
   return calls;
 }
 
@@ -107,11 +107,13 @@ test.describe('Admin save prunes removed media (#60)', () => {
 
   test('Acervo: replacing a file + save prunes the old file, not the new one', async ({ page }) => {
     const calls = await openBoard(page, '/admin');
-    await page.locator('.board__card [data-action="select"]').first().click();
+    await page.locator('[data-list] [data-action="select"]').first().click();
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
     await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    // O Acervo edita num modal (#379): fecha antes de salvar.
+    await page.getByRole('button', { name: 'Concluir' }).click();
     await save(page);
 
     const keys = calls.prunes[0] ?? [];

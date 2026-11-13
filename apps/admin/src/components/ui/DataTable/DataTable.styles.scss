@@ -1,0 +1,78 @@
+// Tabela do admin (#379): caixa com rolagem horizontal própria, linhas clicáveis.
+@use '../../../styles/admin-tokens' as *;
+
+.data-table-wrap {
+  overflow-x: auto;
+  border: 1px solid $admin-divider;
+  border-radius: $admin-radius;
+  background: $admin-sheet;
+}
+
+.data-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.data-table th {
+  padding: $admin-space-2 $admin-space-3;
+  border-bottom: 1px solid $admin-divider;
+  color: $admin-text-muted;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.data-table td {
+  padding: $admin-space-1 $admin-space-3;
+  border-bottom: 1px solid $admin-divider-soft;
+  vertical-align: middle;
+}
+
+.data-table__row {
+  cursor: pointer;
+}
+
+.data-table__row:hover {
+  background: $admin-bg;
+}
+
+.data-table__row.is-selected,
+.data-table__row.is-bulk-selected {
+  background: $admin-row-selected;
+}
+
+.data-table__check {
+  width: $admin-target;
+}
+
+.data-table__check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: $admin-accent;
+  cursor: pointer;
+}
+
+.data-table__num {
+  width: 3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th.data-table__num,
+td.data-table__num {
+  text-align: right;
+}
+
+.data-table__missing {
+  color: $admin-text-pink;
+}
+
+.data-table__none,
+.data-table__empty {
+  color: $admin-text-muted;
+}
+
+.data-table__empty {
+  padding: $admin-space-4 $admin-space-3;
+}

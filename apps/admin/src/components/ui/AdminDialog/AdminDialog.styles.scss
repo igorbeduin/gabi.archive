@@ -1,0 +1,57 @@
+// Modal do admin (#379): folha branca no meio da tela, fundo escurecido.
+@use '../../../styles/admin-tokens' as *;
+
+.admin-dialog {
+  width: min(560px, calc(100vw - #{$admin-space-4 * 2}));
+  max-height: calc(100dvh - #{$admin-space-4 * 2});
+  margin: auto;
+  padding: 0;
+  border: 1px solid $admin-divider;
+  border-radius: $admin-radius;
+  background: $admin-sheet;
+  color: $admin-text;
+}
+
+.admin-dialog::backdrop {
+  background: $admin-backdrop;
+}
+
+.admin-dialog__body {
+  padding: $admin-space-4 $admin-space-5 $admin-space-5;
+}
+
+.admin-dialog__head,
+.admin-dialog__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-2;
+}
+
+.admin-dialog__head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.admin-dialog__x {
+  width: $admin-target;
+  height: $admin-target;
+  border: 0;
+  background: transparent;
+  color: $admin-text;
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.admin-dialog__nav {
+  padding-top: $admin-space-3;
+  border-top: 1px solid $admin-divider-soft;
+}
+
+.admin-dialog__done {
+  margin-left: auto;
+  font-weight: 700;
+}

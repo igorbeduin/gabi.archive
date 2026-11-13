@@ -24,6 +24,14 @@ $viewport-width:  100vw;
 $viewport-height: 100dvh;      // dvh é mais confiável em mobile que vh
 $gutter:          clamp(16px, 2vw, 32px);
 $nav-z-index:     1000;
+// Flor do menu (#388): ícone de 120 × 120 num botão com 8 px de respiro, no
+// canto de `$gutter`. A área reservada (#364) vai do canto da tela até o fim
+// do botão, mais uma folga que cobre o `scale(1.1)` do hover: nenhuma peça de
+// conteúdo nem elemento clicável começa dentro dela, em nenhuma rota com o menu.
+$nav-flower-icon-size:   120px;
+$nav-trigger-padding:    8px;
+$nav-flower-clearance:   16px;
+$nav-flower-reserve:     calc(#{$gutter} + #{$nav-flower-icon-size} + 2 * #{$nav-trigger-padding} + #{$nav-flower-clearance});
 // Menu aberto (#355): a linha de itens ocupa uma faixa de 136 de altura em 1920
 // (Figma). Com os 7 itens do site (o Figma mostra 5), a letra cresce só até a
 // linha caber na tela.

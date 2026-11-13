@@ -91,13 +91,7 @@ test.describe('Captura da baseline visual', () => {
     await closeMenu(page);
 
     const firstItem = page.locator('.archive-item').first();
-    // A flor do menu, no tamanho do Figma (#355), cobre o alto do 1º item nesta
-    // tela: o hover vai na parte de baixo dele.
-    const itemBox = await firstItem.boundingBox();
-    await firstItem.hover({
-      force: true,
-      position: { x: (itemBox?.width ?? 0) / 2, y: (itemBox?.height ?? 0) - 10 },
-    });
+    await firstItem.hover({ force: true });
     // O tooltip aparece por opacidade (transição CSS), não por display.
     await expect(firstItem.locator('.archive-item__tooltip')).toHaveCSS('opacity', '1');
     await shoot(page, '07-archive-detalhe-tooltip');

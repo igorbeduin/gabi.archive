@@ -83,6 +83,11 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
   $archive-row-gap: calc(#{$viewport-height} * 0.0389);
   $archive-column-gap: calc(#{$viewport-height} * 0.0124);
   $archive-start: clamp(#{$gutter}, 10.156vw, 195px);
+  // A primeira peça não começa sob a flor do menu (#364): em telas médias a
+  // coluna do Figma (10,156vw) cai dentro da área reservada da flor, que não
+  // escala com a tela. Em 1920 o Figma já a deixa livre e nada muda. A folga
+  // do fim da fila é a mesma, simétrica com a do início (M6-04).
+  $archive-edge: max(#{$archive-start}, #{$nav-flower-reserve});
   .archive-gallery {
     width: 100vw;
     height: 100%;
@@ -109,8 +114,9 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       align-items: center;
       gap: $archive-column-gap;
       // Respiro nas duas pontas da fila: a primeira peça começa onde o Figma
-      // a põe e, no fim do scroll, a última também fica afastada da borda.
-      padding: 0 $archive-start;
+      // a põe (ou depois da flor do menu) e, no fim do scroll, a última também
+      // fica afastada da borda.
+      padding: 0 $archive-edge;
       height: 100%;
       width: max-content;
     }

@@ -48,11 +48,15 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
   .directory {
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    // A lista começa abaixo da área reservada da flor do menu (#364). `safe`:
+    // quando a lista não cabe, ela não sobe para dentro dessa área e rola na
+    // vertical, como no Trabalhos.
+    justify-content: safe center;
     gap: 2rem;
-    padding: calc(#{$gutter} + 120px) $gutter $gutter $gutter;
+    padding: $nav-flower-reserve $gutter $gutter $gutter;
     width: 100%;
     height: 100%;
+    overflow: hidden auto;
 
     // Mockup: Branding à direita; títulos + sufixos alinhados pela borda direita.
     &--right {
@@ -74,6 +78,7 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
       --u: min(calc(100vw / 1920), calc(100dvh / 1080));
       justify-content: flex-end;
       gap: u(35);
+      overflow: visible;
       padding: 0 calc(50% - #{u(890)})
         max(calc(#{$gutter} + #{$contact-clearance} + #{u(12)}), calc(100dvh - #{u(1000)})) 0;
 

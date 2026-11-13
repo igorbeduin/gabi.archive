@@ -105,7 +105,9 @@ const t = ui(Astro.locals.locale);
     gap: 2rem;
     width: 100%;
     height: 100%;
-    padding: calc(#{$gutter} + 96px) clamp(1.25rem, 3vw, 3rem) clamp(1rem, 2.5vh, 2rem);
+    // O texto começa abaixo da área reservada da flor do menu (#364), também no
+    // celular, onde a flor cobria a primeira linha do manifesto (#302).
+    padding: $nav-flower-reserve clamp(1.25rem, 3vw, 3rem) clamp(1rem, 2.5vh, 2rem);
     overflow: hidden auto;
     color: $color-text-dark;
     transition: filter $transition-default $ease-default;
@@ -321,13 +323,6 @@ const t = ui(Astro.locals.locale);
         bottom: u(31);
         font-size: u(28);
       }
-    }
-  }
-
-  // Celular: abaixo da flor do menu, que cobria a primeira linha do manifesto (#302).
-  @media (max-width: $bp-tablet) {
-    .about-panel {
-      padding-top: calc(#{$gutter} + 130px);
     }
   }
 </style>

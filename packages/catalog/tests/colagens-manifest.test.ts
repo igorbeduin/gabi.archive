@@ -43,14 +43,14 @@ describe('parseColagensManifest', () => {
     expect(parsed.items).toEqual({});
   });
 
-  it('applies stage defaults when z, rotation and scale are omitted', () => {
+  it('accepts pieces with and without the old z, rotation and scale, and drops them (#305)', () => {
     const parsed = parseColagensManifest(baseColagens);
-    expect(parsed.items.a.z).toBe(0);
-    expect(parsed.items.a.rotation).toBe(0);
-    expect(parsed.items.a.scale).toBe(1);
-    expect(parsed.items.b.z).toBe(4);
-    expect(parsed.items.b.rotation).toBe(-12);
-    expect(parsed.items.b.scale).toBe(1.25);
+    for (const item of [parsed.items.a, parsed.items.b]) {
+      expect(item).not.toHaveProperty('z');
+      expect(item).not.toHaveProperty('rotation');
+      expect(item).not.toHaveProperty('scale');
+    }
+    expect(parsed.items.b).toMatchObject({ id: 'b', title: 'B', width: 20, height: 20 });
   });
 
   it('keeps order and rejects a missing order id', () => {

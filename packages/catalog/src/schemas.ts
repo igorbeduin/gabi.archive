@@ -113,6 +113,11 @@ function colagensTitleFromAlt(value: unknown): unknown {
   return rest.title === undefined && alt !== undefined ? { ...rest, title: alt } : rest;
 }
 
+/**
+ * Peça das Colagens. Sem `z`, `rotation` nem `scale` desde a #305: o grid das janelas (#273) dá
+ * a posição, a pilha e o tamanho de cada peça no site. Um manifesto antigo com esses campos
+ * continua válido; o schema os descarta, e o admin deixa de gravá-los no próximo save.
+ */
 export const ColagensItemSchema = z.preprocess(
   colagensTitleFromAlt,
   z.object({
@@ -124,9 +129,6 @@ export const ColagensItemSchema = z.preprocess(
     ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
     /** Derivados ao lado do fallback (#192), mesma regra do Acervo: `colagensFormatsOf`. */
     formats: z.array(ImageFormatSchema).optional(),
-    z: z.number().default(0),
-    rotation: z.number().default(0),
-    scale: z.number().positive().default(1),
   })
 );
 
@@ -365,9 +367,6 @@ export function migrateColagensBackground(manifest: ColagensManifest): ColagensM
         ...(background.ext ? { ext: background.ext } : {}),
         // Os derivados gravados seguem com a peça (#192): o site e o `db:check` leem os mesmos.
         ...(background.formats ? { formats: background.formats } : {}),
-        z: 0,
-        rotation: 0,
-        scale: 1,
       },
     },
   };

@@ -164,15 +164,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       <label class="inspector__label">Título
         <input type="text" data-field="title" value="${escapeHtml(item.title)}" />
       </label>
-      <label class="inspector__label">Z
-        <input type="number" data-field="z" value="${escapeHtml(String(item.z))}" />
-      </label>
-      <label class="inspector__label">Rotação
-        <input type="number" data-field="rotation" step="0.1" value="${escapeHtml(String(item.rotation))}" />
-      </label>
-      <label class="inspector__label">Escala
-        <input type="number" data-field="scale" step="0.01" min="0.01" value="${escapeHtml(String(item.scale))}" />
-      </label>
       <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
       <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
     </form>`;
@@ -255,9 +246,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
         width: 1,
         height: 1,
         ext: 'jpg',
-        z: 0,
-        rotation: 0,
-        scale: 1,
       };
       manifest = {
         ...manifest,
@@ -352,18 +340,6 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       if (titleNode) {
         titleNode.textContent = item.title || item.id;
       }
-      return;
-    }
-    if (name === 'z' || name === 'rotation' || name === 'scale') {
-      const value = Number.parseFloat(field.value);
-      if (!Number.isFinite(value)) {
-        return;
-      }
-      if (name === 'scale' && value <= 0) {
-        return;
-      }
-      item[name] = value;
-      markDirty();
     }
   });
 

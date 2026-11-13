@@ -310,6 +310,7 @@ describe('materialize lists', () => {
           ext: 'png',
           rotation: -8,
           scale: 1.2,
+          z: 3,
         },
         b: {
           id: 'b',
@@ -328,7 +329,10 @@ describe('materialize lists', () => {
     expect(entries[2]?.src).toBe(
       'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/colagem12.png'
     );
-    expect(entries[1]).toMatchObject({ rotation: -8, scale: 1.2 });
+    // Escala, giro e z antigos não chegam ao site (#305): o grid das janelas decide.
+    expect(entries[1]).not.toHaveProperty('rotation');
+    expect(entries[1]).not.toHaveProperty('scale');
+    expect(entries[1]).not.toHaveProperty('z');
     expect(entries[1].src).toBe(
       'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/a.png'
     );
@@ -354,9 +358,6 @@ describe('materialize lists', () => {
     expect(migrated.items.colagem12).toMatchObject({
       key: 'colagens/colagem12',
       ext: 'png',
-      z: 0,
-      rotation: 0,
-      scale: 1,
     });
     expect(parseColagensManifest(migrated)).toEqual(migrated);
     // Chave com extensão: id sem a extensão.

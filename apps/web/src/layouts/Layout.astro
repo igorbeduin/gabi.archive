@@ -80,6 +80,11 @@ const rumSample = Astro.locals.rumSample ?? undefined;
           installHomePerf();
         </script>
         <script>
+          // Escala da Home antes da transição mostrar a página nova (#332); módulo: registra uma vez.
+          import { fitHomeAfterSwap } from '@pages-content/Home/components/HomeSection/home-fit';
+          document.addEventListener('astro:after-swap', fitHomeAfterSwap);
+        </script>
+        <script>
           // Sem `data-rum-sample` (RUM desligado), o código do RUM nem é baixado.
           if (document.documentElement.dataset.rumSample !== undefined) {
             import('../lib/rum-client').then(({ installRum }) => installRum());

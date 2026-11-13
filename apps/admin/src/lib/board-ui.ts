@@ -143,21 +143,3 @@ export function toggleInSet(selected: Set<string>, id: string): Set<string> {
   }
   return selected;
 }
-
-/** Add every currently visible id to `selected`. Hidden ids already selected stay selected. */
-export function selectVisible(selected: Set<string>, visibleIds: string[]): Set<string> {
-  for (const id of visibleIds) {
-    selected.add(id);
-  }
-  return selected;
-}
-
-/** Drop every id from the bulk-selection set. */
-export function clearSelection(selected: Set<string>): Set<string> {
-  selected.clear();
-  return selected;
-}
-
-export function bulkDeleteLabel(count: number): string {
-  return count === 1 ? 'Apagar 1 item' : `Apagar ${count} itens`;
-}

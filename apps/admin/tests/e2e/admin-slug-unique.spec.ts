@@ -63,15 +63,24 @@ async function serveTrabalhos(page: Page, status: number, body?: unknown) {
   );
 }
 
-async function save(page: Page) {
+/** Fecha o modal do projeto (#412), se aberto, e clica no Salvar do cabeçalho. */
+async function clickSave(page: Page) {
+  const dialog = page.locator('[data-project-dialog]');
+  if (await dialog.isVisible()) {
+    await dialog.getByRole('button', { name: 'Concluir' }).click();
+  }
   await page.locator('[data-action="save"]').click();
+}
+
+async function save(page: Page) {
+  await clickSave(page);
   await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
 }
 
 async function openLangart(page: Page) {
   await page.goto('/admin/branding');
   await page
-    .locator('.board__card', { hasText: 'Langart' })
+    .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
     .locator('[data-action="select"]')
     .first()
     .click();
@@ -118,10 +127,10 @@ test.describe('Admin: slug único entre Branding e Trabalhos (#61)', () => {
     await mockCatalogApi(page, { trabalhos: trabalhosWith('langart') });
     const puts = await mockWrites(page);
     await page.goto('/admin/branding');
-    const card = page.locator('.board__card', { hasText: 'Langart' }).first();
-    await card.locator('[data-action="bulk-toggle"]').check();
+    const row = page.locator('[data-list] tr[data-item]', { hasText: 'Langart' }).first();
+    await row.locator('[data-action="select"]').click();
     page.once('dialog', (dialog) => void dialog.accept());
-    await page.locator('[data-action="bulk-delete"]').click();
+    await page.locator('[data-project-dialog] [data-action="delete"]').click();
 
     await save(page);
     expect(puts.showcaseDeletes).not.toContain('/api/showcase/langart');
@@ -142,7 +151,7 @@ test.describe('Admin: slug único entre Branding e Trabalhos (#61)', () => {
   test('o slug gerado pelo título pula os slugs de Trabalhos', async ({ page }) => {
     await mockCatalogApi(page);
     await page.goto('/admin/branding');
-    await expect(page.locator('.board__card').first()).toBeVisible();
+    await expect(page.locator('[data-list] tr[data-item]').first()).toBeVisible();
 
     await page.locator('[data-action="new"]').click();
     await page.locator('[data-field="title"]').fill('A Leste');
@@ -158,7 +167,7 @@ test.describe('Admin: slug único entre Branding e Trabalhos (#61)', () => {
     // Outra aba salvou Trabalhos com o mesmo slug depois que esta board abriu.
     await serveTrabalhos(page, 200, trabalhosWith('estudio-novo'));
 
-    await page.locator('[data-action="save"]').click();
+    await clickSave(page);
     await expect(page.locator('[data-toast]')).toContainText(
       'Slug já usado em Trabalhos: estudio-novo'
     );

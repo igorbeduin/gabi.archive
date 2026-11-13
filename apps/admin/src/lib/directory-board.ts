@@ -6,13 +6,13 @@ import {
   directorySlugs,
   parseDirectoryManifest,
   parseShowcaseCase,
-  resolveMediaImageUrl,
   type ShowcaseCase,
   type ShowcaseMediaItem,
   setLocalized,
   slugify,
 } from '@gabi/catalog';
 import { httpDbReader } from '@gabi/catalog/fetch';
+// Imports relativos, como o `colagens-board.ts`: o teste unitário importa o markup daqui.
 import {
   AdminApiError,
   assertUnchanged,
@@ -27,22 +27,30 @@ import {
   putShowcase,
   reindexDatabase,
   uploadMedia,
-} from '@lib/admin-api';
+} from './admin-api';
 import {
-  bulkDeleteLabel,
-  clearSelection,
-  EN_FALLBACK_HINT,
+  bindAdminDialog,
+  DIALOG_STEP_BUTTONS,
+  dialogHeadMarkup,
+  dialogNavMarkup,
+  dialogOrderMarkup,
+} from './admin-dialog';
+import {
   escapeHtml,
   leftoverMediaToast,
-  moveId,
-  moveItem,
   SAVED_TOAST,
-  selectVisible,
   showToast,
   storedText,
-  toggleInSet,
   uniqueId,
-} from '@lib/board-ui';
+} from './board-ui';
+import {
+  countListChanges,
+  type DataTableColumn,
+  dataTableMarkup,
+  type OrderedList,
+  pieceCellMarkup,
+  positionLabel,
+} from './data-table';
 import {
   type InvalidCase,
   invalidCaseReason,
@@ -50,71 +58,137 @@ import {
   isCleanSave,
   partialSaveMessage,
   writeDirectoryCases,
-} from '@lib/directory-save';
-import { documentVersion, STALE_DOCUMENT_ERROR } from '@lib/document-version';
-import { createMediaJanitor } from '@lib/media-janitor';
+} from './directory-save';
+import { documentVersion, STALE_DOCUMENT_ERROR } from './document-version';
+import { createMediaJanitor } from './media-janitor';
 import {
   extFromFile,
   mediaTypeFromFile,
   readImageSize,
   versionedObjectKey,
   versionedObjectStem,
-} from '@lib/media-keys';
-import { editTextBlock, isTextBlockField, showcaseItemRows } from '@lib/showcase-items';
-import { encodeWebp, uploadStill } from '@lib/still-upload';
+} from './media-keys';
+import {
+  editPageItems,
+  editTextBlock,
+  isTextBlockField,
+  mediaThumbMarkup,
+  pageItemsLabel,
+  projectPageMarkup,
+} from './showcase-items';
+import { encodeWebp, uploadStill } from './still-upload';
+import {
+  bindBrokenImageFallback,
+  focusRow,
+  moveInDialog,
+  requireEl,
+  rowAfterRemoval,
+  setR2Status,
+  stepInDialog,
+  syncSaveControls,
+} from './table-board';
 
-function requireEl(root: HTMLElement, selector: string): HTMLElement {
-  const el = root.querySelector(selector);
-  if (!(el instanceof HTMLElement)) {
-    throw new Error(`Missing ${selector}`);
-  }
-  return el;
+/**
+ * Quadro de Branding e Trabalhos (#412): tabela na largura toda e edição do projeto num modal, no
+ * padrão do Acervo (#379). No modal, o fundo de hover, os títulos e o slug em cima e, na largura
+ * toda, a lista "Página do projeto" (mídias e textos na ordem da página). O modal só edita o
+ * estado local; o Salvar do cabeçalho grava manifesto e cases no R2, como antes.
+ */
+
+export const DIRECTORY_COLUMNS: readonly DataTableColumn[] = [
+  { label: 'Nº', className: 'data-table__num' },
+  { label: 'Projeto' },
+  { label: 'Página do projeto' },
+  { label: 'Título em inglês' },
+];
+
+/** Id do título do modal (o `labelledby` do `AdminDialog` no `DirectoryBoard.astro`). */
+export const DIRECTORY_DIALOG_TITLE_ID = 'directory-dialog-title';
+
+/** Projeto novo ainda sem fundo de hover: o save recusa até o envio. */
+export function isPendingHover(item: DirectoryItem): boolean {
+  return item.hover.key.endsWith('/pending.jpg');
 }
 
-function hoverSrc(item: DirectoryItem): string {
-  try {
-    return resolveMediaImageUrl(item.hover.key);
-  } catch {
-    return '';
-  }
+function hoverMarkup(item: DirectoryItem, emptyLabel: string): string {
+  return isPendingHover(item)
+    ? `<div class="board__card-empty">${emptyLabel}</div>`
+    : mediaThumbMarkup(item.hover.key, item.title || item.slug);
 }
 
-function bindBrokenImageFallback(host: HTMLElement) {
-  if (host.dataset.imgErrorBound === 'true') {
-    return;
-  }
-  host.dataset.imgErrorBound = 'true';
-  host.addEventListener(
-    'error',
-    (event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLImageElement)) {
-        return;
-      }
-      // Skip speculative <picture> source failures; only replace a finished broken img.
-      if (!target.complete || target.naturalWidth > 0) {
-        return;
-      }
-      const empty = document.createElement('div');
-      empty.className = 'board__card-empty';
-      empty.textContent = 'Falha ao carregar';
-      const replace = target.closest('picture') ?? target;
-      replace.replaceWith(empty);
-    },
-    { capture: true }
-  );
-}
-
-function emptyCase(item: DirectoryItem): ShowcaseCase {
+/** Case de um projeto que ainda não tem documento no R2. */
+export function emptyCase(item: DirectoryItem): ShowcaseCase {
   return {
     title: item.title || item.slug,
     slug: item.slug,
     category: item.category,
     description: '',
     media: [],
-    videoPreview: item.hover.key.endsWith('/pending.jpg') ? undefined : item.hover.key,
+    videoPreview: isPendingHover(item) ? undefined : item.hover.key,
   };
 }
+
+/** Linha da tabela: Nº, Projeto (hover, título e endereço), Página do projeto e Título em inglês. */
+export function directoryRowMarkup(
+  item: DirectoryItem,
+  showcase: ShowcaseCase,
+  position: number,
+  selected: boolean
+): string {
+  const english = storedText(showcase.title, 'en');
+  return [
+    `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${escapeHtml(item.id)}">`,
+    `<td class="data-table__num">${position}</td>`,
+    pieceCellMarkup(
+      escapeHtml(item.id),
+      escapeHtml(item.title || item.slug),
+      hoverMarkup(item, 'Sem hover'),
+      'wide',
+      escapeHtml(`/showcase/${item.slug}`)
+    ),
+    `<td>${escapeHtml(pageItemsLabel(showcase.media))}</td>`,
+    `<td${english ? '' : ' class="data-table__none"'}>${english ? 'Feito' : 'Usa o PT'}</td>`,
+    '</tr>',
+  ].join('');
+}
+
+/**
+ * Ficha do projeto no modal: posição, ↑ ↓ e Apagar; à esquerda o fundo de hover, à direita os
+ * títulos PT/EN e o slug; embaixo, na largura toda, a "Página do projeto".
+ */
+export function directoryDialogMarkup(
+  item: DirectoryItem,
+  showcase: ShowcaseCase,
+  order: readonly string[],
+  publicUrl: string
+): string {
+  const title = item.title || item.slug;
+  return [
+    '<form class="inspector" data-inspector-form>',
+    dialogHeadMarkup(DIRECTORY_DIALOG_TITLE_ID, title),
+    dialogOrderMarkup(positionLabel(order, item.id), 'Apagar projeto'),
+    '<div class="project-dialog__top"><div class="inspector">',
+    `<div class="inspector__preview" data-preview>${hoverMarkup(item, 'Envie o fundo de hover')}</div>`,
+    '<p class="inspector__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
+    `<label class="inspector__label">${isPendingHover(item) ? 'Enviar' : 'Trocar'} fundo de hover`,
+    '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" /></label>',
+    '</div><div class="inspector"><div class="inspector__locales">',
+    '<label class="inspector__label"><span>Título <span class="inspector__locale">PT</span></span>',
+    `<input type="text" data-field="title" value="${escapeHtml(item.title)}" /></label>`,
+    '<label class="inspector__label"><span>Título <span class="inspector__locale">EN</span></span>',
+    `<input type="text" data-field="title-en" value="${escapeHtml(storedText(showcase.title, 'en'))}" placeholder="Usa o título PT" /></label></div>`,
+    '<p class="inspector__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>',
+    '<label class="inspector__label">Endereço da página (slug)',
+    `<input type="text" data-field="slug" value="${escapeHtml(item.slug)}" /></label>`,
+    `<a class="inspector__link" href="${escapeHtml(publicUrl)}" data-public-link>Ver no site</a>`,
+    '</div></div>',
+    projectPageMarkup(showcase.media, title, item.slug),
+    dialogNavMarkup(DIALOG_STEP_BUTTONS),
+    '</form>',
+  ].join('');
+}
+
+type Action = () => void | Promise<void>;
 
 export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   const category = (root.dataset.category === 'trabalhos' ? 'trabalhos' : 'branding') as
@@ -131,30 +205,56 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   // Loaded from R2 with the manifest (no build-time copy): a case missing here
   // would be saved back as an empty one.
   let cases: Record<string, ShowcaseCase> = {};
+  /** O que o R2 tinha na carga ou no último save: a base da contagem de alterações. */
+  let baseline: OrderedList | null = null;
   /**
    * Versões que esta aba carregou ou salvou por último (#93): o manifesto e
    * cada case, pelo slug no R2. Slug sem entrada = case que não existia.
    */
   let manifestVersion: BaseVersion = null;
   let caseVersions = new Map<string, BaseVersion>();
+  /** Projeto aberto no modal. */
   let selectedId: string | null = null;
+  /** Linha que abriu o modal: o foco volta para ela ao fechar. */
+  let openerId: string | null = null;
   let search = '';
-  let dirty = false;
   let saving = false;
+  let savedOnce = false;
+  /**
+   * O Salvar fica ligado mesmo sem alteração contada: case inválido carregado vazio (#215), save
+   * parcial ou arquivos antigos que ficaram no bucket.
+   */
+  let pendingPrune = false;
   const pendingCaseDeletes = new Set<string>();
   const janitor = createMediaJanitor(pruneMedia);
 
   function mediaState(current: DirectoryManifest) {
     return { directories: { [category]: current }, cases: Object.values(cases) };
   }
-  const bulkSelected = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
+  // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
+  const dialog = bindAdminDialog(
+    requireEl<HTMLDialogElement>(root, '[data-project-dialog]'),
+    () => {
+      const back = openerId;
+      selectedId = null;
+      openerId = null;
+      inspectorEl.innerHTML = '';
+      renderList();
+      focusRow(listEl, back);
+    }
+  );
+  const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
+  const newBtn = requireEl<HTMLButtonElement>(root, '[data-action="new"]');
+  const saveStatus = requireEl(root, '[data-save-status]');
   const countEl = root.querySelector('[data-total-count]');
   const r2StatusEl = root.querySelector('[data-r2-status]');
-  const saveBtn = root.querySelector('[data-action="save"]');
   const loadNoticeEl = root.querySelector('[data-load-notice]');
+  const searchInput = root.querySelector('[data-search-input]');
+
+  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
 
   /** Cases inválidos que a board carregou vazios e ainda não regravou (#215). */
   let invalidCases: InvalidCase[] = [];
@@ -170,41 +270,46 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     loadNoticeEl.hidden = invalid.length === 0;
   }
 
-  function setR2Status(connected: boolean) {
-    if (!(r2StatusEl instanceof HTMLElement)) {
-      return;
+  function caseFor(item: DirectoryItem): ShowcaseCase {
+    const current = cases[item.slug] || cases[item.id];
+    if (current) {
+      return current;
     }
-    r2StatusEl.textContent = connected ? 'R2 Conectado' : 'R2 off';
-    r2StatusEl.classList.toggle('is-connected', connected);
+    const created = emptyCase(item);
+    cases[item.slug] = created;
+    return created;
   }
 
-  function renderLoadError() {
-    if (countEl) {
-      countEl.textContent = '0';
+  /** Cada projeto com o case dele (sem criar o case que falta): o que a contagem compara. */
+  function snapshot(current: DirectoryManifest): OrderedList {
+    const items: Record<string, string> = {};
+    for (const id of current.order) {
+      const item = current.items[id];
+      if (item) {
+        items[id] = JSON.stringify([item, cases[item.slug] || cases[item.id] || emptyCase(item)]);
+      }
     }
-    listEl.innerHTML =
-      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
-    inspectorEl.innerHTML = '';
+    return { order: [...current.order], items };
+  }
+
+  function changeCount(): number {
+    return manifest && baseline ? countListChanges(baseline, snapshot(manifest)) : 0;
+  }
+
+  function syncSaveState() {
+    newBtn.disabled = !manifest;
+    syncSaveControls(saveBtn, saveStatus, {
+      changes: changeCount(),
+      saving,
+      loaded: Boolean(manifest),
+      pendingPrune,
+      savedOnce,
+    });
   }
 
   function publicHref(path: string): string {
     const origin = (document.body.dataset.publicOrigin || '').replace(/\/+$/, '');
     return origin ? `${origin}${path}` : path;
-  }
-
-  function markDirty(next = true) {
-    dirty = next;
-    if (saveBtn instanceof HTMLButtonElement) {
-      saveBtn.disabled = saving || !dirty;
-    }
-  }
-
-  function syncBulkToolbar() {
-    const bulkDeleteBtn = root.querySelector('[data-action="bulk-delete"]');
-    if (bulkDeleteBtn instanceof HTMLButtonElement) {
-      bulkDeleteBtn.disabled = bulkSelected.size === 0;
-      bulkDeleteBtn.textContent = bulkDeleteLabel(bulkSelected.size);
-    }
   }
 
   function visibleIds(): string[] {
@@ -218,21 +323,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (!item) {
         return false;
       }
-      if (!q) {
-        return true;
-      }
-      return [item.title, item.slug, item.id].join(' ').toLowerCase().includes(q);
+      return !q || [item.title, item.slug, item.id].join(' ').toLowerCase().includes(q);
     });
-  }
-
-  function caseFor(item: DirectoryItem): ShowcaseCase {
-    const current = cases[item.slug] || cases[item.id];
-    if (current) {
-      return current;
-    }
-    const created = emptyCase(item);
-    cases[item.slug] = created;
-    return created;
   }
 
   function renderList() {
@@ -240,113 +332,179 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (!current) {
       return;
     }
-    const ids = visibleIds();
     if (countEl) {
       countEl.textContent = String(current.order.length);
     }
-
-    listEl.innerHTML = ids
+    const position = new Map(current.order.map((id, index) => [id, index + 1]));
+    const rows = visibleIds()
       .map((id) => {
-        const item = current.items[id];
-        if (!item) {
-          return '';
-        }
-        const src = hoverSrc(item);
-        const selected = id === selectedId ? ' is-selected' : '';
-        const bulkClass = bulkSelected.has(id) ? ' is-bulk-selected' : '';
-        const title = item.title || item.slug;
-        return `<article class="board__card board__card--hover${selected}${bulkClass}" data-item="${escapeHtml(id)}">
-          <input type="checkbox" class="board__card-check" data-action="bulk-toggle" data-id="${escapeHtml(id)}" aria-label="Selecionar ${escapeHtml(title)}"${bulkSelected.has(id) ? ' checked' : ''} />
-          <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
-            ${
-              src && !item.hover.key.endsWith('/pending.jpg')
-                ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" />`
-                : '<div class="board__card-empty">Sem hover</div>'
-            }
-            <h2 class="board__card-title" data-item-title>${escapeHtml(item.title || item.slug)}</h2>
-            <p class="board__card-meta">${escapeHtml(item.slug)}</p>
-          </button>
-          <div class="board__card-actions">
-            <button type="button" data-action="move-up" data-id="${escapeHtml(id)}" aria-label="Mover para cima">↑</button>
-            <button type="button" data-action="move-down" data-id="${escapeHtml(id)}" aria-label="Mover para baixo">↓</button>
-          </div>
-        </article>`;
+        const item = current.items[id] as DirectoryItem;
+        return directoryRowMarkup(
+          item,
+          cases[item.slug] || cases[item.id] || emptyCase(item),
+          position.get(id) ?? 0,
+          id === selectedId
+        );
       })
       .join('');
-    syncBulkToolbar();
+    listEl.innerHTML = dataTableMarkup({
+      caption: `Projetos de ${category === 'branding' ? 'Branding' : 'Trabalhos'}, na ordem da listagem`,
+      columns: DIRECTORY_COLUMNS,
+      rows,
+      emptyLabel: 'Nenhum projeto aqui.',
+    });
   }
 
-  function renderInspector() {
-    if (!manifest) {
-      inspectorEl.innerHTML = '';
-      return;
-    }
-    const item = selectedId ? manifest.items[selectedId] : null;
-    if (!item) {
-      inspectorEl.innerHTML = `<div class="inspector__empty" data-inspector-empty>
-        <p>Selecione um projeto ou crie um novo.</p>
-      </div>`;
-      return;
-    }
-
-    const src = hoverSrc(item);
-    const showcase = caseFor(item);
-    const publicUrl = publicHref(`/showcase/${item.slug}`);
-    const mediaRows = showcaseItemRows(showcase.media, item.title || item.slug);
-
-    inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
-      <div class="inspector__preview">
-        ${
-          src && !item.hover.key.endsWith('/pending.jpg')
-            ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}" />`
-            : '<div class="board__card-empty">Envie o fundo de hover</div>'
-        }
-      </div>
-      <label class="inspector__label">Fundo de hover
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" />
-      </label>
-      <div class="inspector__locales">
-        <label class="inspector__label"><span>Título <span class="inspector__locale">PT</span></span>
-          <input type="text" data-field="title" value="${escapeHtml(item.title)}" />
-        </label>
-        <label class="inspector__label"><span>Título <span class="inspector__locale">EN</span></span>
-          <input type="text" data-field="title-en" value="${escapeHtml(storedText(showcase.title, 'en'))}" placeholder="${EN_FALLBACK_HINT}" />
-        </label>
-      </div>
-      <p class="inspector__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>
-      <label class="inspector__label">Slug
-        <input type="text" data-field="slug" value="${escapeHtml(item.slug)}" />
-      </label>
-      <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
-      <a class="inspector__link" href="${escapeHtml(publicUrl)}" data-public-link>Ver no site</a>
-      <section class="inspector__extras" data-showcase-extras>
-        <h3>Assets da página</h3>
-        <p>Opcionais. O hover da listagem é o visual principal.</p>
-        <ul data-media-list>${mediaRows || '<li class="inspector__hint">Nenhum anexo ainda.</li>'}</ul>
-        <label class="inspector__label">Adicionar arquivo
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-action="add-media" />
-        </label>
-        <button type="button" class="board__btn" data-action="add-text">Adicionar texto</button>
-        <p class="inspector__hint">Blocos de texto aparecem na página do projeto na posição da lista (linha em branco separa parágrafos).</p>
-      </section>
-      <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
-    </form>`;
-  }
-
-  async function select(id: string | null) {
-    selectedId = id;
+  /** Tudo o que depende da lista: tabela e Salvar. */
+  function refresh() {
     renderList();
-    renderInspector();
-    const item = id && manifest ? manifest.items[id] : null;
-    if (!item || item.hover.key.endsWith('/pending.jpg')) {
+    syncSaveState();
+  }
+
+  function renderLoadError() {
+    if (countEl) {
+      countEl.textContent = '0';
+    }
+    listEl.innerHTML =
+      '<div class="board__error">Não foi possível carregar o catálogo do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
+    syncSaveState();
+  }
+
+  /** Redesenha a ficha e devolve o foco ao primeiro elemento de `focus` que existir e aceitar. */
+  function renderInspector(...focus: string[]) {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    inspectorEl.innerHTML =
+      item && manifest
+        ? directoryDialogMarkup(
+            item,
+            caseFor(item),
+            manifest.order,
+            publicHref(`/showcase/${item.slug}`)
+          )
+        : '';
+    for (const selector of focus) {
+      const target = inspectorEl.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
+      if (target) {
+        target.focus();
+        return;
+      }
+    }
+  }
+
+  async function openProject(id: string) {
+    const item = manifest?.items[id];
+    if (!item) {
       return;
     }
+    selectedId = id;
+    renderInspector();
+    renderList();
+    if (!dialog.isOpen) {
+      openerId = id;
+      dialog.open();
+    }
+    if (isPendingHover(item)) {
+      return;
+    }
+    // Sem alteração na aba, o modal mostra o case mais novo do R2.
     const remote = await fetchShowcaseFromR2(item.slug);
-    if (remote && !dirty && selectedId === id) {
+    if (remote && manifest && changeCount() === 0 && selectedId === id) {
       cases[item.slug] = remote.showcase;
       caseVersions.set(item.slug, remote.version);
+      baseline = snapshot(manifest);
       renderInspector();
+      refresh();
     }
+  }
+
+  function moveProject(dir: -1 | 1) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    if (!next) {
+      return;
+    }
+    manifest = { ...manifest, order: next };
+    refresh();
+    toast('Ordem atualizada.');
+  }
+
+  function step(dir: -1 | 1, action: string) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, toast);
+    if (!next) {
+      return;
+    }
+    selectedId = next;
+    renderInspector(`[data-action="${action}"]`);
+    renderList();
+  }
+
+  /** "Novo projeto" cria o projeto no topo da lista e já abre o modal dele. */
+  function addProject() {
+    if (!manifest) {
+      return;
+    }
+    const taken = new Set([...Object.keys(manifest.items), ...otherSlugs]);
+    const id = uniqueId(`projeto-${Date.now().toString(36)}`, taken);
+    const item: DirectoryItem = {
+      id,
+      slug: id,
+      title: 'Novo projeto',
+      category,
+      hover: { key: 'hover/pending.jpg' },
+    };
+    manifest = {
+      ...manifest,
+      order: [id, ...manifest.order],
+      items: { ...manifest.items, [id]: item },
+    };
+    cases[item.slug] = emptyCase(item);
+    refresh();
+    void openProject(id);
+    toast('Envie o fundo de hover e ajuste o título.');
+  }
+
+  function deleteOpenProject() {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    if (!manifest || !item) {
+      return;
+    }
+    if (!window.confirm(`Apagar “${item.title || item.slug}”?`)) {
+      return;
+    }
+    // O foco volta para o projeto que ficou no lugar do apagado.
+    openerId = rowAfterRemoval(manifest.order, item.id);
+    const items = { ...manifest.items };
+    delete items[item.id];
+    manifest = { ...manifest, order: manifest.order.filter((entry) => entry !== item.id), items };
+    delete cases[item.slug];
+    pendingCaseDeletes.add(item.slug);
+    dialog.close();
+    refresh();
+    toast('Projeto removido da lista. Salve para gravar.');
+  }
+
+  /** ↑ ↓, Remover e "Adicionar texto" da "Página do projeto". */
+  function editPage(action: string, index: number) {
+    const item = manifest && selectedId ? manifest.items[selectedId] : null;
+    const edit = item ? editPageItems(caseFor(item).media, action, index) : null;
+    if (!item || !edit) {
+      return;
+    }
+    caseFor(item).media = edit.items;
+    // O foco segue o item (o botão que andou, o campo do texto novo) ou cai em "Adicionar texto".
+    const row = `[data-media-index="${edit.focus}"]`;
+    renderInspector(
+      `${row} [data-action="${action}"]`,
+      `${row} [data-field="text-body"]`,
+      `${row} button`,
+      '[data-action="add-text"]'
+    );
+    refresh();
   }
 
   async function replaceHover(item: DirectoryItem, file: File) {
@@ -361,10 +519,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     };
     const showcase = caseFor(item);
     showcase.videoPreview = key;
-    markDirty();
-    renderList();
     renderInspector();
-    showToast(root, 'Hover enviado.');
+    refresh();
+    toast('Hover enviado.');
   }
 
   async function addMedia(item: DirectoryItem, file: File) {
@@ -394,9 +551,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       ...(formats ? { formats } : {}),
     };
     showcase.media = [...showcase.media, media];
-    markDirty();
     renderInspector();
-    showToast(root, 'Anexo enviado.');
+    refresh();
+    toast('Anexo enviado.');
   }
 
   /**
@@ -477,356 +634,216 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       caseVersions = stored.versions;
       manifest = loaded;
       manifestVersion = loadedVersion;
+      baseline = snapshot(loaded);
       janitor.reset(mediaState(loaded));
-      setR2Status(true);
-      // Com case inválido, a board já abre suja: salvar é o conserto (#215).
-      markDirty(stored.invalid.length > 0);
+      setR2Status(r2StatusEl, true);
+      // Com case inválido, o Salvar já abre ligado: salvar é o conserto (#215).
+      pendingPrune = stored.invalid.length > 0;
       renderLoadNotice(stored.invalid);
-      renderList();
-      renderInspector();
+      refresh();
     } catch {
       manifest = null;
+      baseline = null;
       selectedId = null;
-      setR2Status(false);
+      setR2Status(r2StatusEl, false);
       renderLoadNotice([]);
       renderLoadError();
     }
   }
 
-  root.addEventListener('click', async (event) => {
-    const target = (event.target as HTMLElement).closest('[data-action]');
-    if (!(target instanceof HTMLElement)) {
+  async function save() {
+    const current = manifest;
+    if (saving || !current) {
       return;
     }
-    const action = target.dataset.action;
-    if (action === 'retry') {
-      await loadFromR2();
+    const missingHover = current.order.some((entry) => {
+      const item = current.items[entry];
+      return item ? isPendingHover(item) : false;
+    });
+    if (missingHover) {
+      toast('Envie o fundo de hover de cada projeto novo antes de salvar.');
       return;
     }
-    if (!manifest) {
+    // Regravar um case inválido apaga o texto dele: só com o ok de quem salva (#215).
+    const listedSlugs = new Set(current.order.map((entry) => current.items[entry]?.slug));
+    const overwritten = invalidCases.filter(({ slug }) => listedSlugs.has(slug));
+    if (
+      overwritten.length > 0 &&
+      !window.confirm(
+        `Salvar troca por um case vazio o case inválido de: ${overwritten
+          .map(({ slug }) => slug)
+          .join(', ')}. O texto dele se perde (as mídias ficam no bucket). Continuar?`
+      )
+    ) {
       return;
     }
-    const id = target.dataset.id || selectedId;
-
-    if (action === 'select' && id) {
-      void select(id);
-      return;
-    }
-
-    if (action === 'bulk-toggle') {
-      return;
-    }
-
-    if (action === 'select-visible') {
-      selectVisible(bulkSelected, visibleIds());
-      renderList();
-      return;
-    }
-
-    if (action === 'clear-selection') {
-      clearSelection(bulkSelected);
-      renderList();
-      return;
-    }
-
-    if (action === 'bulk-delete') {
-      const current = manifest;
-      if (!current) {
-        return;
+    saving = true;
+    syncSaveState();
+    try {
+      parseDirectoryManifest(current);
+      // A outra board pode ter salvo depois que esta abriu: confere no R2.
+      let other: DirectoryManifest | null;
+      try {
+        other = await fetchOtherListing();
+      } catch {
+        throw new Error(`Não consegui ler ${otherLabel} para conferir os slugs. Tente de novo.`);
       }
-      const ids = [...bulkSelected].filter((entry) => current.items[entry]);
-      if (ids.length === 0) {
-        return;
+      otherSlugs = directorySlugs(other);
+      const conflicts =
+        category === 'branding'
+          ? crossDirectorySlugConflicts(current, other)
+          : crossDirectorySlugConflicts(other, current);
+      if (conflicts.length > 0) {
+        throw new Error(
+          `Slug já usado em ${otherLabel}: ${conflicts.join(', ')}. Troque o slug antes de salvar.`
+        );
       }
-      const titles = ids.map((entry) => current.items[entry]?.title || entry);
-      const heading = ids.length === 1 ? 'Apagar 1 item?' : `Apagar ${ids.length} itens?`;
-      const preview = titles.slice(0, 8).join('\n');
-      const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
-      if (!window.confirm(`${heading}\n\n${preview}${extra}`)) {
-        return;
-      }
-      const items = { ...current.items };
-      for (const entry of ids) {
-        const item = items[entry];
+      const showcases = new Map<string, ShowcaseCase>();
+      for (const id of current.order) {
+        const item = current.items[id];
         if (!item) {
           continue;
         }
-        delete cases[item.slug];
-        pendingCaseDeletes.add(item.slug);
-        delete items[entry];
-        bulkSelected.delete(entry);
+        const stored = caseFor(item);
+        const showcase = parseShowcaseCase({
+          ...stored,
+          // the listing title is the Portuguese one: an English title stays (ADR 013)
+          title: setLocalized(stored.title, 'pt', item.title || item.slug),
+          slug: item.slug,
+          category: item.category,
+          videoPreview: item.hover.key,
+        });
+        cases[item.slug] = showcase;
+        showcases.set(item.slug, showcase);
       }
-      const removed = new Set(ids);
-      manifest = {
-        ...current,
-        order: current.order.filter((entry) => !removed.has(entry)),
-        items,
+      // Outra aba pode ter salvo (e apagado mídias) depois que esta carregou:
+      // nada é gravado se o manifesto ou algum case mudou no R2 (#93).
+      const bases: Record<string, BaseVersion> = {
+        [DB_DOCUMENT.catalog(catalogName)]: manifestVersion,
       };
-      markDirty();
-      if (selectedId && removed.has(selectedId)) {
-        void select(null);
-      } else {
-        renderList();
-        renderInspector();
-      }
-      showToast(root, 'Projetos removidos da lista. Salve para persistir.');
-      return;
-    }
-
-    if (action === 'move-up' || action === 'move-down') {
-      if (!id) {
-        return;
-      }
-      const next = moveId(manifest.order, id, action === 'move-up' ? -1 : 1);
-      if (next === manifest.order) {
-        return;
-      }
-      manifest = { ...manifest, order: next };
-      markDirty();
-      renderList();
-      showToast(root, 'Ordem atualizada.');
-      return;
-    }
-
-    if (action === 'new') {
-      const taken = new Set([...Object.keys(manifest.items), ...otherSlugs]);
-      const id = uniqueId(`projeto-${Date.now().toString(36)}`, taken);
-      const item: DirectoryItem = {
-        id,
-        slug: id,
-        title: 'Novo projeto',
-        category,
-        hover: { key: 'hover/pending.jpg' },
-      };
-      manifest = {
-        ...manifest,
-        order: [id, ...manifest.order],
-        items: { ...manifest.items, [id]: item },
-      };
-      cases[item.slug] = emptyCase(item);
-      markDirty();
-      void select(id);
-      showToast(root, 'Envie o fundo de hover e ajuste o título.');
-      return;
-    }
-
-    if (action === 'add-text' || action === 'move-media-up' || action === 'move-media-down') {
-      const item = selectedId ? manifest.items[selectedId] : null;
-      if (!item) {
-        return;
-      }
-      const showcase = caseFor(item);
-      if (action === 'add-text') {
-        showcase.media = [...showcase.media, { type: 'text', text: '' }];
-      } else {
-        const index = Number(target.dataset.index);
-        const next = moveItem(showcase.media, index, action === 'move-media-up' ? -1 : 1);
-        if (next === showcase.media) {
-          return;
+      // Slug que a board não carregou (renomeado, projeto novo): vale o que
+      // o R2 tem agora, como antes do #93; um case deixado lá por um rename
+      // antigo não pode travar o save para sempre.
+      const read = httpDbReader(undefined, freshDbFetch);
+      for (const slug of showcases.keys()) {
+        if (!caseVersions.has(slug)) {
+          const data = await read(DB_DOCUMENT.showcase(slug));
+          caseVersions.set(slug, data == null ? null : await documentVersion(data));
         }
-        showcase.media = next;
+        bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
       }
-      markDirty();
-      renderInspector();
-      return;
-    }
-
-    if (action === 'remove-media') {
-      const item = selectedId ? manifest.items[selectedId] : null;
-      if (!item) {
-        return;
-      }
-      const index = Number(target.dataset.index);
-      const showcase = caseFor(item);
-      showcase.media = showcase.media.filter((_, i) => i !== index);
-      markDirty();
-      renderInspector();
-      return;
-    }
-
-    if (action === 'delete' && selectedId) {
-      const item = manifest.items[selectedId];
-      if (!item) {
-        return;
-      }
-      if (!window.confirm(`Apagar “${item.title || item.slug}”?`)) {
-        return;
-      }
-      const items = { ...manifest.items };
-      delete items[selectedId];
-      bulkSelected.delete(selectedId);
-      manifest = {
-        ...manifest,
-        order: manifest.order.filter((entry) => entry !== selectedId),
-        items,
-      };
-      delete cases[item.slug];
-      pendingCaseDeletes.add(item.slug);
-      markDirty();
-      void select(null);
-      showToast(root, 'Projeto removido da lista. Salve para persistir.');
-      return;
-    }
-
-    if (action === 'save') {
-      if (saving) {
-        return;
-      }
-      const current = manifest;
-      if (!current) {
-        return;
-      }
-      const missingHover = current.order.some((entry) =>
-        current.items[entry]?.hover.key.endsWith('/pending.jpg')
-      );
-      if (missingHover) {
-        showToast(root, 'Envie o fundo de hover de cada projeto novo antes de salvar.');
-        return;
-      }
-      // Regravar um case inválido apaga o texto dele: só com o ok de quem salva (#215).
-      const listedSlugs = new Set(current.order.map((entry) => current.items[entry]?.slug));
-      const overwritten = invalidCases.filter(({ slug }) => listedSlugs.has(slug));
-      if (
-        overwritten.length > 0 &&
-        !window.confirm(
-          `Salvar troca por um case vazio o case inválido de: ${overwritten
-            .map(({ slug }) => slug)
-            .join(', ')}. O texto dele se perde (as mídias ficam no bucket). Continuar?`
-        )
-      ) {
-        return;
-      }
-      saving = true;
-      markDirty(dirty);
-      try {
-        parseDirectoryManifest(current);
-        // A outra board pode ter salvo depois que esta abriu: confere no R2.
-        let other: DirectoryManifest | null;
-        try {
-          other = await fetchOtherListing();
-        } catch {
-          throw new Error(`Não consegui ler ${otherLabel} para conferir os slugs. Tente de novo.`);
-        }
-        otherSlugs = directorySlugs(other);
-        const conflicts =
-          category === 'branding'
-            ? crossDirectorySlugConflicts(current, other)
-            : crossDirectorySlugConflicts(other, current);
-        if (conflicts.length > 0) {
-          throw new Error(
-            `Slug já usado em ${otherLabel}: ${conflicts.join(', ')}. Troque o slug antes de salvar.`
-          );
-        }
-        const showcases = new Map<string, ShowcaseCase>();
-        for (const id of current.order) {
-          const item = current.items[id];
-          if (!item) {
-            continue;
-          }
-          const stored = caseFor(item);
-          const showcase = parseShowcaseCase({
-            ...stored,
-            // the listing title is the Portuguese one: an English title stays (ADR 013)
-            title: setLocalized(stored.title, 'pt', item.title || item.slug),
-            slug: item.slug,
-            category: item.category,
-            videoPreview: item.hover.key,
-          });
-          cases[item.slug] = showcase;
-          showcases.set(item.slug, showcase);
-        }
-        // Outra aba pode ter salvo (e apagado mídias) depois que esta carregou:
-        // nada é gravado se o manifesto ou algum case mudou no R2 (#93).
-        const bases: Record<string, BaseVersion> = {
-          [DB_DOCUMENT.catalog(catalogName)]: manifestVersion,
-        };
-        // Slug que a board não carregou (renomeado, projeto novo): vale o que
-        // o R2 tem agora, como antes do #93; um case deixado lá por um rename
-        // antigo não pode travar o save para sempre.
-        const read = httpDbReader(undefined, freshDbFetch);
-        for (const slug of showcases.keys()) {
-          if (!caseVersions.has(slug)) {
-            const data = await read(DB_DOCUMENT.showcase(slug));
-            caseVersions.set(slug, data == null ? null : await documentVersion(data));
-          }
-          bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
-        }
-        await assertUnchanged(bases);
-        manifestVersion = await putCatalog(catalogName, current, manifestVersion);
-        // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
-        const queued = [...pendingCaseDeletes];
-        const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
-        // Case que outra aba gravou entre a conferência e o PUT: salvar de novo
-        // não resolve, só recarregar.
-        let staleCase = false;
-        const result = await writeDirectoryCases(
-          {
-            putShowcase: async (slug, showcase) => {
-              const base = caseVersions.get(slug) ?? null;
-              try {
-                caseVersions.set(slug, await putShowcase(slug, showcase, base));
-              } catch (err) {
-                staleCase ||= err instanceof AdminApiError && err.status === 409;
-                throw err;
-              }
-            },
-            deleteShowcase: async (slug) => {
-              await deleteShowcase(slug);
-              caseVersions.set(slug, null);
-            },
-            reindexDatabase,
+      await assertUnchanged(bases);
+      manifestVersion = await putCatalog(catalogName, current, manifestVersion);
+      // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
+      const queued = [...pendingCaseDeletes];
+      const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
+      // Case que outra aba gravou entre a conferência e o PUT: salvar de novo
+      // não resolve, só recarregar.
+      let staleCase = false;
+      const result = await writeDirectoryCases(
+        {
+          putShowcase: async (slug, showcase) => {
+            const base = caseVersions.get(slug) ?? null;
+            try {
+              caseVersions.set(slug, await putShowcase(slug, showcase, base));
+            } catch (err) {
+              staleCase ||= err instanceof AdminApiError && err.status === 409;
+              throw err;
+            }
           },
-          showcases,
-          deletes
-        );
-        // Sai da fila o que saiu do bucket e o que não deve ser apagado (voltou
-        // à lista ou é da outra listagem); fica só o delete que falhou.
-        for (const slug of queued) {
-          if (!result.failedDeletes.includes(slug)) {
-            pendingCaseDeletes.delete(slug);
-          }
+          deleteShowcase: async (slug) => {
+            await deleteShowcase(slug);
+            caseVersions.set(slug, null);
+          },
+          reindexDatabase,
+        },
+        showcases,
+        deletes
+      );
+      // Sai da fila o que saiu do bucket e o que não deve ser apagado (voltou
+      // à lista ou é da outra listagem); fica só o delete que falhou.
+      for (const slug of queued) {
+        if (!result.failedDeletes.includes(slug)) {
+          pendingCaseDeletes.delete(slug);
         }
-        // Case inválido já regravado (ou removido) sai do aviso, mesmo com o
-        // índice ainda falhando por outro documento.
-        renderLoadNotice(
-          invalidCases.filter(
-            ({ slug }) => result.failedPuts.includes(slug) || result.failedDeletes.includes(slug)
-          )
-        );
-        if (!isCleanSave(result)) {
-          // A board continua suja: salvar de novo regrava tudo.
-          renderList();
-          showToast(
-            root,
-            staleCase
-              ? // O conflito não esconde a falha do índice (#204).
-                `Lista salva, mas ${STALE_DOCUMENT_ERROR}${
-                  result.reindexError === null
-                    ? ''
-                    : ` E o índice (db.json) não foi atualizado: ${result.reindexError}.`
-                }`
-              : partialSaveMessage(result),
-            10000
-          );
-          return;
-        }
-        // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.
-        const leftover = await janitor.afterSave(mediaState(current));
-        markDirty(leftover.length > 0);
-        renderList();
-        showToast(
-          root,
-          leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
-          leftover.length ? 10000 : undefined
-        );
-      } catch (err) {
-        showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
-      } finally {
-        saving = false;
-        markDirty(dirty);
       }
+      // Case inválido já regravado (ou removido) sai do aviso, mesmo com o
+      // índice ainda falhando por outro documento.
+      renderLoadNotice(
+        invalidCases.filter(
+          ({ slug }) => result.failedPuts.includes(slug) || result.failedDeletes.includes(slug)
+        )
+      );
+      if (!isCleanSave(result)) {
+        // O Salvar continua ligado: salvar de novo regrava tudo.
+        pendingPrune = true;
+        toast(
+          staleCase
+            ? // O conflito não esconde a falha do índice (#204).
+              `Lista salva, mas ${STALE_DOCUMENT_ERROR}${
+                result.reindexError === null
+                  ? ''
+                  : ` E o índice (db.json) não foi atualizado: ${result.reindexError}.`
+              }`
+            : partialSaveMessage(result),
+          10000
+        );
+        return;
+      }
+      baseline = snapshot(current);
+      savedOnce = true;
+      // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.
+      const leftover = await janitor.afterSave(mediaState(current));
+      pendingPrune = leftover.length > 0;
+      toast(
+        leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
+        leftover.length ? 10000 : undefined
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Falha ao salvar.');
+    } finally {
+      saving = false;
+      refresh();
+    }
+  }
+
+  const actions: Record<string, Action> = {
+    'move-up': () => moveProject(-1),
+    'move-down': () => moveProject(1),
+    prev: () => step(-1, 'prev'),
+    next: () => step(1, 'next'),
+    new: addProject,
+    delete: deleteOpenProject,
+    save,
+  };
+
+  root.addEventListener('click', (event) => {
+    const el = event.target as HTMLElement;
+    const target = el.closest('[data-action]');
+    if (target instanceof HTMLElement) {
+      const action = target.dataset.action ?? '';
+      if (action === 'retry') {
+        void loadFromR2();
+      } else if (action === 'select') {
+        void openProject(target.dataset.id ?? '');
+      } else if (action === 'add-text' || target.dataset.index !== undefined) {
+        // `add-media` é o campo de arquivo (evento `change`), não um clique.
+        if (target instanceof HTMLButtonElement) {
+          editPage(action, Number(target.dataset.index));
+        }
+      } else if (manifest && actions[action]) {
+        void actions[action]();
+      }
+      return;
+    }
+    // A linha inteira abre o projeto; o botão da coluna Projeto é o caminho do teclado.
+    const row = el.closest('tr[data-item]');
+    if (row instanceof HTMLElement && row.dataset.item) {
+      void openProject(row.dataset.item);
     }
   });
+
+  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
 
   root.addEventListener('input', (event) => {
     const field = event.target;
@@ -834,7 +851,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       editTextBlockField(field);
       return;
     }
-    if (!(field instanceof HTMLInputElement)) {
+    if (!(field instanceof HTMLInputElement) || field.type === 'file') {
       return;
     }
 
@@ -853,7 +870,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       item.title = field.value;
       const showcase = caseFor(item);
       showcase.title = setLocalized(showcase.title, 'pt', field.value || item.slug);
-      if (item.hover.key.endsWith('/pending.jpg')) {
+      if (isPendingHover(item)) {
         const taken = new Set(
           Object.values(manifest.items)
             .filter((entry) => entry.id !== item.id)
@@ -875,18 +892,18 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           }
         }
       }
-      markDirty();
-      const titleNode = listEl.querySelector(`[data-item="${item.id}"] [data-item-title]`);
-      if (titleNode) {
-        titleNode.textContent = item.title;
+      const heading = inspectorEl.querySelector('[data-dialog-title]');
+      if (heading) {
+        heading.textContent = item.title || item.slug;
       }
+      refresh();
       return;
     }
 
     if (field.dataset.field === 'title-en') {
       const showcase = caseFor(item);
       showcase.title = setLocalized(showcase.title, 'en', field.value);
-      markDirty();
+      refresh();
       return;
     }
 
@@ -898,7 +915,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         // Mantém o último slug válido: o case não pode sobrescrever o de outro
         // projeto. O campo volta para ele ao sair (listener de `change`).
         if (!field.hasAttribute('aria-invalid')) {
-          showToast(root, `O slug "${nextSlug}" já é usado em ${takenBy}.`);
+          toast(`O slug "${nextSlug}" já é usado em ${takenBy}.`);
         }
         field.setAttribute('aria-invalid', 'true');
         return;
@@ -913,7 +930,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         }
       }
       item.slug = nextSlug || item.slug;
-      markDirty();
+      refresh();
       return;
     }
 
@@ -929,23 +946,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
     editTextBlock(block, kind, field.value);
-    markDirty();
+    refresh();
   }
 
   root.addEventListener('change', async (event) => {
     const field = event.target;
     if (!(field instanceof HTMLInputElement)) {
-      return;
-    }
-
-    if (field.dataset.action === 'bulk-toggle' && field.dataset.id) {
-      const id = field.dataset.id;
-      if (field.checked !== bulkSelected.has(id)) {
-        toggleInSet(bulkSelected, id);
-      }
-      const card = listEl.querySelector(`[data-item="${CSS.escape(id)}"]`);
-      card?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
-      syncBulkToolbar();
       return;
     }
 
@@ -959,31 +965,28 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    if (!field.files?.[0]) {
-      return;
-    }
+    const file = field.files?.[0];
     const item = selectedId && manifest ? manifest.items[selectedId] : null;
-    if (!item) {
+    if (!file || !item) {
       return;
     }
-    const file = field.files[0];
-
     try {
       if (field.dataset.field === 'hover-file') {
         await replaceHover(item, file);
-        return;
-      }
-      if (field.dataset.action === 'add-media') {
+      } else if (field.dataset.action === 'add-media') {
         await addMedia(item, file);
       }
     } catch (err) {
-      showToast(root, err instanceof Error ? err.message : 'Falha no upload.');
+      toast(err instanceof Error ? err.message : 'Falha no upload.');
     }
   });
 
+  if (searchInput instanceof HTMLInputElement) {
+    searchInput.value = '';
+  }
   bindBrokenImageFallback(listEl);
   bindBrokenImageFallback(inspectorEl);
 
-  markDirty(false);
+  syncSaveState();
   await loadFromR2();
 }

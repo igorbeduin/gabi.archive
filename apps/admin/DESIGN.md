@@ -14,7 +14,7 @@ Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do 
 | :--- | :--- | :--- |
 | `$admin-bg` | `#f2f2f2` (`$color-bg-light`) | Fundo da página e do menu |
 | `$admin-sheet` | `#ffffff` | Folha: ficha, cards, campos, seções, toast |
-| `$admin-selection` | `#fdeef4` | Fundo do card marcado para ação em lote e da barra de seleção do Acervo |
+| `$admin-selection` | `#fdeef4` | Fundo da barra de seleção em lote do Acervo |
 | `$admin-row-selected` | `#fbe7ef` | Linha aberta no modal ou marcada na Tabela do Acervo (#379) |
 | `$admin-backdrop` | `#1a1a1a` a 45% | Fundo atrás do modal da peça (#379) |
 | `$admin-text` | `#1a1a1a` (`$color-text-dark`) | Texto |
@@ -64,9 +64,16 @@ Clicar numa linha abre a peça num **modal** (`<dialog>` com `showModal()`): no 
 - `@ui/AdminDialog/AdminDialog.astro` (o `<dialog>`, com `aria-modal` e `aria-labelledby`; conteúdo pelo slot) + `@lib/admin-dialog` (`bindAdminDialog` abre e fecha, no X, no Concluir, no Esc e no clique no fundo, e avisa o quadro para devolver o foco; `dialogHeadMarkup` e `dialogNavMarkup` montam o cabeçalho e o rodapé).
 - `@lib/admin-dialog` também traz `dialogOrderMarkup` (Posição N de M, ↑ ↓ e Apagar; o estilo `.admin-dialog__order` fica em `AdminDialog.styles.scss`).
 - Os estilos de `DataTable` e `AdminDialog` são carregados pelo `src/styles/dashboard.scss` (`meta.load-css`), não pelo `.astro` de cada um: o `additionalData` repetiria os `@font-face` em cada folha.
-- `@ui/DataTable/DataTable.astro` (a caixa com rolagem horizontal, focável) + `@lib/data-table` (`dataTableMarkup`: `<caption>`, `<th scope="col">` e a linha de vazio; e a lógica comum dos quadros em tabela: `countListChanges`, `saveLabel`, `unsavedLabel`, `positionLabel`, `neighborId`). As classes `data-table__row`, `__check`, `__num`, `__missing`, `__none` e a coluna Peça (`__piece`, `__thumb`, `__name`, `__id`; `__thumb--contain` mostra a peça inteira) valem para qualquer tabela.
+- `@ui/DataTable/DataTable.astro` (a caixa com rolagem horizontal, focável) + `@lib/data-table` (`dataTableMarkup`: `<caption>`, `<th scope="col">` e a linha de vazio; e a lógica comum dos quadros em tabela: `countListChanges`, `saveLabel`, `unsavedLabel`, `positionLabel`, `neighborId`). As classes `data-table__row`, `__check`, `__num`, `__missing`, `__none` e a coluna Peça (`__piece`, `__thumb`, `__name`, `__id`; `__thumb--contain` mostra a peça inteira, `__thumb--wide` é a miniatura 80 × 50 do hover) valem para qualquer tabela. O `pieceCellMarkup` recebe a variante da miniatura e a linha de baixo (o id, por padrão).
 - O quadro em tabela usa `board--table`, `board__main` (a coluna da tabela) e `board__statusbar` (a barra fixa do pé, com o R2 e as alterações), e o toast em popover (`popover="manual"`), que o `showToast` sobe acima do modal.
 
 ## Colagens (#411)
 
 Mesmo padrão do Acervo, sem filtros nem seleção em lote: tabela com Nº e Peça (miniatura com `object-fit: contain`, título e id) e, no modal, a prévia, "Enviar arquivo" (peça sem arquivo) ou "Trocar arquivo", o Título e a dica de que a posição no palco se ajusta arrastando na página /colagens. "Nova peça" cria a peça e já abre o modal. Markup puro e ligação em `src/lib/colagens-board.ts`.
+
+## Branding e Trabalhos (#412)
+
+Mesmo padrão do Acervo, sem filtros nem seleção em lote (a prancheta "Admin escolhido" não tem caixa nessa tabela; apagar é pelo modal): tabela com Nº, Projeto (hover 80 × 50, título e `/showcase/<slug>`), Página do projeto ("11 imagens e 1 texto"; "só o hover" quando vazia) e Título em inglês ("Feito" ou "Usa o PT"). "Novo projeto" cria o projeto e já abre o modal.
+
+O modal é o largo (`AdminDialog` com a classe `admin-dialog--wide`, até 880px). Em cima, duas colunas (`project-dialog__top`, uma embaixo da outra em tela estreita): à esquerda a prévia do hover, a explicação "o visual que aparece ao passar o mouse na listagem" e "Trocar fundo de hover"; à direita Título PT, Título EN (placeholder "Usa o título PT") e "Endereço da página (slug)". Embaixo, na largura toda, a seção "Página do projeto" (`project-page`): a lista numerada dos itens na ordem da página, com miniatura de 120 × 80 para imagem ou vídeo e os campos PT/EN para texto, cada item com ↑ ↓ e Remover, e os botões "Adicionar imagem ou vídeo" e "Adicionar texto". Markup puro em `src/lib/directory-board.ts` e `src/lib/showcase-items.ts`; o aviso "Falha ao carregar" da imagem quebrada é o `bindBrokenImageFallback` de `src/lib/table-board.ts`, comum aos quadros em tabela.
+

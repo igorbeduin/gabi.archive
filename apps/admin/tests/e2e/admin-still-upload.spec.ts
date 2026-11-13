@@ -137,12 +137,15 @@ test.describe('Admin still upload (#41, #196)', () => {
 
   test('Trabalhos: a page image gets a webp derivative and declares it', async ({ page }) => {
     const writes = await openBoard(page, '/admin/trabalhos');
-    const slug = (await page.locator('.board__card-meta').first().textContent())?.trim() ?? '';
-    await page.locator('.board__card [data-action="select"]').first().click();
+    const address = (await page.locator('[data-list] .data-table__id').first().textContent()) ?? '';
+    const slug = address.trim().replace('/showcase/', '');
+    await page.locator('[data-list] [data-action="select"]').first().click();
     await page
       .locator('[data-action="add-media"]')
       .setInputFiles({ name: 'secao.png', mimeType: 'image/png', buffer: TINY_PNG });
     await expect(page.locator('[data-toast]')).toContainText('Anexo enviado');
+    // Branding e Trabalhos editam num modal (#412): fecha antes de salvar.
+    await page.getByRole('button', { name: 'Concluir' }).click();
 
     await save(page);
     const showcase = writes.puts[`/api/showcase/${slug}`] as {

@@ -3,7 +3,7 @@ import { mockCatalogApi } from './fixtures/catalog-mock';
 
 /**
  * #62 — um case que falha no meio do save não pode deixar o db.json para trás:
- * o admin reindexa mesmo assim, diz qual case falhou e a board fica suja.
+ * o admin reindexa mesmo assim, diz qual case falhou e o Salvar continua ligado.
  */
 test('falha num case: reindexa, mostra o case e deixa salvar de novo', async ({ page }) => {
   await mockCatalogApi(page);
@@ -39,11 +39,12 @@ test('falha num case: reindexa, mostra o case e deixa salvar de novo', async ({ 
 
   await page.goto('/admin/branding');
   await page
-    .locator('.board__card', { hasText: 'Langart' })
+    .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
     .locator('[data-action="select"]')
     .first()
     .click();
   await page.locator('[data-field="title"]').fill('Langart Studio');
+  await page.getByRole('button', { name: 'Concluir' }).click();
 
   const saveBtn = page.locator('[data-action="save"]');
   await saveBtn.click();
@@ -89,15 +90,16 @@ test('delete que falha fica na fila e só ele é tentado de novo', async ({ page
   });
 
   await page.goto('/admin/branding');
+  // Apaga os dois projetos pelo modal (#412), um de cada vez.
   for (const title of ['Langart', 'Leticia']) {
     await page
-      .locator('.board__card', { hasText: title })
-      .locator('[data-action="bulk-toggle"]')
-      .first()
-      .check();
+      .locator('[data-list] tr[data-item]', { hasText: title })
+      .locator('[data-action="select"]')
+      .click();
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.locator('[data-project-dialog] [data-action="delete"]').click();
+    await expect(page.locator('[data-project-dialog]')).not.toBeVisible();
   }
-  page.once('dialog', (dialog) => void dialog.accept());
-  await page.locator('[data-action="bulk-delete"]').click();
 
   const saveBtn = page.locator('[data-action="save"]');
   await saveBtn.click();

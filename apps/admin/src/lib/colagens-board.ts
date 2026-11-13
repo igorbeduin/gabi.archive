@@ -94,7 +94,7 @@ export function colagensRowMarkup(item: ColagensItem, position: number, selected
   return [
     `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${id}">`,
     `<td class="data-table__num">${position}</td>`,
-    pieceCellMarkup(id, title, piecePreviewMarkup(item, 'Sem arquivo', true), true),
+    pieceCellMarkup(id, title, piecePreviewMarkup(item, 'Sem arquivo', true), 'contain'),
     '</tr>',
   ].join('');
 }

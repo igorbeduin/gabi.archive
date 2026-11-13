@@ -39,7 +39,7 @@ test('Branding: as mídias do case não têm campo de alt', async ({ page }) => 
 
   await page.goto('/admin/branding');
   await page
-    .locator('.board__card', { hasText: 'Langart' })
+    .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
     .locator('[data-action="select"]')
     .first()
     .click();

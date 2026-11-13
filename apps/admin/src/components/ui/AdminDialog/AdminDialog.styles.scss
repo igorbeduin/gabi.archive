@@ -12,6 +12,11 @@
   color: $admin-text;
 }
 
+// Modal largo (Branding e Trabalhos, #412): a "Página do projeto" ocupa a largura toda.
+.admin-dialog--wide {
+  width: min(880px, calc(100vw - #{$admin-space-4 * 2}));
+}
+
 .admin-dialog::backdrop {
   background: $admin-backdrop;
 }

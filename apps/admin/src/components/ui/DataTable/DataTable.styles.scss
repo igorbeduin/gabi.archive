@@ -101,6 +101,7 @@ td.data-table__num {
 
 .data-table__thumb picture,
 .data-table__thumb img,
+.data-table__thumb video,
 .data-table__thumb .board__card-empty {
   display: block;
   width: 36px;
@@ -116,6 +117,13 @@ td.data-table__num {
 // A peça inteira na miniatura, sem corte (Colagens, #411).
 .data-table__thumb--contain img {
   object-fit: contain;
+}
+
+// O hover do projeto, 80 × 50 (Branding e Trabalhos, #412).
+.data-table__thumb--wide,
+.data-table__thumb.data-table__thumb--wide > * {
+  width: 80px;
+  height: 50px;
 }
 
 .data-table__name {

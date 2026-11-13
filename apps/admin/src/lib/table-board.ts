@@ -1,6 +1,6 @@
 /**
- * Ligação comum dos quadros em tabela + modal (Acervo #379, Colagens #411): o que os dois fazem
- * igual no DOM. A lógica pura fica em `./data-table`.
+ * Ligação comum dos quadros em tabela + modal (Acervo #379, Colagens #411, Branding e Trabalhos
+ * #412): o que eles fazem igual no DOM. A lógica pura fica em `./data-table`.
  */
 import { reindexDatabase } from './admin-api';
 import { leftoverMediaToast, moveId, SAVED_TOAST } from './board-ui';
@@ -125,4 +125,31 @@ export async function saveAndPrune(
 export function rowAfterRemoval(order: readonly string[], id: string): string | null {
   const index = order.indexOf(id);
   return order[index + 1] ?? order[index - 1] ?? null;
+}
+
+/** Imagem que terminou quebrada vira o aviso "Falha ao carregar" (um listener por caixa). */
+export function bindBrokenImageFallback(host: HTMLElement) {
+  if (host.dataset.imgErrorBound === 'true') {
+    return;
+  }
+  host.dataset.imgErrorBound = 'true';
+  host.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) {
+        return;
+      }
+      // Ignora a falha especulativa de uma <source>; só troca um <img> que terminou quebrado.
+      if (!target.complete || target.naturalWidth > 0) {
+        return;
+      }
+      const empty = document.createElement('div');
+      empty.className = 'board__card-empty';
+      empty.textContent = 'Falha ao carregar';
+      const replace = target.closest('picture') ?? target;
+      replace.replaceWith(empty);
+    },
+    { capture: true }
+  );
 }

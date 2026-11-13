@@ -53,6 +53,7 @@ import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
 import {
+  bindBrokenImageFallback,
   focusRow,
   moveInDialog,
   requireEl,
@@ -123,32 +124,6 @@ function imagePreviewMarkup(
     ${sources}
     ${img}
   </picture>`;
-}
-
-function bindBrokenImageFallback(host: HTMLElement) {
-  if (host.dataset.imgErrorBound === 'true') {
-    return;
-  }
-  host.dataset.imgErrorBound = 'true';
-  host.addEventListener(
-    'error',
-    (event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLImageElement)) {
-        return;
-      }
-      // Ignora a falha especulativa de uma <source>; só troca um <img> que terminou quebrado.
-      if (!target.complete || target.naturalWidth > 0) {
-        return;
-      }
-      const empty = document.createElement('div');
-      empty.className = 'board__card-empty';
-      empty.textContent = 'Falha ao carregar';
-      const replace = target.closest('picture') ?? target;
-      replace.replaceWith(empty);
-    },
-    { capture: true }
-  );
 }
 
 function rowMarkup(item: ArchiveItem, position: number, classes: string, checked: boolean) {

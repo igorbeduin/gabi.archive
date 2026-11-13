@@ -241,13 +241,6 @@
   padding: $admin-space-4 $admin-space-5 $admin-space-6;
 }
 
-.board__list--hover {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: $admin-space-4;
-  align-content: start;
-}
-
 .board__card {
   position: relative;
   border: 1px solid $admin-divider;
@@ -259,23 +252,6 @@
 .board__card.is-selected {
   border-color: $admin-accent;
   box-shadow: 0 0 0 1px $admin-accent;
-}
-
-.board__card.is-bulk-selected {
-  border-color: $admin-accent;
-  background: $admin-selection;
-}
-
-.board__card-check {
-  position: absolute;
-  top: $admin-space-2;
-  left: $admin-space-2;
-  z-index: 2;
-  width: 1.15rem;
-  height: 1.15rem;
-  margin: 0;
-  accent-color: $admin-accent;
-  cursor: pointer;
 }
 
 .board__card-hit {
@@ -301,10 +277,6 @@
   aspect-ratio: 4 / 3;
   object-fit: cover;
   background: $admin-divider-soft;
-}
-
-.board__card--hover img {
-  aspect-ratio: 16 / 10;
 }
 
 .board__card-empty {
@@ -491,32 +463,6 @@
   font-size: 0.875rem;
 }
 
-.inspector__extras {
-  margin-top: $admin-space-2;
-  padding-top: $admin-space-4;
-  border-top: 1px solid $admin-divider-soft;
-}
-
-.inspector__extras h3 {
-  font-size: 0.875rem;
-  font-weight: 700;
-  margin-bottom: $admin-space-1;
-}
-
-.inspector__extras p {
-  font-size: 0.8rem;
-  color: $admin-text-muted;
-  margin-bottom: $admin-space-2;
-}
-
-.inspector__media {
-  display: grid;
-  grid-template-columns: 48px 1fr auto auto;
-  gap: $admin-space-2;
-  align-items: center;
-  margin-bottom: $admin-space-2;
-}
-
 .inspector__media-alts {
   display: flex;
   flex-direction: column;
@@ -541,41 +487,10 @@
   resize: vertical;
 }
 
-.inspector__media-order {
-  display: flex;
-  flex-direction: column;
-}
-
-.inspector__media button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.inspector__media img {
-  width: 48px;
-  height: 36px;
-  object-fit: cover;
-  border-radius: 4px;
-}
-
-.inspector__media-kind {
-  font-size: 0.75rem;
-  color: $admin-text-muted;
-}
-
-.inspector__media button {
-  font: inherit;
-  font-size: 0.8rem;
-  background: transparent;
-  color: $admin-text-pink;
-  border: 0;
-  cursor: pointer;
-}
-
 .board__toast {
   position: fixed;
-  // Nos quadros com modal (Acervo, Colagens) o toast é um popover (camada de cima, acima do
-  // modal): sem o centro do navegador.
+  // Nos quadros com modal (Acervo, Colagens, Branding e Trabalhos) o toast é um popover (camada
+  // de cima, acima do modal): sem o centro do navegador.
   inset: auto $admin-space-5 $admin-space-5 auto;
   margin: 0;
   padding: $admin-space-3 $admin-space-4;
@@ -595,7 +510,7 @@
   transform: none;
 }
 
-// --- Quadros em tabela + modal: Acervo (#379), Colagens (#411) ---
+// --- Quadros em tabela + modal: Acervo (#379), Colagens (#411), Branding e Trabalhos (#412) ---
 
 // Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página.
 .board--table {
@@ -735,6 +650,80 @@
 .archive-extras__name {
   flex: 1 1 auto;
   font-size: 0.875rem;
+}
+
+// --- Branding e Trabalhos (#412): o projeto no modal largo, com a "Página do projeto" ---
+
+// Hover à esquerda e campos à direita; em tela estreita, um embaixo do outro.
+.project-dialog__top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: $admin-space-5;
+}
+
+.inspector__preview video {
+  display: block;
+  width: 100%;
+  max-height: 40vh;
+}
+
+.project-page {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-2;
+  padding: $admin-space-4;
+  border-radius: $admin-radius;
+  background: $admin-bg;
+}
+
+.project-page h3 {
+  font-size: 1rem;
+}
+
+.project-page__list {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-2;
+  padding: 0;
+  list-style: none;
+}
+
+.project-page__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-2;
+  padding: $admin-space-2;
+  border-radius: $admin-radius;
+  background: $admin-sheet;
+}
+
+.project-page__item > .inspector__hint,
+.project-page__item > .inspector__media-alts {
+  flex: 1 1 12rem;
+}
+
+.project-page__num {
+  min-width: 1.5rem;
+  color: $admin-text-muted;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.project-page__thumb > * {
+  display: block;
+  width: 120px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: $admin-divider-soft;
+}
+
+.project-page__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $admin-space-2;
 }
 
 @media (max-width: 768px) {

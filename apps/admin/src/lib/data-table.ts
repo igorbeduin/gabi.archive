@@ -33,14 +33,22 @@ function headerCell({ label, className, hiddenLabel }: DataTableColumn): string 
 }
 
 /**
- * Célula da coluna Peça (#379, #411): o botão que abre o modal (o caminho do teclado), com a
- * miniatura (`thumb`, já montada), o título e o id. `id` e `title` chegam já escapados.
+ * Célula da coluna Peça (#379, #411) ou Projeto (#412): o botão que abre o modal (o caminho do
+ * teclado), com a miniatura (`thumb`, já montada), o título e a linha de baixo (`meta`, o id por
+ * padrão). `modifier` é a variante da miniatura (`contain`, `wide`). `id`, `title` e `meta`
+ * chegam já escapados.
  */
-export function pieceCellMarkup(id: string, title: string, thumb: string, contain = false): string {
+export function pieceCellMarkup(
+  id: string,
+  title: string,
+  thumb: string,
+  modifier = '',
+  meta = id
+): string {
   return [
     `<td><button type="button" class="data-table__piece" data-action="select" data-id="${id}">`,
-    `<span class="data-table__thumb${contain ? ' data-table__thumb--contain' : ''}">${thumb}</span>`,
-    `<span class="data-table__name"><span data-item-title>${title}</span><span class="data-table__id">${id}</span></span>`,
+    `<span class="data-table__thumb${modifier ? ` data-table__thumb--${modifier}` : ''}">${thumb}</span>`,
+    `<span class="data-table__name"><span data-item-title>${title}</span><span class="data-table__id">${meta}</span></span>`,
     '</button></td>',
   ].join('');
 }

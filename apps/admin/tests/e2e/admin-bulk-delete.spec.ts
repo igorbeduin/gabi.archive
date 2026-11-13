@@ -5,13 +5,6 @@ async function totalCount(page: Page): Promise<number> {
   return Number.parseInt((await page.locator('[data-total-count]').textContent()) || '0', 10);
 }
 
-async function expectNamedCheckboxes(page: Page) {
-  const cards = page.locator('.board__card');
-  const named = page.getByRole('checkbox', { name: /^Selecionar / });
-  await expect(cards.first()).toBeVisible();
-  await expect(named).toHaveCount(await cards.count());
-}
-
 async function markFirstCards(page: Page, count: number) {
   const boxes = page.locator('[data-action="bulk-toggle"]');
   for (let i = 0; i < count; i += 1) {
@@ -19,60 +12,13 @@ async function markFirstCards(page: Page, count: number) {
   }
 }
 
-async function deleteMarkedCards(page: Page) {
-  const deletedUrls: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'DELETE') {
-      deletedUrls.push(request.url());
-    }
-  });
-
-  page.once('dialog', (dialog) => {
-    const message = dialog.message();
-    const type = dialog.type();
-    void dialog.accept();
-    expect(type).toBe('confirm');
-    expect(message).toMatch(/Apagar 2 itens/);
-  });
-
-  await page.locator('[data-action="bulk-delete"]').click();
-  return deletedUrls;
-}
-
-async function bulkDeleteTwoVisibleCards(page: Page, path: string) {
+/** #412 — Branding e Trabalhos seguem a tabela da prancheta: sem caixa de seleção em lote. */
+test('Branding: sem seleção em lote; apagar é pelo modal do projeto', async ({ page }) => {
   await mockCatalogApi(page);
-  await page.goto(path);
-
-  await expectNamedCheckboxes(page);
-  const before = await totalCount(page);
-  expect(before).toBeGreaterThanOrEqual(2);
-
-  const bulkDelete = page.locator('[data-action="bulk-delete"]');
-  await expect(bulkDelete).toBeDisabled();
-  await expect(bulkDelete).toHaveText('Apagar 0 itens');
-
-  await markFirstCards(page, 2);
-  await expect(page.locator('.board__card.is-bulk-selected')).toHaveCount(2);
-  await expect(bulkDelete).toBeEnabled();
-  await expect(bulkDelete).toHaveText('Apagar 2 itens');
-
-  const saveBtn = page.locator('[data-action="save"]');
-  await expect(saveBtn).toBeDisabled();
-
-  const deletedUrls = await deleteMarkedCards(page);
-
-  await expect(page.locator('[data-total-count]')).toHaveText(String(before - 2));
-  await expect(page.locator('.board__card')).toHaveCount(before - 2);
-  await expect(saveBtn).toBeEnabled();
-  await expect(bulkDelete).toBeDisabled();
-  await expect(bulkDelete).toHaveText('Apagar 0 itens');
-  expect(deletedUrls).toEqual([]);
-}
-
-test.describe('Admin bulk delete', () => {
-  test('Branding: shared path marks two cards and drops the count by two', async ({ page }) => {
-    await bulkDeleteTwoVisibleCards(page, '/admin/branding');
-  });
+  await page.goto('/admin/branding');
+  await expect(page.locator('[data-list] tr[data-item]').first()).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.locator('[data-action="bulk-delete"]')).toHaveCount(0);
 });
 
 /**

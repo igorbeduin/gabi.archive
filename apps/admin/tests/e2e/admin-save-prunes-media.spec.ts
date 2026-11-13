@@ -89,6 +89,16 @@ async function bulkDeleteTwo(page: Page) {
   await page.locator('[data-action="bulk-delete"]').click();
 }
 
+/** Branding e Trabalhos (#412) não têm seleção em lote: apaga os dois primeiros pelo modal. */
+async function deleteTwoProjects(page: Page) {
+  for (let i = 0; i < 2; i += 1) {
+    await page.locator('[data-list] [data-action="select"]').first().click();
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.locator('[data-project-dialog] [data-action="delete"]').click();
+    await expect(page.locator('[data-project-dialog]')).not.toBeVisible();
+  }
+}
+
 test.describe('Admin save prunes removed media (#60)', () => {
   test('Acervo: bulk delete + save prunes the two items, after the catalog', async ({ page }) => {
     const calls = await openBoard(page, '/admin');
@@ -124,9 +134,11 @@ test.describe('Admin save prunes removed media (#60)', () => {
     expect(fresh.every((key) => key.endsWith('.avif'))).toBe(true);
   });
 
-  test('Branding: bulk delete + save drops the cases and prunes their hover', async ({ page }) => {
+  test('Branding: deleting two projects + save drops the cases and prunes their hover', async ({
+    page,
+  }) => {
     const calls = await openBoard(page, '/admin/branding');
-    await bulkDeleteTwo(page);
+    await deleteTwoProjects(page);
     await save(page);
 
     expect(calls.showcaseDeletes.sort()).toEqual([
@@ -182,11 +194,12 @@ test.describe('Admin save prunes removed media (#60)', () => {
     );
     const calls = await openBoard(page, '/admin/branding');
     await page
-      .locator('.board__card', { hasText: 'Langart' })
+      .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
       .locator('[data-action="select"]')
       .first()
       .click();
     await page.locator('[data-action="remove-media"]').first().click();
+    await page.getByRole('button', { name: 'Concluir' }).click();
     await save(page);
     expect(calls.prunes[0]).toContain('showcase/langart.png');
   });

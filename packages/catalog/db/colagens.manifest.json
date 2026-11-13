@@ -26,10 +26,7 @@
       "alt": "Colagem 02",
       "width": 435,
       "height": 323,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem-05": {
       "id": "colagem-05",
@@ -37,10 +34,7 @@
       "alt": "Colagem 05",
       "width": 266,
       "height": 257,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem-10": {
       "id": "colagem-10",
@@ -48,10 +42,7 @@
       "alt": "Colagem 10",
       "width": 362,
       "height": 312,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem-14": {
       "id": "colagem-14",
@@ -59,10 +50,7 @@
       "alt": "Colagem 14",
       "width": 237,
       "height": 310,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem-16": {
       "id": "colagem-16",
@@ -70,10 +58,7 @@
       "alt": "Colagem 16",
       "width": 455,
       "height": 342,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem1": {
       "id": "colagem1",
@@ -81,10 +66,7 @@
       "alt": "Colagem1",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem2": {
       "id": "colagem2",
@@ -92,10 +74,7 @@
       "alt": "Colagem2",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem3": {
       "id": "colagem3",
@@ -103,10 +82,7 @@
       "alt": "Colagem3",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem4": {
       "id": "colagem4",
@@ -114,10 +90,7 @@
       "alt": "Colagem4",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem5": {
       "id": "colagem5",
@@ -125,10 +98,7 @@
       "alt": "Colagem5",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem6": {
       "id": "colagem6",
@@ -136,10 +106,7 @@
       "alt": "Colagem6",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem7": {
       "id": "colagem7",
@@ -147,10 +114,7 @@
       "alt": "Colagem7",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem8": {
       "id": "colagem8",
@@ -158,10 +122,7 @@
       "alt": "Colagem8",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem9": {
       "id": "colagem9",
@@ -169,10 +130,7 @@
       "alt": "Colagem9",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem10": {
       "id": "colagem10",
@@ -180,10 +138,7 @@
       "alt": "Colagem10",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     },
     "colagem11": {
       "id": "colagem11",
@@ -191,10 +146,7 @@
       "alt": "Colagem11",
       "width": 1080,
       "height": 1080,
-      "ext": "png",
-      "z": 0,
-      "rotation": 0,
-      "scale": 1
+      "ext": "png"
     }
   },
   "background": {

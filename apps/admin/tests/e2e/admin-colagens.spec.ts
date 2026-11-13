@@ -13,9 +13,10 @@ const colagensFixture = {
       width: 1208,
       height: 1400,
       ext: 'jpg',
+      // Campos antigos (#305): o manifesto do R2 ainda os tem, e o admin não os mostra nem grava.
       z: 1,
       rotation: -12,
-      scale: 1,
+      scale: 1.25,
     },
   },
 };
@@ -49,5 +50,40 @@ test.describe('Admin Colagens (/admin/colagens)', () => {
     await expect(page.locator('.board__card')).toHaveCount(2);
     await expect(page.locator('[data-total-count]')).toHaveText('2');
     await expect(save).toBeEnabled();
+  });
+
+  test('should not show z, rotation or scale and drop them on save (#305)', async ({ page }) => {
+    const puts: unknown[] = [];
+    const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
+    await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
+    await page.route('**/api/catalogs/colagens', async (route) => {
+      if (route.request().method() !== 'PUT') {
+        await route.fallback();
+        return;
+      }
+      puts.push(route.request().postDataJSON());
+      await route.fulfill(ok);
+    });
+
+    await page.goto('/admin/colagens');
+    await page.locator('[data-action="select"][data-id="flor"]').first().click();
+
+    const form = page.locator('[data-inspector-form]');
+    await expect(form.locator('[data-field="title"]')).toHaveValue('Flor suave');
+    await expect(form.locator('[data-field="z"]')).toHaveCount(0);
+    await expect(form.locator('[data-field="rotation"]')).toHaveCount(0);
+    await expect(form.locator('[data-field="scale"]')).toHaveCount(0);
+    await expect(form).not.toContainText('Rotação');
+    await expect(form).not.toContainText('Escala');
+
+    await form.locator('[data-field="title"]').fill('Flor nova');
+    await page.locator('[data-action="save"]').click();
+    await expect.poll(() => puts.length).toBe(1);
+
+    const saved = puts[0] as { items: Record<string, Record<string, unknown>> };
+    expect(saved.items.flor).toMatchObject({ id: 'flor', title: 'Flor nova' });
+    expect(saved.items.flor).not.toHaveProperty('z');
+    expect(saved.items.flor).not.toHaveProperty('rotation');
+    expect(saved.items.flor).not.toHaveProperty('scale');
   });
 });

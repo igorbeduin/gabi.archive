@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeHomeFitScale,
+  HOME_FIT_FACTOR,
   HOME_SCALE_VAR,
   homeScaleOf,
+  presentHomeScale,
 } from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
 import { collageScale } from '../../src/components/ui/CollageEditable/collage-editable';
 
@@ -64,5 +66,19 @@ describe('collageScale', () => {
     Object.defineProperty(collage, 'offsetWidth', { value: 1280 });
     collage.getBoundingClientRect = () => ({ width: 960 }) as DOMRect;
     expect(collageScale(collage)).toBe(0.75);
+  });
+});
+
+describe('presentHomeScale (#375)', () => {
+  it('apresenta a composição a 85% da escala que cabe na janela', () => {
+    expect(HOME_FIT_FACTOR).toBe(0.85);
+    expect(presentHomeScale(1)).toBe(0.85);
+    expect(presentHomeScale(0.607)).toBe(0.515);
+    expect(presentHomeScale(0.1)).toBe(0.085);
+  });
+
+  it('arredonda para baixo em milésimos, sem perder um milésimo por ponto flutuante', () => {
+    expect(presentHomeScale(0.6)).toBe(0.51);
+    expect(presentHomeScale(0.2)).toBe(0.17);
   });
 });

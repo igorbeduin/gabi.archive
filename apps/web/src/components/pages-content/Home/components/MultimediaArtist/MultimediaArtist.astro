@@ -1,8 +1,9 @@
 ---
 /**
- * MultimediaArtist — rótulo duas linhas (ARTISTA / MULTIMÍDIA) com estrela grande.
+ * MultimediaArtist — rótulo duas linhas (ARTISTA / MULTIMÍDIA) com estrela.
  * Presentational. Home wraps with CollageEditable id=`text-artista`
- * (`.collage__text--artista`). Star + copy live in `StarredLabel`.
+ * (`.collage__text--artista`). Desenhado com o recorte da camada `designer/artista` do Figma
+ * (estrela + letras, 205 × 200, #375); o texto fica para leitor de tela.
  *
  * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s). `invert`
  * flips rotation vs the keychain / GraphicDesigner so the labels counter-tilt.
@@ -12,5 +13,8 @@ import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
 ---
 
 <TiltOnScroll invert>
-  <StarredLabel lines={['ARTISTA', 'MULTIMÍDIA']} />
+  <StarredLabel
+    lines={['ARTISTA', 'MULTIMÍDIA']}
+    image={{ src: '/images/rotulo-artista.png', width: 410, height: 400 }}
+  />
 </TiltOnScroll>

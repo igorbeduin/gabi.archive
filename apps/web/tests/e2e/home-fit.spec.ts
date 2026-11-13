@@ -85,17 +85,19 @@ test.describe('Home cabe na janela (#330)', () => {
     }
   }
 
-  test('em 1920×1080 a escala é 1 (layout igual ao desenho)', async ({ page }) => {
+  test('em 1920×1080 a composição fica a 85% do desenho, centrada (#375)', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
 
-    const m = await measureHome(page);
-    expect(m.stage?.width).toBe(1280);
-    const height = await page
+    await expect(page.locator('[data-home-sections]')).toHaveAttribute('data-home-scale', '0.85');
+    // Quadro do Figma (#352): colagem 1920 × 866, apresentada a 0,85 em torno do centro.
+    const box = await page
       .locator('[data-home-section="stage"]')
-      .evaluate((el) => el.getBoundingClientRect().height);
-    expect(height).toBe(640);
+      .evaluate((el) => el.getBoundingClientRect().toJSON());
+    expect(box.width).toBeCloseTo(1920 * 0.85, 0);
+    expect(box.height).toBeCloseTo(866 * 0.85, 0);
+    expect(box.left + box.width / 2).toBeCloseTo(960, 0);
   });
 });
 

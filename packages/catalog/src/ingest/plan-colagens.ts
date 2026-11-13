@@ -100,9 +100,6 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
       width: file.width || 1,
       height: file.height || 1,
       ext: baseExt,
-      z: inherited?.z ?? 0,
-      rotation: inherited?.rotation ?? 0,
-      scale: inherited?.scale ?? 1,
     };
     order.push(id);
     pushImageAssets(assets, file, key, baseExt);

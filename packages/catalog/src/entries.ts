@@ -39,9 +39,6 @@ export type ColagensEntry = {
   alt: string;
   width: number;
   height: number;
-  rotation: number;
-  scale: number;
-  z: number;
 };
 
 export function listArchiveEntries(
@@ -85,9 +82,6 @@ export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string
       alt: item.title,
       width: item.width,
       height: item.height,
-      rotation: item.rotation,
-      scale: item.scale,
-      z: item.z,
     };
   });
 }

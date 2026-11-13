@@ -158,13 +158,13 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       await stopWheeling().catch(() => {});
     }
 
-    const origin = await tilt.evaluate((el) => getComputedStyle(el).transformOrigin);
-    // Center of the box — both axes near 50% of the element size (px values).
-    const box = await tilt.boundingBox();
-    expect(box).toBeTruthy();
-    if (!box) {
-      return;
-    }
+    // Center of the box — both axes near 50% of the element size (px values). O
+    // `transform-origin` é em px de layout: compara com o tamanho de layout, não com a caixa na
+    // tela, que a escala da Home (#330) encolhe em janelas menores que o quadro (#352).
+    const { origin, box } = await tilt.evaluate((el) => ({
+      origin: getComputedStyle(el).transformOrigin,
+      box: { width: (el as HTMLElement).offsetWidth, height: (el as HTMLElement).offsetHeight },
+    }));
     const [ox, oy] = origin.split(' ').map((v) => Number.parseFloat(v));
     expect(ox).toBeGreaterThan(box.width * 0.4);
     expect(ox).toBeLessThan(box.width * 0.6);
@@ -328,7 +328,8 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     const ratio = box.width / box.height;
     expect(ratio).toBeGreaterThan(0.7);
     expect(ratio).toBeLessThan(0.9);
-    expect(box.height).toBeLessThan(280);
+    // Altura do Figma (438 × 547,5, #352), no máximo com a escala 1.
+    expect(box.height).toBeLessThan(560);
 
     const contato = page
       .getByRole('navigation', { name: 'Navegação principal' })
@@ -346,8 +347,8 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(img).toBeVisible();
     await expect(pearls.locator('[data-tilt-on-scroll]')).toBeVisible();
 
-    // HTML attrs are 900×834 (~1.08). Without width:100%/height:auto on the
-    // nested img, global max-width:100% + attr height stretches to ~154×834.
+    // HTML attrs are 696×431 (~1.61, o recorte do Figma, #375). Without width:100%/height:auto
+    // on the nested img, global max-width:100% + attr height stretches it.
     const box = await pearls.boundingBox();
     expect(box).toBeTruthy();
     if (!box) {
@@ -355,8 +356,9 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     }
 
     const ratio = box.width / box.height;
-    expect(ratio).toBeGreaterThan(0.95);
-    expect(ratio).toBeLessThan(1.25);
+    expect(ratio).toBeGreaterThan(1.5);
+    expect(ratio).toBeLessThan(1.72);
+    // 334,07 × 207,16 no Figma (#375), no máximo com a escala 1.
     expect(box.height).toBeLessThan(220);
 
     const contato = page

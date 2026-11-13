@@ -15,8 +15,18 @@ const ALLOWED: string[] = [];
 const WRITE_METHODS = ['put', 'delete', 'createMultipartUpload', 'resumeMultipartUpload'];
 /** Tipos que marcam uma variável como bucket do R2. */
 const BUCKET_TYPES = ['R2Bucket', 'DbBucket'];
-/** Cast para um tipo de bucket (`as R2Bucket`, `satisfies DbBucket`), de qualquer nome (#253). */
-const BUCKET_CAST = `\\b(?:as|satisfies)\\s+(?:${BUCKET_TYPES.join('|')})\\b`;
+const BUCKET_TYPE = `(?:${BUCKET_TYPES.join('|')})`;
+/** Cast com `as`/`satisfies` para um tipo de bucket (`as R2Bucket`, `satisfies DbBucket`, #253). */
+const AS_CAST = `\\b(?:as|satisfies)\\s+${BUCKET_TYPE}\\b`;
+/** Cast com `<>` para um tipo de bucket (`<R2Bucket>x`, #316). */
+const ANGLE_CAST = `<\\s*${BUCKET_TYPE}\\s*>`;
+/** Cast para um tipo de bucket, de qualquer nome e nas duas formas. */
+const BUCKET_CAST = `(?:${AS_CAST}|${ANGLE_CAST})`;
+/**
+ * Chamada de um método de escrita, por ponto (`.put(`, `?.put(`) ou entre colchetes
+ * (`['put'](`, `?.['put'](`, #316).
+ */
+const WRITE_CALL = `(?:(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})|(?:\\?\\.\\s*)?\\[\\s*['"\`](?:${WRITE_METHODS.join('|')})['"\`]\\s*\\])\\s*\\(`;
 /** Só existem na API do R2: qualquer chamada conta, seja qual for o objeto. */
 const R2_ONLY = /\b(?:createMultipartUpload|resumeMultipartUpload)\s*\(/g;
 
@@ -60,7 +70,14 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
   for (const m of source.matchAll(typed)) {
     handles.add(m[1]);
   }
-  const cast = new RegExp(`\\b(?:const|let|var)\\s+([\\w$]+)\\s*=[^;\\n]*${BUCKET_CAST}`, 'g');
+  // Atribuição, com ou sem declaração (`let b;\nb = x as R2Bucket`, #316), de um cast para bucket.
+  // O cast pode abrir a linha seguinte, depois de `= (` ou `=` (`const b = (\n  x as R2Bucket\n)`,
+  // como o Biome formata uma linha longa). Os trechos de espaço não se sobrepõem, para a busca
+  // ficar linear numa sequência longa de espaços.
+  const cast = new RegExp(
+    `(?<![\\w$.])([\\w$]+)\\s*=(?![=>])(?:[^\\S\\n]*(?:\\([^\\S\\n]*)?\\n)?[^;\\n]*${BUCKET_CAST}`,
+    'g'
+  );
   for (const m of source.matchAll(cast)) {
     handles.add(m[1]);
   }
@@ -70,10 +87,15 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
 /**
  * Linhas (a partir de 1) com uma escrita no R2: um método de escrita chamado sobre um bucket. A
  * busca é no texto inteiro, então a chamada pode quebrar a linha; a linha acusada é a do bucket.
- * Aceita `env['R2_BUCKET']`, `bucket!.put`, o cast `(env.R2_BUCKET as R2Bucket).put` e o cast de
- * um nome qualquer para bucket (`(x as R2Bucket).put`, #253); a linha acusada é a do cast.
+ * Aceita `env['R2_BUCKET']`, `bucket!.put`, o cast `(env.R2_BUCKET as R2Bucket).put`, o cast de
+ * um nome qualquer para bucket (`(x as R2Bucket).put`, #253; `(x as R2Bucket | undefined)?.put` e
+ * `(<R2Bucket>x).put`, #316; a linha acusada é a do cast) e o método entre colchetes
+ * (`bucket['put'](`, #316).
  * Limites conhecidos:
  * - comentário conta como código (acusa a mais);
+ * - a variável que recebe uma expressão em que aparece um cast para bucket conta como bucket,
+ *   mesmo quando o cast não é o valor dela (`const b = foo(x as R2Bucket);\nb.delete(k)`, ou
+ *   `const m = x as R2Bucket[];\nm.delete(k)`): acusa a mais, de propósito (#316);
  * - a varredura é por arquivo, então um bucket passado a uma função sem tipo de bucket (aqui ou
  *   noutro pacote) não é seguido;
  * - no cast de um bucket para outro tipo (`(env.R2_BUCKET as Foo).put`), a quebra depois do `as`
@@ -90,12 +112,13 @@ function r2Writes(source: string, bindings: string[] = bucketBindings): number[]
   // `?.` ou `.` e o método. Cada trecho de espaços tem um só quantificador, para a busca ficar
   // linear numa sequência longa de espaços (o teste de tempo abaixo cobre os dois pontos).
   const call = new RegExp(
-    `${target}!?(?:\\s+(?:as|satisfies)\\s[^();\\n]*\\))?\\s*(?:\\)\\s*)?(?:!\\s*)?(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`,
+    `${target}!?(?:\\s+(?:as|satisfies)\\s[^();\\n]*\\))?\\s*(?:\\)\\s*)?(?:!\\s*)?${WRITE_CALL}`,
     'g'
   );
-  // Cast de um nome qualquer para bucket, fechado e seguido da escrita: `(x as R2Bucket).put(`.
+  // Cast de um nome qualquer para bucket, fechado e seguido da escrita: `(x as R2Bucket).put(`,
+  // `(x as R2Bucket | undefined)?.put(` (união depois do tipo, #316) e `(<R2Bucket>x).put(`.
   const castCall = new RegExp(
-    `${BUCKET_CAST}\\s*\\)\\s*(?:!\\s*)?(?:\\?\\.|\\.)\\s*(?:${WRITE_METHODS.join('|')})\\s*\\(`,
+    `(?:${AS_CAST}(?:\\s*\\|\\s*[\\w$]+(?:\\[\\])?)*\\s*|${ANGLE_CAST}[^();\\n]*)\\)\\s*(?:!\\s*)?${WRITE_CALL}`,
     'g'
   );
   const lineOf = (index: number) => source.slice(0, index).split('\n').length;
@@ -147,6 +170,24 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('const b = (x as unknown) as R2Bucket;\nb?.put(k, v);')).toEqual([2]);
   });
 
+  it('acusa as formas de cast e de chamada que escapavam (#316)', () => {
+    expect(r2Writes('(x as R2Bucket | undefined)?.put(k, v);')).toEqual([1]);
+    expect(r2Writes('(x as DbBucket | null)!.delete(k);')).toEqual([1]);
+    expect(r2Writes('const b = (\n  x as R2Bucket\n);\nb.put(k, v);')).toEqual([4]);
+    expect(r2Writes('const b =\n  x as R2Bucket;\nb.put(k, v);')).toEqual([3]);
+    expect(r2Writes('let b;\nb = x as R2Bucket;\nb.put(k, v);')).toEqual([3]);
+    expect(r2Writes('(<R2Bucket>x).put(k, v);')).toEqual([1]);
+    expect(r2Writes('const b = <DbBucket>x;\nb.delete(k);')).toEqual([2]);
+    expect(r2Writes('(x as R2Bucket)["put"](k, v);')).toEqual([1]);
+    expect(r2Writes("env.R2_BUCKET?.['delete'](k);")).toEqual([1]);
+    expect(r2Writes('const b = env.R2_BUCKET;\nb[`put`](k, v);')).toEqual([2]);
+  });
+
+  it('acusa a mais, de propósito, o cast que não é o valor da variável (#316)', () => {
+    expect(r2Writes('const b = foo(x as R2Bucket);\nb.delete(k);')).toEqual([2]);
+    expect(r2Writes('const m = x as R2Bucket[];\nm.delete(k);')).toEqual([2]);
+  });
+
   it('não acusa leitura, Analytics Engine nem coleções em memória', () => {
     expect(r2Writes('const bucket = env.R2_BUCKET;\nawait bucket.get(key);')).toEqual([]);
     expect(r2Writes('env.GABI_RUM?.writeDataPoint({ blobs, doubles });')).toEqual([]);
@@ -158,6 +199,9 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('(x as Headers).delete(name);')).toEqual([]);
     expect(r2Writes('const b = x as R2Bucket;\nawait b.get(k);')).toEqual([]);
     expect(r2Writes('const m = x as Map<string, R2Bucket>;\nm.delete(k);')).toEqual([]);
+    expect(r2Writes('if (b == x as R2Bucket) {\n  b.delete(k);\n}')).toEqual([]);
+    expect(r2Writes('this.b = x as R2Bucket;\nmap["get"](k);')).toEqual([]);
+    expect(r2Writes('const b = (\n  x as Headers\n);\nb.delete(k);')).toEqual([]);
   });
 
   it('termina rápido mesmo com muitos espaços depois de um cast', () => {
@@ -173,6 +217,12 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     r2Writes(`(x as${' '.repeat(spaces)}x`);
     r2Writes(`(x as R2Bucket${' '.repeat(spaces)}x`);
     r2Writes(`const b = x as${' '.repeat(spaces)}x`);
+    r2Writes(`b =${' '.repeat(spaces)}(${' '.repeat(spaces)}x`);
+    r2Writes(`b = (${' '.repeat(spaces)}\n${' '.repeat(spaces)}x`);
+    r2Writes(`(x as R2Bucket |${' '.repeat(spaces)}x`);
+    r2Writes(`(x as R2Bucket${' | y'.repeat(spaces)}x`);
+    r2Writes(`(<R2Bucket>${' '.repeat(spaces)}x`);
+    r2Writes(`env.R2_BUCKET?.${' '.repeat(spaces)}[${' '.repeat(spaces)}x`);
     expect(performance.now() - started).toBeLessThan(1000);
   });
 

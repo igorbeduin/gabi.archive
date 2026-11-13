@@ -2,11 +2,17 @@ import {
   SHOWCASE_TEXT_MAX_LENGTH,
   SHOWCASE_TEXT_TITLE_MAX_LENGTH,
   type ShowcaseItem,
+  ShowcaseMediaItemSchema,
   type ShowcaseTextItem,
 } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import { moveItem } from '../../src/lib/board-ui';
-import { editTextBlock, isTextBlockField, showcaseItemRows } from '../../src/lib/showcase-items';
+import {
+  editTextBlock,
+  isTextBlockField,
+  newShowcaseMedia,
+  showcaseItemRows,
+} from '../../src/lib/showcase-items';
 
 /** Blocos de texto do case no inspector do admin (#348). */
 
@@ -94,5 +100,24 @@ describe('showcaseItemRows', () => {
     expect(html).not.toContain('data-field="media-alt');
     expect(html).not.toContain('Alt antigo');
     expect(html).toContain('alt="Langart &lt;Estúdio&gt;"');
+  });
+});
+
+describe('newShowcaseMedia (#374)', () => {
+  it('o anexo enviado não grava fullWidth e passa no schema', () => {
+    const media = newShowcaseMedia('image', 'showcase/x-03.jpg', { width: 1200, height: 800 }, [
+      'webp',
+    ]);
+    expect(media).toEqual({
+      type: 'image',
+      src: 'showcase/x-03.jpg',
+      width: 1200,
+      height: 800,
+      formats: ['webp'],
+    });
+    expect(ShowcaseMediaItemSchema.parse(media)).not.toHaveProperty('fullWidth');
+    expect(
+      newShowcaseMedia('video', 'showcase/x-04.mp4', { width: 0, height: 0 })
+    ).not.toHaveProperty('fullWidth');
   });
 });

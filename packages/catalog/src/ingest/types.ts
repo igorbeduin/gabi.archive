@@ -50,6 +50,7 @@ export const ProjectMetaSchema = z.object({
     .array(
       z.object({
         file: z.string().min(1),
+        /** Obsoleto (#374): aceito em `projeto.json` antigo e ignorado; toda mídia é de ponta a ponta (#357). */
         fullWidth: z.boolean().optional(),
       })
     )

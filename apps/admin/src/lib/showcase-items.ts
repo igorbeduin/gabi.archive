@@ -14,6 +14,19 @@ import { EN_FALLBACK_HINT, escapeHtml, moveItem, storedText } from './board-ui';
  * blocos de texto na ordem da página; cada item sobe, desce e sai junto com os outros.
  */
 
+/**
+ * A mídia que o envio de um anexo acrescenta à página do projeto. Sem `fullWidth` (#374): o campo
+ * é obsoleto, toda mídia do case é de ponta a ponta (#357).
+ */
+export function newShowcaseMedia(
+  type: ShowcaseMediaItem['type'],
+  src: string,
+  size: { width: number; height: number },
+  formats?: ShowcaseMediaItem['formats']
+): ShowcaseMediaItem {
+  return { type, src, width: size.width, height: size.height, ...(formats ? { formats } : {}) };
+}
+
 /** Campos de um bloco de texto no inspector: título e texto, PT e EN. */
 const TEXT_BLOCK_FIELDS = ['text-title', 'text-title-en', 'text-body', 'text-body-en'] as const;
 export type TextBlockField = (typeof TEXT_BLOCK_FIELDS)[number];

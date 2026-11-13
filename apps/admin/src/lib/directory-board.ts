@@ -73,6 +73,7 @@ import {
   editTextBlock,
   isTextBlockField,
   mediaThumbMarkup,
+  newShowcaseMedia,
   pageItemsLabel,
   projectPageMarkup,
 } from './showcase-items';
@@ -542,15 +543,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       janitor.track(src);
     }
     const showcase = caseFor(item);
-    const media: ShowcaseMediaItem = {
-      type,
-      src,
-      fullWidth: true,
-      width: size.width,
-      height: size.height,
-      ...(formats ? { formats } : {}),
-    };
-    showcase.media = [...showcase.media, media];
+    showcase.media = [...showcase.media, newShowcaseMedia(type, src, size, formats)];
     renderInspector();
     refresh();
     toast('Anexo enviado.');

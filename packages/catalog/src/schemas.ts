@@ -236,7 +236,11 @@ export const ShowcaseMediaItemSchema = z.object({
   src: MediaKeySchema,
   /** Ignorado (#384): o alt da mídia é o título do projeto. Opcional para ler manifestos antigos. */
   alt: LocalizedTextSchema.optional(),
-  fullWidth: z.boolean().default(true),
+  /**
+   * Obsoleto (#374): toda mídia do case é de ponta a ponta (#357) e o site não lê o campo.
+   * Continua aceito porque documentos antigos no R2 o têm; ingest e admin não o gravam mais.
+   */
+  fullWidth: z.boolean().optional(),
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
   formats: z.array(ImageFormatSchema).optional(),

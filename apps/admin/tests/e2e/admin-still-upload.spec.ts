@@ -68,6 +68,11 @@ test.describe('Admin still upload (#41, #196)', () => {
     page,
   }) => {
     const writes = await openBoard(page, '/admin');
+    // A prévia pede ao R2 o arquivo recém-enviado: sem resposta, o fallback de imagem
+    // quebrada troca o <picture> antes da conferência das <source> (corrida no teste).
+    await page.route(/\/archive\/[^/?#]+\.(webp|png)(\?.*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+    );
     const id = await page
       .locator('[data-list] [data-action="select"]')
       .first()

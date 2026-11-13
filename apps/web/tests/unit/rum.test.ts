@@ -444,3 +444,80 @@ describe('normalização de mensagens: formas de compatibilidade (#287)', () => 
     expect(normalizeErrorMessage(message)).toBe('erro [caminho]');
   });
 });
+
+describe('normalização de mensagens: @, surrogates e idempotência (#322)', () => {
+  it.each([
+    ['@@', 'conta maria.souza@@gmail.com bloqueada'],
+    ['dois @', 'conta a@b@gmail.com bloqueada'],
+    ['espaço antes do @', 'conta maria @gmail.com bloqueada'],
+    ['espaço depois do @', 'conta maria@ gmail.com bloqueada'],
+    ['espaços dos dois lados', 'conta maria  @  gmail.com bloqueada'],
+    ['NBSP', 'conta maria\u00a0@gmail.com bloqueada'],
+    ['U+3000', 'conta maria\u3000@\u3000gmail.com bloqueada'],
+    ['U+FEFF', 'conta maria\ufeff@gmail.com bloqueada'],
+    ['espaço e zero-width', 'conta maria \u200b@gmail.com bloqueada'],
+  ])('e-mail com %s sai inteiro', (_variant, message) => {
+    expect(normalizeErrorMessage(message)).toBe('conta [email] bloqueada');
+  });
+
+  it('o corte da entrada tira a parte local quando o @ vem depois de espaços', () => {
+    const message = `erro${' '.repeat(503)}maria   @gmail.com`;
+    expect(message.indexOf('maria') + 'maria'.length).toBe(512);
+    expect(normalizeErrorMessage(message)).toBe('erro');
+  });
+
+  it.each([
+    ['espaço no fim do corte e @ logo depois', 502, 'maria @gmail.com'],
+    ['corte no meio dos espaços', 500, 'maria   @gmail.com'],
+    ['corte logo depois do @', 501, 'maria @gmail.com'],
+    ['corte logo depois do @, com dois espaços', 500, 'maria  @gmail.com'],
+    ['corte depois do espaço que segue o @', 500, 'maria @ gmail.com'],
+    ['corte no meio do domínio', 499, 'maria @gmail.com'],
+    ['zero-width antes do @', 497, 'maria \u200b@gmail.com'],
+    ['soft hyphen antes do @', 497, 'maria \u00ad@gmail.com'],
+    ['＠ (fullwidth) depois do espaço', 497, 'maria ＠gmail.com'],
+    ['﹫ espaçado', 500, 'maria ﹫ gmail.com'],
+  ])('o corte da entrada tira a parte local (%s)', (_variant, pad, tail) => {
+    const message = `erro${' '.repeat(pad)}${tail}`;
+    expect(message.length).toBeGreaterThan(512);
+    expect(normalizeErrorMessage(message)).not.toContain('maria');
+  });
+
+  it('o corte da entrada com muitos @ num termo não retrocede em tempo exponencial', () => {
+    const started = performance.now();
+    normalizeErrorMessage(`erro ${'a@'.repeat(253)} ${'x'.repeat(20)}`);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  it('o corte de 512 não parte um par surrogate', () => {
+    const message = `erro ${'😀'.repeat(300)}`;
+    expect(message.slice(511, 513)).toBe('😀');
+    const result = normalizeErrorMessage(message);
+    expect(result.isWellFormed()).toBe(true);
+    expect(result).toBe('erro');
+  });
+
+  it('o corte de 120 não parte um par surrogate nem deixa espaço no fim', () => {
+    const emoji = normalizeErrorMessage(`${'a'.repeat(119)}😀 falhou`);
+    expect(emoji.isWellFormed()).toBe(true);
+    expect(emoji).toBe('a'.repeat(119));
+    expect(normalizeErrorMessage(`${'a'.repeat(119)} falhou`)).toBe('a'.repeat(119));
+  });
+
+  it.each([
+    ['modificador espaçado', 'erro a¨b falhou'],
+    ['marca combinante depois de aspas', 'erro a"\u0308 falhou'],
+    ['dígitos separados por marcação', 'pedido 1"2<3 falhou'],
+    ['espaço no corte de 120', `${'a'.repeat(119)} falhou`],
+    ['par surrogate no corte de 120', `${'a'.repeat(119)}😀 falhou`],
+    ['e-mail com espaço', 'conta maria @ gmail.com bloqueada'],
+    ['caminho e URL', 'falhou em C:\\Users\\maria e https://x.dev/a?b=1'],
+  ])('é idempotente (%s)', (_variant, message) => {
+    const once = normalizeErrorMessage(message);
+    expect(normalizeErrorMessage(once)).toBe(once);
+  });
+
+  it('o modificador espaçado sai já composto', () => {
+    expect(normalizeErrorMessage('erro a¨b falhou')).toBe('erro äb falhou');
+  });
+});

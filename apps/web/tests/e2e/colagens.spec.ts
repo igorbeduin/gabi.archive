@@ -378,7 +378,7 @@ test.describe('Colagens playground', () => {
     await page.goto('/colagens');
     await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
     await page.reload();
-    const title = page.getByRole('heading', { level: 2, name: 'Faça Uma Colagem' });
+    const title = page.getByRole('heading', { level: 2, name: 'Faça Sua Colagem' });
     await expect(title).toBeVisible();
 
     const id = pieceIds[0] as string;
@@ -464,7 +464,7 @@ test.describe('Colagens playground', () => {
 
     const title = page.locator('.colagens__title');
     // Nome acessível do título visível (o DynamicTitle duplica o texto no DOM).
-    await expect(page.getByRole('heading', { level: 2, name: 'Faça Uma Colagem' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Faça Sua Colagem' })).toBeVisible();
     await expect(title).toHaveCSS('pointer-events', 'none');
     // As três linhas ficam dentro da folha, longe das janelas (#273).
     for (const line of [1, 2, 3]) {

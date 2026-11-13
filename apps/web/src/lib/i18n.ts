@@ -211,7 +211,7 @@ export const UI: Record<Locale, UiStrings> = {
       save: 'salvar imagem',
       saving: 'salvando…',
       saveError: 'não deu, tente de novo',
-      titleLines: ['Faça', 'Uma', 'Colagem'],
+      titleLines: ['Faça', 'Sua', 'Colagem'],
       region: 'Colagem interativa',
     },
     archive: {

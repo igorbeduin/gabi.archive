@@ -150,6 +150,9 @@ const windowName = `${t.word}.exe`;
 <style lang="scss">
   @use '@gabi/styles' as *;
 
+  // 13px da especificação (#423): gatilho, barra de título e linha da função.
+  $contact-text-small: 0.8125rem;
+
   // Relevo de 2px de botão de sistema: claro em cima e à esquerda (saltado) ou
   // escuro em cima e à esquerda (afundado).
   $bevel-raised: $color-contact-bevel-light $color-contact-bevel-dark $color-contact-bevel-dark
@@ -175,7 +178,7 @@ const windowName = `${t.word}.exe`;
     background: $color-bg-dark;
     color: $color-text-light;
     font-family: $font-body;
-    font-size: 0.8125rem;
+    font-size: $contact-text-small;
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
@@ -236,7 +239,7 @@ const windowName = `${t.word}.exe`;
 
   .contact-box__bar-name {
     font-family: $font-body;
-    font-size: 0.8125rem;
+    font-size: $contact-text-small;
     color: $color-bg-pink;
     white-space: nowrap;
   }
@@ -270,7 +273,7 @@ const windowName = `${t.word}.exe`;
   .contact-box__role {
     margin: 0;
     font-family: $font-body;
-    font-size: 0.8125rem;
+    font-size: $contact-text-small;
     text-transform: lowercase;
     color: $color-contact-muted;
   }

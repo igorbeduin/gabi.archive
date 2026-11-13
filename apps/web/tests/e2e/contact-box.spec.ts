@@ -132,6 +132,8 @@ test.describe('Caixa de contato flutuante (#266)', () => {
 
   test('em 320px a janela cabe sem rolagem horizontal (#423)', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
+    // Sem a animação de abertura: mede a janela já no tamanho final.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/about');
     await toggle(page).click();
     await expect(panel(page)).toBeVisible();
@@ -141,6 +143,9 @@ test.describe('Caixa de contato flutuante (#266)', () => {
     }
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
+    // Nenhum filho passa da borda da janela (valor longo quebra dentro do campo).
+    const childOverflow = await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(childOverflow).toBe(0);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );

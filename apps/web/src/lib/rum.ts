@@ -133,17 +133,32 @@ export function rumSampleForPage(env: {
   return config.enabled ? config.sample : null;
 }
 
+/** Corta em `max` unidades UTF-16 sem deixar meio par surrogate no fim (#322). */
+function sliceWhole(text: string, max: number): string {
+  const head = text.slice(0, max);
+  return /[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head;
+}
+
 /**
  * Corta a entrada em `RUM_MESSAGE_INPUT_MAX` sem deixar um termo pela metade no fim: o resto de
- * um e-mail partido logo depois do `@` (`maria.souza@`) escaparia da expressão de e-mail.
+ * um e-mail partido logo depois do `@` (`maria.souza@`) escaparia da expressão de e-mail. Também
+ * tira o último termo quando o texto cortado continua com um `@` depois de espaços (`maria @x`):
+ * a junção de espaços em volta do `@` não o alcançaria. O termo tirado leva junto um par
+ * surrogate que o corte partiria.
  */
 function clipInput(message: string): string {
   if (message.length <= RUM_MESSAGE_INPUT_MAX) {
     return message;
   }
-  const head = message.slice(0, RUM_MESSAGE_INPUT_MAX);
-  return /\s/.test(message[RUM_MESSAGE_INPUT_MAX]) ? head : head.replace(/\S+$/, '');
+  const head = sliceWhole(message, RUM_MESSAGE_INPUT_MAX);
+  const atSign = /\s*@/y;
+  atSign.lastIndex = RUM_MESSAGE_INPUT_MAX;
+  const endsTerm = /\s/.test(message[RUM_MESSAGE_INPUT_MAX]) && !atSign.test(message);
+  return endsTerm ? head : head.replace(/\S+$/, '');
 }
+
+/** Caracteres de controle e de formatação invisíveis (`\u200B`, `\u2060`), fora os espaços. */
+const INVISIBLE = /[^\P{C}\s]/gu;
 
 /**
  * Mensagem de erro sem dado do visitante: URLs, e-mails, caminhos e números (em qualquer sistema
@@ -155,22 +170,33 @@ function clipInput(message: string): string {
  * termo a termo e tira os espaços que ele mesmo cria (`¨` → espaço + marca combinante, `ﷺ` →
  * frase): senão partiria um e-mail ou caminho e a parte local escaparia das expressões. Como o
  * NFKC pode alongar o texto, a entrada é cortada de novo, com a mesma regra.
+ *
+ * E-mail (#322): os invisíveis saem antes, os espaços em volta do `@` (comum, NBSP, U+3000,
+ * U+FEFF) somem, e todo termo com `@` vira `[email]`, com quantos `@` tiver. Idempotente
+ * (`f(f(x)) === f(x)`, o Worker normaliza de novo o que o cliente já normalizou): os dígitos
+ * colapsam depois da limpeza da marcação, que pode juntá-los; o NFC no fim compõe a marca
+ * combinante que o NFKC do termo deixou solta (`a¨b`); e o corte final não parte par surrogate
+ * nem deixa espaço no fim.
  */
 export function normalizeErrorMessage(message: string): string {
-  return (
-    clipInput(
-      clipInput(message).replace(/\S+/g, (term) => term.normalize('NFKC').replace(/\s+/g, ''))
-    )
-      .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
-      .replace(/[^\s@]+@[^\s@]+/g, '[email]')
-      .replace(/\S*[/\\]\S*/g, '[caminho]')
-      .replace(/\p{N}+/gu, '0')
-      // Texto livre para quem lê o dataset: sem marcação nem caracteres de controle.
-      .replace(/[<>"'`\\]|[^\P{C}\s]/gu, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, RUM_MESSAGE_MAX)
+  const terms = clipInput(
+    clipInput(message)
+      .replace(INVISIBLE, '')
+      .replace(/\S+/g, (term) => term.normalize('NFKC').replace(/\s+/g, ''))
   );
+  const clean = terms
+    .replace(/\s*@\s*/g, '@')
+    .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
+    .replace(/\S+/g, (term) => (term.includes('@') ? '[email]' : term))
+    .replace(/\S*[/\\]\S*/g, '[caminho]')
+    // Texto livre para quem lê o dataset: sem marcação nem caracteres de controle.
+    .replace(/[<>"'`\\]/g, '')
+    .replace(INVISIBLE, '')
+    .replace(/\p{N}+/gu, '0')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .normalize('NFC');
+  return sliceWhole(clean, RUM_MESSAGE_MAX).trimEnd();
 }
 
 /** Arquivo do erro: só o nome de um script do próprio site (`/_astro/x.js`); o resto, `externo`. */

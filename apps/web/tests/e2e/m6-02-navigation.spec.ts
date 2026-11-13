@@ -33,9 +33,10 @@ test.describe('Nav Drawer label overlap', () => {
     expect(boxes).toHaveLength(7);
 
     for (let i = 0; i < boxes.length - 1; i++) {
-      // Os itens estão em uma única linha (flex-direction: row): o próximo
-      // item só pode começar depois que o atual termina.
-      expect(boxes[i + 1].left).toBeGreaterThanOrEqual(boxes[i].right);
+      // Em linha (tela larga) o próximo item começa depois que o atual termina;
+      // em coluna (#294, #308), abaixo dele.
+      const apart = boxes[i + 1].left >= boxes[i].right || boxes[i + 1].top >= boxes[i].bottom;
+      expect(apart, `item ${i + 1} sobrepõe o item ${i}`).toBe(true);
     }
   });
 
@@ -335,9 +336,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
 
   test('persisted drawer re-syncs the current item across client-side navigation', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
     await page.goto('/about');
     await openDrawer(page);
     await expect(page.locator('.nav-drawer__link[data-nav-href="/about"]')).not.toHaveAttribute(

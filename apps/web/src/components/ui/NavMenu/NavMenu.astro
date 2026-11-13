@@ -286,9 +286,10 @@ const t = ui(Astro.locals.locale);
             pointer-events: none;
         }
 
-        // Celular (#294): o drawer vira coluna e, mesmo fechado, ocupa espaço.
-        // Centrada nele, a flor desceria; pelo topo, fica onde sempre esteve.
-        @media (max-width: $bp-tablet) {
+        // Sem espaço para a linha (#294, #308), o drawer vira coluna e, mesmo
+        // fechado, ocupa espaço. Centrada nele, a flor desceria; pelo topo,
+        // fica onde sempre esteve.
+        @media (max-width: $nav-drawer-row-min) {
             align-items: flex-start;
         }
     }

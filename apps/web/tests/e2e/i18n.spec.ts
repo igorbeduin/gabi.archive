@@ -159,9 +159,7 @@ test.describe('primeira visita e escolha manual', () => {
 test.describe('navegação no cliente em inglês', () => {
   test('menu da flor leva a outra rota EN sem perder o idioma dos persistidos', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(isMobile, 'drawer opens as a horizontal bar sized for desktop');
     await page.goto('/en/about');
     await page.locator('#nav-trigger').click();
     await page.locator('#nav-drawer a[data-nav-href="/contato"]').click();

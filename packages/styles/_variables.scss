@@ -29,6 +29,16 @@ $nav-z-index:     1000;
 // linha caber na tela.
 $nav-drawer-band-height: clamp(59px, 7.083vw, 136px);
 $nav-drawer-font-size:   clamp(1.5rem, 2.4vw, 46px);
+// Largura mínima da tela para o menu aberto caber numa linha (#308). Medido no
+// Chromium em 13/11/2026 com os rótulos em PT (os mais longos): a linha termina
+// em 1034 px numa tela de 1024 e só deixa o respiro do `$gutter` à direita a
+// partir de ~1140 px. O corte fica 40 px acima, de folga para a fonte de
+// fallback antes da web font carregar. Até aqui (inclusive) a lista é coluna:
+// celular deitado, tablet em retrato e paisagem. O corte é fixo: rótulo novo ou
+// outra fonte no menu exige medir de novo.
+$nav-drawer-row-min: 1180px;
+// Área de toque confortável (#308): 44 px de altura por alvo.
+$touch-target-min: 44px;
 // Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no
 // Lightbox (Figma, `image 2`, 135 × 69).
 $archive-label-radius: 8px;

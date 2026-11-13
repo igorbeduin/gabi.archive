@@ -1,4 +1,4 @@
-import type { ArchiveItem, ArchiveManifest, DirectoryManifest } from '../schemas.ts';
+import type { ArchiveImage, ArchiveItem, ArchiveManifest, DirectoryManifest } from '../schemas.ts';
 import { archiveFormatsOf, archiveKeyHasExt } from '../schemas.ts';
 import { declaredOver } from './inherit.ts';
 import {
@@ -64,15 +64,20 @@ function sidecarEntry(sidecar: ArchiveSidecar | undefined, file: SourceFile) {
 }
 
 /** The objects `ResponsiveImage` asks for. Prune deletes these, not the stem. */
-function objectKeysForItem(item: ArchiveItem): string[] {
-  if (archiveKeyHasExt(item.key)) {
+function objectKeysForImage(image: ArchiveImage): string[] {
+  if (archiveKeyHasExt(image.key)) {
     // Pre-#41 admin upload: the key is the only object.
-    return [item.key];
+    return [image.key];
   }
-  const ext = item.ext ?? 'jpg';
-  const formats = archiveFormatsOf(item);
+  const ext = image.ext ?? 'jpg';
+  const formats = archiveFormatsOf(image);
   const derivatives = (['webp', 'avif'] as const).filter((format) => formats.includes(format));
-  return [`${item.key}.${ext}`, ...derivatives.map((format) => `${item.key}.${format}`)];
+  return [`${image.key}.${ext}`, ...derivatives.map((format) => `${image.key}.${format}`)];
+}
+
+/** A principal e as auxiliares (#417): uma peça que sai do Acervo leva as duas. */
+function objectKeysForItem(item: ArchiveItem): string[] {
+  return [item, ...(item.images ?? [])].flatMap(objectKeysForImage);
 }
 
 function sidecarPosition(
@@ -190,6 +195,10 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
       width: file.width || 1,
       height: file.height || 1,
       ext: baseExt,
+      // Descrição e auxiliares só existem no admin (#417): a pasta não as declara, e o ingest
+      // não pode apagá-las (mesma classe da #91).
+      ...(inherited?.description ? { description: inherited.description } : {}),
+      ...(inherited?.images?.length ? { images: inherited.images } : {}),
     };
 
     assets.push({

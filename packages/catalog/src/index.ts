@@ -33,6 +33,7 @@ export {
 export { crossDirectorySlugConflicts, directorySlugs } from './directory-slugs';
 export {
   type ArchiveEntry,
+  type ArchiveEntryImage,
   type ColagensEntry,
   type DirectoryEntry,
   listArchiveEntries,
@@ -72,7 +73,10 @@ export {
 } from './resolve-url';
 export { isSafeMediaKey, isSafeR2ObjectKey, isSrcsetSafeMediaKey } from './safe-r2-key';
 export {
+  ARCHIVE_DESCRIPTION_MAX_LENGTH,
   ARCHIVE_LOCALIZED_PATHS,
+  type ArchiveImage,
+  ArchiveImageSchema,
   type ArchiveItem,
   ArchiveItemSchema,
   type ArchiveManifest,

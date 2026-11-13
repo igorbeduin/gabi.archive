@@ -1,13 +1,28 @@
 import { isSrcsetSafeMediaKey } from './db-paths';
 import { DEFAULT_LOCALE, type Locale, localize } from './locale.ts';
 import { resolveMediaUrl } from './resolve-url';
-import type { ArchiveManifest, ColagensManifest, DirectoryManifest, ImageFormat } from './schemas';
+import type {
+  ArchiveImage,
+  ArchiveManifest,
+  ColagensManifest,
+  DirectoryManifest,
+  ImageFormat,
+} from './schemas';
 import {
   archiveFormatsOf,
   colagensFallbackKey,
   colagensFormatsOf,
   migrateColagensBackground,
 } from './schemas';
+
+/** Imagem auxiliar de uma peça do Acervo (#417), já resolvida como a principal. */
+export type ArchiveEntryImage = {
+  src: string;
+  width: number;
+  height: number;
+  ext?: 'jpg' | 'png' | 'webp' | 'avif';
+  formats: readonly ImageFormat[];
+};
 
 export type ArchiveEntry = {
   src: string;
@@ -20,7 +35,22 @@ export type ArchiveEntry = {
   height: number;
   ext?: 'jpg' | 'png' | 'webp' | 'avif';
   formats: readonly ImageFormat[];
+  /** Descrição da peça no idioma pedido (#417); vazia quando a peça não tem. */
+  description: string;
+  /** Imagens auxiliares, na ordem do catálogo (#417). O alt delas é o título. */
+  images: ArchiveEntryImage[];
 };
+
+/** A key passou pelo `MediaKeySchema`: a URL é sempre um objeto do bucket. */
+function archiveEntryImage(image: ArchiveImage, baseUrl?: string): ArchiveEntryImage {
+  return {
+    src: resolveMediaUrl(image.key, baseUrl),
+    width: image.width,
+    height: image.height,
+    ext: image.ext,
+    formats: archiveFormatsOf(image),
+  };
+}
 
 export type DirectoryEntry = {
   title: string;
@@ -59,6 +89,8 @@ export function listArchiveEntries(
       height: item.height,
       ext: item.ext,
       formats: archiveFormatsOf(item),
+      description: item.description ? localize(item.description, locale) : '',
+      images: (item.images ?? []).map((image) => archiveEntryImage(image, baseUrl)),
     };
   });
 }

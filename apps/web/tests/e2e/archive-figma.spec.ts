@@ -206,6 +206,10 @@ test.describe('Acervo como no Figma (#356)', () => {
 
     const img = dialog.locator('[data-archive-lightbox-img]');
     await expect(img).toBeVisible();
+    // Mede depois da carga: o fixture serve um PNG quadrado, que muda a altura da peça.
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+      .toBe(true);
     const imgBox = await img.evaluate((el) => el.getBoundingClientRect().toJSON());
     // No centro da tela e menor que ela (#449): a principal cabe inteira em ~960 × 820.
     expect(imgBox.width).toBeLessThanOrEqual(961);

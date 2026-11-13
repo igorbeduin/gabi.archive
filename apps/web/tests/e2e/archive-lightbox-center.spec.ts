@@ -25,7 +25,12 @@ async function measure(page: Page, selector: string) {
   await page.keyboard.press('Enter');
   const dialog = page.locator('[data-archive-lightbox]');
   await expect(dialog).toHaveJSProperty('open', true);
-  await expect(dialog.locator('[data-archive-lightbox-img]')).toBeVisible();
+  const main = dialog.locator('[data-archive-lightbox-img]');
+  await expect(main).toBeVisible();
+  // Mede depois da carga: o fixture serve um PNG quadrado, que muda a altura da peça.
+  await expect
+    .poll(() => main.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+    .toBe(true);
   return page.evaluate(() => {
     const rect = (selector: string) =>
       document.querySelector(selector)?.getBoundingClientRect().toJSON() as Rect;

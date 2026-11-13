@@ -154,6 +154,14 @@ const t = ui(Astro.locals.locale);
       overflow-y: auto;
       overscroll-behavior: contain;
       display: flex;
+
+      // Com auxiliares a coluna rola: a barra fica reservada fora das imagens. O
+      // Firefox não soma a barra de `overflow: auto` à largura intrínseca e a
+      // desenharia por cima da peça.
+      &:has(.archive-lightbox__extra:not(:empty)) {
+        scrollbar-gutter: stable;
+      }
+
       flex-direction: column;
       gap: $images-gap;
 
@@ -226,6 +234,13 @@ const t = ui(Astro.locals.locale);
       width: var(--lightbox-image-width);
       max-width: none;
       height: auto;
+    }
+
+    // A principal nunca passa da altura máxima, mesmo com largura e altura do
+    // catálogo diferentes do arquivo (ou ausentes): encolhe dentro da caixa.
+    &__img {
+      max-height: $lightbox-max-height;
+      object-fit: contain;
     }
 
     // Botão de fechar do Figma: o X rosa compartilhado com a caixa de contato (#423).
@@ -473,8 +488,10 @@ const t = ui(Astro.locals.locale);
       setSize(img, payload);
     }
     // A coluna toma a largura em que a principal cabe inteira na altura máxima (#449).
-    if (payload.width && payload.height && payload.width > 0 && payload.height > 0) {
-      dialog.style.setProperty('--lightbox-ratio', String(payload.width / payload.height));
+    const width = positiveNumber(payload.width);
+    const height = positiveNumber(payload.height);
+    if (width && height) {
+      dialog.style.setProperty('--lightbox-ratio', String(width / height));
     } else {
       dialog.style.removeProperty('--lightbox-ratio');
     }

@@ -66,6 +66,14 @@ test.describe('Lightbox com auxiliares e descrição (#417)', () => {
     );
     await expect(description).toHaveCSS('white-space', 'pre-line');
     await expect(caption).toHaveCSS('background-color', 'rgb(255, 198, 248)');
+    // Mede depois da carga: o fixture serve um PNG quadrado, que muda a altura da peça.
+    await expect
+      .poll(() =>
+        dialog
+          .locator('[data-archive-lightbox-img]')
+          .evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)
+      )
+      .toBe(true);
     const columnBox = await box(page, '[data-archive-lightbox-images]');
     const imgBox = await box(page, '[data-archive-lightbox-img]');
     const captionBox = await caption.evaluate((el) => el.getBoundingClientRect().toJSON());

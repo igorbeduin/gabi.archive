@@ -63,6 +63,31 @@ function diffOf(path: string, lines: string[]): string {
   ].join('\n');
 }
 
+/**
+ * Repositório git temporário com `main` e autor configurados; apagado no fim, mesmo com falha.
+ * `run` roda o `git` dentro dele.
+ */
+function withTempRepo(
+  prefix: string,
+  body: (dir: string, run: (...args: string[]) => string) => void
+): void {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  const run = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  try {
+    run('init', '-q', '-b', 'main');
+    run('config', 'user.email', 't@t');
+    run('config', 'user.name', 't');
+    body(dir, run);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 describe('parseDiff', () => {
   it('lê arquivo, linhas acrescentadas e o número de cada uma no arquivo novo', () => {
     const diff = `${diffOf('src/a.ts', ['um', 'dois'])}\n${[
@@ -340,17 +365,7 @@ describe('literalHosts', () => {
 
 describe('readChanges (git de verdade)', () => {
   it('vê apagado, rename, acento, binário e link não rastreado; nunca lê o link', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'trama-risk-'));
-    const run = (...args: string[]) =>
-      execFileSync('git', args, {
-        cwd: dir,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-    try {
-      run('init', '-q', '-b', 'main');
-      run('config', 'user.email', 't@t');
-      run('config', 'user.name', 't');
+    withTempRepo('trama-risk-', (dir, run) => {
       mkdirSync(join(dir, 'src/worker'), { recursive: true });
       mkdirSync(join(dir, 'test'), { recursive: true });
       writeFileSync(join(dir, 'src/worker/auth.ts'), 'export const a = 1;\n');
@@ -376,9 +391,7 @@ describe('readChanges (git de verdade)', () => {
       });
       expect(files.find((f) => f.path === 'link.md')?.added).toEqual([]);
       expect(classifyRisk(files).level).toBe('alto');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   });
 
   it('--base recusa flag e valor que não é commit', () => {
@@ -757,17 +770,7 @@ describe('invariantes de segurança (#247)', () => {
   });
 
   it('git de verdade: teste citado vem do índice, e o CLAUDE.md pelo tipo e alvo', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'gabi-invariant-'));
-    const run = (...args: string[]) =>
-      execFileSync('git', args, {
-        cwd: dir,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-    try {
-      run('init', '-q', '-b', 'main');
-      run('config', 'user.email', 't@t');
-      run('config', 'user.name', 't');
+    withTempRepo('gabi-invariant-', (dir, run) => {
       writeFileSync(join(dir, 'AGENTS.md'), base);
       symlinkSync('AGENTS.md', join(dir, 'CLAUDE.md'));
       mkdirSync(join(dir, 'a'));
@@ -797,22 +800,57 @@ describe('invariantes de segurança (#247)', () => {
       rmSync(join(dir, 'AGENTS.md'));
       symlinkSync('CLAUDE.md', join(dir, 'AGENTS.md'));
       expect(readInvariantInputs(head, dir).section?.after).toBe(null);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   });
 });
 
 describe('configuração de conta é merge do dono (#297)', () => {
-  it('isAccountConfig reconhece os wrangler.* e nada mais', () => {
+  it('isAccountConfig reconhece os wrangler.* (com variantes) e os astro.config.*, e nada mais', () => {
     expect(isAccountConfig('apps/web/wrangler.jsonc')).toBe(true);
     expect(isAccountConfig('apps/admin/wrangler.toml')).toBe(true);
     expect(isAccountConfig('apps/novo/wrangler.json')).toBe(true);
     expect(isAccountConfig('wrangler.toml')).toBe(true);
-    expect(isAccountConfig('apps/web/astro.config.mjs')).toBe(false);
+    expect(isAccountConfig('apps/web/wrangler.production.toml')).toBe(true);
+    expect(isAccountConfig('apps/web/wrangler.staging.jsonc')).toBe(true);
     expect(isAccountConfig('apps/web/dist/server/wrangler.json.bak')).toBe(false);
     expect(isAccountConfig('docs/wrangler.md')).toBe(false);
     expect(isAccountConfig('apps/web/my-wrangler.toml')).toBe(false);
+    expect(isAccountConfig('apps/web/wrangler.production.md')).toBe(false);
+    expect(isAccountConfig('apps/web/astro.config.mjs')).toBe(true);
+    expect(isAccountConfig('apps/admin/astro.config.ts')).toBe(true);
+    expect(isAccountConfig('apps/web/astro.config.md')).toBe(false);
+    expect(isAccountConfig('apps/web/my-astro.config.mjs')).toBe(false);
+  });
+
+  it('flag de conta do wrangler num script de package.json dá accountConfig (#325)', () => {
+    const script = (path: string, line: string) =>
+      classifyRisk([{ path, status: 'M', added: [line] }]);
+    for (const line of [
+      '    "deploy": "wrangler deploy --var RUM_SAMPLE:0.5"',
+      '    "deploy": "npm run build && wrangler deploy --name outro-worker"',
+      '    "deploy": "wrangler deploy --compatibility-date=2026-11-01"',
+      '    "dev": "wrangler dev --var=A:1"',
+    ]) {
+      expect(script('apps/web/package.json', line).accountConfig).toBe(true);
+      expect(script('package.json', line).accountConfig).toBe(true);
+    }
+    for (const line of [
+      '    "wrangler": "^4.151.3"',
+      '    "pages:deploy": "wrangler pages deploy dist --project-name=gabi-archive-admin"',
+      '    "build": "astro build --name x"',
+      '    "deploy": "wrangler deploy --variant x"',
+    ]) {
+      expect('accountConfig' in script('apps/web/package.json', line)).toBe(false);
+    }
+    const flagLine = '"deploy": "wrangler deploy --var A:1"';
+    expect('accountConfig' in script('apps/web/README.md', flagLine)).toBe(false);
+    expect('accountConfig' in script('scripts/deploy.mjs', flagLine)).toBe(false);
+  });
+
+  it('classifyRisk dá accountConfig com o astro.config mudado (bindings do adapter, #325)', () => {
+    const risk = classifyRisk([{ path: 'apps/web/astro.config.mjs', status: 'M', added: [] }]);
+    expect(risk.accountConfig).toBe(true);
+    expect(risk.reasons.map((r) => r.why)).toContain('configuração de conta (merge do dono)');
   });
 
   it('classifyRisk dá accountConfig com o wrangler mudado ou apagado, e só com ele', () => {
@@ -833,19 +871,9 @@ describe('configuração de conta é merge do dono (#297)', () => {
   });
 
   it('git de verdade: um diff que só muda `vars` no wrangler.jsonc dá accountConfig', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'gabi-account-'));
-    const run = (...args: string[]) =>
-      execFileSync('git', args, {
-        cwd: dir,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
     const config = (value: string) =>
       `{\n  "name": "gabi-archive",\n  "vars": { "RUM_SAMPLE": "${value}" }\n}\n`;
-    try {
-      run('init', '-q', '-b', 'main');
-      run('config', 'user.email', 't@t');
-      run('config', 'user.name', 't');
+    withTempRepo('gabi-account-', (dir, run) => {
       mkdirSync(join(dir, 'apps/web'), { recursive: true });
       writeFileSync(join(dir, 'apps/web/wrangler.jsonc'), config('0.1'));
       run('add', '.');
@@ -856,8 +884,6 @@ describe('configuração de conta é merge do dono (#297)', () => {
       const risk = classifyRisk(readChanges(head, dir).files);
       expect(risk.accountConfig).toBe(true);
       expect(risk.review).toBe('completo');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   });
 });

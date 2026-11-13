@@ -446,11 +446,35 @@ export function invariantSignal(
 /**
  * Configuração de conta da Cloudflare (#297): bindings (`r2_buckets`, `ratelimits`,
  * `analytics_engine_datasets`…), `vars`, rotas e domínios, `compatibility_*`, `name` e
- * `workers_dev` vivem nos `wrangler.*`, e o merge os publica na conta pelo CI. Qualquer mudança
- * num `wrangler.*`, em qualquer pasta, conta (lado seguro): o PR é sempre merge do dono.
+ * `workers_dev` vivem nos `wrangler.*` (inclusive variantes como `wrangler.production.toml`,
+ * #325), e o merge os publica na conta pelo CI. O adapter do Cloudflare também acrescenta
+ * bindings a partir do `astro.config.*` (#325). Qualquer mudança num desses arquivos, em qualquer
+ * pasta, conta (lado seguro): o PR é sempre merge do dono.
  */
 export function isAccountConfig(path: string): boolean {
-  return /(?:^|\/)wrangler\.(?:json|jsonc|toml)$/.test(path);
+  return (
+    /(?:^|\/)wrangler(?:\.[^/]+)?\.(?:json|jsonc|toml)$/.test(path) ||
+    /(?:^|\/)astro\.config\.(?:mjs|cjs|js|mts|cts|ts)$/.test(path)
+  );
+}
+
+/**
+ * Flag do `wrangler` que muda a conta numa linha de script (#325): `--var`, `--name` e
+ * `--compatibility-date`, com espaço ou `=` depois. Só a linha acrescentada é vista: tirar a
+ * flag sem mexer em mais nada da linha não acende (o diff guarda só o que entra).
+ */
+const WRANGLER_ACCOUNT_FLAG = /\bwrangler\b.*\s--(?:var|name|compatibility-date)(?:[\s=]|$)/;
+
+/**
+ * Mudança de configuração de conta no arquivo (#297, #325): o caminho de `isAccountConfig` ou,
+ * num `package.json`, uma linha acrescentada que roda o `wrangler` com flag de conta.
+ */
+export function changesAccountConfig({ path, added }: ChangedFile): boolean {
+  if (isAccountConfig(path)) {
+    return true;
+  }
+  const isPackageJson = path === 'package.json' || path.endsWith('/package.json');
+  return isPackageJson && added.some((text) => WRANGLER_ACCOUNT_FLAG.test(text));
 }
 
 // --- Risco ------------------------------------------------------------------------------------
@@ -470,7 +494,7 @@ export interface Risk {
   review: 'rápido' | 'padrão' | 'completo';
   /** Mudança nas invariantes (#247): o roteiro casa este campo, nunca o texto do motivo. */
   securityInvariant?: InvariantSignal;
-  /** Configuração de conta nos `wrangler.*` (#297): merge do dono; o roteiro casa este campo. */
+  /** Configuração de conta (`wrangler.*`, `astro.config.*`, flags do `wrangler`; #297, #325): merge do dono; o roteiro casa este campo. */
   accountConfig?: true;
 }
 
@@ -502,7 +526,8 @@ export function classifyRisk(files: readonly ChangedFile[], inputs: InvariantInp
     };
   }
   const reasons: RiskReason[] = [];
-  for (const { path, added, status } of files) {
+  for (const file of files) {
+    const { path, added, status } = file;
     const deleted = status === 'D' ? ' (apagado)' : '';
     if (inPerimeter(path)) {
       reasons.push({ path, level: 'alto', why: `perímetro${deleted}` });
@@ -515,7 +540,7 @@ export function classifyRisk(files: readonly ChangedFile[], inputs: InvariantInp
     } else {
       reasons.push({ path, level: 'médio', why: `código ou configuração${deleted}` });
     }
-    if (isAccountConfig(path)) {
+    if (changesAccountConfig(file)) {
       reasons.push({ path, level: 'alto', why: 'configuração de conta (merge do dono)' });
     }
     if (isProse(path)) {
@@ -557,7 +582,7 @@ export function classifyRisk(files: readonly ChangedFile[], inputs: InvariantInp
     checks,
     review: level === 'alto' ? 'completo' : level === 'médio' ? 'padrão' : 'rápido',
     ...(signal ? { securityInvariant: signal } : {}),
-    ...(files.some(({ path }) => isAccountConfig(path)) ? { accountConfig: true as const } : {}),
+    ...(files.some(changesAccountConfig) ? { accountConfig: true as const } : {}),
   };
 }
 

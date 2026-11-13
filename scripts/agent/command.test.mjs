@@ -1841,13 +1841,17 @@ describe('merge do dono por pedido ou por configuração de conta (#297)', () =>
       step(5),
       /\(4\) O `npm run -s agent:risk` do `head\.sha` dá `accountConfig` `true` \(#297\)[^\n]*vale sempre, mesmo sem pedido/
     );
+    assert.match(
+      step(5),
+      /Nos casos \(3\) e \(4\), quando só eles se aplicam, não há ADR a trazer; com \(1\) ou \(2\), o ADR continua obrigatório\./
+    );
     assert.match(agents, /configuração de conta num `wrangler\.\*` ou pedido do dono/);
   });
 
   it('lote local: as duas regras levam a issue à lista de aprovação do publicar-lote', () => {
     assert.match(
       local,
-      /com `accountConfig` `true` \(o diff muda um `wrangler\.\*`\) ou com o dono pedindo "merge do dono" ou "sem auto-merge" num comentário dele na issue[^\n]*lista de aprovação do `\/publicar-lote`/
+      /com `accountConfig` `true` \(o diff muda um `wrangler\.\*`, um `astro\.config\.\*` ou uma flag de conta do `wrangler` num script, #325\) ou com o dono pedindo "merge do dono" ou "sem auto-merge" num comentário dele na issue[^\n]*lista de aprovação do `\/publicar-lote`/
     );
     assert.match(publish, /`accountConfig: true` ou "merge do dono \(pedido\)" \(#297\)/);
   });

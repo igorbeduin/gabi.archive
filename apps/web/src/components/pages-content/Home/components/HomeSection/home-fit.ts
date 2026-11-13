@@ -2,12 +2,10 @@
  * Escala de apresentação da Home (#330): o conjunto colagem + dica + menu tem tamanho fixo em px
  * "de desenho" (`HOME_SECTION_DEFAULTS` ou o layout salvo). No desktop, o `.home-shell` é sempre
  * apresentado em escala (transform em torno do centro): a maior escala ≤ 1 que cabe na janela,
- * vezes `HOME_FIT_FACTOR` (#375). No celular (até 768 px) não há escala.
+ * vezes `HOME_FIT_FACTOR` (#375). No celular vale a mesma escala (#312): a composição encolhe até
+ * caber inteira na tela, com o menu e a dica dentro dela.
  * O layout salvo não muda: a escala é só de apresentação.
  */
-
-/** Abaixo disto (`$bp-tablet`) a composição do celular é outra decisão (#312): sem escala. */
-export const HOME_FIT_MIN_VIEWPORT_PX = 768;
 
 /**
  * Fração da escala que cabe na janela usada na apresentação (#375): o dono escolheu ver a
@@ -79,10 +77,9 @@ function measureContent(shell: HTMLElement): HomeFitBox | null {
 
 export function fitHome(shell: HTMLElement): number {
   const content = measureContent(shell);
-  const scale =
-    content && window.innerWidth > HOME_FIT_MIN_VIEWPORT_PX
-      ? presentHomeScale(computeHomeFitScale(content, shell.clientWidth, shell.clientHeight))
-      : 1;
+  const scale = content
+    ? presentHomeScale(computeHomeFitScale(content, shell.clientWidth, shell.clientHeight))
+    : 1;
   if (scale < 1) {
     shell.style.setProperty(HOME_SCALE_VAR, String(scale));
     shell.style.transform = `scale(${scale})`;

@@ -56,7 +56,7 @@ export function applyHomeSection(el: HTMLElement, record: HomeSectionRecord): vo
   el.style.height = `${round(record.height)}px`;
   if (record.id === 'stage') {
     const width = record.width ?? HOME_SECTION_DEFAULTS.stage.width;
-    el.style.width = `${round(width ?? 1280)}px`;
+    el.style.width = `${round(width ?? 1920)}px`;
   }
 
   const yInput = el.querySelector<HTMLInputElement>('[data-home-section-y]');

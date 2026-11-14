@@ -126,3 +126,7 @@ export {
   type ShowcaseTextItem,
   ShowcaseTextItemSchema,
 } from './schemas';
+export {
+  SHOWCASE_SEO_DESCRIPTION_MAX_LENGTH,
+  showcaseSeoDescription,
+} from './showcase-description';

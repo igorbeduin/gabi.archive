@@ -276,7 +276,10 @@ export const ShowcaseCaseSchema = z.object({
   title: localized(z.string().min(1), z.string()),
   slug: ProjectSlugSchema,
   category: z.enum(['branding', 'trabalhos']),
-  /** Só SEO (#348): o texto visível da página vem dos itens `text` de `media`. */
+  /**
+   * Plano B da descrição de SEO (#348, #385): o texto visível da página vem dos itens `text` de
+   * `media`, e a descrição de SEO sai do primeiro deles (`showcaseSeoDescription`).
+   */
   description: LocalizedTextSchema.optional(),
   media: z.array(ShowcaseItemSchema),
   videoPreview: MediaKeySchema.optional(),

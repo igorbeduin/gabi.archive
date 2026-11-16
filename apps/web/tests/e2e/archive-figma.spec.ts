@@ -224,7 +224,7 @@ test.describe('Acervo como no Figma (#356)', () => {
     );
     expect(blur).toMatch(/blur\(/);
 
-    // "x" em fonte pixelada, num quadrado pequeno no canto superior direito visível da peça.
+    // "x" em fonte pixelada, num quadrado pequeno.
     const glyph = close.locator('.archive-lightbox__close-glyph');
     await expect(glyph).toHaveText('x');
     expect(await glyph.evaluate((el) => getComputedStyle(el).fontFamily)).toContain(
@@ -233,9 +233,6 @@ test.describe('Acervo como no Figma (#356)', () => {
     const closeBox = await close.evaluate((el) => el.getBoundingClientRect().toJSON());
     expect(Math.abs(closeBox.width - closeBox.height)).toBeLessThanOrEqual(1);
     expect(closeBox.width).toBeLessThanOrEqual(48);
-    expect(Math.abs(closeBox.right - imgBox.right)).toBeLessThanOrEqual(2);
-    expect(closeBox.top).toBeGreaterThanOrEqual(Math.max(0, imgBox.top) - 1);
-    expect(closeBox.top).toBeLessThanOrEqual(Math.max(0, imgBox.top) + 2);
 
     // A etiqueta rosa virou a caixa à direita da coluna (#417): reta e colada no
     // canto superior direito da peça (#449).
@@ -246,6 +243,10 @@ test.describe('Acervo como no Figma (#356)', () => {
     expect(capBox.left).toBeGreaterThanOrEqual(imgBox.right - 1);
     expect(Math.abs(capBox.top - imgBox.top)).toBeLessThanOrEqual(1);
     await expect(caption).toHaveCSS('border-radius', '0px');
+
+    // No desktop o "x" fica no canto superior direito da caixa rosa (#480).
+    expect(Math.abs(closeBox.right - capBox.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(closeBox.top - capBox.top)).toBeLessThanOrEqual(1);
 
     // Escape fecha e devolve o foco à peça.
     await page.keyboard.press('Escape');

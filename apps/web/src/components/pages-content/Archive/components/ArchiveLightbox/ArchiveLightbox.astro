@@ -5,10 +5,13 @@
  * - **Coluna das imagens**, no centro da tela e menor que ela (decisão do dono na #449, contra a
  *   peça de ~1018 px do Figma): a principal cabe inteira em até ~960 × ~820 px e, abaixo, vêm as
  *   auxiliares, na ordem do catálogo. Rola na vertical, com a barra rosa "anos 2000" ao lado da
- *   peça, e o "x" pixelado fica no canto superior direito da imagem.
+ *   peça.
  * - **Caixa rosa** de cantos retos, colada à direita da coluna e alinhada em cima: data, título e
  *   descrição (só texto). O conjunto coluna + caixa fica centralizado na tela. Abaixo de
  *   `$bp-desktop`, a caixa vai para baixo das imagens.
+ * - **"x" pixelado:** no desktop, no canto superior direito da caixa rosa (#480), fora da rolagem
+ *   dela; abaixo de `$bp-desktop`, no canto superior direito da imagem (a caixa pode estar fora
+ *   da tela ao abrir).
  *
  * Fecha no X, no fundo (fora da coluna e da caixa) ou com Escape. O `<dialog>` nativo cobre
  * o focus trap leve via showModal().
@@ -24,16 +27,17 @@ const t = ui(Astro.locals.locale);
   aria-label={t.archive.lightbox}
 >
   <figure class="archive-lightbox__shell" data-archive-lightbox-figure>
-    <div class="archive-lightbox__media" data-archive-lightbox-media>
-      <button
-        type="button"
-        class="archive-lightbox__close"
-        data-archive-lightbox-close
-        aria-label={t.archive.close}
-      >
-        <span class="archive-lightbox__close-glyph" aria-hidden="true">x</span>
-      </button>
+    <!-- No `__shell`, fora da caixa rosa: não rola junto com o texto dela (#480). -->
+    <button
+      type="button"
+      class="archive-lightbox__close"
+      data-archive-lightbox-close
+      aria-label={t.archive.close}
+    >
+      <span class="archive-lightbox__close-glyph" aria-hidden="true">x</span>
+    </button>
 
+    <div class="archive-lightbox__media" data-archive-lightbox-media>
       <!-- Focável para rolar com as setas e PageDown (#417). -->
       <div
         class="archive-lightbox__images"
@@ -82,6 +86,12 @@ const t = ui(Astro.locals.locale);
   );
   $lightbox-gap: 1rem;
   $images-gap: calc(#{$gutter} / 2);
+  // Caixa rosa (#480): o "x" (2,25rem, do `close-x-button`) fica no canto dela, por cima do
+  // padding; a data e o título reservam à direita o que ele entra no texto, mais um respiro.
+  $caption-padding-block: 0.75rem;
+  $caption-padding-inline: 1rem;
+  $close-size: 2.25rem;
+  $caption-close-reserve: calc(#{$close-size} - #{$caption-padding-inline} + 0.25rem);
 
   // Setinhas pixeladas de 7 × 4 em `$color-text-dark` (#1a1a1a).
   $arrow-up: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v1h1v1h1v1h1v1H0V3h1V2h1V1h1z' fill='%231a1a1a'/%3E%3C/svg%3E";
@@ -133,6 +143,7 @@ const t = ui(Astro.locals.locale);
     // Coluna e caixa lado a lado, alinhadas em cima; o dialog centraliza o
     // conjunto (#449).
     &__shell {
+      position: relative;
       margin: 0;
       display: flex;
       align-items: flex-start;
@@ -244,13 +255,13 @@ const t = ui(Astro.locals.locale);
     }
 
     // Botão de fechar do Figma: o X rosa compartilhado com a caixa de contato (#423).
-    // Preso à borda direita da imagem, não da coluna: a barra fica fora dele.
+    // Desktop (#480): no canto superior direito do conjunto, que é o da caixa rosa (ela
+    // fecha a linha e começa no topo). Fica fora da caixa para não rolar com o texto.
     &__close {
       @include close-x-button;
       position: absolute;
       top: 0;
-      left: var(--lightbox-image-width);
-      transform: translateX(-100%);
+      right: 0;
       z-index: 2;
     }
 
@@ -264,7 +275,7 @@ const t = ui(Astro.locals.locale);
       margin: 0;
       background: $color-bg-pink;
       color: $color-text-dark;
-      padding: 0.75rem 1rem;
+      padding: $caption-padding-block $caption-padding-inline;
       border-radius: 0;
       font-size: $text-sm;
       font-family: $font-body;
@@ -295,6 +306,13 @@ const t = ui(Astro.locals.locale);
       overflow-wrap: anywhere;
     }
 
+    // As linhas de cima ficam à esquerda do "x" (#480): a descrição começa abaixo dele
+    // (uma linha de título mais a margem dela passam dos 1,5rem que ele entra no texto).
+    &__date,
+    &__title {
+      padding-right: $caption-close-reserve;
+    }
+
     // Só texto (nunca HTML): as quebras de linha que a Gabi digitou no admin.
     &__description {
       margin: 0.5rem 0 0;
@@ -321,6 +339,12 @@ const t = ui(Astro.locals.locale);
         box-sizing: border-box;
       }
 
+      // "x" no canto superior direito da imagem, como antes da #480: a coluna começa
+      // depois do padding do `__shell` e ocupa a largura dele.
+      &__close {
+        top: $lightbox-gap;
+      }
+
       &__media {
         display: flex;
         flex-direction: column;
@@ -343,6 +367,11 @@ const t = ui(Astro.locals.locale);
         max-width: none;
         max-height: 40dvh;
         overflow-y: auto;
+      }
+
+      &__date,
+      &__title {
+        padding-right: 0;
       }
     }
   }

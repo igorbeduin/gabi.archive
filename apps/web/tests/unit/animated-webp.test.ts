@@ -74,6 +74,14 @@ describe('parseAnimatedWebp', () => {
     expect(parseAnimatedWebp(buffer)).toMatchObject({ width: 960, height: 960 });
     expect(file[20] & 0x10).toBe(0x10);
   });
+
+  it('o poster de DPR 1 (#390) é WebP parado com alpha, com metade do tamanho', () => {
+    const file = readFileSync(resolve(IMAGES, 'gabi-poster-480.webp'));
+    const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+    expect(parseAnimatedWebp(buffer)).toMatchObject({ width: 480, height: 480, delaysMs: [0] });
+    expect(file[20] & 0x10).toBe(0x10);
+    expect(file.byteLength).toBeLessThan(readFileSync(resolve(IMAGES, 'gabi-poster.webp')).length);
+  });
 });
 
 describe('isWebpUrl', () => {
@@ -117,6 +125,36 @@ describe('GifPlayback com WebP sem ImageDecoder', () => {
     controller.setPlaying(true);
     controller.dispose();
     expect(img.getAttribute('src')).toBe('/images/gabi-poster.webp');
+  });
+
+  it('tira o srcset e o sizes do poster enquanto toca e os devolve ao parar (#390)', () => {
+    const srcset = '/images/gabi-poster-480.webp 480w, /images/gabi-poster.webp 960w';
+    const sizes = 'min(740px, 38.5vw, 68.5vh)';
+    const host = document.createElement('div');
+    const img = document.createElement('img');
+    img.setAttribute('src', '/images/gabi-poster.webp');
+    img.setAttribute('srcset', srcset);
+    img.setAttribute('sizes', sizes);
+    img.dataset.gifSrc = '/images/gabi.webp';
+    host.appendChild(img);
+    document.body.appendChild(host);
+
+    const controller = bindGifPlayback(host, { playing: false });
+
+    controller.setPlaying(true);
+    expect(img.getAttribute('src')).toBe('/images/gabi.webp');
+    expect(img.hasAttribute('srcset')).toBe(false);
+    expect(img.hasAttribute('sizes')).toBe(false);
+
+    controller.setPlaying(false);
+    expect(img.getAttribute('src')).toBe('/images/gabi-poster.webp');
+    expect(img.getAttribute('srcset')).toBe(srcset);
+    expect(img.getAttribute('sizes')).toBe(sizes);
+
+    controller.setPlaying(true);
+    controller.dispose();
+    expect(img.getAttribute('srcset')).toBe(srcset);
+    expect(img.getAttribute('sizes')).toBe(sizes);
   });
 });
 
@@ -178,24 +216,73 @@ describe('createWebpFrameSource', () => {
     source.dispose();
   });
 
-  it('descarta o quadro velho que chega depois do novo e fecha todos', async () => {
+  it('com um decode lento, deixa no máximo um em voo e decodifica só o último pedido (#390)', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200, 200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+
+    source.draw(ctx, 1);
+    source.draw(ctx, 2);
+    source.draw(ctx, 3);
+    // Os pedidos 2 e 3 chegaram com o 1 em voo: nenhum decode novo.
+    expect(fake.pending.map((p) => p.frameIndex)).toEqual([1]);
+
+    fake.pending[0]?.resolve();
+    await flush();
+    // O 1 já não é o pedido: não pinta, e o último pedido (3) vai ao decodificador; o 2, nunca.
+    expect(drawn).toEqual([]);
+    expect(fake.pending.map((p) => p.frameIndex)).toEqual([1, 3]);
+
+    fake.pending[1]?.resolve();
+    await flush();
+    expect(drawn).toEqual([3]);
+    expect(fake.pending).toHaveLength(2);
+
+    // Sem decode em voo, o próximo pedido vai direto ao decodificador.
+    source.draw(ctx, 2);
+    expect(fake.pending.map((p) => p.frameIndex)).toEqual([1, 3, 2]);
+    fake.pending[2]?.resolve();
+    await flush();
+    expect(drawn).toEqual([3, 2]);
+
+    source.dispose();
+    for (const frame of fake.frames) {
+      expect(frame.close).toHaveBeenCalled();
+    }
+  });
+
+  it('segue para o último pedido mesmo quando o decode em voo falha', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    source.draw(ctx, 1);
+    source.draw(ctx, 2);
+    fake.pending[0]?.reject(new Error('quadro corrompido'));
+    await flush();
+    expect(fake.pending.map((p) => p.frameIndex)).toEqual([1, 2]);
+
+    fake.pending[1]?.resolve();
+    await flush();
+    expect(drawn).toEqual([2]);
+    errorSpy.mockRestore();
+    source.dispose();
+  });
+
+  it('não pede outro quadro depois do dispose', async () => {
     const fake = installFakeDecoder();
     const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200, 200]), (d) => d);
     const { ctx, drawn } = fakeCtx();
 
     source.draw(ctx, 1);
     source.draw(ctx, 2);
-    fake.pending[1]?.resolve();
-    await flush();
+    source.dispose();
     fake.pending[0]?.resolve();
     await flush();
 
-    expect(drawn).toEqual([2]);
-    // O quadro 0 pré-decodificado (nunca pintado) fecha no dispose.
-    source.dispose();
-    for (const frame of fake.frames) {
-      expect(frame.close).toHaveBeenCalled();
-    }
+    expect(fake.pending).toHaveLength(1);
+    expect(drawn).toEqual([]);
   });
 
   it('não pinta depois do dispose e fecha o decodificador', async () => {
@@ -222,6 +309,21 @@ describe('createWebpFrameSource', () => {
     expect(fake.isClosed()).toBe(true);
   });
 
+  it('fecha o quadro 0 pré-decodificado mesmo quando pintá-lo lança erro', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200]), (d) => d);
+    const ctx = {
+      clearRect: vi.fn(),
+      drawImage: vi.fn(() => {
+        throw new Error('canvas perdido');
+      }),
+    } as unknown as CanvasRenderingContext2D;
+
+    expect(() => source.draw(ctx, 0)).toThrow('canvas perdido');
+    expect(fake.frames[0]?.close).toHaveBeenCalled();
+    source.dispose();
+  });
+
   it('fecha o quadro mesmo quando pintar lança erro', async () => {
     const fake = installFakeDecoder();
     const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200]), (d) => d);
@@ -238,6 +340,9 @@ describe('createWebpFrameSource', () => {
     await flush();
 
     expect(fake.frames[1]?.close).toHaveBeenCalled();
+    // O erro do canvas tem mensagem própria, separada da falha de decodificação.
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]?.[0]).toMatch(/falha ao pintar/);
     errorSpy.mockRestore();
     source.dispose();
   });

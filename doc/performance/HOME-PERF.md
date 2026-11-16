@@ -49,7 +49,9 @@ After `perf/home-page-optimizations` (recompressed GIF + posters + lazy decode):
 | `gabi-poster.webp` / `flores-poster.webp` | ~20–45 KB | boot `<img>` only |
 
 Depois da #29, o retrato central é `gabi.webp` (~860 KB, 960 × 960, 18 quadros de 200 ms,
-WebP animado com alpha, vindo do Figma) com `gabi-poster.webp` (~56 KB, primeiro quadro, alpha).
+WebP animado com alpha, vindo do Figma) com o poster do primeiro quadro, com alpha, em `srcset`
+(#390), por largura com o `sizes` da peça na tela: `gabi-poster-480.webp` (~23 KB) quando a peça
+cabe em 480 px de dispositivo (ex.: 1280 × 657 em DPR 1) e `gabi-poster.webp` (~56 KB, 960 px) no resto.
 O `GifPlayback` decodifica um quadro por vez com o `ImageDecoder` (sem guardar os 18 na memória);
 sem `ImageDecoder`, o próprio `<img>` toca o WebP. O `gabi.gif` saiu.
 

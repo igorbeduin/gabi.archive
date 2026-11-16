@@ -63,13 +63,13 @@ projetos/
   "cover": "escolhida.jpg",
   "media": [
     { "file": "02-papelaria.png" },
-    { "file": "01-cartao.png", "fullWidth": false }
+    { "file": "01-cartao.png" }
   ],
   "hidden": false
 }
 ```
 
-`media` dita quais arquivos entram na página e em que ordem. `hidden: true` mantém a pasta e deixa o projeto fora do ar.
+`media` dita quais arquivos entram na página e em que ordem. Toda mídia do case ocupa a largura inteira, de ponta a ponta (#357): não há opção de largura. O campo `fullWidth` é obsoleto (#374); num `projeto.json` ou num `showcase/<slug>.json` antigo ele é aceito e ignorado, e nem o ingest nem o admin o gravam mais. `hidden: true` mantém a pasta e deixa o projeto fora do ar.
 
 ### `archive/` — o Acervo inteiro
 

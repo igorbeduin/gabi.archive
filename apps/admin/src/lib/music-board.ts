@@ -6,22 +6,42 @@ import {
   resolveMediaUrl,
   slugify,
 } from '@gabi/catalog';
+// Imports relativos, como o `colagens-board.ts`: o teste unitário importa o markup daqui.
+import { type BaseVersion, deleteMedia, putCatalog, uploadMedia } from './admin-api';
 import {
-  type BaseVersion,
-  deleteMedia,
-  putCatalog,
-  reindexDatabase,
-  uploadMedia,
-} from '@lib/admin-api';
-import { escapeHtml, moveId, showToast, uniqueId } from '@lib/board-ui';
-import { documentVersion } from '@lib/document-version';
-import { musicExtFromFile, readAudioDuration } from '@lib/media-keys';
-import { reindexAfterSave } from './index-update';
+  bindAdminDialog,
+  DIALOG_STEP_BUTTONS,
+  dialogHeadMarkup,
+  dialogNavMarkup,
+  dialogOrderMarkup,
+} from './admin-dialog';
+import { escapeHtml, showToast, uniqueId } from './board-ui';
+import {
+  countListChanges,
+  type DataTableColumn,
+  dataTableMarkup,
+  pieceCellMarkup,
+  positionLabel,
+} from './data-table';
+import { documentVersion } from './document-version';
+import { musicExtFromFile, readAudioDuration } from './media-keys';
+import {
+  focusRow,
+  moveInDialog,
+  requireEl,
+  rowAfterRemoval,
+  saveAndPrune,
+  setR2Status,
+  stepInDialog,
+  syncSaveControls,
+} from './table-board';
 
 /**
- * Board of the site-wide player (#39). Unlike the other boards, removing or
- * replacing a track deletes its bytes after the save: the player reads the
- * manifest at runtime, so nothing published still points at the old key.
+ * Quadro da Música (#39, #413): tabela na largura toda e edição da faixa num modal, no padrão do
+ * Acervo (#379). Diferente dos outros quadros, tirar ou trocar uma faixa apaga os bytes dela
+ * depois do save: o player lê o manifesto em runtime, então nada publicado aponta mais para a
+ * chave antiga. O markup é puro (sem DOM), para o teste unitário; o modal só edita o estado
+ * local, e o Salvar do cabeçalho grava no R2.
  */
 
 export const MODE_LABELS: Record<MusicMode, string> = {
@@ -30,13 +50,15 @@ export const MODE_LABELS: Record<MusicMode, string> = {
   single: 'Uma faixa em loop',
 };
 
-function requireEl(root: HTMLElement, selector: string): HTMLElement {
-  const el = root.querySelector(selector);
-  if (!(el instanceof HTMLElement)) {
-    throw new Error(`Missing ${selector}`);
-  }
-  return el;
-}
+export const MUSIC_COLUMNS: readonly DataTableColumn[] = [
+  { label: 'Nº', className: 'data-table__num' },
+  { label: 'Faixa' },
+  { label: 'Duração', className: 'data-table__num' },
+  { label: 'Crédito' },
+];
+
+/** Id do título do modal (o `labelledby` do `AdminDialog` no `MusicBoard.astro`). */
+export const MUSIC_DIALOG_TITLE_ID = 'music-dialog-title';
 
 function emptyManifest(): MusicManifest {
   return { version: 1, catalog: 'music', mode: 'loop', order: [], items: {} };
@@ -66,6 +88,52 @@ export function titleFromFileName(name: string): string {
   return base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Faixa';
 }
 
+/** Alterações da lista (#379) e mais uma se o modo de reprodução mudou. */
+export function musicChangeCount(base: MusicManifest, current: MusicManifest): number {
+  return countListChanges(base, current) + (base.mode === current.mode ? 0 : 1);
+}
+
+/** Linha da tabela: Nº, Faixa (título e artista), Duração (m:ss) e Crédito. */
+export function musicRowMarkup(
+  track: MusicTrack,
+  position: number,
+  selected: boolean,
+  playsAlone = false
+): string {
+  const meta = (track.artist || 'Sem artista') + (playsAlone ? ' · toca sozinha' : '');
+  return [
+    `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${escapeHtml(track.id)}">`,
+    `<td class="data-table__num">${position}</td>`,
+    pieceCellMarkup(escapeHtml(track.id), escapeHtml(track.title), '', '', escapeHtml(meta)),
+    `<td class="data-table__num">${formatDuration(track.duration)}</td>`,
+    `<td${track.credit ? '' : ' class="data-table__none"'}>${escapeHtml(track.credit || 'Sem crédito')}</td>`,
+    '</tr>',
+  ].join('');
+}
+
+/** Ficha da faixa no modal: posição, ↑ ↓ e Tirar faixa; o player, os campos, a duração e o arquivo. */
+export function musicDialogMarkup(track: MusicTrack, order: readonly string[]): string {
+  const src = trackUrl(track);
+  const input = (field: string, label: string, value = '') =>
+    `<label class="inspector__label">${label}<input type="text" data-field="${field}" value="${escapeHtml(value)}" /></label>`;
+  return [
+    '<form class="inspector" data-inspector-form>',
+    dialogHeadMarkup(MUSIC_DIALOG_TITLE_ID, track.title),
+    dialogOrderMarkup(positionLabel(order, track.id), 'Tirar faixa'),
+    src
+      ? `<audio class="inspector__audio" controls preload="none" src="${escapeHtml(src)}"></audio>`
+      : '',
+    input('title', 'Título', track.title),
+    input('artist', 'Artista', track.artist),
+    input('credit', 'Crédito / licença', track.credit),
+    `<p class="inspector__hint">Duração ${formatDuration(track.duration)} · <code>${escapeHtml(track.key)}</code></p>`,
+    '<label class="inspector__label">Trocar arquivo',
+    '<input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" data-field="file" /></label>',
+    dialogNavMarkup(DIALOG_STEP_BUTTONS),
+    '</form>',
+  ].join('');
+}
+
 function musicObjectKey(id: string, ext: 'mp3' | 'ogg'): string {
   return `music/${slugify(id)}-${Date.now().toString(36)}.${ext}`;
 }
@@ -89,121 +157,162 @@ async function loadManifest(): Promise<{ manifest: MusicManifest; version: BaseV
   return { manifest: parseMusicManifest(raw), version: await documentVersion(raw) };
 }
 
+type Action = () => void | Promise<void>;
+
 export async function mountMusicBoard(root: HTMLElement): Promise<void> {
-  let loadError = false;
-  let manifest: MusicManifest = emptyManifest();
+  let manifest: MusicManifest | null = null;
+  /** O que o R2 tinha na carga ou no último save: a base da contagem de alterações. */
+  let baseline: MusicManifest | null = null;
   /** Versão do manifesto que esta aba carregou ou salvou por último (#93). */
   let baseVersion: BaseVersion = null;
+  /** Faixa aberta no modal. */
   let selectedId: string | null = null;
-  let dirty = false;
+  /** Linha que abriu o modal: o foco volta para ela ao fechar. */
+  let openerId: string | null = null;
   let saving = false;
+  let savedOnce = false;
   let uploading = 0;
-  /** Keys removed or replaced since the last save; deleted once the save lands. */
+  /** Save que deixou arquivos antigos no bucket ou o índice sem atualizar: o Salvar fica ligado. */
+  let pendingPrune = false;
+  /** Chaves tiradas ou trocadas desde o último save; saem do bucket quando o save entra. */
   const pendingDeletes = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
   const inspectorEl = requireEl(root, '[data-inspector]');
+  // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
+  const dialog = bindAdminDialog(requireEl<HTMLDialogElement>(root, '[data-track-dialog]'), () => {
+    const back = openerId;
+    selectedId = null;
+    openerId = null;
+    inspectorEl.innerHTML = '';
+    renderList();
+    focusRow(listEl, back);
+  });
+  const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
+  const saveStatus = requireEl(root, '[data-save-status]');
+  const modeSelect = requireEl<HTMLSelectElement>(root, '[data-field="mode"]');
+  const uploadInput = requireEl<HTMLInputElement>(root, '[data-upload-input]');
   const countEl = root.querySelector('[data-total-count]');
-  const saveBtn = root.querySelector('[data-action="save"]');
-  const modeSelect = root.querySelector('[data-field="mode"]');
-  const uploadInput = root.querySelector('[data-upload-input]');
+  const r2StatusEl = root.querySelector('[data-r2-status]');
 
-  function syncControls() {
-    if (saveBtn instanceof HTMLButtonElement) {
-      saveBtn.disabled = saving || uploading > 0 || !dirty || loadError;
-    }
-    if (modeSelect instanceof HTMLSelectElement) {
+  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
+
+  function syncSaveState() {
+    modeSelect.disabled = !manifest;
+    uploadInput.disabled = !manifest;
+    if (manifest) {
       modeSelect.value = manifest.mode;
-      modeSelect.disabled = loadError;
     }
-    if (uploadInput instanceof HTMLInputElement) {
-      uploadInput.disabled = loadError;
-    }
-  }
-
-  function markDirty(next = true) {
-    dirty = next;
-    syncControls();
-  }
-
-  async function reload() {
-    try {
-      ({ manifest, version: baseVersion } = await loadManifest());
-      loadError = false;
-    } catch {
-      loadError = true;
-      manifest = emptyManifest();
-      selectedId = null;
-    }
+    syncSaveControls(saveBtn, saveStatus, {
+      changes: manifest && baseline ? musicChangeCount(baseline, manifest) : 0,
+      saving: saving || uploading > 0,
+      loaded: Boolean(manifest),
+      pendingPrune,
+      savedOnce,
+    });
   }
 
   function renderList() {
+    const current = manifest;
+    if (!current) {
+      return;
+    }
     if (countEl) {
-      countEl.textContent = String(loadError ? 0 : manifest.order.length);
+      countEl.textContent = String(current.order.length);
     }
-    if (loadError) {
-      listEl.innerHTML = `<div class="board__error">Não foi possível carregar a música do R2. <button type="button" data-action="retry">Tentar de novo</button></div>`;
-      return;
-    }
-    if (manifest.order.length === 0) {
-      listEl.innerHTML = `<div class="board__empty" data-music-empty>Nenhuma faixa. Envie arquivos .mp3 ou .ogg — o player do site só aparece com pelo menos uma.</div>`;
-      return;
-    }
-    listEl.innerHTML = manifest.order
+    const rows = current.order
       .map((id, index) => {
-        const track = manifest.items[id];
-        if (!track) {
-          return '';
-        }
-        const selected = id === selectedId ? ' is-selected' : '';
-        const first = manifest.mode === 'single' && index === 0 ? ' · toca sozinha' : '';
-        return `<article class="board__card board__card--track${selected}" data-item="${escapeHtml(id)}">
-          <button type="button" class="board__card-hit" data-action="select" data-id="${escapeHtml(id)}">
-            <span class="board__card-index">${index + 1}</span>
-            <h2 class="board__card-title" data-item-title>${escapeHtml(track.title)}</h2>
-            <p class="board__card-meta">${escapeHtml(track.artist || 'Sem artista')} · ${formatDuration(track.duration)}${first}</p>
-          </button>
-          <div class="board__card-actions">
-            <button type="button" data-action="move-up" data-id="${escapeHtml(id)}" aria-label="Mover para cima">↑</button>
-            <button type="button" data-action="move-down" data-id="${escapeHtml(id)}" aria-label="Mover para baixo">↓</button>
-          </div>
-        </article>`;
+        const track = current.items[id];
+        return track
+          ? musicRowMarkup(
+              track,
+              index + 1,
+              id === selectedId,
+              current.mode === 'single' && index === 0
+            )
+          : '';
       })
       .join('');
+    listEl.innerHTML = dataTableMarkup({
+      caption: 'Faixas do player do site, na ordem de reprodução',
+      columns: MUSIC_COLUMNS,
+      rows,
+      emptyLabel:
+        'Nenhuma faixa. Envie arquivos .mp3 ou .ogg — o player do site só aparece com pelo menos uma.',
+    });
   }
 
-  function renderInspector() {
-    const track = selectedId ? manifest.items[selectedId] : null;
-    if (!track) {
-      inspectorEl.innerHTML = `<div class="inspector__empty" data-inspector-empty>
-        <p>Selecione uma faixa ou envie novas.</p>
-      </div>`;
+  /** Tudo o que depende da lista: tabela e Salvar. */
+  function refresh() {
+    renderList();
+    syncSaveState();
+  }
+
+  /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
+  function renderInspector(focusAction?: string) {
+    const track = manifest && selectedId ? manifest.items[selectedId] : null;
+    inspectorEl.innerHTML = track && manifest ? musicDialogMarkup(track, manifest.order) : '';
+    if (focusAction) {
+      inspectorEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
+    }
+  }
+
+  function openTrack(id: string) {
+    if (!manifest?.items[id]) {
       return;
     }
-    const src = trackUrl(track);
-    inspectorEl.innerHTML = `<form class="inspector" data-inspector-form>
-      ${src ? `<audio class="inspector__audio" controls preload="none" src="${escapeHtml(src)}"></audio>` : ''}
-      <label class="inspector__label">Título
-        <input type="text" data-field="title" value="${escapeHtml(track.title)}" />
-      </label>
-      <label class="inspector__label">Artista
-        <input type="text" data-field="artist" value="${escapeHtml(track.artist || '')}" />
-      </label>
-      <label class="inspector__label">Crédito / licença
-        <input type="text" data-field="credit" value="${escapeHtml(track.credit || '')}" />
-      </label>
-      <label class="inspector__label">Trocar arquivo
-        <input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" data-field="file" />
-      </label>
-      <p class="inspector__hint">${formatDuration(track.duration)} · <code>${escapeHtml(track.key)}</code></p>
-      <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar</button>
-    </form>`;
+    selectedId = id;
+    renderInspector();
+    renderList();
+    if (!dialog.isOpen) {
+      openerId = id;
+      dialog.open();
+    }
   }
 
-  function select(id: string | null) {
-    selectedId = id;
+  function moveTrack(dir: -1 | 1) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    if (!next) {
+      return;
+    }
+    manifest = { ...manifest, order: next };
+    refresh();
+    toast('Ordem atualizada.');
+  }
+
+  function step(dir: -1 | 1, action: string) {
+    if (!manifest || !selectedId) {
+      return;
+    }
+    const next = stepInDialog(manifest.order, manifest.order, selectedId, dir, toast);
+    if (!next) {
+      return;
+    }
+    selectedId = next;
+    renderInspector(action);
     renderList();
-    renderInspector();
+  }
+
+  function removeOpenTrack() {
+    const track = manifest && selectedId ? manifest.items[selectedId] : null;
+    if (!manifest || !track) {
+      return;
+    }
+    if (!window.confirm(`Tirar “${track.title}” da lista? O arquivo sai do bucket ao salvar.`)) {
+      return;
+    }
+    // O foco volta para a faixa que ficou no lugar da tirada.
+    openerId = rowAfterRemoval(manifest.order, track.id);
+    const items = { ...manifest.items };
+    delete items[track.id];
+    pendingDeletes.add(track.key);
+    manifest = { ...manifest, order: manifest.order.filter((entry) => entry !== track.id), items };
+    dialog.close();
+    refresh();
+    toast('Faixa removida da lista. Salve para apagar do bucket.');
   }
 
   async function uploadTrackFile(file: File, id: string) {
@@ -217,38 +326,51 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     return { key, ext, duration };
   }
 
-  async function addFiles(files: File[]) {
+  /** Envio de arquivo: o Salvar fica desligado até o upload acabar. */
+  async function whileUploading(task: () => Promise<void>) {
     uploading += 1;
-    syncControls();
-    let added = 0;
+    syncSaveState();
     try {
-      for (const file of files) {
-        const taken = new Set(Object.keys(manifest.items));
-        const title = titleFromFileName(file.name);
-        const id = uniqueId(slugify(title), taken);
-        try {
-          showToast(root, `Enviando ${file.name}…`);
-          const { key, ext, duration } = await uploadTrackFile(file, id);
-          const track: MusicTrack = { id, key, ext, title, ...(duration ? { duration } : {}) };
-          manifest = {
-            ...manifest,
-            order: [...manifest.order, id],
-            items: { ...manifest.items, [id]: track },
-          };
-          added += 1;
-          markDirty();
-          renderList();
-        } catch (err) {
-          showToast(root, err instanceof Error ? err.message : `Falha ao enviar ${file.name}.`);
-        }
-      }
+      await task();
     } finally {
       uploading -= 1;
-      syncControls();
+      syncSaveState();
     }
+  }
+
+  async function addFiles(files: File[]) {
+    let added = 0;
+    await whileUploading(async () => {
+      for (const file of files) {
+        if (!manifest) {
+          return;
+        }
+        const title = titleFromFileName(file.name);
+        const baseId = uniqueId(slugify(title), new Set(Object.keys(manifest.items)));
+        try {
+          toast(`Enviando ${file.name}…`);
+          const { key, ext, duration } = await uploadTrackFile(file, baseId);
+          // Relê a lista depois do envio: o modo, a ordem e as faixas podem ter mudado nele.
+          const latest = manifest;
+          if (!latest) {
+            return;
+          }
+          const id = uniqueId(baseId, new Set(Object.keys(latest.items)));
+          const track: MusicTrack = { id, key, ext, title, ...(duration ? { duration } : {}) };
+          manifest = {
+            ...latest,
+            order: [...latest.order, id],
+            items: { ...latest.items, [id]: track },
+          };
+          added += 1;
+          refresh();
+        } catch (err) {
+          toast(err instanceof Error ? err.message : `Falha ao enviar ${file.name}.`);
+        }
+      }
+    });
     if (added > 0) {
-      showToast(
-        root,
+      toast(
         added === 1
           ? 'Faixa enviada. Salve para publicar.'
           : `${added} faixas enviadas. Salve para publicar.`
@@ -257,136 +379,133 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   }
 
   async function replaceFile(track: MusicTrack, file: File) {
-    uploading += 1;
-    syncControls();
-    try {
-      const { key, ext, duration } = await uploadTrackFile(file, track.id);
-      pendingDeletes.add(track.key);
-      pendingDeletes.delete(key);
-      track.key = key;
-      track.ext = ext;
-      if (duration) {
-        track.duration = duration;
-      } else {
-        delete track.duration;
+    await whileUploading(async () => {
+      try {
+        const { key, ext, duration } = await uploadTrackFile(file, track.id);
+        // A faixa pode ter saído da lista durante o envio: o arquivo novo sai do bucket no save.
+        if (manifest?.items[track.id] !== track) {
+          pendingDeletes.add(key);
+          return;
+        }
+        pendingDeletes.add(track.key);
+        pendingDeletes.delete(key);
+        track.key = key;
+        track.ext = ext;
+        if (duration) {
+          track.duration = duration;
+        } else {
+          delete track.duration;
+        }
+        if (track.id === selectedId) {
+          renderInspector();
+        }
+        refresh();
+        toast('Arquivo trocado. Salve para publicar.');
+      } catch (err) {
+        toast(err instanceof Error ? err.message : 'Falha ao enviar.');
       }
-      markDirty();
-      renderList();
-      renderInspector();
-      showToast(root, 'Arquivo trocado. Salve para publicar.');
-    } catch (err) {
-      showToast(root, err instanceof Error ? err.message : 'Falha ao enviar.');
-    } finally {
-      uploading -= 1;
-      syncControls();
+    });
+  }
+
+  /** Apaga do bucket as faixas tiradas ou trocadas; devolve as chaves que ficaram. */
+  async function deleteRemoved(saved: MusicManifest): Promise<string[]> {
+    const live = new Set(Object.values(saved.items).map((track) => track.key));
+    const failed: string[] = [];
+    for (const key of [...pendingDeletes]) {
+      if (live.has(key)) {
+        pendingDeletes.delete(key);
+        continue;
+      }
+      try {
+        await deleteMedia(key);
+        pendingDeletes.delete(key);
+      } catch {
+        failed.push(key);
+      }
     }
+    return failed;
   }
 
   async function save() {
-    if (saving || loadError || uploading > 0) {
+    const current = manifest;
+    if (saving || uploading > 0 || !current) {
       return;
     }
     saving = true;
-    syncControls();
-    try {
-      parseMusicManifest(manifest);
-      baseVersion = await putCatalog('music', manifest, baseVersion);
-      // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
-      await reindexAfterSave(reindexDatabase);
-      markDirty(false);
+    syncSaveState();
+    const retry = await saveAndPrune(
+      async () => {
+        parseMusicManifest(current);
+        baseVersion = await putCatalog('music', current, baseVersion);
+        baseline = structuredClone(current);
+        savedOnce = true;
+      },
+      () => deleteRemoved(current),
+      toast
+    );
+    pendingPrune = retry ?? pendingPrune;
+    saving = false;
+    syncSaveState();
+  }
 
-      const live = new Set(Object.values(manifest.items).map((track) => track.key));
-      const failed: string[] = [];
-      for (const key of [...pendingDeletes]) {
-        if (live.has(key)) {
-          pendingDeletes.delete(key);
-          continue;
-        }
-        try {
-          await deleteMedia(key);
-          pendingDeletes.delete(key);
-        } catch {
-          failed.push(key);
-        }
+  async function load() {
+    try {
+      ({ manifest, version: baseVersion } = await loadManifest());
+      baseline = structuredClone(manifest);
+      pendingPrune = false;
+      setR2Status(r2StatusEl, true);
+      refresh();
+    } catch {
+      manifest = null;
+      baseline = null;
+      selectedId = null;
+      setR2Status(r2StatusEl, false);
+      if (countEl) {
+        countEl.textContent = '0';
       }
-      renderList();
-      showToast(
-        root,
-        failed.length
-          ? `Salvo. ${failed.length} arquivo(s) antigo(s) não saíram do bucket; salve de novo para tentar.`
-          : 'Salvo no R2. O site já toca a lista nova.'
-      );
-      if (failed.length) {
-        markDirty();
-      }
-    } catch (err) {
-      showToast(root, err instanceof Error ? err.message : 'Falha ao salvar.');
-    } finally {
-      saving = false;
-      syncControls();
+      listEl.innerHTML =
+        '<div class="board__error">Não foi possível carregar a música do R2. <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>';
+      syncSaveState();
     }
   }
 
-  root.addEventListener('click', async (event) => {
-    const target = (event.target as HTMLElement).closest('[data-action]');
-    if (!(target instanceof HTMLElement)) {
-      return;
-    }
-    const action = target.dataset.action;
-    const id = target.dataset.id || selectedId;
+  const actions: Record<string, Action> = {
+    'move-up': () => moveTrack(-1),
+    'move-down': () => moveTrack(1),
+    prev: () => step(-1, 'prev'),
+    next: () => step(1, 'next'),
+    delete: removeOpenTrack,
+    save,
+  };
 
-    if (action === 'retry') {
-      await reload();
-      markDirty(false);
-      renderList();
-      renderInspector();
-      return;
-    }
-    if (action === 'select' && id) {
-      select(id);
-      return;
-    }
-    if ((action === 'move-up' || action === 'move-down') && id && !loadError) {
-      const next = moveId(manifest.order, id, action === 'move-up' ? -1 : 1);
-      if (next !== manifest.order) {
-        manifest = { ...manifest, order: next };
-        markDirty();
-        renderList();
+  root.addEventListener('click', (event) => {
+    const el = event.target as HTMLElement;
+    const target = el.closest('[data-action]');
+    if (target instanceof HTMLElement) {
+      const action = target.dataset.action ?? '';
+      if (action === 'retry') {
+        void load();
+      } else if (action === 'select') {
+        openTrack(target.dataset.id ?? '');
+      } else if (manifest && actions[action]) {
+        void actions[action]();
       }
       return;
     }
-    if (action === 'delete' && selectedId) {
-      const track = manifest.items[selectedId];
-      if (
-        !track ||
-        !window.confirm(`Apagar “${track.title}”? O arquivo sai do bucket ao salvar.`)
-      ) {
-        return;
-      }
-      const items = { ...manifest.items };
-      delete items[selectedId];
-      pendingDeletes.add(track.key);
-      manifest = {
-        ...manifest,
-        order: manifest.order.filter((entry) => entry !== selectedId),
-        items,
-      };
-      markDirty();
-      select(null);
-      showToast(root, 'Faixa removida da lista. Salve para apagar do bucket.');
-      return;
-    }
-    if (action === 'save') {
-      await save();
+    // A linha inteira abre a faixa; o botão da coluna Faixa é o caminho do teclado.
+    const row = el.closest('tr[data-item]');
+    if (row instanceof HTMLElement && row.dataset.item) {
+      openTrack(row.dataset.item);
     }
   });
 
+  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
+
   root.addEventListener('change', async (event) => {
     const field = event.target;
-    if (field instanceof HTMLSelectElement && field.dataset.field === 'mode') {
-      manifest = { ...manifest, mode: field.value as MusicMode };
-      markDirty();
-      renderList();
+    if (field === modeSelect && manifest) {
+      manifest = { ...manifest, mode: modeSelect.value as MusicMode };
+      refresh();
       return;
     }
     if (!(field instanceof HTMLInputElement) || field.type !== 'file') {
@@ -397,14 +516,13 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     if (files.length === 0) {
       return;
     }
-    if (field.matches('[data-upload-input]')) {
+    if (field === uploadInput) {
       await addFiles(files);
       return;
     }
-    const track = selectedId ? manifest.items[selectedId] : null;
-    const file = files[0];
-    if (track && file && field.dataset.field === 'file') {
-      await replaceFile(track, file);
+    const track = selectedId && manifest ? manifest.items[selectedId] : null;
+    if (track && files[0] && field.dataset.field === 'file') {
+      await replaceFile(track, files[0]);
     }
   });
 
@@ -413,7 +531,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     if (!(field instanceof HTMLInputElement) || field.type === 'file') {
       return;
     }
-    const track = selectedId ? manifest.items[selectedId] : null;
+    const track = selectedId && manifest ? manifest.items[selectedId] : null;
     const name = field.dataset.field;
     if (!track || (name !== 'title' && name !== 'artist' && name !== 'credit')) {
       return;
@@ -421,20 +539,18 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     const value = field.value;
     if (name === 'title') {
       track.title = value || track.id;
+      const heading = inspectorEl.querySelector('[data-dialog-title]');
+      if (heading) {
+        heading.textContent = track.title;
+      }
     } else if (value.trim()) {
       track[name] = value;
     } else {
       delete track[name];
     }
-    markDirty();
-    const titleNode = listEl.querySelector(`[data-item="${track.id}"] [data-item-title]`);
-    if (titleNode) {
-      titleNode.textContent = track.title;
-    }
+    refresh();
   });
 
-  await reload();
-  markDirty(false);
-  renderList();
-  renderInspector();
+  syncSaveState();
+  await load();
 }

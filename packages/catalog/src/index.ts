@@ -115,6 +115,8 @@ export {
   parseShowcaseCase,
   type ResolvedShowcaseCase,
   SHOWCASE_LOCALIZED_PATHS,
+  SHOWCASE_TEXT_MAX_LENGTH,
+  SHOWCASE_TEXT_TITLE_MAX_LENGTH,
   type ShowcaseCase,
   ShowcaseCaseSchema,
   type ShowcaseItem,
@@ -124,3 +126,7 @@ export {
   type ShowcaseTextItem,
   ShowcaseTextItemSchema,
 } from './schemas';
+export {
+  SHOWCASE_SEO_DESCRIPTION_MAX_LENGTH,
+  showcaseSeoDescription,
+} from './showcase-description';

@@ -31,4 +31,28 @@ test.describe('SEO Structural', () => {
     const imageContent = await ogImage.getAttribute('content');
     expect(imageContent).toContain('leticia-piercer-01.png');
   });
+
+  test('case com bloco de texto: a descrição é a primeira frase do bloco (#385)', async ({
+    page,
+  }) => {
+    // No mirror, a description do a-leste é o texto provisório; o bloco de texto vence.
+    await page.goto('/showcase/a-leste');
+    const first = 'Texto de exemplo do case (fixture da #348).';
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', first);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', first);
+    await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute(
+      'content',
+      first
+    );
+    const jsonLd = JSON.parse(
+      (await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}'
+    );
+    expect(jsonLd.description).toBe(first);
+
+    await page.goto('/en/showcase/a-leste');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      'Sample case text (fixture for #348).'
+    );
+  });
 });

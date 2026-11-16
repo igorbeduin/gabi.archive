@@ -29,3 +29,11 @@ No Figma, toda página de case tem texto visível entre as mídias: capa → tex
 - Todo código novo que percorre `media` tem de tratar o item de texto (o TypeScript obriga: `src` e `alt` só existem na mídia).
 - Os textos reais chegam pelo admin (#38, #344); o mirror `packages/catalog/db/` só tem texto de fixture, em `showcase/a-leste.json` e, com um texto maior que a tela (#370), em `showcase/fylhas-do-dragao.json`.
 - Texto maior que a tela começa no topo da caixa (`justify-content: safe center`). Com animação, o `Observer` cancela a roda e o toque na janela inteira; desde a #370, o gesto que começa na seção de texto ativa e ainda pode rolar a caixa naquela direção a rola (`apps/web/src/lib/showcase-text-scroll.ts`, ouvindo antes do `Observer`, que ignora o evento), e só o gesto seguinte, com o texto no fim (ou no início, subindo), troca de seção.
+
+## Atualização (13/11/2026, #369)
+
+`title` e `text` do bloco de texto têm limite de caracteres em cada idioma: `SHOWCASE_TEXT_TITLE_MAX_LENGTH` = 120 e `SHOWCASE_TEXT_MAX_LENGTH` = 3000, em `packages/catalog/src/schemas.ts` (decisão do dono de 12/11/2026, com folga sobre o maior texto real). O schema é a única fonte dos números, então o limite vale em todo lugar que lê o case por `parseShowcaseCase`: no admin, cujos campos do bloco têm o `maxlength` igual, e na Function do PUT do case (`apps/admin/functions/api/showcase/[slug].ts`), que recusa o documento acima do limite. Na leitura (`packages/catalog/src/db-client.ts`), um case acima do limite no R2 lança erro: a página dele responde 500 genérico (#475) e o admin não o abre. Por isso a escrita é barrada antes, no admin e no PUT. Motivo: um texto sem limite custa CPU no Worker de forma linear (o `split` dos parágrafos e o escape do Astro).
+
+## Atualização (13/11/2026, #385)
+
+A descrição de SEO do case (`meta description`, Open Graph, Twitter e JSON-LD) passa a ser gerada por `showcaseSeoDescription` (`packages/catalog/src/showcase-description.ts`, decisão do dono de 12/11/2026): a primeira frase do primeiro bloco de texto, cortada em ~160 caracteres no fim de uma palavra. Sem bloco de texto, vale o `description` do case, exceto o texto provisório ("conteúdo editorial pendente"); sem nenhum dos dois, a descrição padrão do site. O `description` continua no contrato só como esse plano B: não há campo para ele no admin.

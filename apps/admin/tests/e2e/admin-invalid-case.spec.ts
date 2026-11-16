@@ -60,7 +60,7 @@ test('case inválido: a board carrega, avisa e salvar grava um case válido', as
 
   await page.goto('/admin/branding');
   await expect(page.locator('.board__error')).toHaveCount(0);
-  await expect(page.locator('.board__card', { hasText: 'Langart' })).toBeVisible();
+  await expect(page.locator('[data-list] tr[data-item]', { hasText: 'Langart' })).toBeVisible();
   const notice = page.locator('[data-load-notice]');
   await expect(notice).toBeVisible();
   await expect(notice).toContainText('O case de langart estava inválido (media.0');

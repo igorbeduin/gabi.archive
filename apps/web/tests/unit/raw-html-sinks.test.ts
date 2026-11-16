@@ -42,9 +42,9 @@ const ALLOWED: Allowed = {
   },
   'apps/admin/src/lib/archive-board.ts': { sinks: { innerHTML: 6 }, reason: ADMIN_ESCAPED },
   'apps/admin/src/lib/colagens-board.ts': { sinks: { innerHTML: 4 }, reason: ADMIN_ESCAPED },
-  'apps/admin/src/lib/directory-board.ts': { sinks: { innerHTML: 6 }, reason: ADMIN_ESCAPED },
+  'apps/admin/src/lib/directory-board.ts': { sinks: { innerHTML: 4 }, reason: ADMIN_ESCAPED },
   'apps/admin/src/lib/media-cleanup.ts': { sinks: { innerHTML: 1 }, reason: ADMIN_ESCAPED },
-  'apps/admin/src/lib/music-board.ts': { sinks: { innerHTML: 5 }, reason: ADMIN_ESCAPED },
+  'apps/admin/src/lib/music-board.ts': { sinks: { innerHTML: 4 }, reason: ADMIN_ESCAPED },
   'apps/admin/src/lib/site-board.ts': { sinks: { innerHTML: 3 }, reason: ADMIN_ESCAPED },
 };
 

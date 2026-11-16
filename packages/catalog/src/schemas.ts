@@ -236,11 +236,25 @@ export const ShowcaseMediaItemSchema = z.object({
   src: MediaKeySchema,
   /** Ignorado (#384): o alt da mídia é o título do projeto. Opcional para ler manifestos antigos. */
   alt: LocalizedTextSchema.optional(),
-  fullWidth: z.boolean().default(true),
+  /**
+   * Obsoleto (#374): toda mídia do case é de ponta a ponta (#357) e o site não lê o campo.
+   * Continua aceito porque documentos antigos no R2 o têm; ingest e admin não o gravam mais.
+   */
+  fullWidth: z.boolean().optional(),
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
   formats: z.array(ImageFormatSchema).optional(),
 });
+
+/**
+ * Limites de caracteres de um bloco de texto do case (#369, decisão do dono de 12/11/2026), em
+ * cada idioma: 3.000 no texto e 120 no título. O maior `text` no R2 em 13/11/2026 tem 1.200
+ * (fylhas-do-dragao); o dono pediu folga. Um texto sem limite custa CPU no Worker de forma linear
+ * (o `split` dos parágrafos e o escape). É a única fonte dos números: o schema e o `maxlength` do
+ * admin leem daqui.
+ */
+export const SHOWCASE_TEXT_MAX_LENGTH = 3000;
+export const SHOWCASE_TEXT_TITLE_MAX_LENGTH = 120;
 
 /**
  * Bloco de texto entre as mídias do case (#348, ADR 017). Fica na mesma lista `media`: a ordem da
@@ -248,8 +262,8 @@ export const ShowcaseMediaItemSchema = z.object({
  */
 export const ShowcaseTextItemSchema = z.object({
   type: z.literal('text'),
-  title: LocalizedTextSchema.optional(),
-  text: LocalizedTextSchema,
+  title: localized(z.string().max(SHOWCASE_TEXT_TITLE_MAX_LENGTH)).optional(),
+  text: localized(z.string().max(SHOWCASE_TEXT_MAX_LENGTH)),
 });
 
 /** Um item da página do case: mídia (imagem, vídeo, gif) ou bloco de texto. */
@@ -262,7 +276,10 @@ export const ShowcaseCaseSchema = z.object({
   title: localized(z.string().min(1), z.string()),
   slug: ProjectSlugSchema,
   category: z.enum(['branding', 'trabalhos']),
-  /** Só SEO (#348): o texto visível da página vem dos itens `text` de `media`. */
+  /**
+   * Plano B da descrição de SEO (#348, #385): o texto visível da página vem dos itens `text` de
+   * `media`, e a descrição de SEO sai do primeiro deles (`showcaseSeoDescription`).
+   */
   description: LocalizedTextSchema.optional(),
   media: z.array(ShowcaseItemSchema),
   videoPreview: MediaKeySchema.optional(),

@@ -468,11 +468,30 @@ describe('planProjects', () => {
     expect(item.title).toBe('Langart Studio');
     expect(item.hover.key).toBe('hover/langart-studio.jpg');
     expect(plan.cases[0].description).toBe('Identidade completa.');
-    expect(plan.cases[0].media[0]).toMatchObject({
-      src: 'showcase/langart-studio-01.jpg',
-      fullWidth: true,
+    expect(plan.cases[0].media[0]).toMatchObject({ src: 'showcase/langart-studio-01.jpg' });
+    expect(plan.cases[0].media[1]).toMatchObject({ src: 'showcase/langart-studio-02.jpg' });
+  });
+
+  it('não grava fullWidth, nem quando o projeto.json o declara: o campo é obsoleto (#374)', () => {
+    const plan = planProjects({
+      projects: [
+        project({
+          dirName: 'Langart',
+          files: [file('capa.jpg'), file('a.jpg'), file('b.jpg')],
+          meta: {
+            media: [
+              { file: 'a.jpg', fullWidth: false },
+              { file: 'b.jpg', fullWidth: true },
+            ],
+          },
+        }),
+      ],
     });
-    expect(plan.cases[0].media[1]).toMatchObject({ fullWidth: false });
+
+    expect(plan.cases[0].media).toHaveLength(2);
+    for (const item of plan.cases[0].media) {
+      expect(item).not.toHaveProperty('fullWidth');
+    }
   });
 
   it('não grava alt nas mídias nem no hover: o alt é o título do projeto (#384)', () => {

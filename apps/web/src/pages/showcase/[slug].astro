@@ -1,5 +1,10 @@
 ---
-import { isShowcaseMedia, localizeDocument, resolveMediaUrl } from '@gabi/catalog';
+import {
+  isShowcaseMedia,
+  localizeDocument,
+  resolveMediaUrl,
+  showcaseSeoDescription,
+} from '@gabi/catalog';
 import Layout from '@layouts/Layout.astro';
 import Showcase from '@pages-content/Showcase/Showcase.astro';
 
@@ -17,7 +22,7 @@ const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
 
 <Layout
   title={caseData.title}
-  description={caseData.description}
+  description={showcaseSeoDescription(caseData)}
   image={ogImage}
   type="article"
   navSection={caseData.category}

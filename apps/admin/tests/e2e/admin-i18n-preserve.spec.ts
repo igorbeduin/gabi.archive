@@ -78,11 +78,12 @@ test('Branding: editar o título em PT mantém o EN do case', async ({ page }) =
 
   await page.goto('/admin/branding');
   await page
-    .locator('.board__card', { hasText: 'Langart' })
+    .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
     .locator('[data-action="select"]')
     .first()
     .click();
   await page.locator('[data-field="title"]').fill('Langart Studio');
+  await page.getByRole('button', { name: 'Concluir' }).click();
   await save(page);
 
   expect(cases.langart.title).toEqual({ pt: 'Langart Studio', en: 'Langart (EN)' });

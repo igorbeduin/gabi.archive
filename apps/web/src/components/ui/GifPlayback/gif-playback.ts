@@ -251,12 +251,28 @@ async function loadFrameSource(src: string): Promise<FrameSource> {
 
 /**
  * WebP animado sem `ImageDecoder`: o próprio `<img>` toca o arquivo. Tocar troca o `src` pelo
- * animado; parar volta ao poster (o quadro 0, com o mesmo recorte).
+ * animado; parar volta ao poster (o quadro 0, com o mesmo recorte). O `srcset` e o `sizes` do
+ * poster (#390) saem enquanto toca, porque o navegador prefere o `srcset` ao `src`, e voltam ao
+ * parar.
  */
 function createNativeToggle(img: HTMLImageElement, animatedSrc: string) {
   const posterSrc = img.getAttribute('src') ?? animatedSrc;
+  const posterSrcset = img.getAttribute('srcset');
+  const posterSizes = img.getAttribute('sizes');
   return (playing: boolean) => {
-    img.setAttribute('src', playing ? animatedSrc : posterSrc);
+    if (playing) {
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
+      img.setAttribute('src', animatedSrc);
+      return;
+    }
+    if (posterSizes !== null) {
+      img.setAttribute('sizes', posterSizes);
+    }
+    if (posterSrcset !== null) {
+      img.setAttribute('srcset', posterSrcset);
+    }
+    img.setAttribute('src', posterSrc);
   };
 }
 

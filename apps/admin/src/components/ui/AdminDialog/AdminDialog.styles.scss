@@ -12,6 +12,11 @@
   color: $admin-text;
 }
 
+// Modal largo (Branding e Trabalhos, #412): a "Página do projeto" ocupa a largura toda.
+.admin-dialog--wide {
+  width: min(880px, calc(100vw - #{$admin-space-4 * 2}));
+}
+
 .admin-dialog::backdrop {
   background: $admin-backdrop;
 }
@@ -54,4 +59,19 @@
 .admin-dialog__done {
   margin-left: auto;
   font-weight: 700;
+}
+
+// "Posição N de M", ↑ ↓ e Apagar, logo abaixo do cabeçalho (`dialogOrderMarkup`).
+.admin-dialog__order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-2;
+  padding-bottom: $admin-space-3;
+  border-bottom: 1px solid $admin-divider-soft;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-dialog__order .board__btn--danger {
+  margin: 0 0 0 auto;
 }

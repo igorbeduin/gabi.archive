@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
 
 /**
- * #348 / ADR 017 — a board do case cria, edita (PT e EN), reordena e apaga blocos de texto junto
+ * #348 / ADR 017 — o modal do projeto (#412) cria, edita (PT e EN), reordena e apaga blocos de texto junto
  * com as mídias. O fixture de A Leste tem: imagem → texto → imagem → ficha técnica.
  */
 const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
@@ -32,9 +32,8 @@ test('Trabalhos: edita, reordena, apaga e cria blocos de texto do case', async (
 
   await page.goto('/admin/trabalhos');
   await page
-    .locator('.board__card', { hasText: 'A Leste' })
+    .locator('[data-list] tr[data-item]', { hasText: 'A Leste' })
     .locator('[data-action="select"]')
-    .first()
     .click();
 
   const rows = page.locator('[data-media-list] [data-media-index]');
@@ -67,6 +66,7 @@ test('Trabalhos: edita, reordena, apaga e cria blocos de texto do case', async (
   await page.locator('[data-field="text-body-en"][data-index="3"]').fill('New block');
   await page.locator('[data-field="text-title"][data-index="3"]').fill('Sobre');
 
+  await page.getByRole('button', { name: 'Concluir' }).click();
   await page.locator('[data-action="save"]').click();
   await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
 

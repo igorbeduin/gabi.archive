@@ -39,7 +39,7 @@ test('Branding: as mídias do case não têm campo de alt', async ({ page }) => 
 
   await page.goto('/admin/branding');
   await page
-    .locator('.board__card', { hasText: 'Langart' })
+    .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
     .locator('[data-action="select"]')
     .first()
     .click();
@@ -82,6 +82,8 @@ test('Colagens: o campo se chama "Título" e grava em `title`', async ({ page })
   await expect(title).toHaveValue('Flor suave');
 
   await title.fill('Flor nova');
+  // As Colagens editam num modal (#411): fecha antes de salvar.
+  await page.getByRole('button', { name: 'Concluir' }).click();
   await page.locator('[data-action="save"]').click();
   await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
   expect(saved.items?.flor.title).toBe('Flor nova');

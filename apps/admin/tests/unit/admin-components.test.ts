@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dialogHeadMarkup, dialogNavMarkup } from '../../src/lib/admin-dialog';
+import { dialogHeadMarkup, dialogNavMarkup, dialogOrderMarkup } from '../../src/lib/admin-dialog';
 import { dataTableMarkup } from '../../src/lib/data-table';
 
 describe('dataTableMarkup (#379)', () => {
@@ -53,5 +53,13 @@ describe('cabeçalho e rodapé do AdminDialog (#379)', () => {
     const html = dialogNavMarkup('<button>Próxima</button>');
     expect(html).toContain('<button>Próxima</button>');
     expect(html).toMatch(/<button[^>]*data-dialog-close>Concluir<\/button>/);
+  });
+
+  it('a linha de ordem traz a posição, ↑ ↓ e o Apagar do quadro (#411)', () => {
+    const html = dialogOrderMarkup('Posição 2 de 3', 'Apagar peça');
+    expect(html).toContain('<span data-position>Posição 2 de 3</span>');
+    expect(html).toContain('data-action="move-up" aria-label="Mover para cima"');
+    expect(html).toContain('data-action="move-down" aria-label="Mover para baixo"');
+    expect(html).toMatch(/data-action="delete">Apagar peça<\/button>/);
   });
 });

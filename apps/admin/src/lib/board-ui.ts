@@ -83,6 +83,13 @@ export function showToast(root: HTMLElement, message: string, durationMs = 2600)
   if (!(toast instanceof HTMLElement)) {
     return;
   }
+  // Toast em popover (quadros com modal, #379): sobe para a camada de cima, acima do modal aberto.
+  if (toast.hasAttribute('popover') && typeof toast.showPopover === 'function') {
+    if (toast.matches(':popover-open')) {
+      toast.hidePopover();
+    }
+    toast.showPopover();
+  }
   // Um toast anterior não pode esconder este antes da hora.
   window.clearTimeout(toastTimers.get(toast));
   toast.textContent = message;
@@ -135,22 +142,4 @@ export function toggleInSet(selected: Set<string>, id: string): Set<string> {
     selected.add(id);
   }
   return selected;
-}
-
-/** Add every currently visible id to `selected`. Hidden ids already selected stay selected. */
-export function selectVisible(selected: Set<string>, visibleIds: string[]): Set<string> {
-  for (const id of visibleIds) {
-    selected.add(id);
-  }
-  return selected;
-}
-
-/** Drop every id from the bulk-selection set. */
-export function clearSelection(selected: Set<string>): Set<string> {
-  selected.clear();
-  return selected;
-}
-
-export function bulkDeleteLabel(count: number): string {
-  return count === 1 ? 'Apagar 1 item' : `Apagar ${count} itens`;
 }

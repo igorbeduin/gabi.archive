@@ -1,4 +1,8 @@
 ---
+import { DIRECTORY_DIALOG_TITLE_ID } from '@lib/directory-board';
+import AdminDialog from '@ui/AdminDialog/AdminDialog.astro';
+import DataTable from '@ui/DataTable/DataTable.astro';
+
 interface Props {
   category: 'branding' | 'trabalhos';
 }
@@ -11,7 +15,7 @@ const subtitle =
     : 'Projetos da listagem — hover na seleção, anexos opcionais na página.';
 ---
 
-<div class="board" data-directory-board data-category={category}>
+<div class="board board--table" data-directory-board data-category={category}>
   <header class="board__toolbar">
     <div class="board__heading">
       <h1>{title}</h1>
@@ -19,7 +23,6 @@ const subtitle =
     </div>
     <div class="board__status">
       <span class="board__badge" data-total-count></span>
-      <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
     </div>
     <div class="board__tools">
       <input
@@ -28,23 +31,25 @@ const subtitle =
         placeholder="Buscar título ou slug…"
         aria-label={`Buscar ${title.toLowerCase()}`}
       />
-      <button type="button" class="board__btn" data-action="select-visible">Selecionar visíveis</button>
-      <button type="button" class="board__btn" data-action="clear-selection">Limpar seleção</button>
-      <button type="button" class="board__btn board__btn--danger" data-action="bulk-delete" disabled>
-        Apagar 0 itens
-      </button>
-      <button type="button" class="board__btn" data-action="new">Novo</button>
+      <button type="button" class="board__btn" data-action="new" disabled>Novo projeto</button>
       <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
     </div>
     <p class="board__notice" data-load-notice role="alert" hidden></p>
   </header>
 
-  <div class="board__body">
-    <div class="board__list board__list--hover" data-list></div>
-    <aside class="board__inspector" data-inspector></aside>
+  <div class="board__main">
+    <DataTable label={`Tabela de projetos de ${title}`} data-list />
+    <div class="board__statusbar">
+      <span class="board__badge board__badge--r2" data-r2-status>R2 off</span>
+      <span role="status" data-save-status></span>
+    </div>
   </div>
 
-  <div class="board__toast" data-toast role="status"></div>
+  <AdminDialog labelledby={DIRECTORY_DIALOG_TITLE_ID} class="admin-dialog--wide" data-project-dialog>
+    <div data-inspector></div>
+  </AdminDialog>
+
+  <div class="board__toast" data-toast role="status" popover="manual"></div>
 </div>
 
 <script>

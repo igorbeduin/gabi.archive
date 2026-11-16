@@ -96,15 +96,16 @@ test('Branding: edita e salva o título do case em EN', async ({ page }) => {
 
   await page.goto('/admin/branding');
   await page
-    .locator('.board__card', { hasText: 'Langart' })
+    .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
     .locator('[data-action="select"]')
     .first()
     .click();
   const titleEn = page.locator('[data-field="title-en"]');
   await expect(titleEn).toHaveValue('');
-  await expect(titleEn).toHaveAttribute('placeholder', 'usa o PT');
+  await expect(titleEn).toHaveAttribute('placeholder', 'Usa o título PT');
 
   await titleEn.fill('Langart (EN)');
+  await page.getByRole('button', { name: 'Concluir' }).click();
   await save(page);
 
   expect(cases.langart.title).toEqual({ pt: 'Langart', en: 'Langart (EN)' });

@@ -88,7 +88,7 @@ function pickCover(
   return images.find((file) => COVER_NAME.test(file.fileName)) || images[0];
 }
 
-type GalleryEntry = { file: SourceFile; fullWidth?: boolean };
+type GalleryEntry = { file: SourceFile };
 
 function galleryFor(
   files: SourceFile[],
@@ -105,7 +105,7 @@ function galleryFor(
         warnings.push(`${label}: media "${entry.file}" not found in the folder`);
         continue;
       }
-      declared.push({ file, fullWidth: entry.fullWidth });
+      declared.push({ file });
     }
     return declared;
   }
@@ -231,7 +231,6 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       caseMedia.push({
         type: kind,
         src: key,
-        fullWidth: entry.fullWidth ?? true,
         ...(entry.file.width ? { width: entry.file.width } : {}),
         ...(entry.file.height ? { height: entry.file.height } : {}),
       });

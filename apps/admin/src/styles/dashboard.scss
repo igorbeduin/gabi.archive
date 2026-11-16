@@ -1,5 +1,6 @@
 // Casca e quadros do admin no tema claro "Mesa de luz" (#378). Tokens e regras de uso em
 // `_admin-tokens.scss` e `apps/admin/DESIGN.md`: nenhuma cor literal aqui.
+@use 'sass:meta';
 @use 'admin-tokens' as *;
 
 .admin-app {
@@ -235,84 +236,6 @@
   min-height: 0;
 }
 
-.board__list {
-  overflow: auto;
-  padding: $admin-space-4 $admin-space-5 $admin-space-6;
-}
-
-.board__list--thumbs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: $admin-space-3;
-  align-content: start;
-}
-
-.board__list--hover {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: $admin-space-4;
-  align-content: start;
-}
-
-.board__card {
-  position: relative;
-  border: 1px solid $admin-divider;
-  border-radius: $admin-radius;
-  overflow: hidden;
-  background: $admin-sheet;
-}
-
-.board__card.is-selected {
-  border-color: $admin-accent;
-  box-shadow: 0 0 0 1px $admin-accent;
-}
-
-.board__card.is-bulk-selected {
-  border-color: $admin-accent;
-  background: $admin-selection;
-}
-
-.board__card-check {
-  position: absolute;
-  top: $admin-space-2;
-  left: $admin-space-2;
-  z-index: 2;
-  width: 1.15rem;
-  height: 1.15rem;
-  margin: 0;
-  accent-color: $admin-accent;
-  cursor: pointer;
-}
-
-.board__card-hit {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-
-.board__card picture {
-  display: block;
-  width: 100%;
-}
-
-.board__card img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  background: $admin-divider-soft;
-}
-
-.board__card--hover img {
-  aspect-ratio: 16 / 10;
-}
-
 .board__card-empty {
   display: grid;
   place-items: center;
@@ -321,67 +244,6 @@
   background: $admin-bg;
   color: $admin-text-muted;
   font-size: 0.8rem;
-}
-
-.board__card-title {
-  padding: $admin-space-2 $admin-space-3 2px;
-  font-size: 0.9rem;
-  font-weight: 400;
-}
-
-.board__card-meta {
-  padding: 0 $admin-space-3 $admin-space-3;
-  font-size: 0.8rem;
-  color: $admin-text-muted;
-}
-
-.board__card-actions {
-  position: absolute;
-  top: $admin-space-2;
-  right: $admin-space-2;
-  display: flex;
-  gap: $admin-space-1;
-}
-
-.board__card-actions button {
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid $admin-border-field;
-  border-radius: 4px;
-  background: $admin-sheet;
-  color: $admin-text;
-  cursor: pointer;
-}
-
-.board__list--tracks {
-  display: flex;
-  flex-direction: column;
-  gap: $admin-space-2;
-}
-
-.board__card--track .board__card-hit {
-  display: grid;
-  grid-template-columns: 2rem 1fr;
-  grid-template-rows: auto auto;
-  align-items: center;
-  padding: $admin-space-2 4.5rem $admin-space-2 $admin-space-3;
-}
-
-.board__card--track .board__card-title,
-.board__card--track .board__card-meta {
-  grid-column: 2;
-  padding: 0;
-}
-
-.board__card-index {
-  grid-row: 1 / span 2;
-  color: $admin-text-muted;
-  font-size: 0.8rem;
-}
-
-.board__card--track .board__card-actions {
-  top: 50%;
-  transform: translateY(-50%);
 }
 
 .board__empty {
@@ -401,6 +263,15 @@
   font-size: 0.875rem;
 }
 
+// Rótulo visível de um campo da barra (Reprodução da Música, #413).
+.board__field {
+  display: flex;
+  align-items: center;
+  gap: $admin-space-2;
+  font-size: 0.875rem;
+  color: $admin-text-muted;
+}
+
 .board__upload input {
   display: none;
 }
@@ -409,23 +280,10 @@
   width: 100%;
 }
 
-.board__inspector {
-  border-left: 1px solid $admin-divider;
-  overflow: auto;
-  padding: $admin-space-5 $admin-space-4 $admin-space-6;
-  background: $admin-sheet;
-}
-
 .inspector {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
-}
-
-.inspector__empty {
-  color: $admin-text-muted;
-  font-size: 0.9rem;
-  padding-top: $admin-space-4;
 }
 
 .inspector__preview picture {
@@ -497,32 +355,6 @@
   font-size: 0.875rem;
 }
 
-.inspector__extras {
-  margin-top: $admin-space-2;
-  padding-top: $admin-space-4;
-  border-top: 1px solid $admin-divider-soft;
-}
-
-.inspector__extras h3 {
-  font-size: 0.875rem;
-  font-weight: 700;
-  margin-bottom: $admin-space-1;
-}
-
-.inspector__extras p {
-  font-size: 0.8rem;
-  color: $admin-text-muted;
-  margin-bottom: $admin-space-2;
-}
-
-.inspector__media {
-  display: grid;
-  grid-template-columns: 48px 1fr auto auto;
-  gap: $admin-space-2;
-  align-items: center;
-  margin-bottom: $admin-space-2;
-}
-
 .inspector__media-alts {
   display: flex;
   flex-direction: column;
@@ -547,40 +379,10 @@
   resize: vertical;
 }
 
-.inspector__media-order {
-  display: flex;
-  flex-direction: column;
-}
-
-.inspector__media button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.inspector__media img {
-  width: 48px;
-  height: 36px;
-  object-fit: cover;
-  border-radius: 4px;
-}
-
-.inspector__media-kind {
-  font-size: 0.75rem;
-  color: $admin-text-muted;
-}
-
-.inspector__media button {
-  font: inherit;
-  font-size: 0.8rem;
-  background: transparent;
-  color: $admin-text-pink;
-  border: 0;
-  cursor: pointer;
-}
-
 .board__toast {
   position: fixed;
-  // O toast do Acervo é um popover (camada de cima, acima do modal): sem o centro do navegador.
+  // Nos quadros com modal (Acervo, Colagens, Branding, Trabalhos e Música) e em Sobre e contato o
+  // toast é um popover (camada de cima, acima do modal): sem o centro do navegador.
   inset: auto $admin-space-5 $admin-space-5 auto;
   margin: 0;
   padding: $admin-space-3 $admin-space-4;
@@ -600,14 +402,17 @@
   transform: none;
 }
 
-// --- Acervo: Tabela, filtros do que falta e modal (#379) ---
+// --- Quadros em tabela + modal: Acervo (#379), Colagens (#411), Branding e Trabalhos (#412) e
+// Música (#413) ---
 
-// Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página.
-.board--archive {
+// Coluna presa à largura da tela: a tabela larga rola na caixa dela, não a página. Sobre e contato
+// (`board--doc`, #414) usa a mesma coluna, sem tabela.
+.board--table,
+.board--doc {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.archive__main {
+.board__main {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
@@ -664,53 +469,7 @@
   margin-top: 0;
 }
 
-.archive-table__piece {
-  display: flex;
-  align-items: center;
-  gap: $admin-space-3;
-  width: 100%;
-  min-height: $admin-target;
-  padding: $admin-space-1 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.archive-table__thumb {
-  flex: none;
-  width: 36px;
-  height: 48px;
-}
-
-.archive-table__thumb picture,
-.archive-table__thumb img,
-.archive-table__thumb .board__card-empty {
-  display: block;
-  width: 36px;
-  height: 48px;
-  min-height: 0;
-  aspect-ratio: auto;
-  object-fit: cover;
-  border-radius: 2px;
-  background: $admin-divider-soft;
-  font-size: 0;
-}
-
-.archive-table__name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.archive-table__id {
-  color: $admin-text-muted;
-  font-size: 0.75rem;
-}
-
-.archive__statusbar {
+.board__statusbar {
   position: sticky;
   bottom: 0;
   display: flex;
@@ -725,21 +484,7 @@
   font-size: 0.875rem;
 }
 
-.archive-dialog__order {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: $admin-space-2;
-  padding-bottom: $admin-space-3;
-  border-bottom: 1px solid $admin-divider-soft;
-  font-variant-numeric: tabular-nums;
-}
-
-.archive-dialog__order .board__btn--danger {
-  margin: 0 0 0 auto;
-}
-
-.archive-dialog .inspector__preview img {
+.admin-dialog .inspector__preview img {
   max-height: 40vh;
   aspect-ratio: auto;
   object-fit: contain;
@@ -802,6 +547,80 @@
   font-size: 0.875rem;
 }
 
+// --- Branding e Trabalhos (#412): o projeto no modal largo, com a "Página do projeto" ---
+
+// Hover à esquerda e campos à direita; em tela estreita, um embaixo do outro.
+.project-dialog__top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: $admin-space-5;
+}
+
+.inspector__preview video {
+  display: block;
+  width: 100%;
+  max-height: 40vh;
+}
+
+.project-page {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-2;
+  padding: $admin-space-4;
+  border-radius: $admin-radius;
+  background: $admin-bg;
+}
+
+.project-page h3 {
+  font-size: 1rem;
+}
+
+.project-page__list {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-2;
+  padding: 0;
+  list-style: none;
+}
+
+.project-page__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $admin-space-2;
+  padding: $admin-space-2;
+  border-radius: $admin-radius;
+  background: $admin-sheet;
+}
+
+.project-page__item > .inspector__hint,
+.project-page__item > .inspector__media-alts {
+  flex: 1 1 12rem;
+}
+
+.project-page__num {
+  min-width: 1.5rem;
+  color: $admin-text-muted;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.project-page__thumb > * {
+  display: block;
+  width: 120px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: $admin-divider-soft;
+}
+
+.project-page__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $admin-space-2;
+}
+
 @media (max-width: 768px) {
   .admin-app {
     grid-template-columns: 1fr;
@@ -834,21 +653,16 @@
     grid-template-columns: 1fr;
   }
 
-  .board__inspector {
-    border-left: 0;
-    border-top: 1px solid $admin-divider;
-  }
-
   .board__tools {
     margin-left: 0;
   }
 
-  .archive__main {
+  .board__main {
     overflow-y: visible;
     padding: $admin-space-4 $admin-space-4 0;
   }
 
-  .archive__statusbar {
+  .board__statusbar {
     margin: auto (-$admin-space-4) 0;
     padding: $admin-space-2 $admin-space-4;
   }
@@ -859,19 +673,22 @@
   }
 }
 
-// Sobre e contato (#130): um formulário só, em seções, em vez de lista + inspector.
+// Sobre e contato (#130, #414): um documento só, numa coluna de cartões brancos, um por seção, sem
+// tabela nem modal. A coluna e a barra do pé são as dos quadros em tabela (`board__main`).
 .site-form {
-  overflow: auto;
-  padding: $admin-space-5 $admin-space-5 $admin-space-6;
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-5;
+  width: 100%;
+  max-width: 760px;
+  padding-bottom: $admin-space-5;
 }
 
 .site-form__section {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
-  max-width: 960px;
   padding: $admin-space-5;
-  margin-bottom: $admin-space-5;
   border: 1px solid $admin-divider-soft;
   border-radius: $admin-radius;
   background: $admin-sheet;
@@ -898,8 +715,51 @@
   color: $admin-text-muted;
 }
 
-.site-form .inspector__locales {
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+// Trajetória: Onde / Período / Função numa linha, com o PT em cima do EN em cada coluna.
+.site-form__job {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: $admin-space-2;
+}
+
+.site-form__job .inspector__locales {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+// Clientes e branding: grade de campos (~240px de mínimo), cada um com o X de tirar.
+.site-form__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: $admin-space-3;
+}
+
+.site-form__item {
+  display: flex;
+  align-items: flex-end;
+  gap: $admin-space-2;
+}
+
+.site-form__item > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-form__item > .board__btn--icon {
+  flex: none;
+}
+
+.board__btn--icon {
+  display: inline-grid;
+  place-items: center;
+  width: $admin-target;
+  padding: 0;
+}
+
+.board__btn--icon path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .site-form textarea {
@@ -907,6 +767,13 @@
   line-height: 1.4;
 }
 
-.site-form .board__btn {
+.site-form__section > .board__btn,
+.site-form__group > .board__btn {
   align-self: flex-start;
 }
+
+// Estilos dos componentes de tabela e modal (#379, #411), carregados aqui e não no `.astro` de
+// cada um: o `additionalData` do Vite repete os `@font-face` em toda folha que é ponto de
+// entrada, e cada componente traria uma cópia deles para o CSS do admin.
+@include meta.load-css('../components/ui/DataTable/DataTable.styles');
+@include meta.load-css('../components/ui/AdminDialog/AdminDialog.styles');

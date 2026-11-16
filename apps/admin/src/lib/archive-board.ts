@@ -16,10 +16,15 @@ import {
   fetchCatalogFromR2,
   pruneMedia,
   putCatalog,
-  reindexDatabase,
   uploadMedia,
 } from '@lib/admin-api';
-import { bindAdminDialog, dialogHeadMarkup, dialogNavMarkup } from '@lib/admin-dialog';
+import {
+  bindAdminDialog,
+  DIALOG_STEP_BUTTONS,
+  dialogHeadMarkup,
+  dialogNavMarkup,
+  dialogOrderMarkup,
+} from '@lib/admin-dialog';
 import {
   addExtraImage,
   applyDescription,
@@ -36,43 +41,34 @@ import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
   archiveFilterCounts,
-  countArchiveChanges,
   deletePiecesLabel,
   isArchiveFilter,
   matchesArchiveFilter,
-  neighborId,
-  positionLabel,
-  saveLabel,
   selectedLabel,
-  unsavedLabel,
 } from '@lib/archive-table';
-import {
-  escapeHtml,
-  leftoverMediaToast,
-  localizedInputs,
-  moveId,
-  SAVED_TOAST,
-  showToast,
-  toggleInSet,
-  uniqueId,
-} from '@lib/board-ui';
-import { dataTableMarkup } from '@lib/data-table';
+import { escapeHtml, localizedInputs, showToast, toggleInSet, uniqueId } from '@lib/board-ui';
+import { countListChanges, dataTableMarkup, pieceCellMarkup, positionLabel } from '@lib/data-table';
 import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
-import { reindexAfterSave } from './index-update';
+import {
+  bindBrokenImageFallback,
+  focusRow,
+  moveInDialog,
+  requireEl,
+  rowAfterRemoval,
+  saveAndPrune,
+  setR2Status,
+  stepInDialog,
+  syncSaveControls,
+} from '@lib/table-board';
+
+/** Id do título do modal da peça (o `labelledby` do `AdminDialog` no `ArchiveBoard.astro`). */
+export const ARCHIVE_DIALOG_TITLE_ID = 'archive-dialog-title';
 
 /** Tabela e busca seguem o português (ADR 013). */
 const pt = (value: LocalizedText) => localize(value, 'pt');
-
-function requireEl<T extends HTMLElement = HTMLElement>(root: HTMLElement, selector: string): T {
-  const el = root.querySelector(selector);
-  if (!(el instanceof HTMLElement)) {
-    throw new Error(`Falta ${selector} no quadro do Acervo`);
-  }
-  return el as T;
-}
 
 const KEY_HAS_EXT = /\.[a-z0-9]{2,5}$/i;
 
@@ -130,32 +126,6 @@ function imagePreviewMarkup(
   </picture>`;
 }
 
-function bindBrokenImageFallback(host: HTMLElement) {
-  if (host.dataset.imgErrorBound === 'true') {
-    return;
-  }
-  host.dataset.imgErrorBound = 'true';
-  host.addEventListener(
-    'error',
-    (event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLImageElement)) {
-        return;
-      }
-      // Ignora a falha especulativa de uma <source>; só troca um <img> que terminou quebrado.
-      if (!target.complete || target.naturalWidth > 0) {
-        return;
-      }
-      const empty = document.createElement('div');
-      empty.className = 'board__card-empty';
-      empty.textContent = 'Falha ao carregar';
-      const replace = target.closest('picture') ?? target;
-      replace.replaceWith(empty);
-    },
-    { capture: true }
-  );
-}
-
 function rowMarkup(item: ArchiveItem, position: number, classes: string, checked: boolean) {
   const id = escapeHtml(item.id);
   const title = escapeHtml(pt(item.title) || item.id);
@@ -165,46 +135,39 @@ function rowMarkup(item: ArchiveItem, position: number, classes: string, checked
   const client = item.client?.trim()
     ? escapeHtml(item.client)
     : '<span class="data-table__none">—</span>';
-  return `<tr class="data-table__row${classes}" data-item="${id}">
-      <td class="data-table__check"><input type="checkbox" data-action="bulk-toggle" data-id="${id}" aria-label="Selecionar ${title}"${checked ? ' checked' : ''} /></td>
-      <td class="data-table__num">${position}</td>
-      <td><button type="button" class="archive-table__piece" data-action="select" data-id="${id}">
-        <span class="archive-table__thumb">${previewMarkup(item, 'Sem arquivo', true)}</span>
-        <span class="archive-table__name"><span class="archive-table__title" data-item-title>${title}</span><span class="archive-table__id">${id}</span></span>
-      </button></td>
-      <td>${date}</td>
-      <td>${client}</td>
-    </tr>`;
+  return [
+    `<tr class="data-table__row${classes}" data-item="${id}">`,
+    `<td class="data-table__check"><input type="checkbox" data-action="bulk-toggle" data-id="${id}" aria-label="Selecionar ${title}"${checked ? ' checked' : ''} /></td>`,
+    `<td class="data-table__num">${position}</td>`,
+    pieceCellMarkup(id, title, previewMarkup(item, 'Sem arquivo', true)),
+    `<td>${date}</td><td>${client}</td></tr>`,
+  ].join('');
 }
 
 function inspectorMarkup(item: ArchiveItem, order: readonly string[]): string {
   const hasFile = Boolean(previewSrc(item));
-  return `<form class="inspector archive-dialog__form" data-inspector-form>
-      ${dialogHeadMarkup('archive-dialog-title', pt(item.title) || item.id)}
-      <div class="archive-dialog__order">
-        <span data-position>${positionLabel(order, item.id)}</span>
-        <button type="button" class="board__btn" data-action="move-up" aria-label="Mover para cima">↑</button>
-        <button type="button" class="board__btn" data-action="move-down" aria-label="Mover para baixo">↓</button>
-        <button type="button" class="board__btn board__btn--danger" data-action="delete">Apagar peça</button>
-      </div>
-      <div class="inspector__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>
-      <p class="inspector__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>
-      <label class="inspector__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" />
-      </label>
-      ${localizedInputs('title', 'Título', item.title)}
-      <label class="inspector__label">Data
-        <input type="text" data-field="date" value="${escapeHtml(item.date)}" />
-      </label>
-      <label class="inspector__label">Cliente
-        <input type="text" data-field="client" value="${escapeHtml(item.client || '')}" />
-      </label>
-      ${descriptionFieldsMarkup(item)}
-      ${extraImagesMarkup(item, (image) => imagePreviewMarkup(image, pt(item.title), 'Sem arquivo', true))}
-      <p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>
-      ${dialogNavMarkup(`<button type="button" class="board__btn" data-action="prev">Anterior</button>
-        <button type="button" class="board__btn" data-action="next">Próxima</button>`)}
-    </form>`;
+  // Sem quebras de linha nem recuo dentro do markup: é texto que vai inteiro para o bundle.
+  return [
+    '<form class="inspector" data-inspector-form>',
+    dialogHeadMarkup(ARCHIVE_DIALOG_TITLE_ID, pt(item.title) || item.id),
+    dialogOrderMarkup(positionLabel(order, item.id), 'Apagar peça'),
+    `<div class="inspector__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>`,
+    `<p class="inspector__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>`,
+    `<label class="inspector__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
+    '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" /></label>',
+    localizedInputs('title', 'Título', item.title),
+    '<label class="inspector__label">Data',
+    `<input type="text" data-field="date" value="${escapeHtml(item.date)}" /></label>`,
+    '<label class="inspector__label">Cliente',
+    `<input type="text" data-field="client" value="${escapeHtml(item.client || '')}" /></label>`,
+    descriptionFieldsMarkup(item),
+    extraImagesMarkup(item, (image) =>
+      imagePreviewMarkup(image, pt(item.title), 'Sem arquivo', true)
+    ),
+    `<p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
+    dialogNavMarkup(DIALOG_STEP_BUTTONS),
+    '</form>',
+  ].join('');
 }
 
 /** O que impede o save antes de gravar: peça nova sem arquivo ou descrição longa demais (#417). */
@@ -244,7 +207,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   let filter: ArchiveFilter = 'all';
   let saving = false;
   let savedOnce = false;
-  /** Save que entrou com arquivos antigos no bucket: o Salvar fica ligado para tentar de novo. */
+  /** Save que deixou arquivos antigos no bucket ou o índice sem atualizar: o Salvar fica ligado. */
   let pendingPrune = false;
   const bulkSelected = new Set<string>();
 
@@ -259,47 +222,28 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     openerId = null;
     inspectorEl.innerHTML = '';
     renderList();
-    focusRow(back);
+    focusRow(listEl, back);
   });
   const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
   const saveStatus = requireEl(root, '[data-save-status]');
-  const toastEl = requireEl(root, '[data-toast]');
   const countEl = root.querySelector('[data-total-count]');
   const r2StatusEl = root.querySelector('[data-r2-status]');
   const searchInput = root.querySelector('[data-search-input]');
 
-  /** O toast fica na camada de cima (popover), acima do modal aberto. */
-  function toast(message: string, durationMs?: number) {
-    if (typeof toastEl.showPopover === 'function') {
-      if (toastEl.matches(':popover-open')) {
-        toastEl.hidePopover();
-      }
-      toastEl.showPopover();
-    }
-    showToast(root, message, durationMs);
-  }
-
-  function setR2Status(connected: boolean) {
-    if (!(r2StatusEl instanceof HTMLElement)) {
-      return;
-    }
-    r2StatusEl.textContent = connected ? 'R2 conectado' : 'R2 off';
-    r2StatusEl.classList.toggle('is-connected', connected);
-  }
+  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
 
   function changeCount(): number {
-    return manifest && baseline ? countArchiveChanges(baseline, manifest) : 0;
+    return manifest && baseline ? countListChanges(baseline, manifest) : 0;
   }
 
   function syncSaveState() {
-    const changes = changeCount();
-    saveBtn.disabled = saving || !manifest || (changes === 0 && !pendingPrune);
-    saveBtn.textContent = saveLabel(changes);
-    let status = savedOnce ? 'Alterações salvas.' : 'Sem alterações.';
-    if (changes > 0) {
-      status = unsavedLabel(changes);
-    }
-    saveStatus.textContent = manifest ? status : '';
+    syncSaveControls(saveBtn, saveStatus, {
+      changes: changeCount(),
+      saving,
+      loaded: Boolean(manifest),
+      pendingPrune,
+      savedOnce,
+    });
   }
 
   function visibleIds(): string[] {
@@ -414,13 +358,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
   }
 
-  function focusRow(id: string | null) {
-    const button = id
-      ? listEl.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] [data-action="select"]`)
-      : null;
-    (button ?? listEl).focus();
-  }
-
   function removePieces(ids: string[]) {
     const current = manifest;
     if (!current) {
@@ -439,15 +376,11 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = moveId(manifest.order, selectedId, dir);
-    if (next === manifest.order) {
+    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    if (!next) {
       return;
     }
     manifest = { ...manifest, order: next };
-    const position = inspectorEl.querySelector('[data-position]');
-    if (position) {
-      position.textContent = positionLabel(next, selectedId);
-    }
     refresh();
     toast('Ordem atualizada.');
   }
@@ -456,9 +389,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = neighborId(manifest.order, new Set(visibleIds()), selectedId, dir);
+    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, toast);
     if (!next) {
-      toast(dir < 0 ? 'Esta é a primeira peça da lista.' : 'Esta é a última peça da lista.');
       return;
     }
     selectedId = next;
@@ -500,8 +432,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
     // O foco volta para a peça que ficou no lugar da apagada.
-    const order = manifest.order;
-    openerId = order[order.indexOf(item.id) + 1] ?? order[order.indexOf(item.id) - 1] ?? null;
+    openerId = rowAfterRemoval(manifest.order, item.id);
     removePieces([item.id]);
     dialog.close();
     refresh();
@@ -544,26 +475,19 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
     saving = true;
     syncSaveState();
-    try {
-      parseArchiveManifest(current);
-      baseVersion = await putCatalog('archive', current, baseVersion);
-      baseline = structuredClone(current);
-      savedOnce = true;
-      // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
-      await reindexAfterSave(reindexDatabase);
-      // Só depois do documento novo gravado: o que saiu dele sai do bucket.
-      const leftover = await janitor.afterSave({ archive: current });
-      pendingPrune = leftover.length > 0;
-      toast(
-        leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
-        leftover.length ? 10000 : undefined
-      );
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Falha ao salvar.');
-    } finally {
-      saving = false;
-      syncSaveState();
-    }
+    const retry = await saveAndPrune(
+      async () => {
+        parseArchiveManifest(current);
+        baseVersion = await putCatalog('archive', current, baseVersion);
+        baseline = structuredClone(current);
+        savedOnce = true;
+      },
+      () => janitor.afterSave({ archive: current }),
+      toast
+    );
+    pendingPrune = retry ?? pendingPrune;
+    saving = false;
+    syncSaveState();
   }
 
   async function replaceFile(item: ArchiveItem, file: File) {
@@ -641,13 +565,13 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       baseVersion = await documentVersion(raw);
       janitor.reset({ archive: manifest });
       pendingPrune = false;
-      setR2Status(true);
+      setR2Status(r2StatusEl, true);
       refresh();
     } catch {
       manifest = null;
       baseline = null;
       selectedId = null;
-      setR2Status(false);
+      setR2Status(r2StatusEl, false);
       renderLoadError();
     }
   }

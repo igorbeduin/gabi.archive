@@ -13,6 +13,15 @@ const OLD_PAPER_FRACTION = 378 / 480;
 
 const portrait = '[data-home-center-portrait]';
 
+/**
+ * Largura da peça (`offsetWidth` do `.collage-editable__visual`, sem o giro nem a escala da Home)
+ * por viewport, medida antes do `srcset` do poster (#390): 869,42 px do Figma (#375) arredondados.
+ */
+const PIECE_WIDTH_BY_VIEWPORT = [
+  { width: 1280, height: 657, pieceWidth: 869 },
+  { width: 1920, height: 1080, pieceWidth: 869 },
+];
+
 async function wheelLoop(page: Page, deltaY: number) {
   await page.evaluate((dy) => {
     const w = window as unknown as { __portraitWheel?: number };
@@ -37,10 +46,7 @@ test.describe('Retrato central da Home (#29)', () => {
     });
   });
 
-  for (const viewport of [
-    { width: 1280, height: 657 },
-    { width: 1920, height: 1080 },
-  ]) {
+  for (const { pieceWidth, ...viewport } of PIECE_WIDTH_BY_VIEWPORT) {
     test(`em ${viewport.width} × ${viewport.height}, o papel tem a largura de antes e a peça não muda`, async ({
       page,
     }) => {
@@ -48,12 +54,17 @@ test.describe('Retrato central da Home (#29)', () => {
       await page.goto('/');
       await settleHome(page);
 
-      const measure = await page.locator(portrait).evaluate((img: HTMLImageElement) => {
+      const measure = await page.locator(portrait).evaluate(async (img: HTMLImageElement) => {
+        // Com `srcset` por largura (#390), o `naturalWidth` do `<img>` vem corrigido pelo
+        // `sizes`: os pixels do arquivo vêm de uma cópia do poster escolhido.
+        const file = new Image();
+        file.src = img.currentSrc || img.src;
+        await file.decode();
         const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
+        canvas.width = file.naturalWidth;
+        canvas.height = file.naturalHeight;
         const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0);
+        ctx?.drawImage(file, 0, 0);
         const data = ctx?.getImageData(0, 0, canvas.width, canvas.height).data ?? [];
         // Colunas com algum pixel visível: o papel, já que em volta dele o arquivo é transparente.
         let minX = canvas.width;
@@ -73,15 +84,59 @@ test.describe('Retrato central da Home (#29)', () => {
         };
       });
 
-      // O poster ocupa a peça inteira, como antes (largura do `.collage__main-img` intacta).
-      expect(measure.imgWidth).toBe(measure.pieceWidth);
+      // A peça tem a largura fixa de antes, e o poster a ocupa inteira.
+      expect(measure.pieceWidth).toBe(pieceWidth);
+      expect(measure.imgWidth).toBe(pieceWidth);
       // Papel na tela a ±2 % da largura do papel no arquivo antigo, na mesma peça.
-      const oldPaper = measure.pieceWidth * OLD_PAPER_FRACTION;
-      const newPaper = measure.pieceWidth * measure.paperFraction;
+      const oldPaper = pieceWidth * OLD_PAPER_FRACTION;
+      const newPaper = pieceWidth * measure.paperFraction;
       expect(
         Math.abs(newPaper - oldPaper) / oldPaper,
         `papel ${newPaper.toFixed(1)} px para ${oldPaper.toFixed(1)} px`
       ).toBeLessThanOrEqual(0.02);
+    });
+  }
+
+  /** Qual poster o `srcset` por largura escolhe (#390), com o `sizes` da largura da peça na tela. */
+  const posterCases = [
+    { dpr: 1, viewport: { width: 1280, height: 657 }, file: 'gabi-poster-480.webp', natural: 480 },
+    { dpr: 1, viewport: { width: 1920, height: 1080 }, file: 'gabi-poster.webp', natural: 960 },
+    { dpr: 2, viewport: { width: 1280, height: 657 }, file: 'gabi-poster.webp', natural: 960 },
+  ];
+
+  for (const { dpr, viewport, file, natural } of posterCases) {
+    test.describe(`em DPR ${dpr}`, () => {
+      test.use({ deviceScaleFactor: dpr, viewport });
+
+      test(`em ${viewport.width} × ${viewport.height}, o poster baixado é o ${file} (#390)`, async ({
+        page,
+      }) => {
+        await page.goto('/');
+        await settleHome(page);
+
+        const img = page.locator(portrait);
+        await expect(img).toHaveAttribute('src', /\/images\/gabi-poster\.webp$/);
+        await expect(img).toHaveAttribute('fetchpriority', 'high');
+        await expect
+          .poll(() => img.evaluate((el: HTMLImageElement) => el.currentSrc))
+          .toMatch(new RegExp(`/images/${file.replace('.', '\\.')}$`));
+        // Só o poster escolhido foi baixado, e ele tem a largura esperada em pixels do arquivo (o
+        // `naturalWidth` do `<img>` vem corrigido pelo `sizes`, então mede-se uma cópia).
+        const downloaded = await page.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .map((entry) => new URL(entry.name).pathname)
+            .filter((path) => /^\/images\/gabi-poster(-480)?\.webp$/.test(path))
+        );
+        expect(downloaded).toEqual([`/images/${file}`]);
+        const fileWidth = await img.evaluate(async (el: HTMLImageElement) => {
+          const copy = new Image();
+          copy.src = el.currentSrc;
+          await copy.decode();
+          return copy.naturalWidth;
+        });
+        expect(fileWidth).toBe(natural);
+      });
     });
   }
 

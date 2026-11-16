@@ -7,6 +7,8 @@ import {
   saveErrorMessage,
   setContactField,
   setLocalizedField,
+  siteChangeCount,
+  siteFormMarkup,
   storedLines,
   textToLines,
   withoutBlankItems,
@@ -167,5 +169,97 @@ describe('contato (#266)', () => {
     expect(saveErrorMessage(error)).toBe(
       'Confira “Instagram do archive” (https://instagram.com/…) no contato.'
     );
+  });
+});
+
+describe('cartões por seção (#414)', () => {
+  it('monta um cartão por seção, na ordem, com a explicação onde ajuda', () => {
+    const html = siteFormMarkup(fixture());
+    const sections = [...html.matchAll(/data-section="([a-z]+)">\s*<h2>([^<]+)<\/h2>/g)].map(
+      (match) => [match[1], match[2]]
+    );
+    expect(sections).toEqual([
+      ['manifesto', 'Manifesto'],
+      ['trajectory', 'Trajetória'],
+      ['lists', 'Clientes e branding'],
+      ['footer', 'Rodapé'],
+      ['contact', 'Contato'],
+      ['seo', 'SEO'],
+    ]);
+    expect(html).toContain('Cada linha do campo vira uma linha na página Sobre.');
+    expect(html).toContain('Aparece no Google e quando o link é compartilhado.');
+  });
+
+  it('põe os clientes numa grade, cada um com o X de tirar, e "Adicionar cliente" no fim', () => {
+    const config = fixture();
+    const html = siteFormMarkup(config);
+    const clients = html.slice(
+      html.indexOf('<h3>Clientes</h3>'),
+      html.indexOf('<h3>Branding</h3>')
+    );
+    expect(clients).toMatch(/^<h3>Clientes<\/h3>\s*<div class="site-form__list">/);
+    expect(clients.match(/data-list-item="about.clients"/g)).toHaveLength(
+      config.about.clients.length
+    );
+    expect(clients).toContain(
+      'class="board__btn board__btn--icon" data-action="remove-item" data-list="about.clients" data-index="0" aria-label="Tirar cliente 1"><svg'
+    );
+    expect(clients).toMatch(
+      /data-action="add-item" data-list="about.clients">Adicionar cliente<\/button>$/
+    );
+  });
+
+  it('mostra cada cargo com Onde, Período e Função, em PT e EN', () => {
+    const html = siteFormMarkup(fixture());
+    const job = html.slice(html.indexOf('data-job="0"'), html.indexOf('data-job="1"'));
+    const labels = [...job.matchAll(/<span>([^<]+) <span class="inspector__locale">(PT|EN)/g)].map(
+      (match) => `${match[1]} ${match[2]}`
+    );
+    expect(labels).toEqual([
+      'Onde PT',
+      'Onde EN',
+      'Período PT',
+      'Período EN',
+      'Função PT',
+      'Função EN',
+    ]);
+  });
+});
+
+describe('siteChangeCount (#414)', () => {
+  it('conta zero no documento carregado e um por campo mudado', () => {
+    const saved = fixture();
+    const current = structuredClone(saved);
+    expect(siteChangeCount(saved, current)).toBe(0);
+    setLocalizedField(current, 'about.footer.location', 'en', 'Brasília, Brazil');
+    setLocalizedField(current, 'site.description', 'pt', 'Outra descrição');
+    setContactField(current, 'email', 'outra@example.com');
+    expect(siteChangeCount(saved, current)).toBe(3);
+    // Voltar ao texto do R2 deixa de contar.
+    setLocalizedField(current, 'about.footer.location', 'en', '');
+    expect(siteChangeCount(saved, current)).toBe(2);
+  });
+
+  it('conta um por item de lista que entrou, saiu ou mudou, sem contar a linha vazia', () => {
+    const saved = fixture();
+    const current = structuredClone(saved);
+    setLocalizedField(current, 'about.clients.0', 'pt', 'Cliente editado, Brasil');
+    current.about.clients.push('Cliente novo, Brasil');
+    current.about.clients.push('');
+    expect(siteChangeCount(saved, current)).toBe(2);
+    // Tirar o primeiro de branding conta um, não um por item que andou de posição.
+    current.about.branding.splice(0, 1);
+    expect(siteChangeCount(saved, current)).toBe(3);
+    current.about.trajectory.push({ title: 'Estúdio Novo', period: '2026', role: null });
+    applyContactAction(current, 'add-site', Number.NaN);
+    expect(siteChangeCount(saved, current)).toBe(4);
+  });
+
+  it('não conta como mudança o mesmo texto em outro formato (string ou { pt })', () => {
+    const saved = fixture();
+    const current = structuredClone(saved);
+    setLocalizedField(current, 'about.footer.role', 'en', 'Designer');
+    setLocalizedField(current, 'about.footer.role', 'en', '');
+    expect(siteChangeCount(saved, current)).toBe(0);
   });
 });

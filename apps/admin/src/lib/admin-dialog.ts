@@ -45,10 +45,27 @@ export function dialogHeadMarkup(titleId: string, title: string): string {
       </header>`;
 }
 
+/** Anterior e Próxima, os botões do rodapé dos quadros em tabela (`prev`, `next`). */
+export const DIALOG_STEP_BUTTONS =
+  '<button type="button" class="board__btn" data-action="prev">Anterior</button><button type="button" class="board__btn" data-action="next">Próxima</button>';
+
 /** Rodapé do modal: os botões do quadro (já montados) e o "Concluir", que fecha. */
 export function dialogNavMarkup(buttons: string): string {
   return `<footer class="admin-dialog__nav">
         ${buttons}
         <button type="button" class="board__btn admin-dialog__done" data-dialog-close>Concluir</button>
       </footer>`;
+}
+
+/**
+ * Linha de ordem do modal, logo abaixo do cabeçalho: "Posição N de M", ↑ ↓ e o Apagar do item
+ * aberto (`data-position`, `move-up`, `move-down`, `delete`).
+ */
+export function dialogOrderMarkup(position: string, deleteLabel: string): string {
+  return [
+    `<div class="admin-dialog__order"><span data-position>${escapeHtml(position)}</span>`,
+    '<button type="button" class="board__btn" data-action="move-up" aria-label="Mover para cima">↑</button>',
+    '<button type="button" class="board__btn" data-action="move-down" aria-label="Mover para baixo">↓</button>',
+    `<button type="button" class="board__btn board__btn--danger" data-action="delete">${escapeHtml(deleteLabel)}</button></div>`,
+  ].join('');
 }

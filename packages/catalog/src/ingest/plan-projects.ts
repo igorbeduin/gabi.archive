@@ -19,6 +19,7 @@ import {
   mediaKindOf,
 } from './media-kind.ts';
 import { compareNatural, prettifyName, slugify, stripOrderPrefix, uniqueKey } from './names.ts';
+import { comparePositions, previousPositions } from './order.ts';
 import type { PlannedAsset, ProjectMeta, SourceFile } from './types.ts';
 
 /** One folder under `projetos/`. */
@@ -253,25 +254,43 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
 
   const manifests = {} as Record<DirectoryCategory, DirectoryManifest>;
   for (const category of CATEGORIES) {
-    // Both positions are Infinity for unnumbered folders, and subtracting
-    // those gives NaN — which leaves the sort order undefined.
-    const sorted = [...ordered[category]].sort((a, b) =>
-      a.position === b.position ? compareNatural(a.title, b.title) : a.position - b.position
+    // Ordem (#408): o prefixo numérico ou o `order` do `projeto.json` vence; depois, a ordem
+    // anterior (R2, arrumada no admin) para o que já existe; o que é novo vai para o fim, por
+    // título. A pasta herda a posição do item anterior com o mesmo slug (o do admin tem id ≠ slug).
+    const previousManifest = previous?.[category];
+    const previousIndex = previousPositions({
+      order: (previousManifest?.order ?? []).map((id) => previousManifest?.items[id]?.slug ?? id),
+    });
+    const sorted = [...ordered[category]].sort(
+      (a, b) =>
+        comparePositions(
+          [a.position, previousIndex(a.slug)],
+          [b.position, previousIndex(b.slug)]
+        ) || compareNatural(a.title, b.title)
     );
-    const order = sorted.map((entry) => entry.slug);
+    const ranked = sorted.map((entry) => ({
+      id: entry.slug,
+      positions: [entry.position, previousIndex(entry.slug)],
+    }));
     const categoryItems = { ...items[category] };
 
-    if (mode === 'merge' && previous?.[category]) {
-      for (const id of previous[category].order) {
-        const kept = previous[category].items[id];
+    if (mode === 'merge' && previousManifest) {
+      previousManifest.order.forEach((id, index) => {
+        const kept = previousManifest.items[id];
         // Itens do admin têm id ≠ slug (`projeto-<ts>`): a pasta com o mesmo
         // slug substitui o item, em vez de duplicar o slug na listagem.
         if (!categoryItems[id] && kept && !acceptedSlugs.has(kept.slug)) {
-          categoryItems[id] = previous[category].items[id];
-          order.push(id);
+          categoryItems[id] = kept;
+          // Fica na posição dele, não no fim (#408).
+          ranked.push({ id, positions: [Number.POSITIVE_INFINITY, index] });
         }
-      }
+      });
     }
+
+    // `sort` é estável: empates (só entre pastas novas) mantêm a ordem por título de `sorted`.
+    const order = ranked
+      .sort((a, b) => comparePositions(a.positions, b.positions))
+      .map((entry) => entry.id);
 
     manifests[category] = {
       version: 1,

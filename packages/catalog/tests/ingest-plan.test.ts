@@ -166,11 +166,11 @@ describe('planArchive', () => {
     ]);
   });
 
-  it('keeps the old items in merge mode', () => {
+  it('keeps the old items in merge mode, new ones at the end (#408)', () => {
     const previous = planArchive({ files: [file('velha.jpg')] }).manifest;
     const plan = planArchive({ files: [file('nova.jpg')], previous, mode: 'merge' });
 
-    expect(plan.manifest.order).toEqual(['nova', 'velha']);
+    expect(plan.manifest.order).toEqual(['velha', 'nova']);
     expect(plan.droppedKeys).toEqual([]);
   });
 
@@ -731,7 +731,7 @@ describe('planProjects', () => {
       mode: 'merge',
     });
 
-    expect(plan.manifests.branding.order).toEqual(['langart', 'projeto-abc']);
+    expect(plan.manifests.branding.order).toEqual(['projeto-abc', 'langart']);
     expect(plan.cases.map((entry) => entry.slug)).toContain('aurora');
     expect(plan.droppedKeys).not.toContain('showcase/aurora-01.jpg');
     expect(plan.removedCases).toEqual([]);

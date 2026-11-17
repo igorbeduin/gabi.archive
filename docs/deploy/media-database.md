@@ -45,7 +45,7 @@ projetos/
 | Slug | Nome da pasta, sem o prefixo numérico, slugificado. Colisão ganha `-2`. Único entre Branding e Trabalhos (as duas gravam `showcase/<slug>.json`): ingest em `merge`, `db:check` e o save do admin recusam slug repetido (#61). |
 | Título | Nome da pasta sem o prefixo. Nomes em minúsculas com `_`/`-` são convertidos ("langart_studio" → "Langart Studio"). |
 | Categoria | `projeto.json`, senão a pasta de agrupamento (`branding/` ou `trabalhos/`), senão `--category` (default `branding`). |
-| Ordem | Prefixo numérico da pasta (`01-`, `02_`, `3.`), senão `order` no `projeto.json`, senão alfabética por título. |
+| Ordem | `order` no `projeto.json`, senão o prefixo numérico da pasta (`01-`, `02_`, `3.`); sem nenhum dos dois, a posição na listagem do R2 (a ordem arrumada no admin, #408); pasta nova vai para o fim, em ordem alfabética por título. |
 | Capa | Arquivo chamado `capa`, `cover`, `hover`, `thumb`, `principal`, `main`, `destaque` ou `00*`; senão a primeira imagem. **Tem que ser imagem** — o fundo de hover é um `<img>` (item 7.7). |
 | Página | Os outros arquivos, em ordem natural. Pasta só com capa usa a capa como única seção. |
 | Alt | Nome do arquivo, quando ele diz algo; nomes como `IMG_2043` viram "Título — imagem 1". |
@@ -101,7 +101,7 @@ Vídeo (`.mp4`, `.webm`, `.mov`) vira still: o ingest extrai o primeiro frame co
 }
 ```
 
-Arquivos fora do `order` vão para o fim, em ordem natural.
+Arquivos fora do `order` vão para o fim. Sem `order` no `archive.json` (ou para os arquivos que ele não lista), vale a ordem do Acervo no R2, a que o admin arrumou (#408): as peças que já existem mantêm a posição relativa, e as novas da pasta entram no fim, em ordem natural. No `merge`, a peça que só o R2 tem também fica na posição dela. O `order` explícito do `archive.json` vence a ordem do R2: é uma escolha deliberada de quem roda o ingest.
 
 A **descrição** e as **imagens auxiliares** de uma peça (#417, campos `description` e `images` do item) só se editam no admin: a pasta não as declara, e o `db:ingest` as preserva do manifesto anterior. Uma peça que sai da pasta leva as auxiliares junto para as chaves descartadas (`--allow-remove`).
 

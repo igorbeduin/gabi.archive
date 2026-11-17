@@ -77,12 +77,14 @@ export default defineConfig({
   projects,
   // O smoke `@r2-db` (lê o banco real do R2) só roda sob demanda, com E2E_R2_DB=1 (#191).
   grepInvert: process.env.E2E_R2_DB === '1' ? undefined : /@r2-db/,
+  // Sempre do zero (#425): com outro E2E no ar (outro worktree), reaproveitar o servidor mediria o
+  // build do outro checkout em silêncio. Porta em uso = outra sessão rodando E2E.
   webServer: [
     {
       // O banco de fixture (mirror do git) que o build dos E2E lê em vez do R2 (#191).
       command: 'node tests/e2e/fixtures/catalog-server.mjs',
       url: 'http://localhost:4399/',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 30_000,
     },
     {
@@ -91,7 +93,7 @@ export default defineConfig({
       // hora, e o Playwright lê isso como servidor caído (#501). No CI não muda nada.
       command: 'astro preview --port 4325 --ignore-lock',
       url: 'http://localhost:4325',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {
@@ -104,7 +106,7 @@ export default defineConfig({
       // `RUM_ALLOW_NO_LIMIT`: o E2E não tem o binding de limite, que em produção é obrigatório.
       command: 'astro preview --port 4327 --ignore-lock',
       url: 'http://localhost:4327',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         CLOUDFLARE_INCLUDE_PROCESS_ENV: 'true',

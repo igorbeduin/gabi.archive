@@ -389,3 +389,128 @@ describe('Colagens compositions', () => {
     });
   });
 });
+
+describe('roda do mouse sobre a peça (#509)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    localStorage.clear();
+    vi.useRealTimers();
+  });
+
+  function wheel(target: Element, init: WheelEventInit) {
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  function loosePiece() {
+    const { items } = mountBoard();
+    const [flor] = items;
+    const visual = flor.querySelector('[data-colagens-visual]') as HTMLElement;
+    initColagensCompositions(document, COLAGENS_STORAGE_KEY);
+    pointerDown(visual, { clientX: 100, clientY: 80 });
+    pointerUp({ clientX: 120, clientY: 100 });
+    expect(flor.dataset.loose).toBe('true');
+    return { flor, visual };
+  }
+
+  it('a roda gira a peça solta: para baixo, horário; e a página não rola', () => {
+    const { flor, visual } = loosePiece();
+    const before = Number(flor.dataset.rotation);
+    const event = wheel(visual, { deltaY: 100 });
+    expect(event.defaultPrevented).toBe(true);
+    expect(Number(flor.dataset.rotation)).toBeCloseTo(before + 15, 1);
+    wheel(visual, { deltaY: -200 });
+    expect(Number(flor.dataset.rotation)).toBeCloseTo(before - 15, 1);
+  });
+
+  it('Shift + roda (chegando em deltaX) e Ctrl + roda mudam o tamanho, e o slider acompanha', () => {
+    const { flor, visual } = loosePiece();
+    const slider = flor.querySelector('[data-colagens-scale]') as HTMLInputElement;
+    wheel(visual, { deltaX: -100, deltaY: 0, shiftKey: true });
+    expect(Number(flor.dataset.scale)).toBeCloseTo(1.1, 2);
+    expect(slider.value).toBe('1.1');
+    const zoom = wheel(visual, { deltaY: 100, ctrlKey: true });
+    expect(zoom.defaultPrevented).toBe(true);
+    expect(Number(flor.dataset.scale)).toBeCloseTo(1, 2);
+    for (let i = 0; i < 40; i += 1) {
+      wheel(visual, { deltaY: -100, shiftKey: true });
+    }
+    expect(Number(flor.dataset.scale)).toBe(COLAGENS_SCALE_MAX);
+  });
+
+  it('deltas pequenos do trackpad se somam em vez de sumir no arredondamento', () => {
+    const { flor, visual } = loosePiece();
+    const before = Number(flor.dataset.rotation);
+    for (let i = 0; i < 50; i += 1) {
+      wheel(visual, { deltaY: 0.4 });
+      wheel(visual, { deltaY: -0.2, ctrlKey: true });
+    }
+    expect(Number(flor.dataset.rotation)).toBeCloseTo(before + 3, 1);
+    expect(Number(flor.dataset.scale)).toBeCloseTo(1.1 ** 0.1, 2);
+  });
+
+  it('no grid das janelas a roda não faz nada (#273)', () => {
+    const { items } = mountBoard();
+    const [flor] = items;
+    const visual = flor.querySelector('[data-colagens-visual]') as HTMLElement;
+    initColagensCompositions(document, COLAGENS_STORAGE_KEY);
+    const before = flor.dataset.rotation;
+    const event = wheel(visual, { deltaY: 100 });
+    expect(event.defaultPrevented).toBe(false);
+    expect(flor.dataset.rotation).toBe(before);
+  });
+
+  it('com a peça segura, a roda gira sem soltá-la, e o hold acompanha o arraste', () => {
+    const { items } = mountBoard();
+    const [flor] = items;
+    const visual = flor.querySelector('[data-colagens-visual]') as HTMLElement;
+    const hold = { start: vi.fn(), move: vi.fn(), end: vi.fn() };
+    initColagensCompositions(document, COLAGENS_STORAGE_KEY, { hold });
+    pointerDown(visual, { clientX: 100, clientY: 80 });
+    expect(hold.start).toHaveBeenCalledTimes(1);
+    const before = Number(flor.dataset.rotation);
+    wheel(visual, { deltaY: 100 });
+    expect(flor.classList.contains('is-dragging')).toBe(true);
+    expect(Number(flor.dataset.rotation)).toBeCloseTo(before + 15, 1);
+    pointerMove({ clientX: 130, clientY: 110 });
+    expect(hold.move).toHaveBeenCalled();
+    expect(hold.end).not.toHaveBeenCalled();
+    pointerUp({ clientX: 130, clientY: 110 });
+    expect(hold.end).toHaveBeenCalled();
+    expect(flor.classList.contains('is-dragging')).toBe(false);
+  });
+
+  it('com a peça segura, Shift + roda muda o tamanho sem soltar nem tirar a peça do lugar', () => {
+    const { items } = mountBoard();
+    const [flor] = items;
+    const visual = flor.querySelector('[data-colagens-visual]') as HTMLElement;
+    initColagensCompositions(document, COLAGENS_STORAGE_KEY);
+    pointerDown(visual, { clientX: 100, clientY: 80 });
+    pointerMove({ clientX: 130, clientY: 110 });
+    const at = { left: flor.style.left, top: flor.style.top };
+    wheel(visual, { deltaY: -100, shiftKey: true });
+    expect(Number(flor.dataset.scale)).toBeCloseTo(1.1, 2);
+    expect({ left: flor.style.left, top: flor.style.top }).toEqual(at);
+    expect(flor.classList.contains('is-dragging')).toBe(true);
+    pointerUp({ clientX: 130, clientY: 110 });
+  });
+
+  it('um delta enorme (evento sintético) não trava a aba e o giro fica em -180..180', () => {
+    const { flor, visual } = loosePiece();
+    wheel(visual, { deltaY: 1e20 });
+    const rotation = Number(flor.dataset.rotation);
+    expect(Number.isFinite(rotation)).toBe(true);
+    expect(Math.abs(rotation)).toBeLessThanOrEqual(180);
+  });
+
+  it('a roda salva o giro com o debounce', () => {
+    vi.useFakeTimers();
+    const { flor, visual } = loosePiece();
+    const rotation = Number(flor.dataset.rotation) + 15;
+    wheel(visual, { deltaY: 100 });
+    vi.runAllTimers();
+    const saved = JSON.parse(localStorage.getItem(COLAGENS_STORAGE_KEY) ?? '{}');
+    expect(saved.pieces[0].rotation).toBeCloseTo(rotation, 1);
+  });
+});

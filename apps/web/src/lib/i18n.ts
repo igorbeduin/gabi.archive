@@ -146,6 +146,8 @@ export type UiStrings = {
     saveError: string;
     titleLines: readonly string[];
     region: string;
+    /** Tooltip dos gestos da roda ao segurar uma peça (#509): teclas e ações. */
+    gestures: { scroll: string; shift: string; rotate: string; resize: string };
   };
   archive: {
     region: string;
@@ -220,6 +222,7 @@ export const UI: Record<Locale, UiStrings> = {
       saveError: 'não deu, tente de novo',
       titleLines: ['Faça', 'Sua', 'Colagem'],
       region: 'Colagem interativa',
+      gestures: { scroll: 'scroll', shift: 'shift', rotate: 'rotacionar', resize: 'redimensionar' },
     },
     archive: {
       region: 'Acervo',
@@ -291,6 +294,7 @@ export const UI: Record<Locale, UiStrings> = {
       saveError: 'that failed, try again',
       titleLines: ['Make', 'A', 'Collage'],
       region: 'Interactive collage',
+      gestures: { scroll: 'scroll', shift: 'shift', rotate: 'rotate', resize: 'resize' },
     },
     archive: {
       region: 'Archive',

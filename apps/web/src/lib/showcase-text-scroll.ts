@@ -8,14 +8,13 @@
  * Texto que cabe na tela nunca rola, e o primeiro gesto troca de seção, como antes.
  */
 
+import { wheelDeltaPixels } from './wheel-gesture';
+
 /** Pausa da roda (ms) que encerra um gesto: a inércia do trackpad chega em intervalos bem menores. */
 export const WHEEL_GESTURE_GAP_MS = 250;
 
 /** Folga (px) do fim da rolagem: com zoom, `scrollTop` pode parar numa fração antes do máximo. */
 const SCROLL_EPSILON = 1;
-
-/** Altura de uma "linha" da roda (`deltaMode` 1), como a do navegador para texto comum. */
-const WHEEL_LINE_PX = 16;
 
 /** A caixa ainda rola na direção do gesto? `delta` > 0 desce o texto; < 0 sobe. */
 export function canScrollText(box: HTMLElement, delta: number): boolean {
@@ -35,13 +34,7 @@ function scrollTextBy(box: HTMLElement, delta: number) {
 }
 
 function wheelPixels(event: WheelEvent): number {
-  if (event.deltaMode === 1) {
-    return event.deltaY * WHEEL_LINE_PX;
-  }
-  if (event.deltaMode === 2) {
-    return event.deltaY * window.innerHeight;
-  }
-  return event.deltaY;
+  return wheelDeltaPixels(event.deltaY, event.deltaMode, window.innerHeight);
 }
 
 /**

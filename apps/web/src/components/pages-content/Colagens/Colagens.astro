@@ -74,6 +74,13 @@ function pieceStyle(layout: PieceLayout): string {
       </button>
     </div>
   </div>
+  {/* Gestos da roda ao segurar uma peça com o mouse (#509): ajuda só do mouse, fora do palco. */}
+  <div class="colagens__gesture-tip" data-colagens-gesture-tip aria-hidden="true" hidden>
+    <span><kbd>{t.gestures.scroll}</kbd></span>
+    <span>{t.gestures.rotate}</span>
+    <span><kbd>{t.gestures.shift}</kbd> + <kbd>{t.gestures.scroll}</kbd></span>
+    <span>{t.gestures.resize}</span>
+  </div>
   <div class="colagens__board">
     {
       trays.map((tray) => (
@@ -161,6 +168,7 @@ function pieceStyle(layout: PieceLayout): string {
     clearCollagePlayPersist,
   } from '../../ui/CollageEditable/collage-play-persist';
   import { loadCorsImage } from '../../../lib/cors-image';
+  import { bindGestureTip } from './colagens-gesture-tip';
   import {
     initColagensCompositions,
     resetColagensCompositions,
@@ -190,14 +198,18 @@ function pieceStyle(layout: PieceLayout): string {
     // Grid das janelas (#273): solta, só na folha; o título some quando a
     // colagem começa e volta com o "recomeçar".
     delete root.dataset.editing;
+    const tipEl = root.querySelector<HTMLElement>('[data-colagens-gesture-tip]');
+    const tip = tipEl ? bindGestureTip(tipEl) : undefined;
     const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY, {
       dropTarget: () => root.querySelector('[data-colagens-sheet]'),
       onEdit: () => {
         root.dataset.editing = 'true';
       },
+      hold: tip,
     });
     const resetBtn = root.querySelector<HTMLButtonElement>('[data-colagens-reset]');
     const onReset = () => {
+      tip?.end();
       resetColagensCompositions(root, COLAGENS_STORAGE_KEY);
       delete root.dataset.editing;
     };
@@ -280,6 +292,7 @@ function pieceStyle(layout: PieceLayout): string {
       exportBtn?.removeEventListener('focus', preload);
       exportBtn?.removeEventListener('touchstart', preload);
       window.clearTimeout(labelTimer);
+      tip?.end();
       unbind();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposePlayground === cleanup) {

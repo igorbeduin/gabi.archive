@@ -1,4 +1,20 @@
+@use 'sass:math';
 @use '@gabi/styles' as *;
+
+// Dica e botões de baixo no tamanho da dica da Home na tela (#509). Na Home ela é Archivo Narrow
+// 28 px de desenho num quadro de 1920×1080 apresentado em escala: `HOME_FIT_FACTOR` (0,85) vezes a
+// maior escala ≤ 1 que cabe na janela (`home-fit.ts`). Na tela, então, 23,8 px até 1920×1080 e
+// proporcional à largura ou à altura abaixo disso. No celular a Home encolhe até a dica ficar
+// ilegível: aqui o piso é o `$text-xs` de antes.
+$colagens-home-hint-px: 28 * 0.85;
+$colagens-hint-size: max(
+  #{$text-xs},
+  min(
+    #{$colagens-home-hint-px * 1px},
+    #{math.div($colagens-home-hint-px * 100, 1920) * 1vw},
+    #{math.div($colagens-home-hint-px * 100, 1080) * 1dvh}
+  )
+);
 
 // Palco 16:9 (prancha 1600×900 da página 15) que cabe na viewport travada:
 // bandejas nas laterais, centro livre para a prancheta (#35). O céu
@@ -46,9 +62,10 @@
   width: 100%;
   margin: 0;
   font-family: $font-body;
-  font-size: $text-xs;
+  font-size: $colagens-hint-size;
   font-weight: 400;
   line-height: 1.35;
+  letter-spacing: $letter-spacing-body;
   text-align: center;
   color: $color-text-dark;
 }
@@ -77,7 +94,7 @@
   border: 0;
   background: transparent;
   font-family: $font-body;
-  font-size: $text-xs;
+  font-size: $colagens-hint-size;
   font-weight: 400;
   line-height: 1.3;
   letter-spacing: 0.06em;
@@ -97,6 +114,47 @@
     outline: 2px solid $color-accent;
     outline-offset: 3px;
     opacity: 1;
+  }
+}
+
+// Tooltip dos gestos da roda (#509), no véu rosa das janelas, mas opaco para ler sobre as peças.
+// Acompanha o ponteiro (`colagens-gesture-tip.ts`); nunca recebe o ponteiro. Acima do menu, que
+// fica no topo da tela, para não passar por baixo dele perto da borda.
+.colagens__gesture-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: $nav-z-index + 1;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 7px 11px;
+  background-color: color-mix(in srgb, $colagens-tray 16%, $color-sheet);
+  border: 2px solid $colagens-tray;
+  box-shadow: 4px 4px 0 color-mix(in srgb, $colagens-tray 45%, transparent);
+  font-family: $font-body;
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: $color-text-dark;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  kbd {
+    padding: 0 5px;
+    background-color: $color-sheet;
+    border: 1.5px solid $color-text-dark;
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 0.85em;
+    font-weight: 700;
+    white-space: nowrap;
   }
 }
 

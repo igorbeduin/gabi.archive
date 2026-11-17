@@ -4,6 +4,7 @@
  * Does not import collage-editable.ts.
  */
 
+import { pieceWheelGesture } from '../../../lib/wheel-gesture';
 import {
   type CollagePlayPersistV1,
   clearCollagePlayPersist,
@@ -56,6 +57,12 @@ type PersistHooks = {
 export type ColagensOptions = {
   dropTarget?: () => Element | null;
   onEdit?: () => void;
+  /** Peça segura pelo arraste (#509): a tooltip dos gestos da roda acompanha o ponteiro. */
+  hold?: {
+    start: (event: PointerEvent) => void;
+    move: (event: PointerEvent) => void;
+    end: () => void;
+  };
 };
 
 const pieceOrigins = new WeakMap<HTMLElement, PieceOrigin>();
@@ -72,15 +79,16 @@ function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * Giro em (-180, 180]. Por módulo, não por laço: um valor enorme (um `WheelEvent` sintético ou um
+ * `localStorage` editado à mão) travava a aba no laço (#509). Valor não finito vira 0.
+ */
 function wrapRotation(degrees: number): number {
-  let r = degrees;
-  while (r > 180) {
-    r -= 360;
+  if (!Number.isFinite(degrees)) {
+    return 0;
   }
-  while (r < -180) {
-    r += 360;
-  }
-  return r;
+  const r = ((((degrees + 180) % 360) + 360) % 360) - 180;
+  return r === -180 ? 180 : r;
 }
 
 function parseDatasetNumber(el: HTMLElement, key: 'rotation' | 'scale', fallback: number): number {
@@ -379,6 +387,49 @@ function applyLayout(
   board.dataset.colagensStackTop = String(data.stackTop);
 }
 
+/**
+ * Roda do mouse sobre a peça (#509): gira, ou muda o tamanho com Shift, Ctrl/⌘ ou a pinça do
+ * trackpad (`pieceWheelGesture`). Só na peça solta na folha ou segura no arraste: no grid das
+ * janelas, girar e escalar são da folha (#273), e lá a roda segue sem efeito. O valor exato fica
+ * guardado entre os eventos: o trackpad manda deltas pequenos que o arredondamento de
+ * `applyRotation`/`applyScale` engoliria.
+ */
+function bindWheel(
+  el: HTMLElement,
+  state: PieceState,
+  signal: AbortSignal,
+  persist?: PersistHooks
+): void {
+  const exact = { rotation: state.rotation, scale: state.scale };
+  el.addEventListener(
+    'wheel',
+    (event) => {
+      if (el.dataset.loose !== 'true' && !el.classList.contains('is-dragging')) {
+        return;
+      }
+      const gesture = pieceWheelGesture(event, window.innerHeight);
+      if (!gesture) {
+        return;
+      }
+      event.preventDefault();
+      if (gesture.kind === 'rotate') {
+        const base =
+          round(wrapRotation(exact.rotation), 1) === state.rotation
+            ? exact.rotation
+            : state.rotation;
+        exact.rotation = wrapRotation(base + gesture.degrees);
+        applyRotation(el, state, exact.rotation);
+      } else {
+        const base = round(exact.scale) === state.scale ? exact.scale : state.scale;
+        exact.scale = clampNumber(base * gesture.factor, COLAGENS_SCALE_MIN, COLAGENS_SCALE_MAX);
+        applyScale(el, state, exact.scale);
+      }
+      persist?.commit('soon');
+    },
+    { passive: false, signal }
+  );
+}
+
 function bindPiece(
   el: HTMLElement,
   board: HTMLElement,
@@ -398,6 +449,7 @@ function bindPiece(
   const visual = getVisual(el);
   const rotateHandle = getRotateHandle(el);
   const scaleInput = getScaleInput(el);
+  bindWheel(el, state, signal, persist);
 
   const startRotateSession = (event: PointerEvent, captureTarget: HTMLElement) => {
     event.preventDefault();
@@ -496,6 +548,7 @@ function bindPiece(
       state.x = originX + (event.clientX - startX);
       state.y = originY + (event.clientY - startY);
       writePosition(el, state, boardSize);
+      options?.hold?.move(event);
     };
 
     const endDrag = (event: PointerEvent) => {
@@ -505,6 +558,7 @@ function bindPiece(
       dragging = false;
       pointerId = null;
       el.classList.remove('is-dragging');
+      options?.hold?.end();
       try {
         visual.releasePointerCapture(event.pointerId);
       } catch {
@@ -550,9 +604,13 @@ function bindPiece(
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', endDrag);
         window.addEventListener('pointercancel', endDrag);
+        options?.hold?.start(event);
       },
       { signal }
     );
+
+    // A tooltip some também quando a captura do ponteiro se perde (#509).
+    visual.addEventListener('lostpointercapture', () => options?.hold?.end(), { signal });
 
     signal.addEventListener('abort', () => {
       if (!dragging) {
@@ -561,6 +619,7 @@ function bindPiece(
       dragging = false;
       pointerId = null;
       el.classList.remove('is-dragging');
+      options?.hold?.end();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('pointercancel', endDrag);

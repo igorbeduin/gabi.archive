@@ -6,29 +6,29 @@
 }
 
 // No quadro fixo da Home (a escala da #330 encolhe o conjunto), a dica usa px de desenho. No
-// Figma ela é Archivo Narrow 28 px e mede 489,6 × 26; com a fonte do site, 23 px dá a mesma
-// largura e quase a mesma altura (#375). Os outros tamanhos do editor sobem a partir dele. No
-// celular vale o mesmo quadro, encolhido até caber (#312).
+// Figma ela é Archivo Narrow 28 px com −5% de espaçamento, a mesma fonte do site desde a #351
+// (#375). Os outros tamanhos do editor sobem a partir dele. No celular vale o mesmo quadro,
+// encolhido até caber (#312).
 .home-nav-hint.text-composition {
   letter-spacing: $letter-spacing-body;
 
   &[data-text-size='xs'] {
-    font-size: 23px;
+    font-size: 28px;
   }
 
   &[data-text-size='sm'] {
-    font-size: 26px;
+    font-size: 32px;
   }
 
   &[data-text-size='base'] {
-    font-size: 30px;
+    font-size: 36px;
   }
 
   &[data-text-size='lg'] {
-    font-size: 33px;
+    font-size: 40px;
   }
 
   &[data-text-size='xl'] {
-    font-size: 40px;
+    font-size: 48px;
   }
 }

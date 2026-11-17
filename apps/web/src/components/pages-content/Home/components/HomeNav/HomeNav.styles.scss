@@ -13,8 +13,9 @@
   // Token tipográfico ativo (espelha DynamicTitle size), usado no offset do stack
   // Trabalhos/Selecionados. No quadro fixo da Home (a escala da #330 encolhe o conjunto), o menu
   // usa px de desenho, com os botões do tamanho dos do Figma (#352): About me ~210 px de largura
-  // no padrão (`xl`). No celular vale o mesmo quadro, encolhido até caber (#312).
-  --nav-size-token: 52px;
+  // no padrão (`xl`), medido com a Archivo Narrow (#351, #375). No celular vale o mesmo quadro,
+  // encolhido até caber (#312).
+  --nav-size-token: 57px;
 
   // As letras dos botões no Figma ficam 8 px acima do centro da faixa de 142 px (#375).
   position: relative;

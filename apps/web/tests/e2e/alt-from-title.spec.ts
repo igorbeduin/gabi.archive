@@ -5,7 +5,11 @@ import { expect, test } from './fixtures/test';
  * guarda alts antigos diferentes do título (Acervo e Langart): eles não podem chegar ao HTML.
  */
 
-for (const path of ['/archive', '/en/archive']) {
+// O verbo do aria-label segue o idioma da página (#405).
+for (const [path, verb] of [
+  ['/archive', 'Abrir'],
+  ['/en/archive', 'Open'],
+] as const) {
   test(`Acervo (${path}): o alt de cada peça é o título dela`, async ({ page }) => {
     await page.goto(path);
     const items = page.locator('[data-archive-set] [data-archive-item]');
@@ -20,8 +24,9 @@ for (const path of ['/archive', '/en/archive']) {
     );
     expect(pairs.length).toBeGreaterThan(0);
     for (const { label, alt, lightboxAlt } of pairs) {
-      // O aria-label é `Abrir <título>`.
-      const title = label.replace(/^Abrir /, '');
+      // O aria-label é `<verbo> <título>`, com o verbo no idioma da página.
+      expect(label.slice(0, verb.length + 1)).toBe(`${verb} `);
+      const title = label.slice(verb.length + 1);
       expect(title).not.toBe('');
       expect(alt).toBe(title);
       expect(lightboxAlt).toBe(title);

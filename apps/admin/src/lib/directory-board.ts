@@ -81,7 +81,9 @@ import { encodeWebp, uploadStill } from './still-upload';
 import {
   bindBrokenImageFallback,
   focusRow,
+  lockFileInputs,
   moveInDialog,
+  type RetryPending,
   requireEl,
   rowAfterRemoval,
   setR2Status,
@@ -222,10 +224,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   let saving = false;
   let savedOnce = false;
   /**
-   * O Salvar fica ligado mesmo sem alteração contada: case inválido carregado vazio (#215), save
-   * parcial ou arquivos antigos que ficaram no bucket.
+   * O que o último save deixou para o próximo refazer; o Salvar fica ligado mesmo sem alteração
+   * contada: case inválido carregado vazio (#215), save parcial, índice ou arquivos antigos.
    */
-  let pendingPrune = false;
+  let retryPending: RetryPending = 'none';
   const pendingCaseDeletes = new Set<string>();
   const janitor = createMediaJanitor(pruneMedia);
 
@@ -299,11 +301,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
   function syncSaveState() {
     newBtn.disabled = !manifest;
+    lockFileInputs(root, saving);
     syncSaveControls(saveBtn, saveStatus, {
       changes: changeCount(),
       saving,
       loaded: Boolean(manifest),
-      pendingPrune,
+      retryPending,
       savedOnce,
     });
   }
@@ -383,6 +386,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             publicHref(`/showcase/${item.slug}`)
           )
         : '';
+    lockFileInputs(dialogBodyEl, saving);
     for (const selector of focus) {
       const target = dialogBodyEl.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
       if (target) {
@@ -631,7 +635,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       janitor.reset(mediaState(loaded));
       setR2Status(r2StatusEl, true);
       // Com case inválido, o Salvar já abre ligado: salvar é o conserto (#215).
-      pendingPrune = stored.invalid.length > 0;
+      retryPending = stored.invalid.length > 0 ? 'retry' : 'none';
       renderLoadNotice(stored.invalid);
       refresh();
     } catch {
@@ -709,6 +713,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         cases[item.slug] = showcase;
         showcases.set(item.slug, showcase);
       }
+      // O que vai ser gravado, tirado antes dos PUTs (#461): uma edição feita durante o save
+      // continua contada, e a poda parte das mídias gravadas.
+      const savedBaseline = snapshot(current);
+      const savedManifest = structuredClone(current);
+      const savedMedia = structuredClone(mediaState(current));
       // Outra aba pode ter salvo (e apagado mídias) depois que esta carregou:
       // nada é gravado se o manifesto ou algum case mudou no R2 (#93).
       const bases: Record<string, BaseVersion> = {
@@ -726,7 +735,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
       }
       await assertUnchanged(bases);
-      manifestVersion = await putCatalog(catalogName, current, manifestVersion);
+      manifestVersion = await putCatalog(catalogName, savedManifest, manifestVersion);
       // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
       const queued = [...pendingCaseDeletes];
       const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
@@ -769,7 +778,15 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       );
       if (!isCleanSave(result)) {
         // O Salvar continua ligado: salvar de novo regrava tudo.
-        pendingPrune = true;
+        retryPending =
+          result.failedPuts.length === 0 && result.failedDeletes.length === 0 && !staleCase
+            ? 'index'
+            : 'retry';
+        if (retryPending === 'index') {
+          // Tudo gravado, só o db.json não: a contagem parte do que foi gravado.
+          baseline = savedBaseline;
+          savedOnce = true;
+        }
         toast(
           staleCase
             ? // O conflito não esconde a falha do índice (#204).
@@ -783,11 +800,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         );
         return;
       }
-      baseline = snapshot(current);
+      baseline = savedBaseline;
       savedOnce = true;
       // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.
-      const leftover = await janitor.afterSave(mediaState(current));
-      pendingPrune = leftover.length > 0;
+      const leftover = await janitor.afterSave(savedMedia, mediaState(manifest ?? current));
+      retryPending = leftover.length > 0 ? 'retry' : 'none';
       toast(
         leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
         leftover.length ? 10000 : undefined

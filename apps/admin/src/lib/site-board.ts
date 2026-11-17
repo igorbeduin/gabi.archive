@@ -416,7 +416,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
       changes: config && saved ? siteChangeCount(saved, config) : 0,
       saving,
       loaded: config !== null,
-      pendingPrune: false,
+      retryPending: 'none',
       savedOnce,
     });
   }

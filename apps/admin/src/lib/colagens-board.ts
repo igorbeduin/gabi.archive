@@ -35,7 +35,9 @@ import { readImageSize } from './media-keys';
 import { encodeWebp } from './still-upload';
 import {
   focusRow,
+  lockFileInputs,
   moveInDialog,
+  type RetryPending,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -135,8 +137,8 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   let search = '';
   let saving = false;
   let savedOnce = false;
-  /** Save que deixou arquivos antigos no bucket ou o índice sem atualizar: o Salvar fica ligado. */
-  let pendingPrune = false;
+  /** O que o último save deixou para o próximo refazer (`RetryPending`). */
+  let retryPending: RetryPending = 'none';
 
   const listEl = requireEl(root, '[data-list]');
   const dialogBodyEl = requireEl(root, '[data-dialog-body]');
@@ -164,11 +166,12 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
 
   function syncSaveState() {
     newBtn.disabled = !manifest;
+    lockFileInputs(root, saving);
     syncSaveControls(saveBtn, saveStatus, {
       changes: changeCount(),
       saving,
       loaded: Boolean(manifest),
-      pendingPrune,
+      retryPending,
       savedOnce,
     });
   }
@@ -233,6 +236,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   function renderDialog(focusAction?: string) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
     dialogBodyEl.innerHTML = item && manifest ? colagensDialogMarkup(item, manifest.order) : '';
+    lockFileInputs(dialogBodyEl, saving);
     if (focusAction) {
       dialogBodyEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
     }
@@ -336,16 +340,17 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     saving = true;
     syncSaveState();
     const retry = await saveAndPrune(
-      async () => {
-        parseColagensManifest(current);
-        baseVersion = await putCatalog('colagens', current, baseVersion);
-        baseline = structuredClone(current);
+      current,
+      async (saved) => {
+        parseColagensManifest(saved);
+        baseVersion = await putCatalog('colagens', saved, baseVersion);
+        baseline = saved;
         savedOnce = true;
       },
-      () => janitor.afterSave({ colagens: current }),
+      (saved) => janitor.afterSave({ colagens: saved }, { colagens: manifest ?? saved }),
       toast
     );
-    pendingPrune = retry ?? pendingPrune;
+    retryPending = retry ?? retryPending;
     saving = false;
     syncSaveState();
   }
@@ -383,7 +388,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       baseline = structuredClone(manifest);
       baseVersion = await documentVersion(raw);
       janitor.reset({ colagens: manifest });
-      pendingPrune = false;
+      retryPending = 'none';
       setR2Status(r2StatusEl, true);
       refresh();
     } catch {

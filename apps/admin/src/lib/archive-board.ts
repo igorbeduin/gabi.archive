@@ -55,7 +55,9 @@ import { encodeWebp, uploadStill } from '@lib/still-upload';
 import {
   bindBrokenImageFallback,
   focusRow,
+  lockFileInputs,
   moveInDialog,
+  type RetryPending,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -207,8 +209,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   let filter: ArchiveFilter = 'all';
   let saving = false;
   let savedOnce = false;
-  /** Save que deixou arquivos antigos no bucket ou o índice sem atualizar: o Salvar fica ligado. */
-  let pendingPrune = false;
+  /** O que o último save deixou para o próximo refazer (`RetryPending`). */
+  let retryPending: RetryPending = 'none';
   const bulkSelected = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
@@ -237,11 +239,12 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   }
 
   function syncSaveState() {
+    lockFileInputs(root, saving);
     syncSaveControls(saveBtn, saveStatus, {
       changes: changeCount(),
       saving,
       loaded: Boolean(manifest),
-      pendingPrune,
+      retryPending,
       savedOnce,
     });
   }
@@ -340,6 +343,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   function renderDialog(focusAction?: string) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
     dialogBodyEl.innerHTML = item && manifest ? archiveDialogMarkup(item, manifest.order) : '';
+    lockFileInputs(dialogBodyEl, saving);
     if (focusAction) {
       dialogBodyEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
     }
@@ -476,16 +480,17 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     saving = true;
     syncSaveState();
     const retry = await saveAndPrune(
-      async () => {
-        parseArchiveManifest(current);
-        baseVersion = await putCatalog('archive', current, baseVersion);
-        baseline = structuredClone(current);
+      current,
+      async (saved) => {
+        parseArchiveManifest(saved);
+        baseVersion = await putCatalog('archive', saved, baseVersion);
+        baseline = saved;
         savedOnce = true;
       },
-      () => janitor.afterSave({ archive: current }),
+      (saved) => janitor.afterSave({ archive: saved }, { archive: manifest ?? saved }),
       toast
     );
-    pendingPrune = retry ?? pendingPrune;
+    retryPending = retry ?? retryPending;
     saving = false;
     syncSaveState();
   }
@@ -564,7 +569,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       baseline = structuredClone(manifest);
       baseVersion = await documentVersion(raw);
       janitor.reset({ archive: manifest });
-      pendingPrune = false;
+      retryPending = 'none';
       setR2Status(r2StatusEl, true);
       refresh();
     } catch {

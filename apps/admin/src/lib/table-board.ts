@@ -26,25 +26,46 @@ export function setR2Status(el: Element | null, connected: boolean): void {
   }
 }
 
+/**
+ * O que o próximo Salvar ainda tem de refazer depois de um save que gravou o documento (#461):
+ * `none`, nada; `index`, o `db.json` não foi atualizado; `retry`, outra pendência (arquivos antigos
+ * que ficaram no bucket, cases não gravados). Com pendência, o Salvar fica ligado.
+ */
+export type RetryPending = 'none' | 'index' | 'retry';
+
 export interface SaveState {
   changes: number;
   saving: boolean;
   /** Catálogo carregado (sem ele, nada a salvar nem a dizer). */
   loaded: boolean;
-  /** Save que deixou arquivos antigos no bucket ou o índice sem atualizar: o Salvar fica ligado. */
-  pendingPrune: boolean;
+  retryPending: RetryPending;
   savedOnce: boolean;
 }
 
 /** Salvar do cabeçalho (com a contagem) e o texto da barra do pé. */
 export function syncSaveControls(button: HTMLButtonElement, status: HTMLElement, s: SaveState) {
-  button.disabled = s.saving || !s.loaded || (s.changes === 0 && !s.pendingPrune);
+  button.disabled = s.saving || !s.loaded || (s.changes === 0 && s.retryPending === 'none');
   button.textContent = saveLabel(s.changes);
   let text = s.savedOnce ? 'Alterações salvas.' : 'Sem alterações.';
   if (s.changes > 0) {
     text = unsavedLabel(s.changes);
+  } else if (s.retryPending === 'index') {
+    // O documento está no R2 e o db.json não: o toast diz o motivo (#461).
+    text = 'Lista salva, índice pendente.';
   }
   status.textContent = s.loaded ? text : '';
+}
+
+/**
+ * Envio e troca de arquivo ficam desligados enquanto um save está em andamento (#461): um arquivo
+ * que entra no meio do save muda chaves que a poda calcula a partir do documento gravado, e pode
+ * apagar do bucket mídia ainda referenciada. Desliga os campos de arquivo de `root`; o quadro chama
+ * de novo a cada modal desenhado.
+ */
+export function lockFileInputs(root: HTMLElement, locked: boolean): void {
+  for (const input of root.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
+    input.disabled = locked;
+  }
 }
 
 /** Devolve o foco ao botão da linha `id` (ou à caixa da tabela, se a linha sumiu). */
@@ -89,35 +110,45 @@ export function stepInDialog(
 }
 
 /**
- * O resto do save depois de gravar o documento (`write`): reindexa o `db.json` e só então tira do
- * bucket o que saiu dele (`prune`), com o toast do resultado.
+ * Save de um quadro: grava (`write`) uma cópia do documento tirada **antes** do PUT, reindexa o
+ * `db.json` e só então tira do bucket o que saiu dela (`prune`), com o toast do resultado.
  *
- * Devolve se ainda falta algo que o próximo Salvar deve tentar de novo (o Salvar fica ligado):
- * arquivos antigos que ficaram no bucket, ou um reindex que falhou depois de o documento já estar
- * no R2 (o toast diz "Salve de novo para tentar"; o `write` já trocou a versão base, #93, então o
- * próximo PUT parte do documento gravado). `null` quando nem o documento foi gravado.
+ * A cópia (#461) é o que foi gravado de fato: o quadro a usa como base da contagem, e a poda
+ * calcula a partir dela as chaves vivas no R2. Uma edição feita durante o PUT fica só no documento
+ * do quadro e continua contada como alteração.
+ *
+ * Devolve o que o próximo Salvar deve refazer: `retry` com arquivos antigos que ficaram no bucket,
+ * `index` com um reindex que falhou depois de o documento já estar no R2 (o toast diz "Salve de
+ * novo para tentar"; o `write` já trocou a versão base, #93, então o próximo PUT parte do documento
+ * gravado). `null` quando nem o documento foi gravado (a pendência anterior continua).
  */
-export async function saveAndPrune(
-  write: () => Promise<void>,
-  prune: () => Promise<string[]>,
+export async function saveAndPrune<T>(
+  current: T,
+  write: (saved: T) => Promise<void>,
+  prune: (saved: T) => Promise<string[]>,
   toast: (message: string, durationMs?: number) => void
-): Promise<boolean | null> {
-  let written = false;
+): Promise<RetryPending | null> {
+  const saved = structuredClone(current);
+  let step: 'write' | 'index' | 'prune' = 'write';
   try {
-    await write();
-    written = true;
+    await write(saved);
+    step = 'index';
     // A lista já está no R2: se o índice falhar, o toast diz isso e o motivo (#204).
     await reindexAfterSave(reindexDatabase);
+    step = 'prune';
     // Só depois do documento novo gravado: o que saiu dele sai do bucket.
-    const leftover = await prune();
+    const leftover = await prune(saved);
     toast(
       leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
       leftover.length ? 10000 : undefined
     );
-    return leftover.length > 0;
+    return leftover.length > 0 ? 'retry' : 'none';
   } catch (err) {
     toast(err instanceof Error ? err.message : 'Falha ao salvar.');
-    return written ? true : null;
+    if (step === 'write') {
+      return null;
+    }
+    return step === 'index' ? 'index' : 'retry';
   }
 }
 

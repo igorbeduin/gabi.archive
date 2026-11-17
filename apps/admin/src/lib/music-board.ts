@@ -27,7 +27,9 @@ import { documentVersion } from './document-version';
 import { musicExtFromFile, readAudioDuration } from './media-keys';
 import {
   focusRow,
+  lockFileInputs,
   moveInDialog,
+  type RetryPending,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -159,6 +161,11 @@ async function loadManifest(): Promise<{ manifest: MusicManifest; version: BaseV
 
 type Action = () => void | Promise<void>;
 
+/** Chaves do bucket que as faixas de `m` usam. */
+function trackKeys(m: MusicManifest): Set<string> {
+  return new Set(Object.values(m.items).map((track) => track.key));
+}
+
 export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   let manifest: MusicManifest | null = null;
   /** O que o R2 tinha na carga ou no último save: a base da contagem de alterações. */
@@ -172,8 +179,8 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   let saving = false;
   let savedOnce = false;
   let uploading = 0;
-  /** Save que deixou arquivos antigos no bucket ou o índice sem atualizar: o Salvar fica ligado. */
-  let pendingPrune = false;
+  /** O que o último save deixou para o próximo refazer (`RetryPending`). */
+  let retryPending: RetryPending = 'none';
   /** Chaves tiradas ou trocadas desde o último save; saem do bucket quando o save entra. */
   const pendingDeletes = new Set<string>();
 
@@ -199,7 +206,8 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
 
   function syncSaveState() {
     modeSelect.disabled = !manifest;
-    uploadInput.disabled = !manifest;
+    lockFileInputs(root, saving);
+    uploadInput.disabled = !manifest || saving;
     if (manifest) {
       modeSelect.value = manifest.mode;
     }
@@ -207,7 +215,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
       changes: manifest && baseline ? musicChangeCount(baseline, manifest) : 0,
       saving: saving || uploading > 0,
       loaded: Boolean(manifest),
-      pendingPrune,
+      retryPending,
       savedOnce,
     });
   }
@@ -252,6 +260,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   function renderDialog(focusAction?: string) {
     const track = manifest && selectedId ? manifest.items[selectedId] : null;
     dialogBodyEl.innerHTML = track && manifest ? musicDialogMarkup(track, manifest.order) : '';
+    lockFileInputs(dialogBodyEl, saving);
     if (focusAction) {
       dialogBodyEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
     }
@@ -407,13 +416,21 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     });
   }
 
-  /** Apaga do bucket as faixas tiradas ou trocadas; devolve as chaves que ficaram. */
+  /**
+   * Apaga do bucket as faixas tiradas ou trocadas; devolve as chaves que ficaram. `saved` é o
+   * manifesto gravado: a chave que ele usa fica no bucket. Só sai da fila a chave viva na lista
+   * **atual**; a de uma faixa tirada durante o save continua nela para o próximo (#461).
+   */
   async function deleteRemoved(saved: MusicManifest): Promise<string[]> {
-    const live = new Set(Object.values(saved.items).map((track) => track.key));
+    const savedKeys = trackKeys(saved);
+    const currentKeys = manifest ? trackKeys(manifest) : savedKeys;
     const failed: string[] = [];
     for (const key of [...pendingDeletes]) {
-      if (live.has(key)) {
+      if (currentKeys.has(key)) {
         pendingDeletes.delete(key);
+        continue;
+      }
+      if (savedKeys.has(key)) {
         continue;
       }
       try {
@@ -434,16 +451,17 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     saving = true;
     syncSaveState();
     const retry = await saveAndPrune(
-      async () => {
-        parseMusicManifest(current);
-        baseVersion = await putCatalog('music', current, baseVersion);
-        baseline = structuredClone(current);
+      current,
+      async (saved) => {
+        parseMusicManifest(saved);
+        baseVersion = await putCatalog('music', saved, baseVersion);
+        baseline = saved;
         savedOnce = true;
       },
-      () => deleteRemoved(current),
+      deleteRemoved,
       toast
     );
-    pendingPrune = retry ?? pendingPrune;
+    retryPending = retry ?? retryPending;
     saving = false;
     syncSaveState();
   }
@@ -452,7 +470,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     try {
       ({ manifest, version: baseVersion } = await loadManifest());
       baseline = structuredClone(manifest);
-      pendingPrune = false;
+      retryPending = 'none';
       setR2Status(r2StatusEl, true);
       refresh();
     } catch {

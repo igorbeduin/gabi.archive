@@ -159,7 +159,7 @@ test.describe('Admin Colagens (/admin/colagens), tabela + modal (#411)', () => {
     await expect(dialog(page).getByLabel('Título')).toHaveValue('Nova peça');
     await expect(dialog(page).locator('[data-position]')).toHaveText('Posição 1 de 3');
     await expect(rows(page)).toHaveCount(3);
-    await expect(rows(page).first().locator('.board__card-empty')).toHaveText('Sem arquivo');
+    await expect(rows(page).first().locator('.board__media-empty')).toHaveText('Sem arquivo');
     await expect(page.locator('[data-total-count]')).toHaveText('3');
 
     await dialog(page).getByRole('button', { name: 'Fechar' }).click();
@@ -193,7 +193,7 @@ test.describe('Admin Colagens (/admin/colagens), tabela + modal (#411)', () => {
     await openColagens(page);
     await page.locator('[data-action="select"][data-id="flor"]').click();
 
-    const form = page.locator('[data-inspector-form]');
+    const form = page.locator('[data-dialog-form]');
     await expect(form.locator('[data-field="title"]')).toHaveValue('Flor suave');
     await expect(form.locator('[data-field="z"]')).toHaveCount(0);
     await expect(form.locator('[data-field="rotation"]')).toHaveCount(0);

@@ -50,12 +50,12 @@ export function descriptionFieldsMarkup(item: ArchiveItem): string {
     const countId = `archive-${field}-count`;
     const placeholder = locale === 'en' ? ` placeholder="${EN_FALLBACK_HINT}"` : '';
     const invalid = isDescriptionTooLong(value) ? ' aria-invalid="true"' : '';
-    return `<label class="inspector__label"><span>Descrição <span class="inspector__locale">${locale.toUpperCase()}</span></span>
+    return `<label class="dialog-form__label"><span>Descrição <span class="dialog-form__locale">${locale.toUpperCase()}</span></span>
           <textarea rows="4" data-field="${field}" maxlength="${ARCHIVE_DESCRIPTION_MAX_LENGTH}" aria-describedby="${countId}"${placeholder}${invalid}>${escapeHtml(value)}</textarea>
-          <span class="inspector__count" id="${countId}" data-description-count="${field}">${descriptionCountLabel(value.length)}</span>
+          <span class="dialog-form__count" id="${countId}" data-description-count="${field}">${descriptionCountLabel(value.length)}</span>
         </label>`;
   };
-  return `<div class="inspector__locales">
+  return `<div class="dialog-form__locales">
         ${area('description')}
         ${area('description-en')}
       </div>`;
@@ -138,9 +138,9 @@ export function extraImagesMarkup(
     .join('');
   return `<fieldset class="archive-extras" data-extra-images>
         <legend>Imagens auxiliares</legend>
-        <p class="inspector__hint">Aparecem no site abaixo da imagem principal, nesta ordem.</p>
-        ${rows ? `<ol class="archive-extras__list">${rows}</ol>` : '<p class="inspector__hint">Nenhuma imagem auxiliar.</p>'}
-        <label class="inspector__label">Adicionar imagem auxiliar
+        <p class="dialog-form__hint">Aparecem no site abaixo da imagem principal, nesta ordem.</p>
+        ${rows ? `<ol class="archive-extras__list">${rows}</ol>` : '<p class="dialog-form__hint">Nenhuma imagem auxiliar.</p>'}
+        <label class="dialog-form__label">Adicionar imagem auxiliar
           <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="extra-file" />
         </label>
       </fieldset>`;

@@ -84,7 +84,7 @@ test.describe('Admin still upload (#41, #196)', () => {
     await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
 
     // Preview: só a fonte que existe.
-    const preview = page.locator('.inspector__preview picture');
+    const preview = page.locator('.dialog-form__preview picture');
     await expect(preview.locator('source[type="image/webp"]')).toHaveCount(1);
     await expect(preview.locator('source[type="image/avif"]')).toHaveCount(0);
 

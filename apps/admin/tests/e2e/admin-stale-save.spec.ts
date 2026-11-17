@@ -146,7 +146,7 @@ function otherTabSaves(r2: R2, path: string) {
 async function removeFirstAndSave(page: Page) {
   await page.locator('[data-list] [data-action="select"]').first().click();
   page.once('dialog', (dialog) => void dialog.accept());
-  await page.locator('[data-inspector] [data-action="delete"]').click();
+  await page.locator('[data-dialog-body] [data-action="delete"]').click();
   await page.locator('[data-action="save"]').click();
 }
 

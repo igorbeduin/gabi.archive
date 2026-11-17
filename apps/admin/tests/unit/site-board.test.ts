@@ -212,9 +212,9 @@ describe('cartões por seção (#414)', () => {
   it('mostra cada cargo com Onde, Período e Função, em PT e EN', () => {
     const html = siteFormMarkup(fixture());
     const job = html.slice(html.indexOf('data-job="0"'), html.indexOf('data-job="1"'));
-    const labels = [...job.matchAll(/<span>([^<]+) <span class="inspector__locale">(PT|EN)/g)].map(
-      (match) => `${match[1]} ${match[2]}`
-    );
+    const labels = [
+      ...job.matchAll(/<span>([^<]+) <span class="dialog-form__locale">(PT|EN)/g),
+    ].map((match) => `${match[1]} ${match[2]}`);
     expect(labels).toEqual([
       'Onde PT',
       'Onde EN',

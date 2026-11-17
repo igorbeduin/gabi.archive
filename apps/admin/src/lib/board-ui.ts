@@ -40,15 +40,15 @@ export function storedText(value: LocalizedText | undefined, locale: Locale): st
 }
 
 /**
- * Um campo traduzível do inspector: PT em `data-field="<field>"` e EN ao lado
+ * Um campo traduzível do modal de edição: PT em `data-field="<field>"` e EN ao lado
  * em `data-field="<field>-en"` (#72).
  */
 export function localizedInputs(field: string, label: string, value: LocalizedText): string {
-  return `<div class="inspector__locales">
-        <label class="inspector__label"><span>${escapeHtml(label)} <span class="inspector__locale">PT</span></span>
+  return `<div class="dialog-form__locales">
+        <label class="dialog-form__label"><span>${escapeHtml(label)} <span class="dialog-form__locale">PT</span></span>
           <input type="text" data-field="${escapeHtml(field)}" value="${escapeHtml(storedText(value, 'pt'))}" />
         </label>
-        <label class="inspector__label"><span>${escapeHtml(label)} <span class="inspector__locale">EN</span></span>
+        <label class="dialog-form__label"><span>${escapeHtml(label)} <span class="dialog-form__locale">EN</span></span>
           <input type="text" data-field="${escapeHtml(field)}-en" value="${escapeHtml(storedText(value, 'en'))}" placeholder="${EN_FALLBACK_HINT}" />
         </label>
       </div>`;
@@ -66,10 +66,10 @@ export function localizedTextareas(
   rows = 4
 ): string {
   const area = (name: string, locale: string, value: string, placeholder = '') =>
-    `<label class="inspector__label"><span>${escapeHtml(label)} <span class="inspector__locale">${locale}</span></span>
+    `<label class="dialog-form__label"><span>${escapeHtml(label)} <span class="dialog-form__locale">${locale}</span></span>
           <textarea rows="${rows}" data-field="${escapeHtml(name)}"${placeholder ? ` placeholder="${placeholder}"` : ''}>${escapeHtml(value)}</textarea>
         </label>`;
-  return `<div class="inspector__locales">
+  return `<div class="dialog-form__locales">
         ${area(field, 'PT', pt)}
         ${area(`${field}-en`, 'EN', en, EN_FALLBACK_HINT)}
       </div>`;

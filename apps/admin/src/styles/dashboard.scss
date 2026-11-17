@@ -107,7 +107,7 @@
   min-width: 0;
 }
 
-// --- Quadro (barra, lista, ficha) ---
+// --- Quadro (barra, lista e o formulário do modal de edição) ---
 
 .board {
   display: grid;
@@ -177,6 +177,8 @@
   color: $admin-text-ok;
 }
 
+// Busca da barra: vale de propósito para todos os quadros com busca (Acervo, Colagens, Branding e
+// Trabalhos), que seguem o mesmo padrão de tabela + modal (#450, item 4 da #427).
 .board__tools input[type='search'] {
   min-width: 220px;
   min-height: $admin-target;
@@ -230,13 +232,14 @@
   margin-top: 0;
 }
 
+// Duas colunas do layout antigo: hoje só a Limpeza (`MediaCleanup`) usa, e a #450 não mexe nela.
 .board__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
   min-height: 0;
 }
 
-.board__card-empty {
+.board__media-empty {
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
@@ -276,22 +279,22 @@
   display: none;
 }
 
-.inspector__audio {
+.dialog-form__audio {
   width: 100%;
 }
 
-.inspector {
+.dialog-form {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
 }
 
-.inspector__preview picture {
+.dialog-form__preview picture {
   display: block;
   width: 100%;
 }
 
-.inspector__preview img {
+.dialog-form__preview img {
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
@@ -299,7 +302,7 @@
   background: $admin-divider-soft;
 }
 
-.inspector__label {
+.dialog-form__label {
   display: flex;
   flex-direction: column;
   gap: $admin-space-1;
@@ -307,10 +310,10 @@
   color: $admin-text-muted;
 }
 
-.inspector__label input,
-.inspector__label textarea,
-.inspector__media-alts input,
-.inspector__media-alts textarea {
+.dialog-form__label input,
+.dialog-form__label textarea,
+.dialog-form__media-alts input,
+.dialog-form__media-alts textarea {
   min-height: $admin-target;
   padding: $admin-space-2 $admin-space-3;
   border: 1px solid $admin-border-field;
@@ -321,61 +324,61 @@
 }
 
 // Slug recusado (já usado nesta ou na outra listagem, #61).
-.inspector__label input[aria-invalid='true'],
-.inspector__label textarea[aria-invalid='true'] {
+.dialog-form__label input[aria-invalid='true'],
+.dialog-form__label textarea[aria-invalid='true'] {
   border-color: $admin-text-pink;
   box-shadow: 0 0 0 1px $admin-text-pink;
 }
 
-.inspector__locales {
+.dialog-form__locales {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: $admin-space-2;
 }
 
-.inspector__locales > *,
-.inspector__locales input,
-.inspector__locales textarea {
+.dialog-form__locales > *,
+.dialog-form__locales input,
+.dialog-form__locales textarea {
   min-width: 0;
 }
 
-.inspector__locale {
+.dialog-form__locale {
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   color: $admin-text-muted;
 }
 
-.inspector__hint {
+.dialog-form__hint {
   font-size: 0.8rem;
   color: $admin-text-muted;
 }
 
-.inspector__link {
+.dialog-form__link {
   color: $admin-text-pink;
   font-size: 0.875rem;
 }
 
-.inspector__media-alts {
+.dialog-form__media-alts {
   display: flex;
   flex-direction: column;
   gap: $admin-space-1;
   min-width: 0;
 }
 
-.inspector__media-alts label {
+.dialog-form__media-alts label {
   display: grid;
   grid-template-columns: 1.4rem minmax(0, 1fr);
   align-items: center;
   gap: $admin-space-1;
 }
 
-.inspector__media-alts input,
-.inspector__media-alts textarea {
+.dialog-form__media-alts input,
+.dialog-form__media-alts textarea {
   min-width: 0;
 }
 
 // Bloco de texto do case (#348): o parágrafo corre em várias linhas.
-.inspector__media-alts textarea {
+.dialog-form__media-alts textarea {
   resize: vertical;
 }
 
@@ -484,14 +487,14 @@
   font-size: 0.875rem;
 }
 
-.admin-dialog .inspector__preview img {
+.admin-dialog .dialog-form__preview img {
   max-height: 40vh;
   aspect-ratio: auto;
   object-fit: contain;
 }
 
 // Contador "N / limite" da descrição da peça (#417).
-.inspector__count {
+.dialog-form__count {
   align-self: flex-end;
   font-variant-numeric: tabular-nums;
 }
@@ -556,7 +559,7 @@
   gap: $admin-space-5;
 }
 
-.inspector__preview video {
+.dialog-form__preview video {
   display: block;
   width: 100%;
   max-height: 40vh;
@@ -593,8 +596,8 @@
   background: $admin-sheet;
 }
 
-.project-page__item > .inspector__hint,
-.project-page__item > .inspector__media-alts {
+.project-page__item > .dialog-form__hint,
+.project-page__item > .dialog-form__media-alts {
   flex: 1 1 12rem;
 }
 
@@ -722,7 +725,7 @@
   gap: $admin-space-2;
 }
 
-.site-form__job .inspector__locales {
+.site-form__job .dialog-form__locales {
   grid-template-columns: minmax(0, 1fr);
 }
 

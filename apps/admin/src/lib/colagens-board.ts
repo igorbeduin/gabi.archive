@@ -81,7 +81,7 @@ export function previewSrc(item: ColagensItem): string {
 export function piecePreviewMarkup(item: ColagensItem, emptyLabel: string, lazy = false): string {
   const src = previewSrc(item);
   if (!src) {
-    return `<div class="board__card-empty">${escapeHtml(emptyLabel)}</div>`;
+    return `<div class="board__media-empty">${escapeHtml(emptyLabel)}</div>`;
   }
   const size = `width="${item.width}" height="${item.height}"`;
   return `<img src="${escapeHtml(src)}" alt="${escapeHtml(item.title || item.id)}" ${size}${lazy ? ' loading="lazy"' : ''} />`;
@@ -104,16 +104,16 @@ export function colagensDialogMarkup(item: ColagensItem, order: readonly string[
   const hasFile = Boolean(previewSrc(item));
   // Sem quebras de linha nem recuo dentro do markup: é texto que vai inteiro para o bundle.
   return [
-    '<form class="inspector" data-inspector-form>',
+    '<form class="dialog-form" data-dialog-form>',
     dialogHeadMarkup(COLAGENS_DIALOG_TITLE_ID, item.title || item.id),
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar peça'),
-    `<div class="inspector__preview" data-preview>${piecePreviewMarkup(item, 'Envie o arquivo')}</div>`,
-    `<label class="inspector__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
+    `<div class="dialog-form__preview" data-preview>${piecePreviewMarkup(item, 'Envie o arquivo')}</div>`,
+    `<label class="dialog-form__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" /></label>',
-    '<label class="inspector__label">Título',
+    '<label class="dialog-form__label">Título',
     `<input type="text" data-field="title" value="${escapeHtml(item.title)}" /></label>`,
-    `<p class="inspector__hint" data-stage-hint>${escapeHtml(STAGE_POSITION_HINT)}</p>`,
-    `<p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
+    `<p class="dialog-form__hint" data-stage-hint>${escapeHtml(STAGE_POSITION_HINT)}</p>`,
+    `<p class="dialog-form__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
     '</form>',
   ].join('');
@@ -139,13 +139,13 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   let pendingPrune = false;
 
   const listEl = requireEl(root, '[data-list]');
-  const inspectorEl = requireEl(root, '[data-inspector]');
+  const dialogBodyEl = requireEl(root, '[data-dialog-body]');
   // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
   const dialog = bindAdminDialog(requireEl<HTMLDialogElement>(root, '[data-piece-dialog]'), () => {
     const back = openerId;
     selectedId = null;
     openerId = null;
-    inspectorEl.innerHTML = '';
+    dialogBodyEl.innerHTML = '';
     renderList();
     focusRow(listEl, back);
   });
@@ -230,11 +230,11 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   }
 
   /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
-  function renderInspector(focusAction?: string) {
+  function renderDialog(focusAction?: string) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
-    inspectorEl.innerHTML = item && manifest ? colagensDialogMarkup(item, manifest.order) : '';
+    dialogBodyEl.innerHTML = item && manifest ? colagensDialogMarkup(item, manifest.order) : '';
     if (focusAction) {
-      inspectorEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
+      dialogBodyEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
     }
   }
 
@@ -243,7 +243,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = id;
-    renderInspector();
+    renderDialog();
     renderList();
     if (!dialog.isOpen) {
       openerId = id;
@@ -255,7 +255,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    const next = moveInDialog(dialogBodyEl, manifest.order, selectedId, dir);
     if (!next) {
       return;
     }
@@ -273,7 +273,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = next;
-    renderInspector(action);
+    renderDialog(action);
     renderList();
   }
 
@@ -368,7 +368,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     }
     // A prévia aparece e o rótulo do campo passa de "Enviar arquivo" para "Trocar arquivo".
     if (item.id === selectedId) {
-      renderInspector();
+      renderDialog();
     }
     refresh();
     toast('Arquivo enviado.');
@@ -426,7 +426,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     }
   });
 
-  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
+  dialogBodyEl.addEventListener('submit', (event) => event.preventDefault());
 
   root.addEventListener('input', (event) => {
     const field = event.target;
@@ -443,7 +443,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       return;
     }
     item.title = field.value;
-    const heading = inspectorEl.querySelector('[data-dialog-title]');
+    const heading = dialogBodyEl.querySelector('[data-dialog-title]');
     if (heading) {
       heading.textContent = item.title || item.id;
     }

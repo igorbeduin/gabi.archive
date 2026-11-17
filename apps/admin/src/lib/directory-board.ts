@@ -113,7 +113,7 @@ export function isPendingHover(item: DirectoryItem): boolean {
 
 function hoverMarkup(item: DirectoryItem, emptyLabel: string): string {
   return isPendingHover(item)
-    ? `<div class="board__card-empty">${emptyLabel}</div>`
+    ? `<div class="board__media-empty">${emptyLabel}</div>`
     : mediaThumbMarkup(item.hover.key, item.title || item.slug);
 }
 
@@ -165,23 +165,23 @@ export function directoryDialogMarkup(
 ): string {
   const title = item.title || item.slug;
   return [
-    '<form class="inspector" data-inspector-form>',
+    '<form class="dialog-form" data-dialog-form>',
     dialogHeadMarkup(DIRECTORY_DIALOG_TITLE_ID, title),
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar projeto'),
-    '<div class="project-dialog__top"><div class="inspector">',
-    `<div class="inspector__preview" data-preview>${hoverMarkup(item, 'Envie o fundo de hover')}</div>`,
-    '<p class="inspector__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
-    `<label class="inspector__label">${isPendingHover(item) ? 'Enviar' : 'Trocar'} fundo de hover`,
+    '<div class="project-dialog__top"><div class="dialog-form">',
+    `<div class="dialog-form__preview" data-preview>${hoverMarkup(item, 'Envie o fundo de hover')}</div>`,
+    '<p class="dialog-form__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
+    `<label class="dialog-form__label">${isPendingHover(item) ? 'Enviar' : 'Trocar'} fundo de hover`,
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" /></label>',
-    '</div><div class="inspector"><div class="inspector__locales">',
-    '<label class="inspector__label"><span>Título <span class="inspector__locale">PT</span></span>',
+    '</div><div class="dialog-form"><div class="dialog-form__locales">',
+    '<label class="dialog-form__label"><span>Título <span class="dialog-form__locale">PT</span></span>',
     `<input type="text" data-field="title" value="${escapeHtml(item.title)}" /></label>`,
-    '<label class="inspector__label"><span>Título <span class="inspector__locale">EN</span></span>',
+    '<label class="dialog-form__label"><span>Título <span class="dialog-form__locale">EN</span></span>',
     `<input type="text" data-field="title-en" value="${escapeHtml(storedText(showcase.title, 'en'))}" placeholder="Usa o título PT" /></label></div>`,
-    '<p class="inspector__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>',
-    '<label class="inspector__label">Endereço da página (slug)',
+    '<p class="dialog-form__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>',
+    '<label class="dialog-form__label">Endereço da página (slug)',
     `<input type="text" data-field="slug" value="${escapeHtml(item.slug)}" /></label>`,
-    `<a class="inspector__link" href="${escapeHtml(publicUrl)}" data-public-link>Ver no site</a>`,
+    `<a class="dialog-form__link" href="${escapeHtml(publicUrl)}" data-public-link>Ver no site</a>`,
     '</div></div>',
     projectPageMarkup(showcase.media, title, item.slug),
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
@@ -234,7 +234,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   }
 
   const listEl = requireEl(root, '[data-list]');
-  const inspectorEl = requireEl(root, '[data-inspector]');
+  const dialogBodyEl = requireEl(root, '[data-dialog-body]');
   // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
   const dialog = bindAdminDialog(
     requireEl<HTMLDialogElement>(root, '[data-project-dialog]'),
@@ -242,7 +242,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const back = openerId;
       selectedId = null;
       openerId = null;
-      inspectorEl.innerHTML = '';
+      dialogBodyEl.innerHTML = '';
       renderList();
       focusRow(listEl, back);
     }
@@ -372,9 +372,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   }
 
   /** Redesenha a ficha e devolve o foco ao primeiro elemento de `focus` que existir e aceitar. */
-  function renderInspector(...focus: string[]) {
+  function renderDialog(...focus: string[]) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
-    inspectorEl.innerHTML =
+    dialogBodyEl.innerHTML =
       item && manifest
         ? directoryDialogMarkup(
             item,
@@ -384,7 +384,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           )
         : '';
     for (const selector of focus) {
-      const target = inspectorEl.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
+      const target = dialogBodyEl.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
       if (target) {
         target.focus();
         return;
@@ -398,7 +398,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = id;
-    renderInspector();
+    renderDialog();
     renderList();
     if (!dialog.isOpen) {
       openerId = id;
@@ -413,7 +413,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       cases[item.slug] = remote.showcase;
       caseVersions.set(item.slug, remote.version);
       baseline = snapshot(manifest);
-      renderInspector();
+      renderDialog();
       refresh();
     }
   }
@@ -422,7 +422,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    const next = moveInDialog(dialogBodyEl, manifest.order, selectedId, dir);
     if (!next) {
       return;
     }
@@ -440,7 +440,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = next;
-    renderInspector(`[data-action="${action}"]`);
+    renderDialog(`[data-action="${action}"]`);
     renderList();
   }
 
@@ -499,7 +499,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     caseFor(item).media = edit.items;
     // O foco segue o item (o botão que andou, o campo do texto novo) ou cai em "Adicionar texto".
     const row = `[data-media-index="${edit.focus}"]`;
-    renderInspector(
+    renderDialog(
       `${row} [data-action="${action}"]`,
       `${row} [data-field="text-body"]`,
       `${row} button`,
@@ -520,7 +520,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     };
     const showcase = caseFor(item);
     showcase.videoPreview = key;
-    renderInspector();
+    renderDialog();
     refresh();
     toast('Hover enviado.');
   }
@@ -544,7 +544,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
     const showcase = caseFor(item);
     showcase.media = [...showcase.media, newShowcaseMedia(type, src, size, formats)];
-    renderInspector();
+    renderDialog();
     refresh();
     toast('Anexo enviado.');
   }
@@ -836,7 +836,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
   });
 
-  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
+  dialogBodyEl.addEventListener('submit', (event) => event.preventDefault());
 
   root.addEventListener('input', (event) => {
     const field = event.target;
@@ -879,13 +879,13 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             cases[nextSlug] = moved;
           }
           item.slug = nextSlug;
-          const slugInput = inspectorEl.querySelector('[data-field="slug"]');
+          const slugInput = dialogBodyEl.querySelector('[data-field="slug"]');
           if (slugInput instanceof HTMLInputElement) {
             slugInput.value = item.slug;
           }
         }
       }
-      const heading = inspectorEl.querySelector('[data-dialog-title]');
+      const heading = dialogBodyEl.querySelector('[data-dialog-title]');
       if (heading) {
         heading.textContent = item.title || item.slug;
       }
@@ -978,7 +978,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     searchInput.value = '';
   }
   bindBrokenImageFallback(listEl);
-  bindBrokenImageFallback(inspectorEl);
+  bindBrokenImageFallback(dialogBodyEl);
 
   syncSaveState();
   await loadFromR2();

@@ -90,7 +90,7 @@ test.describe('Acervo: seleção em lote', () => {
     await expect(rows(page).first()).toHaveClass(/is-bulk-selected/);
 
     await rows(page).first().locator('[data-action="select"]').click();
-    await expect(page.locator('[data-piece-dialog] [data-inspector-form]')).toBeVisible();
+    await expect(page.locator('[data-piece-dialog] [data-dialog-form]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-action="bulk-toggle"]').first()).toBeChecked();
   });

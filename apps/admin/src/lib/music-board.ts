@@ -115,19 +115,19 @@ export function musicRowMarkup(
 export function musicDialogMarkup(track: MusicTrack, order: readonly string[]): string {
   const src = trackUrl(track);
   const input = (field: string, label: string, value = '') =>
-    `<label class="inspector__label">${label}<input type="text" data-field="${field}" value="${escapeHtml(value)}" /></label>`;
+    `<label class="dialog-form__label">${label}<input type="text" data-field="${field}" value="${escapeHtml(value)}" /></label>`;
   return [
-    '<form class="inspector" data-inspector-form>',
+    '<form class="dialog-form" data-dialog-form>',
     dialogHeadMarkup(MUSIC_DIALOG_TITLE_ID, track.title),
     dialogOrderMarkup(positionLabel(order, track.id), 'Tirar faixa'),
     src
-      ? `<audio class="inspector__audio" controls preload="none" src="${escapeHtml(src)}"></audio>`
+      ? `<audio class="dialog-form__audio" controls preload="none" src="${escapeHtml(src)}"></audio>`
       : '',
     input('title', 'Título', track.title),
     input('artist', 'Artista', track.artist),
     input('credit', 'Crédito / licença', track.credit),
-    `<p class="inspector__hint">Duração ${formatDuration(track.duration)} · <code>${escapeHtml(track.key)}</code></p>`,
-    '<label class="inspector__label">Trocar arquivo',
+    `<p class="dialog-form__hint">Duração ${formatDuration(track.duration)} · <code>${escapeHtml(track.key)}</code></p>`,
+    '<label class="dialog-form__label">Trocar arquivo',
     '<input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" data-field="file" /></label>',
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
     '</form>',
@@ -178,13 +178,13 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   const pendingDeletes = new Set<string>();
 
   const listEl = requireEl(root, '[data-list]');
-  const inspectorEl = requireEl(root, '[data-inspector]');
+  const dialogBodyEl = requireEl(root, '[data-dialog-body]');
   // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
   const dialog = bindAdminDialog(requireEl<HTMLDialogElement>(root, '[data-track-dialog]'), () => {
     const back = openerId;
     selectedId = null;
     openerId = null;
-    inspectorEl.innerHTML = '';
+    dialogBodyEl.innerHTML = '';
     renderList();
     focusRow(listEl, back);
   });
@@ -249,11 +249,11 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   }
 
   /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
-  function renderInspector(focusAction?: string) {
+  function renderDialog(focusAction?: string) {
     const track = manifest && selectedId ? manifest.items[selectedId] : null;
-    inspectorEl.innerHTML = track && manifest ? musicDialogMarkup(track, manifest.order) : '';
+    dialogBodyEl.innerHTML = track && manifest ? musicDialogMarkup(track, manifest.order) : '';
     if (focusAction) {
-      inspectorEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
+      dialogBodyEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
     }
   }
 
@@ -262,7 +262,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = id;
-    renderInspector();
+    renderDialog();
     renderList();
     if (!dialog.isOpen) {
       openerId = id;
@@ -274,7 +274,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    const next = moveInDialog(dialogBodyEl, manifest.order, selectedId, dir);
     if (!next) {
       return;
     }
@@ -292,7 +292,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = next;
-    renderInspector(action);
+    renderDialog(action);
     renderList();
   }
 
@@ -397,7 +397,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
           delete track.duration;
         }
         if (track.id === selectedId) {
-          renderInspector();
+          renderDialog();
         }
         refresh();
         toast('Arquivo trocado. Salve para publicar.');
@@ -499,7 +499,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     }
   });
 
-  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
+  dialogBodyEl.addEventListener('submit', (event) => event.preventDefault());
 
   root.addEventListener('change', async (event) => {
     const field = event.target;
@@ -539,7 +539,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     const value = field.value;
     if (name === 'title') {
       track.title = value || track.id;
-      const heading = inspectorEl.querySelector('[data-dialog-title]');
+      const heading = dialogBodyEl.querySelector('[data-dialog-title]');
       if (heading) {
         heading.textContent = track.title;
       }

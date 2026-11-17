@@ -30,7 +30,6 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
-  rejectFileDuringSave,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -528,9 +527,6 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
       return;
     }
     if (!(field instanceof HTMLInputElement) || field.type !== 'file') {
-      return;
-    }
-    if (rejectFileDuringSave(field, saving, toast)) {
       return;
     }
     const files = [...(field.files || [])];

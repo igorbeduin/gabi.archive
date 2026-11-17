@@ -38,7 +38,6 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
-  rejectFileDuringSave,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -458,11 +457,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
 
   root.addEventListener('change', async (event) => {
     const field = event.target;
-    if (
-      !(field instanceof HTMLInputElement) ||
-      field.dataset.field !== 'file' ||
-      rejectFileDuringSave(field, saving, toast)
-    ) {
+    if (!(field instanceof HTMLInputElement) || field.dataset.field !== 'file') {
       return;
     }
     const file = field.files?.[0];

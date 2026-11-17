@@ -84,7 +84,6 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
-  rejectFileDuringSave,
   requireEl,
   rowAfterRemoval,
   setR2Status,
@@ -971,9 +970,6 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    if (rejectFileDuringSave(field, saving, toast)) {
-      return;
-    }
     const file = field.files?.[0];
     const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!file || !item) {

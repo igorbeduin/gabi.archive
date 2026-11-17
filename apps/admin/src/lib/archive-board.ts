@@ -58,7 +58,6 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
-  rejectFileDuringSave,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -719,9 +718,6 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       }
       field.closest('tr')?.classList.toggle('is-bulk-selected', bulkSelected.has(id));
       syncBulkBar();
-      return;
-    }
-    if (rejectFileDuringSave(field, saving, toast)) {
       return;
     }
     await onFileChange(field);

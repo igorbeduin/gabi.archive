@@ -268,12 +268,6 @@ test.describe('Música: save em andamento (#461)', () => {
     await openTrack(page, 'happy-lullaby');
     const fileInput = trackDialog(page).locator('[data-field="file"]');
     await expect(fileInput).toBeDisabled();
-    // Mesmo com o campo religado à força, o arquivo escolhido durante o save é descartado.
-    await fileInput.evaluate((el) => {
-      (el as HTMLInputElement).disabled = false;
-    });
-    await fileInput.setInputFiles(mp3('nova.mp3'));
-    await expect(toast(page)).toContainText('Espere o salvamento terminar');
     await page.getByRole('button', { name: 'Concluir' }).click();
     put.release();
 

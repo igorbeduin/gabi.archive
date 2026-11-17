@@ -42,9 +42,6 @@ export interface SaveState {
   savedOnce: boolean;
 }
 
-/** Texto da barra do pé com a lista gravada e o índice por atualizar (o toast diz o motivo). */
-export const INDEX_PENDING_STATUS = 'Lista salva, índice pendente.';
-
 /** Salvar do cabeçalho (com a contagem) e o texto da barra do pé. */
 export function syncSaveControls(button: HTMLButtonElement, status: HTMLElement, s: SaveState) {
   button.disabled = s.saving || !s.loaded || (s.changes === 0 && s.retryPending === 'none');
@@ -53,40 +50,22 @@ export function syncSaveControls(button: HTMLButtonElement, status: HTMLElement,
   if (s.changes > 0) {
     text = unsavedLabel(s.changes);
   } else if (s.retryPending === 'index') {
-    text = INDEX_PENDING_STATUS;
+    // O documento está no R2 e o db.json não: o toast diz o motivo (#461).
+    text = 'Lista salva, índice pendente.';
   }
   status.textContent = s.loaded ? text : '';
 }
 
-/** Aviso de arquivo escolhido com um save em andamento. */
-export const FILE_DURING_SAVE_TOAST = 'Espere o salvamento terminar para enviar arquivos.';
-
 /**
  * Envio e troca de arquivo ficam desligados enquanto um save está em andamento (#461): um arquivo
  * que entra no meio do save muda chaves que a poda calcula a partir do documento gravado, e pode
- * apagar do bucket mídia ainda referenciada. Desliga os campos de arquivo do quadro.
+ * apagar do bucket mídia ainda referenciada. Desliga os campos de arquivo de `root`; o quadro chama
+ * de novo a cada modal desenhado.
  */
 export function lockFileInputs(root: HTMLElement, locked: boolean): void {
   for (const input of root.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
     input.disabled = locked;
   }
-}
-
-/**
- * Para os handlers de `change`: um arquivo escolhido durante o save (num campo desenhado depois do
- * `lockFileInputs`) é descartado com o aviso. Devolve se descartou.
- */
-export function rejectFileDuringSave(
-  field: HTMLInputElement,
-  saving: boolean,
-  toast: (message: string) => void
-): boolean {
-  if (!saving || field.type !== 'file' || !field.files?.length) {
-    return false;
-  }
-  field.value = '';
-  toast(FILE_DURING_SAVE_TOAST);
-  return true;
 }
 
 /** Devolve o foco ao botão da linha `id` (ou à caixa da tabela, se a linha sumiu). */

@@ -108,6 +108,27 @@ describe('planProjects mantém a ordem do R2 (#408)', () => {
     expect(plan.manifests.branding.order).toEqual(['brisa', 'coral', 'aurora']);
   });
 
+  it('no merge, o item só do admin fica na posição dele', () => {
+    const adminItem = { ...branding.items.coral, id: 'projeto-x', slug: 'xis' };
+    const plan = planProjects({
+      projects: [project('Aurora'), project('Brisa')],
+      previous: {
+        branding: {
+          ...branding,
+          order: ['aurora', 'projeto-x', 'brisa'],
+          items: {
+            aurora: branding.items.aurora,
+            'projeto-x': adminItem,
+            brisa: branding.items.brisa,
+          },
+        },
+      },
+      mode: 'merge',
+    });
+
+    expect(plan.manifests.branding.order).toEqual(['aurora', 'projeto-x', 'brisa']);
+  });
+
   it('a pasta herda a posição do item do admin com o mesmo slug', () => {
     const adminItem = { ...branding.items.coral, id: 'projeto-abc' };
     const plan = planProjects({

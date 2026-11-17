@@ -21,7 +21,10 @@ export type PlannedAsset = {
 };
 
 export const ArchiveSidecarSchema = z.object({
-  /** File names (or ids) in display order. Unlisted files go after, sorted by name. */
+  /**
+   * Nomes de arquivo (ou ids) na ordem de exibição; vence a ordem do R2. Os que ficam de
+   * fora vêm depois, na ordem anterior do R2 e, para os novos, na ordem natural (#408).
+   */
   order: z.array(z.string().min(1)).optional(),
   items: z
     .record(

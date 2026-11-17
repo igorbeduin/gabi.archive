@@ -147,7 +147,14 @@ export type UiStrings = {
     titleLines: readonly string[];
     region: string;
   };
-  archive: { region: string; lightbox: string; close: string; images: string };
+  archive: {
+    region: string;
+    lightbox: string;
+    close: string;
+    images: string;
+    /** Verbo do `aria-label` de cada peça, seguido do título (#405): "Abrir <título>". */
+    open: string;
+  };
   directory: { branding: string; trabalhos: string };
   about: { clients: string; branding: string; studies: string; work: string };
   music: { play: string; pause: string; word: string; waiting: string };
@@ -219,6 +226,7 @@ export const UI: Record<Locale, UiStrings> = {
       lightbox: 'Detalhe do item do acervo',
       close: 'Fechar',
       images: 'Imagens da peça',
+      open: 'Abrir',
     },
     directory: { branding: 'Cases de Branding', trabalhos: 'Trabalhos selecionados' },
     about: { clients: 'Clientes', branding: 'Branding', studies: 'Estudos', work: 'Trabalhos' },
@@ -289,6 +297,7 @@ export const UI: Record<Locale, UiStrings> = {
       lightbox: 'Archive item detail',
       close: 'Close',
       images: 'Images of the piece',
+      open: 'Open',
     },
     directory: { branding: 'Branding cases', trabalhos: 'Selected works' },
     about: { clients: 'Clients', branding: 'Branding', studies: 'Studies', work: 'Work' },

@@ -309,6 +309,12 @@ export function allowedHost(host: string): boolean {
 export const INVARIANTS_ADR = 'docs/architecture/016-invariantes-de-seguranca.md';
 
 /**
+ * As exceções do `npm audit` (#501): qualquer diff nelas também é mudança de invariante, porque
+ * afrouxam a invariante 6 (renovar uma exceção é decisão do dono).
+ */
+export const AUDIT_EXCEPTIONS = 'docs/security/audit-exceptions.json';
+
+/**
  * A seção `## Segurança` do `AGENTS.md`: da linha exata `## Segurança` até a próxima que começa
  * com `## ` (exclusive). Só `\r\n` vira `\n`. Título ausente ou repetido é erro: quem chama trata
  * como mudança de invariante (lado seguro).
@@ -437,7 +443,9 @@ export function invariantSignal(
   files: readonly ChangedFile[],
   { section, claudeLink }: InvariantInputs
 ): InvariantSignal | null {
-  const touched = files.some(({ path }) => path === INVARIANTS_ADR || path === 'CLAUDE.md');
+  const touched = files.some(
+    ({ path }) => path === INVARIANTS_ADR || path === 'CLAUDE.md' || path === AUDIT_EXCEPTIONS
+  );
   if (touched || (claudeLink && claudeLink.before !== claudeLink.after)) {
     return 'edit';
   }
@@ -643,11 +651,18 @@ export function checkLockfile(
 
 // --- npm audit --------------------------------------------------------------------------------
 
+/** Aviso de origem no `via` do `npm audit` (o resto do `via` são nomes de pacotes). */
+interface AuditAdvisory {
+  source?: number;
+  url?: string;
+}
+
 interface AuditVulnerability {
   name: string;
   severity: 'info' | 'low' | 'moderate' | 'high' | 'critical';
   isDirect?: boolean;
   effects?: string[];
+  via?: (string | AuditAdvisory)[];
 }
 
 export interface AuditReport {
@@ -727,24 +742,99 @@ function reach(
   return { build, viaRuntime };
 }
 
+/** Identificador de aviso do GitHub (alfabeto do GHSA). */
+const GHSA = /^GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}$/;
+
+/** Os avisos do `npm audit` apontam para o banco de avisos do GitHub; outro host não conta. */
+const ADVISORY_URL = 'https://github.com/advisories/';
+
+/**
+ * Avisos de origem (GHSA) de uma vulnerabilidade, seguindo o `via` do `npm audit` até os avisos.
+ * `null` quando algum caminho termina sem aviso identificável: quem chama não aceita exceção
+ * (falha fechada).
+ */
+export function rootAdvisories(
+  name: string,
+  vulns: Record<string, AuditVulnerability>
+): Set<string> | null {
+  const roots = new Set<string>();
+  const seen = new Set<string>([name]);
+  const queue = [name];
+  while (queue.length > 0) {
+    const via = vulns[queue.shift() as string]?.via ?? [];
+    const ids = via.filter((item) => typeof item !== 'string').map(advisoryId);
+    if (via.length === 0 || ids.includes(null)) {
+      return null;
+    }
+    for (const id of ids) {
+      roots.add(id as string);
+    }
+    const fresh = via.filter((item): item is string => typeof item === 'string' && !seen.has(item));
+    for (const next of fresh) {
+      seen.add(next);
+    }
+    queue.push(...fresh);
+  }
+  return roots.size > 0 ? roots : null;
+}
+
+/** O GHSA de um aviso do `via`, só com a URL do banco de avisos do GitHub (`null`: não é). */
+function advisoryId(item: string | AuditAdvisory): string | null {
+  const url = (typeof item === 'string' ? null : item?.url) ?? '';
+  const id = url.slice(ADVISORY_URL.length);
+  return url.startsWith(ADVISORY_URL) && GHSA.test(id) ? id : null;
+}
+
+/** Todos os avisos de origem estão na lista de exceções ativas (`null`: não está). */
+function excepted(
+  name: string,
+  vulns: Record<string, AuditVulnerability>,
+  exceptions: ReadonlySet<string>
+): string[] | null {
+  if (exceptions.size === 0) {
+    return null;
+  }
+  const roots = rootAdvisories(name, vulns);
+  if (!roots || ![...roots].every((ghsa) => exceptions.has(ghsa))) {
+    return null;
+  }
+  return [...roots].sort();
+}
+
+/** Vulnerabilidade grave: falha, ou aviso quando a exceção cobre todos os avisos de origem. */
+function grave(
+  label: string,
+  ghsa: string[] | null,
+  out: { failures: string[]; warnings: string[] }
+): void {
+  if (ghsa) {
+    out.warnings.push(`${label}, exceção ${ghsa.join(', ')})`);
+  } else {
+    out.failures.push(`${label})`);
+  }
+}
+
 /**
  * `npm audit --audit-level=high`: falha com vulnerabilidade alta ou crítica numa dependência de
  * produção (relatório com `--omit=dev`) ou numa de dev que chega a uma ferramenta do build sem
- * passar só pelo runtime local. As demais altas viram aviso no relatório.
+ * passar só pelo runtime local. As demais altas viram aviso no relatório. Uma vulnerabilidade
+ * cujos avisos de origem estão **todos** em `exceptions` (ativas, `auditExceptions`) também vira
+ * aviso, com o GHSA (ADR 016, Atualização de 17/11/2026, #501).
  */
 export function evaluateAudit(
   production: AuditReport,
   full: AuditReport,
   buildTools: readonly string[] = BUILD_TOOLS,
-  runtime: readonly string[] = DEV_RUNTIME
+  runtime: readonly string[] = DEV_RUNTIME,
+  exceptions: ReadonlySet<string> = new Set()
 ): { failures: string[]; warnings: string[] } {
   const prod = production.vulnerabilities ?? {};
   const all = full.vulnerabilities ?? {};
-  const failures: string[] = [];
-  const warnings: string[] = [];
+  const out = { failures: [] as string[], warnings: [] as string[] };
   for (const vuln of Object.values(prod)) {
     if (GRAVE.has(vuln.severity)) {
-      failures.push(`${vuln.name} (${vuln.severity}, produção)`);
+      const label = `${vuln.name} (${vuln.severity}, produção`;
+      grave(label, excepted(vuln.name, prod, exceptions), out);
     }
   }
   for (const vuln of Object.values(all)) {
@@ -754,13 +844,114 @@ export function evaluateAudit(
     const { build, viaRuntime } = reach(vuln.name, all, runtime);
     const directs = [...new Set([...build, ...viaRuntime])].sort();
     if ([...build].some((direct) => buildTools.includes(direct))) {
-      failures.push(`${vuln.name} (${vuln.severity}, dev do build, via ${directs.join(', ')})`);
+      const label = `${vuln.name} (${vuln.severity}, dev do build, via ${directs.join(', ')}`;
+      grave(label, excepted(vuln.name, all, exceptions), out);
     } else {
       const local = viaRuntime.size > 0 ? `, só pelo runtime local ${runtime.join(', ')}` : '';
-      warnings.push(`${vuln.name} (${vuln.severity}, dev, via ${directs.join(', ')}${local})`);
+      out.warnings.push(`${vuln.name} (${vuln.severity}, dev, via ${directs.join(', ')}${local})`);
     }
   }
-  return { failures: failures.sort(), warnings: warnings.sort() };
+  return { failures: out.failures.sort(), warnings: out.warnings.sort() };
+}
+
+// --- Exceções do npm audit (ADR 016, Atualização de 17/11/2026, #501) ------------------------
+
+/** Validade máxima de uma exceção, em dias a partir de hoje. */
+export const MAX_EXCEPTION_DAYS = 14;
+
+/** Dias antes do vencimento em que o `agent:checks` avisa (`expiringSoon`). */
+export const EXCEPTION_WARNING_DAYS = 3;
+
+export interface AuditException {
+  advisory: string;
+  until: string;
+  issue: number;
+  reason: string;
+}
+
+export interface AuditExceptionsResult {
+  /** GHSA aceitos hoje. */
+  active: string[];
+  /** Vencidos: o aviso volta a reprovar. */
+  expired: AuditException[];
+  /** Vencem em até `EXCEPTION_WARNING_DAYS` dias: hora de rodar a issue de reavaliação. */
+  expiringSoon: AuditException[];
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseDay(value: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value ? null : time;
+}
+
+/** Valida uma entrada (erro: inválida ou repetida, falha fechada). */
+function parseException(entry: unknown, seen: Set<string>): AuditException & { end: number } {
+  const { advisory, until, issue, reason } = (entry ?? {}) as Partial<AuditException>;
+  const end = typeof until === 'string' ? parseDay(until) : null;
+  const valid =
+    typeof advisory === 'string' &&
+    GHSA.test(advisory) &&
+    !seen.has(advisory) &&
+    end !== null &&
+    Number.isInteger(issue) &&
+    (issue as number) > 0 &&
+    typeof reason === 'string' &&
+    reason.trim() !== '';
+  if (!valid) {
+    throw new Error(`${AUDIT_EXCEPTIONS}: exceção inválida ou repetida: ${JSON.stringify(entry)}`);
+  }
+  seen.add(advisory as string);
+  return {
+    advisory: advisory as string,
+    until: until as string,
+    issue: issue as number,
+    reason: reason as string,
+    end: end as number,
+  };
+}
+
+/**
+ * Lê o `docs/security/audit-exceptions.json` (`null`: arquivo ausente, nenhuma exceção). Formato
+ * `{ "exceptions": [{ advisory, until, issue, reason }] }`, com `advisory` um GHSA, `until` uma
+ * data `AAAA-MM-DD` (inclusive, UTC) até `MAX_EXCEPTION_DAYS` dias depois de `today`, `issue` o
+ * número da issue de reavaliação e `reason` não vazio. Qualquer outra coisa é erro: quem chama
+ * falha fechado.
+ */
+export function auditExceptions(raw: unknown, today: string): AuditExceptionsResult {
+  const result: AuditExceptionsResult = { active: [], expired: [], expiringSoon: [] };
+  if (raw === null) {
+    return result;
+  }
+  const now = parseDay(today);
+  if (now === null) {
+    throw new Error(`data de hoje inválida: ${today}`);
+  }
+  const list = (raw as { exceptions?: unknown })?.exceptions;
+  if (!Array.isArray(list)) {
+    throw new Error(`${AUDIT_EXCEPTIONS}: esperado { "exceptions": [...] }`);
+  }
+  const seen = new Set<string>();
+  for (const entry of list) {
+    const { end, ...exception } = parseException(entry, seen);
+    if (end < now) {
+      result.expired.push(exception);
+    } else if (end - now > MAX_EXCEPTION_DAYS * DAY_MS) {
+      throw new Error(
+        `${AUDIT_EXCEPTIONS}: ${exception.advisory} vale até ${exception.until}, mais de ${MAX_EXCEPTION_DAYS} dias depois de ${today}`
+      );
+    } else {
+      result.active.push(exception.advisory);
+      if (end - now <= EXCEPTION_WARNING_DAYS * DAY_MS) {
+        result.expiringSoon.push(exception);
+      }
+    }
+  }
+  result.active.sort();
+  return result;
 }
 
 // --- Veredito ---------------------------------------------------------------------------------

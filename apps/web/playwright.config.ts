@@ -86,7 +86,10 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
-      command: 'astro preview --port 4325',
+      // `--ignore-lock` mantém o preview em primeiro plano: desde o astro 7.4.12, rodando sob um
+      // agente de IA (`CLAUDECODE`, `AI_AGENT`…) ele vai sozinho para o fundo e o comando sai na
+      // hora, e o Playwright lê isso como servidor caído (#501). No CI não muda nada.
+      command: 'astro preview --port 4325 --ignore-lock',
       url: 'http://localhost:4325',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

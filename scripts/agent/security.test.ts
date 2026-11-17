@@ -6,8 +6,10 @@ import { describe, it } from 'node:test';
 import { citedTestCheck, readChanges, readInvariantInputs, resolveBase } from './diff-source.ts';
 import { expect } from './expect.mjs';
 import {
+  AUDIT_EXCEPTIONS,
   type AuditReport,
   allowedHost,
+  auditExceptions,
   type ChangedFile,
   checkLockfile,
   classifyRisk,
@@ -24,6 +26,7 @@ import {
   markerOnlyChange,
   PERIMETER,
   parseDiff,
+  rootAdvisories,
   scanSecrets,
   securitySection,
   verdict,
@@ -480,6 +483,162 @@ describe('evaluateAudit', () => {
 
   it('sem vulnerabilidades: nada', () => {
     expect(evaluateAudit({}, {})).toEqual({ failures: [], warnings: [] });
+  });
+});
+
+describe('exceções do npm audit (#501)', () => {
+  const GHSA_A = 'GHSA-fc5q-39xc-vjpf';
+  const GHSA_B = 'GHSA-mh32-jxcr-mh9f';
+  const advisory = (ghsa: string) => ({ source: 1, url: `https://github.com/advisories/${ghsa}` });
+  const report = (vulns: Record<string, object>): AuditReport => ({
+    vulnerabilities: Object.fromEntries(
+      Object.entries(vulns).map(([name, v]) => [name, { name, effects: [], ...v }])
+    ) as unknown as AuditReport['vulnerabilities'],
+  });
+  // picomatch (aviso A) chega ao astro, que também tem o próprio aviso B.
+  const prod = report({
+    picomatch: { severity: 'high', via: [advisory(GHSA_A)], effects: ['vite'] },
+    vite: { severity: 'high', via: ['picomatch'], effects: ['astro'] },
+    astro: { severity: 'high', isDirect: true, via: ['vite', advisory(GHSA_B)] },
+  });
+
+  it('segue o via até os avisos de origem', () => {
+    expect([...(rootAdvisories('astro', prod.vulnerabilities ?? {}) ?? [])].sort()).toEqual([
+      GHSA_A,
+      GHSA_B,
+    ]);
+    expect([...(rootAdvisories('vite', prod.vulnerabilities ?? {}) ?? [])]).toEqual([GHSA_A]);
+  });
+
+  it('ciclo no via termina: com aviso dá o aviso, sem aviso dá null', () => {
+    const cycle = report({
+      a: { severity: 'high', via: ['b', advisory(GHSA_A)] },
+      b: { severity: 'high', via: ['a'] },
+      c: { severity: 'high', via: ['d'] },
+      d: { severity: 'high', via: ['c'] },
+      e: { severity: 'high', via: [] },
+    });
+    const vulns = cycle.vulnerabilities ?? {};
+    expect([...(rootAdvisories('b', vulns) ?? [])]).toEqual([GHSA_A]);
+    expect(rootAdvisories('c', vulns)).toBeNull();
+    expect(rootAdvisories('e', vulns)).toBeNull();
+  });
+
+  it('exceção também cobre crítica', () => {
+    const critical = report({
+      lib: { severity: 'critical', isDirect: true, via: [advisory(GHSA_A)] },
+    });
+    expect(evaluateAudit(critical, critical, undefined, undefined, new Set([GHSA_A]))).toEqual({
+      failures: [],
+      warnings: [`lib (critical, produção, exceção ${GHSA_A})`],
+    });
+  });
+
+  it('caminho sem aviso identificável não aceita exceção (falha fechada)', () => {
+    const odd = report({
+      lib: { severity: 'high', isDirect: true, via: ['ghost'] },
+      other: { severity: 'high', isDirect: true, via: [{ source: 2, url: 'https://x.example/1' }] },
+      host: {
+        severity: 'high',
+        isDirect: true,
+        via: [{ source: 3, url: `https://x.example/advisories/${GHSA_A}` }],
+      },
+    });
+    expect(rootAdvisories('lib', odd.vulnerabilities ?? {})).toBeNull();
+    expect(rootAdvisories('other', odd.vulnerabilities ?? {})).toBeNull();
+    expect(rootAdvisories('host', odd.vulnerabilities ?? {})).toBeNull();
+    expect(evaluateAudit(odd, odd, undefined, undefined, new Set([GHSA_A])).failures).toEqual([
+      'host (high, produção)',
+      'lib (high, produção)',
+      'other (high, produção)',
+    ]);
+  });
+
+  it('só vira aviso quem tem todos os avisos de origem na exceção', () => {
+    const result = evaluateAudit(prod, prod, undefined, undefined, new Set([GHSA_A]));
+    expect(result.failures).toEqual(['astro (high, produção)']);
+    expect(result.warnings).toEqual([
+      `picomatch (high, produção, exceção ${GHSA_A})`,
+      `vite (high, produção, exceção ${GHSA_A})`,
+    ]);
+  });
+
+  it('sem exceção, nada muda', () => {
+    expect(evaluateAudit(prod, prod).failures).toEqual([
+      'astro (high, produção)',
+      'picomatch (high, produção)',
+      'vite (high, produção)',
+    ]);
+  });
+
+  it('dev do build também aceita a exceção pelo GHSA', () => {
+    const full = report({
+      picomatch: { severity: 'high', via: [advisory(GHSA_A)], effects: ['vite'] },
+      vite: { severity: 'moderate', isDirect: true, via: ['picomatch'] },
+    });
+    expect(evaluateAudit(report({}), full, undefined, undefined, new Set([GHSA_A]))).toEqual({
+      failures: [],
+      warnings: [`picomatch (high, dev do build, via vite, exceção ${GHSA_A})`],
+    });
+  });
+
+  const entry = (over: object = {}) => ({
+    advisory: GHSA_A,
+    until: '2026-12-01',
+    issue: 502,
+    reason: 'sem versão corrigida',
+    ...over,
+  });
+
+  it('exceção ativa até o dia do until, inclusive; avisa 3 dias antes', () => {
+    expect(auditExceptions({ exceptions: [entry()] }, '2026-11-17')).toEqual({
+      active: [GHSA_A],
+      expired: [],
+      expiringSoon: [],
+    });
+    expect(auditExceptions({ exceptions: [entry()] }, '2026-11-28').expiringSoon).toEqual([
+      entry(),
+    ]);
+    expect(auditExceptions({ exceptions: [entry()] }, '2026-12-01').active).toEqual([GHSA_A]);
+  });
+
+  it('vencida sai da lista ativa', () => {
+    expect(auditExceptions({ exceptions: [entry()] }, '2026-12-02')).toEqual({
+      active: [],
+      expired: [entry()],
+      expiringSoon: [],
+    });
+  });
+
+  it('arquivo ausente: nenhuma exceção', () => {
+    expect(auditExceptions(null, '2026-11-17').active).toEqual([]);
+  });
+
+  it('validade acima de 14 dias, campo inválido ou repetido é erro (falha fechada)', () => {
+    expect(() => auditExceptions({ exceptions: [entry()] }, '2026-11-16')).toThrow(/14 dias/);
+    for (const bad of [
+      entry({ advisory: 'picomatch' }),
+      entry({ advisory: 'CVE-2026-0001' }),
+      entry({ until: '2026-02-30' }),
+      entry({ until: '01/12/2026' }),
+      entry({ issue: 0 }),
+      entry({ issue: '502' }),
+      entry({ reason: ' ' }),
+    ]) {
+      expect(() => auditExceptions({ exceptions: [bad] }, '2026-11-17')).toThrow();
+    }
+    expect(() => auditExceptions({ exceptions: [entry(), entry()] }, '2026-11-17')).toThrow(
+      /repetida/
+    );
+    expect(() => auditExceptions({ exceptions: [null] }, '2026-11-17')).toThrow();
+    expect(() => auditExceptions({ exceptions: ['x'] }, '2026-11-17')).toThrow();
+    expect(() => auditExceptions({ exceptions: [] }, '17/11/2026')).toThrow(/hoje/);
+    expect(() => auditExceptions({}, '2026-11-17')).toThrow();
+    expect(() => auditExceptions([], '2026-11-17')).toThrow();
+  });
+
+  it('mudar o arquivo de exceções é mudança de invariante', () => {
+    expect(invariantSignal([{ path: AUDIT_EXCEPTIONS, added: [] }], {})).toBe('edit');
   });
 });
 

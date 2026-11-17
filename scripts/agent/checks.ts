@@ -7,12 +7,15 @@
 //
 // Imprime JSON com o resultado de cada checagem e sai com 1 se alguma falhou. Segredo achado
 // sai só como arquivo, linha e tipo: o valor nunca é impresso. Sem resposta válida do
-// `npm audit`, falha fechada.
+// `npm audit`, falha fechada. Avisos do audit só são aceitos pelas exceções com validade de
+// `docs/security/audit-exceptions.json` (ADR 016, Atualização de 17/11/2026, #501).
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readAtBase, readChanges, resolveBase } from './diff-source.ts';
 import {
+  AUDIT_EXCEPTIONS,
   type AuditReport,
+  auditExceptions,
   checkLockfile,
   evaluateAudit,
   isAuditReport,
@@ -68,13 +71,25 @@ try {
       pkg.allowScripts ?? {}
     );
   }
-  const npmAudit = evaluateAudit(audit(true), audit(false));
+  // Exceções por GHSA, com validade (#501): vencida ou inválida, o aviso volta a reprovar.
+  const exceptions = auditExceptions(
+    existsSync(AUDIT_EXCEPTIONS) ? JSON.parse(readFileSync(AUDIT_EXCEPTIONS, 'utf8')) : null,
+    new Date().toISOString().slice(0, 10)
+  );
+  const npmAudit = evaluateAudit(
+    audit(true),
+    audit(false),
+    undefined,
+    undefined,
+    new Set(exceptions.active)
+  );
   const result = {
     ok: verdict({ secrets, lockfile, npmAudit }),
     base,
     secrets,
     lockfile,
     npmAudit,
+    auditExceptions: exceptions,
   };
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   process.exit(result.ok ? 0 : 1);

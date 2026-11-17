@@ -141,19 +141,49 @@ export function drawGifFrame(
   state.previousFrameIndex = frameIndex;
 }
 
-/** Composite frames 0…target so the canvas matches a mid-animation freeze. */
+/**
+ * Composite frames 0…target so the canvas matches a mid-animation freeze. Devolve o estado de
+ * composição, para o quadro seguinte ser desenhado por cima (`createGifCompositor`).
+ */
 export function compositeGifThroughFrame(
   ctx: CanvasRenderingContext2D,
   frames: ParsedFrame[],
   targetIndex: number,
   width: number,
   height: number
-): void {
+): CompositingState {
   ctx.clearRect(0, 0, width, height);
   const state = createCompositingState();
   for (let i = 0; i <= targetIndex; i += 1) {
     drawGifFrame(ctx, frames, i, width, height, state);
   }
+  return state;
+}
+
+/**
+ * Pinta o quadro pedido reaproveitando o que já está no canvas (#397). No avanço de um quadro
+ * (o caso do loop), desenha só o seguinte, com o descarte do anterior; o mesmo quadro de novo
+ * não repinta; qualquer outro salto (a volta ao 0, para trás, quadro pulado) recompõe do zero.
+ * Supõe que só ele desenha neste canvas.
+ */
+export function createGifCompositor(
+  frames: ParsedFrame[],
+  width: number,
+  height: number
+): (ctx: CanvasRenderingContext2D, targetIndex: number) => void {
+  let state: CompositingState | null = null;
+
+  return (ctx, targetIndex) => {
+    const drawnIndex = state?.previousFrameIndex ?? null;
+    if (state && drawnIndex === targetIndex) {
+      return;
+    }
+    if (state && drawnIndex !== null && targetIndex === drawnIndex + 1) {
+      drawGifFrame(ctx, frames, targetIndex, width, height, state);
+      return;
+    }
+    state = compositeGifThroughFrame(ctx, frames, targetIndex, width, height);
+  };
 }
 
 function parsePlayingDataset(value: string | undefined): boolean | undefined {
@@ -201,7 +231,7 @@ function createGifFrameSource(buffer: ArrayBuffer): FrameSource {
     width,
     height,
     delaysMs: frames.map((frame) => gifDelayToMs(frame.delay)),
-    draw: (ctx, frameIndex) => compositeGifThroughFrame(ctx, frames, frameIndex, width, height),
+    draw: createGifCompositor(frames, width, height),
     dispose: () => {},
   };
 }

@@ -79,11 +79,19 @@ const t = ui(Astro.locals.locale);
         height: u(140);
       }
 
-      // Letra de 112 px: "01. Fylhas do Dragão" ocupa os ~961 px do Figma.
+      // Caixa do texto da altura da letra: com a altura de linha `normal` da
+      // Archivo Narrow (~1,35) ela passava ~35 px da linha de 140 e, no
+      // Branding, encostava no botão "contato" (#361).
+      & :global(.project-card__label) {
+        line-height: 1;
+      }
+
+      // Letra de 126 px com a Archivo Narrow (#351): "01. Fylhas do Dragão" ocupa os
+      // ~961 px do Figma.
       & :global(.project-card__label--numbered),
       & :global(.project-card__label .dynamic-title--hero .dynamic-title__pixel),
       & :global(.project-card__label .dynamic-title--hero .dynamic-title__display) {
-        font-size: u(112);
+        font-size: u(126);
       }
     }
   }

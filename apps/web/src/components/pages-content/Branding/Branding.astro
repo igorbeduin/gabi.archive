@@ -71,8 +71,9 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
   // tamanho do Figma. A base fica em y ~1000 do quadro, não nos 1084 do Figma,
   // para o botão "contato" do canto não cobrir a última linha (#361): acima do
   // botão (`$gutter` + `$contact-clearance`, a mesma folga do `/contato`) mais
-  // os ~11 px que a caixa do texto passa da linha de 140. Em 16:9 é essa folga
-  // que vale (base em ~988); em telas mais altas, a base fica em 1000.
+  // uma folga de 12 px (a caixa do texto passa ~4 px da linha de 140, ver a
+  // `line-height` abaixo). Em 16:9 é essa folga que vale (base em ~988); em
+  // telas mais altas, a base fica em 1000.
   @media (min-width: #{$bp-desktop + 1px}) {
     .directory {
       --u: min(calc(100vw / 1920), calc(100dvh / 1080));
@@ -86,11 +87,19 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
         height: u(140);
       }
 
-      // Letra de 112 px: "Leticila Piercer .02" ocupa os ~850 px do Figma.
+      // Caixa do texto da altura da letra: com a altura de linha `normal` da
+      // Archivo Narrow (~1,35) ela passava ~35 px da linha de 140 e, no
+      // Branding, encostava no botão "contato" (#361).
+      & :global(.project-card__label) {
+        line-height: 1;
+      }
+
+      // Letra de 129 px com a Archivo Narrow (#351): "Leticila Piercer .02" ocupa os
+      // ~850 px do Figma.
       & :global(.project-card__label--numbered),
       & :global(.project-card__label .dynamic-title--hero .dynamic-title__pixel),
       & :global(.project-card__label .dynamic-title--hero .dynamic-title__display) {
-        font-size: u(112);
+        font-size: u(129);
       }
     }
   }

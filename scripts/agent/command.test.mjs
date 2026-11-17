@@ -366,7 +366,7 @@ describe('/work-next-issue (#103)', () => {
     assert.ok(unclaimed.length > 0, 'regra da trava sem claim no item 3');
     assert.match(
       unclaimed,
-      /`agent-wip` \*\*sem\*\* nenhum `<!-- agent-claim:` do `OWNER` com `created_at` depois do \*\*início da trava atual\*\*/
+      /`agent-wip` \*\*sem\*\* nenhum `<!-- agent-claim:` do `OWNER` com `created_at` \*\*no mesmo segundo ou depois, com até 60 segundos de tolerância para antes\*\*, do \*\*início da trava atual\*\*/
     );
     // Medido contra a label, não contra o relatório: a execução "aguardando CI" mantém a trava
     // depois do agent-run e tem de continuar sendo retomada.
@@ -383,17 +383,20 @@ describe('/work-next-issue (#103)', () => {
     assert.match(unclaimed, /não a conte como travada para os itens 4 e 5/);
     // Aviso ao dono uma única vez depois de 24 horas parada, com marca própria e notify.
     assert.match(unclaimed, /\*\*Parada há mais de 24 horas\*\*/);
-    // Início da trava = primeiro labeled depois do último unlabeled, lido com pipefail.
+    // Início da trava = primeiro labeled depois do último unlabeled, julgado pelo código de saída.
     assert.match(
       unclaimed,
       /primeiro evento `labeled` de `agent-wip` depois do último `unlabeled`/
     );
     assert.match(
       unclaimed,
-      /`set -o pipefail; gh api repos\/igorbeduin\/gabi\.archive\/issues\/N\/events/
+      /`gh api repos\/igorbeduin\/gabi\.archive\/issues\/N\/events[^`]*`, sem pipe e julgado pelo código de saída do `gh`/
     );
     // Trava de minutos pode ser outra execução entre a label e o claim: encerra a vez.
-    assert.match(unclaimed, /\*\*menos de 15 minutos\*\*[^\n]*encerre sem comentar/);
+    assert.match(
+      unclaimed,
+      /a issue tem `ready-for-agent` e o início da trava tem \*\*menos de 15 minutos\*\*[^\n]*encerre sem comentar/
+    );
     assert.match(
       unclaimed,
       /abra \*\*uma única vez\*\* \(aberta ou fechada\) uma issue `ready-for-human`/

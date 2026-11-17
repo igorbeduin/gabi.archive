@@ -358,6 +358,75 @@ describe('/work-next-issue (#103)', () => {
     assert.match(command, /issue `locked` cujo PR aberto não tem marca do agente/);
   });
 
+  it('não retoma trava sem claim nem trava fora da fila, e não segura a fila por elas (#424)', () => {
+    const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
+    const third = resume.slice(resume.indexOf('\n3. '), resume.indexOf('\n4. '));
+    // agent-wip sem claim aberto do OWNER é trava de humano ou de sessão local, não execução caída.
+    const unclaimed = third.slice(third.indexOf('**Trava sem claim** (#424)'));
+    assert.ok(unclaimed.length > 0, 'regra da trava sem claim no item 3');
+    assert.match(
+      unclaimed,
+      /`agent-wip` \*\*sem\*\* nenhum `<!-- agent-claim:` do `OWNER` com `created_at` \*\*no mesmo segundo ou depois, com até 60 segundos de tolerância para antes\*\*, do \*\*início da trava atual\*\*/
+    );
+    // Medido contra a label, não contra o relatório: a execução "aguardando CI" mantém a trava
+    // depois do agent-run e tem de continuar sendo retomada.
+    assert.doesNotMatch(unclaimed, /depois do último `<!-- agent-run -->`/);
+    assert.match(unclaimed, /"aguardando CI"[^\n]*continua sendo retomada pelos itens 3 e 5/);
+    // Falha fechada: sem eventos, não retoma nem pega outra; sem listagem, não abre aviso.
+    assert.match(unclaimed, /\*\*Se a leitura dos eventos falhar\*\*[^\n]*falha fechada/);
+    assert.match(unclaimed, /Se essa listagem falhar, não abra o aviso/);
+    assert.match(unclaimed, /último comentário do `OWNER` na issue têm os dois mais de 24 horas/);
+    assert.match(unclaimed, /não é execução que caiu/);
+    // Avaliada antes das 3 horas e do item 4: nem retoma, nem encerra a vez, nem limpa.
+    assert.match(unclaimed, /\*\*antes\*\* da regra das 3 horas e do item 4/);
+    assert.match(unclaimed, /não a retome, não encerre a vez por ela/);
+    assert.match(unclaimed, /não a conte como travada para os itens 4 e 5/);
+    // Aviso ao dono uma única vez depois de 24 horas parada, com marca própria e notify.
+    assert.match(unclaimed, /\*\*Parada há mais de 24 horas\*\*/);
+    // Início da trava = primeiro labeled depois do último unlabeled, julgado pelo código de saída.
+    assert.match(
+      unclaimed,
+      /primeiro evento `labeled` de `agent-wip` depois do último `unlabeled`/
+    );
+    assert.match(
+      unclaimed,
+      /`gh api repos\/igorbeduin\/gabi\.archive\/issues\/N\/events[^`]*`, sem pipe e julgado pelo código de saída do `gh`/
+    );
+    // Trava de minutos pode ser outra execução entre a label e o claim: encerra a vez.
+    assert.match(
+      unclaimed,
+      /a issue tem `ready-for-agent` e o início da trava tem \*\*menos de 15 minutos\*\*[^\n]*encerre sem comentar/
+    );
+    assert.match(
+      unclaimed,
+      /abra \*\*uma única vez\*\* \(aberta ou fechada\) uma issue `ready-for-human`/
+    );
+    assert.match(unclaimed, /`Trava sem claim em #N`/);
+    assert.match(unclaimed, /`<!-- agent-unclaimed: #N -->`/);
+    assert.match(unclaimed, /bloco `notify` com `evento: sua-vez`/);
+    assert.match(command, /^\| `<!-- agent-unclaimed: #N -->` \| \*\*primeira linha do corpo\*\*/m);
+    // Trava numa issue sem ready-for-agent (sessão interativa) também não segura a fila.
+    const offQueue = third.slice(third.indexOf('**Trava fora da fila** (#424)'));
+    assert.ok(offQueue.length > 0, 'regra da trava fora da fila no item 3');
+    assert.match(offQueue, /\*\*sem\*\* `ready-for-agent` e sem `needs-info`\/`agent-blocked`/);
+    assert.match(offQueue, /Só issue com `ready-for-agent` conta como "em andamento"/);
+    // Trava fora da fila parada também avisa o dono, para não ficar presa para sempre.
+    assert.match(offQueue, /recebe o mesmo aviso único `Trava sem claim em #N`/);
+    assert.match(agents, /renova o claim \(novo comentário no mesmo formato\) antes das 3 horas/);
+    // A ordem label → claim do passo 2.3 é intencional e justificada.
+    const choose = command.split(/^## /m).find((s) => s.startsWith('2. '));
+    assert.match(choose, /A label vem \*\*antes\*\* do claim de propósito \(#424\)/);
+    // Convenção para sessões locais e interativas no AGENTS.md.
+    assert.match(agents, /\*\*Sessão local ou interativa fora do lote\*\* \(#424\)/);
+    assert.match(
+      agents,
+      /`<!-- agent-origin runner=local session=<hostname -s>-<o mesmo horário> -->` na segunda/
+    );
+    assert.match(agents, /confira se já não há outro PR, aberto ou mergeado, com `Closes #N`/);
+    const autonomous = agents.slice(agents.indexOf('#### Modo autônomo'));
+    assert.match(autonomous, /\*\*Trava sem claim ou fora da fila\*\* \(#424\)/);
+  });
+
   it('uses external data verified in the issue, never fetches it to confirm (#150)', () => {
     const run = command.split(/^## /m).find((s) => s.startsWith('4. '));
     assert.match(run, /\*\*Dado de fonte externa\*\*/);

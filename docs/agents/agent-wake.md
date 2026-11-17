@@ -14,6 +14,8 @@ O relógio roda a cada 5 min e lê **um repositório por tick**, alternando entr
 
 Teto: **24 disparos aceitos por dia (UTC)** por repositório. Antes de A, B e C vale o **modo do agente** (#166): com a issue de modo em `local` ou `paused`, o relógio não dispara. Uma issue com `agent-delivered` (#173) não é trabalho nem execução viva.
 
+Trava sem claim (#424): uma sessão local ou interativa que põe `agent-wip` sem comentar o `agent-claim` (regra no `AGENTS.md`, "Como executar uma issue") parece ao relógio um `agent-wip` órfão e acorda a tarefa. A execução não retoma essa issue nem, depois de 15 minutos, segura a fila por ela: segue para a próxima (`.claude/commands/work-next-issue.md`, passo 1.3). Com o claim `runner=local`, o relógio vê uma execução viva (regra B) e não dispara.
+
 A execução recebe o texto do disparo só como contexto: quem decide a issue continua sendo `npm run agent:next-issue`.
 
 ## Por que o relógio, e não um gatilho de issue

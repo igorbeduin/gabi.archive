@@ -23,6 +23,8 @@ Defina em `.env` (ver `.env.example`) ou nos launches `gabi.archive: Dev` / `gab
 
 Use os scripts do `package.json` **na raiz**. **Não invente comandos.**
 
+**Ferramentas do projeto só pelo `node_modules`, depois do `npm ci`** (#451). Rode-as pelos scripts do npm (`npm run lint`, `npm test`…) ou por `./node_modules/.bin/<ferramenta>`, nunca por `npx <ferramenta>`: sem o binário local, o `npx` baixa e executa do registro qualquer pacote com aquele nome. Foi assim que o `npx` com o nome `biome` rodou o pacote `biome@0.3.3`, sem relação com o `@biomejs/biome`, duas vezes em 13/11/2026 (na nuvem, antes do `npm ci`; na máquina do dono, com o `npm ci` recriando o `node_modules`). O `.npmrc` da raiz tem `yes=false`, e o `npx` recusa instalar o que não está no projeto; não o tire. Os `npx` que restam nos roteiros, no `AGENTS.md` e nos workflows são só de dependências locais (`playwright`, `wrangler`, `astro`) ou com `--no-install`, e o `scripts/agent/npx.test.mjs` reprova o resto.
+
 ```bash
 npm run dev:web     # portfólio em localhost:4321
 npm run dev:admin   # painel em localhost:4322 (sem Access)
@@ -64,7 +66,7 @@ Antes de dar qualquer trabalho por concluído:
 npm run lint && npm run typecheck && npm test && npm run build:web && npm run build:admin && npm run test:e2e
 ```
 
-**Lint e formatação são só Biome** (`biome.json`). O projeto **não** usa Prettier nem ESLint: não rode `npx prettier`/`npx eslint` nem leve em conta o que eles dizem. Formatação errada se corrige com `npm run lint:fix`.
+**Lint e formatação são só Biome** (`biome.json`). O projeto **não** usa Prettier nem ESLint: não rode nenhum dos dois nem leve em conta o que eles dizem. Formatação errada se corrige com `npm run lint:fix`.
 
 **A validação vale pelo código de saída, nunca pela saída vazia.** Rode cada comando de forma que o código fique visível (ex.: `npm run lint; echo "exit=$?"`) e só siga com `exit=0`. O mesmo vale para o `npm ci` e para comandos em background: confira o código de saída e o fim do log antes de seguir. Se o `npm ci` falhar no worktree, relate no PR em vez de seguir validando com dependências erradas, e não reaproveite o `node_modules` de outro checkout sem conferir que o `package-lock.json` é o mesmo.
 

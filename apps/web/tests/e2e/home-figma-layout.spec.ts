@@ -64,12 +64,7 @@ test.describe('Home como no Figma (#352, #375)', () => {
     });
   });
 
-  // Calibrado com a Aptos: com a Archivo Narrow (#351) a dica fica mais estreita que os 489,6 px.
-  // A #375 reajusta a tela com a fonte nova e tira este fixme:
-  // https://github.com/igorbeduin/gabi.archive/issues/375
-  test.fixme('em 1920 × 1080, as peças ficam nas posições e tamanhos do Figma', async ({
-    page,
-  }) => {
+  test('em 1920 × 1080, as peças ficam nas posições e tamanhos do Figma', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
@@ -165,8 +160,8 @@ test.describe('Home como no Figma (#352, #375)', () => {
       );
     }
 
-    // Dica centrada, começando em y 866. No Figma ela mede 489,6 de largura (Archivo Narrow
-    // 28 px); com a fonte atual, 23 px dá a mesma largura (#375).
+    // Dica centrada, começando em y 866: Archivo Narrow 28 px com −5% de espaçamento (−1,4 px),
+    // como no Figma, onde ela mede 489,6 de largura (#351, #375).
     const hint = page.locator('[data-home-section="hint"] .text-composition__body');
     const hintBox = await boxOf(page, '[data-home-section="hint"] .text-composition__body');
     expectNear(hintBox.y, 866, 'dica y');
@@ -181,8 +176,8 @@ test.describe('Home como no Figma (#352, #375)', () => {
       await page.locator('[data-home-sections]').getAttribute('data-home-scale')
     );
     expectNear(hintText.width / homeScale, 489.6, 'dica largura');
-    await expect(hint).toHaveCSS('font-size', '23px');
-    await expect(hint).toHaveCSS('letter-spacing', '-1.15px');
+    await expect(hint).toHaveCSS('font-size', '28px');
+    await expect(hint).toHaveCSS('letter-spacing', '-1.4px');
 
     // Botões numa linha na faixa de y 938 com 149 de altura, 8 px acima do centro (1012,5), como
     // as letras do Figma (#375); Colagens entre Archive e Branding; About me com ~210 de largura.

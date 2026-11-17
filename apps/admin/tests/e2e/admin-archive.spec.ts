@@ -139,8 +139,8 @@ test.describe('Admin Acervo (/admin)', () => {
     // Peça sem arquivo: o campo é "Enviar arquivo" (com arquivo, "Trocar arquivo").
     await expect(dialog(page).getByLabel('Enviar arquivo')).toBeAttached();
     await expect(page.locator('[data-field="title"]')).toHaveValue('Nova peça');
-    await expect(rows(page).first().locator('.board__card-empty')).toHaveText('Sem arquivo');
-    await expect(page.locator('.inspector__preview .board__card-empty')).toHaveText(
+    await expect(rows(page).first().locator('.board__media-empty')).toHaveText('Sem arquivo');
+    await expect(page.locator('.dialog-form__preview .board__media-empty')).toHaveText(
       'Envie o arquivo'
     );
 
@@ -203,7 +203,7 @@ test.describe('Admin Acervo (/admin)', () => {
     await openAcervo(page);
     await page.getByRole('button', { name: /^Sem data/ }).click();
     await rows(page).first().click();
-    const id = dialog(page).locator('.inspector__hint code').last();
+    const id = dialog(page).locator('.dialog-form__hint code').last();
     await expect(id).toHaveText(NO_DATE[0] as string);
 
     await dialog(page).getByRole('button', { name: 'Próxima' }).click();
@@ -268,7 +268,7 @@ test.describe('Admin Acervo (/admin)', () => {
       .toBeGreaterThan(0);
 
     await rows(page).first().locator('[data-action="select"]').click();
-    const preview = page.locator('.inspector__preview img');
+    const preview = page.locator('.dialog-form__preview img');
     await expect(preview).toBeVisible();
     await expect
       .poll(async () => preview.evaluate((el) => (el as HTMLImageElement).naturalWidth))

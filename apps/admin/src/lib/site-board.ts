@@ -259,7 +259,7 @@ function removeButton(attrs: string, label: string): string {
 /** Um cartão por seção: título, a linha de explicação (quando ajuda) e os campos. */
 function sectionCard(name: string, title: string, hint: string, body: string): string {
   return `<section class="site-form__section" data-section="${name}">
-      <h2>${title}</h2>${hint ? `<p class="inspector__hint">${hint}</p>` : ''}
+      <h2>${title}</h2>${hint ? `<p class="dialog-form__hint">${hint}</p>` : ''}
       ${body}
     </section>`;
 }
@@ -278,7 +278,7 @@ function jobFields(job: SiteConfig['about']['trajectory'][number], index: number
 }
 
 function contactInput(name: string, label: string, value: string, type = 'text'): string {
-  return `<label class="inspector__label"><span>${escapeHtml(label)}</span>
+  return `<label class="dialog-form__label"><span>${escapeHtml(label)}</span>
         <input type="${type}" data-contact-field="${escapeHtml(name)}" value="${escapeHtml(value)}" />
       </label>`;
 }

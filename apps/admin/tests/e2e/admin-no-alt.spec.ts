@@ -24,7 +24,7 @@ test('Acervo: a ficha não tem campo de alt', async ({ page }) => {
 
   await page.goto('/admin');
   await page.locator(`[data-item="${id}"] [data-action="select"]`).click();
-  const form = page.locator('[data-inspector-form]');
+  const form = page.locator('[data-dialog-form]');
   await expect(form.locator('[data-field="title"]')).toBeVisible();
   await expect(form.locator(ALT_FIELDS)).toHaveCount(0);
   await expect(form).not.toContainText(/\bAlt\b/);
@@ -43,7 +43,7 @@ test('Branding: as mídias do case não têm campo de alt', async ({ page }) => 
     .locator('[data-action="select"]')
     .first()
     .click();
-  const form = page.locator('[data-inspector-form]');
+  const form = page.locator('[data-dialog-form]');
   await expect(form.locator('[data-media-list] li').first()).toBeVisible();
   await expect(form.locator(ALT_FIELDS)).toHaveCount(0);
   await expect(form).not.toContainText(/\bAlt\b/);
@@ -76,7 +76,7 @@ test('Colagens: o campo se chama "Título" e grava em `title`', async ({ page })
   await page.goto('/admin/colagens');
   await expect(page.locator('[data-item-title]')).toHaveText('Flor suave');
   await page.locator('[data-item="flor"] [data-action="select"]').click();
-  const form = page.locator('[data-inspector-form]');
+  const form = page.locator('[data-dialog-form]');
   await expect(form.locator(ALT_FIELDS)).toHaveCount(0);
   const title = form.getByLabel('Título');
   await expect(title).toHaveValue('Flor suave');

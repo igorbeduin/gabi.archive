@@ -105,7 +105,7 @@ function imagePreviewMarkup(
 ): string {
   const src = previewSrc(item);
   if (!src) {
-    return `<div class="board__card-empty">${emptyLabel}</div>`;
+    return `<div class="board__media-empty">${emptyLabel}</div>`;
   }
   const alt = escapeHtml(title);
   const size = `width="${item.width}" height="${item.height}"`;
@@ -144,27 +144,27 @@ function rowMarkup(item: ArchiveItem, position: number, classes: string, checked
   ].join('');
 }
 
-function inspectorMarkup(item: ArchiveItem, order: readonly string[]): string {
+function archiveDialogMarkup(item: ArchiveItem, order: readonly string[]): string {
   const hasFile = Boolean(previewSrc(item));
   // Sem quebras de linha nem recuo dentro do markup: é texto que vai inteiro para o bundle.
   return [
-    '<form class="inspector" data-inspector-form>',
+    '<form class="dialog-form" data-dialog-form>',
     dialogHeadMarkup(ARCHIVE_DIALOG_TITLE_ID, pt(item.title) || item.id),
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar peça'),
-    `<div class="inspector__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>`,
-    `<p class="inspector__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>`,
-    `<label class="inspector__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
+    `<div class="dialog-form__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>`,
+    `<p class="dialog-form__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>`,
+    `<label class="dialog-form__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" /></label>',
     localizedInputs('title', 'Título', item.title),
-    '<label class="inspector__label">Data',
+    '<label class="dialog-form__label">Data',
     `<input type="text" data-field="date" value="${escapeHtml(item.date)}" /></label>`,
-    '<label class="inspector__label">Cliente',
+    '<label class="dialog-form__label">Cliente',
     `<input type="text" data-field="client" value="${escapeHtml(item.client || '')}" /></label>`,
     descriptionFieldsMarkup(item),
     extraImagesMarkup(item, (image) =>
       imagePreviewMarkup(image, pt(item.title), 'Sem arquivo', true)
     ),
-    `<p class="inspector__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
+    `<p class="dialog-form__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
     '</form>',
   ].join('');
@@ -214,13 +214,13 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   const listEl = requireEl(root, '[data-list]');
   const filtersEl = requireEl(root, '[data-filters]');
   const bulkBar = requireEl(root, '[data-bulk-bar]');
-  const inspectorEl = requireEl(root, '[data-inspector]');
+  const dialogBodyEl = requireEl(root, '[data-dialog-body]');
   // Fechar o modal (Esc, X, Concluir ou fundo) devolve o foco à linha que o abriu.
   const dialog = bindAdminDialog(requireEl<HTMLDialogElement>(root, '[data-piece-dialog]'), () => {
     const back = openerId;
     selectedId = null;
     openerId = null;
-    inspectorEl.innerHTML = '';
+    dialogBodyEl.innerHTML = '';
     renderList();
     focusRow(listEl, back);
   });
@@ -337,11 +337,11 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   }
 
   /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
-  function renderInspector(focusAction?: string) {
+  function renderDialog(focusAction?: string) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
-    inspectorEl.innerHTML = item && manifest ? inspectorMarkup(item, manifest.order) : '';
+    dialogBodyEl.innerHTML = item && manifest ? archiveDialogMarkup(item, manifest.order) : '';
     if (focusAction) {
-      inspectorEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
+      dialogBodyEl.querySelector<HTMLElement>(`[data-action="${focusAction}"]`)?.focus();
     }
   }
 
@@ -350,7 +350,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = id;
-    renderInspector();
+    renderDialog();
     renderList();
     if (!dialog.isOpen) {
       openerId = id;
@@ -376,7 +376,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = moveInDialog(inspectorEl, manifest.order, selectedId, dir);
+    const next = moveInDialog(dialogBodyEl, manifest.order, selectedId, dir);
     if (!next) {
       return;
     }
@@ -394,7 +394,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
     selectedId = next;
-    renderInspector(action);
+    renderDialog(action);
     renderList();
   }
 
@@ -506,8 +506,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     item.ext = ext;
     item.formats = formats;
     if (item.id === selectedId) {
-      requireEl(inspectorEl, '[data-preview]').innerHTML = previewMarkup(item, 'Envie o arquivo');
-      requireEl(inspectorEl, '[data-file-name]').textContent = fileName(item);
+      requireEl(dialogBodyEl, '[data-preview]').innerHTML = previewMarkup(item, 'Envie o arquivo');
+      requireEl(dialogBodyEl, '[data-file-name]').textContent = fileName(item);
     }
     refresh();
     toast('Arquivo enviado.');
@@ -515,8 +515,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
 
   /** Redesenha a ficha aberta depois de mexer nas auxiliares (#417) e devolve o foco a `focus`. */
   function renderExtraImages(focus: string) {
-    renderInspector();
-    inspectorEl.querySelector<HTMLElement>(`[data-extra-images] ${focus}`)?.focus();
+    renderDialog();
+    dialogBodyEl.querySelector<HTMLElement>(`[data-extra-images] ${focus}`)?.focus();
   }
 
   /** Auxiliar nova (#417): mesmo upload da principal, num stem próprio da peça. */
@@ -625,7 +625,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
   });
 
-  inspectorEl.addEventListener('submit', (event) => event.preventDefault());
+  dialogBodyEl.addEventListener('submit', (event) => event.preventDefault());
 
   /** Edição de um campo da ficha; devolve se o título PT mudou. */
   function applyField(item: ArchiveItem, name: string | undefined, value: string): boolean {
@@ -693,7 +693,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
     if (applyField(item, field.dataset.field, field.value)) {
-      const heading = inspectorEl.querySelector('[data-dialog-title]');
+      const heading = dialogBodyEl.querySelector('[data-dialog-title]');
       if (heading) {
         heading.textContent = pt(item.title) || item.id;
       }
@@ -723,7 +723,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   }
 
   bindBrokenImageFallback(listEl);
-  bindBrokenImageFallback(inspectorEl);
+  bindBrokenImageFallback(dialogBodyEl);
 
   renderFilters();
   syncBulkBar();

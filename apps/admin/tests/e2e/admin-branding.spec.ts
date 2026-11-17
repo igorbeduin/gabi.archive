@@ -73,7 +73,7 @@ test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).locator('[data-showcase-extras]')).toBeVisible();
     await expect(dialog(page)).toContainText('Enviar fundo de hover');
-    await expect(rows(page).first().locator('.board__card-empty')).toHaveText('Sem hover');
+    await expect(rows(page).first().locator('.board__media-empty')).toHaveText('Sem hover');
 
     await dialog(page).locator('[data-field="title"]').fill('Estúdio Aurora');
     await expect(dialog(page).locator('[data-field="slug"]')).toHaveValue('estudio-aurora');

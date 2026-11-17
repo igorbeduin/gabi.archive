@@ -14,7 +14,7 @@ import {
   showcaseItemRows,
 } from '../../src/lib/showcase-items';
 
-/** Blocos de texto do case no inspector do admin (#348). */
+/** Blocos de texto do case no modal de edição do admin (#348). */
 
 describe('editTextBlock', () => {
   it('grava texto e título em PT e EN sem apagar o outro idioma', () => {

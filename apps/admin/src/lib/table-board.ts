@@ -57,7 +57,7 @@ export function focusRow(list: HTMLElement, id: string | null): void {
 
 /** ↑ ↓ do modal: a ordem nova, com o "Posição N de M" já atualizado; `null` se não andou. */
 export function moveInDialog(
-  inspector: HTMLElement,
+  dialogBody: HTMLElement,
   order: string[],
   id: string,
   dir: -1 | 1
@@ -66,7 +66,7 @@ export function moveInDialog(
   if (next === order) {
     return null;
   }
-  const position = inspector.querySelector('[data-position]');
+  const position = dialogBody.querySelector('[data-position]');
   if (position) {
     position.textContent = positionLabel(next, id);
   }
@@ -145,7 +145,7 @@ export function bindBrokenImageFallback(host: HTMLElement) {
         return;
       }
       const empty = document.createElement('div');
-      empty.className = 'board__card-empty';
+      empty.className = 'board__media-empty';
       empty.textContent = 'Falha ao carregar';
       const replace = target.closest('picture') ?? target;
       replace.replaceWith(empty);

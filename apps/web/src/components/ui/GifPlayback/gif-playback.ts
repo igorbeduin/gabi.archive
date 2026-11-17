@@ -142,8 +142,8 @@ export function drawGifFrame(
 }
 
 /**
- * Composite frames 0…target so the canvas matches a mid-animation freeze. Devolve o estado de
- * composição, para o quadro seguinte ser desenhado por cima (`createGifCompositor`).
+ * Compõe os quadros 0…alvo, para o canvas ficar igual a uma pausa no meio da animação. Devolve o
+ * estado de composição, para o quadro seguinte ser desenhado por cima (`createGifCompositor`).
  */
 export function compositeGifThroughFrame(
   ctx: CanvasRenderingContext2D,
@@ -164,7 +164,8 @@ export function compositeGifThroughFrame(
  * Pinta o quadro pedido reaproveitando o que já está no canvas (#397). No avanço de um quadro
  * (o caso do loop), desenha só o seguinte, com o descarte do anterior; o mesmo quadro de novo
  * não repinta; qualquer outro salto (a volta ao 0, para trás, quadro pulado) recompõe do zero.
- * Supõe que só ele desenha neste canvas.
+ * Supõe que só ele desenha neste canvas. Se o navegador perder o contexto 2D (pressão de
+ * memória), os quadros saem incompletos até o loop voltar ao 0, que recompõe do zero.
  */
 export function createGifCompositor(
   frames: ParsedFrame[],

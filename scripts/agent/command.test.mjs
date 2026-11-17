@@ -366,8 +366,16 @@ describe('/work-next-issue (#103)', () => {
     assert.ok(unclaimed.length > 0, 'regra da trava sem claim no item 3');
     assert.match(
       unclaimed,
-      /`agent-wip` \*\*sem\*\* nenhum `<!-- agent-claim:` do `OWNER` publicado depois do último `<!-- agent-run -->` do `OWNER`/
+      /`agent-wip` \*\*sem\*\* nenhum `<!-- agent-claim:` do `OWNER` com `created_at` depois do último evento `labeled` de `agent-wip`/
     );
+    // Medido contra a label, não contra o relatório: a execução "aguardando CI" mantém a trava
+    // depois do agent-run e tem de continuar sendo retomada.
+    assert.doesNotMatch(unclaimed, /depois do último `<!-- agent-run -->`/);
+    assert.match(unclaimed, /"aguardando CI"[^\n]*continua sendo retomada pelos itens 3 e 5/);
+    // Falha fechada: sem eventos, não retoma nem pega outra; sem listagem, não abre aviso.
+    assert.match(unclaimed, /\*\*Se a leitura dos eventos falhar\*\*[^\n]*falha fechada/);
+    assert.match(unclaimed, /Se essa listagem falhar, não abra o aviso/);
+    assert.match(unclaimed, /último comentário do `OWNER` na issue têm os dois mais de 24 horas/);
     assert.match(unclaimed, /não é execução que caiu/);
     // Avaliada antes das 3 horas e do item 4: nem retoma, nem encerra a vez, nem limpa.
     assert.match(unclaimed, /\*\*antes\*\* da regra das 3 horas e do item 4/);
@@ -389,6 +397,9 @@ describe('/work-next-issue (#103)', () => {
     assert.ok(offQueue.length > 0, 'regra da trava fora da fila no item 3');
     assert.match(offQueue, /\*\*sem\*\* `ready-for-agent` e sem `needs-info`\/`agent-blocked`/);
     assert.match(offQueue, /Só issue com `ready-for-agent` conta como "em andamento"/);
+    // Trava fora da fila parada também avisa o dono, para não ficar presa para sempre.
+    assert.match(offQueue, /recebe o mesmo aviso único `Trava sem claim em #N`/);
+    assert.match(agents, /renova o claim \(novo comentário no mesmo formato\) antes das 3 horas/);
     // A ordem label → claim do passo 2.3 é intencional e justificada.
     const choose = command.split(/^## /m).find((s) => s.startsWith('2. '));
     assert.match(choose, /A label vem \*\*antes\*\* do claim de propósito \(#424\)/);

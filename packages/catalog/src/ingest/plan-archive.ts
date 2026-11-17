@@ -17,6 +17,7 @@ import {
   slugify,
   uniqueKey,
 } from './names.ts';
+import { comparePositions, previousPositions } from './order.ts';
 import type { ArchiveSidecar, PlannedAsset, SourceFile } from './types.ts';
 
 export type ArchivePlanOptions = {
@@ -160,13 +161,16 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     return { file, entry, parsed, named, id };
   });
 
-  planned.sort((a, b) => {
-    const left = sidecarPosition(sidecar, a.file, a.id);
-    const right = sidecarPosition(sidecar, b.file, b.id);
-    // Unlisted files share Infinity, and subtracting those gives NaN — which
-    // leaves the sort order undefined.
-    return left === right ? compareNatural(a.file.relPath, b.file.relPath) : left - right;
-  });
+  // Ordem (#408): o `order` do `archive.json` vence; depois, a ordem anterior (R2, arrumada
+  // no admin) para o que já existe; o que é novo vai para o fim, na ordem natural da pasta.
+  const previousIndex = previousPositions(previous);
+  planned.sort(
+    (a, b) =>
+      comparePositions(
+        [sidecarPosition(sidecar, a.file, a.id), previousIndex(a.id)],
+        [sidecarPosition(sidecar, b.file, b.id), previousIndex(b.id)]
+      ) || compareNatural(a.file.relPath, b.file.relPath)
+  );
 
   for (const { file, entry, parsed, named, id } of planned) {
     const inherited = previous?.items[id];
@@ -211,16 +215,25 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
     }
   }
 
-  const order = planned.map((entry) => entry.id);
+  const ranked = planned.map(({ file, id }) => ({
+    id,
+    positions: [sidecarPosition(sidecar, file, id), previousIndex(id)],
+  }));
 
   if (mode === 'merge' && previous) {
+    // O que só o catálogo anterior tem fica na posição dele, não no fim (#408).
     for (const id of previous.order) {
       if (!items[id] && previous.items[id]) {
         items[id] = previous.items[id];
-        order.push(id);
+        ranked.push({ id, positions: [Number.POSITIVE_INFINITY, previousIndex(id)] });
       }
     }
   }
+
+  // `sort` é estável: empates (só entre itens novos) mantêm a ordem natural de `planned`.
+  const order = ranked
+    .sort((a, b) => comparePositions(a.positions, b.positions))
+    .map((entry) => entry.id);
 
   const nextObjectKeys = new Set(Object.values(items).flatMap(objectKeysForItem));
   const droppedKeys = previous

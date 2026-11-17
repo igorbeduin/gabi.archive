@@ -81,7 +81,10 @@ import { encodeWebp, uploadStill } from './still-upload';
 import {
   bindBrokenImageFallback,
   focusRow,
+  lockFileInputs,
   moveInDialog,
+  type RetryPending,
+  rejectFileDuringSave,
   requireEl,
   rowAfterRemoval,
   setR2Status,
@@ -225,7 +228,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
    * O Salvar fica ligado mesmo sem alteração contada: case inválido carregado vazio (#215), save
    * parcial ou arquivos antigos que ficaram no bucket.
    */
-  let pendingPrune = false;
+  /** O que o último save (ou a carga, com case inválido) deixou para o próximo refazer. */
+  let retryPending: RetryPending = 'none';
   const pendingCaseDeletes = new Set<string>();
   const janitor = createMediaJanitor(pruneMedia);
 
@@ -299,11 +303,12 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
   function syncSaveState() {
     newBtn.disabled = !manifest;
+    lockFileInputs(root, saving);
     syncSaveControls(saveBtn, saveStatus, {
       changes: changeCount(),
       saving,
       loaded: Boolean(manifest),
-      pendingPrune,
+      retryPending,
       savedOnce,
     });
   }
@@ -383,6 +388,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             publicHref(`/showcase/${item.slug}`)
           )
         : '';
+    lockFileInputs(dialogBodyEl, saving);
     for (const selector of focus) {
       const target = dialogBodyEl.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
       if (target) {
@@ -631,7 +637,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       janitor.reset(mediaState(loaded));
       setR2Status(r2StatusEl, true);
       // Com case inválido, o Salvar já abre ligado: salvar é o conserto (#215).
-      pendingPrune = stored.invalid.length > 0;
+      retryPending = stored.invalid.length > 0 ? 'retry' : 'none';
       renderLoadNotice(stored.invalid);
       refresh();
     } catch {
@@ -709,6 +715,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         cases[item.slug] = showcase;
         showcases.set(item.slug, showcase);
       }
+      // O que vai ser gravado, tirado antes dos PUTs (#461): uma edição feita durante o save
+      // continua contada, e a poda parte das mídias gravadas.
+      const savedBaseline = snapshot(current);
+      const savedMedia = structuredClone(mediaState(current));
       // Outra aba pode ter salvo (e apagado mídias) depois que esta carregou:
       // nada é gravado se o manifesto ou algum case mudou no R2 (#93).
       const bases: Record<string, BaseVersion> = {
@@ -769,7 +779,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       );
       if (!isCleanSave(result)) {
         // O Salvar continua ligado: salvar de novo regrava tudo.
-        pendingPrune = true;
+        retryPending =
+          result.failedPuts.length === 0 && result.failedDeletes.length === 0 && !staleCase
+            ? 'index'
+            : 'retry';
         toast(
           staleCase
             ? // O conflito não esconde a falha do índice (#204).
@@ -783,11 +796,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         );
         return;
       }
-      baseline = snapshot(current);
+      baseline = savedBaseline;
       savedOnce = true;
       // Só depois dos documentos novos gravados: o que saiu deles sai do bucket.
-      const leftover = await janitor.afterSave(mediaState(current));
-      pendingPrune = leftover.length > 0;
+      const leftover = await janitor.afterSave(savedMedia);
+      retryPending = leftover.length > 0 ? 'retry' : 'none';
       toast(
         leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
         leftover.length ? 10000 : undefined
@@ -958,6 +971,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
+    if (rejectFileDuringSave(field, saving, toast)) {
+      return;
+    }
     const file = field.files?.[0];
     const item = selectedId && manifest ? manifest.items[selectedId] : null;
     if (!file || !item) {

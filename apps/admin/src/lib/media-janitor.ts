@@ -16,8 +16,12 @@ export type MediaJanitor = {
   reset(state: MediaState): void;
   /** Objeto enviado nesta sessão (com os derivados possíveis do mesmo stem). */
   track(key: string): void;
-  /** Depois de um save bem-sucedido: apaga o que `state` não usa. Devolve o que ficou. */
-  afterSave(state: MediaState): Promise<string[]>;
+  /**
+   * Depois de um save bem-sucedido: apaga o que nem `state` (o documento gravado) nem `current`
+   * (o que o quadro tem agora, com um upload que terminou durante o save, #461) usa. Devolve o que
+   * ficou.
+   */
+  afterSave(state: MediaState, current?: MediaState): Promise<string[]>;
 };
 
 const STILL = /\.(jpe?g|png|webp|avif)$/i;
@@ -38,8 +42,11 @@ export function createMediaJanitor(prune: (keys: string[]) => Promise<PruneResul
         known.add(`${stem}.avif`);
       }
     },
-    async afterSave(state) {
+    async afterSave(state, current) {
       const live = mediaObjectKeys(state);
+      for (const key of current ? mediaObjectKeys(current) : []) {
+        live.add(key);
+      }
       const candidates = [...known].filter((key) => !live.has(key)).sort();
       let failed: string[] = [];
       if (candidates.length > 0) {

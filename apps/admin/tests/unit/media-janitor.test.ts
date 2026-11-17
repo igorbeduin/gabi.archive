@@ -39,6 +39,23 @@ describe('createMediaJanitor (#60)', () => {
     expect(left).toEqual([]);
   });
 
+  it('keeps a file uploaded during the save, live only in the current state (#461)', async () => {
+    const prune = vi.fn(async (keys: string[]) => ({ deleted: keys, kept: [], failed: [] }));
+    const janitor = createMediaJanitor(prune);
+    janitor.reset({ archive: archive({ a: 'archive/a-1' }) });
+    // O upload termina durante o PUT: o documento gravado ainda usa a-1, o quadro já usa a-2.
+    janitor.track('archive/a-2.jpg');
+    const saved = { archive: archive({ a: 'archive/a-1' }) };
+    const current = { archive: archive({ a: 'archive/a-2' }) };
+
+    expect(await janitor.afterSave(saved, current)).toEqual([]);
+    // Só o .avif possível do upload (que não existe) entra; o arquivo enviado e o antigo ficam.
+    expect(prune).toHaveBeenCalledWith(['archive/a-2.avif']);
+    // O save seguinte grava a-2: a-1 sai do bucket, a-2 fica.
+    await janitor.afterSave(current, current);
+    expect(prune).toHaveBeenCalledWith(['archive/a-1.jpg', 'archive/a-1.webp']);
+  });
+
   it('also prunes a file uploaded and replaced before the save', async () => {
     const prune = vi.fn(async (keys: string[]) => ({ deleted: keys, kept: [], failed: [] }));
     const janitor = createMediaJanitor(prune);

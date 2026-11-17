@@ -487,7 +487,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         baseline = saved;
         savedOnce = true;
       },
-      (saved) => janitor.afterSave({ archive: saved }),
+      (saved) => janitor.afterSave({ archive: saved }, { archive: manifest ?? saved }),
       toast
     );
     retryPending = retry ?? retryPending;

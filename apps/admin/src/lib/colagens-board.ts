@@ -347,7 +347,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
         baseline = saved;
         savedOnce = true;
       },
-      (saved) => janitor.afterSave({ colagens: saved }),
+      (saved) => janitor.afterSave({ colagens: saved }, { colagens: manifest ?? saved }),
       toast
     );
     retryPending = retry ?? retryPending;

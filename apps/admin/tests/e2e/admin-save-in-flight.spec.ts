@@ -31,6 +31,7 @@ type Writes = {
   reindexes: number;
   deletes: string[];
   uploads: string[];
+  prunes: string[];
 };
 
 /**
@@ -42,7 +43,7 @@ async function mockWrites(
   pattern: string,
   opts: { hold?: Promise<void>; failFirstReindex?: boolean; holdUpload?: Promise<void> } = {}
 ): Promise<Writes> {
-  const writes: Writes = { puts: [], reindexes: 0, deletes: [], uploads: [] };
+  const writes: Writes = { puts: [], reindexes: 0, deletes: [], uploads: [], prunes: [] };
   await page.route(pattern, async (route: Route) => {
     const request = route.request();
     if (request.method() !== 'PUT') {
@@ -71,6 +72,7 @@ async function mockWrites(
   });
   await page.route('**/api/media/prune', async (route) => {
     const keys = (route.request().postDataJSON() as { keys: string[] }).keys;
+    writes.prunes.push(...keys);
     await route.fulfill({
       ...ok,
       body: JSON.stringify({ deleted: keys, kept: [], failed: [] }),
@@ -174,7 +176,60 @@ for (const board of BOARDS) {
   });
 }
 
+/** 1×1 PNG, só para o `readImageSize` do upload resolver. */
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+);
+
+test('Acervo: upload que termina durante o save não sai do bucket (#461)', async ({ page }) => {
+  await mockCatalogApi(page);
+  const put = gate();
+  const upload = gate();
+  const writes = await mockWrites(page, '**/api/catalogs/*', {
+    hold: put.opened,
+    holdUpload: upload.opened,
+  });
+  await openBoard(page, '/admin');
+  await editFirst(page, 'date', '2026');
+
+  await page.locator('[data-list] [data-action="select"]').first().click();
+  await page
+    .locator('[data-field="file"]')
+    .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
+  await expect.poll(() => writes.uploads.length).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Concluir' }).click();
+  await saveBtn(page).click();
+  await expect.poll(() => writes.puts.length).toBe(1);
+  upload.release();
+  await expect(toast(page)).toContainText('Arquivo enviado');
+  put.release();
+
+  await expect.poll(() => writes.reindexes).toBe(1);
+  await expect(saveStatus(page)).toHaveText('1 alteração não salva');
+  const uploaded = writes.uploads.filter((key) => !key.endsWith('.avif'));
+  expect(uploaded.length).toBeGreaterThan(0);
+  for (const key of uploaded) {
+    expect(writes.prunes).not.toContain(key);
+  }
+});
+
 test.describe('Branding: save em andamento (#461)', () => {
+  test('reindex 500: a barra diz índice pendente', async ({ page }) => {
+    await mockCatalogApi(page);
+    await mockWrites(page, '**/api/catalogs/*', { failFirstReindex: true });
+    await page.route('**/api/showcase/*', (route) =>
+      route.fulfill({ ...ok, body: JSON.stringify({ success: true, version: 'case-v' }) })
+    );
+    await openBoard(page, '/admin/branding');
+    await editFirst(page, 'title', 'Editado E2E');
+
+    await saveBtn(page).click();
+    await expect(toast(page)).toContainText('não foi atualizado');
+    await expect(saveStatus(page)).toHaveText('Lista salva, índice pendente.');
+    await expect(saveBtn(page)).toBeEnabled();
+  });
+
   test('edição feita durante um PUT lento continua contada, e o arquivo fica desligado', async ({
     page,
   }) => {

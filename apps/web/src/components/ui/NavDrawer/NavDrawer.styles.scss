@@ -6,8 +6,9 @@
 .nav-drawer__link--stacked {
   @include stacked-nav-label-layout;
   --nav-size-token: #{$text-xl};
-  --nav-trabalhos-line-height: 0.94;
+  --nav-trabalhos-line-height: 0.875;
   --nav-trabalhos-stacked-offset: -1;
+  --nav-trabalhos-first-offset: -0.06;
 }
 
 .nav-drawer__trabalhos-stacked {

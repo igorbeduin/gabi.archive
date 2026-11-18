@@ -1,7 +1,9 @@
 @use '@gabi/styles' as *;
-// Shared two-line nav label (Home "Trabalhos / Selecionados" + NavDrawer).
-// HomeNav props: `--nav-trabalhos-line-height` (default 0.94 ≡ −9px)
-// and `--nav-trabalhos-stacked-offset` (default −1 × `--nav-size-token`).
+// Rótulo de nav em duas linhas, compartilhado ("Trabalhos / Selecionados" da Home e do NavDrawer).
+// HomeNav props: `--nav-trabalhos-line-height` (default 0.875 ≡ −18,75px),
+// `--nav-trabalhos-stacked-offset` (default −1 × `--nav-size-token`) e
+// `--nav-trabalhos-first-offset` (default −0.06 × `--nav-size-token`, 1ª linha).
+// Valores aprovados pelo dono num teste local nos dois menus (#510).
 //
 // Camadas (#264): os dois halos por baixo e as duas tintas por cima.
 // As linhas se sobrepõem de propósito (sem faixa branca entre os halos),
@@ -26,6 +28,10 @@
 
   > .halo-title:first-child {
     z-index: auto;
+    // Deslocamento lateral de "Trabalhos" (#510). `left` (a HaloTitle já é
+    // `position: relative`) não cria stacking context, ao contrário de um
+    // transform: as camadas do #264 continuam valendo.
+    left: calc(var(--nav-size-token) * var(--nav-trabalhos-first-offset, -0.06));
 
     // O lift do HaloTitle é stacking context (z-index, `will-change` e o
     // transform do popOnHover): aqui ele não pode ser, senão halo e tinta
@@ -74,10 +80,11 @@
 // Segunda linha: empilhamento vertical + offset horizontal.
 // `margin-top` (não `line-height` no pai): filhos HaloTitle são flex items
 // com `line-height: 1` próprio — o leading do wrapper era ignorado.
-// Escala: (lh - 1) * 150px → lh 0.94 ≡ −9px.
+// Escala: (lh - 1) * 150px → lh 0.875 ≡ −18,75px (#510; antes 0.94 ≡ −9px).
+// Px fixos de propósito: a mesma distância nos dois menus, aprovada pelo dono.
 @mixin stacked-nav-label-second-line {
   position: relative;
   z-index: 2;
-  margin-top: calc((var(--nav-trabalhos-line-height, 0.94) - 1) * 150px);
+  margin-top: calc((var(--nav-trabalhos-line-height, 0.875) - 1) * 150px);
   transform: translateX(var(--nav-trabalhos-stack-shift));
 }

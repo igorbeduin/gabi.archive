@@ -28,12 +28,17 @@ const meta = {
     trabalhosLineHeight: {
       control: { type: 'range', min: 0.85, max: 1.05, step: 0.005 },
       description:
-        'Leading unitless do stack Trabalhos / Selecionados → margin-top da 2ª linha ((lh − 1) × 150px; 0.94 ≡ −9px)',
+        'Leading unitless do stack Trabalhos / Selecionados → margin-top da 2ª linha ((lh − 1) × 150px; 0.875 ≡ −18,75px, #510)',
     },
     trabalhosStackedOffset: {
       control: { type: 'range', min: -1.5, max: 0, step: 0.01 },
       description:
         'Offset horizontal unitless da 2ª linha (× --nav-size-token) → translateX + padding-left; default −1',
+    },
+    trabalhosFirstOffset: {
+      control: { type: 'range', min: -0.5, max: 0.5, step: 0.01 },
+      description:
+        'Offset horizontal unitless da 1ª linha (× --nav-size-token) → left; default −0.06 (#510)',
     },
     itemSize: {
       control: 'select',
@@ -47,8 +52,9 @@ const meta = {
   },
   args: {
     items: [...defaultHomeNavItems],
-    trabalhosLineHeight: 0.94,
+    trabalhosLineHeight: 0.875,
     trabalhosStackedOffset: -1,
+    trabalhosFirstOffset: -0.06,
     itemSize: 'xl',
     itemGap: 1.5,
   },

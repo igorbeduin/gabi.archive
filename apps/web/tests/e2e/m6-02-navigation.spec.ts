@@ -83,8 +83,8 @@ test.describe('Nav Drawer label overlap', () => {
     expect(topMetrics.zIndex).toBe('auto');
     expect(bottomMetrics.zIndex).toBeGreaterThan(topMetrics.haloZ);
     expect(topMetrics.fillZ).toBeGreaterThan(bottomMetrics.zIndex);
-    // Home: (0.94 − 1) × 150px = −9px.
-    expect(bottomMetrics.marginTop).toBeCloseTo(-9, 0);
+    // Mesmo leading da Home: (0.875 − 1) × 150px = −18,75px (#510).
+    expect(bottomMetrics.marginTop).toBeCloseTo(-18.75, 1);
     // Home: translateX(−1 × size token) — matrix e* deve ser negativo.
     expect(bottomMetrics.transform).toMatch(/matrix\(/);
     const tx = Number(bottomMetrics.transform.split(',')[4]);

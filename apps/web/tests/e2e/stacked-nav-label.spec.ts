@@ -182,3 +182,71 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
     await expectBothLinesIntact(page, link, '.collage__nav-trabalhos-stacked');
   });
 });
+
+/**
+ * Posição das duas linhas aprovada pelo dono num teste local (#510): "Trabalhos" −0.06 × letra,
+ * "Selecionados" −1 × letra e a 2ª linha 18,75 px acima da base da 1ª, nos dois menus.
+ * Antes: 1ª linha em 0 e sobreposição de 9 px.
+ */
+const FIRST_OFFSET = -0.06;
+const STACKED_OFFSET = -1;
+const OVERLAP_PX = -18.75;
+
+/**
+ * Mede em px de layout (a Home fica num quadro escalado, #330): o deslocamento lateral entre as
+ * linhas descontado o centramento, em fatores do token da letra, e a distância vertical entre a
+ * base da 1ª linha e o topo da 2ª.
+ */
+async function stackGeometry(link: Locator, secondLine: string) {
+  return link.evaluate((el, second) => {
+    const probe = document.createElement('span');
+    probe.style.cssText =
+      'position:absolute;visibility:hidden;display:block;width:var(--nav-size-token)';
+    el.appendChild(probe);
+    const scale = el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth;
+    // Larguras fracionárias (o `offsetWidth` arredonda para inteiro, e na flor o token é
+    // fracionário): tudo pelo `getBoundingClientRect`, voltando para px de layout pela escala.
+    const token = probe.getBoundingClientRect().width / scale;
+    probe.remove();
+    const first = el.querySelector(':scope > .halo-title') as HTMLElement;
+    const stacked = el.querySelector(second) as HTMLElement;
+    const a = first.getBoundingClientRect();
+    const b = stacked.getBoundingClientRect();
+    const w1 = a.width / scale;
+    const w2 = b.width / scale;
+    // Flex em coluna centrado: sem offsets, a diferença das bordas esquerdas é (w1 − w2) / 2.
+    const shift = (b.left - a.left) / scale - (w1 - w2) / 2;
+    return { token, relativeShift: shift / token, gap: (b.top - a.bottom) / scale };
+  }, secondLine);
+}
+
+function expectApprovedStack(geo: { token: number; relativeShift: number; gap: number }) {
+  expect(geo.token).toBeGreaterThan(0);
+  expect(
+    Math.abs(geo.relativeShift - (STACKED_OFFSET - FIRST_OFFSET)),
+    `deslocamento "Selecionados" − "Trabalhos" = ${geo.relativeShift.toFixed(3)} × letra`
+  ).toBeLessThan(0.02);
+  expect(geo.gap, 'distância vertical entre as linhas (px)').toBeCloseTo(OVERLAP_PX, 0);
+}
+
+test.describe('Trabalhos / Selecionados: posição aprovada (#510)', () => {
+  for (const prefix of ['', '/en']) {
+    test(`Home${prefix || ' PT'}: linhas na posição aprovada`, async ({ page }) => {
+      await page.goto(prefix || '/');
+      const link = page.locator('.collage__nav-trabalhos');
+      await settle(page, link);
+      expectApprovedStack(await stackGeometry(link, '.collage__nav-trabalhos-stacked'));
+    });
+
+    test(`menu da flor${prefix || ' PT'}: linhas na posição aprovada`, async ({ page }) => {
+      await page.goto(`${prefix}/about`);
+      await page.locator('#nav-trigger').click();
+      const drawer = page.locator('#nav-drawer');
+      await expect(drawer).toHaveClass(/is-open/);
+      await expect(drawer).toHaveCSS('opacity', '1');
+      const link = page.locator('.nav-drawer__link--stacked');
+      await settle(page, link);
+      expectApprovedStack(await stackGeometry(link, '.nav-drawer__trabalhos-stacked'));
+    });
+  }
+});

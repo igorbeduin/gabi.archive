@@ -168,6 +168,7 @@ test.describe('guarda de elemento fora da tela (#314)', () => {
 for (const viewport of VIEWPORTS) {
   test.describe(`layout no celular ${viewport.width} × ${viewport.height} (#302)`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true });
+    test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
 
     for (const route of STATIC_ROUTES) {
       test(`${route}: nenhum texto sobreposto e nada interativo fora da tela`, async ({ page }) => {

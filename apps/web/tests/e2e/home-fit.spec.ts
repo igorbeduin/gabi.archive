@@ -109,6 +109,7 @@ const PHONE_VIEWPORTS = [
 
 test.describe('Home no celular (#312)', () => {
   test.use({ hasTouch: true, isMobile: true });
+  test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
 
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
@@ -294,6 +295,7 @@ test.describe('Escala antes da primeira pintura (#332)', () => {
 
 test.describe('Escala antes da primeira pintura no celular (#332)', () => {
   test.use({ hasTouch: true, isMobile: true });
+  test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
 
   test('carga direta em 393×727: o HTML já chega escalado', async ({ page }) => {
     await page.addInitScript(() => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planArchive } from '../src/ingest/plan-archive.ts';
+import { planColagens } from '../src/ingest/plan-colagens.ts';
 import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
 import type { SourceFile } from '../src/ingest/types.ts';
 
@@ -148,5 +149,66 @@ describe('planProjects mantém a ordem do R2 (#408)', () => {
     });
 
     expect(plan.manifests.branding.order).toEqual(['coral', 'aurora', 'brisa']);
+  });
+});
+
+describe('planColagens mantém a ordem do R2 (#496)', () => {
+  const pieces = [file('flor.png'), file('flor2.png'), file('flor3.png')];
+  const previous = reordered(planColagens({ files: pieces }).manifest, ['flor3', 'flor', 'flor2']);
+
+  for (const mode of ['replace', 'merge'] as const) {
+    it(`mantém a ordem anterior e põe a peça nova no fim (${mode})`, () => {
+      const plan = planColagens({ files: [file('flor4.png'), ...pieces], previous, mode });
+
+      expect(plan.manifest.order).toEqual(['flor3', 'flor', 'flor2', 'flor4']);
+    });
+  }
+
+  it('no merge, a peça que só o R2 tem fica na posição dela', () => {
+    const plan = planColagens({
+      files: [file('flor.png'), file('flor3.png'), file('nova.png')],
+      previous,
+      mode: 'merge',
+    });
+
+    expect(plan.manifest.order).toEqual(['flor3', 'flor', 'flor2', 'nova']);
+  });
+
+  it('no replace, a removida sai e o resto mantém a ordem anterior', () => {
+    const plan = planColagens({ files: [file('flor.png'), file('flor3.png')], previous });
+
+    expect(plan.manifest.order).toEqual(['flor3', 'flor']);
+    expect(plan.removedItems).toEqual(['flor2']);
+  });
+
+  it('manifesto antigo com `background`: o céu migrado fica depois das peças, antes das novas (#34)', () => {
+    const legacy = {
+      ...reordered(planColagens({ files: [file('colagem1.png'), file('colagem2.png')] }).manifest, [
+        'colagem2',
+        'colagem1',
+      ]),
+      background: { key: 'colagens/colagem12', width: 1600, height: 900 },
+    };
+    const plan = planColagens({
+      files: [
+        file('colagem1.png'),
+        file('colagem2.png'),
+        file('colagem12.png'),
+        file('colagem3.png'),
+      ],
+      previous: legacy as never,
+    });
+
+    expect(plan.manifest.order).toEqual(['colagem2', 'colagem1', 'colagem12', 'colagem3']);
+    expect(plan.manifest).not.toHaveProperty('background');
+  });
+
+  it('peças novas entram no fim na ordem natural da pasta', () => {
+    const plan = planColagens({
+      files: [file('z-10.png'), file('z-2.png'), ...pieces],
+      previous,
+    });
+
+    expect(plan.manifest.order).toEqual(['flor3', 'flor', 'flor2', 'z-2', 'z-10']);
   });
 });

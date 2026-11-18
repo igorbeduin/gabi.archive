@@ -8,6 +8,7 @@ import {
   mediaKindOf,
 } from './media-kind.ts';
 import { compareNatural, prettifyName, slugify, uniqueKey } from './names.ts';
+import { comparePositions, previousPositions } from './order.ts';
 import type { PlannedAsset, SourceFile } from './types.ts';
 
 export type ColagensPlanOptions = {
@@ -81,7 +82,10 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
   });
 
   const ordered = [...usable].sort((a, b) => compareNatural(a.relPath, b.relPath));
-  const order: string[] = [];
+  // Ordem (#496, como o Acervo na #408): o que já existe mantém a posição de `previous.order`
+  // (arrumada no admin); o que é novo vai para o fim, na ordem natural da pasta.
+  const previousIndex = previousPositions(previous);
+  const ranked: { id: string; position: number }[] = [];
 
   for (const file of ordered) {
     const id = uniqueKey(slugify(stem(file)), takenIds);
@@ -101,7 +105,7 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
       height: file.height || 1,
       ext: baseExt,
     };
-    order.push(id);
+    ranked.push({ id, position: previousIndex(id) });
     pushImageAssets(assets, file, key, baseExt);
   }
 
@@ -109,10 +113,16 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
     for (const id of previous.order) {
       if (!items[id] && previous.items[id]) {
         items[id] = previous.items[id];
-        order.push(id);
+        // No merge, a peça que só o R2 tem fica na posição dela.
+        ranked.push({ id, position: previousIndex(id) });
       }
     }
   }
+
+  // `sort` é estável: empates (só entre peças novas) mantêm a ordem natural da pasta.
+  const order = ranked
+    .sort((a, b) => comparePositions([a.position], [b.position]))
+    .map((entry) => entry.id);
 
   const nextKeys = new Set<string>();
   for (const item of Object.values(items)) {

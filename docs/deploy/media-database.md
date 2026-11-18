@@ -115,7 +115,9 @@ npm run db:ingest -- --only=colagens --colagens=DIR --push
 
 `DIR` também pode vir de `GABI_COLAGENS_DIR`. O default, se nenhum dos dois existir, é a pasta `colagens/` na raiz do repositório.
 
-Cada PNG vira uma peça arrastável (`colagens/<id>`, sem extensão, mais `.webp` e `.avif`). O arquivo `colagem12` vira o fundo do palco (`background` no manifesto), não um sticker. O PSD de referência não é mídia e fica de fora.
+Cada PNG vira uma peça arrastável (`colagens/<id>`, sem extensão, mais `.webp` e `.avif`). O céu (`colagem12`) é uma peça como as outras desde a #34: um manifesto antigo com `background` o devolve como peça. O PSD de referência não é mídia e fica de fora.
+
+**Ordem (#496):** o admin reordena as peças, e o ingest respeita isso. Com o manifesto anterior (o do R2, ou o do mirror com `--offline`), as peças que já existem mantêm a posição relativa de `order`; as novas da pasta entram no fim, na ordem natural dos nomes. No `--merge`, a peça que só o R2 tem fica na posição dela. É a mesma regra do Acervo e das listagens (#408, `packages/catalog/src/ingest/order.ts`).
 
 ## Opções do `db:ingest`
 

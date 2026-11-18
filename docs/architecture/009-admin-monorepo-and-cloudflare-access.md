@@ -95,7 +95,7 @@ The three objects must exist in `gabi-archive-media` before the dashboard can op
 - `catalogs/branding.manifest.json`
 - `catalogs/trabalhos.manifest.json`
 
-Push the repo copies with `npm run catalogs:push` (`wrangler r2 object put … --remote`). If they are missing, production admin renders an actionable error (retry) and mounts zero cards. The public site still reads media (and, when configured, public manifest URLs) via `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` and needs a rebuild to pick up new manifests.
+Push the repo copies with `npm run catalogs:push` (`wrangler r2 object put … --remote`; removed on 18/11/2026, see the update below). If they are missing, production admin renders an actionable error (retry) and mounts zero cards. The public site still reads media (and, when configured, public manifest URLs) via `PUBLIC_MEDIA_BASE_URL` / `PUBLIC_MEDIA_MANIFEST_BASE` and needs a rebuild to pick up new manifests.
 
 ## Update 20/10/2026 — public site protection moves to Access (#43)
 
@@ -104,3 +104,7 @@ The public portfolio used a shared-password gate in Pages Functions (`apps/web/f
 ## Update 11/11/2026 — the public Pages project is gone (#82)
 
 Since ADR 011 (21/10/2026) the public site is the Worker `gabi-archive`, not a Pages project. The old Pages project `gabi-archive` (`gabi-archive.pages.dev`), kept as a reference for the SSR × SSG comparison (#69), was deleted together with its Git connect and its Access destinations. Section 2 above is historical for the public site: only `gabi-archive-admin` remains a Pages project; the static setup is recorded in `docs/deploy/site-estatico-pages.md` and in the git tag `ssg-pages-final`.
+
+## Update 18/11/2026 — `catalogs:push` is gone (#476)
+
+The root script `catalogs:push` uploaded the four manifests of `packages/catalog/db/` to the real bucket with `wrangler r2 object put … --remote`. That folder is now only the test fixture, with made-up text in real cases, and no script may take it to R2 (#476, ADR 010, update of 18/11/2026). The script was removed. The bucket already holds the manifests, and the admin writes them. To fix one document in the bucket, the owner uses the R2 copy: `npm run db:pull`, edit the document in `packages/catalog/.r2-copy/`, then `npm run db:push -- --only=<path> --push` (see `docs/deploy/media-database.md`). `packages/catalog/tests/fixture-never-pushed.test.ts` fails if any `package.json` script in the monorepo cites `packages/catalog/db` together with `wrangler`, `r2` or `--remote`.

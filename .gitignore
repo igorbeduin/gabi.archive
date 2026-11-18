@@ -32,6 +32,10 @@ __MACOSX/
 projetos/
 /archive/
 
+# Cópia do R2 que o `npm run db:pull` baixa (#476): fonte do `db:push`, fora do git.
+# O fixture dos testes é `packages/catalog/db/`, versionado.
+packages/catalog/.r2-copy/
+
 # jetbrains setting folder
 .idea/
 

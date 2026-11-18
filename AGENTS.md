@@ -49,9 +49,9 @@ Banco de mídia (ADR 010) — detalhes em [`docs/deploy/media-database.md`](./do
 
 ```bash
 npm run db:ingest    # projetos/ + archive/ → R2 com --push, partindo do R2 (--push: rode antes com --dry-run e leia o resumo; o que sai do ar exige --allow-remove)
-npm run db:push      # NÃO usar: publica o mirror inteiro e sobrescreve edições feitas no admin
-npm run db:pull      # traz do R2 o que o painel salvou
-npm run db:reindex   # reconstrói db.json a partir do mirror
+npm run db:push      # NÃO usar (só o dono, reserva): publica UM documento da cópia do R2 (--only=<caminho>), nunca o fixture
+npm run db:pull      # só o dono: baixa o R2 para a cópia do R2 (packages/catalog/.r2-copy/, fora do git); não toca no fixture
+npm run db:reindex   # reconstrói o db.json do fixture; com --push, o da cópia do R2 (só o dono)
 npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
 npm run db:migrate-locales  # campos traduzíveis → { pt, en? } (ADR 013); lê do R2, só grava com --push
 ```
@@ -121,7 +121,7 @@ Código Node que lê o banco: `import { fetchCatalog, fetchSiteConfig } from '@g
 
 ### Banco de mídia (ADR 010)
 
-A fonte de verdade é o prefixo `catalogs/` do bucket `gabi-archive-media`, e o **R2 é a única fonte** de mídia de conteúdo e do banco (#48): nada de conteúdo é lido do disco; só os assets estáticos da UI ficam em `apps/web/public/`. O site lê o banco a cada requisição no Worker (ADR 011). `packages/catalog/db/` é só **fixture de teste** (mocks do E2E do admin e CLIs), não é fallback e não é publicado. O **admin é o dono do ciclo de vida das mídias** (#60).
+A fonte de verdade é o prefixo `catalogs/` do bucket `gabi-archive-media`, e o **R2 é a única fonte** de mídia de conteúdo e do banco (#48): nada de conteúdo é lido do disco; só os assets estáticos da UI ficam em `apps/web/public/`. O site lê o banco a cada requisição no Worker (ADR 011). `packages/catalog/db/` é só **fixture de teste** (mocks do E2E do admin e CLIs), não é fallback, não é espelho do R2 e não é publicado: tem texto inventado em cases reais (#348, #370). Nenhum script grava no R2 a partir dele; o `db:pull` baixa o R2 para a **cópia do R2** (`packages/catalog/.r2-copy/`, fora do git), e só dela o `db:push` (um documento por vez) e o `db:reindex -- --push` leem (#476). `packages/catalog/tests/fixture-never-pushed.test.ts` prova isso. O **admin é o dono do ciclo de vida das mídias** (#60).
 
 | Documento | Papel |
 | :--- | :--- |
@@ -172,7 +172,7 @@ Invariantes que não se negociam. Mudá-las exige um ADR mergeado por humano. Te
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`
 - E2E na nuvem do Claude Code (navegador, fixture, `@r2-media`) → `docs/agents/cloud-e2e.md`
-- Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, mirror em `packages/catalog/db/`
+- Banco de mídia → [ADR 010](./docs/architecture/010-r2-media-database.md), operação em `docs/deploy/media-database.md`, fixture de testes em `packages/catalog/db/`, cópia do R2 do `db:pull` em `packages/catalog/.r2-copy/` (fora do git, #476)
 - Topologia de deploy, gatilhos, segredos e variáveis por projeto → `docs/deploy/README.md`
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
 - Proteção pré-lançamento do portfólio (Cloudflare Access) → `docs/deploy/cloudflare-access-web.md`

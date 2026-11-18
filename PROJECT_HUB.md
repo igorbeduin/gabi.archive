@@ -8,7 +8,7 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. O projeto �
 
 - **Site Público (`apps/web`)**: Renderizado dinamicamente por requisição via SSR edge em um Cloudflare Worker (`gabi-archive`, [ADR 011](docs/architecture/011-ssr-edge-r2-runtime.md)), lendo o banco de dados diretamente do Cloudflare R2.
 - **Painel Administrativo (`apps/admin`)**: Aplicação Astro no Cloudflare Pages (`gabi-archive-admin`), isolada do público e protegida por Cloudflare Access com login Google ([ADR 009](docs/architecture/009-admin-monorepo-and-cloudflare-access.md)) e validação estrita de JWT via middleware ([ADR 016](docs/architecture/016-invariantes-de-seguranca.md)).
-- **Catálogo e Mídia (`packages/catalog`)**: Biblioteca central com contratos Zod para validação rigorosa dos manifests, rotinas de ingestão e sincronização (`db:ingest`, `db:pull`, `db:reindex`).
+- **Catálogo e Mídia (`packages/catalog`)**: Biblioteca central com contratos Zod para validação rigorosa dos manifests, rotinas de ingestão (`db:ingest`) e de reserva do dono para consertar um documento no bucket (`db:pull` baixa para uma cópia fora do git, `db:push` publica um documento dela; #476).
 - **Design Tokens (`packages/styles`)**: Sistema compartilhado de estilos e tokens Sass/SCSS (`_variables.scss`, `_typography.scss`).
 
 ### Mecânicas de Experiência e Interação

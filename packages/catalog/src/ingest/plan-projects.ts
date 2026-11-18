@@ -308,7 +308,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     throw new Error(
       `slug nas duas listagens (Branding e Trabalhos dividem showcase/<slug>.json): ${conflicts.join(', ')}. ` +
         'Renomeie a pasta (ou "slug" no projeto.json), ou remova o projeto da outra listagem pelo admin ' +
-        'e rode "npm run db:pull" antes de ingerir de novo.'
+        'antes de ingerir de novo.'
     );
   }
 

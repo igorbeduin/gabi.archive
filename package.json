@@ -35,7 +35,6 @@
     "db:check": "npm run db:check -w @gabi/catalog --",
     "db:migrate-locales": "npm run db:migrate-locales -w @gabi/catalog --",
     "catalogs:check": "npm run db:check -w @gabi/catalog --",
-    "catalogs:push": "wrangler r2 object put gabi-archive-media/catalogs/archive.manifest.json --file=packages/catalog/db/archive.manifest.json --remote && wrangler r2 object put gabi-archive-media/catalogs/branding.manifest.json --file=packages/catalog/db/branding.manifest.json --remote && wrangler r2 object put gabi-archive-media/catalogs/trabalhos.manifest.json --file=packages/catalog/db/trabalhos.manifest.json --remote && wrangler r2 object put gabi-archive-media/catalogs/colagens.manifest.json --file=packages/catalog/db/colagens.manifest.json --remote",
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "git config core.hooksPath .githooks || true",
     "storybook": "npm run storybook -w @gabi/web",

@@ -10,7 +10,8 @@ export type RiskLevel = 'baixo' | 'médio' | 'alto';
 /**
  * Perímetro (roteiro, passo 4, "Perímetro"): o site público (código, assets servidos e a trava de
  * deploy da #193), o admin (Access + JWT, grava no R2), os CLIs do catálogo que mexem no bucket, o
- * mirror que o `db:push` grava no R2, os estilos compilados no site, as configurações de deploy e
+ * fixture do banco (`packages/catalog/db/`, que esses CLIs nunca podem gravar no R2, #476), os
+ * estilos compilados no site, as configurações de deploy e
  * os testes que os cobrem (#209). `security.test.ts` confere que todo arquivo rastreado do
  * repositório está aqui, nas guardas ou na lista de fora da produção.
  */

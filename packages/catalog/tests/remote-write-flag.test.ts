@@ -24,7 +24,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
  * Cloudflare por um `fetch` pré-carregado (`fixtures/fake-r2-fetch.mjs`).
  *
  * Fora daqui ficam os CLIs que só leem o bucket: `db:check` (`--remote` faz
- * HEAD na URL pública) e `db:pull` (traz o R2 para o mirror local).
+ * HEAD na URL pública) e `db:pull` (traz o R2 para a cópia local do R2).
+ * Que o fixture nunca vai ao R2 é o `fixture-never-pushed.test.ts` (#476).
  */
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE_DB = path.join(PACKAGE_DIR, 'db');
@@ -44,6 +45,8 @@ let work = '';
 let fakeBin = '';
 let log = '';
 let mirror = '';
+/** A cópia do R2 que `db:push` e `db:reindex -- --push` leem (#476). */
+let copy = '';
 let projetos = '';
 
 beforeAll(async () => {
@@ -77,6 +80,21 @@ beforeEach(() => {
   mirror = path.join(work, 'db');
   rmSync(mirror, { recursive: true, force: true });
   cpSync(FIXTURE_DB, mirror, { recursive: true });
+  // Como o `db:pull` a deixa, com um case diferente do fixture (o push recusa o que é igual).
+  copy = path.join(work, 'r2-copy');
+  rmSync(copy, { recursive: true, force: true });
+  cpSync(FIXTURE_DB, copy, { recursive: true });
+  const caseFile = path.join(copy, 'showcase', 'langart.json');
+  const langart = JSON.parse(readFileSync(caseFile, 'utf8'));
+  writeFileSync(caseFile, JSON.stringify({ ...langart, description: 'Texto do R2.' }));
+  writeFileSync(
+    path.join(copy, '.r2-copy.json'),
+    JSON.stringify({
+      source: 'https://r2.exemplo.test/catalogs',
+      pulledAt: new Date().toISOString(),
+      complete: true,
+    })
+  );
 });
 
 afterAll(async () => {
@@ -95,7 +113,8 @@ function run(
   for (const [key, value] of Object.entries(process.env)) {
     // Nenhuma credencial nem conta de verdade chega ao CLI (`CF_*` são os nomes
     // antigos do Wrangler).
-    const credential = /^(CLOUDFLARE_|CF_)/.test(key) || key === 'R2_BUCKET_NAME';
+    const credential =
+      /^(CLOUDFLARE_|CF_)/.test(key) || key === 'R2_BUCKET_NAME' || key === 'GABI_R2_COPY_DIR';
     if (value !== undefined && !credential) {
       childEnv[key] = value;
     }
@@ -108,6 +127,7 @@ function run(
     FAKE_R2_LOG: log,
     PUBLIC_MEDIA_MANIFEST_BASE: baseUrl,
     GABI_DB_DIR: mirror,
+    GABI_R2_COPY_DIR: copy,
     R2_BUCKET_NAME: BUCKET,
     CLOUDFLARE_ACCOUNT_ID: 'conta-de-teste',
     ...(transport === 'rest' ? { CLOUDFLARE_API_TOKEN: 'token-de-teste' } : {}),
@@ -135,7 +155,7 @@ function run(
 
 /** CLIs que gravam ou apagam no bucket remoto, com os argumentos de cada um. */
 const WRITERS: { name: string; script: string; args: () => string[]; deletes?: boolean }[] = [
-  { name: 'db:push', script: 'push.ts', args: () => [] },
+  { name: 'db:push', script: 'push.ts', args: () => ['--only=showcase/langart.json'] },
   { name: 'db:reindex', script: 'reindex.ts', args: () => [] },
   { name: 'db:migrate-locales', script: 'migrate-locales.ts', args: () => [] },
   {

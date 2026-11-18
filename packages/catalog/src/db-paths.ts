@@ -132,7 +132,7 @@ export function slugify(value: string): string {
 /**
  * Caminho de documento do banco, relativo ao prefixo `catalogs/` (#201): segmentos simples
  * (letras, dígitos, `.`, `_`, `-`) separados por `/`, terminando em `.json`. Recusa travessia,
- * caminho absoluto, `\\` e URL: o `db:pull` grava cada documento do índice no mirror local por
+ * caminho absoluto, `\\` e URL: o `db:pull` grava cada documento do índice na cópia do R2 por
  * esse caminho, e o site e o admin o leem no bucket.
  */
 export function isSafeDbDocumentPath(documentPath: string): boolean {

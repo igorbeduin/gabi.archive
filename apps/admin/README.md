@@ -16,7 +16,7 @@ This app is one of the two writers of the media database ([ADR 010](../../docs/a
 
 Saving a board rebuilds the index, and that matters: the public build enumerates the cases through `db.json`, so a save without reindex writes to the bucket and shows up nowhere. Reindex needs the R2 binding because it **lists** the bucket — the public site only has HTTP.
 
-The site still needs a rebuild to pick anything up. Bring what you edited here back into git with `npm run db:pull`.
+The site still needs a rebuild to pick anything up. What you edit here lives only in the bucket: `packages/catalog/db/` is a test fixture, not a mirror of R2, so nothing comes back into git (#476).
 
 Saving never deletes media bytes (#42). A replaced or removed file stays in the bucket, because the live site keeps pointing at the old keys until the next build; versioned keys (`<id>-<stamp>`) keep the new upload from colliding with it. Neither a save nor a deploy removes those orphans: cleaning them up is a separate step. The boards no longer call `DELETE /api/media`. Removing a project still deletes its `catalogs/showcase/<slug>.json` through `DELETE /api/showcase/:slug`, which the live site does not read at runtime.
 

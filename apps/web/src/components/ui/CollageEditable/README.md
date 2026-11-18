@@ -42,7 +42,7 @@ import {
   class="collage__polaroid"
   config={collageConfig(COLLAGE_IMAGE_CONFIG, { rotationDefault: 5 })}
 >
-  <img src="/images/flores.gif" alt="Flores" />
+  <img src="/images/flores-poster.webp" alt="Flores" />
 </CollageEditable>
 
 <CollageEditable id="hint" class="collage__hint" config={COLLAGE_HINT_CONFIG}>

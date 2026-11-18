@@ -75,6 +75,17 @@ describe('parseAnimatedWebp', () => {
     expect(file[20] & 0x10).toBe(0x10);
   });
 
+  it('a flor da polaroid (#545) é WebP animado com o tamanho, os quadros e os tempos do GIF', () => {
+    const file = readFileSync(resolve(IMAGES, 'flores.webp'));
+    const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+    const info = parseAnimatedWebp(buffer);
+    // O mesmo recorte do `flores.gif` e do poster: 420 × 525, 22 quadros a 10 fps (o 3º dura 200 ms).
+    expect(info).toMatchObject({ width: 420, height: 525 });
+    expect(info.delaysMs).toEqual([100, 100, 200, ...Array(19).fill(100)]);
+    // Flags do VP8X: alpha (0x10) e animação (0x02), como no retrato.
+    expect(file[20] & 0x12).toBe(0x12);
+  });
+
   it('o poster de DPR 1 (#390) é WebP parado com alpha, com metade do tamanho', () => {
     const file = readFileSync(resolve(IMAGES, 'gabi-poster-480.webp'));
     const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
@@ -159,11 +170,20 @@ describe('GifPlayback com WebP sem ImageDecoder', () => {
 });
 
 /** `ImageDecoder` falso: cada `decode` fica pendente até o teste resolver. */
-function installFakeDecoder(fail: { ready?: boolean; firstFrame?: boolean } = {}) {
+function installFakeDecoder(
+  fail: { ready?: boolean; firstFrame?: boolean; reopen?: boolean } = {}
+) {
   const pending: { frameIndex: number; resolve: () => void; reject: (e: Error) => void }[] = [];
   const frames: { index: number; close: ReturnType<typeof vi.fn> }[] = [];
   let closedDecoder = false;
+  let instances = 0;
   class FakeImageDecoder {
+    constructor() {
+      instances += 1;
+      if (fail.reopen && instances > 1) {
+        throw new Error('sem memória para outro decodificador');
+      }
+    }
     tracks = {
       ready: fail.ready ? Promise.reject(new Error('sem suporte a image/webp')) : Promise.resolve(),
     };
@@ -213,6 +233,19 @@ describe('createWebpFrameSource', () => {
     expect(drawn).toEqual([0]);
     expect(fake.frames[0]?.close).toHaveBeenCalled();
     expect(source.delaysMs).toEqual([200, 200]);
+    source.dispose();
+  });
+
+  it('quadro 0 pré-decodificado sem tamanho não limpa o canvas e é fechado (#545)', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+    Object.assign(fake.frames[0] ?? {}, { displayWidth: 0, displayHeight: 0 });
+
+    source.draw(ctx, 0);
+    expect(ctx.clearRect).not.toHaveBeenCalled();
+    expect(drawn).toEqual([]);
+    expect(fake.frames[0]?.close).toHaveBeenCalled();
     source.dispose();
   });
 
@@ -340,11 +373,152 @@ describe('createWebpFrameSource', () => {
     await flush();
 
     expect(fake.frames[1]?.close).toHaveBeenCalled();
-    // O erro do canvas tem mensagem própria, separada da falha de decodificação.
+    // O erro do canvas tem mensagem própria, separada da falha de decodificação, e não reabre o
+    // decodificador (isso é só para o quadro 0 × 0 do Firefox, #545).
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0]?.[0]).toMatch(/falha ao pintar/);
+    expect(fake.isClosed()).toBe(false);
+    expect(fake.pending).toHaveLength(1);
     errorSpy.mockRestore();
     source.dispose();
+  });
+
+  it('quadro quebrado na volta do loop (Firefox): decodifica de novo num decodificador novo (#545)', async () => {
+    const fake = installFakeDecoder();
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    source.draw(ctx, 0);
+    source.draw(ctx, 2);
+    fake.pending[0]?.resolve();
+    await flush();
+
+    // A volta do loop: o 0 de novo, agora pedido ao decodificador, que o entrega quebrado (0 × 0,
+    // como o Firefox). O canvas não é limpo: fica no quadro 2 até o decodificador novo.
+    source.draw(ctx, 0);
+    Object.assign(fake.frames[2] ?? {}, { displayWidth: 0, displayHeight: 0 });
+    const clearsBefore = vi.mocked(ctx.clearRect).mock.calls.length;
+    fake.pending[1]?.resolve();
+    await flush();
+
+    expect(ctx.clearRect).toHaveBeenCalledTimes(clearsBefore);
+    expect(fake.frames[2]?.close).toHaveBeenCalled();
+    expect(fake.isClosed()).toBe(true);
+    expect(fake.pending.map((p) => p.frameIndex)).toEqual([2, 0, 0]);
+    fake.pending[2]?.resolve();
+    await flush();
+
+    expect(drawn).toEqual([0, 2, 0]);
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+    source.dispose();
+  });
+});
+
+describe('createWebpFrameSource: decodificador que não reabre', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('se o decodificador novo não abre, para de decodificar e registra o erro (#545)', async () => {
+    const fake = installFakeDecoder({ reopen: true });
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    source.draw(ctx, 0);
+    source.draw(ctx, 1);
+    Object.assign(fake.frames[1] ?? {}, { displayWidth: 0, displayHeight: 0 });
+    fake.pending[0]?.resolve();
+    await flush();
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]?.[0]).toMatch(/falha ao reabrir o decodificador/);
+    // Nenhum pedido depois disso, nem nos próximos quadros.
+    source.draw(ctx, 0);
+    source.draw(ctx, 1);
+    expect(fake.pending).toHaveLength(1);
+    expect(drawn).toEqual([0]);
+    errorSpy.mockRestore();
+    source.dispose();
+  });
+});
+
+describe('GifPlayback com ImageDecoder', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('avança no tempo de cada quadro, sem pedir um quadro da tela a cada vsync (#545)', async () => {
+    const fake = installFakeDecoder();
+    const { ctx } = fakeCtx();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
+    const raf = vi.fn(() => 0);
+    vi.stubGlobal('requestAnimationFrame', raf);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(fakeWebp(8, 8, [60, 60, 400, 60]), { status: 200 })
+    );
+
+    const host = document.createElement('div');
+    const img = document.createElement('img');
+    img.setAttribute('src', '/images/flores-poster.webp');
+    img.dataset.gifSrc = '/images/flores.webp';
+    host.appendChild(img);
+    document.body.appendChild(host);
+
+    const controller = bindGifPlayback(host, { playing: true });
+    await vi.waitFor(() => expect(host.querySelector('canvas')).not.toBeNull());
+    const mountedAt = performance.now();
+
+    // O quadro 1 é pedido ao decodificador quando o quadro 0 acaba (60 ms), pelo relógio.
+    await vi.waitFor(() => expect(fake.pending.map((p) => p.frameIndex)).toContain(1));
+    expect(performance.now() - mountedAt).toBeGreaterThanOrEqual(50);
+    await vi.waitFor(() => expect(controller.getFrameIndex()).toBe(2));
+    expect(raf).not.toHaveBeenCalled();
+
+    // Parado, o relógio não avança mais: o quadro atual fica (tocando, o 2 viraria 3 em 400 ms).
+    controller.setPlaying(false);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(controller.getFrameIndex()).toBe(2);
+    controller.dispose();
+  });
+
+  it('a pausa guarda o tempo já corrido do quadro: 150 ms + pausa + 150 ms passam de um quadro de 200 ms (#545)', async () => {
+    installFakeDecoder();
+    const { ctx } = fakeCtx();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(fakeWebp(8, 8, [200, 200, 200]), { status: 200 })
+    );
+
+    const host = document.createElement('div');
+    const img = document.createElement('img');
+    img.setAttribute('src', '/images/gabi-poster.webp');
+    img.dataset.gifSrc = '/images/gabi.webp';
+    host.appendChild(img);
+    document.body.appendChild(host);
+
+    // Decodifica parado (sem relógio) e só depois liga o relógio falso, para medir o tempo exato.
+    const controller = bindGifPlayback(host, { playing: false, lazy: false });
+    await vi.waitFor(() => expect(host.querySelector('canvas')).not.toBeNull());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      controller.setPlaying(true);
+      await vi.advanceTimersByTimeAsync(150);
+      expect(controller.getFrameIndex()).toBe(0);
+
+      // Como o retrato no scroll: para (idle) e volta a tocar no wheel seguinte.
+      controller.setPlaying(false);
+      controller.setPlaying(true);
+      await vi.advanceTimersByTimeAsync(150);
+      expect(controller.getFrameIndex()).toBe(1);
+    } finally {
+      controller.dispose();
+      vi.useRealTimers();
+    }
   });
 });
 

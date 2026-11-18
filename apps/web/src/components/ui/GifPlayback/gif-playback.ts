@@ -1,12 +1,15 @@
 /**
- * Canvas-based GIF playback with play / pause that freezes on the current frame.
+ * Animação quadro a quadro num canvas, com play / pause que congela no quadro atual.
  *
- * By default, fetch + gifuct-js decode are deferred until the first play request
- * so paused instances keep a lightweight static `<img>` (poster / frame 0) only.
+ * Por padrão, o fetch e a decodificação só começam no primeiro play: parada, a instância mostra
+ * só o `<img>` estático (poster / quadro 0).
  *
- * Também toca WebP animado com alpha (#29), quadro a quadro pelo `ImageDecoder`
- * (`animated-webp.ts`). Sem `ImageDecoder` no navegador, o WebP toca no próprio `<img>`:
- * ao tocar, o `src` vira o arquivo animado; ao parar, volta ao poster (quadro 0).
+ * Dois formatos: WebP animado com alpha (#29), decodificado um quadro por vez pelo
+ * `ImageDecoder`, fora da main thread (`animated-webp.ts`), que é o que a Home usa (retrato e
+ * flor, #545); e GIF, decodificado inteiro pela gifuct-js na main thread. Sem `ImageDecoder` no
+ * navegador, o WebP toca no próprio `<img>`: ao tocar, o `src` vira o arquivo animado; ao parar,
+ * volta ao poster (quadro 0). O relógio acorda no fim de cada quadro (`setTimeout`), não a cada
+ * vsync.
  */
 
 import { decompressFrames, type ParsedFrame, parseGIF } from 'gifuct-js';
@@ -39,9 +42,13 @@ export type GifPlaybackController = {
   dispose: () => void;
 };
 
-/** gifuct-js `delay` is already milliseconds (GIF centiseconds × 10). */
+/**
+ * Duração do quadro em ms (a `delay` da gifuct-js e a duração do `ANMF` do WebP já vêm em ms).
+ * Até 10 ms vale 100 ms, a regra dos navegadores para GIF: um arquivo com tempo 0 ou 1 não
+ * acorda o relógio a cada milissegundo.
+ */
 export function gifDelayToMs(delay: number): number {
-  return delay > 0 ? delay : 100;
+  return delay > 10 ? delay : 100;
 }
 
 /**
@@ -65,6 +72,18 @@ export class GifFrameScheduler {
 
   getFrameIndex(): number {
     return this.frameIndex;
+  }
+
+  /**
+   * Tempo até o quadro atual acabar, para agendar o próximo avanço (#545). `Infinity` parado ou
+   * com um quadro só: não há o que agendar.
+   */
+  msUntilNextFrame(): number {
+    if (!this.playing || this.frameDelaysMs.length <= 1) {
+      return Number.POSITIVE_INFINITY;
+    }
+    const delay = this.frameDelaysMs[this.frameIndex] ?? 100;
+    return Math.max(0, delay - this.accumulatedMs);
   }
 
   /** Advance playback clock. Returns true when the visible frame index changed. */
@@ -337,8 +356,8 @@ export function bindGifPlayback(
   let playing = options.playing ?? parsePlayingDataset(el.dataset.gifPlaying) ?? false;
   const lazy = options.lazy ?? !playing;
   let disposed = false;
-  let rafId: number | undefined;
-  let lastTimestamp = 0;
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  let lastTick = 0;
   let scheduler: GifFrameScheduler | undefined;
   let source: FrameSource | undefined;
   let canvas: HTMLCanvasElement | undefined;
@@ -360,36 +379,67 @@ export function bindGifPlayback(
   };
 
   const stopLoop = () => {
-    if (rafId !== undefined) {
-      cancelAnimationFrame(rafId);
-      rafId = undefined;
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+      timerId = undefined;
     }
-    lastTimestamp = 0;
   };
 
-  const loop = (timestamp: number) => {
+  /**
+   * O relógio acorda só quando o quadro atual acaba (#545), não a cada quadro da tela: um
+   * `requestAnimationFrame` contínuo fazia o navegador produzir um quadro da página inteira a
+   * cada vsync (60 por segundo) para uma animação de 5 a 10 quadros por segundo.
+   */
+  const scheduleNextFrame = () => {
+    const wait = scheduler?.msUntilNextFrame() ?? Number.POSITIVE_INFINITY;
+    if (Number.isFinite(wait)) {
+      timerId = setTimeout(loop, wait);
+    }
+  };
+
+  const loop = () => {
+    timerId = undefined;
     if (disposed || !playing || !scheduler || !ctx) {
       return;
     }
 
-    if (lastTimestamp === 0) {
-      lastTimestamp = timestamp;
-    }
-
-    const delta = timestamp - lastTimestamp;
-    lastTimestamp = timestamp;
-
-    if (scheduler.tick(delta)) {
+    const now = performance.now();
+    if (scheduler.tick(now - lastTick)) {
       paintFrame(scheduler.getFrameIndex());
     }
+    lastTick = now;
+    scheduleNextFrame();
+  };
 
-    rafId = requestAnimationFrame(loop);
+  /**
+   * Guarda o tempo já corrido no quadro atual antes de parar: o relógio só soma quando o timer
+   * dispara, e sem isto cada retomada recomeçaria o quadro do zero. No retrato, que toca em
+   * sessões curtas de scroll (idle em 150 ms, quadros de 200 ms), ele quase não andava.
+   */
+  const savePlayedTime = () => {
+    if (timerId === undefined || !scheduler) {
+      return;
+    }
+    const now = performance.now();
+    if (scheduler.tick(now - lastTick)) {
+      paintFrame(scheduler.getFrameIndex());
+    }
+    lastTick = now;
+  };
+
+  /** Liga ou para o relógio; ao parar, guarda antes o tempo já corrido no quadro. */
+  const setClockPlaying = (next: boolean) => {
+    if (!next) {
+      savePlayedTime();
+    }
+    scheduler?.setPlaying(next);
   };
 
   const startLoop = () => {
     stopLoop();
     if (playing && scheduler) {
-      rafId = requestAnimationFrame(loop);
+      lastTick = performance.now();
+      scheduleNextFrame();
     }
   };
 
@@ -455,7 +505,7 @@ export function bindGifPlayback(
     }
 
     playing = next;
-    scheduler?.setPlaying(next);
+    setClockPlaying(next);
     setDatasetPlaying(next);
     nativeWebp?.(next);
 

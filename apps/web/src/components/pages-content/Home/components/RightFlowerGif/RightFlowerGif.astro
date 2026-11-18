@@ -1,8 +1,13 @@
 ---
 /**
- * RightFlowerGif — polaroid com o GIF de flores à direita (`/images/flores.gif`).
+ * RightFlowerGif — polaroid com a flor animada à direita (`/images/flores.webp`).
  * Usa o GifPlayback por dentro. Home envolve com CollageEditable id=`polaroid`
  * (`.collage__polaroid`). Estrela acima: `RightGifStar` (irmão no stage).
+ *
+ * O arquivo animado é o `flores.gif` convertido em WebP animado sem perda (#545): os mesmos
+ * 22 quadros de 420 × 525, os mesmos tempos e o mesmo recorte. O `ImageDecoder` decodifica o
+ * WebP fora da main thread (sem ele, o próprio `<img>` toca o arquivo); o GIF era decodificado
+ * em JavaScript pela gifuct-js, na main thread, e era o maior custo de CPU da Home.
  *
  * A flor toca sempre, em loop, sem depender do scroll (#386). Para não pesar o carregamento,
  * a decodificação só começa depois do `load` da página, num momento ocioso, com o poster visível
@@ -15,7 +20,7 @@ import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
 <GifPlayback playing={false}>
   <img
     src="/images/flores-poster.webp"
-    data-gif-src="/images/flores.gif"
+    data-gif-src="/images/flores.webp"
     alt="Flores"
     loading="lazy"
     draggable="false"

@@ -1,18 +1,19 @@
 ---
 /**
- * GifPlayback — composable GIF play/pause wrapper (slot composition, not HOC).
+ * GifPlayback — composable play/pause wrapper for animated images (slot composition, not HOC).
  *
- * GIFs render to `<canvas>` so playback can freeze on the current frame.
+ * Os quadros são pintados num `<canvas>`, para a pausa congelar no quadro atual.
  * Default: paused on frame 0. While `playing={true}`, frames advance; when
  * `false`, the last drawn frame stays visible (no reset to frame 0).
  *
- * Lazy decode (default when initially paused): fetch + gifuct-js run only on
- * the first play. Keep a static poster / frame-0 `<img>` visible until then.
- * Optional `data-gif-src` on the wrapper or `<img>` points at the animated GIF
- * while `src` stays on the lightweight poster.
+ * Decodificação preguiçosa (padrão quando começa parado): o fetch e a decodificação só rodam no
+ * primeiro play, com o poster / quadro 0 em `<img>` visível até lá. O `data-gif-src` opcional, no
+ * wrapper ou no `<img>`, aponta o arquivo animado, e o `src` fica no poster leve.
  *
- * Também toca WebP animado com alpha (#29): o quadro é decodificado pelo `ImageDecoder`, um por
- * vez; sem ele, o próprio `<img>` toca o WebP e volta ao poster ao parar (`animated-webp.ts`).
+ * Formatos: WebP animado com alpha (#29), que é o que a Home usa (retrato e flor, #545), com o
+ * quadro decodificado pelo `ImageDecoder`, um por vez, fora da main thread; sem ele, o próprio
+ * `<img>` toca o WebP e volta ao poster ao parar (`animated-webp.ts`). GIF continua aceito,
+ * decodificado inteiro pela gifuct-js na main thread.
  *
  * Runtime control (Astro props are build-time only after hydrate):
  * - `data-gif-playing="true|false"` + MutationObserver

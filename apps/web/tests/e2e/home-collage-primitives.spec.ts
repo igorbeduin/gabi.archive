@@ -274,7 +274,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(canvas).toBeVisible({ timeout: 10_000 });
     await expect(flowerPlayback).toHaveAttribute('data-gif-playing', 'true');
 
-    // Os quadros avançam e continuam avançando (flores.gif: 10 fps).
+    // Os quadros avançam e continuam avançando (flores.webp: 10 fps).
     let previous = await flowerCanvasSignature(page);
     for (let round = 0; round < 3; round += 1) {
       const before = previous;
@@ -287,6 +287,74 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       .locator('[data-home-center-portrait]')
       .locator('xpath=ancestor::*[@data-gif-playback][1]');
     await expect(centerPlayback).toHaveAttribute('data-gif-playing', 'false');
+  });
+
+  test('flor da polaroid toca o WebP inteiro, sem baixar nem decodificar o GIF (#545)', async ({
+    page,
+  }) => {
+    const requested: string[] = [];
+    page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+    await page.goto('/');
+
+    const flowerPlayback = page
+      .locator('[data-home-right-flower]')
+      .locator('xpath=ancestor::*[@data-gif-playback][1]');
+    const canvas = page.locator('.collage__polaroid canvas.gif-playback__canvas');
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
+    await expect(flowerPlayback).toHaveAttribute('data-gif-playing', 'true');
+
+    // O arquivo animado é o WebP, que o `ImageDecoder` decodifica fora da main thread; o GIF, que
+    // a gifuct-js decodificava na main thread, nem é baixado.
+    expect(requested).toContain('/images/flores.webp');
+    expect(requested).not.toContain('/images/flores.gif');
+
+    // Mais de duas voltas da animação (22 quadros, 2,3 s cada), lidas a cada quadro da página: o
+    // quadro muda e nenhum sai vazado. O GIF tem quadros parciais, com transparência onde nada
+    // muda; pintá-los por cima do canvas com `putImageData` apagava 80 a 97% da flor em 8 dos 22
+    // quadros. Depois de 2,6 s a animação já deu a volta do último quadro ao 0, que no Firefox
+    // entregava quadros quebrados e deixava o canvas vazio: os quadros têm de seguir mudando.
+    const loop = await canvas.evaluate(async (el: HTMLCanvasElement) => {
+      const ctx = el.getContext('2d');
+      /** Assinatura do quadro e fração de pixels transparentes. */
+      const readFrame = () => {
+        const data = ctx?.getImageData(0, 0, el.width, el.height).data ?? new Uint8ClampedArray();
+        let hash = 0;
+        let transparent = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          hash = (hash * 31 + (data[i] ?? 0) + (data[i + 3] ?? 0)) | 0;
+          transparent += data[i + 3] === 0 ? 1 : 0;
+        }
+        return { hash, transparent: transparent / (data.length / 4) };
+      };
+      const hashes = new Set<number>();
+      const lateHashes = new Set<number>();
+      let maxTransparent = 0;
+      const start = performance.now();
+      while (performance.now() - start < 5000) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const frame = readFrame();
+        hashes.add(frame.hash);
+        if (performance.now() - start > 2600) {
+          lateHashes.add(frame.hash);
+        }
+        maxTransparent = Math.max(maxTransparent, frame.transparent);
+      }
+      return { frames: hashes.size, lateFrames: lateHashes.size, maxTransparent };
+    });
+    expect(loop.frames).toBeGreaterThan(10);
+    expect(loop.lateFrames).toBeGreaterThan(10);
+    // Só os cantos arredondados da foto são transparentes (~2,7% do quadro).
+    expect(loop.maxTransparent).toBeLessThan(0.05);
+
+    // Pausa: o canvas fica no quadro atual, sem voltar ao poster.
+    await flowerPlayback.evaluate((el: HTMLElement) => {
+      el.dataset.gifPlaying = 'false';
+    });
+    await page.waitForTimeout(300); // espera-fixa: deixa pintar um quadro já pedido ao decodificador
+    const frozen = await flowerCanvasSignature(page);
+    await page.waitForTimeout(700); // espera-fixa: o objeto do teste é o quadro não mudar parado
+    expect(await flowerCanvasSignature(page)).toBe(frozen);
+    await expect(canvas).toBeVisible();
   });
 
   test('flor da polaroid fica no poster com prefers-reduced-motion (#386)', async ({ page }) => {

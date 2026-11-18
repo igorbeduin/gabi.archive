@@ -22,6 +22,12 @@ const PIECE_WIDTH_BY_VIEWPORT = [
   { width: 1920, height: 1080, pieceWidth: 869 },
 ];
 
+async function wheelOnce(page: Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
+  });
+}
+
 async function wheelLoop(page: Page, deltaY: number) {
   await page.evaluate((dy) => {
     const w = window as unknown as { __portraitWheel?: number };
@@ -250,5 +256,54 @@ test.describe('Retrato central da Home (#29)', () => {
     } finally {
       await stop().catch(() => {});
     }
+  });
+
+  test('wheels espaçados fazem o retrato andar: a pausa entre eles não zera o quadro (#545)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await settleHome(page);
+    const playback = page.locator(portrait).locator('xpath=ancestor::*[@data-gif-playback][1]');
+    const canvas = playback.locator('canvas.gif-playback__canvas');
+
+    // O primeiro wheel decodifica; espera o canvas antes de medir.
+    await wheelOnce(page);
+    await expect(canvas).toBeVisible({ timeout: 8000 });
+
+    // 15 wheels a cada 300 ms: cada um toca 150 ms (o idle do ScrollObserver) e para, com quadros
+    // de 200 ms. Somando o tempo tocado entre as pausas, são ~2,2 s, umas 11 trocas de quadro. Se
+    // cada retomada recomeçasse o quadro do zero, o retrato ficaria no mesmo quadro. Conta trocas,
+    // não imagens distintas: o `gabi.webp` repete um ciclo de 6 imagens (18 quadros).
+    const changes = await canvas.evaluate(async (el: HTMLCanvasElement) => {
+      const ctx = el.getContext('2d');
+      const read = () => {
+        const data = ctx?.getImageData(0, 0, el.width, el.height).data;
+        let hash = 0;
+        if (data) {
+          for (let i = 0; i < data.length; i += 4099) {
+            hash = (hash * 31 + (data[i] ?? 0)) >>> 0;
+          }
+        }
+        return hash;
+      };
+      let last = read();
+      let count = 0;
+      for (let notch = 0; notch < 15; notch += 1) {
+        window.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
+        );
+        const start = performance.now();
+        while (performance.now() - start < 300) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const hash = read();
+          if (hash !== last) {
+            count += 1;
+            last = hash;
+          }
+        }
+      }
+      return count;
+    });
+    expect(changes).toBeGreaterThanOrEqual(6);
   });
 });

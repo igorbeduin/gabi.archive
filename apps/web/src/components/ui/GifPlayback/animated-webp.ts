@@ -95,13 +95,20 @@ export function supportsImageDecoder(): boolean {
  * chegam durante um decode só guardam o último índice, que é decodificado quando o pendente
  * resolve. Assim um aparelho lento não acumula pedidos, e um quadro que já não é o pedido é
  * descartado sem pintar.
+ *
+ * No Firefox, o decodificador que volta a um quadro já decodificado (a volta do loop, do último
+ * ao 0) entrega quadros "quebrados", de 0 × 0, que o `drawImage` recusa, e a animação sumia
+ * depois da primeira volta (#545). O quadro sem tamanho não é pintado (o canvas fica no anterior)
+ * e é decodificado de novo, uma vez, num decodificador novo do mesmo arquivo, que segue dali para
+ * a frente. Outras falhas de pintar só vão para o log.
  */
 export async function createWebpFrameSource(
   buffer: ArrayBuffer,
   delayToMs: (delay: number) => number
 ): Promise<FrameSource> {
   const info = parseAnimatedWebp(buffer);
-  const decoder = new ImageDecoder({ data: buffer, type: 'image/webp' });
+  const openDecoder = () => new ImageDecoder({ data: buffer, type: 'image/webp' });
+  let decoder = openDecoder();
   let firstFrame: VideoFrame | undefined;
   try {
     await decoder.tracks.ready;
@@ -116,23 +123,64 @@ export async function createWebpFrameSource(
   let closed = false;
   let target: CanvasRenderingContext2D | undefined;
 
+  /** O quadro quebrado do Firefox na volta do loop vem com 0 × 0. */
+  const isBroken = (image: VideoFrame) => image.displayWidth === 0 || image.displayHeight === 0;
+
   const paint = (ctx: CanvasRenderingContext2D, image: VideoFrame) => {
     ctx.clearRect(0, 0, info.width, info.height);
     ctx.drawImage(image, 0, 0, info.width, info.height);
   };
 
-  /** Decodifica o último índice pedido; ao terminar, segue para o próximo se o pedido mudou. */
-  const decodeRequested = () => {
+  /**
+   * Pinta o quadro decodificado, se ainda é o pedido. Devolve `true` quando o quadro veio
+   * quebrado (0 × 0) na primeira tentativa e deve ser decodificado de novo num decodificador novo.
+   * Testado antes de pintar: o canvas não é limpo e fica no quadro anterior, em vez de piscar
+   * vazio.
+   */
+  const paintDecoded = (image: VideoFrame, frameIndex: number, retry: boolean): boolean => {
+    if (closed || requested !== frameIndex || !target) {
+      return false;
+    }
+    if (!isBroken(image)) {
+      paint(target, image);
+      return false;
+    }
+    if (retry) {
+      console.error('[GifPlayback] quadro do WebP sem tamanho no decodificador novo.');
+      return false;
+    }
+    return true;
+  };
+
+  /** Troca o decodificador por um novo do mesmo arquivo; se não abrir, para de decodificar. */
+  const reopenDecoder = (): boolean => {
+    try {
+      decoder.close();
+      // Usado sem esperar o `tracks.ready` de propósito: o `decode` espera o arquivo ser lido, e
+      // o quadro 0 deste arquivo já decodificou uma vez.
+      decoder = openDecoder();
+      return true;
+    } catch (error) {
+      closed = true;
+      console.error('[GifPlayback] falha ao reabrir o decodificador do WebP:', error);
+      return false;
+    }
+  };
+
+  /**
+   * Decodifica o último índice pedido; ao terminar, segue para o próximo se o pedido mudou.
+   * `retry`: este pedido já é a segunda tentativa, num decodificador novo.
+   */
+  const decodeRequested = (retry = false) => {
     const frameIndex = requested;
+    let reopen = false;
     decoding = true;
     decoder
       .decode({ frameIndex })
       .then(
         ({ image }) => {
           try {
-            if (!closed && requested === frameIndex && target) {
-              paint(target, image);
-            }
+            reopen = paintDecoded(image, frameIndex, retry);
           } catch (error) {
             console.error('[GifPlayback] falha ao pintar quadro do WebP no canvas:', error);
           } finally {
@@ -147,7 +195,14 @@ export async function createWebpFrameSource(
       )
       .finally(() => {
         decoding = false;
-        if (!closed && requested !== frameIndex) {
+        if (closed) {
+          return;
+        }
+        if (reopen) {
+          if (reopenDecoder()) {
+            decodeRequested(true);
+          }
+        } else if (requested !== frameIndex) {
           decodeRequested();
         }
       });
@@ -158,13 +213,19 @@ export async function createWebpFrameSource(
     height: info.height,
     delaysMs: info.delaysMs.map(delayToMs),
     draw(ctx, frameIndex) {
+      if (closed) {
+        return;
+      }
       requested = frameIndex;
       target = ctx;
       if (firstFrame && frameIndex === 0) {
         const image = firstFrame;
         firstFrame = undefined;
         try {
-          paint(ctx, image);
+          // Quadro 0 sem tamanho (0 × 0): não limpa nem pinta o canvas; o próximo quadro pinta.
+          if (!isBroken(image)) {
+            paint(ctx, image);
+          }
         } finally {
           image.close();
         }

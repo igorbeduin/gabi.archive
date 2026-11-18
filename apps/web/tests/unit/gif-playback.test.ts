@@ -34,6 +34,23 @@ describe('GifFrameScheduler', () => {
     scheduler.tick(1000);
     expect(scheduler.getFrameIndex()).toBe(0);
   });
+
+  it('diz quanto falta para o quadro atual acabar, para o relógio dormir até lá (#545)', () => {
+    const scheduler = new GifFrameScheduler([100, 200, 100]);
+    expect(scheduler.msUntilNextFrame()).toBe(Number.POSITIVE_INFINITY);
+
+    scheduler.setPlaying(true);
+    expect(scheduler.msUntilNextFrame()).toBe(100);
+    scheduler.tick(40);
+    expect(scheduler.msUntilNextFrame()).toBe(60);
+    scheduler.tick(70);
+    expect(scheduler.getFrameIndex()).toBe(1);
+    expect(scheduler.msUntilNextFrame()).toBe(190);
+
+    scheduler.setPlaying(false);
+    expect(scheduler.msUntilNextFrame()).toBe(Number.POSITIVE_INFINITY);
+    expect(new GifFrameScheduler([100]).msUntilNextFrame()).toBe(Number.POSITIVE_INFINITY);
+  });
 });
 
 /**
@@ -168,6 +185,13 @@ describe('gifDelayToMs', () => {
     expect(gifDelayToMs(50)).toBe(50);
     expect(gifDelayToMs(100)).toBe(100);
     expect(gifDelayToMs(0)).toBe(100);
+  });
+
+  it('até 10 ms vale 100 ms, como os navegadores fazem com GIF (#545)', () => {
+    expect(gifDelayToMs(1)).toBe(100);
+    expect(gifDelayToMs(10)).toBe(100);
+    expect(gifDelayToMs(11)).toBe(11);
+    expect(gifDelayToMs(-5)).toBe(100);
   });
 });
 

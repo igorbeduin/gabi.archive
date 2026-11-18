@@ -13,6 +13,28 @@
  */
 export const HOME_FIT_FACTOR = 0.85;
 
+/** Quadro do Figma da Home, em px de desenho (#352): as seções somam pelo menos este tamanho. */
+export const HOME_FRAME = { width: 1920, height: 1080 } as const;
+
+/**
+ * `sizes` de uma imagem da Home com `width` px de desenho (#546; a mesma conta do retrato, #390):
+ * a largura na tela com a escala de apresentação. A caixa que a escala mede é pelo menos o
+ * `HOME_FRAME`, então a peça nunca passa de `width × HOME_FIT_FACTOR × min(1, janela / quadro)`,
+ * e a conta, arredondada para cima, nunca subestima a peça. Sem isso, o `sizes` em px de desenho
+ * faria o celular, onde a Home encolhe, baixar a variante de 2x.
+ *
+ * Premissa, a mesma da #390: as alturas padrão das seções (`HOME_SECTION_DEFAULTS`) e a escala
+ * própria da peça ≤ 1. Alturas e escalas editadas no debug (layout salvo) podem fazer a conta
+ * subestimar a peça, e a imagem sai um pouco mais macia até o 2x.
+ */
+export function homeImageSizes(width: number): string {
+  const max = width * HOME_FIT_FACTOR;
+  const up = (value: number) => Math.ceil(value * 10 - 1e-9) / 10;
+  const vw = up((max / HOME_FRAME.width) * 100);
+  const vh = up((max / HOME_FRAME.height) * 100);
+  return `min(${Math.ceil(max)}px, ${vw}vw, ${vh}vh)`;
+}
+
 /** Escala de apresentação a partir da escala que cabe (`computeHomeFitScale`), em milésimos. */
 export function presentHomeScale(fit: number): number {
   return Math.floor(fit * HOME_FIT_FACTOR * 1000 + 1e-9) / 1000;

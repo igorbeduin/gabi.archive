@@ -13,13 +13,16 @@
  * a decodificação só começa depois do `load` da página, num momento ocioso, com o poster visível
  * até o primeiro quadro. Com `prefers-reduced-motion: reduce` fica parada no poster, e pausa
  * enquanto a aba está oculta.
+ *
+ * O poster é o `flores-poster.webp` recomprimido (`flores-poster-420.webp`, mesmo tamanho, #546),
+ * dentro da compressão que o Lighthouse aceita para um WebP (`image-delivery-insight`).
  */
 import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
 ---
 
 <GifPlayback playing={false}>
   <img
-    src="/images/flores-poster.webp"
+    src="/images/flores-poster-420.webp"
     data-gif-src="/images/flores.webp"
     alt="Flores"
     loading="lazy"

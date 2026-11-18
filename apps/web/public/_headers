@@ -1,0 +1,17 @@
+# Cache dos estáticos de `public/` no Worker (#546). O build junta esta regra à de `/_astro/*`
+# (`max-age=31536000, immutable`), que o adapter da Cloudflare põe no topo do `dist/client/_headers`.
+#
+# Os nomes de `/images` e `/fonts` não têm hash: um arquivo trocado no mesmo caminho só chega a quem
+# já o tem depois que o cache vence. Por isso o cache é moderado, e não imutável: um dia sem
+# perguntar ao servidor e, na semana seguinte, a cópia guardada vale enquanto o navegador revalida
+# em segundo plano. Hash nos nomes exigiria tirar os arquivos de `public/` (import pelo Astro), e as
+# folhas de estilo, os testes e o banco (`/images/og-default.jpg` no `site.json`) apontam para estes
+# caminhos; o admin copia daqui a `/fonts/pfpixelscript.woff2` (e os favicons, fora destas regras).
+# Arte nova num caminho existente pede um nome novo (ex.: `-v2`), não a troca no mesmo nome. A única
+# exceção foi o `og-default.jpg`, trocado no mesmo caminho na #546: antes saía com `max-age=0`, e o
+# `site.json` do R2 aponta para ele.
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

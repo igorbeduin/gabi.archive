@@ -4,6 +4,6 @@ import { ui } from '@lib/i18n';
 import Archive from '@pages-content/Archive/Archive.astro';
 ---
 
-<Layout title={ui(Astro.locals.locale).pageTitles.archive}>
+<Layout title={ui(Astro.locals.locale).pageTitles.archive} preconnectMedia>
   <Archive />
 </Layout>

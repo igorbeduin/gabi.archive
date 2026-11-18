@@ -38,7 +38,8 @@ $collage-hud-z-collapsed: 10000;
     }
 
     // Only image-slot compositions fill the collage piece width. StarredLabel
-    // tilts stay fit-content so text blocks are not stretched.
+    // tilts stay fit-content so text blocks are not stretched, salvo DESIGNER e
+    // ARTISTA, que ocupam a peça (#546, `.collage__text--*` mais abaixo).
     .tilt-on-scroll:has(> img),
     .rotate-on-scroll:has(> img) {
       display: block;
@@ -852,4 +853,14 @@ $collage-hud-z-collapsed: 10000;
 
 .collage__text--artista.collage-editable {
   width: 205px;
+}
+
+// O rótulo ocupa a peça inteira (#546). O `TiltOnScroll` é `fit-content`, e com `srcset` por
+// largura a largura intrínseca da imagem é o `sizes`: sem isto, o `sizes` na escala da Home
+// encolheria o rótulo.
+.collage__text--designer.collage-editable,
+.collage__text--artista.collage-editable {
+  .tilt-on-scroll {
+    width: 100%;
+  }
 }

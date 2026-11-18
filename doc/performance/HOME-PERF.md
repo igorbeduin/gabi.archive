@@ -85,6 +85,56 @@ Para refazer o WebP a partir dele (sharp do `node_modules`, sem rede), em `apps/
 node -e "require('sharp')('public/images/flores.gif', { animated: true }).webp({ lossless: true, effort: 6, minSize: true, loop: 0 }).toFile('public/images/flores.webp')"
 ```
 
+## Entrega dos estáticos (#546)
+
+**Cache.** `apps/web/public/_headers` dá `public, max-age=86400, stale-while-revalidate=604800` a
+`/images/*` e `/fonts/*`; o adapter da Cloudflare põe a regra imutável de `/_astro/*` no topo do
+`dist/client/_headers`. Os nomes de `public/` não têm hash, então o cache é moderado: um arquivo
+trocado no mesmo caminho chega a todos em no máximo um dia (mais uma revalidação em segundo
+plano). Arte nova pede nome novo. Hash exigiria tirar os arquivos de `public/` (import pelo
+Astro), e as folhas de estilo e o `site.json` do banco (`/images/og-default.jpg`) apontam para
+os caminhos fixos; o admin (`sync-brand-assets.mjs`) copia daqui a
+`/fonts/pfpixelscript.woff2` e os favicons. A única exceção ao "nome novo" foi o
+`og-default.jpg`, trocado no mesmo caminho na #546: antes ele saía com `max-age=0`, e o
+`site.json` do R2 aponta para esse caminho.
+
+**Imagens da Home no tamanho exibido.** Os originais ficam em `public/images/`; o site usa
+variantes WebP de 1x e 2x (`<nome>-<largura>.webp`) em `srcset` por largura. O `sizes` das peças
+dentro da escala da Home é o `homeImageSizes(largura de desenho)` (`home-fit.ts`, mesma conta do
+retrato na #390), e o celular, onde a Home encolhe, fica no 1x. Nos rótulos DESIGNER e ARTISTA
+o `TiltOnScroll` em volta ocupa a peça inteira (`width: 100%` no `CollageEditable.styles.scss`):
+com o `fit-content` padrão, a largura intrínseca de uma imagem com `srcset` por largura, que é o
+`sizes`, encolheria o rótulo. A flor do menu fica fora da escala: `sizes="120px"`.
+A qualidade de cada WebP é a maior que cabe no limite de compressão do `image-delivery-insight`
+do Lighthouse 13 (até 2/12 byte por pixel, com 4 KiB de folga; o teste
+`static-assets-delivery.test.ts` confere).
+
+| Original | Peça (px de desenho) | Variantes | WebP |
+| :--- | ---: | :--- | :--- |
+| `gabi-perolas.png` (696 × 431) | 334,07 | `-336`, `-670` | `quality` 78 / `alphaQuality` 80; 90 / 100 |
+| `chaveiro.webp` (1080 × 1080) | 540 | `-540` (o 2x é o original) | 90 / 100 |
+| `estrelinha.png` (1080 × 1080) | 586,15 | `-587`, `-1080` | sem perda |
+| `rotulo-designer.png` (400 × 424) | 200 | `-200`, `-400` | sem perda |
+| `rotulo-artista.png` (410 × 400) | 205 | `-205`, `-410` | sem perda |
+| `flor-menu.png` (512 × 458) | 120 | `-120`, `-240` | 90 / 100 |
+| `flores-poster.webp` (420 × 525) | 438 | `-420` (mesmo tamanho) | 76 / 100 |
+
+Para refazer uma variante (sharp do `node_modules`, sem rede), em `apps/web`:
+
+```bash
+node -e "require('sharp')('public/images/gabi-perolas.png').resize({ width: 336, kernel: 'lanczos3' }).webp({ quality: 78, alphaQuality: 80, effort: 6 }).toFile('public/images/gabi-perolas-336.webp')"
+```
+
+(sem perda: `.webp({ lossless: true, effort: 6 })`.)
+
+**Preconnect.** O `<link rel="preconnect">` à base de mídia do R2 só sai com `preconnectMedia` no
+`Layout`: Acervo, Branding, Trabalhos, Colagens e cases, que pedem mídia do R2 na carga. Home,
+About, Contato e 404 não pedem.
+
+**Imagem de compartilhamento.** `og-default.jpg` era um PNG de 1448 × 1343 (774 KB) com a
+extensão `.jpg`. Virou JPEG de 1200 × 630 (~59 KB): a margem transparente cortada e o resto,
+inteiro, centrado sobre o fundo da Home (`#f2f2f2`), `quality` 85 (mozjpeg).
+
 ## Chrome DevTools MCP
 
 Not configured in this Cursor workspace. To add:

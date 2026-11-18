@@ -3,18 +3,26 @@
  * MultimediaArtist — rótulo duas linhas (ARTISTA / MULTIMÍDIA) com estrela.
  * Presentational. Home wraps with CollageEditable id=`text-artista`
  * (`.collage__text--artista`). Desenhado com o recorte da camada `designer/artista` do Figma
- * (estrela + letras, 205 × 200, #375); o texto fica para leitor de tela.
+ * (estrela + letras, 205 × 200, #375); o texto fica para leitor de tela. Sai em WebP de 205 e
+ * 410 px (1x e 2x, #546), com o `sizes` da escala da Home, como o `GraphicDesigner`.
  *
  * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s). `invert`
  * flips rotation vs the keychain / GraphicDesigner so the labels counter-tilt.
  */
 import StarredLabel from '@ui/StarredLabel/StarredLabel.astro';
 import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
+import { homeImageSizes } from '../HomeSection/home-fit';
 ---
 
 <TiltOnScroll invert>
   <StarredLabel
     lines={['ARTISTA', 'MULTIMÍDIA']}
-    image={{ src: '/images/rotulo-artista.png', width: 410, height: 400 }}
+    image={{
+      src: '/images/rotulo-artista-205.webp',
+      srcset: '/images/rotulo-artista-205.webp 205w, /images/rotulo-artista-410.webp 410w',
+      sizes: homeImageSizes(205),
+      width: 205,
+      height: 200,
+    }}
   />
 </TiltOnScroll>

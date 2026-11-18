@@ -10,6 +10,7 @@
  * - contorno branco no fundo escuro de Contato e 404 (`--outline-light`).
  * Os contornos saem do mesmo PNG por um filtro SVG (silhueta + letras), sem
  * outro arquivo de imagem. Sem halo no trigger: os halos ficam nos links.
+ * O PNG de 512 px sai em WebP de 120 e 240 px, o tamanho do ícone em 1x e 2x (#546).
  */
 import { ui } from '../../../lib/i18n';
 import { flowerVariantClass } from '../../../lib/nav-flower';
@@ -35,10 +36,12 @@ const t = ui(Astro.locals.locale);
         aria-controls="nav-drawer"
     >
         <img
-            src="/images/flor-menu.png"
+            src="/images/flor-menu-120.webp"
+            srcset="/images/flor-menu-120.webp 120w, /images/flor-menu-240.webp 240w"
+            sizes="120px"
             alt=""
-            width="512"
-            height="458"
+            width="120"
+            height="107"
             class="nav-trigger__icon"
         />
     </button>

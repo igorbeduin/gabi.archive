@@ -96,7 +96,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(pearls).toHaveAttribute('data-tilt-fade', '0');
     await expect(designer.locator('[data-starred-label]')).toHaveCount(1);
     await expect(artista.locator('[data-starred-label]')).toHaveCount(1);
-    await expect(pearls.locator('img[src="/images/gabi-perolas.png"]')).toHaveCount(1);
+    await expect(pearls.locator('img[src="/images/gabi-perolas-336.webp"]')).toHaveCount(1);
   });
 
   test('wheel scrolling on home tilts TiltOnScroll from center (smaller than chaveiro)', async ({
@@ -370,7 +370,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
 
     await expect(flowerPlayback).toHaveAttribute('data-gif-playing', 'false');
     await expect(page.locator('.collage__polaroid canvas.gif-playback__canvas')).toHaveCount(0);
-    await expect(flower).toHaveAttribute('src', /flores-poster\.webp/);
+    await expect(flower).toHaveAttribute('src', /flores-poster-420\.webp/);
   });
 
   test('polaroid poster keeps GIF aspect ratio before decode', async ({ page }) => {
@@ -381,7 +381,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     const polaroid = page.locator('.collage__polaroid');
     const flower = page.locator('[data-home-right-flower]');
     await expect(flower).toBeVisible();
-    await expect(flower).toHaveAttribute('src', /flores-poster\.webp/);
+    await expect(flower).toHaveAttribute('src', /flores-poster-420\.webp/);
 
     // No canvas yet — layout must already match 420×525 (ratio 0.8), not the
     // HTML attr box height (525px tall inside a ~150px-wide wrapper).
@@ -411,12 +411,12 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await page.goto('/');
 
     const pearls = page.locator('.collage__g-img');
-    const img = pearls.locator('img[src="/images/gabi-perolas.png"]');
+    const img = pearls.locator('img[src="/images/gabi-perolas-336.webp"]');
     await expect(img).toBeVisible();
     await expect(pearls.locator('[data-tilt-on-scroll]')).toBeVisible();
 
-    // HTML attrs are 696×431 (~1.61, o recorte do Figma, #375). Without width:100%/height:auto
-    // on the nested img, global max-width:100% + attr height stretches it.
+    // HTML attrs are 336×208 (~1.61, o recorte do Figma, #375; a variante de 1x, #546). Without
+    // width:100%/height:auto on the nested img, global max-width:100% + attr height stretches it.
     const box = await pearls.boundingBox();
     expect(box).toBeTruthy();
     if (!box) {
@@ -456,7 +456,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(rotate).toHaveAttribute('data-rotate-pixel-trail-every-deg', '30');
     await expect(rotate).toHaveAttribute('data-rotate-pixel-trail-count', '3');
     await expect(rotate.locator('xpath=ancestor::*[@data-scroll-observer][1]')).toHaveCount(1);
-    await expect(star.locator('img[src="/images/estrelinha.png"]')).toHaveCount(1);
+    await expect(star.locator('img[src="/images/estrelinha-587.webp"]')).toHaveCount(1);
   });
 
   test('right gif star keeps crop aspect inside RotateOnScroll', async ({ page }) => {

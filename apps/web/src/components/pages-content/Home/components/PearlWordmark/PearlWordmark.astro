@@ -1,7 +1,8 @@
 ---
 /**
  * PearlWordmark — wordmark “Gabi” em pérolas (`/images/gabi-perolas.png`): o recorte que a
- * camada `GABI_brilho` do Figma mostra (696 × 431 do arquivo de 1080, #375).
+ * camada `GABI_brilho` do Figma mostra (696 × 431 do arquivo de 1080, #375). A peça mede 334,07
+ * px de desenho: sai em WebP de 336 e 670 px (1x e 2x, #546), com o `sizes` da escala da Home.
  * Presentational. Home wraps with CollageEditable id=`g` (`.collage__g-img`).
  *
  * Scroll tilt via `TiltOnScroll` (center pivot, 8°, 0.45s) — same direction as
@@ -9,15 +10,18 @@
  * opacity (StarredLabels keep default fade 0.55).
  */
 import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
+import { homeImageSizes } from '../HomeSection/home-fit';
 ---
 
 <TiltOnScroll fade={0}>
   <img
-    src="/images/gabi-perolas.png"
+    src="/images/gabi-perolas-336.webp"
+    srcset="/images/gabi-perolas-336.webp 336w, /images/gabi-perolas-670.webp 670w"
+    sizes={homeImageSizes(334.07)}
     alt=""
     aria-hidden="true"
     draggable="false"
-    width="696"
-    height="431"
+    width="336"
+    height="208"
   />
 </TiltOnScroll>

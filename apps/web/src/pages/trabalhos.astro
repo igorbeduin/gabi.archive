@@ -4,6 +4,6 @@ import { ui } from '@lib/i18n';
 import Trabalhos from '@pages-content/Trabalhos/Trabalhos.astro';
 ---
 
-<Layout title={ui(Astro.locals.locale).pageTitles.trabalhos}>
+<Layout title={ui(Astro.locals.locale).pageTitles.trabalhos} preconnectMedia>
   <Trabalhos />
 </Layout>

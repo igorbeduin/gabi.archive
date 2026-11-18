@@ -8,13 +8,16 @@
  * Continuous scroll spin via `RotateOnScroll` (clockwise, speed 0.0375 —
  * half the composition default 0.075 so the star stays slower for reuse of
  * the shared default elsewhere; center pivot). Collage CSS crops the 1080
- * artboard; rotate fills that box.
+ * artboard; rotate fills that box. O quadro inteiro mede 586,15 px de desenho
+ * (1080 / 117 × 63,5): sai em WebP de 587 e 1080 px (1x e 2x, o 2x limitado ao
+ * original, #546), com o `sizes` da escala da Home.
  *
  * `pixelTrail` — scroll bursts while spinning. Star knobs are sparser than the
  * shared RotateOnScroll defaults (every 6° × count 16): every 30° × count 3
  * → ~(6/30)×(3/16) ≈ 3.75% of baseline particles (~96% fewer).
  */
 import RotateOnScroll from '@ui/RotateOnScroll/RotateOnScroll.astro';
+import { homeImageSizes } from '../HomeSection/home-fit';
 ---
 
 <RotateOnScroll
@@ -23,5 +26,11 @@ import RotateOnScroll from '@ui/RotateOnScroll/RotateOnScroll.astro';
   pixelTrailEveryDegrees={30}
   pixelTrailCount={3}
 >
-  <img src="/images/estrelinha.png" alt="" draggable="false" />
+  <img
+    src="/images/estrelinha-587.webp"
+    srcset="/images/estrelinha-587.webp 587w, /images/estrelinha-1080.webp 1080w"
+    sizes={homeImageSizes((1080 / 117) * 63.5)}
+    alt=""
+    draggable="false"
+  />
 </RotateOnScroll>

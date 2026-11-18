@@ -6,6 +6,6 @@ import Colagens from '@pages-content/Colagens/Colagens.astro';
 const t = ui(Astro.locals.locale);
 ---
 
-<Layout title={t.pageTitles.colagens} description={t.colagens.description}>
+<Layout title={t.pageTitles.colagens} description={t.colagens.description} preconnectMedia>
   <Colagens />
 </Layout>

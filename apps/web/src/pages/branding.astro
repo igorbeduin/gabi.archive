@@ -4,6 +4,6 @@ import { ui } from '@lib/i18n';
 import Branding from '@pages-content/Branding/Branding.astro';
 ---
 
-<Layout title={ui(Astro.locals.locale).pageTitles.branding}>
+<Layout title={ui(Astro.locals.locale).pageTitles.branding} preconnectMedia>
   <Branding />
 </Layout>

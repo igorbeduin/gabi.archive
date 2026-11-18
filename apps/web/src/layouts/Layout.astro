@@ -27,9 +27,24 @@ interface Props {
   navSection?: NavSection;
   /** Fora dos buscadores (404): `noindex` e sem alternates de idioma. */
   noindex?: boolean;
+  /**
+   * `preconnect` à base de mídia do R2 (#546): só nas páginas que pedem mídia do R2 na carga
+   * (Acervo, Branding, Trabalhos, Colagens e cases). Na Home, no About, no Contato e no 404 a
+   * conexão aberta ficava sem uso ("Unused preconnect" do Lighthouse).
+   */
+  preconnectMedia?: boolean;
 }
 
-const { title, description, image, type, bgColor = 'light', navSection, noindex } = Astro.props;
+const {
+  title,
+  description,
+  image,
+  type,
+  bgColor = 'light',
+  navSection,
+  noindex,
+  preconnectMedia = false,
+} = Astro.props;
 
 const currentPath = Astro.url.pathname;
 const navCurrent = resolveNavCurrent(currentPath, navSection);
@@ -60,7 +75,7 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         <link rel="preload" href="/fonts/archivo-narrow-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="preload" href="/fonts/pfpixelscript.woff2" as="font" type="font/woff2" crossorigin />
 
-        {mediaBaseUrl && (
+        {preconnectMedia && mediaBaseUrl && (
             <link rel="preconnect" href={mediaBaseUrl} crossorigin />
         )}
 

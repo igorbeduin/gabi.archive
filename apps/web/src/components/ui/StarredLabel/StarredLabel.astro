@@ -20,10 +20,11 @@ interface Props {
   /** Stacked lines (e.g. `['DESIGNER', 'GRÁFICO']`). */
   lines: readonly string[];
   /**
-   * Label drawn as one picture (star + lettering), with its intrinsic size. `src` must be a
-   * static path of the site (`/images/…`), never a value from the database or the URL.
+   * Label drawn as one picture (star + lettering), with its intrinsic size. `src` and `srcset`
+   * must be static paths of the site (`/images/…`), never a value from the database or the URL.
+   * `srcset` + `sizes`: as variantes 1x e 2x da imagem (#546).
    */
-  image?: { src: string; width: number; height: number };
+  image?: { src: string; width: number; height: number; srcset?: string; sizes?: string };
   class?: string;
 }
 
@@ -40,6 +41,8 @@ const rootClass = ['starred-label', image && 'starred-label--image', className]
       <img
         class="starred-label__image"
         src={image.src}
+        srcset={image.srcset}
+        sizes={image.sizes}
         width={image.width}
         height={image.height}
         alt=""

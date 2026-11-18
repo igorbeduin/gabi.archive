@@ -358,16 +358,42 @@ describe('/work-next-issue (#103)', () => {
     assert.match(command, /issue `locked` cujo PR aberto não tem marca do agente/);
   });
 
-  it('não retoma trava sem claim nem trava fora da fila, e não segura a fila por elas (#424)', () => {
+  /** Item 3 do passo 1, onde ficam as regras de trava da #424. */
+  const lockRules = () => {
     const resume = command.split(/^## /m).find((s) => s.startsWith('1. '));
-    const third = resume.slice(resume.indexOf('\n3. '), resume.indexOf('\n4. '));
+    return resume.slice(resume.indexOf('\n3. '), resume.indexOf('\n4. '));
+  };
+
+  it('não retoma trava sem claim nem segura a fila por ela (#424)', () => {
+    const third = lockRules();
     // agent-wip sem claim aberto do OWNER é trava de humano ou de sessão local, não execução caída.
+    assert.ok(third.includes('**Trava sem claim** (#424)'), 'regra da trava sem claim no item 3');
     const unclaimed = third.slice(third.indexOf('**Trava sem claim** (#424)'));
-    assert.ok(unclaimed.length > 0, 'regra da trava sem claim no item 3');
     assert.match(
       unclaimed,
       /`agent-wip` \*\*sem\*\* nenhum `<!-- agent-claim:` do `OWNER` com `created_at` \*\*no mesmo segundo ou depois, com até 60 segundos de tolerância para antes\*\*, do \*\*início da trava atual\*\*/
     );
+    // A definição fecha com o sujeito; a tolerância vem numa frase própria, depois (#500).
+    assert.match(
+      unclaimed,
+      /do \*\*início da trava atual\*\* \([^()\n]*\) não é execução que caiu: é trava de um humano/
+    );
+    assert.match(
+      unclaimed,
+      /que não comentou o claim\. A tolerância existe porque a label e o claim são duas chamadas seguidas/
+    );
+    assert.match(unclaimed, /um pouco atrás do evento\. /);
+    // Cada regra do item 3 é um parágrafo próprio, não continuação da sublista anterior.
+    for (const rule of [
+      '**Entregue num lote local, antes da #173:**',
+      '**Trava sem claim** (#424)',
+      '**Trava fora da fila** (#424)',
+    ]) {
+      assert.ok(third.includes(`\n\n   ${rule}`), `linha em branco antes de ${rule}`);
+    }
+    // "Marcas de outro autor" fala do claim, não dos eventos da label.
+    assert.doesNotMatch(unclaimed, /código de saída do `gh` \(marcas de outro autor não contam\)/);
+    assert.doesNotMatch(unclaimed, /atrás do do evento/);
     // Medido contra a label, não contra o relatório: a execução "aguardando CI" mantém a trava
     // depois do agent-run e tem de continuar sendo retomada.
     assert.doesNotMatch(unclaimed, /depois do último `<!-- agent-run -->`/);
@@ -376,7 +402,6 @@ describe('/work-next-issue (#103)', () => {
     assert.match(unclaimed, /\*\*Se a leitura dos eventos falhar\*\*[^\n]*falha fechada/);
     assert.match(unclaimed, /Se essa listagem falhar, não abra o aviso/);
     assert.match(unclaimed, /último comentário do `OWNER` na issue têm os dois mais de 24 horas/);
-    assert.match(unclaimed, /não é execução que caiu/);
     // Avaliada antes das 3 horas e do item 4: nem retoma, nem encerra a vez, nem limpa.
     assert.match(unclaimed, /\*\*antes\*\* da regra das 3 horas e do item 4/);
     assert.match(unclaimed, /não a retome, não encerre a vez por ela/);
@@ -405,13 +430,28 @@ describe('/work-next-issue (#103)', () => {
     assert.match(unclaimed, /`<!-- agent-unclaimed: #N -->`/);
     assert.match(unclaimed, /bloco `notify` com `evento: sua-vez`/);
     assert.match(command, /^\| `<!-- agent-unclaimed: #N -->` \| \*\*primeira linha do corpo\*\*/m);
+  });
+
+  it('não retoma trava fora da fila nem segura a fila por ela (#424)', () => {
+    const third = lockRules();
     // Trava numa issue sem ready-for-agent (sessão interativa) também não segura a fila.
+    assert.ok(
+      third.includes('**Trava fora da fila** (#424)'),
+      'regra da trava fora da fila no item 3'
+    );
     const offQueue = third.slice(third.indexOf('**Trava fora da fila** (#424)'));
-    assert.ok(offQueue.length > 0, 'regra da trava fora da fila no item 3');
     assert.match(offQueue, /\*\*sem\*\* `ready-for-agent` e sem `needs-info`\/`agent-blocked`/);
+    // O claim é medido como na trava sem claim (#500).
+    assert.match(
+      offQueue,
+      /claim do `OWNER` no mesmo segundo ou depois do início da trava, com até 60 segundos de tolerância para antes \(a mesma medida da trava sem claim\)/
+    );
     assert.match(offQueue, /Só issue com `ready-for-agent` conta como "em andamento"/);
     // Trava fora da fila parada também avisa o dono, para não ficar presa para sempre.
     assert.match(offQueue, /recebe o mesmo aviso único `Trava sem claim em #N`/);
+  });
+
+  it('documenta a convenção da trava com claim no AGENTS.md e nas labels (#424)', () => {
     assert.match(agents, /renova o claim \(novo comentário no mesmo formato\) antes das 3 horas/);
     // A ordem label → claim do passo 2.3 é intencional e justificada.
     const choose = command.split(/^## /m).find((s) => s.startsWith('2. '));
@@ -424,7 +464,31 @@ describe('/work-next-issue (#103)', () => {
     );
     assert.match(agents, /confira se já não há outro PR, aberto ou mergeado, com `Closes #N`/);
     const autonomous = agents.slice(agents.indexOf('#### Modo autônomo'));
-    assert.match(autonomous, /\*\*Trava sem claim ou fora da fila\*\* \(#424\)/);
+    const lockRule = autonomous.slice(
+      autonomous.indexOf('**Trava sem claim ou fora da fila** (#424)'),
+      autonomous.indexOf('\n- ', autonomous.indexOf('**Trava sem claim ou fora da fila** (#424)'))
+    );
+    assert.match(lockRule, /^\*\*Trava sem claim ou fora da fila\*\* \(#424\)/);
+    // A limpeza em needs-info/agent-blocked vale só para a trava fora da fila (#500).
+    assert.match(
+      lockRule,
+      /a execução não a limpa enquanto a issue está aberta, nem numa issue `needs-info`\/`agent-blocked`/
+    );
+    assert.match(
+      lockRule,
+      /sem `ready-for-agent` é de uma sessão interativa \(fora `needs-info`\/`agent-blocked`, cuja trava continua sendo limpa\)/
+    );
+    assert.doesNotMatch(lockRule, /Nos dois casos \(fora `needs-info`/);
+    // A definição de agent-wip nas labels cita a mesma tolerância do AGENTS.md (#500).
+    assert.match(
+      triage,
+      /^- `agent-wip` — [^\n]*depois do último `unlabeled`, com 60 segundos de tolerância para antes\)/m
+    );
+    // A ressalva da limpeza em needs-info/agent-blocked também, como no AGENTS.md.
+    assert.match(
+      triage,
+      /^- `agent-wip` — [^\n]*que a nuvem pula \(#424\); a trava com esse claim numa issue `needs-info`\/`agent-blocked` continua sendo limpa pela execução/m
+    );
   });
 
   it('uses external data verified in the issue, never fetches it to confirm (#150)', () => {

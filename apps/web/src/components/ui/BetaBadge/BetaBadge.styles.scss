@@ -1,0 +1,33 @@
+@use '@gabi/styles' as *;
+
+// Selo do site beta (#515): discreto, na fileira fixa do canto superior direito (`.global-return`,
+// que já não recebe o ponteiro), antes do "voltar". Fundo próprio: lê sobre qualquer página. Da
+// altura da linha do "voltar" (não desalinha a fileira) e fora de cena com o menu aberto, para não
+// competir com a navegação.
+.beta-badge {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid $color-text-dark;
+  background-color: $color-bg-light;
+  color: $color-text-dark;
+  font-family: $font-body;
+  font-size: $text-xs;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+
+  // No celular a fileira fica perto da flor do menu (#364): selo menor e mais junto do "voltar".
+  @media (max-width: $bp-mobile) {
+    margin-right: -0.75rem;
+    padding: 0.05rem 0.3rem;
+    font-size: 0.625rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+body[data-nav-open] .beta-badge {
+  visibility: hidden;
+}

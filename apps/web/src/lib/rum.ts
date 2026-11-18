@@ -8,6 +8,7 @@
  * de taxa, em memória.
  */
 import { type DataPoint, type MetricsDataset, recordSafely } from './metrics';
+import { type SiteEnv, siteEnvOf } from './site-env';
 
 /** Caminho da rota (`src/pages/api/rum.ts`). */
 export const RUM_PATH = '/api/rum';
@@ -346,8 +347,17 @@ export function parseBeacon(raw: unknown): RumBeacon | null {
   return { v: RUM_VERSION, events: capEvents(events) };
 }
 
-/** O data point de um evento (esquema `gabi_rum` no ADR 015). `weight` = `1/amostragem`. */
-export function rumPoint(event: RumEvent, weight: number): DataPoint {
+/**
+ * O data point de um evento (esquema `gabi_rum` no ADR 015). `weight` = `1/amostragem`. O último
+ * blob é o ambiente (`beta` | `production`, #515), no fim para não mudar a posição dos blobs que os
+ * painéis já leem.
+ */
+export function rumPoint(event: RumEvent, weight: number, env: SiteEnv): DataPoint {
+  const point = rumEventPoint(event, weight);
+  return { ...point, blobs: [...point.blobs, env] };
+}
+
+function rumEventPoint(event: RumEvent, weight: number): DataPoint {
   const indexes = [event.page];
   switch (event.t) {
     case 'vital':
@@ -496,8 +506,9 @@ export async function handleRum(request: Request, deps: RumDeps): Promise<Respon
     return reply(400);
   }
   const weight = config.sample > 0 ? 1 / config.sample : 0;
+  const env = siteEnvOf(new URL(request.url).hostname);
   for (const event of beacon.events) {
-    recordSafely(dataset, rumPoint(event, weight));
+    recordSafely(dataset, rumPoint(event, weight, env));
   }
   return reply(204);
 }

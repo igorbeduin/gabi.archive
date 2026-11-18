@@ -130,6 +130,8 @@ export type UiStrings = {
   navMenu: { open: string; dialog: string; main: string };
   returnButton: { text: string; label: string };
   skipLink: string;
+  /** Selo do site beta (#515). */
+  betaBadge: string;
   /** Texto oculto dos links que abrem em nova aba (#279), lido só pelo leitor de tela. */
   newTab: string;
   localeSwitch: { label: string; names: Record<Locale, string> };
@@ -196,6 +198,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     returnButton: { text: 'voltar', label: 'Voltar' },
     skipLink: 'Pular para o conteúdo',
+    betaBadge: 'beta',
     newTab: '(abre em nova aba)',
     localeSwitch: { label: 'Idioma', names: { pt: 'Português', en: 'English' } },
     pageTitles: {
@@ -268,6 +271,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     returnButton: { text: 'back', label: 'Back' },
     skipLink: 'Skip to content',
+    betaBadge: 'beta',
     newTab: '(opens in a new tab)',
     localeSwitch: { label: 'Language', names: { pt: 'Português', en: 'English' } },
     pageTitles: {

@@ -71,13 +71,14 @@ describe('requestPoint', () => {
     const point = requestPoint({
       pathname: '/showcase/nome-do-cliente?email=a@b.com',
       method: 'PROPFIND',
+      host: 'localhost',
       status: 200,
       durationMs: 42,
       r2: { reads: 3, bytes: 900, ms: 12, indexMs: 4 },
     });
     expect(point).toEqual({
       indexes: ['showcase'],
-      blobs: ['request', 'showcase', 'OUTRO'],
+      blobs: ['request', 'showcase', 'OUTRO', 'production'],
       doubles: [200, 42, 3, 900, 12, 4, 1],
     });
     expect(JSON.stringify(point)).not.toMatch(/cliente|@|email/);
@@ -88,7 +89,7 @@ describe('withRequestMetrics', () => {
   it('grava o evento e devolve a resposta', async () => {
     const { points, dataset } = sink();
     const response = await withRequestMetrics(
-      { pathname: '/', method: 'GET' },
+      { pathname: '/', method: 'GET', host: 'localhost' },
       dataset,
       fresh(),
       async () => new Response('ok', { status: 200 })
@@ -96,15 +97,32 @@ describe('withRequestMetrics', () => {
     expect(response.status).toBe(200);
     // O evento sai quando o corpo termina (streaming do Astro).
     expect(await response.text()).toBe('ok');
-    expect(points[0]?.blobs).toEqual(['request', 'home', 'GET']);
+    expect(points[0]?.blobs).toEqual(['request', 'home', 'GET', 'production']);
+  });
+
+  it('o host de beta marca o ponto com `beta` no último blob (#515)', async () => {
+    const { points, dataset } = sink();
+    const response = await withRequestMetrics(
+      { pathname: '/', method: 'GET', host: 'beta-gabi-archive.beduinigor.workers.dev' },
+      dataset,
+      fresh(),
+      async () => new Response('ok', { status: 200 })
+    );
+    await response.text();
+    expect(points[0]?.blobs).toEqual(['request', 'home', 'GET', 'beta']);
   });
 
   it('o handler que lança grava status 500 e o erro segue', async () => {
     const { points, dataset } = sink();
     await expect(
-      withRequestMetrics({ pathname: '/', method: 'GET' }, dataset, fresh(), async () => {
-        throw new Error('quebrou');
-      })
+      withRequestMetrics(
+        { pathname: '/', method: 'GET', host: 'localhost' },
+        dataset,
+        fresh(),
+        async () => {
+          throw new Error('quebrou');
+        }
+      )
     ).rejects.toThrow('quebrou');
     expect(points[0]?.doubles[0]).toBe(500);
   });
@@ -116,7 +134,7 @@ describe('withRequestMetrics', () => {
       },
     };
     const response = await withRequestMetrics(
-      { pathname: '/', method: 'GET' },
+      { pathname: '/', method: 'GET', host: 'localhost' },
       broken,
       fresh(),
       async () => new Response('ok')
@@ -125,7 +143,14 @@ describe('withRequestMetrics', () => {
     expect(() =>
       recordSafely(
         undefined,
-        requestPoint({ pathname: '/', method: 'GET', status: 200, durationMs: 1, r2: fresh() })
+        requestPoint({
+          pathname: '/',
+          method: 'GET',
+          host: 'localhost',
+          status: 200,
+          durationMs: 1,
+          r2: fresh(),
+        })
       )
     ).not.toThrow();
   });
@@ -147,15 +172,27 @@ describe('amostragem e streaming (#160, review de segurança)', () => {
   it('fora da amostra não grava; dentro, o ponto leva o peso 1/taxa', async () => {
     const { points, dataset } = sink();
     const run = async () => new Response(null, { status: 302 });
-    await withRequestMetrics({ pathname: '/', method: 'GET' }, dataset, fresh(), run, {
-      rate: 0.25,
-      random: () => 0.9,
-    });
+    await withRequestMetrics(
+      { pathname: '/', method: 'GET', host: 'localhost' },
+      dataset,
+      fresh(),
+      run,
+      {
+        rate: 0.25,
+        random: () => 0.9,
+      }
+    );
     expect(points).toHaveLength(0);
-    await withRequestMetrics({ pathname: '/', method: 'GET' }, dataset, fresh(), run, {
-      rate: 0.25,
-      random: () => 0.1,
-    });
+    await withRequestMetrics(
+      { pathname: '/', method: 'GET', host: 'localhost' },
+      dataset,
+      fresh(),
+      run,
+      {
+        rate: 0.25,
+        random: () => 0.1,
+      }
+    );
     expect(points[0]?.doubles[6]).toBe(4);
   });
 
@@ -178,7 +215,7 @@ describe('amostragem e streaming (#160, review de segurança)', () => {
       },
     });
     const response = await withRequestMetrics(
-      { pathname: '/archive', method: 'GET' },
+      { pathname: '/archive', method: 'GET', host: 'localhost' },
       dataset,
       stats,
       async () => new Response(body, { status: 200, headers: { 'x-a': '1' } })
@@ -194,7 +231,7 @@ describe('amostragem e streaming (#160, review de segurança)', () => {
   it('um 404 fica no teto de 10% mesmo numa URL de página conhecida', async () => {
     const { points, dataset } = sink();
     const run = async () => new Response(null, { status: 404 });
-    const pass = { pathname: '/showcase/inexistente', method: 'GET' };
+    const pass = { pathname: '/showcase/inexistente', method: 'GET', host: 'localhost' };
     await withRequestMetrics(pass, dataset, fresh(), run, { rate: 1, random: () => 0.5 });
     expect(points).toHaveLength(0);
     await withRequestMetrics(pass, dataset, fresh(), run, { rate: 1, random: () => 0.05 });
@@ -210,7 +247,7 @@ describe('amostragem e streaming (#160, review de segurança)', () => {
       },
     });
     const response = await withRequestMetrics(
-      { pathname: '/archive', method: 'GET' },
+      { pathname: '/archive', method: 'GET', host: 'localhost' },
       dataset,
       fresh(),
       async () => new Response(body, { status: 200 })

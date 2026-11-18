@@ -40,7 +40,7 @@ O admin não amostra (todo ponto pesa 1): contagem é `sum(_sample_interval)` e 
 
 ### Site: back (`gabi_backend`, evento `request`)
 
-Colunas: `blob2` tipo de página, `blob3` método; `double1` status, `double2` duração até o fim do corpo (ms), `double3` leituras do R2, `double4` bytes lidos, `double5` tempo das leituras de documento (ms), `double6` tempo do índice `db.json` (ms), `double7` peso.
+Colunas: `blob2` tipo de página, `blob3` método, `blob4` ambiente (`beta` | `production`, #515); `double1` status, `double2` duração até o fim do corpo (ms), `double3` leituras do R2, `double4` bytes lidos, `double5` tempo das leituras de documento (ms), `double6` tempo do índice `db.json` (ms), `double7` peso.
 
 | Painel | Colunas | O que é |
 | :--- | :--- | :--- |
@@ -62,6 +62,8 @@ Colunas: `blob2` tipo de página, `blob3` método; `double1` status, `double2` d
 | Long tasks por tipo de página | `longtask` | `blob2` página, `double1` quantas, `double2` soma, `double3` maior, `double4` peso | Long tasks (só Chromium) por carga e p95 da maior |
 | Erros de JS por hora | `error` | `double1` repetições, `double2` peso | Erros (`error` e `unhandledrejection`) no navegador |
 | Erros de JS | `error` | `blob2` página, `blob3` mensagem, `blob4` arquivo, `double1`, `double2` | Erros por página, mensagem normalizada e arquivo |
+
+**Ambiente (#515, épico #511).** O site beta usa os mesmos datasets da produção. Por isso todo ponto do site leva o ambiente como **último blob**, sem mudar a posição dos que os painéis já leem: `beta` em qualquer `*-gabi-archive.beduinigor.workers.dev` (o alias `beta-…` e as URLs de versão), `production` no host de produção, no domínio próprio e em qualquer outro host (`apps/web/src/lib/site-env.ts`). A coluna depende do evento: `request` → `blob4`; `vital` → `blob6`; `media` → `blob4`; `longtask` e `idle` → `blob3`; `error` → `blob5`. Os pontos gravados antes da #515 não têm a coluna. Para ver só a produção, acrescente à consulta, por exemplo para os Web Vitals: `AND blob1 = 'vital' AND blob6 != 'beta'`; só o beta: `AND blob6 = 'beta'`. **A conferir no primeiro uso:** que o Analytics Engine devolve `''` (e não `NULL`) no blob que um ponto antigo não gravou; com `NULL`, o `!= 'beta'` descartaria os pontos antigos. Os painéis ainda somam os dois ambientes (filtro na #529).
 
 A mensagem de erro (`blob3`) é texto que qualquer um consegue gravar pela rota `/api/rum` (ADR 015): o painel a mostra numa tabela, como texto. Nenhum painel usa o modo HTML, e um painel novo também não pode usar.
 

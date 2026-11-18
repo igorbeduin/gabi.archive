@@ -94,7 +94,7 @@ export const onRequest = defineMiddleware((context, next) => {
     return handle();
   }
   return withRequestMetrics(
-    { pathname: context.url.pathname, method: context.request.method },
+    { pathname: context.url.pathname, method: context.request.method, host: context.url.hostname },
     env.GABI_BACKEND,
     stats,
     handle,

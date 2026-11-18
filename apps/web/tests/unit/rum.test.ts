@@ -127,11 +127,37 @@ describe('esquema do beacon', () => {
   });
 
   it('o ponto leva o tipo de página e o peso, nunca IP nem caminho', () => {
-    expect(rumPoint(vital as never, 10)).toEqual({
+    expect(rumPoint(vital as never, 10, 'production')).toEqual({
       indexes: ['home'],
-      blobs: ['vital', 'home', 'LCP', 'good', 'navigate'],
+      blobs: ['vital', 'home', 'LCP', 'good', 'navigate', 'production'],
       doubles: [1200, 10],
     });
+  });
+
+  it('o ambiente é sempre o último blob, sem mudar a posição dos outros (#515)', () => {
+    const before = ['vital', 'home', 'LCP', 'good', 'navigate'];
+    expect(rumPoint(vital as never, 10, 'beta').blobs).toEqual([...before, 'beta']);
+    expect(rumPoint(vital as never, 10, 'production').blobs).toEqual([...before, 'production']);
+  });
+});
+
+describe('handleRum: ambiente pelo host (#515)', () => {
+  it('no host de beta os pontos levam `beta` no último blob', async () => {
+    const { points, dataset } = sink();
+    const beta = 'https://beta-gabi-archive.beduinigor.workers.dev';
+    const request = new Request(`${beta}/api/rum`, {
+      method: 'POST',
+      headers: { origin: beta, 'cf-connecting-ip': '203.0.113.7' },
+      body: beacon(vital),
+    });
+    expect((await handleRum(request, { config: on, dataset })).status).toBe(204);
+    expect(points.map((p) => p.blobs.at(-1))).toEqual(['beta']);
+  });
+
+  it('em outro host (o do teste, fora do beta), `production`', async () => {
+    const { points, dataset } = sink();
+    await handleRum(post(beacon(vital)), { config: on, dataset });
+    expect(points.map((p) => p.blobs.at(-1))).toEqual(['production']);
   });
 });
 

@@ -1,0 +1,22 @@
+---
+/**
+ * Selo "BETA" (#515, decisão D9 do épico #511): só no site beta, que é a mesma versão do Worker da
+ * produção; o host da requisição diz qual é (`siteEnvOf`). Pequeno, na fileira fixa do canto
+ * superior direito (antes do "voltar" e do idioma), no fluxo dela: não cobre conteúdo (o canto
+ * inferior esquerdo tem o rodapé do /about) nem recebe o ponteiro.
+ */
+import { siteEnvOf } from '@lib/site-env';
+import './BetaBadge.styles.scss';
+
+interface Props {
+  /** Host da requisição (`Astro.url.hostname`). */
+  host: string;
+  /** Texto do selo, do `i18n.ts` (`betaBadge`). */
+  label: string;
+}
+
+const { host, label } = Astro.props;
+const beta = siteEnvOf(host) === 'beta';
+---
+
+{beta && <span class="beta-badge" data-beta-badge>{label}</span>}

@@ -8,6 +8,7 @@
  * é gravado.
  */
 import type { DbBucket, DbReader } from '@gabi/catalog/fetch';
+import { siteEnvOf } from './site-env';
 
 // `DataPoint`, `MetricsDataset` e `recordSafely` têm uma cópia igual em
 // `apps/admin/functions/lib/metrics.ts`: mudar uma é mudar a outra (ADR 015, "Duas cópias do
@@ -102,6 +103,8 @@ export function timedReader(
 export function requestPoint(input: {
   pathname: string;
   method: string;
+  /** Host da requisição: dá o ambiente (`beta` | `production`, #515), o último blob. */
+  host: string;
   status: number;
   durationMs: number;
   r2: R2Stats;
@@ -112,7 +115,7 @@ export function requestPoint(input: {
   const method = METHODS.has(input.method) ? input.method : 'OUTRO';
   return {
     indexes: [page],
-    blobs: ['request', page, method],
+    blobs: ['request', page, method, siteEnvOf(input.host)],
     doubles: [
       input.status,
       input.durationMs,
@@ -176,7 +179,7 @@ export function firstPass(request: object, locals: { metricsStats?: R2Stats }): 
  * seja a URL. O ponto leva o peso `1/taxa`.
  */
 export async function withRequestMetrics(
-  request: { pathname: string; method: string },
+  request: { pathname: string; method: string; host: string },
   dataset: MetricsDataset | undefined,
   stats: R2Stats,
   run: () => Promise<Response>,

@@ -2,6 +2,7 @@
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
 import { getMediaBaseUrl, localizeDocument } from '@gabi/catalog';
+import BetaBadge from '@ui/BetaBadge/BetaBadge.astro';
 import ContactBox from '@ui/ContactBox/ContactBox.astro';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
 import LocaleSwitch from '@ui/LocaleSwitch/LocaleSwitch.astro';
@@ -104,6 +105,8 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         </nav>
 
         <div transition:persist="return-button" class="global-return">
+            {/* Só no site beta (#515): o host da requisição decide. */}
+            <BetaBadge host={Astro.url.hostname} label={t.betaBadge} />
             <ReturnButton />
             <LocaleSwitch />
         </div>

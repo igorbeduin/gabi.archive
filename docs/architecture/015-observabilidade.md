@@ -42,7 +42,7 @@ Conferidos pela sessão coordenadora em 28/10/2026 e registrados no ADR 011 da t
 
 | Evento | Quem grava | `indexes` | `blobs` | `doubles` |
 | :--- | :--- | :--- | :--- | :--- |
-| `request` | Middleware do site, requisição SSR amostrada (`apps/web/src/middleware.ts`, `apps/web/src/lib/metrics.ts`) | tipo de página | `request`, tipo de página, método (`GET`/`HEAD`/`POST`/`OUTRO`) | status, duração até o fim do corpo (ms), leituras do R2, bytes lidos do R2, tempo das leituras de documento (ms), tempo do índice `db.json` (ms), peso (`1/taxa`) |
+| `request` | Middleware do site, requisição SSR amostrada (`apps/web/src/middleware.ts`, `apps/web/src/lib/metrics.ts`) | tipo de página | `request`, tipo de página, método (`GET`/`HEAD`/`POST`/`OUTRO`), ambiente (`beta`/`production`, #515) | status, duração até o fim do corpo (ms), leituras do R2, bytes lidos do R2, tempo das leituras de documento (ms), tempo do índice `db.json` (ms), peso (`1/taxa`) |
 | `admin` | `_middleware.ts` das Functions, depois do Access, só operações que gravam ou apagam (`apps/admin/functions/lib/metrics.ts`) | operação | `admin`, operação (`save`, `delete`, `prune`, `reindex`, `upload`), `ok`/`erro` | duração (ms), status, itens afetados (`-1` quando a rota não informa; `0` no erro) |
 
 - **Tipo de página** (`pageTypeOf`): o primeiro segmento do caminho, sem o `/en` (`home`, `showcase`, `archive`, `trabalhos`, `colagens`, `about`, `branding`, `contato`, `404`), ou `outra`. Nunca o slug nem a query.
@@ -73,11 +73,11 @@ O esquema é do gabi (#161, decisão do dono em 03/11/2026: a trama ainda não d
 
 | Evento | O que mede | `blobs` | `doubles` |
 | :--- | :--- | :--- | :--- |
-| `vital` | `web-vitals` 6.2.3 (`onLCP`, `onINP`, `onCLS`, `onTTFB`), da carga dura | `vital`, página, métrica, nota (`good`/`needs-improvement`/`poor`), tipo de navegação | valor (ms; CLS sem unidade), peso |
-| `media` | Resource Timing de todas as mídias do R2 (pela base `getMediaBaseUrl()`), somadas por página e tipo (`image`, `gif`, `video`). A imagem principal de cada case e os GIFs da home entram nessa soma: não há um evento por mídia, para não gravar a chave | `media`, página, tipo | quantas, maior duração (ms), soma das durações (ms), bytes, peso |
-| `longtask` | Long tasks, somadas por página | `longtask`, página | quantas, soma (ms), maior (ms), peso |
-| `idle` | Na home, uma janela de 5 s depois de 2 s sem entrada do visitante e com a aba visível, uma vez por visita (aba oculta no meio descarta a janela) | `idle`, `home` | janela (ms), quadros longos (Long Animation Frames; `-1` = navegador sem suporte), duração deles (ms), long tasks na janela (`-1` sem suporte), animações CSS/WAAPI rodando, peso |
-| `error` | `error` e `unhandledrejection` | `error`, página, mensagem normalizada, arquivo | repetições, peso |
+| `vital` | `web-vitals` 6.2.3 (`onLCP`, `onINP`, `onCLS`, `onTTFB`), da carga dura | `vital`, página, métrica, nota (`good`/`needs-improvement`/`poor`), tipo de navegação, ambiente | valor (ms; CLS sem unidade), peso |
+| `media` | Resource Timing de todas as mídias do R2 (pela base `getMediaBaseUrl()`), somadas por página e tipo (`image`, `gif`, `video`). A imagem principal de cada case e os GIFs da home entram nessa soma: não há um evento por mídia, para não gravar a chave | `media`, página, tipo, ambiente | quantas, maior duração (ms), soma das durações (ms), bytes, peso |
+| `longtask` | Long tasks, somadas por página | `longtask`, página, ambiente | quantas, soma (ms), maior (ms), peso |
+| `idle` | Na home, uma janela de 5 s depois de 2 s sem entrada do visitante e com a aba visível, uma vez por visita (aba oculta no meio descarta a janela) | `idle`, `home`, ambiente | janela (ms), quadros longos (Long Animation Frames; `-1` = navegador sem suporte), duração deles (ms), long tasks na janela (`-1` sem suporte), animações CSS/WAAPI rodando, peso |
+| `error` | `error` e `unhandledrejection` | `error`, página, mensagem normalizada, arquivo, ambiente | repetições, peso |
 
 - `indexes[0]` é a página. **Página** = o tipo de página de `pageTypeOf`, o mesmo das métricas de back, do caminho em que o evento aconteceu. Os `vital` levam a página da carga dura.
 - **Peso** = `1/RUM_SAMPLE`, posto pelo Worker, não pelo navegador.
@@ -103,6 +103,7 @@ O esquema é do gabi (#161, decisão do dono em 03/11/2026: a trama ainda não d
 ### Nada sensível
 
 - Nunca e-mail do Access, IP, cookie, cabeçalho, chave de objeto do R2, título ou conteúdo.
+- **Ambiente (#515, épico #511).** O site beta grava nos mesmos datasets da produção, então todo ponto do site leva o ambiente como último blob, sem mudar a posição dos outros. Ele vem do host da requisição, mas vira só um de dois valores fixos (`beta` em `*-gabi-archive.beduinigor.workers.dev`, `production` em qualquer outro host; `siteEnvOf` em `apps/web/src/lib/site-env.ts`): o host bruto nunca vai para o ponto, e um `Host` forjado só alterna entre os dois valores.
 - O site não grava o caminho exato, só o tipo de página. O admin não grava a chave nem o nome do catálogo, só a operação.
 - O RUM não grava cookie, `localStorage`, identificador da visita nem o caminho exato, e o IP só é a chave do limite de taxa.
 - Os testes provam cada caso: `apps/web/tests/unit/metrics.test.ts`, `apps/web/tests/unit/rum.test.ts`, `apps/admin/tests/unit/metrics.test.ts` e o E2E `apps/web/tests/e2e/rum.spec.ts`.

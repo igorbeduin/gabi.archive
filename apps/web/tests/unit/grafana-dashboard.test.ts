@@ -67,6 +67,7 @@ const DATASETS: Record<string, Map<string, Schema | 'admin'>> = {
         const point = requestPoint({
           pathname: '/',
           method: 'GET',
+          host: 'localhost',
           status: 200,
           durationMs: 1,
           r2: ZERO,
@@ -80,7 +81,7 @@ const DATASETS: Record<string, Map<string, Schema | 'admin'>> = {
   ]),
   gabi_rum: new Map<string, Schema | 'admin'>(
     RUM_SAMPLES.map((event) => {
-      const point = rumPoint(event, 1);
+      const point = rumPoint(event, 1, 'production');
       const doubles = point.doubles.length;
       return [event.t, { blobs: point.blobs.length, doubles, weight: doubles }];
     })

@@ -3,10 +3,40 @@
 @use 'sass:meta';
 @use 'admin-tokens' as *;
 
+// Aviso do admin beta (#517): faixa no topo, no fluxo, só no host de preview do Pages. Com ela
+// visível, `--admin-notice-h` desconta a altura dela dos `100dvh` da casca e do quadro, para a
+// barra do pé (R2 e alterações não salvas) continuar na tela. Texto rosa sobre o rosa claro da
+// seleção (contraste medido pelo `admin-contrast.test.ts`).
+$admin-beta-notice-height: 40px;
+
+.admin-beta-notice {
+  box-sizing: border-box;
+  height: $admin-beta-notice-height;
+  margin: 0;
+  padding: 0 $admin-space-4;
+  overflow: hidden;
+  background: $admin-selection;
+  color: $admin-text-pink;
+  font-weight: 700;
+  line-height: $admin-beta-notice-height - 1px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid $admin-divider;
+}
+
+.admin-beta-notice[hidden] {
+  display: none;
+}
+
+:root:has(.admin-beta-notice:not([hidden])) {
+  --admin-notice-h: #{$admin-beta-notice-height};
+}
+
 .admin-app {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--admin-notice-h, 0px));
   background: $admin-bg;
   color: $admin-text;
 }
@@ -103,7 +133,7 @@
 }
 
 .admin-shell {
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--admin-notice-h, 0px));
   min-width: 0;
 }
 
@@ -112,7 +142,7 @@
 .board {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  height: 100dvh;
+  height: calc(100dvh - var(--admin-notice-h, 0px));
   position: relative;
 }
 
@@ -649,7 +679,15 @@
 
   .board {
     height: auto;
-    min-height: calc(100dvh - 4rem);
+    min-height: calc(100dvh - 4rem - var(--admin-notice-h, 0px));
+  }
+
+  // No celular a faixa quebra em linhas em vez de cortar o texto; o quadro já cresce com a página.
+  .admin-beta-notice {
+    height: auto;
+    padding: $admin-space-2 $admin-space-4;
+    line-height: 1.4;
+    white-space: normal;
   }
 
   .board__body {
@@ -780,3 +818,4 @@
 // entrada, e cada componente traria uma cópia deles para o CSS do admin.
 @include meta.load-css('../components/ui/DataTable/DataTable.styles');
 @include meta.load-css('../components/ui/AdminDialog/AdminDialog.styles');
+

@@ -14,7 +14,7 @@ Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do 
 | :--- | :--- | :--- |
 | `$admin-bg` | `#f2f2f2` (`$color-bg-light`) | Fundo da página e do menu |
 | `$admin-sheet` | `#ffffff` | Folha: ficha, cards, campos, seções, toast |
-| `$admin-selection` | `#fdeef4` | Fundo da barra de seleção em lote do Acervo |
+| `$admin-selection` | `#fdeef4` | Fundo da barra de seleção em lote do Acervo e da faixa do admin beta (#517) |
 | `$admin-row-selected` | `#fbe7ef` | Linha aberta no modal ou marcada na Tabela do Acervo (#379) |
 | `$admin-backdrop` | `#1a1a1a` a 45% | Fundo atrás do modal da peça (#379) |
 | `$admin-text` | `#1a1a1a` (`$color-text-dark`) | Texto |
@@ -42,6 +42,10 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 - Item ativo do menu: bold, o quadradinho rosa e `aria-current="page"`, sem fundo colorido.
 - Link que abre em nova aba leva o ícone SVG inline de seta diagonal (nunca o caractere ↗, que alguns sistemas desenham como emoji) e diz isso ao leitor de tela.
 - Sem biblioteca de componentes, framework CSS, outra fonte ou pacote de ícones.
+
+## Aviso do admin beta (#517)
+
+No admin beta (preview do Pages, `*.gabi-archive-admin.pages.dev` fora do host de produção) uma faixa no topo diz "Admin beta: as mudanças valem para o site oficial.": texto rosa (`$admin-text-pink`) em bold sobre `$admin-selection`, `role="status"`, no fluxo (não cobre nada). A altura dela sai dos `100dvh` da casca e do quadro (`--admin-notice-h`), para a barra do pé continuar na tela. Em produção, no local e nos E2E ela não aparece. Detecção pelo host em `src/lib/admin-env.ts`.
 
 ## Menu
 

@@ -229,6 +229,15 @@ npm run db:check
 git add packages/catalog/db && git commit
 ```
 
+### Admin beta: mudança de formato em duas etapas (#517, épico #511)
+
+O admin beta (preview do Pages, `beta.gabi-archive-admin.pages.dev`) escreve no **mesmo bucket** da produção (decisão D2 da #511) e mostra no topo o aviso "Admin beta: as mudanças valem para o site oficial." (`apps/admin/src/lib/admin-env.ts`). Por isso ele **nunca** pode gravar um formato de banco que o site de produção ainda não lê. Uma mudança de formato (campo novo, obrigatório ou opcional, campo renomeado, estrutura nova de `db.json` ou dos documentos) vai em duas etapas (expand/contract):
+
+1. **Expandir:** publicar e **promover** primeiro tudo o que lê **ou regrava** o bucket, já lendo os dois formatos e preservando o novo: o site de produção, o admin de produção e os CLIs do catálogo (`db:ingest`, `db:reindex`, `db:migrate-*` com `--push`). Os schemas do catálogo usam `z.object`, que descarta campo desconhecido: um admin ou CLI antigo que salve depois do admin beta apaga em silêncio um campo novo, mesmo sem quebrar o site.
+2. **Contrair:** só então mudar o admin beta para gravar o formato novo. Uma migração com `--push` só roda depois da promoção da etapa 1. Ler o formato antigo pode sair depois, quando nada mais no bucket o usar.
+
+Pular a etapa 1 quebra o site oficial (ou perde dado) no primeiro salvamento feito no admin beta. **Rollback:** depois da contração, o alvo de um rollback do site ou do admin tem de ler o formato que já está no bucket; uma versão anterior à expansão não serve.
+
 ## Campos em dois idiomas (ADR 013, #71)
 
 Textos que o site mostra em PT e EN — `site.json` (SEO, `/about`), `title` do Acervo e `title`/`description` dos cases — aceitam dois formatos:

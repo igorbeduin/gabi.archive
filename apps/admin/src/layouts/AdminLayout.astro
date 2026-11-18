@@ -2,6 +2,7 @@
 import { getMediaBaseUrl } from '@gabi/catalog';
 import SeoHead from '@ui/SeoHead/SeoHead.astro';
 import AdminNav from '../components/AdminNav.astro';
+import { BETA_ADMIN_NOTICE } from '../lib/admin-env';
 import '../styles/admin-global.scss';
 import '../styles/dashboard.scss';
 
@@ -30,6 +31,9 @@ const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+
     <SeoHead title={title} description={description} noindex />
   </head>
   <body data-path={Astro.url.pathname} data-public-origin={publicSiteOrigin || undefined}>
+    {/* Aviso do admin beta (#517): escondido no HTML, o script abaixo o mostra pelo host. Sem
+        JS ele fica escondido, mas sem JS o admin não carrega nem salva quadro nenhum. */}
+    <p class="admin-beta-notice" data-beta-notice role="status" hidden>{BETA_ADMIN_NOTICE}</p>
     <div class="admin-app">
       <AdminNav />
       <main id="main-content" class="admin-shell">
@@ -38,3 +42,9 @@ const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+
     </div>
   </body>
 </html>
+
+<script>
+  import { applyBetaNotice } from '../lib/admin-env';
+
+  applyBetaNotice(document, window.location.hostname);
+</script>

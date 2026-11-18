@@ -143,20 +143,19 @@ export function resetHoverCorsFallback(): void {
 }
 
 /**
- * GSAP owns the fade (ADR 003), so native `transitionend` never fires.
- * After fade-out we notify sibling titles: synthetic transitionend (opacity)
- * plus `video-fade-out-complete`.
+ * Entrada e saída do fundo do hover (GSAP, ADR 003). A saída é mais curta e
+ * desacelera no fim (#527, decisão do dono de 18/11/2026): depois dos 80 ms de
+ * `HOVER_DEBOUNCE_MS`, o fundo some em 0,2 s. Com `prefers-reduced-motion`, o
+ * player usa duração 0 nos dois sentidos.
  */
-export function dispatchHoverBackgroundGone(el: HTMLElement): void {
-  try {
-    el.dispatchEvent(
-      new TransitionEvent('transitionend', {
-        propertyName: 'opacity',
-        bubbles: false,
-      })
-    );
-  } catch {
-    // Some engines reject a synthetic TransitionEvent; the CustomEvent covers that.
-  }
+export const HOVER_BG_FADE_IN = { duration: 0.3, ease: 'power2.out' } as const;
+export const HOVER_BG_FADE_OUT = { duration: 0.2, ease: 'power2.out' } as const;
+
+/**
+ * O GSAP é dono do fade (ADR 003), então não há `transitionend` nativo. No fim
+ * da saída do fundo, `video-fade-out-complete` avisa as listagens, que tiram o
+ * halo dos títulos (`has-bg`, #527).
+ */
+export function dispatchHoverBackgroundGone(): void {
   window.dispatchEvent(new CustomEvent('video-fade-out-complete'));
 }

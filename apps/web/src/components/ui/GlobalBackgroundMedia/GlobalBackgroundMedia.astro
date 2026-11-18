@@ -25,20 +25,20 @@
   import { gsap } from 'gsap';
   import {
     dispatchHoverBackgroundGone,
+    HOVER_BG_FADE_IN,
+    HOVER_BG_FADE_OUT,
     hoverSrcCandidates,
     rememberHoverCorsFallback,
     resolveHoverPlay,
     shouldAbortFailedLoad,
   } from '../../../lib/hover-background-media';
 
-  const FADE_DURATION_S = 0.3;
-
   function prefersReducedMotion() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  function fadeDuration() {
-    return prefersReducedMotion() ? 0 : FADE_DURATION_S;
+  function fadeDuration(seconds: number) {
+    return prefersReducedMotion() ? 0 : seconds;
   }
 
   function initGlobalBackgroundVideo() {
@@ -61,7 +61,7 @@
       video.removeAttribute('src');
       currentSrc = '';
       isVisible = false;
-      dispatchHoverBackgroundGone(video);
+      dispatchHoverBackgroundGone();
     }
 
     async function handlePlay(e: CustomEvent<{ src: string }>) {
@@ -93,8 +93,8 @@
 
         gsap.to(video, {
           opacity: 1,
-          duration: fadeDuration(),
-          ease: 'power2.out',
+          duration: fadeDuration(HOVER_BG_FADE_IN.duration),
+          ease: HOVER_BG_FADE_IN.ease,
           overwrite: true,
         });
         return;
@@ -110,15 +110,17 @@
       currentSrc = '';
 
       const currentOpacity = Number(gsap.getProperty(video, 'opacity'));
-      const duration = currentOpacity < 0.01 ? 0 : fadeDuration();
+      const duration = currentOpacity < 0.01 ? 0 : fadeDuration(HOVER_BG_FADE_OUT.duration);
 
+      // #527: os títulos já voltaram no `mouseleave`; o fundo some por baixo
+      // deles, e o fim da saída tira o halo da lista (`video-fade-out-complete`).
       gsap.to(video, {
         opacity: 0,
         duration,
-        ease: 'power2.in',
+        ease: HOVER_BG_FADE_OUT.ease,
         overwrite: true,
         onComplete: () => {
-          dispatchHoverBackgroundGone(video);
+          dispatchHoverBackgroundGone();
         },
       });
     }

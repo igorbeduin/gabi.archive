@@ -180,6 +180,20 @@ video {
     }
 }
 
+// Halo visível num título de Case: o halo branco atrás do título e o
+// contorno do número. Usado no hover/focus do próprio título e, no #527, em
+// todos os títulos da lista enquanto a mídia de fundo existe (`has-bg`).
+@mixin directory-title-halo {
+    .project-card__title .halo-title__halo {
+        opacity: 1;
+    }
+
+    .project-card__number {
+        --outline-color: #ffffff;
+        --outline-width: 20px;
+    }
+}
+
 // M6-03: títulos dos Cases (ProjectCard) ficam limpos em repouso e só
 // revelam o halo branco no hover/focus, quando precisam vencer a mídia de
 // fundo. A numeração ao lado ainda usa stroke próprio via `--outline-*`.
@@ -196,25 +210,44 @@ video {
 
     &:hover,
     &:focus-visible {
-        .project-card__title .halo-title__halo {
-            opacity: 1;
-        }
-
-        .project-card__number {
-            --outline-color: #ffffff;
-            --outline-width: 20px;
-        }
+        @include directory-title-halo;
     }
 }
 
-// Branding / Trabalhos: no hover de um título, os irmãos somem mas
-// mantêm o espaço (`visibility`, não `display`/`opacity`). Só no
-// mouseenter do trigger — foco por teclado deixa a lista visível para
-// o Tab não pular itens `visibility: hidden`.
-// A classe `directory--sibling-hover` só sai no `transitionend` do
-// fundo (#global-bg-video), para os títulos não voltarem no meio do fade.
-.directory--sibling-hover .video-hover-trigger:not(.is-hovered) {
-    visibility: hidden;
+// Branding / Trabalhos (#527, decisão do dono de 18/11/2026): no hover com o
+// mouse, os irmãos esmaecem (opacidade 0,2) em vez de sumir. Continuam
+// visíveis e recebendo o mouse, então dá para passar direto de um título para
+// outro, e a lista não muda de layout. `directory--sibling-hover` entra no
+// mouseenter e sai no próprio mouseleave (VideoHoverTrigger), sem esperar o
+// fundo; o foco por teclado não esmaece nada. Enquanto o fundo existe, a
+// lista tem `has-bg`, e todos os títulos mostram o halo para ficarem legíveis
+// sobre ele. Com `prefers-reduced-motion`, o bloco abaixo zera a transição.
+// A área de hover de cada título cresce meio `--directory-gap` (declarado em
+// cada listagem, o mesmo valor do `gap`) para cima e para baixo: as áreas de
+// dois títulos vizinhos se encostam sem se sobrepor, e passar de A para B
+// troca o hover num só evento, sem um instante com a lista inteira acesa.
+@media (hover: hover) and (pointer: fine) {
+    .directory .video-hover-trigger {
+        transition: opacity $transition-xfast ease-out;
+    }
+
+    .directory > .video-hover-trigger {
+        position: relative;
+
+        &::after {
+            content: '';
+            position: absolute;
+            inset: calc(var(--directory-gap, 0px) / -2) 0;
+        }
+    }
+
+    .directory--sibling-hover .video-hover-trigger:not(.is-hovered) {
+        opacity: 0.2;
+    }
+
+    .directory.has-bg .video-hover-trigger {
+        @include directory-title-halo;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

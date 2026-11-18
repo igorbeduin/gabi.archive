@@ -25,91 +25,44 @@ const { videoSrc, slug } = Astro.props;
   // ao mover o cursor de um card para o outro, o leave do primeiro não pode
   // derrubar a mídia que o enter do segundo acabou de pedir (ADR 003).
 
-  // Títulos irmãos só voltam quando o fundo terminou de sumir (`transitionend`
-  // de opacity no #global-bg-video). Re-hover no meio do fade cancela o restore.
-  let pendingSiblingRestore = false;
-  let fadeListenerBound = false;
+  // #527 (decisão do dono, 18/11/2026): no hover com o mouse os irmãos
+  // esmaecem (`directory--sibling-hover`, CSS em global.scss) e voltam no
+  // próprio `mouseleave`, sem esperar o fundo. Enquanto o fundo existe, a lista
+  // tem `has-bg` (halo em todos os títulos): a classe entra no `mouseenter` e só
+  // sai no fim da saída do fundo (`video-fade-out-complete`). Um fade
+  // interrompido pela troca A→B não dispara o evento (tween morto no GSAP não
+  // chama `onComplete`), e o `mouseenter` de B mantém a classe.
+  let fadeOutListenerBound = false;
 
-  function hoverBackground(): HTMLElement | null {
-    const el = document.getElementById('global-bg-video');
-    return el instanceof HTMLElement ? el : null;
-  }
-
-  function hoverBackgroundGone(bg: HTMLElement | null): boolean {
-    if (!bg) {
+  function hoverBackgroundGone(): boolean {
+    const bg = document.getElementById('global-bg-video');
+    if (!(bg instanceof HTMLElement)) {
       return true;
     }
     return parseFloat(getComputedStyle(bg).opacity) < 0.01;
   }
 
-  function finishPendingSiblingRestore() {
-    if (!pendingSiblingRestore) {
+  function bindHoverBackgroundFadeOutListener() {
+    if (fadeOutListenerBound) {
       return;
     }
-    pendingSiblingRestore = false;
-    document.querySelectorAll('.directory--sibling-hover').forEach((directory) => {
-      if (directory.querySelector('.video-hover-trigger.is-hovered')) {
-        return;
-      }
-      directory.classList.remove('directory--sibling-hover');
-    });
-  }
-
-  function cancelPendingSiblingRestore() {
-    pendingSiblingRestore = false;
-  }
-
-  function scheduleSiblingRestore() {
-    pendingSiblingRestore = true;
-    bindHoverBackgroundFadeListener();
-    if (hoverBackgroundGone(hoverBackground())) {
-      finishPendingSiblingRestore();
-    }
-  }
-
-  function isOpacityFadeOutEvent(event: Event, bg: HTMLElement): boolean {
-    if (event.target && event.target !== bg) {
-      return false;
-    }
-    const propertyName = (event as TransitionEvent).propertyName;
-    if (
-      propertyName &&
-      propertyName !== 'opacity' &&
-      propertyName !== 'background' &&
-      propertyName !== 'background-color'
-    ) {
-      return false;
-    }
-    return hoverBackgroundGone(bg);
-  }
-
-  function bindHoverBackgroundFadeListener() {
-    if (fadeListenerBound) {
-      return;
-    }
-    fadeListenerBound = true;
+    fadeOutListenerBound = true;
 
     window.addEventListener('video-fade-out-complete', () => {
-      if (!hoverBackgroundGone(hoverBackground())) {
+      if (!hoverBackgroundGone()) {
         return;
       }
-      finishPendingSiblingRestore();
-    });
-
-    const bg = hoverBackground();
-    if (!bg) {
-      return;
-    }
-    bg.addEventListener('transitionend', (event) => {
-      if (!isOpacityFadeOutEvent(event, bg)) {
-        return;
-      }
-      finishPendingSiblingRestore();
+      document.querySelectorAll('.directory.has-bg').forEach((directory) => {
+        if (directory.querySelector('.video-hover-trigger.is-hovered')) {
+          return;
+        }
+        directory.classList.remove('has-bg');
+      });
     });
   }
 
   function initVideoHoverTriggers() {
-    bindHoverBackgroundFadeListener();
+    bindHoverBackgroundFadeOutListener();
     const triggers = document.querySelectorAll('.video-hover-trigger');
 
     triggers.forEach((trigger) => {
@@ -128,28 +81,25 @@ const { videoSrc, slug } = Astro.props;
         hideVideoHover();
       }
 
-      // visibilidade dos irmãos segue o mouseenter/leave (não o foco):
-      // `visibility: hidden` tira o item do Tab, então o teclado fica de fora.
+      // O esmaecimento dos irmãos segue o mouseenter/leave, não o foco: no
+      // teclado a lista fica como está e só o fundo aparece.
       function setSiblingHover(active: boolean) {
         const directory = el.closest('.directory');
         if (!(directory instanceof HTMLElement)) {
           return;
         }
         if (active) {
-          cancelPendingSiblingRestore();
           directory.querySelectorAll('.video-hover-trigger.is-hovered').forEach((node) => {
             if (node !== el) {
               node.classList.remove('is-hovered');
             }
           });
           el.classList.add('is-hovered');
-          directory.classList.add('directory--sibling-hover');
+          directory.classList.add('directory--sibling-hover', 'has-bg');
           return;
         }
         el.classList.remove('is-hovered');
-        if (!directory.querySelector('.video-hover-trigger.is-hovered')) {
-          scheduleSiblingRestore();
-        }
+        directory.classList.remove('directory--sibling-hover');
       }
 
       el.addEventListener('mouseenter', () => {
@@ -170,7 +120,6 @@ const { videoSrc, slug } = Astro.props;
   }
 
   document.addEventListener('astro:page-load', () => {
-    cancelPendingSiblingRestore();
     const path = stripLocale(window.location.pathname);
     if (path === '/branding' || path === '/trabalhos') {
       initVideoHoverTriggers();

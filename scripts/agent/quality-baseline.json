@@ -32,7 +32,6 @@
     "apps/web/src/lib/pixel-trail.ts": 1,
     "apps/web/src/middleware.ts": 1,
     "apps/web/tests/e2e/home-collage-inspector.spec.ts": 1,
-    "apps/web/tests/e2e/m6-06-portfolio-pages.spec.ts": 1,
     "packages/catalog/scripts/check.ts": 1,
     "packages/catalog/scripts/ingest.ts": 1,
     "packages/catalog/scripts/lib/media.ts": 1,

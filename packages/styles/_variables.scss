@@ -95,6 +95,7 @@ $bp-wide:    1440px;
 $home-frame-width: 1920px;
 
 // --- Timing (Animações GSAP) ---
+$transition-xfast:   0.12s; // esmaecer e voltar dos títulos irmãos (#527)
 $transition-fast:    0.2s;
 $transition-default: 0.3s;
 $transition-slow:    0.6s;

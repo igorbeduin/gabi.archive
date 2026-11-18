@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type DecodableImage,
   dispatchHoverBackgroundGone,
+  HOVER_BG_FADE_IN,
+  HOVER_BG_FADE_OUT,
   hoverCorsFallbackSrc,
   hoverSrcCandidates,
   matchesHoverImageSrc,
@@ -11,6 +13,7 @@ import {
   shouldAbortFailedLoad,
   waitUntilDecoded,
 } from '../../src/lib/hover-background-media';
+import { HOVER_DEBOUNCE_MS } from '../../src/lib/video-hover';
 
 function stubImage(overrides: Partial<DecodableImage> = {}): DecodableImage {
   const listeners = new Map<string, Set<EventListener>>();
@@ -174,11 +177,22 @@ describe('hover CORS cache fallback', () => {
 });
 
 describe('dispatchHoverBackgroundGone', () => {
-  it('dispatches video-fade-out-complete so sibling-hide can unblock', () => {
+  it('dispatches video-fade-out-complete so the directory can drop the halo (has-bg)', () => {
     const gone = vi.fn();
     window.addEventListener('video-fade-out-complete', gone);
-    dispatchHoverBackgroundGone(document.createElement('img'));
+    dispatchHoverBackgroundGone();
     expect(gone).toHaveBeenCalledOnce();
     window.removeEventListener('video-fade-out-complete', gone);
+  });
+});
+
+describe('hover background fade (#527)', () => {
+  it('fades out in 0.2 s power2.out, so the background is gone ~280 ms after leave', () => {
+    expect(HOVER_BG_FADE_OUT).toEqual({ duration: 0.2, ease: 'power2.out' });
+    expect(HOVER_DEBOUNCE_MS + HOVER_BG_FADE_OUT.duration * 1000).toBe(280);
+  });
+
+  it('keeps the fade-in at 0.3 s power2.out', () => {
+    expect(HOVER_BG_FADE_IN).toEqual({ duration: 0.3, ease: 'power2.out' });
   });
 });

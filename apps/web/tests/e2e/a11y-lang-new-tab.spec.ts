@@ -11,10 +11,13 @@ import { expect, type Page, test } from './fixtures/test';
 
 const NEW_TAB = { pt: '(abre em nova aba)', en: '(opens in a new tab)' } as const;
 
-async function expectNewTabNotice(page: Page, notice: string) {
+/** `requireSome`: a página tem de ter link externo (a `/contato`); a Home hoje não tem nenhum (#540). */
+async function expectNewTabNotice(page: Page, notice: string, requireSome: boolean) {
   const external = page.locator('a[target="_blank"]');
   const count = await external.count();
-  expect(count).toBeGreaterThan(0);
+  if (requireSome) {
+    expect(count).toBeGreaterThan(0);
+  }
   for (let i = 0; i < count; i += 1) {
     const hidden = external.nth(i).locator('.visually-hidden');
     await expect(hidden).toHaveText(notice);
@@ -60,15 +63,20 @@ test.describe('idioma do texto em inglês na página PT (#279)', () => {
 });
 
 test.describe('aviso de nova aba nos links externos (#279)', () => {
-  for (const [path, notice] of [
-    ['/contato', NEW_TAB.pt],
-    ['/en/contato', NEW_TAB.en],
-    ['/', NEW_TAB.pt],
-    ['/en', NEW_TAB.en],
+  for (const [path, notice, requireSome] of [
+    ['/contato', NEW_TAB.pt, true],
+    ['/en/contato', NEW_TAB.en, true],
+    // Os links externos da Home eram os do botão de contato, que saiu (#540).
+    ['/', NEW_TAB.pt, false],
+    ['/en', NEW_TAB.en, false],
   ] as const) {
-    test(`${path}: todo link em nova aba avisa "${notice}"`, async ({ page }) => {
+    // Na Home só vale o "se houver": hoje ela não tem link em nova aba.
+    const name = requireSome
+      ? `${path}: todo link em nova aba avisa "${notice}"`
+      : `${path}: se houver link em nova aba, avisa "${notice}"`;
+    test(name, async ({ page }) => {
       await page.goto(path);
-      await expectNewTabNotice(page, notice);
+      await expectNewTabNotice(page, notice, requireSome);
     });
   }
 

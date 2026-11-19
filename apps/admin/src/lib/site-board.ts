@@ -94,7 +94,7 @@ function isListField(value: string | undefined): value is ListField {
   return value !== undefined && value in LIST_FIELDS;
 }
 
-/** Caixa de contato do site (#266): `site.json` de antes dela não tem o bloco. */
+/** Contatos do site (#266), mostrados na `/contato`: `site.json` de antes deles não tem o bloco. */
 export function emptyContact(): ContactInfo {
   return { email: '', instagram: '', studioInstagram: '', archiveInstagram: '', sites: [] };
 }
@@ -360,7 +360,7 @@ export function siteFormMarkup(config: SiteConfig): string {
     sectionCard(
       'contact',
       'Contato',
-      'A caixa “contato” do canto inferior direito do site. Campo vazio não aparece; sem telefone.',
+      'Os links da página /contato, nesta ordem: Instagrams, sites e e-mail. Campo vazio não aparece; sem telefone.',
       contactFields(config.contact ?? emptyContact())
     ),
     sectionCard(

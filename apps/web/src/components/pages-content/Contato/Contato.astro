@@ -1,26 +1,19 @@
 ---
 /**
  * `/contato` simplificada (#268): o card "Let's talk!" da página 16 do
- * portfólio. Fundo preto, título pixelado em rosa e os links "★ Instagram" e
- * "★ Email" à direita. Não é o contato principal do site: esse é a caixa
- * flutuante (`ContactBox`, #266). Os links vêm dos mesmos campos `contact` do
- * `site.json`; campo vazio não vira link.
+ * portfólio. Fundo preto, título pixelado em rosa e, à direita, um link para
+ * cada contato preenchido nos campos `contact` do `site.json` (#540): os
+ * Instagrams, os sites e o e-mail, cada um com o nome. Campo vazio não vira
+ * link. É o único contato do site: o botão flutuante saiu (#540).
  */
 import { localizeDocument } from '@gabi/catalog';
+import { contactLinks } from '@lib/contact';
 import { englishLangIn, ui } from '@lib/i18n';
 
 const { contact } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
 const strings = ui(Astro.locals.locale);
 const t = strings.contactPage;
-
-type CardLink = { key: 'instagram' | 'email'; label: string; href: string; external: boolean };
-const links: CardLink[] = [];
-if (contact?.instagram) {
-  links.push({ key: 'instagram', label: t.instagram, href: contact.instagram, external: true });
-}
-if (contact?.email) {
-  links.push({ key: 'email', label: t.email, href: `mailto:${contact.email}`, external: false });
-}
+const links = contactLinks(contact, t);
 ---
 
 <section class="contato-card" aria-labelledby="contato-card-title">
@@ -58,9 +51,8 @@ if (contact?.email) {
     gap: clamp(2rem, 6vw, 6rem);
     width: 100%;
     height: 100%;
-    // Folga do menu da flor em cima e do botão "contato" embaixo (#266).
-    padding: calc(#{$gutter} + 96px) clamp(1.5rem, 8vw, 9rem)
-      calc(#{$gutter} + #{$contact-clearance});
+    // Folga do menu da flor em cima.
+    padding: calc(#{$gutter} + 96px) clamp(1.5rem, 8vw, 9rem) $gutter;
     overflow: hidden;
     color: $color-text-light;
   }

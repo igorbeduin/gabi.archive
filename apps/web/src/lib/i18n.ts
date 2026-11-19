@@ -172,18 +172,17 @@ export type UiStrings = {
   directory: { branding: string; trabalhos: string };
   about: { clients: string; branding: string; studies: string; work: string };
   music: { play: string; pause: string; word: string; waiting: string };
-  contact: {
-    word: string;
-    open: string;
+  /**
+   * Card "Let's talk!" da `/contato` (#268), o único contato do site (#540). O título vem do
+   * portfólio, em inglês nos dois idiomas; os links mostram só o nome de cada contato.
+   */
+  contactPage: {
     title: string;
-    close: string;
-    email: string;
     instagram: string;
     archiveInstagram: string;
     studioInstagram: string;
+    email: string;
   };
-  /** Card "Let's talk!" da `/contato` (#268); o título vem do portfólio, em inglês nos dois idiomas. */
-  contactPage: { title: string; instagram: string; email: string };
 };
 
 /**
@@ -252,17 +251,13 @@ export const UI: Record<Locale, UiStrings> = {
       word: 'música',
       waiting: 'clique para tocar',
     },
-    contact: {
-      word: 'contato',
-      open: 'Abrir contato',
-      title: 'Contato',
-      close: 'Fechar contato',
-      email: 'E-mail',
+    contactPage: {
+      title: "Let's talk!",
       instagram: 'Instagram',
       archiveInstagram: 'Instagram do archive',
       studioInstagram: 'Instagram do estúdio',
+      email: 'Email',
     },
-    contactPage: { title: "Let's talk!", instagram: 'Instagram', email: 'Email' },
   },
   en: {
     nav: {
@@ -325,17 +320,13 @@ export const UI: Record<Locale, UiStrings> = {
       word: 'music',
       waiting: 'click to play',
     },
-    contact: {
-      word: 'contact',
-      open: 'Open contact',
-      title: 'Contact',
-      close: 'Close contact',
-      email: 'Email',
+    contactPage: {
+      title: "Let's talk!",
       instagram: 'Instagram',
       archiveInstagram: 'Archive Instagram',
       studioInstagram: 'Studio Instagram',
+      email: 'Email',
     },
-    contactPage: { title: "Let's talk!", instagram: 'Instagram', email: 'Email' },
   },
 };
 

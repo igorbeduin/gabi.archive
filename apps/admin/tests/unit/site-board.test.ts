@@ -85,7 +85,7 @@ describe('setLocalizedField', () => {
 });
 
 describe('contato (#266)', () => {
-  it('cria o bloco num site.json de antes da caixa e grava os campos sem espaço nas pontas', () => {
+  it('cria o bloco num site.json de antes do contato e grava os campos sem espaço nas pontas', () => {
     const { contact: _contact, ...rest } = fixture();
     const config: SiteConfig = rest;
     setContactField(config, 'email', ' gabi@example.com ');

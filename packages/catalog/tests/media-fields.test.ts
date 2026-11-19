@@ -48,7 +48,7 @@ const MEDIA_NAME =
  */
 const NOT_MEDIA = new Map<string, string>([
   ['index.mediaPrefixes[]', 'lista de prefixos do bucket no índice, não uma key'],
-  ['site.contact.sites[].url', 'link externo da caixa de contato (#266), só https: (`isHttpsUrl`)'],
+  ['site.contact.sites[].url', 'link externo da `/contato` (#266, #540), só https: (`isHttpsUrl`)'],
 ]);
 
 type Field = { path: string; name: string; media: boolean };

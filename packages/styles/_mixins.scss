@@ -5,7 +5,7 @@
 // (Figma), com o "x" em fonte pixelada. É o único filho do botão (um `<span
 // aria-hidden="true">x</span>`), que esmaece no hover para mostrar que é um
 // botão (#272), só onde há hover de verdade (sem hover preso no toque).
-// Compartilhado pela Lightbox do Acervo e pela caixa de contato.
+// Usado pela Lightbox do Acervo.
 @mixin close-x-button($focus-color: $color-text-dark) {
   width: 2.25rem;
   height: 2.25rem;

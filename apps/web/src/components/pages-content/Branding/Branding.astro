@@ -69,30 +69,25 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
   }
 
   // Desktop: tela `branding` do Figma (nó `55:306`). Lista alinhada à direita
-  // em x 1850, com uma linha a cada 175 px. O Branding tem mais cases que as 3
-  // linhas do Figma: a lista cresce para cima a partir da base, com a letra do
-  // tamanho do Figma. A base fica em y ~1000 do quadro, não nos 1084 do Figma,
-  // para o botão "contato" do canto não cobrir a última linha (#361): acima do
-  // botão (`$gutter` + `$contact-clearance`, a mesma folga do `/contato`) mais
-  // uma folga de 12 px (a caixa do texto passa ~4 px da linha de 140, ver a
-  // `line-height` abaixo). Em 16:9 é essa folga que vale (base em ~988); em
-  // telas mais altas, a base fica em 1000.
+  // em x 1850, com a base do bloco em y 1084 e uma linha a cada 175 px. O
+  // Branding tem mais cases que as 3 linhas do Figma: a lista cresce para cima
+  // a partir da mesma base, com a letra do tamanho do Figma. Em 16:9 a base
+  // fica na borda de baixo da tela (o `max` com 0), ~4 px acima da do Figma.
+  // A folga do botão "contato" (#361) saiu com ele (#540).
   @media (min-width: #{$bp-desktop + 1px}) {
     .directory {
       --u: min(calc(100vw / 1920), calc(100dvh / 1080));
       justify-content: flex-end;
       --directory-gap: #{u(35)};
       overflow: visible;
-      padding: 0 calc(50% - #{u(890)})
-        max(calc(#{$gutter} + #{$contact-clearance} + #{u(12)}), calc(100dvh - #{u(1000)})) 0;
+      padding: 0 calc(50% - #{u(890)}) max(0px, calc(100dvh - #{u(1084)})) 0;
 
       > :global(.video-hover-trigger) {
         height: u(140);
       }
 
       // Caixa do texto da altura da letra: com a altura de linha `normal` da
-      // Archivo Narrow (~1,35) ela passava ~35 px da linha de 140 e, no
-      // Branding, encostava no botão "contato" (#361).
+      // Archivo Narrow (~1,35) ela passava ~35 px da linha de 140 (#361).
       & :global(.project-card__label) {
         line-height: 1;
       }

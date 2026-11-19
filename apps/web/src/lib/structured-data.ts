@@ -2,8 +2,8 @@
  * Dado estruturado (JSON-LD, schema.org) do `<head>` (#547). Função pura: o SeoHead monta o
  * objeto aqui e o escreve com `jsonLdSafe` (#183).
  *
- * Só dado que já está no banco (`site.json`): nome, cargo, e-mail e links públicos da caixa de
- * contato. Nome completo e outros perfis não se inventam; o que faltar é pergunta ao dono (#547).
+ * Só dado que já está no banco (`site.json`): nome, cargo, e-mail e links públicos do `contact`
+ * (os da `/contato`). Nome completo e outros perfis não se inventam; o que faltar é pergunta ao dono (#547).
  */
 import type { ContactInfo, ResolvedSiteConfig } from '@gabi/catalog';
 

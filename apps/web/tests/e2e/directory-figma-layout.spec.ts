@@ -59,10 +59,10 @@ test.describe('Listas de Branding e Trabalhos como no Figma (#354)', () => {
     expect(gap - dotOnly, 'espaço entre "01." e o título').toBeGreaterThan(20);
   });
 
-  // No Figma as linhas começam em y 594. A #361 subiu a base da lista de y 1084 para ~988
-  // (livra o botão "contato", ver `directory-contact-clearance.spec.ts`): em 1920 × 1080 as
-  // linhas ficam em 498, 673 e 848, com o passo de ~175 px do Figma.
-  test('Branding: à direita em x 1850, linhas a cada ~175 px a partir de y 498', async ({
+  // No Figma as linhas começam em y 594, com a base do bloco em y 1084. A #361 subiu a base para
+  // livrar o botão "contato"; o botão saiu (#540) e a base voltou: em 1920 × 1080 ela fica na
+  // borda de baixo da tela, ~4 px acima da do Figma (linhas em ~590, 765 e 940).
+  test('Branding: à direita em x 1850, linhas a cada ~175 px a partir de y 594', async ({
     page,
   }) => {
     await page.goto('/branding');
@@ -70,7 +70,7 @@ test.describe('Listas de Branding e Trabalhos como no Figma (#354)', () => {
     const rows = page.locator('.directory .project-card__label');
     await expect(rows).toHaveCount(3);
 
-    for (const [i, y] of [498, 673, 848].entries()) {
+    for (const [i, y] of [594, 769, 944].entries()) {
       const row = await box(rows.nth(i));
       expectNear(row.right, 1850, `borda direita da linha ${i + 1}`);
       expectNear(row.y, y, `y da linha ${i + 1}`);

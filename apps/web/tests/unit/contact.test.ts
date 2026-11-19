@@ -2,92 +2,100 @@ import { describe, expect, it } from 'vitest';
 import { contactLinks } from '../../src/lib/contact';
 import { UI } from '../../src/lib/i18n';
 
-/** #266: as linhas da caixa de contato flutuante a partir do `site.json`. */
+/** #540: os links da `/contato` a partir dos campos `contact` do `site.json`. */
 describe('contactLinks', () => {
   const contact = {
     email: 'gabi@example.com',
     instagram: 'https://instagram.com/PLACEHOLDER_pessoal',
     studioInstagram: 'https://www.instagram.com/PLACEHOLDER_estudio/',
     archiveInstagram: 'https://www.instagram.com/PLACEHOLDER_archive/',
-    sites: [{ label: 'Site', url: 'https://example.com/PLACEHOLDER_site' }],
+    sites: [
+      { label: 'Site', url: 'https://example.com/PLACEHOLDER_site' },
+      { label: 'Loja', url: 'https://example.com/PLACEHOLDER_loja' },
+    ],
   };
+  const empty = { email: '', instagram: '', studioInstagram: '', archiveInstagram: '', sites: [] };
 
-  it('monta e-mail, os três Instagrams (pessoal, archive, estúdio) e os sites, nessa ordem', () => {
-    expect(contactLinks(contact, UI.pt.contact)).toEqual([
+  it('monta os três Instagrams (pessoal, archive, estúdio), os sites e por último o e-mail', () => {
+    expect(contactLinks(contact, UI.pt.contactPage)).toEqual([
       {
-        label: 'E-mail',
-        href: 'mailto:gabi@example.com',
-        text: 'gabi@example.com',
-        external: false,
-      },
-      {
+        key: 'instagram',
         label: 'Instagram',
         href: 'https://instagram.com/PLACEHOLDER_pessoal',
-        text: '@PLACEHOLDER_pessoal',
         external: true,
       },
       {
+        key: 'archiveInstagram',
         label: 'Instagram do archive',
         href: 'https://www.instagram.com/PLACEHOLDER_archive/',
-        text: '@PLACEHOLDER_archive',
         external: true,
       },
       {
+        key: 'studioInstagram',
         label: 'Instagram do estúdio',
         href: 'https://www.instagram.com/PLACEHOLDER_estudio/',
-        text: '@PLACEHOLDER_estudio',
         external: true,
       },
-      {
-        label: 'Site',
-        href: 'https://example.com/PLACEHOLDER_site',
-        text: 'example.com/PLACEHOLDER_site',
-        external: true,
-      },
+      { key: 'site', label: 'Site', href: 'https://example.com/PLACEHOLDER_site', external: true },
+      { key: 'site', label: 'Loja', href: 'https://example.com/PLACEHOLDER_loja', external: true },
+      { key: 'email', label: 'Email', href: 'mailto:gabi@example.com', external: false },
     ]);
   });
 
-  it('só mostra `@` para perfil; um post do Instagram mostra o endereço', () => {
-    const post = { ...contact, instagram: 'https://instagram.com/p/xyz' };
-    expect(contactLinks(post, UI.pt.contact)[1]?.text).toBe('instagram.com/p/xyz');
-  });
-
-  it('usa os rótulos do idioma da página', () => {
-    expect(contactLinks(contact, UI.en.contact).map((link) => link.label)).toEqual([
-      'Email',
+  it('usa os rótulos do idioma da página; o rótulo do site é um nome e não se traduz', () => {
+    expect(contactLinks(contact, UI.en.contactPage).map((link) => link.label)).toEqual([
       'Instagram',
       'Archive Instagram',
       'Studio Instagram',
       'Site',
-    ]);
-  });
-
-  it('pula campo vazio e some sem dados (site.json de antes da caixa)', () => {
-    const onlyEmail = {
-      ...contact,
-      instagram: '',
-      studioInstagram: '',
-      archiveInstagram: '',
-      sites: [],
-    };
-    expect(contactLinks(onlyEmail, UI.pt.contact).map((link) => link.text)).toEqual([
-      'gabi@example.com',
-    ]);
-    expect(contactLinks({ ...onlyEmail, email: '' }, UI.pt.contact)).toEqual([]);
-    expect(contactLinks(undefined, UI.pt.contact)).toEqual([]);
-  });
-
-  it('esconde só a linha do Instagram do archive quando ele está vazio (#288)', () => {
-    const labels = contactLinks({ ...contact, archiveInstagram: '' }, UI.pt.contact).map(
-      (link) => link.label
-    );
-    expect(labels).toEqual(['E-mail', 'Instagram', 'Instagram do estúdio', 'Site']);
-    const english = contactLinks({ ...contact, archiveInstagram: '' }, UI.en.contact);
-    expect(english.map((link) => link.label)).toEqual([
+      'Loja',
       'Email',
-      'Instagram',
-      'Studio Instagram',
-      'Site',
     ]);
+  });
+
+  // Cada campo sozinho: preenchido vira exatamente um link, com o endereço dele; o resto, vazio,
+  // não vira nenhum.
+  for (const [field, key, href] of [
+    ['instagram', 'instagram', contact.instagram],
+    ['archiveInstagram', 'archiveInstagram', contact.archiveInstagram],
+    ['studioInstagram', 'studioInstagram', contact.studioInstagram],
+    ['email', 'email', 'mailto:gabi@example.com'],
+  ] as const) {
+    it(`só \`${field}\` preenchido vira um link só`, () => {
+      const links = contactLinks({ ...empty, [field]: contact[field] }, UI.pt.contactPage);
+      expect(links.map((link) => ({ key: link.key, href: link.href }))).toEqual([{ key, href }]);
+    });
+  }
+
+  it('cada site de `sites` vira um link', () => {
+    const links = contactLinks({ ...empty, sites: contact.sites }, UI.pt.contactPage);
+    expect(links.map((link) => link.href)).toEqual(contact.sites.map((site) => site.url));
+  });
+
+  it('sem nenhum campo preenchido, ou sem o bloco (`site.json` antigo), não há link', () => {
+    expect(contactLinks(empty, UI.pt.contactPage)).toEqual([]);
+    expect(contactLinks(undefined, UI.pt.contactPage)).toEqual([]);
+  });
+
+  // A forma dos dados do R2 em 18/11/2026 (#540), com placeholders: archive vazio (#420), sem sites.
+  it('com e-mail, Instagram pessoal e do estúdio dá três links, sem nada do archive', () => {
+    const current = {
+      ...empty,
+      email: 'gabi@example.com',
+      instagram: 'https://www.instagram.com/PLACEHOLDER_pessoal/',
+      studioInstagram: 'https://www.instagram.com/PLACEHOLDER_estudio/',
+    };
+    for (const [locale, studio] of [
+      ['pt', 'Instagram do estúdio'],
+      ['en', 'Studio Instagram'],
+    ] as const) {
+      expect(
+        contactLinks(current, UI[locale].contactPage).map((link) => [link.label, link.href])
+      ).toEqual([
+        ['Instagram', 'https://www.instagram.com/PLACEHOLDER_pessoal/'],
+        [studio, 'https://www.instagram.com/PLACEHOLDER_estudio/'],
+        ['Email', 'mailto:gabi@example.com'],
+      ]);
+    }
   });
 });

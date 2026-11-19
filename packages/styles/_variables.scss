@@ -86,20 +86,6 @@ $color-archive-scrollbar-thumb-firefox: #ff8fe0;
 // e começa a ~253 da esquerda.
 $showcase-text-width: 72.917%;
 $showcase-text-left:  13.177%;
-// Botão "contato" do canto inferior direito (#266): a folga que ele pede a quem
-// divide o canto, de lado e de altura, e quanto ele sobe na Home (acima dos
-// links da colagem).
-$contact-side-clearance: 8rem;
-$contact-clearance:      3rem;
-$contact-home-offset:    4.5rem;
-// Janela "contato.exe" (#423): relevo de botão de sistema anos 2000, barra de
-// título, texto secundário e o campo "rebaixado" de cada contato.
-$color-contact-bevel-light: #5a5a5a;
-$color-contact-bevel-dark:  #000000;
-$color-contact-bar:         #1c1c1c;
-$color-contact-muted:       #c9c9c4;
-$color-contact-field:       #161616;
-$color-contact-field-bevel: #3a3a3a;
 // Hover/global media (`.global-video`, position: fixed). z-index 0 paints
 // above the opaque body background (body is position: relative without
 // z-index — a negative value would fall behind that background).

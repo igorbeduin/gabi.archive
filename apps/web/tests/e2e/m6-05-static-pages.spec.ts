@@ -102,27 +102,15 @@ test.describe('About Me content (M6-05)', () => {
 });
 
 test.describe('Contato simplificada: card "Let\'s talk!" (#268)', () => {
-  test('mostra o título pixelado e os links ★ Instagram e ★ Email do site.json', async ({
-    page,
-  }) => {
+  // Os links (um por contato preenchido, #540) estão em `contact-page.spec.ts`.
+  test('mostra o título pixelado em rosa sobre o fundo preto', async ({ page }) => {
     await page.goto('/contato');
 
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'dark');
     const card = page.locator('.contato-card');
     await expect(card.locator('h1')).toHaveText("Let's talk!");
     await expect(card.locator('h1')).toHaveCSS('color', 'rgb(255, 198, 248)');
-
-    const links = card.locator('.contato-card__link');
-    await expect(links).toHaveCount(2);
-    // O texto oculto de nova aba (#279) entra no texto do link.
-    await expect(links.nth(0)).toHaveText('Instagram (abre em nova aba)');
-    await expect(links.nth(1)).toHaveText('Email');
-    // Mesmos campos `contact` da caixa flutuante (#266), do mirror do fixture.
-    await expect(links.nth(0)).toHaveAttribute('href', 'https://instagram.com/PLACEHOLDER_pessoal');
-    await expect(links.nth(0)).toHaveAttribute('target', '_blank');
-    await expect(links.nth(1)).toHaveAttribute('href', 'mailto:gabi@example.com');
-    const star = await links.nth(0).evaluate((el) => getComputedStyle(el, '::before').content);
-    expect(star).toContain('★');
+    await expect(card.locator('.contato-card__link').first()).toBeVisible();
   });
 
   test('o manifesto, os clientes e a trajetória saem da página', async ({ page }) => {

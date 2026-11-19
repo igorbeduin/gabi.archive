@@ -107,7 +107,6 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
         expect(await labelMismatches(page)).toEqual([]);
 
         await nameStartsWithVisibleText(page, '[data-music-toggle]');
-        await nameStartsWithVisibleText(page, '[data-contact-toggle]');
       });
     }
   }

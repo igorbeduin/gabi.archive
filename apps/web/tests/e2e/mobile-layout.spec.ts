@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/test';
  *   do texto de cada bloco) e nada interativo fica fora da tela.
  * - Listagens, Showcase, Acervo e Colagens têm layout próprio: só "nada interativo fora da tela".
  * - A Home (`/`, `/en`) encolhe a composição inteira até caber (#312): "nada interativo fora da
- *   tela" (a sobreposição da dica com o botão de contato fica em `home-fit.spec.ts`).
+ *   tela" (a dica dentro da tela fica em `home-fit.spec.ts`).
  */
 
 const VIEWPORTS = [

@@ -12,9 +12,6 @@ describe('labelWithVisibleText (#548)', () => {
     expect(labelWithVisibleText('música off', 'Tocar música', 'pt')).toBe(
       'Música off, tocar música'
     );
-    expect(labelWithVisibleText('contato.exe', 'Abrir contato', 'pt')).toBe(
-      'Contato.exe, abrir contato'
-    );
     expect(labelWithVisibleText('music on', 'Pause music', 'en')).toBe('Music on, pause music');
   });
 
@@ -44,10 +41,6 @@ describe('labelWithVisibleText (#548)', () => {
   for (const locale of ['pt', 'en'] as const) {
     it(`builds names that contain the visible text in ${locale}`, () => {
       const t = ui(locale);
-      const contact = `${t.contact.word}.exe`;
-      expect(
-        startsWithVisible(labelWithVisibleText(contact, t.contact.open, locale), contact)
-      ).toBe(true);
       for (const state of ['off', 'on', t.music.waiting]) {
         const visible = `${t.music.word} ${state}`;
         for (const action of [t.music.play, t.music.pause, '']) {

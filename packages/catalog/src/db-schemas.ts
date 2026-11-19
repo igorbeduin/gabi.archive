@@ -112,7 +112,7 @@ const HttpsUrlSchema = z.string().refine(isHttpsUrl, { message: 'link inválido:
  */
 export const CONTACT_EMAIL_PATTERN = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
-/** Instagram de contato: o site mostra só o `@`, então o link tem de ser do Instagram mesmo. */
+/** Instagram de contato: a `/contato` chama o link de "Instagram", então ele tem de ser do Instagram mesmo. */
 export function isInstagramUrl(value: string): boolean {
   return (
     isHttpsUrl(value) && ['instagram.com', 'www.instagram.com'].includes(new URL(value).hostname)
@@ -124,8 +124,8 @@ const InstagramUrlSchema = z.string().refine(isInstagramUrl, {
 });
 
 /**
- * Caixa de contato flutuante do site (#266). Vazio = o site não mostra a linha.
- * Opcional para o `site.json` publicado antes dela continuar válido.
+ * Contatos do site, mostrados na `/contato` (#266, #540). Vazio = o site não mostra o link.
+ * Opcional para o `site.json` publicado antes dele continuar válido.
  */
 export const ContactSchema = z.object({
   email: z.union([
@@ -134,7 +134,7 @@ export const ContactSchema = z.object({
   ]),
   instagram: z.union([z.literal(''), InstagramUrlSchema]),
   studioInstagram: z.union([z.literal(''), InstagramUrlSchema]),
-  /** Instagram do archive (#288): veio depois da caixa, então o `site.json` sem ele lê `''`. */
+  /** Instagram do archive (#288): veio depois dos outros, então o `site.json` sem ele lê `''`. */
   archiveInstagram: z.union([z.literal(''), InstagramUrlSchema]).default(''),
   /** Outros sites da Gabi, na ordem em que aparecem. O rótulo é um nome: não se traduz. */
   sites: z.array(z.object({ label: z.string().trim().min(1), url: HttpsUrlSchema })),

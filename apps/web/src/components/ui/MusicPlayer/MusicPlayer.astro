@@ -8,8 +8,12 @@
  * controle continua escondido.
  */
 import { ui } from '../../../lib/i18n';
+import { labelWithVisibleText } from '../../../lib/label-in-name';
 
-const t = ui(Astro.locals.locale).music;
+const { locale } = Astro.locals;
+const t = ui(locale).music;
+// Começa pelo texto visível, como o `setState` do cliente faz a cada troca (#548).
+const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 ---
 
 <div
@@ -19,11 +23,12 @@ const t = ui(Astro.locals.locale).music;
     data-label-play={t.play}
     data-label-pause={t.pause}
     data-label-waiting={t.waiting}
+    data-locale={locale}
     hidden
 >
-    <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label={t.play}>
+    <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label={initialLabel}>
         <span class="music-player__bars" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="music-player__text">{t.word} <span data-music-state-label>off</span></span>
+        <span class="music-player__text" data-music-text>{t.word} <span data-music-state-label>off</span></span>
     </button>
 </div>
 

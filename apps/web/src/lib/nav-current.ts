@@ -68,27 +68,50 @@ export function resolveNavCurrent(pathname: string, section?: string | null): Na
   return '';
 }
 
-/** Toggle href / aria / class so the current item is not a working link. */
+/**
+ * Item atual vira `<span aria-current="page">`, sem `href`, e os demais voltam a
+ * `<a href>` (#548). Um `<a>` sem `href` era o defeito `crawlable-anchors` do
+ * Lighthouse; o `<span>` mantém o "você está aqui" sem ser link nem parar no Tab.
+ * O nó é trocado (filhos movidos, atributos copiados) porque o drawer é
+ * persistido: a tag acompanha a rota a cada `astro:page-load`.
+ */
 export function applyDrawerCurrentState(root: ParentNode, currentHref: string): void {
-  const links = root.querySelectorAll<HTMLElement>('[data-nav-href]');
+  const items = root.querySelectorAll<HTMLElement>('[data-nav-href]');
 
-  for (const el of links) {
+  for (const el of items) {
     const href = el.dataset.navHref ?? '';
     const link = el.dataset.navLink ?? href;
     const isCurrent = href !== '' && href === currentHref;
+    const item = retag(el, isCurrent ? 'span' : 'a');
 
-    el.classList.toggle(NAV_CURRENT_CLASS, isCurrent);
+    item.classList.toggle(NAV_CURRENT_CLASS, isCurrent);
 
     if (isCurrent) {
-      el.removeAttribute('href');
-      el.setAttribute('aria-disabled', 'true');
-      el.setAttribute('aria-current', 'page');
-      el.setAttribute('tabindex', '-1');
+      item.removeAttribute('href');
+      item.setAttribute('aria-current', 'page');
     } else {
-      el.setAttribute('href', link);
-      el.removeAttribute('aria-disabled');
-      el.removeAttribute('aria-current');
-      el.removeAttribute('tabindex');
+      item.setAttribute('href', link);
+      item.removeAttribute('aria-current');
     }
   }
+}
+
+/**
+ * Troca a tag do item, levando atributos e filhos; devolve o próprio nó se já
+ * for a tag certa. Handlers inline (`on*`) não são copiados: o drawer não os
+ * usa, e copiar atributo de evento seria um caminho para executar código.
+ */
+function retag(el: HTMLElement, tag: 'a' | 'span'): HTMLElement {
+  if (el.localName === tag) {
+    return el;
+  }
+  const next = el.ownerDocument.createElement(tag);
+  for (const { name, value } of Array.from(el.attributes)) {
+    if (!/^on/i.test(name)) {
+      next.setAttribute(name, value);
+    }
+  }
+  next.append(...Array.from(el.childNodes));
+  el.replaceWith(next);
+  return next;
 }

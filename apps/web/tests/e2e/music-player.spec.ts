@@ -112,7 +112,8 @@ test.describe('Music player (#39)', () => {
 
     await toggle(page).click();
     await expect(player(page)).toHaveAttribute('data-state', 'paused');
-    await expect(toggle(page)).toHaveAttribute('aria-label', 'Tocar música');
+    // O nome começa pelo texto visível, "MÚSICA OFF" (#548).
+    await expect(toggle(page)).toHaveAttribute('aria-label', 'Música off, tocar música');
 
     await page.reload();
     await expect(player(page)).toHaveAttribute('data-state', 'paused');

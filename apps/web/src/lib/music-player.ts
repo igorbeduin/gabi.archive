@@ -15,6 +15,7 @@ import {
   parseMusicManifest,
   resolveMediaUrl,
 } from '@gabi/catalog';
+import { labelWithVisibleText } from './label-in-name';
 
 export type MusicPlayerState = 'hidden' | 'waiting' | 'playing' | 'paused';
 
@@ -97,6 +98,7 @@ export function mountMusicPlayer(root: HTMLElement): void {
 
   const found = root.querySelector('[data-music-toggle]');
   const label = root.querySelector('[data-music-state-label]');
+  const visibleText = root.querySelector('[data-music-text]');
   if (!(found instanceof HTMLButtonElement)) {
     return;
   }
@@ -122,14 +124,20 @@ export function mountMusicPlayer(root: HTMLElement): void {
     const playing = next === 'playing';
     button.setAttribute('aria-pressed', String(playing));
     // Rótulos no idioma da página vêm do SSR (`data-label-*`, #70).
-    const { labelPlay, labelPause, labelWaiting } = root.dataset;
-    button.setAttribute(
-      'aria-label',
-      playing ? (labelPause ?? 'Pausar música') : (labelPlay ?? 'Tocar música')
-    );
+    const { labelPlay, labelPause, labelWaiting, locale = 'pt' } = root.dataset;
     if (label) {
       label.textContent = next === 'waiting' && labelWaiting ? labelWaiting : STATE_LABELS[next];
     }
+    // O nome começa pelo texto que se vê ("Música off, tocar música", #548). Esperando
+    // o gesto, o texto visível ("música clique para tocar") já diz a ação e basta.
+    let action = playing ? (labelPause ?? 'Pausar música') : (labelPlay ?? 'Tocar música');
+    if (next === 'waiting') {
+      action = '';
+    }
+    button.setAttribute(
+      'aria-label',
+      labelWithVisibleText(visibleText?.textContent ?? '', action, locale)
+    );
   }
 
   function currentTrack(): MusicTrack | null {

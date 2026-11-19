@@ -71,22 +71,28 @@ describe('applyDrawerCurrentState', () => {
     return root;
   }
 
-  it('strips href and marks the matching item as current', () => {
+  it('turns the matching item into a span with aria-current, not a link without href (#548)', () => {
     const root = mountDrawer();
     applyDrawerCurrentState(root, '/about');
 
     const about = root.querySelector('[data-nav-href="/about"]') as HTMLElement;
     const home = root.querySelector('[data-nav-href="/"]') as HTMLElement;
 
+    expect(about.localName).toBe('span');
     expect(about.classList.contains(NAV_CURRENT_CLASS)).toBe(true);
+    expect(about.classList.contains('nav-drawer__link')).toBe(true);
     expect(about.hasAttribute('href')).toBe(false);
-    expect(about.getAttribute('aria-disabled')).toBe('true');
     expect(about.getAttribute('aria-current')).toBe('page');
-    expect(about.getAttribute('tabindex')).toBe('-1');
+    expect(about.hasAttribute('aria-disabled')).toBe(false);
+    expect(about.hasAttribute('tabindex')).toBe(false);
+    expect(about.textContent).toBe('About');
 
+    expect(home.localName).toBe('a');
     expect(home.classList.contains(NAV_CURRENT_CLASS)).toBe(false);
     expect(home.getAttribute('href')).toBe('/');
-    expect(home.hasAttribute('aria-disabled')).toBe(false);
+    expect(home.hasAttribute('aria-current')).toBe(false);
+
+    expect(root.querySelectorAll('a:not([href])')).toHaveLength(0);
   });
 
   it('restores a previously current item after the route changes', () => {
@@ -97,10 +103,52 @@ describe('applyDrawerCurrentState', () => {
     const about = root.querySelector('[data-nav-href="/about"]') as HTMLElement;
     const archive = root.querySelector('[data-nav-href="/archive"]') as HTMLElement;
 
+    expect(about.localName).toBe('a');
     expect(about.getAttribute('href')).toBe('/about');
     expect(about.classList.contains(NAV_CURRENT_CLASS)).toBe(false);
+    expect(archive.localName).toBe('span');
     expect(archive.hasAttribute('href')).toBe(false);
     expect(archive.classList.contains(NAV_CURRENT_CLASS)).toBe(true);
+    expect(root.querySelectorAll('a:not([href])')).toHaveLength(0);
+  });
+
+  it('keeps the children, attributes and order when the tag changes', () => {
+    const root = document.createElement('ul');
+    root.innerHTML = `
+      <li><a class="nav-drawer__link" data-nav-href="/" data-nav-link="/en" lang="en" data-astro-cid-x="" href="/en"><span class="halo-title">Home</span></a></li>
+      <li><a class="nav-drawer__link" data-nav-href="/about" data-nav-link="/en/about" href="/en/about">About</a></li>
+    `;
+    document.body.appendChild(root);
+    const halo = root.querySelector('.halo-title');
+
+    applyDrawerCurrentState(root, '/');
+    const home = root.querySelector('[data-nav-href="/"]') as HTMLElement;
+    expect(home.localName).toBe('span');
+    expect(home.querySelector('.halo-title')).toBe(halo);
+    expect(home.getAttribute('lang')).toBe('en');
+    expect(home.hasAttribute('data-astro-cid-x')).toBe(true);
+    expect(home.dataset.navLink).toBe('/en');
+    expect(root.firstElementChild?.firstElementChild).toBe(home);
+
+    applyDrawerCurrentState(root, '/about');
+    const back = root.querySelector('[data-nav-href="/"]') as HTMLElement;
+    expect(back.localName).toBe('a');
+    expect(back.getAttribute('href')).toBe('/en');
+    expect(back.querySelector('.halo-title')).toBe(halo);
+  });
+
+  it('does not copy inline event handlers when the tag changes', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `
+      <a data-nav-href="/about" href="/about" onclick="alert(1)" ONMOUSEOVER="alert(2)" title="About">About</a>
+    `;
+    document.body.appendChild(root);
+
+    applyDrawerCurrentState(root, '/about');
+    const about = root.querySelector('[data-nav-href="/about"]') as HTMLElement;
+    expect(about.localName).toBe('span');
+    expect(about.getAttribute('title')).toBe('About');
+    expect(about.getAttributeNames().filter((name) => /^on/i.test(name))).toEqual([]);
   });
 
   it('restores the localized URL from data-nav-link (#70)', () => {

@@ -106,7 +106,7 @@ const t = ui(Astro.locals.locale);
         function getFocusables(container: HTMLElement) {
             return Array.from(
                 container.querySelectorAll(
-                    'a[href]:not([aria-disabled="true"]), button:not([aria-disabled="true"]), [tabindex]:not([tabindex="-1"])'
+                    'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
                 )
             ) as HTMLElement[];
         }

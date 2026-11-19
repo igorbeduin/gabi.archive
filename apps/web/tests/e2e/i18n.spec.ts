@@ -166,7 +166,7 @@ test.describe('navegação no cliente em inglês', () => {
     await page.waitForURL((url) => url.pathname === '/en/contato');
     await expect(page).toHaveTitle('Contact | gabi.archive');
     await expect(page.locator('#return-button')).toHaveAttribute('aria-label', 'Back');
-    await expect(page.locator('#nav-drawer a[data-nav-href="/contato"]')).toHaveAttribute(
+    await expect(page.locator('#nav-drawer [data-nav-href="/contato"]')).toHaveAttribute(
       'aria-current',
       'page'
     );

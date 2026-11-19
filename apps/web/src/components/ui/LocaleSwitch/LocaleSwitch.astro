@@ -18,23 +18,33 @@ const pathname = Astro.url.pathname;
 
 <nav class="locale-switch" aria-label={t.localeSwitch.label} data-locale-switch>
     {
-        LOCALES.map((option) => {
-            const isCurrent = option === locale;
-            return (
+        LOCALES.map((option) =>
+            // O idioma atual não é link (#548): `<span aria-current>`, sem `href`.
+            // Só muda com carga completa, então o SSR basta.
+            option === locale ? (
+                <span
+                    class="locale-switch__option locale-switch__option--current"
+                    lang={option}
+                    title={t.localeSwitch.names[option]}
+                    aria-current="true"
+                    data-locale-option={option}
+                >
+                    {option.toUpperCase()}
+                </span>
+            ) : (
                 <a
-                    class:list={['locale-switch__option', { 'locale-switch__option--current': isCurrent }]}
-                    href={isCurrent ? undefined : localizePath(pathname, option)}
+                    class="locale-switch__option"
+                    href={localizePath(pathname, option)}
                     hreflang={option}
                     lang={option}
                     title={t.localeSwitch.names[option]}
-                    aria-current={isCurrent ? 'true' : undefined}
                     data-locale-option={option}
                     data-astro-reload
                 >
                     {option.toUpperCase()}
                 </a>
-            );
-        })
+            )
+        )
     }
 </nav>
 

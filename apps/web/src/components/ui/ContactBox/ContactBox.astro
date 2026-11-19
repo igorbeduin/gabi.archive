@@ -13,6 +13,7 @@
 import type { ContactInfo } from '@gabi/catalog';
 import { contactLinks } from '../../../lib/contact';
 import { ui } from '../../../lib/i18n';
+import { labelWithVisibleText } from '../../../lib/label-in-name';
 
 interface Props {
   contact?: ContactInfo;
@@ -25,6 +26,8 @@ const t = strings.contact;
 const links = contactLinks(Astro.props.contact, t);
 const role = Astro.props.role?.trim();
 const windowName = `${t.word}.exe`;
+// O nome do botão começa pelo texto visível: "Contato.exe, abrir contato" (WCAG 2.5.3, #548).
+const toggleLabel = labelWithVisibleText(windowName, t.open, Astro.locals.locale);
 ---
 
 {
@@ -79,7 +82,7 @@ const windowName = `${t.word}.exe`;
         data-contact-toggle
         aria-expanded="false"
         aria-controls="contact-box-panel"
-        aria-label={t.open}
+        aria-label={toggleLabel}
       >
         <span class="contact-box__star" aria-hidden="true">★</span> {windowName}
       </button>

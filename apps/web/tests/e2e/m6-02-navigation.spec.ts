@@ -241,9 +241,10 @@ test.describe('Nav Drawer disables the current-route item', () => {
     const other = page.locator('.nav-drawer__link[data-nav-href="/archive"]');
 
     await expect(current).toHaveClass(/nav-drawer__link--current/);
-    await expect(current).toHaveAttribute('aria-disabled', 'true');
+    // Não é link (#548): `<span aria-current>`, fora do Tab como antes.
+    await expect(current).toHaveJSProperty('localName', 'span');
     await expect(current).toHaveAttribute('aria-current', 'page');
-    await expect(current).toHaveAttribute('tabindex', '-1');
+    await expect(current).toHaveJSProperty('tabIndex', -1);
     await expect(current).not.toHaveAttribute('href');
     await expect(current).toHaveCSS('pointer-events', 'none');
     await expect(current).toHaveCSS('opacity', '1');

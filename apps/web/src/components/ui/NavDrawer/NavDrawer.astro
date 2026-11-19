@@ -60,9 +60,12 @@ const navLinks = navItems.map(({ href, key }) => ({
       {
         navLinks.map((link) => {
           const isCurrent = link.href === currentHref;
+          // Item atual não é link (#548): `<span aria-current>`, sem `href` nem
+          // parada no Tab. O NavMenu troca a tag a cada rota (`applyDrawerCurrentState`).
+          const Item = isCurrent ? 'span' : 'a';
           return (
             <li class="nav-drawer__item">
-              <a
+              <Item
                 href={isCurrent ? undefined : link.link}
                 data-nav-href={link.href}
                 data-nav-link={link.link}
@@ -73,8 +76,6 @@ const navLinks = navItems.map(({ href, key }) => ({
                   { [NAV_CURRENT_CLASS]: isCurrent },
                 ]}
                 aria-current={isCurrent ? 'page' : undefined}
-                aria-disabled={isCurrent ? 'true' : undefined}
-                tabindex={isCurrent ? -1 : undefined}
               >
                 <HaloTitle text={link.label} tag="span" size="xl" />
                 {link.stackedLabel && (
@@ -85,7 +86,7 @@ const navLinks = navItems.map(({ href, key }) => ({
                     class="nav-drawer__trabalhos-stacked"
                   />
                 )}
-              </a>
+              </Item>
             </li>
           );
         })

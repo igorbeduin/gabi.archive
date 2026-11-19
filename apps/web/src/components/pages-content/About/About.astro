@@ -87,13 +87,10 @@ const t = ui(Astro.locals.locale);
   @use '@gabi/styles' as *;
 
   // Quadro do Figma (tela `SOBREMIM`, nó `1:176`, #353): as medidas da issue
-  // estão em px num quadro de 1920 × 1080. `--u` é 1 px desse quadro, escalado
-  // para caber na viewport sem cortar (a menor das duas razões). O quadro fica
-  // no topo, centrado na horizontal; o rodapé acompanha as bordas da viewport.
-  @function u($px) {
-    @return calc(#{$px} * var(--u));
-  }
-
+  // estão em px do quadro de 1920 × 1080, em escala pelo `figma-frame` e pelo
+  // `figma-u` de `@gabi/styles` (#362). O quadro fica no topo, centrado na
+  // horizontal; o rodapé acompanha as bordas da viewport. `frame-x` dá o x de
+  // uma medida do quadro a partir do centro da tela.
   @function frame-x($px) {
     @return calc(50% + #{$px - 960} * var(--u));
   }
@@ -209,7 +206,7 @@ const t = ui(Astro.locals.locale);
   // Desktop: o quadro do Figma, em escala proporcional à viewport.
   @media (min-width: #{$bp-desktop + 1px}) {
     .about-panel {
-      --u: min(calc(100vw / 1920), calc(100dvh / 1080));
+      @include figma-frame;
       display: block;
       padding: 0;
       overflow: hidden;
@@ -233,11 +230,11 @@ const t = ui(Astro.locals.locale);
       // linha do texto em vez de criar outras.
       &__manifesto {
         left: frame-x(299);
-        top: u(321);
+        top: figma-u(321);
         width: max-content;
-        min-width: u(497);
-        max-width: u(655);
-        font-size: u(28);
+        min-width: figma-u(497);
+        max-width: figma-u(655);
+        font-size: figma-u(28);
       }
 
       &__clients,
@@ -248,18 +245,18 @@ const t = ui(Astro.locals.locale);
 
       &__clients {
         left: frame-x(974);
-        top: u(100);
-        width: u(461);
+        top: figma-u(100);
+        width: figma-u(461);
       }
 
       &__branding {
         left: frame-x(1495);
-        top: u(100);
+        top: figma-u(100);
       }
 
       &__trajectory {
         left: frame-x(1486);
-        top: u(405);
+        top: figma-u(405);
       }
 
       // Títulos de 48 px; a altura de cada um leva a linha seguinte ao y do
@@ -267,30 +264,30 @@ const t = ui(Astro.locals.locale);
       & :global(.about-panel__heading) {
         display: flex;
         margin: 0;
-        height: u(88);
+        height: figma-u(88);
       }
 
       & :global(.about-panel__heading .dynamic-title__pixel),
       & :global(.about-panel__heading .dynamic-title__display) {
-        font-size: u(48);
+        font-size: figma-u(48);
       }
 
       &__trajectory :global(.about-panel__heading) {
-        height: u(52);
+        height: figma-u(52);
       }
 
       &__trajectory :global(.about-panel__heading--stacked) {
-        height: u(104);
-        margin-left: u(65);
+        height: figma-u(104);
+        margin-left: figma-u(65);
       }
 
       &__list,
       &__jobs {
-        font-size: u(24);
+        font-size: figma-u(24);
       }
 
       &__clients &__list {
-        margin-left: u(4);
+        margin-left: figma-u(4);
       }
 
       // Mais clientes do que cabem em uma coluna antes do rodapé: duas colunas
@@ -298,7 +295,7 @@ const t = ui(Astro.locals.locale);
       // celular e no tablet o painel rola.
       &__clients--two-columns &__list {
         columns: 2;
-        column-gap: u(24);
+        column-gap: figma-u(24);
       }
 
       &__clients--two-columns &__list > li {
@@ -310,16 +307,16 @@ const t = ui(Astro.locals.locale);
       }
 
       &__jobs {
-        width: u(366);
-        margin-left: u(9);
+        width: figma-u(366);
+        margin-left: figma-u(9);
       }
 
       // Texto em y ~1015 no quadro: 31 px da borda de baixo, com a linha de 34 px.
       &__footer {
-        left: u(37);
-        right: u(37);
-        bottom: u(31);
-        font-size: u(28);
+        left: figma-u(37);
+        right: figma-u(37);
+        bottom: figma-u(31);
+        font-size: figma-u(28);
       }
     }
   }

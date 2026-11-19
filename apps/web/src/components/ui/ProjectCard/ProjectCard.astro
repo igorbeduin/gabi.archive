@@ -51,13 +51,18 @@ const numberLabel =
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+  // Tamanho da letra da lista (#362): `--project-card-font-size`, declarada pela página que lista
+  // os cards (o quadro do Figma no desktop do Branding e do Trabalhos), vale para o número e para
+  // o título; sem ela, `$text-hero`. A página não alcança as classes internas do DynamicTitle.
   .project-card__label {
     display: inline-flex;
     align-items: baseline;
     gap: 0.15em;
 
-    &--numbered {
-      font-size: $text-hero;
+    &--numbered,
+    & :global(.dynamic-title--hero .dynamic-title__pixel),
+    & :global(.dynamic-title--hero .dynamic-title__display) {
+      font-size: var(--project-card-font-size, #{$text-hero});
     }
   }
 
@@ -90,10 +95,8 @@ const numberLabel =
 
   // Celular (#302): no `$text-hero` os títulos das listagens passavam da borda da tela.
   @media (max-width: $bp-tablet) {
-    .project-card__label--numbered,
-    .project-card__label :global(.dynamic-title--hero .dynamic-title__pixel),
-    .project-card__label :global(.dynamic-title--hero .dynamic-title__display) {
-      font-size: $text-hero-compact;
+    .project-card__label {
+      --project-card-font-size: #{$text-hero-compact};
     }
   }
 </style>

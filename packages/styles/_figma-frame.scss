@@ -1,0 +1,11 @@
+// Quadro do Figma em escala (#353, #354, #362): as telas do Figma medem 1920 × 1080, e as medidas
+// das issues vêm em px desse quadro. `figma-frame` declara `--u`, 1 px do quadro escalado para
+// caber na viewport sem cortar (a menor das duas razões); `figma-u($px)` converte uma medida do
+// quadro. Usado no desktop do About, do Branding e do Trabalhos.
+@mixin figma-frame {
+  --u: min(calc(100vw / 1920), calc(100dvh / 1080));
+}
+
+@function figma-u($px) {
+  @return calc(#{$px} * var(--u));
+}

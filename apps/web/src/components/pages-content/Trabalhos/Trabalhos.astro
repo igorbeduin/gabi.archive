@@ -39,12 +39,9 @@ const t = ui(Astro.locals.locale);
   @use '@gabi/styles' as *;
 
   // Quadro do Figma (#354): as medidas da issue estão em px num quadro de
-  // 1920 × 1080. `--u` é 1 px desse quadro, escalado para caber na viewport sem
-  // cortar (a menor das duas razões), como no Sobre mim (#353). O quadro fica no
-  // topo, centrado na horizontal.
-  @function u($px) {
-    @return calc(#{$px} * var(--u));
-  }
+  // 1920 × 1080, em escala pelo `figma-frame` e pelo `figma-u` de `@gabi/styles`
+  // (#362), como no Sobre mim (#353). O quadro fica no topo, centrado na
+  // horizontal.
 
   .directory {
     display: flex;
@@ -72,28 +69,23 @@ const t = ui(Astro.locals.locale);
   // esquerda a partir de (73, 594), com linhas de 140 px num bloco de 430 px.
   @media (min-width: #{$bp-desktop + 1px}) {
     .directory {
-      --u: min(calc(100vw / 1920), calc(100dvh / 1080));
+      @include figma-frame;
       justify-content: flex-start;
-      --directory-gap: #{u(5)};
-      padding: u(594) 0 0 calc(50% - #{u(887)});
+      --directory-gap: #{figma-u(5)};
+      padding: figma-u(594) 0 0 calc(50% - #{figma-u(887)});
       overflow: visible;
+      // Letra de 126 px com a Archivo Narrow (#351): "01. Fylhas do Dragão" ocupa os
+      // ~961 px do Figma. O ProjectCard aplica o tamanho ao número e ao título (#362).
+      --project-card-font-size: #{figma-u(126)};
 
       > :global(.video-hover-trigger) {
-        height: u(140);
+        height: figma-u(140);
       }
 
       // Caixa do texto da altura da letra: com a altura de linha `normal` da
       // Archivo Narrow (~1,35) ela passava ~35 px da linha de 140 (#361).
       & :global(.project-card__label) {
         line-height: 1;
-      }
-
-      // Letra de 126 px com a Archivo Narrow (#351): "01. Fylhas do Dragão" ocupa os
-      // ~961 px do Figma.
-      & :global(.project-card__label--numbered),
-      & :global(.project-card__label .dynamic-title--hero .dynamic-title__pixel),
-      & :global(.project-card__label .dynamic-title--hero .dynamic-title__display) {
-        font-size: u(126);
       }
     }
   }

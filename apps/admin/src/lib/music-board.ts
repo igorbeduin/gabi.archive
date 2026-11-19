@@ -320,7 +320,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
       return;
     }
     // O foco volta para a faixa que ficou no lugar da tirada.
-    openerId = rowAfterRemoval(manifest.order, track.id);
+    openerId = rowAfterRemoval(manifest.order, manifest.order, track.id);
     const items = { ...manifest.items };
     delete items[track.id];
     pendingDeletes.add(track.key);

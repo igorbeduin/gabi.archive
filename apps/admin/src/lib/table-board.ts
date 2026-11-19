@@ -156,10 +156,17 @@ export async function saveAndPrune<T>(
   }
 }
 
-/** Linha que recebe o foco depois de apagar `id`: a seguinte, ou a anterior na ponta. */
-export function rowAfterRemoval(order: readonly string[], id: string): string | null {
-  const index = order.indexOf(id);
-  return order[index + 1] ?? order[index - 1] ?? null;
+/**
+ * Linha que recebe o foco depois de apagar `id`: a seguinte entre as visíveis (`visible`, com a
+ * busca e o filtro), ou a anterior na ponta (#427). Sem busca nem filtro, `visible` é a `order`.
+ */
+export function rowAfterRemoval(
+  order: readonly string[],
+  visible: readonly string[],
+  id: string
+): string | null {
+  const shown = new Set(visible);
+  return neighborId(order, shown, id, 1) ?? neighborId(order, shown, id, -1);
 }
 
 /** Imagem que terminou quebrada vira o aviso "Falha ao carregar" (um listener por caixa). */

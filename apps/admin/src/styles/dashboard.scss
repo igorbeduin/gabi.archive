@@ -849,6 +849,7 @@ $admin-beta-notice-wrapped-height: calc(
     padding: $admin-space-2 $admin-space-4;
   }
 
+  // De propósito em todos os quadros com busca, como a regra de cima (#450, item 4 da #427).
   .board__tools input[type='search'] {
     min-width: 0;
     flex: 1 1 12rem;

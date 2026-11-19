@@ -318,8 +318,8 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     if (!window.confirm(`Apagar “${item.title || item.id}”?`)) {
       return;
     }
-    // O foco volta para a peça que ficou no lugar da apagada.
-    openerId = rowAfterRemoval(manifest.order, item.id);
+    // O foco volta para a linha visível que ficou no lugar da apagada (#427).
+    openerId = rowAfterRemoval(manifest.order, visibleIds(), item.id);
     const items = { ...manifest.items };
     delete items[item.id];
     manifest = { ...manifest, order: manifest.order.filter((entry) => entry !== item.id), items };

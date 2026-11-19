@@ -227,6 +227,24 @@ test.describe('Admin Acervo (/admin)', () => {
     await expect(dialog(page)).toBeHidden();
   });
 
+  test('apagar com filtro ativo devolve o foco à próxima linha visível (#427)', async ({
+    page,
+  }) => {
+    const [, deleted, next] = NO_DATE as [string, string, string];
+    // A vizinha no catálogo tem data: fica fora do "Sem data".
+    expect(NO_DATE).not.toContain(FIXTURE.order[FIXTURE.order.indexOf(deleted) + 1]);
+    await openAcervo(page);
+    await page.getByRole('button', { name: /^Sem data/ }).click();
+    await page.locator(`[data-item="${deleted}"] [data-action="select"]`).click();
+    await expect(dialog(page)).toBeVisible();
+
+    page.once('dialog', (confirm) => void confirm.accept());
+    await dialog(page).getByRole('button', { name: 'Apagar peça' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator(`[data-item="${deleted}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-item="${next}"] [data-action="select"]`)).toBeFocused();
+  });
+
   test('1440 × 900: ↑ ↓ e "Apagar peça" visíveis sem rolar, com qualquer peça', async ({
     page,
   }) => {

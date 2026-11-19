@@ -11,16 +11,26 @@ describe('rowAfterRemoval', () => {
   const order = ['a', 'b', 'c'];
 
   it('no meio, a linha seguinte', () => {
-    expect(rowAfterRemoval(order, 'b')).toBe('c');
+    expect(rowAfterRemoval(order, order, 'b')).toBe('c');
   });
 
   it('na ponta de baixo, a anterior; na de cima, a seguinte', () => {
-    expect(rowAfterRemoval(order, 'c')).toBe('b');
-    expect(rowAfterRemoval(order, 'a')).toBe('b');
+    expect(rowAfterRemoval(order, order, 'c')).toBe('b');
+    expect(rowAfterRemoval(order, order, 'a')).toBe('b');
   });
 
   it('lista de um item: nenhuma', () => {
-    expect(rowAfterRemoval(['a'], 'a')).toBeNull();
+    expect(rowAfterRemoval(['a'], ['a'], 'a')).toBeNull();
+  });
+
+  it('com busca ou filtro, a próxima linha visível, não a vizinha escondida (#427)', () => {
+    const all = ['a', 'b', 'c', 'd', 'e'];
+    expect(rowAfterRemoval(all, ['a', 'b', 'd'], 'b')).toBe('d');
+    // Na ponta das visíveis, a anterior visível.
+    expect(rowAfterRemoval(all, ['a', 'c', 'd'], 'd')).toBe('c');
+    // A peça apagada já tinha saído do filtro: parte da posição dela no catálogo.
+    expect(rowAfterRemoval(all, ['a', 'e'], 'c')).toBe('e');
+    expect(rowAfterRemoval(all, ['c'], 'c')).toBeNull();
   });
 });
 

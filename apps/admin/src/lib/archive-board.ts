@@ -41,6 +41,7 @@ import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
   archiveFilterCounts,
+  bulkDeleteMessage,
   deletePiecesLabel,
   isArchiveFilter,
   matchesArchiveFilter,
@@ -455,8 +456,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (!window.confirm(`Apagar “${pt(item.title) || item.id}”?`)) {
       return;
     }
-    // O foco volta para a peça que ficou no lugar da apagada.
-    openerId = rowAfterRemoval(manifest.order, item.id);
+    // O foco volta para a linha visível que ficou no lugar da apagada (#427).
+    openerId = rowAfterRemoval(manifest.order, visibleIds(), item.id);
     removePieces([item.id]);
     dialog.close();
     refresh();
@@ -473,12 +474,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
     const titles = ids.map((id) => pt(current.items[id]?.title ?? '') || id);
-    const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
-    if (
-      !window.confirm(
-        `${deletePiecesLabel(ids.length)}?\n\n${titles.slice(0, 8).join('\n')}${extra}`
-      )
-    ) {
+    const visible = new Set(visibleIds());
+    const hidden = ids.filter((id) => !visible.has(id)).length;
+    if (!window.confirm(bulkDeleteMessage(titles, hidden))) {
       return;
     }
     removePieces(ids);

@@ -66,3 +66,17 @@ export function selectedLabel(count: number): string {
 export function deletePiecesLabel(count: number): string {
   return `Apagar ${count} ${plural(count, 'peça', 'peças')}`;
 }
+
+/**
+ * Texto do `confirm` de "Apagar N peças": até 8 nomes e, se a busca ou o filtro escondem alguma
+ * das marcadas, quantas (#427). As marcas escondidas continuam valendo, como na `main`.
+ */
+export function bulkDeleteMessage(titles: readonly string[], hidden: number): string {
+  const extra = titles.length > 8 ? `\n… e mais ${titles.length - 8}` : '';
+  const who =
+    titles.length === 1
+      ? 'Ela está escondida'
+      : `${hidden} ${plural(hidden, 'delas está escondida', 'delas estão escondidas')}`;
+  const note = hidden ? `\n\n${who} pela busca ou pelo filtro.` : '';
+  return `${deletePiecesLabel(titles.length)}?\n\n${titles.slice(0, 8).join('\n')}${extra}${note}`;
+}

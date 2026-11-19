@@ -95,6 +95,24 @@ test.describe('Acervo: seleção em lote', () => {
     await expect(page.locator('[data-action="bulk-toggle"]').first()).toBeChecked();
   });
 
+  test('a confirmação diz quantas das marcadas o filtro esconde (#427)', async ({ page }) => {
+    // As duas primeiras peças do fixture têm data: o "Sem data" as esconde, ainda marcadas.
+    await markFirstCards(page, 2);
+    await page.getByRole('button', { name: /^Sem data/ }).click();
+    await page.locator('[data-action="bulk-toggle"]').first().check();
+    await expect(bar(page)).toContainText('3 selecionadas');
+
+    let message = '';
+    page.once('dialog', (dialog) => {
+      message = dialog.message();
+      void dialog.dismiss();
+    });
+    await bar(page).locator('[data-action="bulk-delete"]').click();
+    await expect.poll(() => message).toMatch(/^Apagar 3 peças\?/);
+    expect(message).toContain('\n\n2 delas estão escondidas pela busca ou pelo filtro.');
+    await expect(page.locator('[data-action="save"]')).toBeDisabled();
+  });
+
   test('cancelar a confirmação não mexe no catálogo', async ({ page }) => {
     const before = await totalCount(page);
     await markFirstCards(page, 2);

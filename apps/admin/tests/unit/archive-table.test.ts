@@ -1,7 +1,8 @@
-import type { ArchiveItem, ArchiveManifest } from '@gabi/catalog';
+import { type ArchiveItem, type ArchiveManifest, setLocalized } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   archiveFilterCounts,
+  bulkDeleteMessage,
   deletePiecesLabel,
   matchesArchiveFilter,
   selectedLabel,
@@ -88,6 +89,24 @@ describe('alterações não salvas', () => {
     expect(countListChanges(base, current)).toBe(0);
   });
 
+  it('digitar e apagar o EN de um título no formato antigo volta a zero (#427)', () => {
+    const current = structuredClone(base);
+    const item = current.items.a as ArchiveItem;
+    item.title = setLocalized(item.title, 'en', 'A');
+    expect(countListChanges(base, current)).toBe(1);
+    item.title = setLocalized(item.title, 'en', '');
+    expect(item.title).toEqual({ pt: 'a' });
+    expect(countListChanges(base, current)).toBe(0);
+  });
+
+  it('título bilíngue que perde o EN continua contando (#427)', () => {
+    const bilingual = manifestOf([piece('a', { title: { pt: 'a', en: 'A' } })]);
+    const current = structuredClone(bilingual);
+    const item = current.items.a as ArchiveItem;
+    item.title = setLocalized(item.title, 'en', '');
+    expect(countListChanges(bilingual, current)).toBe(1);
+  });
+
   it('rótulos no singular e no plural', () => {
     expect(saveLabel(0)).toBe('Salvar');
     expect(saveLabel(1)).toBe('Salvar 1 alteração');
@@ -98,6 +117,28 @@ describe('alterações não salvas', () => {
     expect(selectedLabel(2)).toBe('2 selecionadas');
     expect(deletePiecesLabel(1)).toBe('Apagar 1 peça');
     expect(deletePiecesLabel(4)).toBe('Apagar 4 peças');
+  });
+});
+
+describe('confirmação de "Apagar N peças" (#427)', () => {
+  it('com uma peça só, escondida, fala dela no singular', () => {
+    expect(bulkDeleteMessage(['A'], 1)).toBe(
+      'Apagar 1 peça?\n\nA\n\nEla está escondida pela busca ou pelo filtro.'
+    );
+  });
+
+  it('sem marcadas escondidas, só os nomes', () => {
+    expect(bulkDeleteMessage(['A', 'B'], 0)).toBe('Apagar 2 peças?\n\nA\nB');
+  });
+
+  it('diz quantas das marcadas a busca ou o filtro escondem', () => {
+    expect(bulkDeleteMessage(['A', 'B'], 1)).toBe(
+      'Apagar 2 peças?\n\nA\nB\n\n1 delas está escondida pela busca ou pelo filtro.'
+    );
+    const titles = Array.from({ length: 10 }, (_, i) => `P${i}`);
+    expect(bulkDeleteMessage(titles, 3)).toMatch(
+      /\nP7\n… e mais 2\n\n3 delas estão escondidas pela busca ou pelo filtro\.$/
+    );
   });
 });
 

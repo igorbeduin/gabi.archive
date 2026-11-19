@@ -6,6 +6,7 @@
  * pura comum aos quadros em tabela + modal (contagem de alterações, rótulos do Salvar,
  * posição e Anterior/Próxima), sem DOM, para o teste unitário.
  */
+import { isLocalizedObject, type Localized } from '@gabi/catalog';
 import { escapeHtml } from './board-ui';
 
 export interface DataTableColumn {
@@ -78,9 +79,18 @@ export interface OrderedList {
 }
 
 /**
+ * JSON de um item para comparar: `{ pt }` sem inglês vale o texto puro (#427). Apagar o EN de um
+ * título no formato antigo (`string`) deixa `{ pt }`, que o site lê igual ao texto.
+ */
+const comparable = (item: unknown) =>
+  JSON.stringify(item, (_key, value: Localized<string | string[]>) =>
+    isLocalizedObject(value) && !value.en?.length ? value.pt : value
+  );
+
+/**
  * Alterações entre o que foi carregado (ou salvo por último) e a lista atual (#379): cada item
  * novo, apagado ou editado conta um, e a ordem dos que ficaram, se mudou, conta mais um. Desfazer
- * a edição volta a zero.
+ * a edição volta a zero, também a do título em inglês (#427).
  */
 export function countListChanges(base: OrderedList, current: OrderedList): number {
   const ids = new Set([...Object.keys(base.items), ...Object.keys(current.items)]);
@@ -88,7 +98,7 @@ export function countListChanges(base: OrderedList, current: OrderedList): numbe
   for (const id of ids) {
     const before = base.items[id];
     const after = current.items[id];
-    if (!before || !after || JSON.stringify(before) !== JSON.stringify(after)) {
+    if (!before || !after || comparable(before) !== comparable(after)) {
       changes += 1;
     }
   }

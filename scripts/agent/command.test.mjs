@@ -1864,12 +1864,13 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
         invariant: Number(line.split('.')[0]),
       }))
     );
-    // 1 (dois), 2, 3, 5 e 7 (#247).
-    assert.equal(cited.length, 6);
+    // 1 (dois), 2, 3, 5 e 7 (dois: #247 e o promote.test da #516).
+    assert.equal(cited.length, 7);
     for (const { path, invariant } of cited) {
       assert.ok(existsSync(join(ROOT, path)), `teste citado não existe: ${path}`);
       // O access-jwt (1) e o plan.test (7) já eram citados antes do ADR 016 e não dizem
       // "Invariante N": a regra do índice vale para os testes que entraram pela troca de marcador.
+      // O promote.test (7) entrou por ADR (Atualização de 19/11/2026 do ADR 016), não pela troca.
       if (invariant !== 7 && path !== 'apps/admin/tests/unit/access-jwt.test.ts') {
         assert.ok(
           isCited(path, invariant),
@@ -1880,10 +1881,10 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
     assert.doesNotMatch(section, /\*(?:Teste a acrescentar|A acrescentar):\*/);
   });
 
-  it('a invariante 7: envio ao beta e produção só por ação do dono (#247, #514, ADR 018)', () => {
+  it('a invariante 7: envio ao beta e produção só por ação do dono (#247, #514, #516, ADR 018)', () => {
     assert.match(
       section,
-      /^7\. \*\*Deploy só com o código validado\*\* \(ADR 018\)\. O deploy automático do CI só envia ao beta um `tree` validado \(mesma regra de hoje: run verde com E2E, do push ou do PR com o mesmo `tree`; #164, #174\)\. A produção só muda por ação do dono: promoção de uma versão enviada pelo CI \(ou provada pelo caminho 2\.3 do `\/publicar-lote`\), o deploy direto de emergência ou o disparo manual\. Rollback com id explícito\. \*Teste:\* `scripts\/ci\/plan\.test\.mjs`\.$/m
+      /^7\. \*\*Deploy só com o código validado\*\* \(ADR 018\)\. O deploy automático do CI só envia ao beta um `tree` validado \(mesma regra de hoje: run verde com E2E, do push ou do PR com o mesmo `tree`; #164, #174\)\. A produção só muda por ação do dono: promoção de uma versão enviada pelo CI \(ou provada pelo caminho 2\.3 do `\/publicar-lote`\), o deploy direto de emergência ou o disparo manual\. Rollback com id explícito\. \*Teste:\* `scripts\/ci\/plan\.test\.mjs`\. \*Teste:\* `scripts\/ci\/promote\.test\.mjs`\.$/m
     );
     assert.doesNotMatch(section, /`e2e` verde/);
   });

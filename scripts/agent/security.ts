@@ -471,27 +471,37 @@ export function isAccountConfig(path: string): boolean {
 }
 
 /**
- * Flag do `wrangler` que muda a conta numa linha de script, com espaço, `=`, aspas ou o fim da
- * linha depois: `--var`, `--name` e `--compatibility-date` (#325); `--env`/`-e` e
+ * Flag do `wrangler` que muda a conta numa linha de script, seguida de qualquer coisa que não
+ * continue o nome (espaço, `=`, aspas, `;`, `&`, `|`, `)` ou o fim da linha): `--var`, `--name` e `--compatibility-date` (#325); `--env`/`-e` e
  * `--config`/`-c` (outro ambiente ou outro arquivo de configuração), `--route(s)`,
  * `--compatibility-flag(s)`, e `--project-name`, `--branch` e `--production-branch` do Pages
- * (#444). Na dúvida acende: um `-e` ou `-c` de outro comando depois do `wrangler` na mesma linha
- * também conta (lado seguro). Só a linha acrescentada é vista: tirar a flag sem mexer em mais
- * nada da linha não acende (o diff guarda só o que entra), e o `wrangler` chamado de forma
- * indireta (`npm run x -- --var A:1`, `execFile('wrangler', …)`) fica com o review completo
- * (limites em `docs/security/threat-model.md`, "Regras do agente").
+ * (#444); `--triggers`, `--dispatch-namespace` e o `--preview-alias` do beta (#516, ADR 018). A
+ * flag também conta entre aspas (`'--env'`, `\"--env\"` dentro do JSON). Na dúvida acende: um
+ * `-e` ou `-c` de outro comando depois do `wrangler` na mesma linha também conta (lado seguro). Só
+ * a linha acrescentada é vista: tirar a flag sem mexer em mais nada da linha não acende (o diff
+ * guarda só o que entra), e o `wrangler` chamado de forma indireta (`npm run x -- --var A:1`,
+ * `execFile('wrangler', …)`) fica com o review completo (limites em
+ * `docs/security/threat-model.md`, "Regras do agente").
  */
 const WRANGLER_ACCOUNT_FLAG =
-  /\bwrangler\b.*\s(?:--(?:var|name|compatibility-date|compatibility-flags?|env|config|routes?|project-name|branch|production-branch)|-[ec])(?:[\s="']|$)/;
+  /\bwrangler\b.*[\s'"](?:--(?:var|name|compatibility-date|compatibility-flags?|env|config|routes?|project-name|branch|production-branch|triggers|dispatch-namespace|preview-alias)|-[ec])(?![\w-])/;
+
+/**
+ * Subcomando do `wrangler` que muda o que a conta serve sem `wrangler deploy` (#516, ADR 018): o
+ * envio ao beta (`versions upload`), a promoção (`versions deploy`), o `rollback` e o
+ * `triggers deploy` (configurações fora da versão).
+ */
+const WRANGLER_ACCOUNT_COMMAND =
+  /\bwrangler\b.*[\s'"](?:versions\s+(?:deploy|upload)|rollback|triggers\s+deploy)(?![\w-])/;
 
 /** Variável que escolhe o ambiente ou a conta do wrangler e do adapter (#444). */
 const CLOUDFLARE_TARGET_ENV = /\bCLOUDFLARE_(?:ENV|ACCOUNT_ID)=/;
 
 /**
  * Mudança de configuração de conta no arquivo (#297, #325, #444): o caminho de `isAccountConfig` ou,
- * num `package.json`, uma linha acrescentada que roda o `wrangler` com flag de conta ou que
- * define `CLOUDFLARE_ENV` ou `CLOUDFLARE_ACCOUNT_ID` (o `build:production` do web escolhe o
- * `env.production` assim, com um `wrangler deploy` sem flag).
+ * num `package.json`, uma linha acrescentada que roda o `wrangler` com flag ou subcomando de conta
+ * (#516) ou que define `CLOUDFLARE_ENV` ou `CLOUDFLARE_ACCOUNT_ID` (o `build:production` do web
+ * escolhe o `env.production` assim, com um `wrangler deploy` sem flag).
  */
 export function changesAccountConfig({ path, added }: ChangedFile): boolean {
   if (isAccountConfig(path)) {
@@ -500,7 +510,12 @@ export function changesAccountConfig({ path, added }: ChangedFile): boolean {
   const isPackageJson = path === 'package.json' || path.endsWith('/package.json');
   return (
     isPackageJson &&
-    added.some((text) => WRANGLER_ACCOUNT_FLAG.test(text) || CLOUDFLARE_TARGET_ENV.test(text))
+    added.some(
+      (text) =>
+        WRANGLER_ACCOUNT_FLAG.test(text) ||
+        WRANGLER_ACCOUNT_COMMAND.test(text) ||
+        CLOUDFLARE_TARGET_ENV.test(text)
+    )
   );
 }
 

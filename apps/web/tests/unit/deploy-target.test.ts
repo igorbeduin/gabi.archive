@@ -48,6 +48,118 @@ describe('alvo do deploy', () => {
     expect(workflow).not.toMatch(/run:.*wrangler/);
   });
 
+  it('upload:beta e deploy:emergencia passam pela checagem do dist antes do wrangler (#516)', () => {
+    const web = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
+    const checked = /npm run build:production && node scripts\/assert-production-dist\.mjs && /;
+    // O beta é só `versions upload` com o alias: nunca um `wrangler deploy` (ADR 018).
+    expect(web.scripts['upload:beta']).toMatch(
+      new RegExp(`${checked.source}wrangler versions upload --preview-alias beta --tag `)
+    );
+    expect(web.scripts['upload:beta']).not.toMatch(/wrangler deploy/);
+    expect(web.scripts['deploy:emergencia']).toMatch(
+      new RegExp(`${checked.source}wrangler deploy --message "\\$DEPLOY_SHA"$`)
+    );
+    const root = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+    expect(root.scripts['promote:web']).toBe('node scripts/ci/promote.mjs');
+    expect(web.scripts['promote:web']).toBe('node ../../scripts/ci/promote.mjs');
+    const admin = JSON.parse(readFileSync(join(repoRoot, 'apps/admin/package.json'), 'utf8'));
+    expect(admin.scripts['pages:deploy']).toMatch(/--branch=main$/);
+    expect(admin.scripts['pages:deploy:beta']).toBe(
+      admin.scripts['pages:deploy'].replace('--branch=main', '--branch=beta')
+    );
+  });
+
+  it('upload:beta e deploy:emergencia conferem DEPLOY_SHA, worktree e HEAD antes do build (#516)', () => {
+    const web = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
+    for (const name of ['upload:beta', 'deploy:emergencia']) {
+      expect(web.scripts[name]).toMatch(
+        /^node scripts\/assert-deploy-sha\.mjs && npm run build:production/
+      );
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'gabi-upload-beta-'));
+    try {
+      // Um repositório git de mentira, com `npm` e `wrangler` falsos que só registram a chamada:
+      // nada sai da máquina.
+      const repo = join(dir, 'repo');
+      const bin = join(dir, 'bin');
+      const log = join(dir, 'chamadas.log');
+      mkdirSync(join(repo, 'scripts'), { recursive: true });
+      mkdirSync(bin);
+      writeFileSync(
+        join(repo, 'scripts/assert-deploy-sha.mjs'),
+        readFileSync(join(webRoot, 'scripts/assert-deploy-sha.mjs'))
+      );
+      writeFileSync(join(repo, 'scripts/assert-production-dist.mjs'), '');
+      for (const tool of ['npm', 'wrangler']) {
+        writeFileSync(join(bin, tool), `#!/bin/sh\necho "${tool} $*" >> "${log}"\n`, {
+          mode: 0o755,
+        });
+      }
+      const git = (...args: string[]) =>
+        spawnSync(
+          'git',
+          ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
+          { cwd: repo, encoding: 'utf8' }
+        ).stdout.trim();
+      git('init', '-q');
+      git('add', '.');
+      git('commit', '-q', '-m', 'a');
+      const head = git('rev-parse', 'HEAD');
+      const run = (name: string, env: Record<string, string>) => {
+        rmSync(log, { force: true });
+        const result = spawnSync('sh', ['-c', web.scripts[name]], {
+          cwd: repo,
+          encoding: 'utf8',
+          env: { PATH: `${bin}:${process.env.PATH}`, ...env },
+        });
+        let calls: string[] = [];
+        try {
+          calls = readFileSync(log, 'utf8').trim().split('\n');
+        } catch {
+          calls = [];
+        }
+        return { status: result.status, stderr: result.stderr, calls };
+      };
+      for (const name of ['upload:beta', 'deploy:emergencia']) {
+        // Sem sha, sha curto ou sha de outro commit: recusa antes do build, sem chamar nada.
+        for (const [env, message] of [
+          [{}, 'defina DEPLOY_SHA'],
+          [{ DEPLOY_SHA: head.slice(0, 7) }, 'defina DEPLOY_SHA'],
+          [{ DEPLOY_SHA: 'f'.repeat(40) }, 'o HEAD é'],
+        ] as const) {
+          const refused = run(name, env);
+          expect(refused.status).not.toBe(0);
+          expect(refused.stderr).toContain(message);
+          expect(refused.calls).toEqual([]);
+        }
+      }
+      expect(run('upload:beta', { DEPLOY_SHA: head })).toMatchObject({
+        status: 0,
+        calls: [
+          'npm run build:production',
+          `wrangler versions upload --preview-alias beta --tag ${head.slice(0, 7)} --message ${head}`,
+        ],
+      });
+      expect(run('deploy:emergencia', { DEPLOY_SHA: head })).toMatchObject({
+        status: 0,
+        calls: ['npm run build:production', `wrangler deploy --message ${head}`],
+      });
+      // Worktree sujo: o build sairia de código que não é o do sha.
+      writeFileSync(join(repo, 'scripts/assert-production-dist.mjs'), '// mudado\n');
+      const dirty = run('upload:beta', { DEPLOY_SHA: head });
+      expect(dirty.status).not.toBe(0);
+      expect(dirty.stderr).toContain('worktree tem mudanças');
+      expect(dirty.calls).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('o env.production liga as URLs de versão, que o alias beta usa (#516)', () => {
+    expect(wrangler.env.production.preview_urls).toBe(true);
+    expect(wrangler.preview_urls).toBeUndefined();
+  });
+
   it('productionDistProblem só aceita o build de produção do Worker gabi-archive', () => {
     expect(
       productionDistProblem({ name: 'gabi-archive', targetEnvironment: 'production' })

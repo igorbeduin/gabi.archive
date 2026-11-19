@@ -44,6 +44,7 @@
     "pages:build:admin": "npm run pages:build -w @gabi/admin",
     "deploy:web": "npm run deploy -w @gabi/web",
     "pages:deploy:admin": "npm run pages:deploy -w @gabi/admin",
+    "promote:web": "node scripts/ci/promote.mjs",
     "pages:project:create:admin": "wrangler pages project create gabi-archive-admin --production-branch=main",
     "agent:next-issue": "node scripts/agent/next-issue.mjs",
     "agent:pretriage": "node scripts/agent/pretriage.mjs",

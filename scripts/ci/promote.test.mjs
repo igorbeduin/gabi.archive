@@ -1,0 +1,490 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  betaVersion,
+  childEnv,
+  ciProof,
+  ciRanRed,
+  decide,
+  formatCommand,
+  lastProdTag,
+  nextProdTag,
+  outOfVersionChanges,
+  parseVersions,
+  promote,
+  rerunProof,
+} from './promote.mjs';
+
+// Invariante 7 (ADR 018, #516): a produção só recebe, por ação do dono, a versão que o beta serviu,
+// de um sha da main com o CI verde (ou a prova do caminho 2.3), e o rollback sai com id explícito.
+// Nenhum teste chama o wrangler, o git ou o GitHub de verdade: tudo entra por stubs.
+
+const SHA = `abc1234${'0'.repeat(33)}`;
+const PREV = `def5678${'0'.repeat(33)}`;
+const version = (id, created, annotations) => ({
+  id,
+  metadata: { created_on: created },
+  annotations,
+});
+const PROD = version('v-prod', '2026-11-18T10:00:00Z', {
+  'workers/tag': 'def5678',
+  'workers/alias': 'beta',
+});
+const NEW = version('v-new', '2026-11-19T10:00:00Z', {
+  'workers/tag': 'abc1234',
+  'workers/alias': 'beta',
+});
+const config = {
+  name: 'gabi-archive-local',
+  workers_dev: false,
+  env: { production: { name: 'gabi-archive', workers_dev: true, preview_urls: true } },
+};
+/** O caso promovível (só o site); cada teste muda uma peça. */
+const facts = {
+  sha: SHA,
+  onMain: true,
+  afterLastProd: true,
+  ci: 'push',
+  rerun: false,
+  tags: ['prod/2026-11-18-1'],
+  lastProdTag: 'prod/2026-11-18-1',
+  lastProdSha: PREV,
+  files: ['apps/web/src/pages/index.astro'],
+  wranglerBefore: config,
+  wranglerAfter: config,
+  versions: [PROD, NEW],
+  deployment: { versions: [{ version_id: 'v-prod', percentage: 100 }] },
+  head: SHA,
+  clean: true,
+  today: '2026-11-19',
+};
+const job = (name, conclusion) => ({ name, status: 'completed', conclusion });
+const quality = (conclusion, e2e) => ({
+  ...job('quality', conclusion),
+  steps: [
+    { name: 'E2E site', conclusion: e2e },
+    { name: 'E2E admin', conclusion: e2e },
+  ],
+});
+const greenRun = { id: 1, status: 'completed', conclusion: 'success', head_sha: SHA };
+const argvOf = (result) => result.commands.map((c) => c.argv.join(' '));
+const refused = (result, pattern) =>
+  assert.ok(
+    result.errors.some((e) => pattern.test(e)),
+    `esperava erro ${pattern}: ${JSON.stringify(result.errors)}`
+  );
+
+describe('decide', () => {
+  it('sha verde da main com a versão do alias beta: promove por id e grava a tag prod', () => {
+    const result = decide(facts);
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(argvOf(result), [
+      `./node_modules/.bin/wrangler versions deploy v-new@100% --name gabi-archive -y --message promote ${SHA}`,
+      `git tag prod/2026-11-19-1 ${SHA}`,
+      'git push origin refs/tags/prod/2026-11-19-1',
+    ]);
+    // Só o login do wrangler: o comando impresso e o executado tiram o token do ambiente.
+    assert.match(
+      formatCommand(result.commands[0]),
+      /^env -u CLOUDFLARE_API_TOKEN \.\/node_modules/
+    );
+    // Rollback sempre com o id da produção anterior, nunca `wrangler rollback` sem id.
+    assert.match(formatCommand(result.rollback[0]), /^env -u CLOUDFLARE_API_TOKEN /);
+    assert.deepEqual(
+      result.rollback.map((c) => c.argv.slice(1, 3)),
+      [['rollback', 'v-prod']]
+    );
+  });
+
+  it('sha fora da main: recusa', () => {
+    refused(decide({ ...facts, onMain: false }), /não está na origin\/main/);
+  });
+
+  it('sha que não descende da última prod/*: recusa (a promoção nunca volta para trás)', () => {
+    refused(decide({ ...facts, afterLastProd: false }), /não descende da última produção/);
+  });
+
+  it('CI vermelho ou sem run: recusa', () => {
+    for (const push of [
+      { run: { ...greenRun, conclusion: 'failure' }, jobs: [quality('failure', 'success')] },
+      { run: greenRun, jobs: [quality('failure', 'success')] },
+      { run: { ...greenRun, status: 'in_progress' }, jobs: [quality('success', 'success')] },
+      null,
+    ]) {
+      const ci = ciProof({ sha: SHA, push, pr: null });
+      assert.equal(ci, null, JSON.stringify(push));
+      refused(decide({ ...facts, ci }), /Sem prova/);
+    }
+    assert.equal(
+      ciProof({ sha: SHA, push: { run: greenRun, jobs: [quality('success', 'success')] } }),
+      'push'
+    );
+  });
+
+  it('E2E pulado não prova nada, nem no push nem no PR com o mesmo tree', () => {
+    const skipped = [quality('success', 'skipped')];
+    assert.equal(ciProof({ sha: SHA, push: { run: greenRun, jobs: skipped } }), null);
+    const pr = {
+      tree: 't1',
+      headTree: 't1',
+      pulls: [{ merged_at: '2026-11-19', merge_commit_sha: SHA, head: { sha: 'h1' } }],
+      run: { id: 2, head_sha: 'h1', status: 'completed' },
+    };
+    assert.equal(ciProof({ sha: SHA, push: null, pr: { ...pr, jobs: skipped } }), null);
+    assert.equal(
+      ciProof({ sha: SHA, push: null, pr: { ...pr, jobs: [quality('success', 'success')] } }),
+      'pr'
+    );
+  });
+
+  it('prova do caminho 2.3 só com a confirmação do dono', () => {
+    const issues = [
+      {
+        title: 'Rerun do CI de abc1234 (cobre também…)',
+        state: 'open',
+        author_association: 'OWNER',
+      },
+    ];
+    const status = {
+      author_association: 'OWNER',
+      body: '<!-- agent-lote-status -->\n- **Publicado sem CI do GitHub; rerun pendente em #507.** Push `6b965bc..abc1234`',
+    };
+    assert.equal(rerunProof({ sha: SHA, issues, loteComments: [status] }), true);
+    assert.equal(rerunProof({ sha: SHA, issues: [], loteComments: [status] }), false);
+    assert.equal(
+      rerunProof({ sha: SHA, issues: [{ ...issues[0], state: 'closed' }], loteComments: [status] }),
+      false
+    );
+    assert.equal(
+      rerunProof({
+        sha: SHA,
+        issues,
+        loteComments: [{ ...status, body: status.body.replace('abc1234', 'fff9999') }],
+      }),
+      false
+    );
+    // Só a conta do dono prova: issue ou status escritos por outra pessoa não contam.
+    for (const author of ['CONTRIBUTOR', 'NONE', undefined]) {
+      assert.equal(
+        rerunProof({
+          sha: SHA,
+          issues: [{ ...issues[0], author_association: author }],
+          loteComments: [status],
+        }),
+        false
+      );
+      assert.equal(
+        rerunProof({ sha: SHA, issues, loteComments: [{ ...status, author_association: author }] }),
+        false
+      );
+    }
+    const rerun = { ...facts, ci: null, rerun: true };
+    refused(decide(rerun), /--confirmo-envio/);
+    assert.deepEqual(decide(rerun, { confirmUpload: true }).errors, []);
+  });
+
+  it('rerun que rodou e ficou vermelho: recusa mesmo com --confirmo-envio', () => {
+    const red = {
+      run: { ...greenRun, conclusion: 'failure' },
+      jobs: [quality('failure', 'success')],
+    };
+    assert.equal(ciRanRed(red), true);
+    // Run recusado sem runner (#499): sem passos, não conta como vermelho.
+    const refusedRun = {
+      run: { ...greenRun, conclusion: 'failure' },
+      jobs: [{ ...job('quality', 'failure'), steps: [] }],
+    };
+    assert.equal(ciRanRed(refusedRun), false);
+    assert.equal(ciRanRed(null), false);
+    const rerun = { ...facts, ci: null, rerun: true, ciRed: true };
+    refused(decide(rerun, { confirmUpload: true }), /rodou e não ficou verde/);
+  });
+
+  it('versão ausente: recusa', () => {
+    refused(decide({ ...facts, versions: [PROD] }), /Versão ausente/);
+  });
+
+  it('duas versões com a mesma tag: usa a mais nova', () => {
+    const older = version('v-old', '2026-11-19T09:00:00Z', {
+      'workers/tag': 'abc1234',
+      'workers/alias': 'beta',
+    });
+    const result = decide({ ...facts, versions: [NEW, PROD, older] });
+    assert.deepEqual(result.errors, []);
+    assert.match(result.commands[0].argv[3], /^v-new@100%$/);
+    assert.ok(result.warnings.some((w) => /2 versões com a tag abc1234/.test(w)));
+  });
+
+  it('versão que não é a do alias beta: recusa', () => {
+    const later = version('v-later', '2026-11-19T11:00:00Z', {
+      'workers/tag': 'fff9999',
+      'workers/alias': 'beta',
+    });
+    refused(decide({ ...facts, versions: [PROD, NEW, later] }), /não é a do alias beta/);
+    const noAlias = { ...NEW, annotations: { 'workers/tag': 'abc1234', 'workers/alias': '' } };
+    refused(decide({ ...facts, versions: [PROD, noAlias] }), /não é a do alias beta/);
+  });
+
+  it('sem a anotação workers/alias em nenhuma versão: falha fechada', () => {
+    const bare = [PROD, NEW].map((v) => ({
+      ...v,
+      annotations: { 'workers/tag': v.annotations['workers/tag'] },
+    }));
+    assert.deepEqual(betaVersion(bare), { version: null, missing: true });
+    refused(decide({ ...facts, versions: bare }), /workers\/alias/);
+  });
+
+  it('diff só de admin: pula o site e publica o admin desse sha na main', () => {
+    const result = decide({
+      ...facts,
+      files: ['apps/admin/src/pages/index.astro'],
+      versions: null,
+      deployment: null,
+    });
+    assert.deepEqual(result.errors, []);
+    assert.equal(
+      formatCommand(result.commands[0]),
+      `env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev npm -w @gabi/admin run pages:deploy -- --commit-hash ${SHA}`
+    );
+    assert.ok(!argvOf(result).some((c) => c.includes('wrangler')));
+    // O admin sai do worktree: com --executar, só num worktree limpo no próprio sha.
+    refused(
+      decide({ ...facts, files: ['apps/admin/x.ts'], head: PREV }, { executar: true }),
+      /worktree limpo/
+    );
+  });
+
+  it('diff com chave fora da versão: para até a confirmação do triggers deploy', () => {
+    const after = {
+      ...config,
+      env: { production: { ...config.env.production, routes: ['gabi.example/*'] } },
+    };
+    assert.deepEqual(outOfVersionChanges(config, after), ['env.production.routes']);
+    assert.deepEqual(outOfVersionChanges(config, { ...config, triggers: { crons: [] } }), [
+      'triggers',
+    ]);
+    assert.deepEqual(outOfVersionChanges(config, { ...config, vars: { A: '1' } }), []);
+    const changed = { ...facts, wranglerAfter: after };
+    refused(decide(changed), /triggers deploy.*--confirmo-triggers/s);
+    const confirmed = decide(changed, { confirmTriggers: true });
+    assert.deepEqual(confirmed.errors, []);
+    assert.ok(confirmed.warnings.some((w) => /triggers deploy --env production/.test(w)));
+    // Sem a configuração da última produção (primeira promoção, arquivo ilegível): pede a confirmação.
+    refused(decide({ ...facts, wranglerBefore: null }), /sem base para comparar/);
+  });
+
+  it('janela de 100: avisa quando a produção não está entre as 10 listadas', () => {
+    const recent = Array.from({ length: 9 }, (_, i) =>
+      version(`v-${i}`, `2026-11-19T0${i}:00:00Z`, { 'workers/tag': `x${i}` })
+    );
+    const result = decide({ ...facts, versions: [...recent, NEW] });
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.warnings.some((w) => /v-prod.*dashboard/.test(w)));
+    assert.ok(!decide(facts).warnings.some((w) => /dashboard/.test(w)));
+  });
+
+  it('site já em produção nessa versão: pula o site', () => {
+    const same = { versions: [{ version_id: 'v-new', percentage: 100 }] };
+    const result = decide({ ...facts, deployment: same });
+    assert.ok(result.notes.some((n) => /já está na versão v-new/.test(n)));
+    assert.ok(!argvOf(result).some((c) => c.includes('versions deploy')));
+    refused(result, /Nada a promover/);
+  });
+
+  it('site e admin: versão do site, admin, tag e push da tag, nessa ordem', () => {
+    const result = decide({ ...facts, files: ['apps/web/src/x.ts', 'apps/admin/src/y.ts'] });
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(
+      result.commands.map((c) => c.argv.slice(0, 3).join(' ')),
+      [
+        './node_modules/.bin/wrangler versions deploy',
+        'npm -w @gabi/admin',
+        'git tag prod/2026-11-19-1',
+        'git push origin',
+      ]
+    );
+    assert.equal(result.rollback.length, 2);
+    assert.match(result.rollback[1].where, /prod\/2026-11-18-1/);
+  });
+
+  it('primeira promoção com o admin: avisa que não há rollback do admin a imprimir', () => {
+    const result = decide(
+      {
+        ...facts,
+        files: null,
+        tags: [],
+        lastProdTag: null,
+        lastProdSha: null,
+        wranglerBefore: null,
+      },
+      { confirmTriggers: true }
+    );
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.warnings.some((w) => /não há rollback do admin/.test(w)));
+    assert.deepEqual(
+      result.rollback.map((c) => c.argv[1]),
+      ['rollback']
+    );
+  });
+
+  it('o ambiente dos comandos nunca leva o token da Cloudflare', () => {
+    const base = { CLOUDFLARE_API_TOKEN: 'x', PATH: '/bin', PUBLIC_DEBUG: '1' };
+    assert.deepEqual(childEnv(base), { PATH: '/bin', PUBLIC_DEBUG: '1' });
+    assert.deepEqual(childEnv(base, { A: '1' }, ['PUBLIC_DEBUG']), { PATH: '/bin', A: '1' });
+  });
+
+  it('produção sem uma versão em 100%: recusa', () => {
+    const split = {
+      versions: [
+        { version_id: 'v-prod', percentage: 50 },
+        { version_id: 'v-new', percentage: 50 },
+      ],
+    };
+    refused(decide({ ...facts, deployment: split }), /única versão em 100%/);
+  });
+});
+
+describe('tags prod/*', () => {
+  it('a última é a de maior data e número; a próxima continua o dia', () => {
+    const tags = ['prod/2026-11-18-9', 'prod/2026-11-18-10', 'prod/2026-11-17-12', 'v1'];
+    assert.equal(lastProdTag(tags), 'prod/2026-11-18-10');
+    assert.equal(lastProdTag([]), null);
+    assert.equal(nextProdTag(tags, '2026-11-18'), 'prod/2026-11-18-11');
+    assert.equal(nextProdTag(tags, '2026-11-19'), 'prod/2026-11-19-1');
+  });
+});
+
+describe('promote (git, GitHub e wrangler por stubs)', () => {
+  const wranglerText = JSON.stringify(config);
+  const git = (...args) => {
+    const key = args.join(' ');
+    if (key === `rev-parse --verify ${SHA}^{commit}` || key === 'rev-parse HEAD') {
+      return SHA;
+    }
+    if (key.startsWith('merge-base --is-ancestor')) {
+      return '';
+    }
+    if (key === 'tag --list prod/*') {
+      return 'prod/2026-11-18-1';
+    }
+    if (key === 'rev-list -n 1 prod/2026-11-18-1') {
+      return PREV;
+    }
+    if (key === `diff --name-only ${PREV} ${SHA}`) {
+      return 'apps/web/src/x.ts';
+    }
+    if (key.startsWith('show ')) {
+      return wranglerText;
+    }
+    if (key === 'status --porcelain') {
+      return '';
+    }
+    throw new Error(`git inesperado: ${key}`);
+  };
+  const gh = async (path) => {
+    if (path === `actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&per_page=20`) {
+      return { workflow_runs: [{ ...greenRun, created_at: '2026-11-19T10:00:00Z' }] };
+    }
+    if (path === 'actions/runs/1/jobs?filter=latest') {
+      return { jobs: [quality('success', 'success')] };
+    }
+    if (path === `commits/${SHA}/pulls`) {
+      return [];
+    }
+    throw new Error(`GitHub inesperado: ${path}`);
+  };
+  const deps = (versions, executed = [], wranglerCalls = []) => ({
+    git,
+    gh,
+    sync: () => {},
+    wrangler: (args) => {
+      wranglerCalls.push(args.join(' '));
+      return args[0] === 'versions'
+        ? JSON.stringify(versions)
+        : JSON.stringify({ versions: [{ version_id: 'v-prod', percentage: 100 }] });
+    },
+    exec: (command) => executed.push(command.argv.join(' ')),
+    today: () => '2026-11-19',
+    log: () => {},
+  });
+
+  it('sem --executar só imprime; com --executar roda na ordem e só os comandos impressos', async () => {
+    const executed = [];
+    const wranglerCalls = [];
+    assert.equal(await promote([SHA], deps([PROD, NEW], executed, wranglerCalls)), 0);
+    assert.deepEqual(executed, []);
+    // Só leituras no wrangler, sempre no Worker de produção pelo nome.
+    assert.deepEqual(wranglerCalls, [
+      'versions list --name gabi-archive --json',
+      'deployments status --name gabi-archive --json',
+    ]);
+    assert.equal(await promote([SHA, '--executar'], deps([PROD, NEW], executed)), 0);
+    assert.deepEqual(executed, [
+      `./node_modules/.bin/wrangler versions deploy v-new@100% --name gabi-archive -y --message promote ${SHA}`,
+      `git tag prod/2026-11-19-1 ${SHA}`,
+      'git push origin refs/tags/prod/2026-11-19-1',
+    ]);
+  });
+
+  it('sha que não descende da última prod/*: recusa sem executar', async () => {
+    const executed = [];
+    const behind = (...args) => {
+      if (args.join(' ') === `merge-base --is-ancestor ${PREV} ${SHA}`) {
+        throw new Error('exit 1');
+      }
+      return git(...args);
+    };
+    const lines = [];
+    const run = { ...deps([PROD, NEW], executed), git: behind, log: (l) => lines.push(l) };
+    assert.equal(await promote([SHA, '--executar'], run), 1);
+    assert.ok(lines.some((l) => /não descende da última produção/.test(l)));
+    assert.deepEqual(executed, []);
+  });
+
+  it('caminho 2.3: lê todas as páginas de issues e só aceita a conta do dono', async () => {
+    const rerunIssue = (author) => ({
+      title: 'Rerun do CI de abc1234',
+      state: 'open',
+      author_association: author,
+    });
+    const statusBody =
+      '<!-- agent-lote-status -->\n- **Publicado sem CI do GitHub; rerun pendente em #600.** Push `abc1234`';
+    const ghFor = (author) => {
+      const routes = {
+        [`actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&per_page=20`]: {
+          workflow_runs: [],
+        },
+        [`commits/${SHA}/pulls`]: [],
+        'issues?state=open&per_page=100&page=1': Array.from({ length: 100 }, (_, i) => ({
+          title: `x${i}`,
+          state: 'open',
+        })),
+        'issues?state=open&per_page=100&page=2': [rerunIssue(author)],
+        'issues?labels=agent-lote&state=all&sort=updated&per_page=10': [{ number: 600 }],
+        'issues/600/comments?per_page=100': [{ author_association: author, body: statusBody }],
+      };
+      return async (path) => {
+        if (!(path in routes)) {
+          throw new Error(`GitHub inesperado: ${path}`);
+        }
+        return routes[path];
+      };
+    };
+    const executed = [];
+    const run = (author) => ({ ...deps([PROD, NEW], executed), gh: ghFor(author) });
+    assert.equal(await promote([SHA, '--confirmo-envio'], run('OWNER')), 0);
+    assert.equal(await promote([SHA, '--confirmo-envio'], run('CONTRIBUTOR')), 1);
+    assert.deepEqual(executed, []);
+  });
+
+  it('recusa sem executar nada: alias sem anotação, saída fora do formato, argumento estranho', async () => {
+    const executed = [];
+    const bare = [PROD, NEW].map((v) => ({ ...v, annotations: {} }));
+    assert.equal(await promote([SHA, '--executar'], deps(bare, executed)), 1);
+    assert.equal(await promote([SHA, '--executar'], deps({ items: [] }, executed)), 1);
+    assert.equal(await promote([SHA, '--force'], deps([PROD, NEW], executed)), 2);
+    assert.equal(await promote([], deps([PROD, NEW], executed)), 2);
+    assert.deepEqual(executed, []);
+    assert.throws(() => parseVersions('[{"id":"x"}]'), /fora do formato/);
+  });
+});

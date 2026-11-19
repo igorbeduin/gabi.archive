@@ -1047,6 +1047,49 @@ describe('configuração de conta é merge do dono (#297)', () => {
     }
   });
 
+  it('envio ao beta, promoção, rollback e flags fora da versão dão accountConfig (#516)', () => {
+    const lights = (line: string, path = 'apps/web/package.json') =>
+      classifyRisk([{ path, status: 'M', added: [line] }]).accountConfig === true;
+    const accountLines = [
+      // Os comandos do ADR 018 (`upload:beta`, `promote:web`, rollback).
+      '    "upload:beta": "wrangler versions upload --tag abc1234 --message abc"',
+      '    "promote": "wrangler versions deploy 1234@100% -y"',
+      '    "promote": "wrangler  versions   deploy"',
+      '    "rollback": "wrangler rollback 1234 -y"',
+      '    "rollback": "wrangler rollback"',
+      '    "triggers": "wrangler triggers deploy"',
+      '    "deploy": "wrangler deploy --triggers \\"0 * * * *\\""',
+      '    "deploy": "wrangler deploy --dispatch-namespace=x"',
+      '    "upload:beta": "wrangler versions upload --preview-alias beta"',
+      // Flag entre aspas, simples ou escapada dentro do JSON.
+      `    "deploy": "wrangler deploy '--env' production"`,
+      '    "deploy": "wrangler deploy \\"--env\\" production"',
+      '    "deploy": "wrangler deploy \\"--name\\""',
+      '    "deploy": "wrangler \\"rollback\\" 1234"',
+      // Separador do shell logo depois do subcomando ou da flag.
+      '    "promote": "wrangler versions deploy; echo ok"',
+      '    "rollback": "wrangler rollback&&echo ok"',
+      '    "upload:beta": "wrangler versions upload|tee log"',
+      '    "deploy": "wrangler deploy --env;echo ok"',
+      '    "deploy": "(wrangler deploy --name)"',
+      '    "deploy": "(wrangler rollback)"',
+    ];
+    expect(accountLines.filter((line) => !lights(line))).toEqual([]);
+    expect(accountLines.filter((line) => !lights(line, 'package.json'))).toEqual([]);
+    const otherLines = [
+      '    "versions": "wrangler versions list --json"',
+      '    "versions": "wrangler versions view 1234"',
+      '    "status": "wrangler deployments status --json"',
+      '    "triggers": "wrangler triggers list"',
+      '    "deploy": "wrangler deploy --triggered"',
+      '    "deploy": "wrangler deploy \\"--environment\\" x"',
+      '    "x": "wrangler rollbacks"',
+      '    "x": "wrangler versions deploy-list"',
+      '    "upload": "wrangler versions uploads"',
+    ];
+    expect(otherLines.filter((line) => lights(line))).toEqual([]);
+  });
+
   it('CLOUDFLARE_ENV ou CLOUDFLARE_ACCOUNT_ID num script dá accountConfig (#444)', () => {
     const script = (line: string, path = 'apps/web/package.json') =>
       classifyRisk([{ path, status: 'M', added: [line] }]);

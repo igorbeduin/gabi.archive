@@ -13,8 +13,12 @@ const FIXTURE_DB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 
 let work = '';
 let previousDbDir: string | undefined;
+let reindexMirror: typeof import('../scripts/lib/mirror.ts')['reindexMirror'];
 
-beforeAll(() => {
+// O 1º import do mirror.ts (transformar o módulo e as dependências) chega a ~2 s
+// numa máquina folgada e passava dos 5 s do teste com ela carregada (#421).
+// Ele fica aqui, uma vez, sob o limite do hook (10 s) e não no corpo dos casos.
+beforeAll(async () => {
   work = mkdtempSync(path.join(tmpdir(), 'gabi-reindex-'));
   cpSync(FIXTURE_DB, work, { recursive: true });
   const orphan = JSON.parse(readFileSync(path.join(work, 'showcase/langart.json'), 'utf8'));
@@ -25,6 +29,7 @@ beforeAll(() => {
   previousDbDir = process.env.GABI_DB_DIR;
   // MIRROR_DIR é lido ao importar o módulo: o import vem depois do env.
   process.env.GABI_DB_DIR = work;
+  ({ reindexMirror } = await import('../scripts/lib/mirror.ts'));
 });
 
 afterAll(() => {
@@ -38,7 +43,6 @@ afterAll(() => {
 
 describe('reindexMirror', () => {
   it('indexa só os cases listados num Directory', async () => {
-    const { reindexMirror } = await import('../scripts/lib/mirror.ts');
     const index = await reindexMirror('test');
     const slugs = index.projects.map((project) => project.slug);
 
@@ -70,7 +74,6 @@ describe('reindexMirror', () => {
       })
     );
     try {
-      const { reindexMirror } = await import('../scripts/lib/mirror.ts');
       const index = await reindexMirror('test');
 
       expect(index.catalogs.music).toMatchObject({ path: 'music.manifest.json', count: 1 });
@@ -87,7 +90,6 @@ describe('reindexMirror', () => {
     const kept = readFileSync(file, 'utf8');
     rmSync(file);
     try {
-      const { reindexMirror } = await import('../scripts/lib/mirror.ts');
       const before = readFileSync(path.join(work, 'db.json'), 'utf8');
       await expect(reindexMirror('test')).rejects.toThrow(
         'projeto listado sem case no mirror: langart'

@@ -15,6 +15,7 @@ const ALLOWED: string[] = [];
 const WRITE_METHODS = ['put', 'delete', 'createMultipartUpload', 'resumeMultipartUpload'];
 /** Tipos que marcam uma variável como bucket do R2. */
 const BUCKET_TYPES = ['R2Bucket', 'DbBucket'];
+/** Trecho de regex que casa qualquer um dos `BUCKET_TYPES`. */
 const BUCKET_TYPE = `(?:${BUCKET_TYPES.join('|')})`;
 /** Cast com `as`/`satisfies` para um tipo de bucket (`as R2Bucket`, `satisfies DbBucket`, #253). */
 const AS_CAST = `\\b(?:as|satisfies)\\s+${BUCKET_TYPE}\\b`;
@@ -66,10 +67,7 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
   }
   // Começa no início do nome e tem um só `\\s*` antes do `?`, para a busca ficar linear numa
   // sequência longa de espaços (#255).
-  const typed = new RegExp(
-    `(?<![\\w$])([\\w$]+)\\s*(?:\\?\\s*)?:\\s*(?:${BUCKET_TYPES.join('|')})\\b`,
-    'g'
-  );
+  const typed = new RegExp(`(?<![\\w$])([\\w$]+)\\s*(?:\\?\\s*)?:\\s*${BUCKET_TYPE}\\b`, 'g');
   for (const m of source.matchAll(typed)) {
     handles.add(m[1]);
   }
@@ -94,7 +92,8 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
  * busca é no texto inteiro, então a chamada pode quebrar a linha; a linha acusada é a do bucket.
  * Aceita `env['R2_BUCKET']`, `bucket!.put`, o cast `(env.R2_BUCKET as R2Bucket).put`, o cast de
  * um nome qualquer para bucket (`(x as R2Bucket).put`, #253; `(x as R2Bucket | undefined)?.put` e
- * `(<R2Bucket>x).put`, #316; a linha acusada é a do cast) e o método entre colchetes
+ * `(<R2Bucket>x).put`, #316; `(<R2Bucket>(x)).put`, `(<R2Bucket>f(x)).put` e
+ * `((x as R2Bucket)).put`, #440; a linha acusada é a do cast) e o método entre colchetes
  * (`bucket['put'](`, #316).
  * Limites conhecidos:
  * - comentário conta como código (acusa a mais);
@@ -107,6 +106,10 @@ function bucketHandles(source: string, bindings: string[] = bucketBindings): str
  *   união antes do tipo, com genérico ou entre parênteses (`as undefined | R2Bucket`,
  *   `as (R2Bucket | undefined)`), linha em branco entre o `=` e o cast e método entre colchetes
  *   vindo de uma variável (`bucket[PUT](`);
+ * - no cast com `<>` seguido da escrita, parênteses dentro de parênteses depois do tipo
+ *   (`(<R2Bucket>((x))).put`, `(<R2Bucket>f(g(x))).put`) e a quebra de linha entre o cast e o `)`
+ *   que o fecha (`(\n  <R2Bucket>(x)\n).put`) não são seguidos (#440). Sem parênteses em volta
+ *   (`<R2Bucket>x.put(k)`), o cast é do resultado da chamada, não de `x`, e não conta;
  * - a varredura é por arquivo, então um bucket passado a uma função sem tipo de bucket (aqui ou
  *   noutro pacote) não é seguido;
  * - no cast de um bucket para outro tipo (`(env.R2_BUCKET as Foo).put`), a quebra depois do `as`
@@ -126,10 +129,20 @@ function r2Writes(source: string, bindings: string[] = bucketBindings): number[]
     `${target}!?(?:\\s+(?:as|satisfies)\\s[^();\\n]*\\))?\\s*(?:\\)\\s*)?(?:!\\s*)?${WRITE_CALL}`,
     'g'
   );
+  // Trecho da linha depois de um cast com `<>`, sem parênteses e sem outro cast com `<>`. Num
+  // trecho com vários casts, só o último segue até a escrita, e a linha acusada é a mesma (salvo
+  // quebra de linha dentro do primeiro `<>`: a escrita continua acusada, na linha seguinte); sem o
+  // lookahead, cada cast varria o resto da linha e a busca ficava quadrática numa linha com muitos
+  // casts (#440).
+  const angleSegment = `(?:(?!${ANGLE_CAST})[^();\\n])*`;
   // Cast de um nome qualquer para bucket, fechado e seguido da escrita: `(x as R2Bucket).put(`,
-  // `(x as R2Bucket | undefined)?.put(` (união depois do tipo, #316) e `(<R2Bucket>x).put(`.
+  // `(x as R2Bucket | undefined)?.put(` (união depois do tipo, #316), `(<R2Bucket>x).put(` e, depois
+  // do `<>`, grupos de parênteses sem outro dentro (`(<R2Bucket>(x)).put(`, `(<R2Bucket>f(x)).put(`,
+  // #440). Parênteses a mais em volta do cast também contam (`((x as R2Bucket)).put(`, #440). Os
+  // trechos fora e dentro dos grupos não aceitam `(` nem `)`, então não se sobrepõem, e cada `)` a
+  // mais vem depois dos seus espaços: a busca fica linear.
   const castCall = new RegExp(
-    `(?:${AS_CAST}(?:\\s*\\|\\s*[\\w$]+(?:\\[\\])?)*\\s*|${ANGLE_CAST}[^();\\n]*)\\)\\s*(?:!\\s*)?${WRITE_CALL}`,
+    `(?:${AS_CAST}(?:\\s*\\|\\s*[\\w$]+(?:\\[\\])?)*\\s*|${ANGLE_CAST}${angleSegment}(?:\\([^();\\n]*\\)${angleSegment})*)\\)(?:\\s*\\))*\\s*(?:!\\s*)?${WRITE_CALL}`,
     'g'
   );
   const lineOf = (index: number) => source.slice(0, index).split('\n').length;
@@ -196,6 +209,23 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('const b = env.R2_BUCKET;\nb[`put`](k, v);')).toEqual([2]);
   });
 
+  it('acusa o cast com `<>` de uma expressão com parênteses (#440)', () => {
+    expect(r2Writes('(<R2Bucket>(x)).put(k, v);')).toEqual([1]);
+    expect(r2Writes('(<DbBucket> (x as unknown))?.delete(k);')).toEqual([1]);
+    expect(r2Writes('(<R2Bucket>getBucket(env)).put(k, v);')).toEqual([1]);
+    expect(r2Writes('(<R2Bucket>ctx.get(a).b(c))!\n  .delete(k);')).toEqual([1]);
+    expect(r2Writes("(<R2Bucket>(x))['put'](k, v);")).toEqual([1]);
+    expect(r2Writes('const b = <R2Bucket>(x);\nb.put(k, v);')).toEqual([2]);
+    expect(r2Writes('(<R2Bucket>(a) <R2Bucket>(b)).put(k, v);')).toEqual([1]);
+  });
+
+  it('acusa o cast com parênteses a mais em volta (#440)', () => {
+    expect(r2Writes('((x as R2Bucket)).put(k, v);')).toEqual([1]);
+    expect(r2Writes('(((x as DbBucket)))!\n  .delete(k);')).toEqual([1]);
+    expect(r2Writes('((<R2Bucket>x)).put(k, v);')).toEqual([1]);
+    expect(r2Writes('( (<R2Bucket>(x)) )?.put(k, v);')).toEqual([1]);
+  });
+
   it('acusa a mais, de propósito, o cast que não é o valor da variável (#316)', () => {
     expect(r2Writes('const b = foo(x as R2Bucket);\nb.delete(k);')).toEqual([2]);
     expect(r2Writes('const m = x as R2Bucket[];\nm.delete(k);')).toEqual([2]);
@@ -215,13 +245,15 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     expect(r2Writes('if (b == x as R2Bucket) {\n  b.delete(k);\n}')).toEqual([]);
     expect(r2Writes('this.b = x as R2Bucket;\nb.put(k, v);')).toEqual([]);
     expect(r2Writes('const s = new Set<R2Bucket>();\ns.delete(b);')).toEqual([]);
+    expect(r2Writes('new Set<R2Bucket>(list).delete(b);')).toEqual([]);
     expect(r2Writes('const f = (): Promise<R2Bucket> => g();\nf.delete(k);')).toEqual([]);
     expect(r2Writes('const b = (\n  x as Headers\n);\nb.delete(k);')).toEqual([]);
   });
 
   it('termina rápido mesmo com muitos espaços depois de um cast', () => {
     // A busca linear leva cerca de 1 ms com essas entradas; uma regex quadrática passa de segundos
-    // (a `typed` antiga levava uns 7 s) e as versões antigas da `call` não terminam. O teto fica
+    // (a `typed` antiga levava uns 7 s; a `castCall` sem o lookahead do `angleSegment`, uns 48 s
+    // com as linhas de muitos casts, #440) e as versões antigas da `call` não terminam. O teto fica
     // centenas de vezes acima do linear, para não reprovar com a máquina carregada (#255).
     const spaces = 20_000;
     const started = performance.now();
@@ -237,6 +269,15 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
     r2Writes(`(x as R2Bucket |${' '.repeat(spaces)}x`);
     r2Writes(`(x as R2Bucket${' | y'.repeat(spaces)}x`);
     r2Writes(`(<R2Bucket>${' '.repeat(spaces)}x`);
+    r2Writes(`(<R2Bucket>(${' '.repeat(spaces)}x`);
+    r2Writes(`(<R2Bucket>${'( )'.repeat(spaces)}x`);
+    r2Writes(`(${'<R2Bucket>'.repeat(spaces)}x`);
+    r2Writes(`(${'<R2Bucket>()'.repeat(spaces)}x`);
+    r2Writes(`(${' <R2Bucket>(a)'.repeat(spaces)}x`);
+    r2Writes(`(<R2Bucket>(${'<R2Bucket>'.repeat(spaces)}x`);
+    r2Writes(`(${'<R2Bucket>(<R2Bucket>)'.repeat(spaces)}x`);
+    r2Writes(`(<R2Bucket>x${') '.repeat(spaces)}x`);
+    r2Writes(`(x as R2Bucket${' )'.repeat(spaces)}x`);
     r2Writes(`env.R2_BUCKET?.${' '.repeat(spaces)}[${' '.repeat(spaces)}x`);
     expect(performance.now() - started).toBeLessThan(1000);
   });

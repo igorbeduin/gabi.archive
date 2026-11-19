@@ -1,14 +1,16 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * #378 / #372 / #541 — guarda de contraste do tema do admin ("Colagem"). Lê os tokens de
+ * #378 / #372 / #541 / #403 — guarda de contraste do tema do admin ("Colagem"). Lê os tokens de
  * `_admin-tokens.scss` (e, por eles, os de `packages/styles/_variables.scss`) e as regras das folhas
- * do admin (`dashboard.scss`, `admin-global.scss` e as dos componentes de tabela e modal), e mede
- * pela fórmula do WCAG 2.x cada cor de texto contra o fundo em que ela pode cair. Texto: >= 4,5:1.
- * Borda de campo: >= 3:1. Também confere as cores de seção contra o menu da Home do site.
+ * que o admin carrega (achadas pelas importações a partir das páginas, sem lista fixa, mais os
+ * `<style>` dos `.astro` achados no caminho), entendendo SCSS aninhado, e mede pela fórmula do WCAG 2.x cada cor de texto contra o fundo em que ela pode
+ * cair (`background` ou `background-color`), inclusive o texto herdado sobre um bloco que só define
+ * o fundo. Texto: >= 4,5:1. Borda de campo: >= 3:1. Também confere as cores de seção contra o menu
+ * da Home do site.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,42 +71,113 @@ interface Rule {
   atRule: string | null;
 }
 
-/** A regra `@` mais interna ainda aberta na posição `index` do SCSS sem comentários. */
-function enclosingAtRule(source: string, index: number): string | null {
-  const open: string[] = [];
+/** Separa uma lista de seletores nas vírgulas de fora de parênteses (`:is(a, b)` fica inteiro). */
+function splitSelectorList(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
   let start = 0;
-  for (let i = 0; i < index; i++) {
-    if (source[i] === '{') {
-      open.push(source.slice(start, i).trim());
-      start = i + 1;
-    } else if (source[i] === '}') {
-      open.pop();
-      start = i + 1;
-    } else if (source[i] === ';') {
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === '(') {
+      depth++;
+    } else if (list[i] === ')') {
+      depth--;
+    } else if (list[i] === ',' && depth === 0) {
+      parts.push(list.slice(start, i).trim());
       start = i + 1;
     }
   }
-  return open.findLast((prelude) => prelude.startsWith('@')) ?? null;
+  parts.push(list.slice(start).trim());
+  return parts;
 }
 
-/** Blocos de declaração (os mais internos), com o seletor e o `@media` que os embrulha. */
+/** Seletor de um bloco aninhado: o `&` vira o do pai; sem `&`, o filho é descendente do pai. */
+function resolveSelector(preludes: string[]): string {
+  return preludes.slice(1).reduce(
+    (parents, child) =>
+      splitSelectorList(parents)
+        .flatMap((parent) =>
+          splitSelectorList(child).map((part) =>
+            part.includes('&') ? part.replaceAll('&', parent) : `${parent} ${part}`
+          )
+        )
+        .join(', '),
+    preludes[0]
+  );
+}
+
+interface Frame {
+  prelude: string;
+  props: Map<string, string>;
+}
+
+const isAtRule = (prelude: string): boolean => prelude.startsWith('@');
+
+/**
+ * Regra de um bloco aberto (o último de `frames`): o seletor junta os blocos de seletor em volta
+ * (SCSS aninhado); um bloco `@` sem seletor em volta (`@mixin`, `@font-face`) usa o próprio
+ * prelúdio. `atRule` é o `@` mais interno em volta (o `@media` de um bloco aninhado no seletor).
+ *
+ * Limitação: o corpo de um `@mixin` é medido sob o prelúdio "@mixin …", não no seletor do
+ * `@include`. A cor dele entra nas guardas, mas contra as superfícies genéricas ou o fundo do
+ * próprio corpo, não contra o fundo do bloco que inclui o mixin.
+ */
+function ruleOf(frames: Frame[]): Rule {
+  const self = frames[frames.length - 1];
+  const selectors = frames.filter((frame) => !isAtRule(frame.prelude)).map((f) => f.prelude);
+  const around = selectors.length > 0 ? frames : frames.slice(0, -1);
+  return {
+    selector: selectors.length > 0 ? resolveSelector(selectors) : self.prelude,
+    props: self.props,
+    atRule: around.findLast((frame) => isAtRule(frame.prelude))?.prelude ?? null,
+  };
+}
+
+/** Fim da string ou da interpolação (`#{…}`) que começa em `i`, ou -1: as chaves dela não contam. */
+function opaqueEnd(source: string, i: number): number {
+  if (source[i] === '"' || source[i] === "'") {
+    return source.indexOf(source[i], i + 1);
+  }
+  return source.startsWith('#{', i) ? source.indexOf('}', i) : -1;
+}
+
+/**
+ * Blocos de declaração do SCSS, em qualquer nível de aninhamento, com o seletor resolvido e o
+ * `@media` que os embrulha. Pula strings e interpolações (`#{…}`), que podem ter chaves.
+ */
 function rules(scss: string): Rule[] {
   const out: Rule[] = [];
   const source = stripComments(scss);
-  const re = /([^{};]+)\{([^{}]*)\}/g;
-  for (const match of source.matchAll(re)) {
-    const props = new Map<string, string>();
-    for (const decl of match[2].split(';')) {
-      const i = decl.indexOf(':');
-      if (i > 0) {
-        props.set(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
-      }
+  const stack: Frame[] = [];
+  let buffer = '';
+  const flushDeclaration = () => {
+    const decl = buffer.trim();
+    buffer = '';
+    const i = decl.indexOf(':');
+    if (stack.length > 0 && i > 0 && !isAtRule(decl)) {
+      stack[stack.length - 1].props.set(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
     }
-    out.push({
-      selector: match[1].trim(),
-      props,
-      atRule: enclosingAtRule(source, match.index ?? 0),
-    });
+  };
+  for (let i = 0; i < source.length; i++) {
+    const end = opaqueEnd(source, i);
+    if (end > i) {
+      buffer += source.slice(i, end + 1);
+      i = end;
+      continue;
+    }
+    if (source[i] === '{') {
+      stack.push({ prelude: buffer.trim(), props: new Map() });
+      buffer = '';
+    } else if (source[i] === ';' || source[i] === '}') {
+      flushDeclaration();
+    } else {
+      buffer += source[i];
+    }
+    if (source[i] === '}') {
+      if (stack[stack.length - 1]?.props.size) {
+        out.push(ruleOf(stack));
+      }
+      stack.pop();
+    }
   }
   return out;
 }
@@ -116,16 +189,102 @@ const isForcedGlyphReset = (rule: Rule): boolean =>
   rule.atRule === FORCED_COLORS &&
   rule.props.get('-webkit-text-fill-color')?.toLowerCase() === 'currentcolor';
 
-/** Folhas do admin, relativas a `src/`. As da tabela e do modal entram pelo `dashboard.scss`. */
-const SHEETS = [
-  'styles/dashboard.scss',
-  'styles/admin-global.scss',
-  'components/ui/DataTable/DataTable.styles.scss',
-  'components/ui/AdminDialog/AdminDialog.styles.scss',
-];
-const sheetRules = SHEETS.flatMap((file) =>
-  rules(read(path.join(adminSrc, file))).map((rule) => ({ ...rule, file }))
+/** O arquivo de tokens: o único lugar com cor literal; fica fora das folhas medidas. */
+const TOKENS_FILE = 'styles/_admin-tokens.scss';
+
+const isFile = (file: string): boolean => existsSync(file) && statSync(file).isFile();
+const insideAdmin = (file: string): boolean => file.startsWith(`${adminSrc}${path.sep}`);
+
+/** Aliases do `tsconfig.json` do admin que apontam para dentro de `src/`. */
+const ALIASES: Record<string, string> = {
+  '@ui/': 'components/ui/',
+  '@pages-content/': 'components/pages-content/',
+  '@layouts/': 'layouts/',
+  '@lib/': 'lib/',
+};
+
+/** `import` de `.astro`/`.ts` resolvido para um arquivo do admin; pacote e `astro:*` ficam de fora. */
+function resolveModule(from: string, spec: string): string | null {
+  const alias = Object.keys(ALIASES).find((prefix) => spec.startsWith(prefix));
+  const base = alias
+    ? path.join(adminSrc, ALIASES[alias], spec.slice(alias.length))
+    : spec.startsWith('.')
+      ? path.resolve(path.dirname(from), spec)
+      : null;
+  return base ? ([base, `${base}.ts`, path.join(base, 'index.ts')].find(isFile) ?? null) : null;
+}
+
+/** `@use`/`@forward`/`@import`/`meta.load-css` resolvido como o Sass (parcial `_x`, `_index`). */
+function resolveSass(from: string, spec: string): string | null {
+  if (spec.startsWith('sass:')) {
+    return null;
+  }
+  const base = path.resolve(path.dirname(from), spec);
+  const partial = path.join(path.dirname(base), `_${path.basename(base)}`);
+  return (
+    [base, `${base}.scss`, `${partial}.scss`, path.join(base, '_index.scss')].find(isFile) ?? null
+  );
+}
+
+/** Conteúdo dos blocos `<style>` de um `.astro`. */
+const styleBlocks = (astro: string): string[] =>
+  [...astro.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1]);
+
+const SASS_IMPORT =
+  /@(?:use|forward|import)\s+['"]([^'"]+)['"]|meta\.load-css\(\s*['"]([^'"]+)['"]/g;
+
+/** Folhas importadas por um trecho de SCSS (`@use`, `@forward`, `@import`, `meta.load-css`). */
+const sassImports = (from: string, scss: string): (string | null)[] =>
+  [...stripComments(scss).matchAll(SASS_IMPORT)].map((match) =>
+    resolveSass(from, match[1] ?? match[2])
+  );
+
+/**
+ * Arquivos que o admin carrega, relativos a `src/` (#403): sem lista fixa, seguindo as importações
+ * a partir das páginas (`import` nos `.astro`/`.ts`, e `@use`, `@forward`, `@import` e
+ * `meta.load-css` nas folhas e nos `<style>` dos `.astro`). Folha nova importada por um componente
+ * entra sozinha; a cópia do `HaloTitle` do site, que nenhuma página usa, fica de fora.
+ */
+function loadedFiles(): string[] {
+  const pagesDir = path.join(adminSrc, 'pages');
+  const queue = readdirSync(pagesDir, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.(astro|ts)$/.test(file))
+    .map((file) => path.join(pagesDir, file));
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const file = queue.shift() as string;
+    if (seen.has(file) || !insideAdmin(file)) {
+      continue;
+    }
+    seen.add(file);
+    const text = read(file);
+    const next = file.endsWith('.scss')
+      ? sassImports(file, text)
+      : [
+          ...[...text.matchAll(/\bimport\s*(?:\(\s*|[^'"();]*?\bfrom\s*)?['"]([^'"]+)['"]/g)].map(
+            (match) => resolveModule(file, match[1])
+          ),
+          ...(file.endsWith('.astro')
+            ? styleBlocks(text).flatMap((style) => sassImports(file, style))
+            : []),
+        ];
+    queue.push(...next.filter((target): target is string => target !== null));
+  }
+  return [...seen].map((file) => path.relative(adminSrc, file).split(path.sep).join('/')).sort();
+}
+
+const LOADED = loadedFiles();
+const SHEETS = LOADED.filter((file) => file.endsWith('.scss') && file !== TOKENS_FILE);
+/** `.astro` carregados com `<style>`: as regras deles entram na medida como as das folhas (#403). */
+const ASTRO_STYLED = LOADED.filter(
+  (file) => file.endsWith('.astro') && styleBlocks(read(path.join(adminSrc, file))).length > 0
 );
+const sheetRules = [
+  ...SHEETS.map((file) => ({ file, scss: read(path.join(adminSrc, file)) })),
+  ...ASTRO_STYLED.flatMap((file) =>
+    styleBlocks(read(path.join(adminSrc, file))).map((scss) => ({ file, scss }))
+  ),
+].flatMap(({ file, scss }) => rules(scss).map((rule) => ({ ...rule, file })));
 
 /** Superfícies onde um texto sem fundo próprio pode cair. */
 const SURFACES = ['admin-bg', 'admin-sheet', 'admin-selection'];
@@ -140,15 +299,24 @@ const tokenOf = (value: string | undefined): string | null =>
 const textColorOf = (rule: Rule): string | undefined =>
   rule.props.get('-webkit-text-fill-color') ?? rule.props.get('color');
 
+/** Token do fundo do próprio bloco: `background-color` ou `background` (#403). */
+const ownBackgroundOf = (rule: Rule | undefined): string | null =>
+  tokenOf(rule?.props.get('background-color')) ?? tokenOf(rule?.props.get('background'));
+
 /** Fundo do bloco; um `::before`/`::after` sem fundo próprio fica sobre o do elemento (a estrela do Salvar). */
 function backgroundOf(rule: Rule): string | null {
-  const own = tokenOf(rule.props.get('background'));
+  const own = ownBackgroundOf(rule);
   const host = rule.selector.match(/^(.+)::(before|after)$/)?.[1];
   if (own || !host) {
     return own;
   }
-  return tokenOf(sheetRules.find((other) => other.selector === host)?.props.get('background'));
+  return ownBackgroundOf(sheetRules.find((other) => other.selector === host));
 }
+
+/** Pseudo-elemento sem texto (`::backdrop`, ou `content` vazio ou ausente no bloco): nada a medir. */
+const isTextlessPseudo = (rule: Rule): boolean =>
+  splitSelectorList(rule.selector).every((part) => part.includes('::')) &&
+  !/^(['"]).+\1/.test(rule.props.get('content') ?? '');
 
 /** `color-mix(in srgb, <cor> <pct>%, <outra>)`: a média dos canais em sRGB. */
 function mix(hex: string, percent: number, other: string): string {
@@ -202,8 +370,8 @@ describe('tema claro do admin: contraste (#378)', () => {
     );
     expect(astroFiles.length).toBeGreaterThan(5);
     const offenders = astroFiles.filter((file) =>
-      [...read(file).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].some((style) =>
-        /#[0-9a-f]{3,8}\b|rgba?\(|\$color-/i.test(stripComments(style[1]))
+      styleBlocks(read(file)).some((style) =>
+        /#[0-9a-f]{3,8}\b|rgba?\(|\$color-/i.test(stripComments(style))
       )
     );
     expect(offenders).toEqual([]);
@@ -253,6 +421,76 @@ describe('tema claro do admin: contraste (#378)', () => {
       );
     expect(checked).toBeGreaterThan(20);
     expect(failures).toEqual([]);
+  });
+
+  it('bloco que só define o fundo: o texto herdado (a cor do `body`) fica com >= 4,5:1 (#403)', () => {
+    const body = sheetRules.find((rule) => rule.selector === 'body');
+    const inherited = tokenOf(body ? textColorOf(body) : undefined);
+    expect(inherited).toBe('admin-text');
+    const blocks = sheetRules.filter((rule) => {
+      const color = textColorOf(rule);
+      return (
+        (color === undefined || color === 'inherit') &&
+        ownBackgroundOf(rule) !== null &&
+        !isTextlessPseudo(rule)
+      );
+    });
+    // A barra do pé, os cartões de Sobre e contato e afins: não pode cair a zero em silêncio.
+    expect(blocks.length).toBeGreaterThan(5);
+    const failures = blocks
+      .map((rule) => ({ rule, bg: ownBackgroundOf(rule) as string }))
+      .map(({ rule, bg }) => ({
+        rule,
+        bg,
+        ratio: contrast(tokenHex(inherited as string), tokenHex(bg)),
+      }))
+      .filter(({ ratio }) => ratio < 4.5)
+      .map(
+        ({ rule, bg, ratio }) =>
+          `${rule.file} ${rule.selector}: $${inherited} herdado sobre $${bg} = ${ratio.toFixed(2)}:1`
+      );
+    expect(failures).toEqual([]);
+  });
+
+  it('as folhas medidas vêm das importações a partir das páginas, sem lista fixa (#403)', () => {
+    expect(SHEETS).toEqual(
+      expect.arrayContaining([
+        'styles/dashboard.scss',
+        'styles/admin-global.scss',
+        'components/ui/DataTable/DataTable.styles.scss',
+        'components/ui/AdminDialog/AdminDialog.styles.scss',
+      ])
+    );
+    expect(SHEETS).not.toContain(TOKENS_FILE);
+  });
+
+  it('os `<style>` dos `.astro` carregados entram na medida, não só na guarda de cor literal (#403)', () => {
+    const cleanup = 'components/pages-content/MediaCleanup/MediaCleanup.astro';
+    expect(ASTRO_STYLED).toContain(cleanup);
+    expect(
+      sheetRules.some((rule) => rule.file === cleanup && rule.selector === '.cleanup__list')
+    ).toBe(true);
+  });
+
+  it('o parser entende SCSS aninhado, `background-color` e o `@media` dentro do seletor (#403)', () => {
+    const parsed = rules(`
+      .a {
+        color: $admin-text;
+        &__b { background-color: $admin-sheet; }
+        .c, &:hover { color: $admin-text-pink; }
+        @media (forced-colors: active) { color: currentColor; }
+        [data-k='#{$k}'] { content: '{;}'; --k: #{$k}; }
+      }
+    `);
+    expect(
+      parsed.map((rule) => [rule.selector, rule.atRule, Object.fromEntries(rule.props)])
+    ).toEqual([
+      ['.a__b', null, { 'background-color': '$admin-sheet' }],
+      ['.a .c, .a:hover', null, { color: '$admin-text-pink' }],
+      ['.a', FORCED_COLORS, { color: 'currentColor' }],
+      [".a [data-k='#{$k}']", null, { content: "'{;}'", '--k': '#{$k}' }],
+      ['.a', null, { color: '$admin-text' }],
+    ]);
   });
 
   it('só os adesivos, em cores forçadas, pintam o glifo com `currentColor` (#541)', () => {

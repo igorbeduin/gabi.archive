@@ -42,6 +42,7 @@ import {
   showToast,
   storedText,
   syncCount,
+  type ToastState,
   uniqueId,
 } from './board-ui';
 import {
@@ -258,7 +259,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   const loadNoticeEl = root.querySelector('[data-load-notice]');
   const searchInput = root.querySelector('[data-search-input]');
 
-  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
+  const toast = (message: string, state: ToastState, durationMs?: number) =>
+    showToast(root, message, state, durationMs);
 
   /** Cases inválidos que a board carregou vazios e ainda não regravou (#215). */
   let invalidCases: InvalidCase[] = [];
@@ -433,7 +435,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
     manifest = { ...manifest, order: next };
     refresh();
-    toast('Ordem atualizada.');
+    toast('Ordem atualizada.', 'success');
   }
 
   function step(dir: -1 | 1, action: string) {
@@ -471,7 +473,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     cases[item.slug] = emptyCase(item);
     refresh();
     void openProject(id);
-    toast('Envie o fundo de hover e ajuste o título.');
+    toast('Envie o fundo de hover e ajuste o título.', 'success');
   }
 
   function deleteOpenProject() {
@@ -491,7 +493,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     pendingCaseDeletes.add(item.slug);
     dialog.close();
     refresh();
-    toast('Projeto removido da lista. Salve para gravar.');
+    toast('Projeto removido da lista. Salve para gravar.', 'success');
   }
 
   /** ↑ ↓, Remover e "Adicionar texto" da "Página do projeto". */
@@ -527,7 +529,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     showcase.videoPreview = key;
     renderDialog();
     refresh();
-    toast('Hover enviado.');
+    toast('Hover enviado.', 'success');
   }
 
   async function addMedia(item: DirectoryItem, file: File) {
@@ -551,7 +553,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     showcase.media = [...showcase.media, newShowcaseMedia(type, src, size, formats)];
     renderDialog();
     refresh();
-    toast('Anexo enviado.');
+    toast('Anexo enviado.', 'success');
   }
 
   /**
@@ -659,7 +661,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return item ? isPendingHover(item) : false;
     });
     if (missingHover) {
-      toast('Envie o fundo de hover de cada projeto novo antes de salvar.');
+      toast('Envie o fundo de hover de cada projeto novo antes de salvar.', 'error');
       return;
     }
     // Regravar um case inválido apaga o texto dele: só com o ok de quem salva (#215).
@@ -797,6 +799,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
                   : ` E o índice (db.json) não foi atualizado: ${result.reindexError}.`
               }`
             : partialSaveMessage(result),
+          'error',
           10000
         );
         return;
@@ -808,10 +811,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       retryPending = leftover.length > 0 ? 'retry' : 'none';
       toast(
         leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
+        leftover.length ? 'error' : 'success',
         leftover.length ? 10000 : undefined
       );
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Falha ao salvar.');
+      toast(err instanceof Error ? err.message : 'Falha ao salvar.', 'error');
     } finally {
       saving = false;
       refresh();
@@ -926,7 +930,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         // Mantém o último slug válido: o case não pode sobrescrever o de outro
         // projeto. O campo volta para ele ao sair (listener de `change`).
         if (!field.hasAttribute('aria-invalid')) {
-          toast(`O slug "${nextSlug}" já é usado em ${takenBy}.`);
+          toast(`O slug "${nextSlug}" já é usado em ${takenBy}.`, 'error');
         }
         field.setAttribute('aria-invalid', 'true');
         return;
@@ -964,7 +968,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       (event as InputEvent).inputType === 'insertFromPaste' &&
       field.value.length >= field.maxLength
     ) {
-      toast('Texto colado cortado no limite.', 5000);
+      toast('Texto colado cortado no limite.', 'error', 5000);
     }
     refresh();
   }
@@ -997,7 +1001,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         await addMedia(item, file);
       }
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Falha no upload.');
+      toast(err instanceof Error ? err.message : 'Falha no upload.', 'error');
     }
   });
 

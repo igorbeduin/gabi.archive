@@ -15,7 +15,7 @@ import {
   dialogNavMarkup,
   dialogOrderMarkup,
 } from './admin-dialog';
-import { escapeHtml, showToast, uniqueId } from './board-ui';
+import { escapeHtml, showToast, type ToastState, uniqueId } from './board-ui';
 import {
   countListChanges,
   type DataTableColumn,
@@ -207,7 +207,8 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
   const countEl = root.querySelector('[data-total-count]');
   const r2StatusEl = root.querySelector('[data-r2-status]');
 
-  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
+  const toast = (message: string, state: ToastState, durationMs?: number) =>
+    showToast(root, message, state, durationMs);
 
   function syncSaveState() {
     modeSelect.disabled = !manifest;
@@ -294,7 +295,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     }
     manifest = { ...manifest, order: next };
     refresh();
-    toast('Ordem atualizada.');
+    toast('Ordem atualizada.', 'success');
   }
 
   function step(dir: -1 | 1, action: string) {
@@ -326,7 +327,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     manifest = { ...manifest, order: manifest.order.filter((entry) => entry !== track.id), items };
     dialog.close();
     refresh();
-    toast('Faixa removida da lista. Salve para apagar do bucket.');
+    toast('Faixa removida da lista. Salve para apagar do bucket.', 'success');
   }
 
   async function uploadTrackFile(file: File, id: string) {
@@ -362,7 +363,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
         const title = titleFromFileName(file.name);
         const baseId = uniqueId(slugify(title), new Set(Object.keys(manifest.items)));
         try {
-          toast(`Enviando ${file.name}…`);
+          toast(`Enviando ${file.name}…`, 'success');
           const { key, ext, duration } = await uploadTrackFile(file, baseId);
           // Relê a lista depois do envio: o modo, a ordem e as faixas podem ter mudado nele.
           const latest = manifest;
@@ -379,7 +380,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
           added += 1;
           refresh();
         } catch (err) {
-          toast(err instanceof Error ? err.message : `Falha ao enviar ${file.name}.`);
+          toast(err instanceof Error ? err.message : `Falha ao enviar ${file.name}.`, 'error');
         }
       }
     });
@@ -387,7 +388,8 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
       toast(
         added === 1
           ? 'Faixa enviada. Salve para publicar.'
-          : `${added} faixas enviadas. Salve para publicar.`
+          : `${added} faixas enviadas. Salve para publicar.`,
+        'success'
       );
     }
   }
@@ -414,9 +416,9 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
           renderDialog();
         }
         refresh();
-        toast('Arquivo trocado. Salve para publicar.');
+        toast('Arquivo trocado. Salve para publicar.', 'success');
       } catch (err) {
-        toast(err instanceof Error ? err.message : 'Falha ao enviar.');
+        toast(err instanceof Error ? err.message : 'Falha ao enviar.', 'error');
       }
     });
   }

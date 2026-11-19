@@ -68,7 +68,7 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 - **Salvar preto**: fundo `$admin-ink`, texto branco, raio de 2px, a estrela rosa antes do texto, como o botão "contato.exe" do site. Desabilitado, a opacidade de sempre.
 - **Item ativo do menu não depende só da cor:** bold, a estrela preta do site (`/images/estrela.png`, 16 × 15px) à esquerda, o rótulo girado -2deg e `aria-current="page"`. O hover levanta o rótulo 2px, sem transição com `prefers-reduced-motion: reduce`; o item ativo não levanta (fica girado e parado, como no protótipo aprovado: ele já é a tela aberta).
 - Botões, busca e filtros: pílula com traço de 1,5px em `$admin-text`, o texto centrado na altura também no `<label>` que faz de botão ("Enviar faixa", `align-content: center`); Apagar com o traço em `$admin-text-pink`. Filtro ativo do Acervo: fundo na cor da seção, e a contagem herda a cor do texto.
-- Nenhum par texto/fundo abaixo de 4,5:1. O teste `tests/unit/admin-contrast.test.ts` mede cada cor de texto das folhas do admin (as de `src/styles/` e as da tabela e do modal) contra o fundo em que ela pode cair, o texto sobre cada cor de seção e sobre as misturas, e reprova cor literal (hex, `rgb`) fora do arquivo de tokens. O cinza secundário não passa sobre a linha marcada do azul do Acervo (4,28:1): nela, o id da peça e o "—" herdam a cor do texto.
+- Nenhum par texto/fundo abaixo de 4,5:1. O teste `tests/unit/admin-contrast.test.ts` mede cada cor de texto das folhas que o admin carrega (achadas pelas importações a partir das páginas, sem lista fixa, com SCSS aninhado resolvido; #403) contra o fundo em que ela pode cair (`background` ou `background-color`), o texto herdado sobre um bloco que só define o fundo, o texto sobre cada cor de seção e sobre as misturas, e reprova cor literal (hex, `rgb`) fora do arquivo de tokens. O cinza secundário não passa sobre a linha marcada do azul do Acervo (4,28:1): nela, o id da peça e o "—" herdam a cor do texto.
 - Link que abre em nova aba leva o ícone SVG inline de seta diagonal (nunca o caractere ↗, que alguns sistemas desenham como emoji) e diz isso ao leitor de tela.
 - Sem biblioteca de componentes, framework CSS ou pacote de ícones, e nenhuma fonte além da Archivo Narrow e da PF Pixel Script.
 - Uma folha de entrada só: o `AdminLayout` importa o `dashboard.scss`, que traz a base (`admin-global.scss`, por `@use`) e as folhas da tabela e do modal (`meta.load-css`). Cada folha de entrada repetiria os `@font-face` do `additionalData`.
@@ -79,7 +79,7 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 - Cabeçalho da tabela (`th`): caixa alta, 0,72rem, `letter-spacing: 0.04em`, linha de baixo de 1,5px em `$admin-text`. Barra do pé com a linha de cima igual.
 - Miniaturas como fotos coladas: sem raio, borda branca de 2px e sombra curta, giradas -3deg nas linhas ímpares e 2deg nas pares.
 - Modal: sem borda, raio de 2px, sombra de folha (`$admin-shadow-sheet`) e a **fita adesiva** (120 × 28px, cor da seção a 70%, centrada no topo, 8px acima da borda, girada -3deg, `pointer-events: none`). A rolagem fica no `admin-dialog__body`, e o `<dialog>` tem `overflow: visible`, para a fita não ser cortada. O título do modal e o `h2` dos cartões levam a inicial pixelada.
-- Toast: fundo `$admin-ink`, texto branco, raio de 2px, sem borda.
+- Toast: fundo `$admin-ink`, texto branco, raio de 2px, sem borda. A cor é a mesma no sucesso e no erro; o `showToast` recebe o estado (`success` | `error`, #403) e o põe só em `data-state`. A região viva é `role="status" aria-live="polite"` desde o carregamento e não muda por mensagem: o VoiceOver e o JAWS guardam a politeness de quando registraram a região.
 - Cabeçalho do quadro sem a linha de baixo; o `<h1>` é o adesivo grande.
 
 ## Aviso do admin beta (#517)
@@ -88,13 +88,13 @@ No admin beta (preview do Pages, `*.gabi-archive-admin.pages.dev` fora do host d
 
 ## Menu
 
-No alto, o logo "Gabi" de pérolas do site (`/images/gabi-perolas-336.webp`, o derivado de 336px do `gabi-perolas.png`, copiado pelo sync) com 132px de largura (96px em tela estreita); o link continua com o nome acessível "gabi.archive" (texto visualmente escondido, imagem com `alt=""`). Todos os itens são adesivos na cor da sua seção, com a inicial num `<span>` próprio (`::first-letter` não vale dentro do flex do link), a 6px um do outro (o espaço do protótipo aprovado, fora da escala de 4px). Em tela estreita (<= 768px), os itens de cada grupo ficam em linha, com quebra.
+No alto, o logo "Gabi" de pérolas do site (`/images/gabi-perolas-336.webp`, o derivado de 336px do `gabi-perolas.png`, copiado pelo sync) com 132px de largura (96px em tela estreita); o link continua com o nome acessível "gabi.archive" (texto visualmente escondido, imagem com `alt=""`). Todos os itens são adesivos na cor da sua seção, com a inicial num `<span>` próprio (`::first-letter` não vale dentro do flex do link), a 6px um do outro (o espaço do protótipo aprovado, fora da escala de 4px). Em tela estreita (<= 768px), os itens de cada grupo ficam em linha, com quebra. As listas levam `role="list"`: o Safari tira o papel de lista do `ul` com `list-style: none` (#403).
 
 Três grupos, com rótulo em caixa alta, 11px, `letter-spacing: 0.06em`, em `$admin-text-muted`:
 
 - **Conteúdo:** Acervo, Colagens, Branding, Trabalhos, Música
 - **Página:** Sobre e contato
-- **Manutenção:** Limpeza, Métricas (escondido até a URL chegar, #162)
+- **Manutenção:** Limpeza, Métricas (escondido até a URL chegar, #162; o `hidden` fica no `<li>`, para a lista não contar um item vazio, #403)
 
 "Ver site" fica no pé do menu, em `$admin-text-pink`.
 

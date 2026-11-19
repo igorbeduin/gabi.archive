@@ -46,7 +46,14 @@ import {
   matchesArchiveFilter,
   selectedLabel,
 } from '@lib/archive-table';
-import { escapeHtml, localizedInputs, showToast, toggleInSet, uniqueId } from '@lib/board-ui';
+import {
+  escapeHtml,
+  localizedInputs,
+  showToast,
+  type ToastState,
+  toggleInSet,
+  uniqueId,
+} from '@lib/board-ui';
 import { countListChanges, dataTableMarkup, pieceCellMarkup, positionLabel } from '@lib/data-table';
 import { documentVersion } from '@lib/document-version';
 import { createMediaJanitor } from '@lib/media-janitor';
@@ -242,7 +249,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   const r2StatusEl = root.querySelector('[data-r2-status]');
   const searchInput = root.querySelector('[data-search-input]');
 
-  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
+  const toast = (message: string, state: ToastState, durationMs?: number) =>
+    showToast(root, message, state, durationMs);
 
   function changeCount(): number {
     return manifest && baseline ? countListChanges(baseline, manifest) : 0;
@@ -398,7 +406,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
     manifest = { ...manifest, order: next };
     refresh();
-    toast('Ordem atualizada.');
+    toast('Ordem atualizada.', 'success');
   }
 
   function step(dir: -1 | 1, action: string) {
@@ -436,7 +444,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     };
     refresh();
     openPiece(id);
-    toast('Preencha os dados e envie o arquivo.');
+    toast('Preencha os dados e envie o arquivo.', 'success');
   }
 
   function deleteOpenPiece() {
@@ -452,7 +460,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     removePieces([item.id]);
     dialog.close();
     refresh();
-    toast('Peça removida da lista. Salve para gravar.');
+    toast('Peça removida da lista. Salve para gravar.', 'success');
   }
 
   function deleteMarked() {
@@ -476,7 +484,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     removePieces(ids);
     refresh();
     listEl.focus();
-    toast('Peças removidas da lista. Salve para gravar.');
+    toast('Peças removidas da lista. Salve para gravar.', 'success');
   }
 
   async function save() {
@@ -486,7 +494,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
     const blocker = saveBlocker(current);
     if (blocker) {
-      toast(blocker);
+      toast(blocker, 'error');
       return;
     }
     saving = true;
@@ -527,7 +535,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       requireEl(dialogBodyEl, '[data-file-name]').textContent = fileName(item);
     }
     refresh();
-    toast('Arquivo enviado.');
+    toast('Arquivo enviado.', 'success');
   }
 
   /** Redesenha a ficha aberta depois de mexer nas auxiliares (#417) e devolve o foco a `focus`. */
@@ -551,7 +559,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       renderExtraImages('[data-field="extra-file"]');
     }
     refresh();
-    toast('Imagem auxiliar enviada.');
+    toast('Imagem auxiliar enviada.', 'success');
   }
 
   /** ↑ ↓ e Remover de uma auxiliar da ficha aberta. */
@@ -687,7 +695,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     try {
       await (isExtra ? uploadExtraImage(item, file) : replaceFile(item, file));
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Falha no upload.');
+      toast(err instanceof Error ? err.message : 'Falha no upload.', 'error');
     }
   }
 

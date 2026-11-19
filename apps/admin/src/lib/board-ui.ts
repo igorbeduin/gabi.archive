@@ -115,12 +115,28 @@ export function syncCount(field: HTMLInputElement | HTMLTextAreaElement): void {
 
 const toastTimers = new WeakMap<HTMLElement, number>();
 
+/**
+ * Estado do toast (#403): `success` para o que deu certo ou só informa, `error` para o que falhou
+ * ou foi recusado e pede uma ação. A cor é a mesma nos dois (fundo preto do tema "Colagem", #541);
+ * o estado vai só em `data-state`. A região viva é educada desde o carregamento
+ * (`role="status" aria-live="polite"` no markup) e não muda por mensagem: o VoiceOver e o JAWS
+ * guardam a politeness de quando registraram a região, e trocar o `aria-live` antes do texto não é
+ * anunciado de forma confiável.
+ */
+export type ToastState = 'success' | 'error';
+
 /** `durationMs` maior para avisos que a pessoa precisa ler (ex.: o que falhou no save). */
-export function showToast(root: HTMLElement, message: string, durationMs = 2600): void {
+export function showToast(
+  root: HTMLElement,
+  message: string,
+  state: ToastState,
+  durationMs = 2600
+): void {
   const toast = root.querySelector('[data-toast]');
   if (!(toast instanceof HTMLElement)) {
     return;
   }
+  toast.dataset.state = state;
   // Toast em popover (quadros com modal, #379): sobe para a camada de cima, acima do modal aberto.
   if (toast.hasAttribute('popover') && typeof toast.showPopover === 'function') {
     if (toast.matches(':popover-open')) {

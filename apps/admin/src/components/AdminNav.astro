@@ -70,7 +70,8 @@ const initialOf = (label: string): [string, string] => [label.slice(0, 1), label
           <p class="admin-nav__group-label" id={`admin-nav-${group.id}`}>
             {group.label}
           </p>
-          <ul class="admin-nav__list" aria-labelledby={`admin-nav-${group.id}`}>
+          {/* `role="list"`: o Safari tira o papel de lista do `ul` com `list-style: none` (#403). */}
+          <ul class="admin-nav__list" role="list" aria-labelledby={`admin-nav-${group.id}`}>
             {group.items.map((item) => {
               const active = isActive(item);
               return (
@@ -86,8 +87,9 @@ const initialOf = (label: string): [string, string] => [label.slice(0, 1), label
                 </li>
               );
             })}
+            {/* "Métricas" (#162): `hidden` no `<li>`, não no link; um item vazio contaria na lista (#403). */}
             {group.id === 'maintenance' && (
-              <li>
+              <li hidden>
                 <a
                   class="admin-nav__link"
                   data-nav="metrics"
@@ -95,7 +97,6 @@ const initialOf = (label: string): [string, string] => [label.slice(0, 1), label
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Métricas (abre em nova aba)"
-                  hidden
                 >
                   <span class="admin-nav__label"><span class="admin-nav__initial">M</span>étricas</span>
                   <svg class="admin-nav__icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
@@ -127,14 +128,15 @@ const initialOf = (label: string): [string, string] => [label.slice(0, 1), label
   import { metricsHref } from '../lib/metrics-link';
 
   // Item "Métricas" (#162): a URL vem da var METRICS_URL pela Function, atrás do Access.
-  // Sem URL válida, o item continua escondido. `data-ready` marca que a decisão foi tomada.
+  // Sem URL válida, o item (o `<li>`) continua escondido. `data-ready` marca que a decisão foi tomada.
   async function showMetricsLink(link: HTMLAnchorElement): Promise<void> {
     try {
       const res = await fetch('/api/metrics-link');
       const href = res.ok ? metricsHref(((await res.json()) as { url?: unknown }).url) : null;
-      if (href) {
+      const item = link.closest('li');
+      if (href && item) {
         link.href = href;
-        link.hidden = false;
+        item.hidden = false;
       }
     } catch {
       // Sem a rota, sem link: o resto do painel não depende dele.

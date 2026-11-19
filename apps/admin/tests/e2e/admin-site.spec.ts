@@ -81,6 +81,8 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
 
     await page.locator('[data-action="save"]').click();
     await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    // Estado do toast (#403).
+    await expect(page.locator('[data-toast]')).toHaveAttribute('data-state', 'success');
     await expect(page.locator('[data-action="save"]')).toBeDisabled();
 
     expect(calls.puts).toHaveLength(1);
@@ -300,8 +302,34 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await page.locator('[data-field="site.description-en"]').fill('Digital portfolio');
     await page.locator('[data-action="save"]').click();
     await expect(page.locator('[data-toast]')).toContainText('O site.json mudou em outra aba');
+    // Estado do toast (#403).
+    await expect(page.locator('[data-toast]')).toHaveAttribute('data-state', 'error');
     expect(calls.puts).toHaveLength(1);
     await expect(page.locator('[data-action="save"]')).toBeEnabled();
+  });
+
+  test('o toast é uma região viva educada fixa: o estado muda, a politeness não (#403)', async ({
+    page,
+  }) => {
+    // O mock guarda a versão do primeiro GET: o 1º save entra, o 2º é recusado (outra aba).
+    await mockSiteApi(page);
+    await page.goto('/admin/site');
+    const toast = page.locator('[data-toast]');
+    // Desde o carregamento: o VoiceOver e o JAWS guardam a politeness de quando registraram a região.
+    await expect(toast).toHaveAttribute('role', 'status');
+    await expect(toast).toHaveAttribute('aria-live', 'polite');
+
+    await page.locator('[data-field="site.description-en"]').fill('Digital portfolio');
+    await page.locator('[data-action="save"]').click();
+    await expect(toast).toContainText('Salvo no R2');
+    await expect(toast).toHaveAttribute('data-state', 'success');
+    await expect(toast).toHaveAttribute('aria-live', 'polite');
+
+    await page.locator('[data-field="site.description-en"]').fill('Digital portfolio, again');
+    await page.locator('[data-action="save"]').click();
+    await expect(toast).toContainText('O site.json mudou em outra aba');
+    await expect(toast).toHaveAttribute('data-state', 'error');
+    await expect(toast).toHaveAttribute('aria-live', 'polite');
   });
 
   test('an edit typed while saving keeps Salvar enabled', async ({ page }) => {

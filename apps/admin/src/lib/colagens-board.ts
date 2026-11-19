@@ -20,7 +20,7 @@ import {
   dialogNavMarkup,
   dialogOrderMarkup,
 } from './admin-dialog';
-import { escapeHtml, showToast, uniqueId } from './board-ui';
+import { escapeHtml, showToast, type ToastState, uniqueId } from './board-ui';
 import { uploadColagensPiece } from './colagens-upload';
 import {
   countListChanges,
@@ -161,7 +161,8 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   const r2StatusEl = root.querySelector('[data-r2-status]');
   const searchInput = root.querySelector('[data-search-input]');
 
-  const toast = (message: string, durationMs?: number) => showToast(root, message, durationMs);
+  const toast = (message: string, state: ToastState, durationMs?: number) =>
+    showToast(root, message, state, durationMs);
 
   function changeCount(): number {
     return manifest && baseline ? countListChanges(baseline, manifest) : 0;
@@ -268,7 +269,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     }
     manifest = { ...manifest, order: next };
     refresh();
-    toast('Ordem atualizada.');
+    toast('Ordem atualizada.', 'success');
   }
 
   function step(dir: -1 | 1, action: string) {
@@ -306,7 +307,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     };
     refresh();
     openPiece(id);
-    toast('Preencha os dados e envie o arquivo.');
+    toast('Preencha os dados e envie o arquivo.', 'success');
   }
 
   function deleteOpenPiece() {
@@ -324,7 +325,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     manifest = { ...manifest, order: manifest.order.filter((entry) => entry !== item.id), items };
     dialog.close();
     refresh();
-    toast('Peça removida da lista. Salve para gravar.');
+    toast('Peça removida da lista. Salve para gravar.', 'success');
   }
 
   async function save() {
@@ -337,7 +338,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       return item ? isPendingPiece(item) : false;
     });
     if (pending) {
-      toast('Envie o arquivo de cada peça nova antes de salvar.');
+      toast('Envie o arquivo de cada peça nova antes de salvar.', 'error');
       return;
     }
     saving = true;
@@ -379,7 +380,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       renderDialog();
     }
     refresh();
-    toast('Arquivo enviado.');
+    toast('Arquivo enviado.', 'success');
   }
 
   async function loadFromR2() {
@@ -471,7 +472,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     try {
       await replaceFile(item, file);
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Falha no upload.');
+      toast(err instanceof Error ? err.message : 'Falha no upload.', 'error');
     }
   });
 

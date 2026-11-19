@@ -46,9 +46,13 @@ export function mountMediaCleanup(root: HTMLElement): void {
     render();
     try {
       orphans = (await fetchOrphanMedia()).orphans;
-      showToast(root, orphans.length ? `${orphans.length} órfão(s) encontrados.` : 'Nenhum órfão.');
+      showToast(
+        root,
+        orphans.length ? `${orphans.length} órfão(s) encontrados.` : 'Nenhum órfão.',
+        'success'
+      );
     } catch (err) {
-      showToast(root, err instanceof Error ? err.message : 'Falha ao listar o bucket.');
+      showToast(root, err instanceof Error ? err.message : 'Falha ao listar o bucket.', 'error');
     } finally {
       busy = false;
       render();
@@ -81,6 +85,7 @@ export function mountMediaCleanup(root: HTMLElement): void {
         left.length
           ? `${deleted} apagado(s); ${left.length} ficaram (em uso agora ou com erro).`
           : `${deleted} apagado(s).`,
+        left.length ? 'error' : 'success',
         10000
       );
     } finally {

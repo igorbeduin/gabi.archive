@@ -96,6 +96,8 @@ for (const screen of SCREENS) {
     for (const [group, items] of Object.entries(GROUPS)) {
       const list = nav.getByRole('list', { name: group });
       await expect(list).toBeVisible();
+      // Explícito: o Safari tira o papel de lista do `ul` sem marcador (#403).
+      await expect(list).toHaveAttribute('role', 'list');
       await expect(list.getByRole('link')).toHaveText(items);
     }
 

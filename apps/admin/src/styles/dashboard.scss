@@ -139,11 +139,6 @@ $admin-beta-notice-wrapped-height: calc(
   list-style: none;
 }
 
-// O item "Métricas" (#162) nasce `hidden`: a linha dele some junto.
-.admin-nav__list li:has(> [hidden]) {
-  display: none;
-}
-
 .admin-nav__link,
 .admin-nav__site {
   position: relative;
@@ -161,10 +156,6 @@ $admin-beta-notice-wrapped-height: calc(
 .admin-nav__link {
   font-size: 1.35rem;
   letter-spacing: -0.04em;
-}
-
-.admin-nav__link[hidden] {
-  display: none;
 }
 
 .admin-nav__site:hover {

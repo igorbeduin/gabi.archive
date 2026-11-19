@@ -459,7 +459,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
     } catch (err) {
       setR2Status(root.querySelector('[data-r2-status]'), false);
       const message = err instanceof Error ? err.message : 'erro de rede';
-      formEl.innerHTML = `<div class="board__error">Não foi possível carregar o <code>site.json</code> do R2 (${escapeHtml(message)}). <button type="button" data-action="retry">Tentar de novo</button></div>`;
+      formEl.innerHTML = `<div class="board__error">Não foi possível carregar o <code>site.json</code> do R2 (${escapeHtml(message)}). <button type="button" class="board__btn" data-action="retry">Tentar de novo</button></div>`;
     }
   }
 
@@ -481,7 +481,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
               ? SITE_STALE_ERROR
               : err.message
             : saveErrorMessage(err);
-        showToast(root, message, 5000);
+        showToast(root, message, 'error', 5000);
         return;
       }
       saved = next;
@@ -489,7 +489,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
       if (config) {
         config.updatedAt = next.updatedAt;
       }
-      showToast(root, SAVED_TOAST);
+      showToast(root, SAVED_TOAST, 'success');
     } finally {
       saving = false;
       sync();

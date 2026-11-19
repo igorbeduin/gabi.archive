@@ -3,7 +3,7 @@
  * #412): o que eles fazem igual no DOM. A lógica pura fica em `./data-table`.
  */
 import { reindexDatabase } from './admin-api';
-import { leftoverMediaToast, moveId, SAVED_TOAST } from './board-ui';
+import { leftoverMediaToast, moveId, SAVED_TOAST, type ToastState } from './board-ui';
 import { neighborId, positionLabel, saveLabel, unsavedLabel } from './data-table';
 import { reindexAfterSave } from './index-update';
 
@@ -100,11 +100,14 @@ export function stepInDialog(
   visible: readonly string[],
   id: string,
   dir: -1 | 1,
-  toast: (message: string) => void
+  toast: (message: string, state: ToastState) => void
 ): string | null {
   const next = neighborId(order, new Set(visible), id, dir);
   if (!next) {
-    toast(dir < 0 ? 'Esta é a primeira peça da lista.' : 'Esta é a última peça da lista.');
+    toast(
+      dir < 0 ? 'Esta é a primeira peça da lista.' : 'Esta é a última peça da lista.',
+      'success'
+    );
   }
   return next;
 }
@@ -126,7 +129,7 @@ export async function saveAndPrune<T>(
   current: T,
   write: (saved: T) => Promise<void>,
   prune: (saved: T) => Promise<string[]>,
-  toast: (message: string, durationMs?: number) => void
+  toast: (message: string, state: ToastState, durationMs?: number) => void
 ): Promise<RetryPending | null> {
   const saved = structuredClone(current);
   let step: 'write' | 'index' | 'prune' = 'write';
@@ -140,11 +143,12 @@ export async function saveAndPrune<T>(
     const leftover = await prune(saved);
     toast(
       leftover.length ? leftoverMediaToast(leftover) : SAVED_TOAST,
+      leftover.length ? 'error' : 'success',
       leftover.length ? 10000 : undefined
     );
     return leftover.length > 0 ? 'retry' : 'none';
   } catch (err) {
-    toast(err instanceof Error ? err.message : 'Falha ao salvar.');
+    toast(err instanceof Error ? err.message : 'Falha ao salvar.', 'error');
     if (step === 'write') {
       return null;
     }

@@ -26,6 +26,8 @@ test('com METRICS_URL: o item "Métricas" aparece e abre o painel em nova aba', 
     name: /^Métricas/,
   });
   await expect(link).toBeVisible();
+  // O `hidden` sai do `<li>` (#403): a lista ganha o item.
+  await expect(page.getByRole('list', { name: 'Manutenção' }).getByRole('listitem')).toHaveCount(2);
   await expect(link).toHaveAttribute('href', GRAFANA);
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -38,6 +40,9 @@ test('sem METRICS_URL: nenhum item "Métricas"', async ({ page }) => {
   await expect(page.locator('[data-metrics-link]')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByRole('link', { name: /^Métricas/ })).toHaveCount(0);
   await expect(page.locator('[data-metrics-link]')).toBeHidden();
+  // `hidden` no `<li>`, não só no link: um item vazio contaria na lista (#403).
+  await expect(page.locator('li:has(> [data-metrics-link])')).toHaveAttribute('hidden', '');
+  await expect(page.getByRole('list', { name: 'Manutenção' }).getByRole('listitem')).toHaveCount(1);
 });
 
 test('URL fora da allowlist não vira item, mesmo vinda da rota', async ({ page }) => {

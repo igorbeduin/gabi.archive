@@ -27,6 +27,7 @@ Restrições:
 - **Navegação do `ClientRouter` que cruza idioma** (Voltar até antes de uma troca, link entre idiomas) é cancelada em `astro:before-preparation` e refeita como carga completa.
 - **Escolha manual:** o seletor (`ui/LocaleSwitch`, no canto do "voltar", dentro do wrapper persistido) grava `gabi-locale` (1 ano, `SameSite=Lax`) e navega com recarga para a mesma página no outro idioma. Os hrefs dele acompanham a rota a cada `astro:page-load`.
 - **Strings de UI** num dicionário só, `apps/web/src/lib/i18n.ts` (`ui(locale)`), junto dos helpers de caminho (`localizePath`, `stripLocale`, `isHomePath`). Textos que scripts trocam em runtime (música, "salvar imagem") vêm do SSR em `data-label-*`.
+- **Caminhos sem idioma** (*Atualização 18/11/2026, #547*): `isLocaleNeutralPath` (`apps/web/src/lib/i18n.ts`) cobre `/_…`, `/robots.txt` e `/sitemap.xml`, que não são redirecionados para `/en` nem levam o `Vary: Accept-Language, Cookie`; o `/robots.txt` e o `/sitemap.xml` respondem com cache público (`public, max-age=3600`).
 - **SEO:** `<html lang>` (`pt-BR` / `en`), canonical na URL do idioma da página, `hreflang` `pt`, `en` e `x-default` (a URL sem prefixo, que decide pelo navegador), `og:locale` + `og:locale:alternate`. A 404 sai com `noindex` e sem alternates.
 
 ## Consequências

@@ -3,22 +3,25 @@
  * Defaults (nome, descrição, autoria, imagem de OG) vêm de `site.json` no
  * banco de mídia — ADR 010. O Layout resolve o documento e passa aqui.
  */
-import { type ResolvedSiteConfig, resolveMediaUrl } from '@gabi/catalog';
-import { LOCALES, localizePath, ogLocaleOf } from '../../../lib/i18n';
+import { type ContactInfo, type ResolvedSiteConfig, resolveMediaUrl } from '@gabi/catalog';
+import { htmlLangOf, LOCALES, localizePath, ogLocaleOf } from '../../../lib/i18n';
 import { jsonLdSafe } from '../../../lib/json-ld';
 import { resolveOgImage } from '../../../lib/og-image';
+import { buildStructuredData } from '../../../lib/structured-data';
 
 interface Props {
   title: string;
   /** Already in the page's locale (`localizeDocument`). */
   site: ResolvedSiteConfig['site'];
+  /** Contato do `site.json`: e-mail e links públicos da autora no JSON-LD (#547). */
+  contact?: ContactInfo;
   description?: string;
   image?: string;
   type?: 'website' | 'article';
   noindex?: boolean;
 }
 
-const { title, site, description, image, type = 'website', noindex = false } = Astro.props;
+const { title, site, contact, description, image, type = 'website', noindex = false } = Astro.props;
 
 const pageDescription = description || site.description;
 const { locale } = Astro.locals;
@@ -41,19 +44,20 @@ const fullTitle = site.titleTemplate.includes('%s')
 const rawImage = image || site.ogImage;
 const ogImage = resolveOgImage(rawImage, Astro.site, resolveMediaUrl);
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': type === 'article' ? 'CreativeWork' : 'WebSite',
-  name: fullTitle,
+// `WebSite` com o nome do site (não o título da aba) ou, no case, `CreativeWork` (#547).
+const jsonLd = buildStructuredData({
+  type,
+  site,
+  contact,
+  title,
   description: pageDescription,
   url: canonicalURL.toString(),
+  homeUrl: new URL(localizePath('/', locale), Astro.site).toString(),
+  aboutUrl: new URL(localizePath('/about', locale), Astro.site).toString(),
   image: ogImage,
-  author: {
-    '@type': 'Person',
-    name: site.author.name,
-    jobTitle: site.author.jobTitle,
-  },
-};
+  siteImage: resolveOgImage(site.ogImage, Astro.site, resolveMediaUrl),
+  inLanguage: htmlLangOf(locale, site.locale),
+});
 ---
 
 <title>{fullTitle}</title>

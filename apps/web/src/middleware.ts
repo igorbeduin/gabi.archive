@@ -7,7 +7,7 @@ import {
   DbUnavailableError,
   httpDbReader,
 } from '@gabi/catalog/fetch';
-import { LOCALE_COOKIE, localeFromPath, localeRedirect } from './lib/i18n';
+import { isLocaleNeutralPath, LOCALE_COOKIE, localeFromPath, localeRedirect } from './lib/i18n';
 import {
   countingBucket,
   firstPass,
@@ -67,7 +67,7 @@ export const onRequest = defineMiddleware((context, next) => {
       const response = await next();
       // Sem prefixo, a mesma URL pode responder EN (redirect) ou PT conforme o
       // navegador e o cookie: nenhum cache compartilhado pode guardar o PT.
-      if (context.locals.locale === 'pt' && !context.url.pathname.startsWith('/_')) {
+      if (context.locals.locale === 'pt' && !isLocaleNeutralPath(context.url.pathname)) {
         response.headers.append('vary', 'Accept-Language, Cookie');
         if (!response.headers.has('cache-control')) {
           response.headers.set('cache-control', 'private');

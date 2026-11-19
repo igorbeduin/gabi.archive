@@ -21,6 +21,16 @@ export function toLocaleOrNull(value: string | null | undefined): Locale | null 
   return value === 'pt' || value === 'en' ? value : null;
 }
 
+/**
+ * Caminhos sem idioma: os internos (`/_…`) e os arquivos para buscadores (#547). Não são
+ * redirecionados para `/en` nem variam com `Accept-Language`.
+ */
+const LOCALE_NEUTRAL_PATHS: ReadonlySet<string> = new Set(['/robots.txt', '/sitemap.xml']);
+
+export function isLocaleNeutralPath(pathname: string): boolean {
+  return pathname.startsWith('/_') || LOCALE_NEUTRAL_PATHS.has(pathname);
+}
+
 /** `/en` and `/en/…` are English; everything else is Portuguese. */
 export function localeFromPath(pathname: string): Locale {
   return pathname === EN_PREFIX || pathname.startsWith(`${EN_PREFIX}/`) ? 'en' : 'pt';
@@ -93,7 +103,7 @@ export function localeRedirect(input: {
   cookie?: string | null;
   acceptLanguage?: string | null;
 }): string | null {
-  if (localeFromPath(input.pathname) !== DEFAULT_LOCALE || input.pathname.startsWith('/_')) {
+  if (localeFromPath(input.pathname) !== DEFAULT_LOCALE || isLocaleNeutralPath(input.pathname)) {
     return null;
   }
   const target = toLocaleOrNull(input.cookie) ?? preferredLocale(input.acceptLanguage);

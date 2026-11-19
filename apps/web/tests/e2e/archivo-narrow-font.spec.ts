@@ -68,3 +68,68 @@ test('textos do Sobre mim em Archivo Narrow com -0,05em do próprio tamanho; ini
   expect(pixel.family.startsWith('"PF Pixel Script"')).toBe(true);
   expect(pixel.spacing, 'inicial: letter-spacing').toBeCloseTo(-0.05 * pixel.size, 1);
 });
+
+// O `:where(body *)` devolve o -5% a cada elemento (#351), então um espaçamento próprio só vale no
+// elemento que o declara (#456): se o texto está num filho, o filho volta ao -5% sem aviso. Aqui,
+// dentro de todo bloco com espaçamento próprio, nenhum texto pode estar no -5%. Os campos de
+// formulário (ferramentas de edição e Debug) ficam com o `normal` do navegador.
+const spacingPages = [
+  '/',
+  '/about',
+  '/colagens',
+  '/branding',
+  '/showcase/leticia-piercer',
+  '/rota-que-nao-existe',
+];
+
+for (const path of spacingPages) {
+  test(`${path}: espaçamento próprio chega ao texto e campos ficam com o normal`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const result = await page.evaluate(() => {
+      const describe = (el: Element) => [el.tagName.toLowerCase(), ...el.classList].join('.');
+      // Espaçamento em fração do próprio tamanho; `null` para `normal`.
+      const ratio = (el: Element) => {
+        const css = getComputedStyle(el);
+        const spacing = Number.parseFloat(css.letterSpacing);
+        const size = Number.parseFloat(css.fontSize);
+        return Number.isNaN(spacing) || !size ? null : spacing / size;
+      };
+      const isBody = (value: number | null) => value !== null && Math.abs(value + 0.05) < 0.005;
+      const hasOwnText = (el: Element) =>
+        [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim());
+
+      const lost: string[] = [];
+      for (const block of document.querySelectorAll('body *')) {
+        const own = ratio(block);
+        if (own === null || isBody(own)) {
+          continue;
+        }
+        for (const child of block.querySelectorAll('*')) {
+          if (hasOwnText(child) && isBody(ratio(child))) {
+            lost.push(`${describe(block)} (${own.toFixed(3)}em) > ${describe(child)}`);
+          }
+        }
+      }
+      const fields = [...document.querySelectorAll('input, textarea, select')]
+        .filter((el) => getComputedStyle(el).letterSpacing !== 'normal')
+        .map(describe);
+      return { lost, fields };
+    });
+    expect(result.lost, 'texto no -5% dentro de bloco com espaçamento próprio').toEqual([]);
+    expect(result.fields, 'campo de formulário sem o letter-spacing normal').toEqual([]);
+  });
+}
+
+test('a Home tem campos (HUD do Debug) e eles ficam com o letter-spacing normal', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const fields = page.locator('input, textarea, select');
+  expect(await fields.count()).toBeGreaterThan(0);
+  expect(
+    await fields.first().evaluate((el) => getComputedStyle(el).letterSpacing),
+    'campo da Home'
+  ).toBe('normal');
+});

@@ -76,6 +76,19 @@ export function focusRow(list: HTMLElement, id: string | null): void {
   (button ?? list).focus();
 }
 
+/**
+ * Depois de um upload que redesenhou o modal, devolve o foco ao campo de arquivo `selector` (#459):
+ * o HTML novo troca o campo usado e o foco cai no `body`, e quem usa o teclado perde o lugar.
+ * Só age quando o foco se perdeu; quem já foi para outro lugar durante o envio fica onde está.
+ */
+export function refocusFileField(dialogBody: HTMLElement, selector: string): void {
+  const active = document.activeElement;
+  if (active && active !== document.body) {
+    return;
+  }
+  dialogBody.querySelector<HTMLElement>(`${selector}:not(:disabled)`)?.focus();
+}
+
 /** ↑ ↓ do modal: a ordem nova, com o "Posição N de M" já atualizado; `null` se não andou. */
 export function moveInDialog(
   dialogBody: HTMLElement,

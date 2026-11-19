@@ -86,6 +86,7 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
+  refocusFileField,
   requireEl,
   rowAfterRemoval,
   setR2Status,
@@ -528,6 +529,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const showcase = caseFor(item);
     showcase.videoPreview = key;
     renderDialog();
+    refocusFileField(dialogBodyEl, '[data-field="hover-file"]');
     refresh();
     toast('Hover enviado.', 'success');
   }
@@ -552,6 +554,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const showcase = caseFor(item);
     showcase.media = [...showcase.media, newShowcaseMedia(type, src, size, formats)];
     renderDialog();
+    refocusFileField(dialogBodyEl, '[data-action="add-media"]');
     refresh();
     toast('Anexo enviado.', 'success');
   }

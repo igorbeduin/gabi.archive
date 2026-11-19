@@ -169,3 +169,44 @@ test.describe('Admin still upload (#41, #196)', () => {
     ]);
   });
 });
+
+/**
+ * #459 — o upload redesenha o modal (Colagens, Branding, Trabalhos), e o foco caía no `body`.
+ * Quem usa o teclado chega ao campo de arquivo com Tab (aqui `focus()`) e escolhe o arquivo; depois
+ * do aviso de fim, o foco tem de estar de novo nesse campo, dentro do modal aberto.
+ */
+test.describe('Admin: o foco volta ao campo de arquivo depois do upload no modal (#459)', () => {
+  const boards = [
+    {
+      name: 'Colagens',
+      path: '/admin/colagens',
+      field: '[data-field="file"]',
+      done: 'Arquivo enviado',
+    },
+    {
+      name: 'Branding, hover',
+      path: '/admin/branding',
+      field: '[data-field="hover-file"]',
+      done: 'Hover enviado',
+    },
+    {
+      name: 'Trabalhos, anexo',
+      path: '/admin/trabalhos',
+      field: '[data-action="add-media"]',
+      done: 'Anexo enviado',
+    },
+  ];
+  for (const board of boards) {
+    test(board.name, async ({ page }) => {
+      await openBoard(page, board.path);
+      await page.locator('[data-list] [data-action="select"]').first().click();
+      const field = page.locator(`dialog[open] ${board.field}`);
+      await field.focus();
+      await field.setInputFiles({ name: 'foco.png', mimeType: 'image/png', buffer: TINY_PNG });
+      await expect(page.locator('[data-toast]')).toContainText(board.done, {
+        timeout: UPLOAD_DONE_TIMEOUT,
+      });
+      await expect(field).toBeFocused();
+    });
+  }
+});

@@ -202,6 +202,19 @@ test.describe('Admin Música (/admin/music), tabela + modal (#413)', () => {
     expect(calls.deletes).toEqual([]);
   });
 
+  test('"Trocar arquivo" no modal devolve o foco ao campo de arquivo (#459)', async ({ page }) => {
+    await mockMusicApi(page, musicFixture);
+    await page.goto('/admin/music');
+    await page.locator('[data-action="select"][data-id="kawaii-8bit"]').click();
+
+    // Quem usa o teclado chega ao campo com Tab e escolhe o arquivo; o modal é redesenhado.
+    const field = dialog(page).locator('[data-field="file"]');
+    await field.focus();
+    await field.setInputFiles({ name: 'troca.mp3', mimeType: 'audio/mpeg', buffer: SILENCE });
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo trocado');
+    await expect(field).toBeFocused();
+  });
+
   test('uploads tracks, reads the duration and saves the playlist', async ({ page }) => {
     const calls = await mockMusicApi(page, null);
     await page.goto('/admin/music');

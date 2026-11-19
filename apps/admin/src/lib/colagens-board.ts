@@ -38,6 +38,7 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
+  refocusFileField,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -378,6 +379,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     // A prévia aparece e o rótulo do campo passa de "Enviar arquivo" para "Trocar arquivo".
     if (item.id === selectedId) {
       renderDialog();
+      refocusFileField(dialogBodyEl, '[data-field="file"]');
     }
     refresh();
     toast('Arquivo enviado.', 'success');

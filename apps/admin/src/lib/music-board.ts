@@ -30,6 +30,7 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
+  refocusFileField,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -414,6 +415,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
         }
         if (track.id === selectedId) {
           renderDialog();
+          refocusFileField(dialogBodyEl, '[data-field="file"]');
         }
         refresh();
         toast('Arquivo trocado. Salve para publicar.', 'success');

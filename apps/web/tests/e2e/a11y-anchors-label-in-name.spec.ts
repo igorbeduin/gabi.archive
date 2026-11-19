@@ -11,7 +11,12 @@ import { expect, type Page, test } from './fixtures/test';
  *    no axe e fica fora do `a11y.spec.ts`; aqui ela roda sozinha.
  *
  * O player de música só aparece com playlist: a spec responde o manifesto e o
- * áudio, com a preferência "pausado" para o botão mostrar "MÚSICA OFF".
+ * áudio, com a preferência "pausado". Desde o #539 o botão é um alto-falante
+ * pixel: "música off" fica no DOM só para o leitor de tela (`visually-hidden`),
+ * a regra do axe não se aplica a ele (não há texto visível), e o nome continua
+ * começando por esse texto ("Música off, tocar música"). O globo do idioma
+ * tira o nome do conteúdo ("English"), sem `aria-label`; as siglas visíveis são
+ * `aria-hidden`.
  */
 const ROUTES = [
   '/',
@@ -68,7 +73,10 @@ async function labelMismatches(page: Page) {
   return results.violations.flatMap((v) => v.nodes.map((n) => n.html));
 }
 
-/** O nome acessível começa pelo texto visível (sem o que é `aria-hidden`), sem ligar para a caixa. */
+/**
+ * O nome acessível começa pelo texto do controle (sem o que é `aria-hidden`; o que é só para o
+ * leitor de tela conta), sem ligar para a caixa.
+ */
 async function nameStartsWithVisibleText(page: Page, selector: string) {
   const control = page.locator(selector);
   const visible = await control.evaluate((el) => {
@@ -118,16 +126,17 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
     });
   }
 
-  test('item atual do menu e idioma atual são <span aria-current>', async ({ page }) => {
+  test('item atual do menu é <span aria-current>; o idioma é um link só, para o outro', async ({
+    page,
+  }) => {
     await page.goto('/about');
     const current = page.locator('#nav-drawer [data-nav-href="/about"]');
     await expect(current).toHaveJSProperty('localName', 'span');
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current).not.toHaveAttribute('tabindex');
 
-    const locale = page.locator('[data-locale-switch] [data-locale-option="pt"]');
-    await expect(locale).toHaveJSProperty('localName', 'span');
-    await expect(locale).toHaveAttribute('aria-current', 'true');
+    // Globo do #539: só o link para o outro idioma; o atual é a sigla `aria-hidden` dentro dele.
+    await expect(page.locator('[data-locale-switch] [data-locale-option="pt"]')).toHaveCount(0);
     await expect(page.locator('[data-locale-switch] [data-locale-option="en"]')).toHaveAttribute(
       'href',
       '/en/about'

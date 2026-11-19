@@ -19,12 +19,20 @@
   pointer-events: none;
   user-select: none;
 
-  // No celular a fileira fica perto da flor do menu (#364): selo menor e mais junto do "voltar".
+  // No celular a fileira fica perto da flor do menu (#364): selo menor e mais junto do "voltar",
+  // a 0,5rem dele (o vão da fileira é o `$corner-gap`, #539).
   @media (max-width: $bp-mobile) {
-    margin-right: -0.75rem;
+    margin-right: calc(0.5rem - #{$corner-gap});
     padding: 0.05rem 0.3rem;
     font-size: 0.625rem;
     letter-spacing: 0.04em;
+  }
+}
+
+// Tela de celular estreita: nem com o "voltar" só na seta o selo cabe fora da área da flor (#539).
+@media (max-width: $beta-badge-min) {
+  .beta-badge {
+    display: none;
   }
 }
 

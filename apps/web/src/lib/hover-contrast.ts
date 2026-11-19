@@ -1,8 +1,8 @@
 /**
- * Contraste dos controles do canto superior direito ("voltar" e música) sobre
- * a mídia de hover das listagens (#81).
+ * Contraste dos controles do canto superior direito ("voltar", idioma e
+ * música) sobre a mídia de hover das listagens (#81).
  *
- * Os dois controles ficam empilhados no mesmo canto, então compartilham uma
+ * Os controles ficam na mesma fileira do canto (#539), então compartilham uma
  * única amostra: a união dos retângulos visíveis. Cada controle recebe o
  * mesmo `data-hover-bg` (`dark` | `light`) e o CSS de cada um decide a cor.
  *

@@ -53,6 +53,24 @@ $nav-drawer-font-size:   clamp(1.5rem, 2.4vw, 46px);
 $nav-drawer-row-min: 1180px;
 // Área de toque confortável (#308): 44 px de altura por alvo.
 $touch-target-min: 44px;
+// Alvo mínimo de um controle com mouse (WCAG 2.5.8): o canto superior direito usa (#539).
+$target-size-min: 24px;
+// Canto superior direito (#539): voltar, idioma e música numa fileira, com este vão.
+$corner-gap: 0.75rem;
+// Até esta largura de tela (inclusive) o "voltar" mostra só a seta (#539): a fileira inteira
+// começaria dentro da área reservada da flor (#364). Medido no Chromium em 19/11/2026, com a
+// música visível (o pior caso) e "Voltar" (PT, o rótulo mais longo): a fileira inteira começa fora
+// da área a partir de 336 px de tela com as fontes do site e de 344 px com a fonte de fallback. O
+// corte fica 15 px acima, e a fileira inteira aparece a partir de 360 px. Rótulo novo, outra fonte
+// ou outro ícone no canto exige medir de novo.
+$corner-row-full-min: 359px;
+// No site beta o selo "BETA" (#515) entra na fileira, antes do "voltar", e a fileira inteira só cabe
+// fora da área da flor a partir de 378 px (389 px com a fonte de fallback; mesma medição, com a
+// música visível). Até este corte o "voltar" do beta fica só com a seta.
+$corner-row-beta-full-min: 399px;
+// Com o "voltar" só na seta, a fileira com o selo cabe a partir de 332 px (338 px com a fonte de
+// fallback). Até este corte o selo some: o celular de 320 px não tem lugar para ele.
+$beta-badge-min: 349px;
 // Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no
 // Lightbox (Figma, `image 2`, 135 × 69).
 $archive-label-radius: 8px;

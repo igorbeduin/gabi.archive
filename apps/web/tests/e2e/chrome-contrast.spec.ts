@@ -6,7 +6,8 @@ import { settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 /**
- * Contraste dos controles fixos do canto (VOLTAR, PT/EN, MÚSICA) sobre qualquer fundo (#393).
+ * Contraste dos controles fixos do canto (VOLTAR, globo do idioma, MÚSICA) sobre qualquer fundo
+ * (#393), com os ícones pixel do #539.
  *
  * A métrica é a da issue: no recorte de cada controle, o glifo (média dos 6% de pixels mais
  * escuros) contra o que está colado nele (média dos 6% mais claros: fundo ou contorno). Sem o
@@ -124,8 +125,7 @@ async function measure(
 
 const controls = (page: Page) => ({
   VOLTAR: page.locator('#return-button'),
-  PT: page.locator('[data-locale-option="pt"]'),
-  EN: page.locator('[data-locale-option="en"]'),
+  IDIOMA: page.locator('[data-locale-switch] [data-locale-option]'),
   MÚSICA: page.locator('[data-music-toggle]'),
 });
 
@@ -155,7 +155,7 @@ test.describe('Contraste dos controles do canto (#393)', () => {
     await mockMusic(page);
   });
 
-  test('VOLTAR, PT, EN e MÚSICA ficam legíveis sobre a mídia escura', async ({ page }) => {
+  test('VOLTAR, IDIOMA e MÚSICA ficam legíveis sobre a mídia escura', async ({ page }) => {
     await serveDarkLangart(page);
     await openLangart(page);
     await expectReadable(page);
@@ -172,7 +172,7 @@ test.describe('Contraste dos controles do canto (#393)', () => {
     expect(ratio, `VOLTAR sem contorno: ${ratio.toFixed(2)}:1`).toBeLessThan(MIN_CONTRAST);
   });
 
-  test('VOLTAR, PT, EN e MÚSICA ficam legíveis sobre a mídia cinza média', async ({ page }) => {
+  test('VOLTAR, IDIOMA e MÚSICA ficam legíveis sobre a mídia cinza média', async ({ page }) => {
     // O PNG padrão do fixture é rgb(128,128,128): derruba o `mix-blend-mode: difference`.
     await openLangart(page);
     await expectReadable(page);
@@ -181,9 +181,9 @@ test.describe('Contraste dos controles do canto (#393)', () => {
   test('foco e hover mantêm o contraste sobre a mídia escura', async ({ page }) => {
     await serveDarkLangart(page);
     await openLangart(page);
-    const { VOLTAR, EN, MÚSICA } = controls(page);
+    const { VOLTAR, IDIOMA, MÚSICA } = controls(page);
 
-    for (const [name, locator] of Object.entries({ VOLTAR, EN, MÚSICA })) {
+    for (const [name, locator] of Object.entries({ VOLTAR, IDIOMA, MÚSICA })) {
       await tabTo(page, locator);
       expect(await locator.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
       await expect(locator).toHaveCSS('outline-style', 'solid');
@@ -194,7 +194,7 @@ test.describe('Contraste dos controles do canto (#393)', () => {
 
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
-    for (const [name, locator] of Object.entries({ EN, MÚSICA })) {
+    for (const [name, locator] of Object.entries({ IDIOMA, MÚSICA })) {
       await locator.hover();
       const ratio = await measure(page, locator);
       expect(ratio, `${name} com hover: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(

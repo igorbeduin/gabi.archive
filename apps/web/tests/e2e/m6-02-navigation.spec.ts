@@ -153,19 +153,24 @@ test.describe('Nav Menu flower size (unified across routes)', () => {
 });
 
 test.describe('Return Button visual update (M6-02)', () => {
-  test('text should render in upper case', async ({ page }) => {
+  // #539: a palavra do i18n sem caixa alta (diverge da prancha 11 por decisão do dono).
+  test('word keeps the i18n casing, with a pixel first letter', async ({ page }) => {
     await page.goto('/showcase/leticia-piercer');
 
-    const text = page.locator('#return-button .return-button__text');
-    await expect(text).toHaveCSS('text-transform', 'uppercase');
+    const word = page.locator('#return-button .return-button__word');
+    await expect(word).toHaveText('Voltar');
+    await expect(word).toHaveCSS('text-transform', 'none');
+    await expect(page.locator('#return-button .return-button__pixel')).toHaveText('V');
   });
 
-  test('arrow should be a CSS triangle, not the old arrow glyph', async ({ page }) => {
+  test('arrow should be a pixel SVG triangle, not the old arrow glyph', async ({ page }) => {
     await page.goto('/showcase/leticia-piercer');
 
-    const arrow = page.locator('#return-button .return-button__arrow');
-    await expect(arrow).toHaveText('');
-    await expect(arrow).toHaveCSS('border-right-style', 'solid');
+    const arrow = page.locator('#return-button svg.return-button__arrow');
+    await expect(arrow).toHaveAttribute('viewBox', '0 0 4 7');
+    await expect(arrow).toHaveAttribute('shape-rendering', 'crispEdges');
+    await expect(arrow).toHaveAttribute('aria-hidden', 'true');
+    await expect(arrow.locator('path')).toHaveAttribute('fill', 'currentColor');
   });
 
   test('should be hidden on Home and visible on other routes', async ({ page }) => {

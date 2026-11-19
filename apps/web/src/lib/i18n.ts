@@ -138,7 +138,7 @@ export type NavKey =
 export type UiStrings = {
   nav: Record<NavKey, NavLabel>;
   navMenu: { open: string; dialog: string; main: string };
-  returnButton: { text: string; label: string };
+  returnButton: { label: string };
   skipLink: string;
   /** Selo do site beta (#515). */
   betaBadge: string;
@@ -206,7 +206,7 @@ export const UI: Record<Locale, UiStrings> = {
       dialog: 'Menu de navegação',
       main: 'Navegação principal',
     },
-    returnButton: { text: 'voltar', label: 'Voltar' },
+    returnButton: { label: 'Voltar' },
     skipLink: 'Pular para o conteúdo',
     betaBadge: 'beta',
     newTab: '(abre em nova aba)',
@@ -279,7 +279,7 @@ export const UI: Record<Locale, UiStrings> = {
       dialog: 'Navigation menu',
       main: 'Main navigation',
     },
-    returnButton: { text: 'back', label: 'Back' },
+    returnButton: { label: 'Back' },
     skipLink: 'Skip to content',
     betaBadge: 'beta',
     newTab: '(opens in a new tab)',

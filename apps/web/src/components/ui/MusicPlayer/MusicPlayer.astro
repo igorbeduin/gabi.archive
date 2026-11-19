@@ -1,18 +1,24 @@
 ---
 /**
- * MusicPlayer — controle global da música do site (#39).
+ * MusicPlayer — controle global da música do site (#39), um alto-falante pixel
+ * no fim da fileira do canto superior direito (#539).
  *
- * Fica num wrapper com `transition:persist` no `Layout`, então inicializa uma
- * vez e o áudio não reinicia ao trocar de rota. Lê a playlist do R2 em
- * runtime (`lib/music-player.ts`); sem faixas, ou com o R2 fora do ar, o
- * controle continua escondido.
+ * Fica na fileira com `transition:persist` do `Layout` (`.global-return`),
+ * então inicializa uma vez e o áudio não reinicia ao trocar de rota. Lê a
+ * playlist do R2 em runtime (`lib/music-player.ts`); sem faixas, ou com o R2
+ * fora do ar, o controle continua escondido e o idioma passa a ocupar o canto.
+ *
+ * Tocando, uma onda fica e a outra pisca; pausado ou esperando o gesto, um ×
+ * no lugar das ondas. A palavra e o estado ("música off") continuam no DOM,
+ * só para o leitor de tela: o `lib/music-player.ts` escreve neles e o nome
+ * acessível começa por eles ("Música off, tocar música", #548).
  */
 import { ui } from '../../../lib/i18n';
 import { labelWithVisibleText } from '../../../lib/label-in-name';
 
 const { locale } = Astro.locals;
 const t = ui(locale).music;
-// Começa pelo texto visível, como o `setState` do cliente faz a cada troca (#548).
+// Começa pelo texto do botão, como o `setState` do cliente faz a cada troca (#548).
 const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 ---
 
@@ -27,8 +33,15 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
     hidden
 >
     <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label={initialLabel}>
-        <span class="music-player__bars" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="music-player__text" data-music-text>{t.word} <span data-music-state-label>off</span></span>
+        {/* Alto-falante 16 × 13 (#539): miolo na cor do aro, traço, duas ondas e o ×. */}
+        <svg class="music-player__icon" width="32" height="26" viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+            <path class="music-player__fill" d="M6 2h1v1h-1zM5 3h2v1h-2zM4 4h3v1h-3zM1 5h6v1h-6zM1 6h6v1h-6zM1 7h6v1h-6zM4 8h3v1h-3zM5 9h2v1h-2zM6 10h1v1h-1z" />
+            <path d="M7 0h1v1h-1zM6 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM0 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM7 7h1v1h-1zM0 8h4v1h-4zM7 8h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM5 10h1v1h-1zM7 10h1v1h-1zM6 11h2v1h-2zM7 12h1v1h-1z" fill="currentColor" />
+            <path class="music-player__wave music-player__wave--1" d="M9 3h1v1h-1zM10 4h1v1h-1zM10 5h1v1h-1zM10 6h1v1h-1zM10 7h1v1h-1zM10 8h1v1h-1zM9 9h1v1h-1z" fill="currentColor" />
+            <path class="music-player__wave music-player__wave--2" d="M11 1h1v1h-1zM12 2h1v1h-1zM12 3h1v1h-1zM13 4h1v1h-1zM13 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM13 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM11 11h1v1h-1z" fill="currentColor" />
+            <path class="music-player__mute" d="M10 4h1v1h-1zM14 4h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM12 6h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM10 8h1v1h-1zM14 8h1v1h-1z" fill="currentColor" />
+        </svg>
+        <span class="music-player__text visually-hidden" data-music-text>{t.word} <span data-music-state-label>off</span></span>
     </button>
 </div>
 
@@ -51,8 +64,10 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 <style lang="scss">
   @use '@gabi/styles' as *;
   @use '../../../styles/chrome-halo' as *;
+  @use '../../../styles/corner-control' as *;
     .music-player {
         @include chrome-halo;
+        display: flex;
         pointer-events: auto;
         transition: color $transition-fast $ease-default;
 
@@ -61,22 +76,20 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
             color: $color-text-light;
         }
 
+        // Escondido não ocupa lugar na fileira: o idioma fica no canto.
         &[hidden] {
             display: none;
         }
     }
 
     .music-player__toggle {
+        @include corner-control;
         display: flex;
-        align-items: flex-end;
-        gap: 0.5rem;
+        align-items: center;
         padding: 0;
         border: 0;
         background: transparent;
         color: inherit;
-        font-family: $font-body;
-        font-size: $text-sm;
-        text-transform: uppercase;
         cursor: pointer;
         opacity: 0.85;
         transition: opacity $transition-fast $ease-default;
@@ -87,42 +100,46 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
         }
     }
 
-    .music-player__bars {
-        display: inline-flex;
-        align-items: flex-end;
-        gap: 2px;
-        height: 0.8em;
+    .music-player__icon {
+        display: block;
+    }
 
-        span {
-            width: 2px;
-            height: 30%;
-            background: currentColor;
-            transition: height $transition-fast $ease-default;
+    // Miolo na cor do aro (`chrome-halo`): a mídia não aparece por dentro.
+    .music-player__fill {
+        fill: var(--chrome-halo-color);
+    }
+
+    // Pausado e esperando o gesto: sem ondas, com o ×. O estado não depende do movimento.
+    .music-player__wave {
+        opacity: 0;
+    }
+
+    [data-state='playing'] {
+        .music-player__mute {
+            opacity: 0;
+        }
+
+        // A 1ª onda fica sempre: tocando nunca vira só o alto-falante.
+        .music-player__wave--1 {
+            opacity: 1;
+        }
+
+        // Dois quadros: uma onda, duas ondas.
+        .music-player__wave--2 {
+            animation: music-player-wave 0.9s steps(1, end) infinite;
         }
     }
 
-    [data-state='playing'] .music-player__bars span {
-        animation: music-player-bar 0.9s $ease-default infinite alternate;
-
-        &:nth-child(2) {
-            animation-delay: -0.3s;
-        }
-
-        &:nth-child(3) {
-            animation-delay: -0.6s;
-        }
-    }
-
-    [data-state='waiting'] .music-player__text {
+    [data-state='waiting'] .music-player__icon {
         animation: music-player-blink 1.6s ease-in-out infinite;
     }
 
-    @keyframes music-player-bar {
-        from {
-            height: 25%;
+    @keyframes music-player-wave {
+        0% {
+            opacity: 0;
         }
-        to {
-            height: 100%;
+        50% {
+            opacity: 1;
         }
     }
 
@@ -135,13 +152,14 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
     }
 
     @media (prefers-reduced-motion: reduce) {
-        [data-state='playing'] .music-player__bars span,
-        [data-state='waiting'] .music-player__text {
+        [data-state='waiting'] .music-player__icon {
             animation: none;
         }
 
-        [data-state='playing'] .music-player__bars span {
-            height: 70%;
+        // As duas ondas fixas.
+        [data-state='playing'] .music-player__wave--2 {
+            animation: none;
+            opacity: 1;
         }
     }
 </style>

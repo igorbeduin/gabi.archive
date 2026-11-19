@@ -42,8 +42,8 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 ### Interface compartilhada
 
 - **Floating Nav / NavMenu**: menu flutuante (ícone de flor). Código: `NavMenu`, `NavDrawer`. O `NavDrawer` **não** é uma gaveta: é uma barra horizontal de sete rótulos à direita da flor (Home, About me, Archive, Colagens, Branding, Trabalhos / Selecionados, Contato).
-- **Voltar**: controle do canto superior direito (fora da Home). Código: `ReturnButton`.
-- **Música / Music Player**: controle "música on/off" abaixo do voltar, que toca a playlist do site inteiro sem reiniciar ao trocar de rota. Código: `MusicPlayer` (`transition:persist`). Faixas no catálogo `music`, geridas só no admin (`/admin/music`). Sobre mídia de hover escura, segue a cor do voltar (#81).
+- **Voltar**: controle do canto superior direito (fora da Home): seta pixel e a palavra com a 1ª letra pixel; em tela estreita, só a seta (#539). Código: `ReturnButton`.
+- **Música / Music Player**: alto-falante pixel no fim da fileira do canto (ondas tocando, × pausado, #539), que toca a playlist do site inteiro sem reiniciar ao trocar de rota. Código: `MusicPlayer` (`transition:persist`). Faixas no catálogo `music`, geridas só no admin (`/admin/music`). Sobre mídia de hover escura, segue a cor do voltar (#81).
 - **Caixa de contato**: botão "contato" no canto inferior direito de todas as páginas (na Home, acima dos links da colagem), que abre uma caixa preta pixelada com e-mail, Instagram pessoal, Instagram do archive (#288), Instagram do estúdio e outros sites (#266). Campo vazio não vira linha. Código: `ContactBox`; dados em `site.json` → `contact`, editados em `/admin/site`. Não é a página `/contato`, que virou o card "Let's talk!" do portfólio com só o Instagram pessoal e o e-mail desses mesmos campos (#268).
 - **Dynamic Title**: primeira letra em fonte pixelada, restante na fonte base. Código: `DynamicTitle`.
 - **Background Player**: camada de mídia em tela cheia no hover das listagens. Código: `GlobalBackgroundMedia` (persistido como `global-video-player`). O meio atual é imagem/GIF em `<img>`. Ver ADR 007.
@@ -64,7 +64,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Ingest**: `npm run db:ingest`, que transforma as pastas de origem da Gabi (`projetos/`, `archive/`, `colagens/`) em documentos e objetos, partindo do estado do R2 (#46).
 - **Campo bilíngue**: valor do banco que tem versão PT e EN (`{ pt, en? }`), ou só a string antiga, que vale como PT. EN ausente ou vazio mostra o PT. Quais campos traduzem e como ler: ADR 013.
 - **Idioma (locale)**: `pt` (padrão, sem prefixo de URL) ou `en` (`/en/*`, mesmos slugs, #70). No código: `Locale`, `Astro.locals.locale`; strings de UI em `apps/web/src/lib/i18n.ts`. Primeira visita segue o navegador; a escolha manual fica no cookie `gabi-locale` (ADR 014).
-- **Seletor de idioma**: "PT · EN" no canto superior direito, junto ao **voltar** (`LocaleSwitch`). Leva para a mesma página no outro idioma, recarregando.
+- **Seletor de idioma**: globo pixel com a sigla do idioma atual no canto superior direito, entre o **voltar** e a música (`LocaleSwitch`, #539). Um link só, que leva para a mesma página no outro idioma, recarregando.
 - **Rótulos EN do menu**: Home, About me, Archive, Collages, Branding, Selected / Works, Contact. **Archive** e **Branding** não traduzem em nenhum idioma (#33).
 - **Órfão**: objeto sob um prefixo de mídia que nenhum documento do banco usa. O save do admin apaga os que ele mesmo gera; `/admin/limpeza` limpa os antigos (#60).
 

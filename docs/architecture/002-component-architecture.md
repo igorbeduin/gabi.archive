@@ -329,6 +329,7 @@ Quem inicializa o quê, e quem limpa. Esta é a informação mais frequentemente
 | `Layout.astro` | casca | — | — |
 | `NavMenu.astro` | sim (`nav-menu`) | Uma vez, no load do módulo | Não precisa (persiste); fecha o drawer em `astro:page-load` |
 | `ReturnButton.astro` | sim (`return-button`) | Uma vez | Recalcula visibilidade em `astro:page-load` |
+| `LocaleSwitch.astro` e `MusicPlayer.astro` | sim, dentro da fileira `return-button` do canto (#539) | Uma vez | Não precisa (persistem com a fileira). Um `transition:persist` aninhado num persistido não funciona: o Astro solta o de dentro no nó novo, que é descartado |
 | `GlobalBackgroundVideo.astro` | sim (`global-video-player`) | Uma vez | Para o vídeo em `astro:before-preparation` |
 | `Home.astro` | não | Sem script GSAP (só colagem) | — |
 | `ShowcaseLayout.astro` | não | A cada `astro:page-load` em `/showcase/*` | Listener próprio em `astro:before-swap` (self-remove + `observer.kill()`) |

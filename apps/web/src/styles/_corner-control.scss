@@ -1,0 +1,50 @@
+@use '@gabi/styles' as *;
+// Alvo de toque e foco dos controles do canto superior direito (voltar,
+// idioma e música, #539).
+//
+// O alvo cresce por um pseudo-elemento centrado no controle, sem mudar o
+// desenho nem o lugar de nada: pelo menos `$target-size-min` (WCAG 2.5.8) e,
+// no toque, `$touch-target-min`. Com o vão da fileira (`$corner-gap`), os
+// alvos de 44 px do idioma e da música não se cruzam; o do "voltar" só com a
+// seta, mais estreito, é tratado no próprio componente.
+@mixin corner-control {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, #{$target-size-min});
+    height: max(100%, #{$target-size-min});
+    transform: translate(-50%, -50%);
+  }
+
+  @media (pointer: coarse) {
+    &::after {
+      width: max(100%, #{$touch-target-min});
+      height: max(100%, #{$touch-target-min});
+    }
+  }
+
+  // Anel na cor do texto do canto (escuro no claro, claro no escuro e sobre a
+  // mídia escura do #81), no lugar do rosa do foco global.
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+// "Voltar" escondido (Home, #539): some da tela, do Tab e da árvore de acessibilidade, e continua
+// ocupando o lugar dele na fileira (o globo e o alto-falante não andam). O `visibility` só vira
+// `hidden` depois do esmaecer; ao voltar, o estado visível troca na hora (sem atraso).
+@mixin return-button-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    color $transition-fast $ease-default,
+    opacity $transition-default $ease-default,
+    visibility 0s linear $transition-default;
+}

@@ -124,14 +124,17 @@ const rumSample = Astro.locals.rumSample ?? undefined;
             <NavMenu bgColor={bgColor} currentHref={navCurrent} />
         </nav>
 
+        {/*
+          Canto superior direito numa fileira só (#539): voltar, idioma e música. O player mora
+          aqui dentro e persiste com a fileira (o áudio não reinicia, ADR 002). Um
+          `transition:persist` próprio dentro deste não funciona: o Astro move o de dentro para
+          o nó novo da fileira, que é descartado na troca, e o player sumiria.
+        */}
         <div transition:persist="return-button" class="global-return">
             {/* Só no site beta (#515): o host da requisição decide. */}
             <BetaBadge host={Astro.url.hostname} label={t.betaBadge} />
             <ReturnButton />
             <LocaleSwitch />
-        </div>
-
-        <div transition:persist="music-player" class="global-music">
             <MusicPlayer />
         </div>
 
@@ -154,6 +157,7 @@ const rumSample = Astro.locals.rumSample ?? undefined;
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+  @use '../styles/corner-control' as *;
     body {
         width: $viewport-width;
         height: $viewport-height;
@@ -197,11 +201,13 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         left: $gutter;
     }
 
+    // Da direita para a esquerda: música, idioma, voltar (e o selo do beta). A música escondida
+    // não ocupa lugar (#539): o idioma fica no canto.
     .global-return {
         right: $gutter;
         display: flex;
         align-items: center;
-        gap: 1.25rem;
+        gap: $corner-gap;
     }
 
     // Home: hide flower + return before client JS (avoids ~2s flash).
@@ -210,21 +216,15 @@ const rumSample = Astro.locals.rumSample ?? undefined;
     body[data-path='/'],
     body[data-path='/en'],
     body[data-path='/en/'] {
-        :global(.nav-menu-wrapper),
-        :global(.return-button) {
+        :global(.nav-menu-wrapper) {
             opacity: 0;
             pointer-events: none;
         }
-    }
 
-    // Logo abaixo do "voltar": o canto inferior tem rodapé (/about) e o
-    // "recomeçar" do /colagens.
-    .global-music {
-        position: fixed;
-        top: calc(#{$gutter} + 2.25rem);
-        right: $gutter;
-        z-index: $nav-z-index;
-        pointer-events: none;
+        // Também fora do Tab e da árvore de acessibilidade, no lugar dele (#539).
+        :global(.return-button) {
+            @include return-button-hidden;
+        }
     }
 
     // Canto inferior direito, em todas as páginas (#266). Fora da colagem da

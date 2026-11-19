@@ -1,45 +1,80 @@
 ---
+/**
+ * ReturnButton — "Voltar" do canto superior direito (#539): seta pixel e a
+ * palavra com a 1ª letra na PF Pixel Script, como a do `DynamicTitle`. Mora
+ * na fileira persistida do `Layout` (`.global-return`), com o idioma e a
+ * música. Em tela estreita sobra só a seta; a palavra continua no DOM.
+ */
 import { localizePath, ui } from '../../../lib/i18n';
 
 const { locale } = Astro.locals;
-const t = ui(locale);
+const label = ui(locale).returnButton.label;
+const first = label.charAt(0);
+const rest = label.slice(1);
 ---
 
 <a
     href={localizePath('/', locale)}
     class="return-button"
     id="return-button"
-    aria-label={t.returnButton.label}
+    aria-label={label}
 >
-    <span class="return-button__arrow" aria-hidden="true"></span>
-    <span class="return-button__text">{t.returnButton.text}</span>
+    {/* Triângulo pixel 4 × 7 (#539). */}
+    <svg class="return-button__arrow" viewBox="0 0 4 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 0h1v1h-1zM2 1h2v1h-2zM1 2h3v1h-3zM0 3h4v1h-4zM1 4h3v1h-3zM2 5h2v1h-2zM3 6h1v1h-1z" fill="currentColor" /></svg>
+    {/* Sem espaço entre os spans: o texto do DOM é a palavra inteira ("Voltar"). */}
+    <span class="return-button__word"><span class="return-button__pixel">{first}</span><span class="return-button__rest">{rest}</span></span>
 </a>
 
 <style lang="scss">
   @use '@gabi/styles' as *;
   @use '../../../styles/chrome-halo' as *;
+  @use '../../../styles/corner-control' as *;
+    // Só a seta: a palavra sai da tela e continua para o leitor de tela.
+    @mixin arrow-only {
+        .return-button__arrow {
+            margin-right: 0;
+        }
+
+        .return-button__word {
+            @include visually-hidden;
+        }
+
+        // Toque: centrado na seta, o alvo de 44 px cobriria o do idioma. Ele
+        // avança 10 px no vão de 12 px (o link do globo tem 40 px ou mais, então
+        // o alvo dele ocupa no máximo os 2 px que sobram) e cresce o resto para
+        // a esquerda. Medido em 320 px no Chromium: o alvo começa 4,5 px depois
+        // da área reservada da flor com as fontes do site e 1,2 px com a de
+        // fallback.
+        @media (pointer: coarse) {
+            &::after {
+                left: auto;
+                right: calc(2px - #{$corner-gap});
+                transform: translateY(-50%);
+            }
+        }
+    }
+
     .return-button {
         @include chrome-halo;
+        @include corner-control;
         display: flex;
         align-items: center;
-        gap: 0.5rem;
         font-family: $font-body;
-        font-size: $text-sm;
+        font-size: $text-lg;
+        line-height: 1;
+        letter-spacing: $letter-spacing-body;
+        white-space: nowrap;
         pointer-events: auto;
-        // O mockup usa VOLTAR em caixa alta (prancha 11); o texto continua
-        // em minúscula no HTML/DOM (leitores de tela lêem melhor) e o
-        // text-transform só cuida da apresentação visual.
-        text-transform: uppercase;
         text-decoration: none;
         color: inherit;
         opacity: 1;
         transition:
             color $transition-fast $ease-default,
-            opacity $transition-default $ease-default;
+            opacity $transition-default $ease-default,
+            visibility 0s;
 
         &--hidden {
-            opacity: 0;
-            pointer-events: none;
+            @include return-button-hidden;
         }
 
         // Mídia de hover escura atrás do canto (lib/hover-contrast.ts).
@@ -48,18 +83,36 @@ const t = ui(locale);
         }
 
         &__arrow {
-            // Triângulo cheio apontando à esquerda, via border-trick — o
-            // mockup não usa o glifo de seta "←" que estava aqui.
-            width: 0;
-            height: 0;
-            border-top: 6px solid transparent;
-            border-bottom: 6px solid transparent;
-            border-right: 10px solid currentColor;
-            display: inline-block;
+            display: block;
+            flex: none;
+            width: 0.4em;
+            height: 0.7em;
+            margin-right: 0.3em;
             transition: transform $transition-fast;
         }
         &:hover &__arrow {
-            transform: translateX(-4px);
+            transform: translateX(-2px);
+        }
+
+        // Mesmo tratamento da 1ª letra do `DynamicTitle`.
+        &__pixel {
+            font-family: $font-pixel;
+            position: relative;
+            top: 0.05em;
+            margin-right: -0.04em;
+        }
+
+        // Tela estreita: a fileira inteira começaria dentro da área reservada da
+        // flor (#364). Sobra a seta; a palavra fica para o leitor de tela.
+        @media (max-width: $corner-row-full-min) {
+            @include arrow-only;
+        }
+
+        // Beta (#515): o selo antes do "voltar" alarga a fileira, e o corte sobe.
+        :global(.global-return:has(.beta-badge)) & {
+            @media (max-width: $corner-row-beta-full-min) {
+                @include arrow-only;
+            }
         }
     }
 </style>

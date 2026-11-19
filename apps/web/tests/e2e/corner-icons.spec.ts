@@ -1,0 +1,419 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, type Locator, type Page, test } from './fixtures/test';
+
+/**
+ * Ícones do canto superior direito (#539): voltar com seta pixel, globo de idioma com a sigla e
+ * alto-falante da música, numa linha só. Prova a ordem e o alinhamento da fileira, o canto sem
+ * buraco quando a música some, os estados do alto-falante (ondas e ×), a troca da sigla no hover e
+ * no foco, o corte da tela estreita (só a seta, fora da área da flor, #364) e os alvos de toque.
+ */
+
+const SILENCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures/silence.mp3'));
+
+const MANIFEST = {
+  version: 1,
+  catalog: 'music',
+  mode: 'loop',
+  order: ['lullaby'],
+  items: { lullaby: { id: 'lullaby', key: 'music/lullaby.mp3', title: 'Lullaby', ext: 'mp3' } },
+};
+
+/** Largura medida do corte (`$corner-row-full-min`, `packages/styles/_variables.scss`). */
+const CORNER_ROW_FULL_MIN = 359;
+
+type MusicMode = 'paused' | 'waiting' | 'playing' | 'none';
+
+/**
+ * Playlist mockada. `paused`: preferência gravada; `waiting`: autoplay bloqueado; `playing`:
+ * `play()` resolve sem tocar de verdade (o estado é o que importa); `none`: sem playlist.
+ */
+async function mockMusic(page: Page, mode: MusicMode) {
+  if (mode === 'none') {
+    await page.route('**/catalogs/music.manifest.json', (route) =>
+      route.fulfill({ status: 404, body: 'missing' })
+    );
+    return;
+  }
+  await page.addInitScript((m) => {
+    if (m === 'paused') {
+      try {
+        localStorage.setItem('gabi-music', 'paused');
+      } catch {
+        // sem storage o teste do pausado falha na asserção do estado, não aqui
+      }
+    }
+    if (m === 'waiting') {
+      HTMLMediaElement.prototype.play = () =>
+        Promise.reject(new DOMException('autoplay bloqueado no teste', 'NotAllowedError'));
+    }
+    if (m === 'playing') {
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+    }
+  }, mode);
+  await page.route('**/catalogs/music.manifest.json', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify(MANIFEST),
+    })
+  );
+  await page.route('**/music/*.mp3*', (route) =>
+    route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE })
+  );
+}
+
+const player = (page: Page) => page.locator('[data-music-player]');
+const back = (page: Page) => page.locator('#return-button');
+const locale = (page: Page) => page.locator('[data-locale-switch] a[data-locale-option]');
+const toggle = (page: Page) => page.locator('[data-music-toggle]');
+
+async function open(page: Page, path: string, mode: MusicMode) {
+  await mockMusic(page, mode);
+  if (mode === 'none') {
+    const manifest = page.waitForResponse('**/catalogs/music.manifest.json');
+    await page.goto(path);
+    await (await manifest).finished();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    await expect(player(page)).toBeHidden();
+  } else {
+    await page.goto(path);
+    await expect(player(page)).toHaveAttribute('data-state', mode);
+  }
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const box = async (locator: Locator) => {
+  const b = await locator.boundingBox();
+  if (!b) {
+    throw new Error('controle sem caixa');
+  }
+  return b;
+};
+
+const opacityOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => Number(getComputedStyle(el).opacity));
+
+/** Nomes das animações CSS rodando nos elementos do seletor. */
+const runningAnimations = (page: Page, selector: string) =>
+  page.evaluate(
+    (sel) =>
+      [...document.querySelectorAll(sel)].flatMap((el) =>
+        el.getAnimations().map((a) => (a instanceof CSSAnimation ? a.animationName : ''))
+      ),
+    selector
+  );
+
+/** Tab até o controle (no máximo 40 vezes): o `:focus-visible` só vem do teclado. */
+async function tabTo(page: Page, locator: Locator) {
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    if (await locator.evaluate((el) => el === document.activeElement)) {
+      return;
+    }
+  }
+  throw new Error('o controle não recebeu o foco pelo Tab');
+}
+
+/** Fim da área reservada da flor do menu (#364): o fim do botão da flor mais a folga de 16 px. */
+const flowerReserveEnd = (page: Page) =>
+  page.locator('#nav-trigger').evaluate((el) => el.getBoundingClientRect().right + 16);
+
+test.describe('Canto superior direito em ícones (#539)', () => {
+  test.describe('desktop', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+    test.beforeEach(({ isMobile }) => {
+      test.skip(isMobile, 'medido no desktop; o celular tem o próprio bloco');
+    });
+
+    test('voltar, idioma e música numa linha, nessa ordem, com o vão de 0,75rem', async ({
+      page,
+    }) => {
+      await open(page, '/about', 'paused');
+      const [b, l, m] = [await box(back(page)), await box(locale(page)), await box(toggle(page))];
+      const centers = [b, l, m].map((r) => r.y + r.height / 2);
+      for (const c of centers) {
+        expect(Math.abs(c - centers[0]), 'mesma linha').toBeLessThanOrEqual(1.5);
+      }
+      expect(b.x + b.width).toBeLessThan(l.x);
+      expect(l.x + l.width).toBeLessThan(m.x);
+      expect(l.x - (b.x + b.width)).toBeCloseTo(12, 0);
+      expect(m.x - (l.x + l.width)).toBeCloseTo(12, 0);
+      // A música fecha o canto, no `$gutter` (2vw = 28,8 px em 1440).
+      expect(1440 - (m.x + m.width)).toBeCloseTo(28.8, 0);
+      // Desenhos pixel nos tamanhos da issue.
+      const globe = await box(page.locator('.locale-switch__globe'));
+      expect([globe.width, globe.height]).toEqual([26, 26]);
+      const speaker = await box(page.locator('.music-player__icon'));
+      expect([speaker.width, speaker.height]).toEqual([32, 26]);
+      await expect(page.locator('.return-button__arrow')).toHaveAttribute(
+        'shape-rendering',
+        'crispEdges'
+      );
+    });
+
+    test('sem música, o idioma ocupa o canto (sem buraco)', async ({ page }) => {
+      await open(page, '/about', 'none');
+      const l = await box(locale(page));
+      expect(1440 - (l.x + l.width)).toBeCloseTo(28.8, 0);
+      // O player escondido mora na fileira e não ocupa lugar nela (no protótipo ele tinha um
+      // contêiner fixo próprio e sobrava um buraco).
+      await expect(page.locator('.global-return [data-music-player]')).toHaveCount(1);
+      await expect(player(page)).toHaveCSS('display', 'none');
+    });
+
+    for (const { home, inner, name } of [
+      { home: '/', inner: '/about', name: 'Voltar' },
+      { home: '/en', inner: '/en/about', name: 'Back' },
+    ]) {
+      test(`${home}: o voltar invisível sai do Tab e da árvore, sem mover o globo e a música`, async ({
+        page,
+      }) => {
+        await open(page, inner, 'paused');
+        const before = { globe: await box(locale(page)), music: await box(toggle(page)) };
+
+        await page.goto(home);
+        await expect(player(page)).toHaveAttribute('data-state', 'paused');
+        await page.evaluate(() => document.fonts.ready);
+        await expect(back(page)).toHaveCSS('visibility', 'hidden');
+        await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+        await back(page).evaluate((el) => (el as HTMLElement).focus());
+        expect(await back(page).evaluate((el) => el === document.activeElement)).toBe(false);
+        // Tab até o globo: o voltar, logo antes dele, nunca recebe o foco.
+        await tabTo(page, locale(page));
+        expect(await back(page).evaluate((el) => el.matches(':focus'))).toBe(false);
+
+        // O voltar continua ocupando o lugar: globo e alto-falante no mesmo ponto da rota interna.
+        const after = { globe: await box(locale(page)), music: await box(toggle(page)) };
+        expect(after.globe.x).toBeCloseTo(before.globe.x, 0);
+        expect(after.music.x).toBeCloseTo(before.music.x, 0);
+      });
+    }
+
+    test('voltar: seta, 1ª letra pixel e a palavra do i18n, sem caixa alta', async ({ page }) => {
+      await open(page, '/about', 'paused');
+      await expect(back(page)).toHaveText('Voltar');
+      await expect(back(page)).toHaveCSS('text-transform', 'none');
+      await expect(page.locator('.return-button__pixel')).toHaveText('V');
+      await expect(page.locator('.return-button__pixel')).toHaveCSS(
+        'font-family',
+        /PF Pixel Script/
+      );
+      const word = await box(page.locator('.return-button__word'));
+      expect(word.width).toBeGreaterThan(20);
+    });
+
+    test('música pausada: ×, sem ondas e sem piscar', async ({ page }) => {
+      await open(page, '/about', 'paused');
+      expect(await opacityOf(page, '.music-player__mute')).toBe(1);
+      expect(await opacityOf(page, '.music-player__wave--1')).toBe(0);
+      expect(await opacityOf(page, '.music-player__wave--2')).toBe(0);
+      expect(await runningAnimations(page, '.music-player__icon')).toEqual([]);
+    });
+
+    test('música aguardando o clique: ×, sem ondas, pisca de leve', async ({ page }) => {
+      await open(page, '/about', 'waiting');
+      expect(await opacityOf(page, '.music-player__mute')).toBe(1);
+      expect(await opacityOf(page, '.music-player__wave--1')).toBe(0);
+      expect(await opacityOf(page, '.music-player__wave--2')).toBe(0);
+      expect(await runningAnimations(page, '.music-player__icon')).toEqual([
+        expect.stringContaining('music-player-blink'),
+      ]);
+    });
+
+    test('música tocando: a 1ª onda fica, a 2ª pisca, sem ×', async ({ page }) => {
+      await open(page, '/about', 'playing');
+      expect(await opacityOf(page, '.music-player__mute')).toBe(0);
+      expect(await opacityOf(page, '.music-player__wave--1')).toBe(1);
+      expect(await runningAnimations(page, '.music-player__wave--2')).toEqual([
+        expect.stringContaining('music-player-wave'),
+      ]);
+      await expect(toggle(page)).toHaveAttribute('aria-label', 'Música on, pausar música');
+    });
+
+    test('hover e foco no idioma: o globo gira e a sigla vira a do destino', async ({ page }) => {
+      await open(page, '/about', 'paused');
+      const now = page.locator('.locale-switch__code-now');
+      const next = page.locator('.locale-switch__code-next');
+      await expect(now).toHaveText('pt');
+      await expect(next).toHaveText('en');
+      expect(await opacityOf(page, '.locale-switch__code-now')).toBe(1);
+      expect(await opacityOf(page, '.locale-switch__code-next')).toBe(0);
+      expect(await runningAnimations(page, '.locale-switch__frame')).toEqual([]);
+
+      await locale(page).hover();
+      await expect.poll(() => opacityOf(page, '.locale-switch__code-next')).toBe(1);
+      await expect.poll(() => opacityOf(page, '.locale-switch__code-now')).toBe(0);
+      expect(await runningAnimations(page, '.locale-switch__frame')).toHaveLength(4);
+
+      await page.mouse.move(2, 500);
+      await expect.poll(() => opacityOf(page, '.locale-switch__code-next')).toBe(0);
+
+      await tabTo(page, locale(page));
+      expect(await locale(page).evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+      await expect.poll(() => opacityOf(page, '.locale-switch__code-next')).toBe(1);
+      expect(await runningAnimations(page, '.locale-switch__frame')).toHaveLength(4);
+    });
+
+    test('reduced motion: globo parado, sigla troca sem deslizar, ondas fixas', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await open(page, '/about', 'playing');
+      await locale(page).hover();
+      // Sem transição: a troca é imediata.
+      expect(await opacityOf(page, '.locale-switch__code-next')).toBe(1);
+      expect(await runningAnimations(page, '.locale-switch__frame')).toEqual([]);
+      const frames = await page
+        .locator('.locale-switch__frame')
+        .evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).opacity)));
+      expect(frames).toEqual([0, 0, 1, 0]);
+
+      expect(await runningAnimations(page, '.music-player__wave--2')).toEqual([]);
+      expect(await opacityOf(page, '.music-player__wave--1')).toBe(1);
+      expect(await opacityOf(page, '.music-player__wave--2')).toBe(1);
+    });
+
+    for (const { path, name, backName, music } of [
+      { path: '/about', name: 'English', backName: 'Voltar', music: 'tocar música' },
+      { path: '/en/about', name: 'Português', backName: 'Back', music: 'play music' },
+    ]) {
+      test(`${path}: nomes acessíveis e foco visível nos três`, async ({ page }) => {
+        await open(page, path, 'paused');
+        await expect(page.getByRole('link', { name: backName, exact: true })).toHaveId(
+          'return-button'
+        );
+        const link = page
+          .getByRole('navigation', { name: path === '/about' ? 'Idioma' : 'Language' })
+          .getByRole('link', { name, exact: true });
+        await expect(link).toHaveCount(1);
+        await expect(link).toHaveAttribute('title', name);
+        await expect(link).toHaveAttribute('data-astro-reload', '');
+        await expect(page.locator('.locale-switch__code')).toHaveAttribute('aria-hidden', 'true');
+        await expect(toggle(page)).toHaveAttribute('aria-label', new RegExp(`${music}$`));
+
+        for (const control of [back(page), link, toggle(page)]) {
+          await tabTo(page, control);
+          await expect(control).toHaveCSS('outline-style', 'solid');
+          await expect(control).toHaveCSS('outline-width', '2px');
+          await expect(control).toHaveCSS('outline-offset', '2px');
+          const color = await control.evaluate((el) => getComputedStyle(el).color);
+          await expect(control).toHaveCSS('outline-color', color);
+        }
+      });
+    }
+
+    test('alvos de 24 px ou mais, sem sobreposição', async ({ page }) => {
+      await open(page, '/about', 'paused');
+      await expectTargets(page, 24);
+    });
+  });
+
+  for (const width of [320, 375, 1440]) {
+    test(`${width} px: nenhum controle na área da flor, sem rolagem lateral`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'a largura é a do teste');
+      await page.setViewportSize({ width, height: 700 });
+      await open(page, '/about', 'paused');
+      const reserve = await flowerReserveEnd(page);
+      for (const control of [back(page), locale(page), toggle(page)]) {
+        expect((await box(control)).x).toBeGreaterThanOrEqual(reserve);
+      }
+      const word = await box(page.locator('.return-button__word'));
+      if (width <= CORNER_ROW_FULL_MIN) {
+        // Só a seta: a palavra fica para o leitor de tela, e o nome não muda.
+        expect(word.width).toBeLessThanOrEqual(1);
+        await expect(back(page)).toHaveAttribute('aria-label', 'Voltar');
+        await expect(page.locator('.return-button__arrow')).toBeVisible();
+      } else {
+        expect(word.width).toBeGreaterThan(20);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      ).toBe(true);
+    });
+  }
+
+  test('no corte medido, a fileira inteira ainda começa fora da área da flor', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a largura é a do teste');
+    // Um px acima do `$corner-row-full-min`: a palavra aparece e a fileira cabe.
+    await page.setViewportSize({ width: CORNER_ROW_FULL_MIN + 1, height: 700 });
+    await open(page, '/about', 'paused');
+    expect((await box(page.locator('.return-button__word'))).width).toBeGreaterThan(20);
+    expect((await box(back(page))).x).toBeGreaterThanOrEqual(await flowerReserveEnd(page));
+  });
+});
+
+test.describe('Canto no toque (#539)', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
+
+  test('alvos de 44 px no toque, sem sobreposição e fora da área da flor', async ({ page }) => {
+    await open(page, '/about', 'paused');
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await expectTargets(page, 44);
+  });
+
+  test('com a fonte de fallback (antes da web font), o alvo do voltar continua fora da flor', async ({
+    page,
+  }) => {
+    // Sem as web fonts o link do globo muda de largura; o alvo do voltar só com a seta é o mais
+    // perto da área da flor (medido: 1,2 px de folga em 320 px).
+    await page.route('**/fonts/*.woff2', (route) => route.abort());
+    await open(page, '/about', 'paused');
+    await expectTargets(page, 44);
+  });
+});
+
+/**
+ * Varre a linha do centro de cada controle com `elementFromPoint` (alvo de verdade, com o
+ * pseudo-elemento) e mede quanto dela é do próprio controle, na horizontal e na vertical. Um alvo
+ * coberto pelo vizinho perde pontos, então a medida também prova que eles não se sobrepõem.
+ */
+async function expectTargets(page: Page, min: number) {
+  const controls = {
+    voltar: '#return-button',
+    idioma: '[data-locale-switch] a[data-locale-option]',
+    música: '[data-music-toggle]',
+  };
+  const reserve = await flowerReserveEnd(page);
+  for (const [name, selector] of Object.entries(controls)) {
+    const runs = await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) {
+        return null;
+      }
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const owns = (x: number, y: number) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit !== null && el.contains(hit);
+      };
+      // Anda 0,5 px por vez a partir do centro enquanto o ponto ainda é do controle.
+      const walk = (dx: number, dy: number) => {
+        let steps = 0;
+        while (steps < 400 && owns(cx + dx * (steps + 1), cy + dy * (steps + 1))) {
+          steps += 1;
+        }
+        return steps * 0.5;
+      };
+      const left = cx - walk(-0.5, 0);
+      const right = cx + walk(0.5, 0);
+      const top = cy - walk(0, -0.5);
+      const bottom = cy + walk(0, 0.5);
+      return { left, width: right - left, height: bottom - top };
+    }, selector);
+    expect(runs, name).not.toBeNull();
+    expect(runs?.width ?? 0, `${name}: largura do alvo`).toBeGreaterThanOrEqual(min - 1);
+    expect(runs?.height ?? 0, `${name}: altura do alvo`).toBeGreaterThanOrEqual(min - 1);
+    expect(runs?.left ?? 0, `${name}: alvo fora da flor`).toBeGreaterThanOrEqual(reserve);
+  }
+}

@@ -79,34 +79,66 @@ async function overlappingTextBlocks(page: Page): Promise<string[]> {
  * Elementos interativos visíveis fora da tela. Um elemento dentro de um contêiner que rola (o painel
  * do About, a trilha do Acervo) fica isento só no eixo em que um ancestral rola (#314): fora da tela
  * na horizontal, só um ancestral com `overflow-x` `auto`/`scroll` e conteúdo mais largo o alcança;
- * na vertical, o mesmo com `overflow-y`. O link "pular para o conteúdo" só aparece com o foco: fica
- * de fora.
+ * na vertical, o mesmo com `overflow-y`. Esse ancestral (o mais próximo que rola no eixo) precisa
+ * estar na tela naquele eixo, e nenhum contêiner entre ele e o elemento pode recortar o elemento
+ * (`overflow` diferente de `visible` sem rolar no eixo, com o elemento todo fora da caixa dele) (#438).
+ * Limitação: a subida segue os pais no DOM, não o bloco de contenção; um `fixed`/`absolute` que
+ * escapa do recorte de um pai sem posicionamento pode ser tratado errado.
+ * O link "pular para o conteúdo" só aparece com o foco: fica de fora.
  */
 async function offscreenInteractive(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const scrollsX = (el: Element) =>
-      /(auto|scroll)/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth;
-    const scrollsY = (el: Element) =>
-      /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
-    const hasScrollingAncestor = (el: Element, scrolls: (p: Element) => boolean) => {
+    type Axis = {
+      overflow: (s: CSSStyleDeclaration) => string;
+      scrolls: (el: Element) => boolean;
+      start: 'left' | 'top';
+      end: 'right' | 'bottom';
+      size: number;
+    };
+    const axisX: Axis = {
+      overflow: (s) => s.overflowX,
+      scrolls: (el) =>
+        /(auto|scroll)/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth,
+      start: 'left',
+      end: 'right',
+      size: vw,
+    };
+    const axisY: Axis = {
+      overflow: (s) => s.overflowY,
+      scrolls: (el) =>
+        /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight,
+      start: 'top',
+      end: 'bottom',
+      size: vh,
+    };
+    // Sobe até o ancestral mais próximo que rola no eixo: ele alcança o elemento se está na tela
+    // naquele eixo. Antes dele, um contêiner que não rola no eixo e corta o elemento o esconde.
+    const reachableOnAxis = (el: Element, axis: Axis) => {
+      const r = el.getBoundingClientRect();
       for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-        if (scrolls(p)) {
-          return true;
+        const pr = p.getBoundingClientRect();
+        if (axis.scrolls(p)) {
+          return pr[axis.end] > 1 && pr[axis.start] < axis.size - 1;
+        }
+        // Recortado é ficar todo fora da caixa: um recorte parcial (reticências, 2 px a mais)
+        // ainda deixa o elemento alcançável.
+        const clipped =
+          axis.overflow(getComputedStyle(p)) !== 'visible' &&
+          (r[axis.end] <= pr[axis.start] + 1 || r[axis.start] >= pr[axis.end] - 1);
+        if (clipped) {
+          return false;
         }
       }
       return false;
     };
-    // Cada eixo em que o elemento sai da tela precisa de um ancestral que role naquele eixo.
+    // Cada eixo em que o elemento sai da tela precisa ser alcançável rolando naquele eixo.
     const reachableByScroll = (el: Element) => {
       const r = el.getBoundingClientRect();
       const outX = r.left < -1 || r.right > vw + 1;
       const outY = r.top < -1 || r.bottom > vh + 1;
-      return (
-        (!outX || hasScrollingAncestor(el, scrollsX)) &&
-        (!outY || hasScrollingAncestor(el, scrollsY))
-      );
+      return (!outX || reachableOnAxis(el, axisX)) && (!outY || reachableOnAxis(el, axisY));
     };
     return [
       ...document.querySelectorAll<HTMLElement>(
@@ -161,6 +193,53 @@ test.describe('guarda de elemento fora da tela (#314)', () => {
     page,
   }) => {
     await page.setContent(fixture('auto'));
+    expect(await offscreenInteractive(page)).toEqual([]);
+  });
+
+  // #438: rolar só alcança o elemento se o contêiner que rola está na tela e nenhum contêiner no
+  // meio o recorta. A meta viewport fixa a largura da tela como no site; o contêiner fora da tela
+  // fica à esquerda porque, à direita, alargaria o documento e o `isMobile` esticaria a viewport.
+  const VIEWPORT_META = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+
+  test('acusa o link num contêiner que rola mas está fora da tela', async ({ page }) => {
+    await page.setContent(`
+      ${VIEWPORT_META}
+      <main>
+        <div style="position: absolute; left: -1000px; top: 10px; width: 200px; overflow-x: auto;">
+          <div style="width: 3000px; position: relative; height: 40px;">
+            <a href="#" style="position: absolute; left: 10px; top: 10px;">longe</a>
+          </div>
+        </div>
+      </main>`);
+    const found = await offscreenInteractive(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('"longe"');
+  });
+
+  // Contêiner que rola na horizontal, na tela, com um recorte (`overflow: hidden`) no meio.
+  const clipFixture = (clipWidth: string) => `
+    ${VIEWPORT_META}
+    <main>
+      <div style="width: 300px; overflow-x: auto;">
+        <div style="width: 3000px; height: 40px;">
+          <div style="width: ${clipWidth}; height: 40px; overflow: hidden; position: relative;">
+            <a href="#" style="position: absolute; left: 1000px; top: 10px;">recortado</a>
+          </div>
+        </div>
+      </div>
+    </main>`;
+
+  test('acusa o link recortado por um contêiner entre ele e o que rola', async ({ page }) => {
+    await page.setContent(clipFixture('200px'));
+    const found = await offscreenInteractive(page);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('"recortado"');
+  });
+
+  test('isenta o link dentro de um contêiner com overflow: hidden que não o recorta', async ({
+    page,
+  }) => {
+    await page.setContent(clipFixture('2000px'));
     expect(await offscreenInteractive(page)).toEqual([]);
   });
 });

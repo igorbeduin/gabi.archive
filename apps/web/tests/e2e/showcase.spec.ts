@@ -476,6 +476,221 @@ test.describe('Showcase long text (#370)', () => {
 });
 
 /**
+ * #371 — teclado com o foco no `.showcase-layout`: seta para baixo/direita, PageDown e espaço avançam;
+ * seta para cima/esquerda, PageUp e Shift+espaço voltam. O texto longo rola antes, como a roda (#370).
+ * Sem efeito com `prefers-reduced-motion` (rolagem nativa) nem com Alt/Ctrl/Meta.
+ */
+test.describe('Showcase keyboard navigation (#371)', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  /** Abre o case com animação e põe o foco na raiz do Showcase, já com a navegação ligada. */
+  async function openFocused(page: Page, path: string) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(path);
+    await waitShowcaseBound(page);
+    const layout = page.locator('.showcase-layout');
+    await layout.focus();
+    await expect(layout).toBeFocused();
+    return { layout, sections: page.locator('.showcase-section') };
+  }
+
+  /** A seção `index` é a ativa e a única visível: as outras ficam fora da árvore de acessibilidade. */
+  async function expectActive(page: Page, index: number) {
+    const sections = page.locator('.showcase-section');
+    await expect(sections.nth(index)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    await waitShowcaseIdle(page);
+    await expect(page.locator('.showcase-section--active')).toHaveCount(1);
+    await expect(sections.nth(index)).toBeVisible();
+    const total = await sections.count();
+    for (let other = 0; other < total; other++) {
+      if (other !== index) {
+        await expect(sections.nth(other)).toBeHidden();
+      }
+    }
+  }
+
+  test('next and previous keys walk the sections and reach the text after the first one', async ({
+    page,
+  }) => {
+    test.slow();
+    const { layout, sections } = await openFocused(page, '/showcase/a-leste');
+    await expect(sections).toHaveCount(4);
+
+    await page.keyboard.press('ArrowDown');
+    await expectActive(page, 1);
+    // O texto depois da primeira seção chega a quem usa teclado, e o foco continua na raiz.
+    await expect(page.getByText('Texto de exemplo do case (fixture da #348).')).toBeVisible();
+    await expect(sections.nth(1).locator('.showcase-text__paragraph').first()).toBeInViewport();
+    await expect(layout).toBeFocused();
+
+    for (const [key, index] of [
+      ['ArrowRight', 2],
+      ['PageDown', 3],
+      ['ArrowUp', 2],
+      ['ArrowLeft', 1],
+      ['PageUp', 0],
+      ['Space', 1],
+      ['Shift+Space', 0],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expectActive(page, index);
+    }
+    await expect(layout).toBeFocused();
+  });
+
+  test('the keys scroll a long text first, then change section at its end', async ({ page }) => {
+    test.slow();
+    const { sections } = await openFocused(page, '/showcase/fylhas-do-dragao');
+    await expect(sections).toHaveCount(3);
+    await page.keyboard.press('PageDown');
+    await expectActive(page, 1);
+
+    const box = sections.nth(1).locator('.showcase-text');
+    const scrollTop = () => box.evaluate((el) => el.scrollTop);
+    const scrollMax = () => box.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(await scrollTop()).toBe(0);
+    expect(await scrollMax()).toBeGreaterThan(200);
+
+    // Uma seta rola um pouco, sem trocar de seção.
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+    expect(await scrollTop()).toBeLessThan(100);
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--active/);
+
+    // PageDown até o fim do texto: a seção continua a do texto.
+    for (let count = 0; (await scrollTop()) < (await scrollMax()) - 1; count++) {
+      expect(count).toBeLessThan(40);
+      await page.keyboard.press('PageDown');
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/);
+    }
+    await expect(box.locator('.showcase-text__paragraph').last()).toBeInViewport();
+
+    // No fim, a próxima tecla troca de seção.
+    await page.keyboard.press('Space');
+    await expectActive(page, 2);
+
+    // Voltando: chega ao texto (no fim), sobe até o início e só então volta à capa.
+    await page.keyboard.press('ArrowUp');
+    await expectActive(page, 1);
+    for (let count = 0; (await scrollTop()) > 1; count++) {
+      expect(count).toBeLessThan(40);
+      await page.keyboard.press('Shift+Space');
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/);
+    }
+    await page.keyboard.press('PageUp');
+    await expectActive(page, 0);
+  });
+
+  test('keys with Alt, Ctrl or Meta (and Shift+arrows) are left alone', async ({ page }) => {
+    const { layout, sections } = await openFocused(page, '/showcase/a-leste');
+
+    /** Dispara o `keydown` na raiz focada e diz se o Showcase cancelou o default. */
+    const defaultPrevented = (init: {
+      key: string;
+      altKey?: boolean;
+      ctrlKey?: boolean;
+      metaKey?: boolean;
+      shiftKey?: boolean;
+    }) =>
+      layout.evaluate((el, eventInit) => {
+        const event = new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          ...eventInit,
+        });
+        el.dispatchEvent(event);
+        return event.defaultPrevented;
+      }, init);
+
+    for (const init of [
+      { key: 'ArrowDown', altKey: true },
+      { key: 'ArrowDown', ctrlKey: true },
+      { key: 'PageDown', metaKey: true },
+      { key: ' ', ctrlKey: true },
+      { key: 'ArrowDown', shiftKey: true },
+      { key: 'Tab' },
+    ]) {
+      expect(await defaultPrevented(init), JSON.stringify(init)).toBe(false);
+    }
+    // Dois quadros: a troca de seção, se saísse, já teria começado.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    await expect(sections.nth(0)).toHaveClass(/showcase-section--active/);
+    await expect(layout).not.toHaveAttribute('data-showcase-animating', 'true');
+
+    // A mesma tecla sem modificador navega, e só ela tem o default cancelado.
+    expect(await defaultPrevented({ key: 'ArrowDown' })).toBe(true);
+    await expectActive(page, 1);
+  });
+
+  test('a held key does not scroll the incoming text while the section animates', async ({
+    page,
+  }) => {
+    const { layout, sections } = await openFocused(page, '/showcase/fylhas-do-dragao');
+    await expect(sections).toHaveCount(3);
+    const box = sections.nth(1).locator('.showcase-text');
+    expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(200);
+
+    // PageDown segurado na capa (mídia): o primeiro `keydown` troca de seção, e as repetições
+    // (`repeat: true`, uma por quadro) chegam enquanto o texto longo ainda entra.
+    const burst = await layout.evaluate(async (el) => {
+      const text = el.querySelectorAll('.showcase-section')[1].querySelector('.showcase-text');
+      const press = (repeat: boolean) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'PageDown', repeat, bubbles: true, cancelable: true })
+        );
+      press(false);
+      let repeats = 0;
+      let maxScrollTop = 0;
+      while (el.dataset.showcaseAnimating === 'true' && repeats < 600) {
+        press(true);
+        repeats++;
+        maxScrollTop = Math.max(maxScrollTop, text?.scrollTop ?? -1);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return { repeats, maxScrollTop };
+    });
+    // Uma repetição já basta: a primeira sai junto com o PageDown, com a animação ligada.
+    // Contar quadros dependeria do ritmo da máquina (#504).
+    expect(burst.repeats).toBeGreaterThan(0);
+    expect(burst.maxScrollTop).toBe(0);
+    await expectActive(page, 1);
+    expect(await box.evaluate((el) => el.scrollTop)).toBe(0);
+
+    // Com a animação no fim, a repetição volta a rolar o texto (e não troca de seção).
+    await layout.evaluate((el) =>
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'PageDown',
+          repeat: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    );
+    await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(sections.nth(1)).toHaveClass(/showcase-section--active/);
+  });
+
+  test('with reduced motion, the keys keep the native scroll', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/showcase/a-leste');
+    const layout = page.locator('.showcase-layout');
+    await layout.focus();
+    await expect(layout).toBeFocused();
+    await expect(layout).not.toHaveAttribute('data-showcase-bound', 'true');
+
+    await page.keyboard.press('PageDown');
+    // A raiz rolou de forma nativa, sem troca de seção animada.
+    await expect.poll(() => layout.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(layout).not.toHaveAttribute('data-showcase-animating', 'true');
+    await expect(page.locator('.showcase-section--active')).toHaveCount(1);
+    await expect(page.locator('.showcase-section').first()).toHaveClass(/showcase-section--active/);
+  });
+});
+
+/**
  * #391 (decisão do dono de 12/11/2026, sobre a caixa de ponta a ponta do #357): a mídia cobre a tela
  * quando o corte fica em até 15% (`SHOWCASE_COVER_MAX_CROP`, 10% até a #528); senão fica contida,
  * inteira e centralizada. O fixture serve um PNG 8×8 para toda imagem do R2; para langart (1920×1080 no

@@ -37,3 +37,15 @@ No Figma, toda página de case tem texto visível entre as mídias: capa → tex
 ## Atualização (13/11/2026, #385)
 
 A descrição de SEO do case (`meta description`, Open Graph, Twitter e JSON-LD) passa a ser gerada por `showcaseSeoDescription` (`packages/catalog/src/showcase-description.ts`, decisão do dono de 12/11/2026): a primeira frase do primeiro bloco de texto, cortada em ~160 caracteres no fim de uma palavra. Sem bloco de texto, vale o `description` do case, exceto o texto provisório ("conteúdo editorial pendente"); sem nenhum dos dois, a descrição padrão do site. O `description` continua no contrato só como esse plano B: não há campo para ele no admin.
+
+## Atualização (19/11/2026, #371)
+
+Com animação, o Showcase também navega pelo teclado. O aceite do dono (triagem de 12/11/2026) fixou as teclas, com o foco no próprio `.showcase-layout` (`tabindex="0"`): seta para baixo/direita, PageDown e espaço avançam; seta para cima/esquerda, PageUp e Shift+espaço voltam. Fixou também que nada muda com `prefers-reduced-motion` (as seções empilhadas rolam de forma nativa) e pediu um E2E de teclado que chega ao bloco de texto depois da primeira seção.
+
+O resto são escolhas da implementação, não do dono:
+
+- O texto rola antes, como a roda da #370: na seção de texto ativa, a tecla rola a caixa (40 px nas setas, 87,5% da caixa em página e espaço) e só troca de seção com o texto no fim (ou no início).
+- A repetição de uma tecla segurada só rola, nunca troca de seção.
+- Durante a animação entre seções, as teclas não fazem nada (o default segue cancelado): senão a tecla segurada rolaria o texto da seção que ainda está entrando.
+- Alt, Ctrl e Meta, Shift fora do espaço e o foco num controle dentro da raiz deixam a tecla com o navegador.
+- O foco fica na raiz, e a seção nova é a única visível (as outras ficam com `visibility: hidden`, fora da árvore de acessibilidade).

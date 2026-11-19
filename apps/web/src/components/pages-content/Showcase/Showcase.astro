@@ -86,9 +86,21 @@ const { caseData } = Astro.props;
   import { stripLocale } from '../../../lib/i18n';
   import { drawShowcaseBackdrop } from '../../../lib/showcase-backdrop';
   import { type Size, showcaseMediaFit } from '../../../lib/showcase-fit';
-  import { bindShowcaseTextScroll } from '../../../lib/showcase-text-scroll';
+  import { bindShowcaseTextScroll, canScrollText } from '../../../lib/showcase-text-scroll';
 
   gsap.registerPlugin(Observer);
+
+  /** Teclas da navegação entre seções (#371): +1 avança, -1 volta; `S` = com Shift. */
+  const SHOWCASE_KEYS: Record<string, number> = {
+    ArrowDown: 1,
+    ArrowRight: 1,
+    PageDown: 1,
+    ' ': 1,
+    ArrowUp: -1,
+    ArrowLeft: -1,
+    PageUp: -1,
+    'S ': -1,
+  };
 
   // Teardown da última init (módulo persiste entre View Transitions).
   let disposeShowcaseAnimations: (() => void) | undefined;
@@ -124,7 +136,9 @@ const { caseData } = Astro.props;
     gsap.set(sections[0], { autoAlpha: 1, y: 0 });
     sections[0].classList.add('showcase-section--active');
 
-    function goToSection(index: number, direction: 'up' | 'down') {
+    /** Vai à seção vizinha: `step` 1 avança (desce), -1 volta (sobe). */
+    function goToSection(step: number) {
+      const index = currentIndex + step;
       if (isAnimating || index < 0 || index >= sections.length) {
         return;
       }
@@ -145,14 +159,14 @@ const { caseData } = Astro.props;
 
       tl.to(currentSection, {
         autoAlpha: 0,
-        y: direction === 'down' ? -50 : 50,
+        y: -50 * step,
         duration: 0.7,
         ease: 'power2.inOut',
       });
 
       tl.fromTo(
         nextSection,
-        { autoAlpha: 0, y: direction === 'down' ? 50 : -50 },
+        { autoAlpha: 0, y: 50 * step },
         { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power2.inOut' },
         '-=0.3'
       );
@@ -174,12 +188,39 @@ const { caseData } = Astro.props;
       target: window,
       type: 'wheel,touch,pointer',
       wheelSpeed: -1,
-      onUp: () => goToSection(currentIndex + 1, 'down'),
-      onDown: () => goToSection(currentIndex - 1, 'up'),
+      onUp: () => goToSection(1),
+      onDown: () => goToSection(-1),
       ignoreCheck: (event) => textScroll.consumes(event),
       tolerance: 50,
       preventDefault: true,
     });
+
+    // Teclado (#371): só com o foco no próprio `.showcase-layout` (um controle dentro dele fica com
+    // as teclas) e sem Alt/Ctrl/Meta; Shift só no Shift+espaço. Como a roda (#370), a tecla rola
+    // antes o texto longo da seção ativa e, com ele no fim (ou no início), troca de seção; a
+    // repetição de uma tecla segurada não troca, como o gesto da roda que chega ao fim do texto. O
+    // foco fica na raiz, que contém a seção nova, a única visível (as outras ficam `hidden`).
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = SHOWCASE_KEYS[(event.shiftKey ? 'S' : '') + event.key];
+      if (!step || event.target !== root || event.altKey || event.ctrlKey || event.metaKey) {
+        return;
+      }
+      event.preventDefault();
+      // Durante a animação a tecla não faz nada: a repetição de uma tecla segurada rolaria o texto da
+      // seção que ainda está entrando. O `preventDefault` acima segue valendo (a página não rola).
+      if (isAnimating) {
+        return;
+      }
+      const box = sections[currentIndex].querySelector<HTMLElement>('.showcase-text');
+      if (box && canScrollText(box, step)) {
+        // Setas: 40 px; página e espaço: 87,5% da caixa (os passos nativos do Chrome). `key[0] === 'A'`
+        // = uma das `Arrow*`, as únicas teclas do `SHOWCASE_KEYS` que começam com A.
+        box.scrollTop += step * (event.key[0] === 'A' ? 40 : box.clientHeight * 0.875);
+      } else if (!event.repeat) {
+        goToSection(step);
+      }
+    };
+    root.addEventListener('keydown', onKeyDown);
 
     // Arrastar a mídia com o mouse iniciaria o drag nativo da imagem, que
     // corta os pointermove do Observer.
@@ -196,6 +237,7 @@ const { caseData } = Astro.props;
       delete root.dataset.showcaseBound;
       delete root.dataset.showcaseAnimating;
       root.removeEventListener('dragstart', preventNativeDrag);
+      root.removeEventListener('keydown', onKeyDown);
       gsap.killTweensOf(sections);
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeShowcaseAnimations === cleanup) {

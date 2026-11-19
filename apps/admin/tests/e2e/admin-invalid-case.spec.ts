@@ -129,3 +129,48 @@ test('case regravado sai do aviso mesmo com o reindex falhando por outro documen
   await expect(page.locator('[data-toast]')).toContainText('não foi atualizado');
   await expect(notice).toBeHidden();
 });
+
+test('trocar o slug de um case inválido pede a confirmação antes de apagar o antigo (#462)', async ({
+  page,
+}) => {
+  await serveInvalidLangart(page);
+  const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
+  const deletes: string[] = [];
+  await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
+  await page.route('**/api/showcase/*', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      deletes.push(decodeURIComponent(new URL(route.request().url()).pathname));
+    }
+    await route.fulfill(ok);
+  });
+  await page.route('**/api/catalogs/*', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill(ok);
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.goto('/admin/branding');
+  await page
+    .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
+    .locator('[data-action="select"]')
+    .click();
+  await page.locator('[data-field="slug"]').fill('langart-studio');
+  await page.locator('[data-project-dialog]').getByRole('button', { name: 'Concluir' }).click();
+
+  const saveBtn = page.locator('[data-action="save"]');
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toContain('case inválido de: langart');
+    void dialog.dismiss();
+  });
+  await saveBtn.click();
+  expect(await saveBtn.isEnabled(), 'recusar o diálogo não pode iniciar o save').toBe(true);
+  expect(deletes).toEqual([]);
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await saveBtn.click();
+  await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+  expect(deletes).toEqual(['/api/showcase/langart']);
+  await expect(page.locator('[data-load-notice]')).toBeHidden();
+});

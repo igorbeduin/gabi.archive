@@ -239,4 +239,26 @@ test.describe('Save from a stale tab (#93)', () => {
     expect(r2.refused).toEqual(['showcase/catarine-camargo.json']);
     expect(r2.sideEffects).not.toContain('prune');
   });
+
+  test('Branding: the old case of a renamed slug changed in another tab → refused, nothing deleted (#462)', async ({
+    page,
+  }) => {
+    const r2 = await mockR2(page);
+    await page.goto('/admin/branding');
+    await page
+      .locator('[data-list] tr[data-item]', { hasText: 'Langart' })
+      .locator('[data-action="select"]')
+      .click();
+    await page.locator('[data-field="slug"]').fill('langart-studio');
+    await page.locator('[data-project-dialog]').getByRole('button', { name: 'Concluir' }).click();
+    // A outra aba editou só o texto do case antigo: o manifesto não mudou.
+    otherTabSaves(r2, 'showcase/langart.json');
+    const newer = structuredClone(r2.docs.get('showcase/langart.json'));
+
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toContainText(STALE_DOCUMENT_ERROR);
+    expect(r2.written).toEqual([]);
+    expect(r2.sideEffects).toEqual([]);
+    expect(r2.docs.get('showcase/langart.json')).toEqual(newer);
+  });
 });

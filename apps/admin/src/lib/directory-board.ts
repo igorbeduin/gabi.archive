@@ -231,7 +231,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
    * contada: case inválido carregado vazio (#215), save parcial, índice ou arquivos antigos.
    */
   let retryPending: RetryPending = 'none';
-  const pendingCaseDeletes = new Set<string>();
+  /**
+   * Cases que o próximo save tira do bucket: slug → id do projeto que saiu dele trocando o
+   * slug (#462), ou null quando o projeto foi apagado.
+   */
+  const pendingCaseDeletes = new Map<string, string | null>();
   const janitor = createMediaJanitor(pruneMedia);
 
   function mediaState(current: DirectoryManifest) {
@@ -491,7 +495,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     delete items[item.id];
     manifest = { ...manifest, order: manifest.order.filter((entry) => entry !== item.id), items };
     delete cases[item.slug];
-    pendingCaseDeletes.add(item.slug);
+    pendingCaseDeletes.set(item.slug, null);
     dialog.close();
     refresh();
     toast('Projeto removido da lista. Salve para gravar.', 'success');
@@ -669,7 +673,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
     // Regravar um case inválido apaga o texto dele: só com o ok de quem salva (#215).
     const listedSlugs = new Set(current.order.map((entry) => current.items[entry]?.slug));
-    const overwritten = invalidCases.filter(({ slug }) => listedSlugs.has(slug));
+    // Também o inválido que trocou de slug: o save apaga o documento dele (#462).
+    const overwritten = invalidCases.filter(({ slug }) => {
+      const renamedBy = pendingCaseDeletes.get(slug);
+      return listedSlugs.has(slug) || (renamedBy != null && renamedBy in current.items);
+    });
     if (
       overwritten.length > 0 &&
       !window.confirm(
@@ -740,11 +748,24 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         }
         bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
       }
+      // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
+      const queued = [...pendingCaseDeletes.keys()];
+      const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
+      // O case que sai do bucket também confere a versão (#462): uma edição feita noutra aba
+      // depois que esta carregou não é apagada sem ninguém ver.
+      for (const slug of deletes) {
+        bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
+      }
       await assertUnchanged(bases);
       manifestVersion = await putCatalog(catalogName, savedManifest, manifestVersion);
-      // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
-      const queued = [...pendingCaseDeletes];
-      const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
+      // Slug antigo → slug novo do mesmo projeto: o antigo só sai depois do novo gravado (#462).
+      const replacedBy = new Map<string, string>();
+      for (const [slug, id] of pendingCaseDeletes) {
+        const next = id == null ? undefined : current.items[id]?.slug;
+        if (next) {
+          replacedBy.set(slug, next);
+        }
+      }
       // Case que outra aba gravou entre a conferência e o PUT: salvar de novo
       // não resolve, só recarregar.
       let staleCase = false;
@@ -766,7 +787,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           reindexDatabase,
         },
         showcases,
-        deletes
+        deletes,
+        replacedBy
       );
       // Sai da fila o que saiu do bucket e o que não deve ser apagado (voltou
       // à lista ou é da outra listagem); fica só o delete que falhou.
@@ -940,6 +962,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       }
       field.removeAttribute('aria-invalid');
       if (nextSlug !== previous) {
+        // O documento do slug antigo sai do bucket no save (#462). Só entra na fila o slug que
+        // existe no R2 (versão carregada ou salva por esta aba), não os do meio da digitação.
+        if (caseVersions.get(previous) != null && !pendingCaseDeletes.has(previous)) {
+          pendingCaseDeletes.set(previous, item.id);
+        }
         const moved = cases[previous];
         if (moved) {
           delete cases[previous];

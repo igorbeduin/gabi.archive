@@ -23,11 +23,16 @@ export type DirectorySaveResult = {
   reindexError: string | null;
 };
 
-/** `showcases` na ordem da listagem (um Map preserva a ordem de inserção). */
+/**
+ * `showcases` na ordem da listagem (um Map preserva a ordem de inserção). `replacedBy` liga o
+ * slug antigo de um projeto ao novo (#462): o case antigo não sai do bucket se o novo não foi
+ * gravado, e conta como não removido (fica na fila do próximo save).
+ */
 export async function writeDirectoryCases(
   writes: DirectoryWrites,
   showcases: ReadonlyMap<string, ShowcaseCase>,
-  deletes: Iterable<string>
+  deletes: Iterable<string>,
+  replacedBy: ReadonlyMap<string, string> = new Map()
 ): Promise<DirectorySaveResult> {
   const failedPuts: string[] = [];
   const failedDeletes: string[] = [];
@@ -42,6 +47,11 @@ export async function writeDirectoryCases(
   }
 
   for (const slug of deletes) {
+    const next = replacedBy.get(slug);
+    if (next !== undefined && failedPuts.includes(next)) {
+      failedDeletes.push(slug);
+      continue;
+    }
     try {
       await writes.deleteShowcase(slug);
     } catch (err) {

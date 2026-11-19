@@ -176,3 +176,62 @@ test.describe('Admin: slug único entre Branding e Trabalhos (#61)', () => {
     await expect(page.locator('[data-action="save"]')).toBeEnabled();
   });
 });
+
+test.describe('Admin: trocar o slug apaga o case do slug antigo (#462)', () => {
+  test('o save grava o slug novo e apaga só o documento do antigo', async ({ page }) => {
+    await mockCatalogApi(page);
+    const puts = await mockWrites(page);
+    await openLangart(page);
+
+    // Digitado tecla a tecla: os slugs do meio da digitação não existem no R2.
+    const slug = page.locator('[data-field="slug"]');
+    await slug.fill('');
+    await slug.pressSequentially('langart-studio');
+    await save(page);
+
+    expect(puts.showcase).toContain('/api/showcase/langart-studio');
+    expect(puts.showcaseDeletes).toEqual(['/api/showcase/langart']);
+  });
+
+  test('voltar ao slug antigo antes de salvar não apaga nada', async ({ page }) => {
+    await mockCatalogApi(page);
+    const puts = await mockWrites(page);
+    await openLangart(page);
+
+    const slug = page.locator('[data-field="slug"]');
+    await slug.fill('langart-studio');
+    await page.locator('[data-field="title"]').fill('Langart Studio');
+    await slug.fill('langart');
+    await save(page);
+
+    expect(puts.showcase).toContain('/api/showcase/langart');
+    expect(puts.showcaseDeletes).toEqual([]);
+  });
+
+  test('o antigo fica no bucket enquanto o case novo não foi gravado', async ({ page }) => {
+    await mockCatalogApi(page);
+    const puts = await mockWrites(page);
+    let failNew = true;
+    await page.route('**/api/showcase/langart-studio', async (route) => {
+      if (failNew && route.request().method() === 'PUT') {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        return;
+      }
+      await route.fallback();
+    });
+    await openLangart(page);
+    await page.locator('[data-field="slug"]').fill('langart-studio');
+
+    await clickSave(page);
+    await expect(page.locator('[data-toast]')).toContainText('cases não gravados: langart-studio');
+    await expect(page.locator('[data-toast]')).toContainText('cases não removidos: langart');
+    expect(puts.showcaseDeletes).toEqual([]);
+
+    // Salvar de novo grava o novo e só então apaga o antigo.
+    failNew = false;
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    expect(puts.showcase).toContain('/api/showcase/langart-studio');
+    expect(puts.showcaseDeletes).toEqual(['/api/showcase/langart']);
+  });
+});

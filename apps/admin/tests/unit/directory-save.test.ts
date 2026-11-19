@@ -63,6 +63,22 @@ describe('writeDirectoryCases (#62)', () => {
     );
   });
 
+  it('não apaga o slug antigo enquanto o case do slug novo não foi gravado (#462)', async () => {
+    const { calls, writes } = recorder({ put: ['novo'] });
+    const replacedBy = new Map([
+      ['antigo', 'novo'],
+      ['velho', 'b'],
+    ]);
+    const result = await writeDirectoryCases(
+      writes,
+      showcases(['novo', 'b']),
+      ['antigo', 'velho', 'gone'],
+      replacedBy
+    );
+    expect(calls).toEqual(['put novo', 'put b', 'delete velho', 'delete gone', 'reindex']);
+    expect(result).toEqual({ failedPuts: ['novo'], failedDeletes: ['antigo'], reindexError: null });
+  });
+
   it('reports a failed reindex', async () => {
     const { writes } = recorder({ reindex: true });
     const result = await writeDirectoryCases(writes, showcases(['a']), []);

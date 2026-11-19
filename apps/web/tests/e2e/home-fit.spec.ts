@@ -373,4 +373,54 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
     expect(visual.left).toBeGreaterThanOrEqual(-1);
     expect(visual.right).toBeLessThanOrEqual(1921);
   });
+
+  test('o retrato girado a 45° encolhe a Home até a caixa girada caber (#447)', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gabi-debug', '1');
+    });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/');
+    await settleHome(page);
+    const shell = page.locator('[data-home-sections]');
+    // O giro de 5,25° do quadro do Figma cabe na folga do fator: a escala fica a de #375.
+    await expect(shell).toHaveAttribute('data-home-scale', String(HOME_FIT_FACTOR));
+
+    const inspector = page.locator('[data-collage-inspector="main"]');
+    await inspector.locator('[data-collage-edit-toggle]').click();
+    // A 45°, o retrato de 869 px passa ~180 px de cada lado da caixa sem giro: o topo sairia da
+    // janela com a escala 0,85, que só conta a caixa sem giro.
+    const input = inspector.locator('[data-collage-rotation-input]');
+    await input.fill('45');
+    await input.press('Enter');
+
+    await expect
+      .poll(async () => Number(await shell.getAttribute('data-home-scale')))
+      .toBeLessThan(HOME_FIT_FACTOR);
+    const visual = await page
+      .locator('[data-collage-editor-item="main"] .collage-editable__visual')
+      .evaluate((el) => el.getBoundingClientRect().toJSON());
+    expect(visual.top).toBeGreaterThanOrEqual(-1);
+    expect(visual.bottom).toBeLessThanOrEqual(1081);
+    expect(visual.left).toBeGreaterThanOrEqual(-1);
+    expect(visual.right).toBeLessThanOrEqual(1921);
+
+    // O script inline de `Home.astro` (primeira pintura) chega à mesma escala com a peça girada:
+    // uma cópia dele, posta logo depois do shell sem escala, roda na hora e refaz a conta.
+    const final = await shellScale(page);
+    const inline = await shell.evaluate((el: HTMLElement) => {
+      const script = el.nextElementSibling;
+      if (!(script instanceof HTMLScriptElement)) {
+        throw new Error('sem o script inline depois do shell');
+      }
+      delete el.dataset.homeScale;
+      el.style.removeProperty('transform');
+      const copy = document.createElement('script');
+      copy.textContent = script.textContent;
+      el.after(copy);
+      return { scale: el.dataset.homeScale ?? null, transform: el.style.transform };
+    });
+    expect(inline).toEqual(final);
+  });
 });

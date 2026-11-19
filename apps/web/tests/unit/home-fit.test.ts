@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   computeHomeFitScale,
   HOME_FIT_FACTOR,
+  HOME_FRAME,
   HOME_SCALE_VAR,
+  homeScaleFor,
   homeScaleOf,
   presentHomeScale,
 } from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
@@ -80,5 +82,29 @@ describe('presentHomeScale (#375)', () => {
   it('arredonda para baixo em milésimos, sem perder um milésimo por ponto flutuante', () => {
     expect(presentHomeScale(0.6)).toBe(0.51);
     expect(presentHomeScale(0.2)).toBe(0.17);
+  });
+});
+
+describe('homeScaleFor (#447)', () => {
+  const { width, height } = HOME_FRAME;
+  const frame = centered(width, height, width, height);
+
+  it('o giro do quadro do Figma (uns 7 px além da borda) cabe na folga: fica 0,85', () => {
+    const turned = { ...frame, top: -7 };
+    expect(homeScaleFor(frame, turned, width, height)).toBe(0.85);
+  });
+
+  it('sem peças, vale só a escala com o fator', () => {
+    const empty = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
+    expect(homeScaleFor(frame, empty, width, height)).toBe(0.85);
+  });
+
+  it('peça grande girada na borda passa da folga: a escala a põe inteira na janela', () => {
+    // O retrato levado à borda direita e girado a 45°: ~180 px de desenho além do quadro.
+    const turned = { ...frame, right: width + 180 };
+    const scale = homeScaleFor(frame, turned, width, height);
+    expect(scale).toBeLessThan(0.85);
+    // Escala em torno do centro: a borda direita da peça fica dentro da janela.
+    expect(width / 2 + (turned.right - width / 2) * scale).toBeLessThanOrEqual(width);
   });
 });

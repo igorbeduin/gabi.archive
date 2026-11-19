@@ -97,7 +97,8 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     /*
      * Escala antes da primeira pintura na carga direta (#332): script clássico logo depois do
      * shell, que roda durante o parse, antes de o navegador pintar a Home. Mesma conta de `fitHome`
-     * (home-fit.ts: seções + peças da colagem com a escala própria, maior escala ≤ 1 em torno do centro, vezes o fator);
+     * (home-fit.ts: seções + peças da colagem com a escala própria, maior escala ≤ 1 em torno do centro, vezes o fator,
+     * limitada pela escala que põe a caixa girada das peças na janela inteira, #447);
      * o init da Home refaz a conta com o layout salvo. O E2E `home-fit.spec.ts` confere que as duas
      * dão o mesmo valor.
      */
@@ -110,19 +111,24 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       var w = shell.clientWidth;
       var h = shell.clientHeight;
       if (!(w > 0 && h > 0)) return;
-      var box = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
-      var add = function (top, bottom, left, right) {
-        box.top = Math.min(box.top, top);
-        box.bottom = Math.max(box.bottom, bottom);
-        box.left = Math.min(box.left, left);
-        box.right = Math.max(box.right, right);
+      var empty = function () {
+        return { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
+      };
+      var box = empty();
+      // Caixa girada das peças, sem o fator (#447): o visual já conta o rotate(...) scale(...).
+      var turned = empty();
+      var extend = function (target, top, bottom, left, right) {
+        target.top = Math.min(target.top, top);
+        target.bottom = Math.max(target.bottom, bottom);
+        target.left = Math.min(target.left, left);
+        target.right = Math.max(target.right, right);
       };
       var sections = shell.querySelectorAll(':scope > [data-home-section]');
       if (sections.length === 0) return;
       sections.forEach(function (el) {
         var y = Number.parseFloat(el.style.getPropertyValue('--home-section-y'));
         var top = el.offsetTop + (Number.isFinite(y) ? y : 0);
-        add(top, top + el.offsetHeight, el.offsetLeft, el.offsetLeft + el.offsetWidth);
+        extend(box, top, top + el.offsetHeight, el.offsetLeft, el.offsetLeft + el.offsetWidth);
       });
       var origin = shell.getBoundingClientRect();
       shell.querySelectorAll('[data-collage-editor-item]').forEach(function (piece) {
@@ -133,6 +139,16 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
         var oy = 0;
         var visual = piece.querySelector('.collage-editable__visual');
         if (visual) {
+          var v = visual.getBoundingClientRect();
+          if (v.width !== 0 || v.height !== 0) {
+            extend(
+              turned,
+              v.top - origin.top,
+              v.bottom - origin.top,
+              v.left - origin.left,
+              v.right - origin.left
+            );
+          }
           var style = getComputedStyle(visual);
           var m = /^matrix\(([^,]+),([^,]+),/.exec(style.transform);
           var grow = m ? Math.hypot(Number(m[1]), Number(m[2])) : 1;
@@ -145,7 +161,8 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
         }
         var left = r.left - origin.left;
         var top = r.top - origin.top;
-        add(
+        extend(
+          box,
           top + oy * (1 - g),
           top + oy + (r.height - oy) * g,
           left + ox * (1 - g),
@@ -154,17 +171,20 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       });
       var cx = w / 2;
       var cy = h / 2;
-      var fit = 1;
-      [
-        [cy, cy - box.top],
-        [cy, box.bottom - cy],
-        [cx, cx - box.left],
-        [cx, box.right - cx],
-      ].forEach(function (pair) {
-        if (pair[1] > pair[0]) fit = Math.min(fit, pair[0] / pair[1]);
-      });
-      fit = Math.max(0.1, Math.floor(fit * 1000) / 1000);
-      var scale = Math.floor(fit * fitFactor * 1000 + 1e-9) / 1000;
+      var fitOf = function (b) {
+        var fit = 1;
+        [
+          [cy, cy - b.top],
+          [cy, b.bottom - cy],
+          [cx, cx - b.left],
+          [cx, b.right - cx],
+        ].forEach(function (pair) {
+          if (pair[1] > pair[0]) fit = Math.min(fit, pair[0] / pair[1]);
+        });
+        return Math.max(0.1, Math.floor(fit * 1000) / 1000);
+      };
+      var scale = Math.floor(fitOf(box) * fitFactor * 1000 + 1e-9) / 1000;
+      if (turned.top !== Infinity) scale = Math.min(scale, fitOf(turned));
       if (scale < 1) {
         shell.style.setProperty(scaleVar, String(scale));
         shell.style.transform = 'scale(' + scale + ')';

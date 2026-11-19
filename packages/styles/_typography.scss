@@ -7,13 +7,14 @@
 
 // --- @font-face: Archivo Narrow (corpo e títulos, #351) ---
 // Fonte variável (eixo `wght` 400–700), auto-hospedada em `apps/web/public/fonts/`.
-// Os `.woff2` vêm do `@fontsource-variable/archivo-narrow`, copiados uma vez e
-// versionados (licença SIL OFL em `archivo-narrow-OFL.txt`); o build não lê o pacote.
+// Os `.woff2` vêm do `@fontsource-variable/archivo-narrow` 5.3.0, copiados uma vez e
+// versionados (licença SIL OFL em `archivo-narrow-OFL.txt`); o pacote saiu das dependências
+// (#457) e o `site-fonts.test.ts` fixa o sha256 de cada arquivo igual ao do pacote.
 // Dois subconjuntos, com o `unicode-range` do Fontsource: o navegador só baixa o
 // latin-ext quando a página tem um caractere dele.
 @font-face {
     font-family: 'Archivo Narrow';
-    src: url('/fonts/archivo-narrow-latin-wght-normal.woff2') format('woff2-variations');
+    src: url('/fonts/archivo-narrow-latin-wght-normal.woff2') format('woff2');
     font-weight: 400 700;
     font-style: normal;
     font-display: swap;
@@ -22,7 +23,7 @@
 
 @font-face {
     font-family: 'Archivo Narrow';
-    src: url('/fonts/archivo-narrow-latin-ext-wght-normal.woff2') format('woff2-variations');
+    src: url('/fonts/archivo-narrow-latin-ext-wght-normal.woff2') format('woff2');
     font-weight: 400 700;
     font-style: normal;
     font-display: swap;

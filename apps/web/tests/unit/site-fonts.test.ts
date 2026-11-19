@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -64,6 +65,29 @@ describe('fontes do site', () => {
     expect(readFileSync(join(fontsDir, 'archivo-narrow-OFL.txt'), 'utf8')).toContain(
       'SIL Open Font License'
     );
+  });
+
+  it('os arquivos da Archivo Narrow são os do @fontsource-variable/archivo-narrow 5.3.0', () => {
+    // Procedência (#457): o pacote saiu das dependências e o conteúdo fica fixado aqui; uma troca
+    // silenciosa do asset público reprova. Os sha256 são os de `files/` e do `LICENSE` do pacote.
+    const sha256 = (file: string) =>
+      createHash('sha256')
+        .update(readFileSync(join(fontsDir, file)))
+        .digest('hex');
+    expect(sha256('archivo-narrow-latin-wght-normal.woff2')).toBe(
+      'e1097881272dd16039ffb9f8b5108332926750842d1fea1dd059d5396bb83ef2'
+    );
+    expect(sha256('archivo-narrow-latin-ext-wght-normal.woff2')).toBe(
+      '2eaf4bd71b5467c7423838b3e255c3736f6af0203bb81c0ff4b655608a59c209'
+    );
+    expect(sha256('archivo-narrow-OFL.txt')).toBe(
+      'd75534d749c6421b070453af6a3fcbfbcb4bb2b9186392dfbe5a567535e806d5'
+    );
+  });
+
+  it('o @font-face da Archivo Narrow usa format(woff2), não a sintaxe antiga', () => {
+    const faces = [...typography.matchAll(/src: url\('\/fonts\/archivo-narrow-[^)]+\) (\S+);/g)];
+    expect(faces.map((m) => m[1])).toEqual(["format('woff2')", "format('woff2')"]);
   });
 
   it('todo arquivo de public/fonts é citado (nenhuma fonte sem uso)', () => {

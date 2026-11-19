@@ -9,8 +9,9 @@
 # com o E2E dentro dele, pulado pelo plano só quando o push é igual a um PR que passou;
 # scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions.
 #
-# Secrets: CLOUDFLARE_API_TOKEN (só Cloudflare Pages: Edit) e
-# CLOUDFLARE_ACCOUNT_ID. Ver docs/deploy/cloudflare-access-admin.md.
+# Secrets: CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit + Workers Scripts:
+# Edit; o mesmo token do deploy-web.yml) e CLOUDFLARE_ACCOUNT_ID. Ver
+# docs/deploy/cloudflare-access-admin.md.
 name: Deploy admin
 
 on:

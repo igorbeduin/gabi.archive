@@ -143,6 +143,7 @@ O site ainda não lançou. Os números abaixo são **estimativa**, não mediçã
 ## Implantação
 
 - **O código entra no lote, o binding não**, como na trama. Não foi confirmado que os tokens de deploy (o do admin é "só Cloudflare Pages: Edit") publicam com o binding, e um deploy quebrado derrubaria o lote inteiro. Sem o binding, as métricas ficam desligadas.
+  - *Atualização (#341):* o token de deploy do admin é o mesmo do site, com Cloudflare Pages: Edit + Workers Scripts: Edit (resposta do dono de 12/11/2026).
 - **Depois da publicação e do deploy conferido**, o binding entra no `env.production` do site e no `wrangler.toml` do admin, num deploy separado e acompanhado: #186, feito em 03/11/2026. No admin, o binding no topo do `wrangler.toml` vale também para os deploys de preview do Pages; se isso misturar dados, ele vai para um ambiente próprio.
 - **RUM (#161):** o código entra sem os bindings e sem `RUM_ENABLED` em produção, então nada coleta. Ligar é uma issue `ready-for-human`: `GABI_RUM` (`analytics_engine_datasets`), `RUM_LIMITER` (`ratelimits`, com um `namespace_id` próprio) e `RUM_ENABLED`/`RUM_SAMPLE` no `env.production`, num deploy acompanhado.
 - **O dataset aparece sozinho na primeira gravação.** Não é preciso criar recurso na Cloudflare.

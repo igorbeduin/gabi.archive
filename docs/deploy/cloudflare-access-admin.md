@@ -138,5 +138,5 @@ Repository secrets (GitHub → Settings → Secrets and variables → Actions):
 
 | Secret | Value |
 | :--- | :--- |
-| `CLOUDFLARE_API_TOKEN` | Dedicated API token with **only** Cloudflare Pages: Edit on the account (not the local `.env` token, which also writes to R2) |
+| `CLOUDFLARE_API_TOKEN` | API token with Cloudflare **Pages: Edit + Workers Scripts: Edit** on the account, the same secret `deploy-web.yml` uses (see `docs/deploy/README.md`); not the local `.env` token, which also writes to R2 |
 | `CLOUDFLARE_ACCOUNT_ID` | Account id (same as in `.env`) |

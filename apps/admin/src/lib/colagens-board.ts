@@ -34,6 +34,7 @@ import { createMediaJanitor } from './media-janitor';
 import { readImageSize } from './media-keys';
 import { encodeWebp } from './still-upload';
 import {
+  bindBrokenImageFallback,
   focusRow,
   lockFileInputs,
   moveInDialog,
@@ -277,7 +278,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, toast);
+    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, 'peça', toast);
     if (!next) {
       return;
     }
@@ -481,6 +482,9 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
   if (searchInput instanceof HTMLInputElement) {
     searchInput.value = '';
   }
+  // Miniatura e prévia quebradas viram "Falha ao carregar", como nos outros quadros (#464).
+  bindBrokenImageFallback(listEl);
+  bindBrokenImageFallback(dialogBodyEl);
 
   syncSaveState();
   await loadFromR2();

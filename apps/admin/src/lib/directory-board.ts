@@ -404,13 +404,17 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
   }
 
-  async function openProject(id: string) {
+  /**
+   * Abre o projeto `id` no modal (linha, "Novo projeto", Anterior/Próxima) e, sem alteração na aba,
+   * relê o case do R2. `focus` vai para o `renderDialog`, nas duas vezes que ele desenha.
+   */
+  async function openProject(id: string, ...focus: string[]) {
     const item = manifest?.items[id];
     if (!item) {
       return;
     }
     selectedId = id;
-    renderDialog();
+    renderDialog(...focus);
     renderList();
     if (!dialog.isOpen) {
       openerId = id;
@@ -425,7 +429,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       cases[item.slug] = remote.showcase;
       caseVersions.set(item.slug, remote.version);
       baseline = snapshot(manifest);
-      renderDialog();
+      // Só devolve o foco a quem ainda o tinha (Anterior/Próxima): quem já saiu dali fica.
+      renderDialog(...focus.filter((selector) => document.activeElement?.matches(selector)));
       refresh();
     }
   }
@@ -447,13 +452,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, toast);
-    if (!next) {
-      return;
+    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, 'projeto', toast);
+    if (next) {
+      // Como abrir pela linha: o case vem de novo do R2 quando não há alteração (#464).
+      void openProject(next, `[data-action="${action}"]`);
     }
-    selectedId = next;
-    renderDialog(`[data-action="${action}"]`);
-    renderList();
   }
 
   /** "Novo projeto" cria o projeto no topo da lista e já abre o modal dele. */

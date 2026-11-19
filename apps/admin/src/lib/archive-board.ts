@@ -414,7 +414,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, toast);
+    const next = stepInDialog(manifest.order, visibleIds(), selectedId, dir, 'peça', toast);
     if (!next) {
       return;
     }

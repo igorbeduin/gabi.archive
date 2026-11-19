@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+
+const SHOWCASE_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/catalog/db/showcase'
+);
 
 const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
 const dialog = (page: Page) => page.locator('[data-project-dialog]');
@@ -95,5 +103,27 @@ test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
     await expect(rows(page).first().locator('[data-item-title]')).toHaveText(secondTitle ?? '');
     await expect(page.locator('[data-action="save"]')).toHaveText('Salvar 1 alteração');
     await expect(page.locator('[data-save-status]')).toHaveText('1 alteração não salva');
+  });
+
+  test('Próxima relê do R2 o case do projeto, como abrir pela linha (#464)', async ({ page }) => {
+    // O case da Leticia no R2; a "outra aba" troca o título em inglês depois de a tabela carregar.
+    const leticia = JSON.parse(readFileSync(join(SHOWCASE_DIR, 'leticia-piercer.json'), 'utf8'));
+    let served = leticia;
+    await page.route('**/catalogs/showcase/leticia-piercer.json*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(served) })
+    );
+    await page.goto('/admin/branding');
+    await expect(rows(page).nth(1)).toHaveAttribute('data-item', 'leticia-piercer');
+    await expect(page.locator('[data-r2-status]')).toHaveText('R2 conectado');
+    served = { ...leticia, title: { pt: leticia.title, en: 'Salvo na outra aba' } };
+
+    await rows(page).first().locator('[data-action="select"]').click();
+    const next = dialog(page).getByRole('button', { name: 'Próxima' });
+    await next.click();
+    await expect(dialog(page).locator('[data-dialog-title]')).toHaveText('Leticila Piercer');
+    await expect(dialog(page).locator('[data-field="title-en"]')).toHaveValue('Salvo na outra aba');
+    // O case relido vira a base: nada a salvar, e o foco continua na Próxima.
+    await expect(page.locator('[data-action="save"]')).toHaveText('Salvar');
+    await expect(next).toBeFocused();
   });
 });

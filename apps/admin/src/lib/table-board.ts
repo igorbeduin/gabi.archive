@@ -107,20 +107,28 @@ export function moveInDialog(
   return next;
 }
 
+/** Aviso de ponta de Anterior/Próxima, com o substantivo de cada quadro (#464). */
+const EDGE_NOTICES = {
+  peça: ['Esta é a primeira peça da lista.', 'Esta é a última peça da lista.'],
+  projeto: ['Este é o primeiro projeto da lista.', 'Este é o último projeto da lista.'],
+  faixa: ['Esta é a primeira faixa da lista.', 'Esta é a última faixa da lista.'],
+} as const;
+
+/** O que a linha do quadro é: peça (Acervo, Colagens), projeto (Branding, Trabalhos), faixa (Música). */
+export type BoardNoun = keyof typeof EDGE_NOTICES;
+
 /** Anterior/Próxima do modal: o vizinho visível, ou o aviso de ponta da lista e `null`. */
 export function stepInDialog(
   order: readonly string[],
   visible: readonly string[],
   id: string,
   dir: -1 | 1,
+  noun: BoardNoun,
   toast: (message: string, state: ToastState) => void
 ): string | null {
   const next = neighborId(order, new Set(visible), id, dir);
   if (!next) {
-    toast(
-      dir < 0 ? 'Esta é a primeira peça da lista.' : 'Esta é a última peça da lista.',
-      'success'
-    );
+    toast(EDGE_NOTICES[noun][dir < 0 ? 0 : 1], 'success');
   }
   return next;
 }

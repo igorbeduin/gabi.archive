@@ -22,6 +22,12 @@ const colagensFixture = {
   },
 };
 
+/** 1×1 PNG para as miniaturas: as peças do fixture não existem no R2. */
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+);
+
 const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
 const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
 const dialog = (page: Page) => page.locator('[data-piece-dialog]');
@@ -50,6 +56,10 @@ async function openColagens(page: Page) {
 test.describe('Admin Colagens (/admin/colagens), tabela + modal (#411)', () => {
   test.beforeEach(async ({ page }) => {
     await mockCatalogApi(page, { colagens: colagensFixture });
+    // Com o "Falha ao carregar" (#464), uma miniatura que dá 404 deixa de ser `<img>`.
+    await page.route(/\/colagens\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+    );
   });
 
   test('tabela com Nº e Peça, barra do pé com R2 e Salvar sem alterações', async ({ page }) => {
@@ -211,5 +221,18 @@ test.describe('Admin Colagens (/admin/colagens), tabela + modal (#411)', () => {
     expect(saved.items.flor).not.toHaveProperty('z');
     expect(saved.items.flor).not.toHaveProperty('rotation');
     expect(saved.items.flor).not.toHaveProperty('scale');
+  });
+
+  test('miniatura e prévia quebradas mostram "Falha ao carregar" (#464)', async ({ page }) => {
+    await page.route(/\/colagens\/flor\.(avif|webp|jpg)(\?.*)?$/, (route) =>
+      route.fulfill({ status: 404, contentType: 'text/plain', body: 'fora do R2' })
+    );
+    await openColagens(page);
+    await expect(rows(page).first().locator('.board__media-empty')).toHaveText('Falha ao carregar');
+
+    await rows(page).first().locator('[data-action="select"]').click();
+    await expect(dialog(page).locator('[data-preview] .board__media-empty')).toHaveText(
+      'Falha ao carregar'
+    );
   });
 });

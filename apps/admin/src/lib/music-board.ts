@@ -303,7 +303,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     if (!manifest || !selectedId) {
       return;
     }
-    const next = stepInDialog(manifest.order, manifest.order, selectedId, dir, toast);
+    const next = stepInDialog(manifest.order, manifest.order, selectedId, dir, 'faixa', toast);
     if (!next) {
       return;
     }

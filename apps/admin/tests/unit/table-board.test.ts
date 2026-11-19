@@ -39,17 +39,29 @@ describe('stepInDialog', () => {
 
   it('anda para o vizinho visível sem aviso', () => {
     const toast = vi.fn();
-    expect(stepInDialog(order, ['a', 'c', 'd'], 'a', 1, toast)).toBe('c');
-    expect(stepInDialog(order, ['a', 'c', 'd'], 'c', -1, toast)).toBe('a');
+    expect(stepInDialog(order, ['a', 'c', 'd'], 'a', 1, 'peça', toast)).toBe('c');
+    expect(stepInDialog(order, ['a', 'c', 'd'], 'c', -1, 'peça', toast)).toBe('a');
     expect(toast).not.toHaveBeenCalled();
   });
 
   it('na ponta, avisa e devolve null', () => {
     const toast = vi.fn();
-    expect(stepInDialog(order, order, 'a', -1, toast)).toBeNull();
+    expect(stepInDialog(order, order, 'a', -1, 'peça', toast)).toBeNull();
     expect(toast).toHaveBeenLastCalledWith('Esta é a primeira peça da lista.', 'success');
-    expect(stepInDialog(order, order, 'd', 1, toast)).toBeNull();
+    expect(stepInDialog(order, order, 'd', 1, 'peça', toast)).toBeNull();
     expect(toast).toHaveBeenLastCalledWith('Esta é a última peça da lista.', 'success');
+  });
+
+  it('o aviso de ponta diz o que o quadro lista: projeto e faixa (#464)', () => {
+    const toast = vi.fn();
+    stepInDialog(order, order, 'a', -1, 'projeto', toast);
+    expect(toast).toHaveBeenLastCalledWith('Este é o primeiro projeto da lista.', 'success');
+    stepInDialog(order, order, 'd', 1, 'projeto', toast);
+    expect(toast).toHaveBeenLastCalledWith('Este é o último projeto da lista.', 'success');
+    stepInDialog(order, order, 'a', -1, 'faixa', toast);
+    expect(toast).toHaveBeenLastCalledWith('Esta é a primeira faixa da lista.', 'success');
+    stepInDialog(order, order, 'd', 1, 'faixa', toast);
+    expect(toast).toHaveBeenLastCalledWith('Esta é a última faixa da lista.', 'success');
   });
 });
 

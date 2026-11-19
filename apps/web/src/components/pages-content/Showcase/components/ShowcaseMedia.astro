@@ -40,6 +40,8 @@ const items = media.filter(isVisibleShowcaseItem);
           data-media-width={item.width}
           data-media-height={item.height}
         >
+          {/* Fundo da mídia contida (#528): a miniatura desenhada pelo script do `Showcase`. */}
+          <canvas class="showcase-media__backdrop" aria-hidden="true" />
           {item.type === 'video' && (
             <video
               src={resolvedSrc}
@@ -78,15 +80,20 @@ const items = media.filter(isVisibleShowcaseItem);
   // `SHOWCASE_COVER_MAX_CROP` (`lib/showcase-fit.ts`); senão, e até a medida chegar, fica contida
   // (`contain`): inteira e centralizada. Quem decide é o script do `Showcase.astro`.
   .showcase-media {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
     // Altura da tela, não da seção: sem animações a seção tem só `min-height` (rolagem nativa).
     height: $viewport-height;
+    // Recorta a borda do desfoque, que passa da caixa (#528).
+    overflow: hidden;
 
     &__video,
     &__image {
+      // Por cima do fundo desfocado.
+      position: relative;
       display: block;
       width: 100%;
       height: 100%;
@@ -97,6 +104,30 @@ const items = media.filter(isVisibleShowcaseItem);
     // componente (sem o escopo deste), daí o `:global`; a troca fica só dentro do Showcase.
     :global(.responsive-image-wrapper.showcase-media__image img) {
       object-fit: contain;
+    }
+
+    &__backdrop {
+      display: none;
+    }
+
+    // Mídia contida (#528, decisão do dono de 18/11/2026): a área que sobra mostra a própria mídia,
+    // ampliada e desfocada, sobre preto. O canvas é desenhado uma vez, já desfocado e escurecido
+    // (`lib/showcase-backdrop.ts`); até lá, só o preto. Sem `filter` aqui: no canvas, ele seria
+    // refeito a cada quadro (só o Safari, sem `filter` no contexto 2D, recebe um fixo do script).
+    // Passa `$showcase-backdrop-bleed` da caixa de cada lado (o `BACKDROP_BLEED_PX` do TS), para a
+    // borda borrada ficar fora da tela.
+    &[data-fit='contain'] {
+      background: $color-showcase-media-bg;
+
+      .showcase-media__backdrop {
+        display: block;
+        position: absolute;
+        top: -$showcase-backdrop-bleed;
+        left: -$showcase-backdrop-bleed;
+        width: calc(100% + 2 * #{$showcase-backdrop-bleed});
+        height: calc(100% + 2 * #{$showcase-backdrop-bleed});
+        object-fit: cover;
+      }
     }
 
     &[data-fit='cover'] {

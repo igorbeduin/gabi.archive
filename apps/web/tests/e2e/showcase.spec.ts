@@ -473,8 +473,8 @@ test.describe('Showcase long text (#370)', () => {
 
 /**
  * #391 (decisão do dono de 12/11/2026, sobre a caixa de ponta a ponta do #357): a mídia cobre a tela
- * quando o corte fica em até 10% (`SHOWCASE_COVER_MAX_CROP`); senão fica contida, inteira e
- * centralizada. O fixture serve um PNG 8×8 para toda imagem do R2; para langart (1920×1080 no
+ * quando o corte fica em até 15% (`SHOWCASE_COVER_MAX_CROP`, 10% até a #528); senão fica contida,
+ * inteira e centralizada. O fixture serve um PNG 8×8 para toda imagem do R2; para langart (1920×1080 no
  * catálogo) a spec serve um PNG 16:9, para o corte medido ser o de verdade. Mede o retângulo pintado.
  */
 test.describe('Showcase media fit (#391)', () => {
@@ -563,8 +563,8 @@ test.describe('Showcase media fit (#391)', () => {
         expect(cover.top).toBeLessThanOrEqual(0.5);
         expect(cover.right).toBeGreaterThanOrEqual(1279.5);
         expect(cover.bottom).toBeGreaterThanOrEqual(656.5);
-        // Corte de no máximo 10% da mídia.
-        expect(1 - 657 / cover.height).toBeLessThanOrEqual(0.1);
+        // Corte de no máximo 15% da mídia.
+        expect(1 - 657 / cover.height).toBeLessThanOrEqual(0.15);
 
         await page.goto('/showcase/catarine-camargo');
         const contain = await paintedRect(await activeImage(page, 'contain'));

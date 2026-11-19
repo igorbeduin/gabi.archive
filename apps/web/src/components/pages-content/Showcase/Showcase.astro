@@ -84,6 +84,7 @@ const { caseData } = Astro.props;
   import { gsap } from 'gsap';
   import { Observer } from 'gsap/Observer';
   import { stripLocale } from '../../../lib/i18n';
+  import { drawShowcaseBackdrop } from '../../../lib/showcase-backdrop';
   import { type Size, showcaseMediaFit } from '../../../lib/showcase-fit';
   import { bindShowcaseTextScroll } from '../../../lib/showcase-text-scroll';
 
@@ -238,6 +239,9 @@ const { caseData } = Astro.props;
    * retorna cedo com movimento reduzido). Um `ResizeObserver` recalcula quando a caixa muda
    * (janela, rotação, `dvh` da barra do celular); `load`/`loadedmetadata` (que não borbulham, daí a
    * captura na raiz) cobrem a mídia sem tamanho no catálogo.
+   *
+   * O fundo desfocado da mídia contida (#528) nasce aqui também: a miniatura é desenhada uma vez,
+   * no `load` da imagem ou do GIF e, no vídeo, num `timeupdate` depois de ele tocar um pouco.
    */
   function initShowcaseFit() {
     disposeShowcaseFit?.();
@@ -251,6 +255,8 @@ const { caseData } = Astro.props;
       return;
     }
 
+    // O fundo desfocado (#528) não é redesenhado no resize: o desfoque gravado vale para a caixa do
+    // momento do desenho (`lib/showcase-backdrop.ts`).
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         updateFit(entry.target as HTMLElement);
@@ -264,15 +270,36 @@ const { caseData } = Astro.props;
       const box = event.target instanceof Element ? event.target.closest('.showcase-media') : null;
       if (box instanceof HTMLElement) {
         updateFit(box);
+        drawShowcaseBackdrop(box);
       }
     };
+    // Vídeo: o quadro sai num `timeupdate` (o 1º quadro costuma ser preto); desenhado, o vídeo
+    // deixa de ser ouvido. Nunca um redesenho por quadro.
+    const videos = root.querySelectorAll('.showcase-media video');
+    const onVideoTime = (event: Event) => {
+      const video = event.currentTarget as HTMLVideoElement;
+      const box = video.closest<HTMLElement>('.showcase-media');
+      if (box && drawShowcaseBackdrop(box)) {
+        video.removeEventListener('timeupdate', onVideoTime);
+      }
+    };
+    for (const video of videos) {
+      video.addEventListener('timeupdate', onVideoTime);
+    }
     root.addEventListener('load', onMediaReady, true);
     root.addEventListener('loadedmetadata', onMediaReady, true);
+    // Imagem que carregou antes deste script (cache).
+    for (const box of boxes) {
+      drawShowcaseBackdrop(box);
+    }
 
     const cleanup = () => {
       resizeObserver.disconnect();
       root.removeEventListener('load', onMediaReady, true);
       root.removeEventListener('loadedmetadata', onMediaReady, true);
+      for (const video of videos) {
+        video.removeEventListener('timeupdate', onVideoTime);
+      }
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeShowcaseFit === cleanup) {
         disposeShowcaseFit = undefined;

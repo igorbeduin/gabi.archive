@@ -11,6 +11,18 @@
       "fullWidth": true,
       "width": 843,
       "height": 851
+    },
+    {
+      "type": "gif",
+      "src": "showcase/djs-gostosas-loop.gif",
+      "width": 600,
+      "height": 900
+    },
+    {
+      "type": "video",
+      "src": "showcase/djs-gostosas-reel.webm",
+      "width": 1920,
+      "height": 1200
     }
   ],
   "videoPreview": "hover/djs-gostosas.jpg"

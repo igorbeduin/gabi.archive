@@ -18,6 +18,12 @@ $nav-drawer-halo-current: #f795e6;
 $colagens-tray: $nav-drawer-halo-current;
 // Bloco de texto do case (#348): fundo cinza claro do Figma (#f3f3f3).
 $color-showcase-text-bg: #f3f3f3;
+// Atrás da mídia contida do case (#528): o preto sob a mídia desfocada, que também aparece antes
+// de a miniatura existir. O cinza da página nunca aparece em volta de mídia.
+$color-showcase-media-bg: #000000;
+// O canvas desfocado passa a caixa da mídia contida nesta medida de cada lado (#528), para a borda
+// borrada ficar fora da tela. É o `BACKDROP_BLEED_PX` de `apps/web/src/lib/showcase-backdrop.ts`.
+$showcase-backdrop-bleed: 80px;
 
 // --- Espaçamento e Layout ---
 $viewport-width:  100vw;

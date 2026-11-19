@@ -8,10 +8,19 @@ import {
 const FULL_HD = { width: 1920, height: 1080 };
 const LAPTOP = { width: 1280, height: 657 };
 const PHONE = { width: 390, height: 844 };
+/** Desktop maximizado da medição da #528 (1920×950 úteis). */
+const DESKTOP_950 = { width: 1920, height: 950 };
 
 describe('showcaseMediaFit (#391)', () => {
-  it('o limite padrão é 10%', () => {
-    expect(SHOWCASE_COVER_MAX_CROP).toBe(0.1);
+  it('o limite padrão é 15% (decisão do dono de 18/11/2026, #528)', () => {
+    expect(SHOWCASE_COVER_MAX_CROP).toBe(0.15);
+  });
+
+  it('numa tela 1920×950, 16:9 (corte ~12%) cobre e 16:10 (corte ~21%) fica contida (#528)', () => {
+    expect(showcaseCoverCrop({ width: 1920, height: 1080 }, DESKTOP_950)).toBeCloseTo(0.12, 2);
+    expect(showcaseCoverCrop({ width: 1920, height: 1200 }, DESKTOP_950)).toBeCloseTo(0.208, 3);
+    expect(showcaseMediaFit({ width: 1920, height: 1080 }, DESKTOP_950)).toBe('cover');
+    expect(showcaseMediaFit({ width: 1920, height: 1200 }, DESKTOP_950)).toBe('contain');
   });
 
   // Tabela da issue, com o mirror do fixture (`packages/catalog/db/showcase/`).
@@ -26,13 +35,13 @@ describe('showcaseMediaFit (#391)', () => {
       name: 'leticia 02 1920×1098',
       media: { width: 1920, height: 1098 },
       fullHd: 'cover',
-      laptop: 'contain',
+      laptop: 'cover',
     },
     {
       name: 'leticia 03 1920×1102',
       media: { width: 1920, height: 1102 },
       fullHd: 'cover',
-      laptop: 'contain',
+      laptop: 'cover',
     },
     {
       name: 'a-leste 843×578',
@@ -68,11 +77,11 @@ describe('showcaseMediaFit (#391)', () => {
   });
 
   it('corte exatamente no limite conta como cover', () => {
-    // 1 − 0,9 / 1 = 0,1: proporção 0,9 numa caixa quadrada.
-    expect(showcaseMediaFit({ width: 900, height: 1000 }, { width: 1000, height: 1000 })).toBe(
+    // 1 − 0,85 / 1 = 0,15: proporção 0,85 numa caixa quadrada.
+    expect(showcaseMediaFit({ width: 850, height: 1000 }, { width: 1000, height: 1000 })).toBe(
       'cover'
     );
-    expect(showcaseMediaFit({ width: 899, height: 1000 }, { width: 1000, height: 1000 })).toBe(
+    expect(showcaseMediaFit({ width: 849, height: 1000 }, { width: 1000, height: 1000 })).toBe(
       'contain'
     );
   });
@@ -95,8 +104,8 @@ describe('showcaseMediaFit (#391)', () => {
 
   it('outro maxCrop muda o resultado', () => {
     const leticia02 = { width: 1920, height: 1098 };
-    expect(showcaseMediaFit(leticia02, LAPTOP)).toBe('contain');
-    expect(showcaseMediaFit(leticia02, LAPTOP, 0.15)).toBe('cover');
+    expect(showcaseMediaFit(leticia02, LAPTOP)).toBe('cover');
+    expect(showcaseMediaFit(leticia02, LAPTOP, 0.1)).toBe('contain');
     expect(showcaseMediaFit({ width: 1920, height: 1080 }, LAPTOP, 0.05)).toBe('contain');
   });
 });

@@ -404,19 +404,19 @@ test.describe('Directory sibling dim on hover (#527)', () => {
       // Halo enquanto existe fundo.
       expect(record.frames.filter((frame) => frame.bgOpacity > 0.01 && !frame.hasBg)).toEqual([]);
 
-      const titlesStart = record.frames.find((frame) => frame.minTitleOpacity > 0.21);
+      // Sem teto de relógio: a prova de que os títulos voltam sem esperar o fundo é o
+      // `atLeave` acima (a classe sai no próprio mouseleave e a CSSTransition de opacidade de
+      // cada irmão já existe ali, sem atraso, indo para 1), mais o `transition-duration` de
+      // 0,12 s do teste de esmaecer. Os tempos de relógio dependem da carga da máquina: com
+      // load average 11-14, a volta dos títulos levou de 205 a 1202 ms depois do primeiro
+      // quadro em que aparecia, e o fundo depende do mesmo requestAnimationFrame (GSAP) e do
+      // setTimeout do debounce. A saída de 0,2 s power2.out do fundo é conferida, sem relógio,
+      // no unitário de hover-background-media (HOVER_BG_FADE_OUT). Aqui fica só que os dois
+      // chegam ao fim.
       const titlesBack = record.frames.find((frame) => frame.minTitleOpacity > 0.99);
       const bgGone = record.frames.find((frame) => frame.bgOpacity < 0.01);
-      expect(titlesStart, 'os títulos começaram a voltar').toBeDefined();
       expect(titlesBack, 'os títulos voltaram').toBeDefined();
       expect(bgGone, 'o fundo sumiu').toBeDefined();
-      // Não esperar o fundo é o `atLeave` acima: a classe que esmaece sai no próprio
-      // mouseleave. Em relógio, o Chromium headless só começa a transição dos títulos depois
-      // de um quadro longo de pintura (com os testes em paralelo, até ~200 ms, enquanto o GSAP
-      // segue o próprio relógio), então a transição é medida a partir do primeiro quadro em
-      // que ela aparece, e o teto do fundo (80 ms + 0,2 s) tem folga.
-      expect((titlesBack?.t ?? Infinity) - (titlesStart?.t ?? 0)).toBeLessThan(200);
-      expect(bgGone?.t ?? Infinity).toBeLessThan(600);
 
       await expect(page.locator('.directory')).not.toHaveClass(/\bhas-bg\b/);
       for (const index of [1, 2]) {

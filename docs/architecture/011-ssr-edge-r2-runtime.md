@@ -70,3 +70,7 @@ O projeto Pages antigo ficou no ar com o último build SSG até 11/11/2026, como
 
 - Domínio próprio e, com ele, o cache de HTML na borda (#49).
 - Mídias continuam saindo pelo `r2.dev` público; só os documentos passam pelo binding.
+
+---
+
+**Nota de estado (#191, 04/11/2026):** os E2E do site não leem mais o bucket. O passo `E2E build do site` do CI aponta `PUBLIC_MEDIA_MANIFEST_BASE` para o mirror do git (`packages/catalog/db/`, servido em `localhost:4399`), e a mídia do `r2.dev` é respondida com arquivos locais (`apps/web/tests/e2e/fixtures/test.ts`). Só as specs `@r2-media` e o smoke `@r2-db` usam o bucket real. O `scripts/ci/e2e-db.test.mjs` impede que esse build vá para o deploy. Em produção nada muda: o site lê pelo binding, e sem binding (`npm run dev`, `build` + `preview`) pela URL pública.

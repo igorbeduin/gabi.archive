@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dialogHeadMarkup, dialogNavMarkup, dialogOrderMarkup } from '../../src/lib/admin-dialog';
-import { dataTableMarkup } from '../../src/lib/data-table';
+import { dataTableMarkup, pieceCellMarkup } from '../../src/lib/data-table';
+import { expectNoRawHostile, HOSTILE, HOSTILE_ESCAPED } from './hostile-html';
 
 describe('dataTableMarkup (#379)', () => {
   const columns = [
@@ -61,5 +62,30 @@ describe('cabeçalho e rodapé do AdminDialog (#379)', () => {
     expect(html).toContain('data-action="move-up" aria-label="Mover para cima"');
     expect(html).toContain('data-action="move-down" aria-label="Mover para baixo"');
     expect(html).toMatch(/data-action="delete">Apagar peça<\/button>/);
+  });
+});
+
+describe('pieceCellMarkup (#458)', () => {
+  it('recebe id, título e linha de baixo crus e escapa cada um uma vez', () => {
+    const html = pieceCellMarkup(
+      HOSTILE,
+      HOSTILE,
+      '<img src="t.jpg" alt="" />',
+      'contain',
+      HOSTILE
+    );
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-action="select" data-id="${HOSTILE_ESCAPED}">`);
+    expect(html).toContain(`<span data-item-title>${HOSTILE_ESCAPED}</span>`);
+    expect(html).toContain(`<span class="data-table__id">${HOSTILE_ESCAPED}</span>`);
+    expect(html).toContain(
+      '<span class="data-table__thumb data-table__thumb--contain"><img src="t.jpg" alt="" /></span>'
+    );
+  });
+
+  it('sem `meta`, a linha de baixo é o id, escapado', () => {
+    const html = pieceCellMarkup('<a&b>', 'T', '');
+    expect(html).toContain('<span class="data-table__id">&lt;a&amp;b&gt;</span>');
+    expect(html).not.toContain('data-table__thumb');
   });
 });

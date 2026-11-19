@@ -106,7 +106,7 @@ export function musicRowMarkup(
   return [
     `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${escapeHtml(track.id)}">`,
     `<td class="data-table__num">${position}</td>`,
-    pieceCellMarkup(escapeHtml(track.id), escapeHtml(track.title), '', '', escapeHtml(meta)),
+    pieceCellMarkup(track.id, track.title, '', undefined, meta),
     `<td class="data-table__num">${formatDuration(track.duration)}</td>`,
     `<td${track.credit ? '' : ' class="data-table__none"'}>${escapeHtml(track.credit || 'Sem crédito')}</td>`,
     '</tr>',
@@ -116,7 +116,12 @@ export function musicRowMarkup(
 /** Ficha da faixa no modal: posição, ↑ ↓ e Tirar faixa; o player, os campos, a duração e o arquivo. */
 export function musicDialogMarkup(track: MusicTrack, order: readonly string[]): string {
   const src = trackUrl(track);
-  const input = (field: string, label: string, value = '') =>
+  // Campo e rótulo entram crus no markup: só as constantes (#458).
+  const input = (
+    field: 'title' | 'artist' | 'credit',
+    label: 'Título' | 'Artista' | 'Crédito / licença',
+    value = ''
+  ) =>
     `<label class="dialog-form__label">${label}<input type="text" data-field="${field}" value="${escapeHtml(value)}" /></label>`;
   return [
     '<form class="dialog-form" data-dialog-form>',

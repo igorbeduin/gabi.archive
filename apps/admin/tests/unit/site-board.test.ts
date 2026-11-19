@@ -5,6 +5,7 @@ import {
   applyContactAction,
   configToSave,
   saveErrorMessage,
+  sectionCard,
   setContactField,
   setLocalizedField,
   siteChangeCount,
@@ -14,6 +15,7 @@ import {
   withoutBlankItems,
   withoutBlankSites,
 } from '../../src/lib/site-board';
+import { expectNoRawHostile, HOSTILE, HOSTILE_ESCAPED } from './hostile-html';
 
 function fixture(): SiteConfig {
   return parseSiteConfig(
@@ -261,5 +263,65 @@ describe('siteChangeCount (#414)', () => {
     setLocalizedField(current, 'about.footer.role', 'en', 'Designer');
     setLocalizedField(current, 'about.footer.role', 'en', '');
     expect(siteChangeCount(saved, current)).toBe(0);
+  });
+});
+
+/** Todo texto do `site.json` trocado pelo `HOSTILE`, menos os `kind` (a forma do documento). */
+function hostileConfig(): SiteConfig {
+  const swap = (value: unknown, key = ''): unknown => {
+    if (typeof value === 'string') {
+      return key === 'kind' ? value : HOSTILE;
+    }
+    if (Array.isArray(value)) {
+      return value.map((item) => swap(item));
+    }
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, swap(v, k)]));
+    }
+    return value;
+  };
+  return swap(fixture()) as SiteConfig;
+}
+
+describe('Sobre e contato com site.json hostil (#458)', () => {
+  const html = siteFormMarkup(hostileConfig());
+
+  it('nada do texto hostil sai cru, e nada é escapado duas vezes', () => {
+    expectNoRawHostile(html);
+  });
+
+  it('cada seção mostra o texto hostil escapado', () => {
+    const sections = html.split('<section ').slice(1);
+    expect(sections.map((section) => section.match(/data-section="([a-z]+)"/)?.[1])).toEqual([
+      'manifesto',
+      'trajectory',
+      'lists',
+      'footer',
+      'contact',
+      'seo',
+    ]);
+    for (const section of sections) {
+      expect(section).toContain(HOSTILE_ESCAPED);
+    }
+  });
+
+  it('escapa nos campos de texto, nas textareas e nos campos de contato', () => {
+    expect(html).toContain(`data-field="about.manifesto.0.lines">${HOSTILE_ESCAPED}`);
+    expect(html).toContain(`data-field="about.trajectory.0.title" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-field="about.clients.0" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-field="about.footer.role" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-contact-field="email" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-contact-field="sites.0.label" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-contact-field="sites.0.url" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-field="site.description" value="${HOSTILE_ESCAPED}"`);
+  });
+
+  it('o cartão escapa nome, título e explicação (sectionCard)', () => {
+    const card = sectionCard(HOSTILE, HOSTILE, HOSTILE, '<p>corpo</p>');
+    expectNoRawHostile(card);
+    expect(card).toContain(`data-section="${HOSTILE_ESCAPED}"`);
+    expect(card).toContain(`<h2>${HOSTILE_ESCAPED}</h2>`);
+    expect(card).toContain(`<p class="dialog-form__hint">${HOSTILE_ESCAPED}</p>`);
+    expect(card).toContain('<p>corpo</p>');
   });
 });

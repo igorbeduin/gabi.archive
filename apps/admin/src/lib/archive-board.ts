@@ -107,7 +107,7 @@ function imagePreviewMarkup(
 ): string {
   const src = previewSrc(item);
   if (!src) {
-    return `<div class="board__media-empty">${emptyLabel}</div>`;
+    return `<div class="board__media-empty">${escapeHtml(emptyLabel)}</div>`;
   }
   const alt = escapeHtml(title);
   const size = `width="${item.width}" height="${item.height}"`;
@@ -128,9 +128,18 @@ function imagePreviewMarkup(
   </picture>`;
 }
 
-function rowMarkup(item: ArchiveItem, position: number, classes: string, checked: boolean) {
+/**
+ * Linha da tabela: seleção, Nº, Peça (miniatura, título e id), Data e Cliente. `selected` é a
+ * peça aberta no modal; `checked`, marcada para a ação em lote.
+ */
+export function archiveRowMarkup(
+  item: ArchiveItem,
+  position: number,
+  selected: boolean,
+  checked: boolean
+): string {
   const id = escapeHtml(item.id);
-  const title = escapeHtml(pt(item.title) || item.id);
+  const title = pt(item.title) || item.id;
   const date = item.date?.trim()
     ? escapeHtml(item.date)
     : '<span class="data-table__missing">sem data</span>';
@@ -138,15 +147,16 @@ function rowMarkup(item: ArchiveItem, position: number, classes: string, checked
     ? escapeHtml(item.client)
     : '<span class="data-table__none">—</span>';
   return [
-    `<tr class="data-table__row${classes}" data-item="${id}">`,
-    `<td class="data-table__check"><input type="checkbox" data-action="bulk-toggle" data-id="${id}" aria-label="Selecionar ${title}"${checked ? ' checked' : ''} /></td>`,
+    `<tr class="data-table__row${selected ? ' is-selected' : ''}${checked ? ' is-bulk-selected' : ''}" data-item="${id}">`,
+    `<td class="data-table__check"><input type="checkbox" data-action="bulk-toggle" data-id="${id}" aria-label="Selecionar ${escapeHtml(title)}"${checked ? ' checked' : ''} /></td>`,
     `<td class="data-table__num">${position}</td>`,
-    pieceCellMarkup(id, title, previewMarkup(item, 'Sem arquivo', true)),
+    pieceCellMarkup(item.id, title, previewMarkup(item, 'Sem arquivo', true)),
     `<td>${date}</td><td>${client}</td></tr>`,
   ].join('');
 }
 
-function archiveDialogMarkup(item: ArchiveItem, order: readonly string[]): string {
+/** Ficha da peça no modal: arquivo, título, data, cliente, descrição e imagens auxiliares. */
+export function archiveDialogMarkup(item: ArchiveItem, order: readonly string[]): string {
   const hasFile = Boolean(previewSrc(item));
   // Sem quebras de linha nem recuo dentro do markup: é texto que vai inteiro para o bundle.
   return [
@@ -307,10 +317,12 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     const rows = visibleIds()
       .map((id) => {
         const item = current.items[id] as ArchiveItem;
-        const classes =
-          (id === selectedId ? ' is-selected' : '') +
-          (bulkSelected.has(id) ? ' is-bulk-selected' : '');
-        return rowMarkup(item, position.get(id) ?? 0, classes, bulkSelected.has(id));
+        return archiveRowMarkup(
+          item,
+          position.get(id) ?? 0,
+          id === selectedId,
+          bulkSelected.has(id)
+        );
       })
       .join('');
     listEl.innerHTML = dataTableMarkup({

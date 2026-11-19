@@ -9,12 +9,13 @@ import { storedText } from './board-ui';
 
 export type ArchiveFilter = 'all' | 'no-date' | 'no-client' | 'no-en';
 
-export const ARCHIVE_FILTERS: readonly { id: ArchiveFilter; label: string }[] = [
+/** Os botões de filtro; `id` e `label` entram crus no markup, por isso só constantes (#458). */
+export const ARCHIVE_FILTERS = [
   { id: 'all', label: 'Todas' },
   { id: 'no-date', label: 'Sem data' },
   { id: 'no-client', label: 'Sem cliente' },
   { id: 'no-en', label: 'Sem inglês' },
-];
+] as const satisfies readonly { id: ArchiveFilter; label: string }[];
 
 export function isArchiveFilter(value: string | undefined): value is ArchiveFilter {
   return ARCHIVE_FILTERS.some((filter) => filter.id === value);

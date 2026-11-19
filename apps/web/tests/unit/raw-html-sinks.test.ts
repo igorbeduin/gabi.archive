@@ -31,7 +31,7 @@ type Allowed = Record<string, { sinks: SinkCounts; reason: string }>;
 type Source = { path: string; text: string };
 
 const ADMIN_ESCAPED =
-  'Painel atrás do Access (ADR 008). Todo texto do banco ou do usuário interpolado no HTML passa por `escapeHtml` (`apps/admin/src/lib/board-ui.ts`), sempre em atributo com aspas duplas; o resto é marcação fixa, índice de laço ou número validado pelo schema zod do catálogo (`width`/`height`). O teste confere o import do `escapeHtml`, não cada interpolação: a contagem exata é o que obriga um review a cada uso novo.';
+  'Painel atrás do Access (ADR 008). Todo texto do banco ou do usuário interpolado no HTML passa por `escapeHtml` (`apps/admin/src/lib/board-ui.ts`, que escapa também as aspas simples), sempre em atributo com aspas duplas (conferido abaixo, #458); o resto é marcação fixa, índice de laço ou número validado pelo schema zod do catálogo (`width`/`height`). O teste confere o import do `escapeHtml`, não cada interpolação: a contagem exata é o que obriga um review a cada uso novo.';
 
 /** Caminhos relativos à raiz do repositório. */
 const ALLOWED: Allowed = {
@@ -90,6 +90,31 @@ function sinkViolations(sources: Source[], allowed: Allowed): string[] {
     }
   }
   return violations;
+}
+
+/**
+ * Atributo com valor interpolado fora de aspas duplas (#458): entre aspas simples
+ * (`title='${x}'`, também `\'` dentro do template e com a aspa numa linha e o `${` na outra) ou
+ * sem aspas (`title=${x}`, `data-id=row-${x}`), com ou sem espaço ou quebra de linha em volta
+ * do `=`. O `escapeHtml` cobre os dois tipos de aspas, mas sem aspas nenhum escape segura (um
+ * espaço já abre outro atributo); a regra do admin é atributo sempre entre aspas duplas.
+ *
+ * O nome do atributo vem logo depois de espaço, crase (começo de um template, inclusive
+ * aninhado), aspa (`title="x"onclick=${y}`), `}` (`<td${a}title=${x}>`) ou `/`
+ * (`<input/title=${x}>`); o lookbehind deixa o índice no nome, e a linha relatada é a do
+ * atributo. Ficam de fora a query de URL (`?key=${k}&a=${b}`, depois de `?`/`&`) e o seletor
+ * (`[data-x='${v}']`, depois de `[`). Atributo montado por concatenação de strings
+ * (`'title=' + x`) fica fora do alcance de qualquer regex: aí vale o review.
+ */
+const LOOSE_ATTRIBUTE = /(?<=[\s`"'}/])[\w:-]+\s*=\s*(?:\\?'[^']*|[^\s"'<>`=\\]*)\$\{/g;
+
+/** `caminho:linha` de cada atributo interpolado fora de aspas duplas. */
+function looseAttributes(sources: Source[]): string[] {
+  return sources.flatMap(({ path, text }) =>
+    [...text.matchAll(LOOSE_ATTRIBUTE)].map(
+      (match) => `${path}:${text.slice(0, match.index).split('\n').length}`
+    )
+  );
 }
 
 const sortKeys = (counts: SinkCounts) =>
@@ -173,6 +198,52 @@ describe('HTML cru só na lista explícita (invariante 5, #235)', () => {
     const seoText = sources.find((source) => source.path === seo)?.text ?? '';
     expect(seoText).toMatch(/import\s*\{\s*jsonLdSafe\s*\}\s*from\s*'[^']*lib\/json-ld'/);
     expect(seoText).not.toMatch(/(?:function|const|let|var)\s+jsonLdSafe\b/);
+  });
+
+  it('no admin, atributo interpolado só entre aspas duplas, em todo arquivo (#458)', () => {
+    // Todo o `apps/admin/src`, não só a lista: os helpers de markup (`data-table.ts`,
+    // `admin-dialog.ts`, `board-ui.ts`…) não têm sink, mas montam o HTML que os quadros injetam.
+    expect(
+      looseAttributes(sources.filter(({ path }) => path.startsWith('apps/admin/src/')))
+    ).toEqual([]);
+  });
+
+  it('atributo entre aspas simples ou sem aspas reprova; aspas duplas, query e seletor não', () => {
+    // `${` montado em partes: o Biome (`noTemplateCurlyInString`) acusa `${...}` em string comum.
+    const open = ['$', '{'].join('');
+    const path = 'apps/admin/src/lib/novo-board.ts';
+    const sample = (text: string) => looseAttributes([{ path, text }]);
+    const rejected = [
+      `\`<td title='${open}escapeHtml(x)}'>\``,
+      `\`<td title='Peça ${open}escapeHtml(x)}'>\``,
+      `\`<td data-id=${open}id}>\``,
+      `\`<td data-id=row-${open}x}>\``,
+      `\`<td title = ${open}x}>\``,
+      `\`<td title = '${open}x}'>\``,
+      `\`<td ${open}c ? \`title=${open}x}\` : ''}>\``,
+      `\`<td title=\\'${open}x}\\'>\``,
+      `\`<td title="x"onclick=${open}y}>\``,
+      `\`<td title=\n${open}x}>\``,
+      `\`<td${open}a}title=${open}x}>\``,
+      `\`<input/title=${open}x}>\``,
+    ];
+    for (const text of rejected) {
+      expect(sample(`const a = 1;\n${text}`), text).toEqual([`${path}:2`]);
+    }
+    // A aspa numa linha e o `${` na outra: a linha relatada é a do atributo.
+    expect(sample(`const a = 1;\n\`<td title='\n${open}x}'>\``)).toEqual([`${path}:2`]);
+    const accepted = [
+      `\`<td title="${open}escapeHtml(x)}" data-id="${open}id}">\``,
+      `\`<a href="/api/media?key=${open}k}&a=${open}b}">\``,
+      `fetch(\`/api/media?key=${open}encodeURIComponent(k)}&a=${open}b}\`)`,
+      `\`<input aria-label="Selecionar ${open}escapeHtml(t)}" />\``,
+      `root.querySelector(\`[data-x='${open}CSS.escape(v)}']\`)`,
+      `const a =\n  \`${open}x}\``,
+      `\`${open}origin}/showcase/${open}slug}\``,
+    ];
+    for (const text of accepted) {
+      expect(sample(text), text).toEqual([]);
+    }
   });
 
   it('no admin, todo arquivo da lista importa o escapeHtml do board-ui', () => {

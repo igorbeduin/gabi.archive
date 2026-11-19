@@ -14,12 +14,21 @@ export function leftoverMediaToast(failed: readonly string[]): string {
   return `Salvo no R2, mas ${failed.length} arquivo(s) antigo(s) não saíram do bucket (${shown}${more}). Salve de novo para tentar.`;
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/**
+ * Texto do banco ou do usuário → HTML (invariante 5): seguro no conteúdo e em atributo entre
+ * aspas duplas ou simples (#458). Atributo sem aspas nenhum escape segura; o
+ * `raw-html-sinks.test.ts` reprova os dois casos fora das aspas duplas no admin.
+ */
 export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return value.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch);
 }
 
 /** Placeholder do campo EN vazio: o site mostra o português (ADR 013). */
@@ -65,7 +74,13 @@ export function localizedTextareas(
   en: string,
   rows = 4
 ): string {
-  const area = (name: string, locale: string, value: string, placeholder = '') =>
+  // Idioma e placeholder entram crus no markup: só as constantes (#458).
+  const area = (
+    name: string,
+    locale: 'PT' | 'EN',
+    value: string,
+    placeholder: typeof EN_FALLBACK_HINT | '' = ''
+  ) =>
     `<label class="dialog-form__label"><span>${escapeHtml(label)} <span class="dialog-form__locale">${locale}</span></span>
           <textarea rows="${rows}" data-field="${escapeHtml(name)}"${placeholder ? ` placeholder="${placeholder}"` : ''}>${escapeHtml(value)}</textarea>
         </label>`;

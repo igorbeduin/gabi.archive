@@ -115,7 +115,7 @@ export function isPendingHover(item: DirectoryItem): boolean {
 
 function hoverMarkup(item: DirectoryItem, emptyLabel: string): string {
   return isPendingHover(item)
-    ? `<div class="board__media-empty">${emptyLabel}</div>`
+    ? `<div class="board__media-empty">${escapeHtml(emptyLabel)}</div>`
     : mediaThumbMarkup(item.hover.key, item.title || item.slug);
 }
 
@@ -143,11 +143,11 @@ export function directoryRowMarkup(
     `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${escapeHtml(item.id)}">`,
     `<td class="data-table__num">${position}</td>`,
     pieceCellMarkup(
-      escapeHtml(item.id),
-      escapeHtml(item.title || item.slug),
+      item.id,
+      item.title || item.slug,
       hoverMarkup(item, 'Sem hover'),
       'wide',
-      escapeHtml(`/showcase/${item.slug}`)
+      `/showcase/${item.slug}`
     ),
     `<td>${escapeHtml(pageItemsLabel(showcase.media))}</td>`,
     `<td${english ? '' : ' class="data-table__none"'}>${english ? 'Feito' : 'Usa o PT'}</td>`,

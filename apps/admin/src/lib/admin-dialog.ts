@@ -49,7 +49,10 @@ export function dialogHeadMarkup(titleId: string, title: string): string {
 export const DIALOG_STEP_BUTTONS =
   '<button type="button" class="board__btn" data-action="prev">Anterior</button><button type="button" class="board__btn" data-action="next">Próxima</button>';
 
-/** Rodapé do modal: os botões do quadro (já montados) e o "Concluir", que fecha. */
+/**
+ * Rodapé do modal: os botões do quadro e o "Concluir", que fecha. `buttons` é markup confiável,
+ * constante do quadro (ex.: `DIALOG_STEP_BUTTONS`), nunca texto do banco.
+ */
 export function dialogNavMarkup(buttons: string): string {
   return `<footer class="admin-dialog__nav">
         ${buttons}

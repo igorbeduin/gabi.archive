@@ -251,15 +251,22 @@ export function siteChangeCount(saved: SiteConfig, current: SiteConfig): number 
   );
 }
 
-/** Botão "Tirar" de uma linha: o X, com o que sai no `aria-label`. */
+/**
+ * Botão "Tirar" de uma linha: o X, com o que sai no `aria-label` (escapado). `attrs` é markup
+ * confiável, montado aqui com constantes e índices, nunca texto do banco.
+ */
 function removeButton(attrs: string, label: string): string {
   return `<button type="button" class="board__btn board__btn--icon" ${attrs} aria-label="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></button>`;
 }
 
-/** Um cartão por seção: título, a linha de explicação (quando ajuda) e os campos. */
-function sectionCard(name: string, title: string, hint: string, body: string): string {
-  return `<section class="site-form__section" data-section="${name}">
-      <h2>${title}</h2>${hint ? `<p class="dialog-form__hint">${hint}</p>` : ''}
+/**
+ * Um cartão por seção: título, a linha de explicação (quando ajuda) e os campos (`body`, já
+ * montado, markup confiável). Nome, título e explicação são escapados aqui, mesmo sendo
+ * constantes hoje (#458).
+ */
+export function sectionCard(name: string, title: string, hint: string, body: string): string {
+  return `<section class="site-form__section" data-section="${escapeHtml(name)}">
+      <h2>${escapeHtml(title)}</h2>${hint ? `<p class="dialog-form__hint">${escapeHtml(hint)}</p>` : ''}
       ${body}
     </section>`;
 }
@@ -277,7 +284,12 @@ function jobFields(job: SiteConfig['about']['trajectory'][number], index: number
     </fieldset>`;
 }
 
-function contactInput(name: string, label: string, value: string, type = 'text'): string {
+function contactInput(
+  name: string,
+  label: string,
+  value: string,
+  type: 'text' | 'url' | 'email' = 'text'
+): string {
   return `<label class="dialog-form__label"><span>${escapeHtml(label)}</span>
         <input type="${type}" data-contact-field="${escapeHtml(name)}" value="${escapeHtml(value)}" />
       </label>`;

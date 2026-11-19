@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { EN_FALLBACK_HINT, localizedInputs, storedText, toggleInSet } from '../../src/lib/board-ui';
+import {
+  EN_FALLBACK_HINT,
+  escapeHtml,
+  localizedInputs,
+  storedText,
+  toggleInSet,
+} from '../../src/lib/board-ui';
+import { HOSTILE, HOSTILE_ESCAPED } from './hostile-html';
+
+describe('escapeHtml (invariante 5, #458)', () => {
+  it('escapa os cinco caracteres, inclusive a aspa simples', () => {
+    expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;');
+    expect(escapeHtml(HOSTILE)).toBe(HOSTILE_ESCAPED);
+    expect(escapeHtml('Cartaz da Gabi')).toBe('Cartaz da Gabi');
+  });
+
+  it('um atributo entre aspas simples também segura o texto do banco', () => {
+    const html = `<span title='${escapeHtml("x' onmouseover='alert(1)")}'></span>`;
+    expect(html).toBe(`<span title='x&#39; onmouseover=&#39;alert(1)'></span>`);
+  });
+});
 
 describe('toggleInSet', () => {
   it('adds a missing id and removes it on the next toggle', () => {

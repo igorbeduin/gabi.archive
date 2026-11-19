@@ -1,8 +1,8 @@
 /**
  * Markup da tabela do admin (#379), para o `DataTable.astro` e os quadros que o usam.
  *
- * As linhas chegam prontas (cada quadro sabe as suas colunas) e já escapadas por
- * quem as monta; aqui só o cabeçalho, a legenda e a linha de "vazio". Também a lógica
+ * As linhas chegam prontas (cada quadro sabe as suas colunas e escapa o texto delas); aqui só o
+ * cabeçalho, a legenda, a linha de "vazio" e a célula da peça. Também a lógica
  * pura comum aos quadros em tabela + modal (contagem de alterações, rótulos do Salvar,
  * posição e Anterior/Próxima), sem DOM, para o teste unitário.
  */
@@ -20,7 +20,10 @@ export interface DataTableOptions {
   /** Legenda da tabela, só para leitor de tela. */
   caption: string;
   columns: readonly DataTableColumn[];
-  /** `<tr>` já montados; vazio mostra `emptyLabel`. */
+  /**
+   * `<tr>` já montados pelo quadro, que escapa o texto deles (markup confiável); vazio mostra
+   * `emptyLabel`.
+   */
   rows: string;
   emptyLabel: string;
 }
@@ -34,27 +37,29 @@ function headerCell({ label, className, hiddenLabel }: DataTableColumn): string 
 
 /**
  * Célula da coluna Peça (#379, #411), Projeto (#412) ou Faixa (#413): o botão que abre o modal
- * (o caminho do teclado), com a miniatura (`thumb`, já montada), o título e a linha de baixo
- * (`meta`, o id por padrão). `modifier` é a variante da miniatura (`contain`, `wide`); sem `thumb`, a célula fica
- * só com o texto (Faixa da Música, #413). `id`, `title` e `meta` chegam já escapados.
+ * (o caminho do teclado), com a miniatura (`thumb`, markup confiável montado pelo quadro), o
+ * título e a linha de baixo (`meta`, o id por padrão). `modifier` é a variante da miniatura, só
+ * as constantes; sem `thumb`, a célula fica só com o texto (Faixa da Música, #413). `id`, `title`
+ * e `meta` chegam crus, do banco, e são escapados aqui (#458): quem chama não escapa antes.
  */
 export function pieceCellMarkup(
   id: string,
   title: string,
   thumb: string,
-  modifier = '',
+  modifier?: 'contain' | 'wide',
   meta = id
 ): string {
   return [
-    `<td><button type="button" class="data-table__piece" data-action="select" data-id="${id}">`,
+    `<td><button type="button" class="data-table__piece" data-action="select" data-id="${escapeHtml(id)}">`,
     thumb
       ? `<span class="data-table__thumb${modifier ? ` data-table__thumb--${modifier}` : ''}">${thumb}</span>`
       : '',
-    `<span class="data-table__name"><span data-item-title>${title}</span><span class="data-table__id">${meta}</span></span>`,
+    `<span class="data-table__name"><span data-item-title>${escapeHtml(title)}</span><span class="data-table__id">${escapeHtml(meta)}</span></span>`,
     '</button></td>',
   ].join('');
 }
 
+/** A tabela inteira: legenda, cabeçalho e `rows` (markup confiável, ver `DataTableOptions`). */
 export function dataTableMarkup({ caption, columns, rows, emptyLabel }: DataTableOptions): string {
   const body =
     rows ||

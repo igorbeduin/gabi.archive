@@ -117,7 +117,8 @@ export function addExtraImage(item: ArchiveItem, image: ArchiveImage): void {
 
 /**
  * Lista "Imagens auxiliares" da ficha. `preview` desenha a miniatura de cada uma (a mesma do
- * arquivo principal, com só os derivados que existem).
+ * arquivo principal, com só os derivados que existem). `preview` devolve markup confiável,
+ * montado pelo quadro com o texto já escapado.
  */
 export function extraImagesMarkup(
   item: ArchiveItem,

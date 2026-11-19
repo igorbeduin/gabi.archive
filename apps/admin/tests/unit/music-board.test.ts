@@ -8,6 +8,7 @@ import {
   musicDialogMarkup,
   musicRowMarkup,
 } from '../../src/lib/music-board';
+import { expectNoRawHostile, HOSTILE, HOSTILE_ESCAPED } from './hostile-html';
 
 /** #413 — Música em tabela com edição em modal, no padrão do Acervo (#379). */
 
@@ -75,6 +76,15 @@ describe('tabela da Música', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
 
+  it('a linha da tabela com id, título e artista hostis escapa uma vez só (#458)', () => {
+    const hostile = track(HOSTILE, { title: HOSTILE, artist: HOSTILE, credit: HOSTILE });
+    const html = musicRowMarkup(hostile, 1, false);
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-id="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`<span data-item-title>${HOSTILE_ESCAPED}</span>`);
+    expect(html).toContain(`<span class="data-table__id">${HOSTILE_ESCAPED}</span>`);
+  });
+
   it('formatDuration arredonda para m:ss', () => {
     expect(formatDuration(67.3)).toBe('1:07');
     expect(formatDuration(39.6)).toBe('0:40');
@@ -102,6 +112,24 @@ describe('modal da faixa', () => {
 
   it('não existe campo de alt (#384)', () => {
     expect(musicDialogMarkup(kawaii, ['kawaii-8bit'])).not.toMatch(/\balt\b/i);
+  });
+
+  it('título, artista, crédito e chave hostis saem escapados em todo lugar (#458)', () => {
+    const hostile = track(HOSTILE, {
+      key: `music/${HOSTILE}.mp3`,
+      title: HOSTILE,
+      artist: HOSTILE,
+      credit: HOSTILE,
+    });
+    const html = musicDialogMarkup(hostile, [HOSTILE]);
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-dialog-title>${HOSTILE_ESCAPED}</h2>`);
+    for (const field of ['title', 'artist', 'credit']) {
+      expect(html).toContain(`data-field="${field}" value="${HOSTILE_ESCAPED}"`);
+    }
+    const audio = html.match(/<audio [^>]*>/)?.[0] ?? '';
+    expect(audio).toContain(`/music/${HOSTILE_ESCAPED}.mp3"`);
+    expect(html).toContain(`<code>music/${HOSTILE_ESCAPED}.mp3</code>`);
   });
 });
 

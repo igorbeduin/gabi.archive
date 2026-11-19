@@ -9,6 +9,7 @@ import {
   emptyCase,
 } from '../../src/lib/directory-board';
 import { editPageItems, mediaThumbMarkup, pageItemsLabel } from '../../src/lib/showcase-items';
+import { expectNoRawHostile, HOSTILE, HOSTILE_ESCAPED } from './hostile-html';
 
 /** #412 — Branding e Trabalhos em tabela, com o projeto e a "Página do projeto" num modal. */
 
@@ -78,6 +79,16 @@ describe('tabela de Branding e Trabalhos', () => {
     expect(html).toContain('Sem hover');
     expect(html).not.toContain('<b>');
     expect(html).toContain('&lt;b&gt;Novo&lt;/b&gt;');
+  });
+
+  it('id, título e slug hostis saem escapados uma vez só, na linha e na célula (#458)', () => {
+    const item = project({ id: HOSTILE, title: HOSTILE, slug: HOSTILE });
+    const html = directoryRowMarkup(item, showcase([], { pt: HOSTILE, en: HOSTILE }), 1, false);
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-item="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-id="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`<span data-item-title>${HOSTILE_ESCAPED}</span>`);
+    expect(html).toContain(`<span class="data-table__id">/showcase/${HOSTILE_ESCAPED}</span>`);
   });
 });
 
@@ -162,5 +173,37 @@ describe('itens da página do projeto', () => {
       /^<video src="[^"]+x\.mp4" muted [^>]*aria-label="A &quot;Leste&quot;"><\/video>$/
     );
     expect(mediaThumbMarkup('showcase/x.jpg', 'A Leste')).toMatch(/^<img [^>]*alt="A Leste"/);
+  });
+});
+
+describe('modal do projeto com texto hostil (#458)', () => {
+  it('título, slug, hover, link e itens da página saem escapados', () => {
+    const item = project({
+      id: HOSTILE,
+      title: HOSTILE,
+      slug: HOSTILE,
+      hover: { key: `hover/${HOSTILE}.jpg` },
+    });
+    const media: ShowcaseItem[] = [
+      { type: 'image', src: `showcase/${HOSTILE}.jpg`, fullWidth: true },
+      { type: 'text', title: { pt: HOSTILE, en: HOSTILE }, text: { pt: HOSTILE, en: HOSTILE } },
+    ];
+    const html = directoryDialogMarkup(
+      item,
+      showcase(media, { pt: HOSTILE, en: HOSTILE }),
+      [HOSTILE],
+      `/showcase/${HOSTILE}`
+    );
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-dialog-title>${HOSTILE_ESCAPED}</h2>`);
+    for (const field of ['title', 'title-en', 'slug']) {
+      expect(html).toContain(`data-field="${field}" value="${HOSTILE_ESCAPED}"`);
+    }
+    expect(html).toContain(`href="/showcase/${HOSTILE_ESCAPED}" data-public-link`);
+    expect(html).toContain(`hover/${HOSTILE_ESCAPED}.jpg" alt="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`showcase/${HOSTILE_ESCAPED}.jpg" alt="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`O que aparece em /showcase/${HOSTILE_ESCAPED}, nesta ordem.`);
+    expect(html).toContain(`value="${HOSTILE_ESCAPED}" placeholder="Título (opcional)"`);
+    expect(html).toContain(`aria-label="Texto do bloco (PT)">${HOSTILE_ESCAPED}</textarea>`);
   });
 });

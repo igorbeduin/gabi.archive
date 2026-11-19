@@ -53,19 +53,30 @@ export function editTextBlock(block: ShowcaseTextItem, field: TextBlockField, va
   }
 }
 
+/**
+ * Rótulo dos campos do bloco de texto: só as constantes, porque entra cru no `aria-label` (#458).
+ */
+type BlockLabel = `${'Título' | 'Texto'} do bloco (${'PT' | 'EN'})`;
+
 function localeInput(
-  field: string,
+  field: TextBlockField,
   index: number,
   value: string,
-  label: string,
+  label: BlockLabel,
   en: boolean,
-  hint = en ? EN_FALLBACK_HINT : ''
+  hint: 'Título (opcional)' | typeof EN_FALLBACK_HINT | '' = en ? EN_FALLBACK_HINT : ''
 ) {
   const placeholder = hint ? ` placeholder="${hint}"` : '';
   return `<label><span class="dialog-form__locale">${en ? 'EN' : 'PT'}</span><input type="text" data-field="${field}" data-index="${index}" maxlength="${SHOWCASE_TEXT_TITLE_MAX_LENGTH}" value="${escapeHtml(value)}"${placeholder} aria-label="${label}" /></label>`;
 }
 
-function localeTextarea(field: string, index: number, value: string, label: string, en: boolean) {
+function localeTextarea(
+  field: TextBlockField,
+  index: number,
+  value: string,
+  label: BlockLabel,
+  en: boolean
+) {
   const placeholder = en ? ` placeholder="${EN_FALLBACK_HINT}"` : '';
   return `<label><span class="dialog-form__locale">${en ? 'EN' : 'PT'}</span><textarea rows="4" data-field="${field}" data-index="${index}" maxlength="${SHOWCASE_TEXT_MAX_LENGTH}"${placeholder} aria-label="${label}">${escapeHtml(value)}</textarea></label>`;
 }

@@ -91,12 +91,15 @@ export function piecePreviewMarkup(item: ColagensItem, emptyLabel: string, lazy 
 
 /** Linha da tabela: Nº (posição no catálogo) e Peça (miniatura inteira, título e id). */
 export function colagensRowMarkup(item: ColagensItem, position: number, selected: boolean): string {
-  const id = escapeHtml(item.id);
-  const title = escapeHtml(item.title || item.id);
   return [
-    `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${id}">`,
+    `<tr class="data-table__row${selected ? ' is-selected' : ''}" data-item="${escapeHtml(item.id)}">`,
     `<td class="data-table__num">${position}</td>`,
-    pieceCellMarkup(id, title, piecePreviewMarkup(item, 'Sem arquivo', true), 'contain'),
+    pieceCellMarkup(
+      item.id,
+      item.title || item.id,
+      piecePreviewMarkup(item, 'Sem arquivo', true),
+      'contain'
+    ),
     '</tr>',
   ].join('');
 }

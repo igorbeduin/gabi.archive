@@ -7,6 +7,7 @@ import {
   STAGE_POSITION_HINT,
 } from '../../src/lib/colagens-board';
 import { dataTableMarkup } from '../../src/lib/data-table';
+import { expectNoRawHostile, HOSTILE, HOSTILE_ESCAPED } from './hostile-html';
 
 /** #411 — Colagens em tabela com edição em modal, no padrão do Acervo (#379). */
 
@@ -57,6 +58,16 @@ describe('tabela das Colagens', () => {
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
+
+  it('id e título hostis saem escapados uma vez só, na linha e na célula da peça (#458)', () => {
+    const html = colagensRowMarkup(piece(HOSTILE, { title: HOSTILE }), 1, false);
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-item="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-id="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`alt="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`<span data-item-title>${HOSTILE_ESCAPED}</span>`);
+    expect(html).toContain(`<span class="data-table__id">${HOSTILE_ESCAPED}</span>`);
+  });
 });
 
 describe('modal da peça das Colagens', () => {
@@ -91,5 +102,19 @@ describe('modal da peça das Colagens', () => {
     expect(html).toContain('Enviar arquivo');
     expect(html).not.toContain('Trocar arquivo');
     expect(html).toContain('Envie o arquivo');
+  });
+});
+
+describe('modal das Colagens com texto hostil (#458)', () => {
+  it('id, chave e título saem escapados no título, na prévia, no campo e no id', () => {
+    const html = colagensDialogMarkup(
+      piece(HOSTILE, { key: `colagens/${HOSTILE}`, title: HOSTILE }),
+      [HOSTILE]
+    );
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-dialog-title>${HOSTILE_ESCAPED}</h2>`);
+    expect(html).toContain(`colagens/${HOSTILE_ESCAPED}.jpg" alt="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-field="title" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`id: <code>${HOSTILE_ESCAPED}</code>`);
   });
 });

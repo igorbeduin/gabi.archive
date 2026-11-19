@@ -2,7 +2,7 @@
 
 Topologia de deploy e variáveis: [`README.md`](./README.md).
 
-Até o lançamento, o portfólio (`apps/web`, Worker `gabi-archive`, ADR 011) fica atrás de um app do **Cloudflare Access**, igual ao painel (ver [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). No lançamento o app é removido e o site fica público.
+Até o lançamento, o portfólio (`apps/web`, Worker `gabi-archive`, ADR 011) fica atrás de um app do **Cloudflare Access**, igual ao painel (ver [`cloudflare-access-admin.md`](./cloudflare-access-admin.md)). No lançamento só o hostname de produção sai do app e o site fica público; o app nunca é apagado, porque o beta e as URLs de versão continuam atrás dele (invariante 2, [ADR 018](../architecture/018-ambiente-beta-e-promocao.md)).
 
 **Estado (11/11/2026, #334):** app `gabi-archive` ativo, com login **só pelo Google** e autenticação instantânea: abrir o site leva direto para `accounts.google.com`. Entram as contas da policy `Igor + Gabi`. Até 11/11/2026 o único provedor era o login "Cloudflare", que só aceita membros da conta Cloudflare, e por isso a Gabi não conseguia entrar.
 
@@ -31,4 +31,4 @@ Pré-requisito: Zero Trust com plano ativo (o **Free** basta; ativado em 20/10/2
 
 ## No lançamento
 
-Zero Trust → Applications → `gabi-archive` → **Delete**. O site fica público na hora, sem redeploy. Atualize esta página dizendo que o site foi lançado.
+**Não apague o app** (invariante 2, [ADR 018](../architecture/018-ambiente-beta-e-promocao.md)): tire só o hostname de produção dos destinos; o beta e as URLs de versão continuam atrás do Access. Passos na #521. Atualize esta página dizendo que o site foi lançado.

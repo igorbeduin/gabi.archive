@@ -18,6 +18,7 @@ Decisões já tomadas: o **R2 é a única fonte** de mídia de conteúdo e do ba
 
 - Adapter `@astrojs/cloudflare` (v14, exige `astro ^7.4` e `wrangler ^4.125`; sobem as duas). **O adapter não publica mais no Cloudflare Pages**, só em Workers com assets estáticos. O site sai do projeto Pages `gabi-archive` e vira o Worker **`gabi-archive`**, em `https://gabi-archive.beduinigor.workers.dev` (domínio próprio fica para a #49).
 - Deploy pelo GitHub Actions, como o admin (#64): job no CI, só depois de `quality` e `e2e`, com `wrangler deploy`. O projeto Pages antigo sai do ar depois da troca. O admin continua no Pages (não usa o adapter).
+  > **Atualizado pelo [ADR 018](./018-ambiente-beta-e-promocao.md) (17/11/2026):** o CI passa a enviar ao beta (`wrangler versions upload --preview-alias beta`), e a produção só muda por promoção do dono (`wrangler versions deploy <id>@100%`).
 - Consequências fora do repo: o app do Access do site passa a cobrir o hostname do Worker; o `PUBLIC_SITE_ORIGIN` do admin muda.
 - **Todas as páginas são SSR**, inclusive a Home e a 404: o `Layout` lê `site.json` (título, descrição, SEO) em toda página, então pré-renderizar qualquer uma voltaria a congelar o `site.json` no build.
 - Assets da interface (`public/`: ícones, fontes, GIFs da Home, favicons) e o JS/CSS do Astro continuam estáticos, servidos pelos assets do Worker sem executar código.

@@ -1880,12 +1880,19 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
     assert.doesNotMatch(section, /\*(?:Teste a acrescentar|A acrescentar):\*/);
   });
 
-  it('a invariante 7 descreve o CI real (#247)', () => {
+  it('a invariante 7: envio ao beta e produção só por ação do dono (#247, #514, ADR 018)', () => {
     assert.match(
       section,
-      /^7\. \*\*Deploy só com o código validado\.\*\* O deploy automático do CI só publica um `tree` que passou por um run verde do CI com os E2E: .+ O disparo manual dos workflows de deploy é ação do dono\. \*Teste:\* `scripts\/ci\/plan\.test\.mjs`\.$/m
+      /^7\. \*\*Deploy só com o código validado\*\* \(ADR 018\)\. O deploy automático do CI só envia ao beta um `tree` validado \(mesma regra de hoje: run verde com E2E, do push ou do PR com o mesmo `tree`; #164, #174\)\. A produção só muda por ação do dono: promoção de uma versão enviada pelo CI \(ou provada pelo caminho 2\.3 do `\/publicar-lote`\), o deploy direto de emergência ou o disparo manual\. Rollback com id explícito\. \*Teste:\* `scripts\/ci\/plan\.test\.mjs`\.$/m
     );
     assert.doesNotMatch(section, /`e2e` verde/);
+  });
+
+  it('a invariante 2 cobre o beta e as URLs de versão depois do lançamento (#514, ADR 018)', () => {
+    assert.match(
+      section,
+      /^2\. .*O beta \(`beta-gabi-archive\.beduinigor\.workers\.dev`, `beta\.gabi-archive-admin\.pages\.dev`\) e todas as URLs de versão ficam atrás do Access \*\*também depois do lançamento\*\* \(ADR 018\)\. No lançamento, só o hostname de produção sai do Access; o app nunca é apagado\. \*Teste:\*/m
+    );
   });
 });
 

@@ -1,37 +1,110 @@
 // ==============================================
-// Tokens do admin — tema claro "Mesa de luz" (#378)
+// Tokens do admin — tema "Colagem" (#541)
 // ==============================================
 // Só o admin usa estes tokens. Onde o site já tem a cor, ela vem de
 // `packages/styles/_variables.scss`, que aqui é só lido: nada nele muda.
 // Regras de uso em `apps/admin/DESIGN.md`. O teste
-// `tests/unit/admin-contrast.test.ts` mede o contraste dos pares de texto.
-
+// `tests/unit/admin-contrast.test.ts` mede o contraste dos pares de texto e confere as cores de
+// seção contra o menu da Home do site.
+@use 'sass:math';
+@use 'sass:string';
 @use '../../../../packages/styles/variables' as base;
 
 // --- Superfícies ---
 $admin-bg:         base.$color-bg-light;   // fundo da página (#f2f2f2, Home do site)
-$admin-sheet:      #ffffff;                // folha: ficha, painéis, campos, toast
-$admin-selection:  #fdeef4;                // fundo de card selecionado (rosa claro)
-$admin-row-selected: #fbe7ef;              // linha aberta ou marcada na Tabela do Acervo (#379)
+$admin-sheet:      #ffffff;                // folha: tabela, cartões, campos, modal
+$admin-selection:  #fdeef4;                // fundo da faixa do admin beta (#517)
 $admin-backdrop:   rgba(26, 26, 26, 0.45); // fundo atrás do modal (#379)
+// Preto do "contato.exe" do site: fundo do Salvar e do toast (#541).
+$admin-ink:        base.$color-bg-dark;    // #0a0a0a
+
+// --- Cor por seção (#541) ---
+// O halo de cada item do menu da Home do site (`haloColor` em `apps/web/src/lib/home-nav.ts`); o
+// sufixo é a chave do item lá. A Música não tem item no site e usa o `contato`. O neutro (Limpeza,
+// Métricas) não vem do site: é o cinza do protótipo aprovado.
+$admin-section-about:     #f795e6;         // Sobre e contato
+$admin-section-archive:   #3795f0;         // Acervo
+$admin-section-colagens:  #ffb07c;         // Colagens
+$admin-section-branding:  #f8e68a;         // Branding
+$admin-section-trabalhos: #92e8a9;         // Trabalhos (e o case)
+$admin-section-contato:   #4bf0f6;         // Música
+$admin-section-neutral:   #c9c9c4;         // Limpeza e Métricas
+
+// Tela (`data-section` do `<body>`, vindo da rota em `src/lib/admin-section.ts`) ou item do menu
+// (`data-nav`) → cor. O item Métricas (`metrics`) leva a cor da Limpeza (`dashboard.scss`).
+$admin-sections: (
+  archive: $admin-section-archive,
+  colagens: $admin-section-colagens,
+  branding: $admin-section-branding,
+  trabalhos: $admin-section-trabalhos,
+  music: $admin-section-contato,
+  site: $admin-section-about,
+  limpeza: $admin-section-neutral,
+);
+
+// Quanto da cor da seção entra na mistura (`color-mix`).
+$admin-mix-row-hover:    14%;              // linha da tabela em hover, sobre a folha
+$admin-mix-row-selected: 38%;              // linha aberta no modal ou marcada, sobre a folha
+$admin-mix-bulk:         35%;              // barra de seleção em lote, sobre a folha
+$admin-mix-tape:         70%;              // fita adesiva do modal, sobre transparente
 
 // --- Texto ---
 $admin-text:       base.$color-text-dark;  // #1a1a1a
 $admin-text-muted: #5f5f5a;                // texto secundário (5,7:1 sobre o fundo)
 $admin-text-pink:  #a3134d;                // avisos, links e "Apagar" (>= 7:1 sobre branco)
 $admin-text-ok:    #1f7a3a;                // estado bom: "R2 conectado"
+$admin-on-ink:     #ffffff;                // texto sobre o preto (Salvar, toast): 19,8:1
 
 // --- Linhas ---
-$admin-border-field: #8a8a85;              // borda de campo e botão (>= 3:1 contra branco)
+$admin-border-field: #8a8a85;              // borda de campo (>= 3:1 contra branco)
 $admin-divider:      #c9c9c3;              // divisória forte (menu, ficha)
 $admin-divider-soft: #e2e2de;              // divisória leve (entre seções)
+$admin-line-ink:     1.5px;                // traço em `$admin-text`: botões, `th`, barra do pé
 
 // --- Marca ---
-// Rosa da marca só como marcador do item ativo, seleção e fundo do Salvar.
-// Nunca como cor de texto: texto rosa é `$admin-text-pink`.
+// Rosa da marca: a estrela do Salvar (5,66:1 sobre o preto) e a caixa de seleção. Texto rosa
+// sobre fundo claro é sempre `$admin-text-pink`.
 $admin-accent:     base.$color-accent;     // #e8528a
-// Texto do botão primário sobre o rosa (#372): 4,98:1.
-$admin-on-accent:  base.$color-text-dark;
+
+// --- Papel (#541) ---
+$admin-paper-radius: 2px;
+$admin-shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.08), 3px 5px 0 rgba(0, 0, 0, 0.05);  // tabela, cartões
+$admin-shadow-sheet: 0 2px 4px rgba(0, 0, 0, 0.15), 8px 12px 0 rgba(0, 0, 0, 0.12); // modal
+$admin-shadow-photo: 0 0 0 2px #ffffff, 1px 2px 3px rgba(0, 0, 0, 0.25);            // miniatura colada
+$admin-tape-width:  120px;
+$admin-tape-height: 28px;
+
+// --- Adesivo (#541) ---
+// O efeito do `HaloTitle` do site em CSS: um anel de 16 sombras sem desfoque em volta do glifo e
+// um desfoque curto por cima. As sombras saem sem cor, e valem a `color` do elemento: o adesivo põe
+// a cor da seção em `color` e pinta o glifo com `-webkit-text-fill-color: $admin-text` (mixin
+// `admin-sticker` do `dashboard.scss`). Assim a cor não se repete 17 vezes em cada adesivo, e a
+// lista sai sem espaços e com uma casa decimal (o minificador não mexe nela): orçamento de CSS.
+$admin-halo-nav:   5px;
+$admin-halo-title: 7px;
+
+@function admin-halo($r) {
+  $shadows: '';
+  @for $i from 0 to 16 {
+    $angle: $i * 22.5deg;
+    $shadows: '#{$shadows}#{admin-halo-offset(math.cos($angle) * $r)} #{admin-halo-offset(math.sin($angle) * $r)} 0,';
+  }
+  @return string.unquote('#{$shadows}0 0 #{$r * 0.8}');
+}
+
+@function admin-halo-offset($value) {
+  $tenths: math.round(math.div($value, 1px) * 10);
+  @if $tenths == 0 {
+    @return 0;
+  }
+  @return math.div($tenths, 10) * 1px;
+}
+
+// --- Menu ---
+$admin-brand-width:         132px;         // logo "Gabi" de pérolas
+$admin-brand-width-compact: 96px;          // logo em tela estreita
+$admin-nav-star-width:      16px;          // estrela do item ativo
+$admin-nav-star-height:     15px;
 
 // --- Foco e alvo ---
 $admin-focus:      base.$color-text-dark;  // contorno do :focus-visible
@@ -47,4 +120,3 @@ $admin-space-5: 24px;
 $admin-space-6: 32px;
 
 $admin-radius: 6px;
-$admin-nav-marker: 8px;                    // quadradinho rosa do item ativo

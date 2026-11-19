@@ -1,3 +1,6 @@
+// Base do admin: entra no CSS pelo `dashboard.scss` (`@use`), que é a única folha de entrada do
+// `AdminLayout`. Com duas folhas de entrada, o `additionalData` do Vite repetia os `@font-face`.
+@use 'typography' as *;
 @use 'admin-tokens' as *;
 
 *,
@@ -8,6 +11,8 @@
   box-sizing: border-box;
 }
 
+// Archivo Narrow em tudo (#541); campos e botões não herdam a fonte sozinhos. O -5% do site fica
+// só nos títulos e adesivos, para a tabela continuar fácil de ler.
 html {
   font-family: $font-body;
   font-size: 16px;
@@ -20,6 +25,13 @@ html {
 body {
   background: $admin-bg;
   color: $admin-text;
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
 }
 
 // Foco visível em tudo que recebe teclado (#378).

@@ -28,4 +28,4 @@ npm run dev:admin
 npm run pages:deploy:admin
 ```
 
-Fonts (the admin's own Aptos in `fonts/`, plus PF Pixel Script) and the favicon from `@gabi/web` are copied to `public/` on `predev` / `prebuild` (`scripts/sync-brand-assets.mjs`). Do not commit `public/`.
+The site's fonts (Archivo Narrow with its OFL license, and PF Pixel Script), the brand images the "Colagem" theme uses (the pearl "Gabi" logo and the active-item star, #541) and the favicon from `@gabi/web` are copied to `public/` on `predev` / `prebuild` (`scripts/sync-brand-assets.mjs`). Do not commit `public/`. Visual rules live in `DESIGN.md`.

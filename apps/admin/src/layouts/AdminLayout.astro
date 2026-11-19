@@ -3,7 +3,7 @@ import { getMediaBaseUrl } from '@gabi/catalog';
 import SeoHead from '@ui/SeoHead/SeoHead.astro';
 import AdminNav from '../components/AdminNav.astro';
 import { BETA_ADMIN_NOTICE } from '../lib/admin-env';
-import '../styles/admin-global.scss';
+import { adminSectionOf } from '../lib/admin-section';
 import '../styles/dashboard.scss';
 
 interface Props {
@@ -17,6 +17,8 @@ const { title, description = 'Painel de mídia — gabi.archive' } = Astro.props
 
 const mediaBaseUrl = getMediaBaseUrl();
 const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+$/, '');
+// Cor da tela (#541): o CSS lê `data-section` e define `--admin-section`.
+const section = adminSectionOf(Astro.url.pathname);
 ---
 
 <html lang="pt-BR">
@@ -24,13 +26,15 @@ const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preload" href="/fonts/aptosregular.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/aptosdisplay.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/archivo-narrow-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/pfpixelscript.woff2" as="font" type="font/woff2" crossorigin />
     {mediaBaseUrl && <link rel="preconnect" href={mediaBaseUrl} crossorigin />}
     <SeoHead title={title} description={description} noindex />
   </head>
-  <body data-path={Astro.url.pathname} data-public-origin={publicSiteOrigin || undefined}>
+  <body
+    data-path={Astro.url.pathname}
+    data-section={section}
+    data-public-origin={publicSiteOrigin || undefined}>
     {/* Aviso do admin beta (#517): escondido no HTML, o script abaixo o mostra pelo host. Sem
         JS ele fica escondido, mas sem JS o admin não carrega nem salva quadro nenhum. */}
     <p class="admin-beta-notice" data-beta-notice role="status" hidden>{BETA_ADMIN_NOTICE}</p>

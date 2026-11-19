@@ -44,10 +44,25 @@ const groups: { id: string; label: string; items: NavItem[] }[] = [
 
 const isActive = (item: NavItem): boolean =>
   path === item.href || (item.alsoActiveOn ?? []).includes(path);
+
+// Rótulo "adesivo" (#541): a inicial vai num `<span>` próprio para sair na PF Pixel Script
+// (`::first-letter` não vale dentro do flex do link). O nome acessível continua o rótulo inteiro.
+const initialOf = (label: string): [string, string] => [label.slice(0, 1), label.slice(1)];
 ---
 
 <aside class="admin-nav" data-admin-nav>
-  <a class="admin-nav__brand" href="/admin">gabi.archive</a>
+  {/* Logo "Gabi" de pérolas do site (#541); o nome do link continua "gabi.archive". */}
+  <a class="admin-nav__brand" href="/admin">
+    <span class="visually-hidden">gabi.archive</span>
+    <img
+      class="admin-nav__brand-img"
+      src="/images/gabi-perolas-336.webp"
+      alt=""
+      width="132"
+      height="82"
+      decoding="async"
+    />
+  </a>
   <nav class="admin-nav__links" aria-label="Painel">
     {
       groups.map((group) => (
@@ -66,7 +81,7 @@ const isActive = (item: NavItem): boolean =>
                     class:list={['admin-nav__link', active && 'is-active']}
                     aria-current={active ? 'page' : undefined}
                   >
-                    {item.label}
+                    <span class="admin-nav__label"><span class="admin-nav__initial">{initialOf(item.label)[0]}</span>{initialOf(item.label)[1]}</span>
                   </a>
                 </li>
               );
@@ -82,7 +97,7 @@ const isActive = (item: NavItem): boolean =>
                   aria-label="Métricas (abre em nova aba)"
                   hidden
                 >
-                  Métricas
+                  <span class="admin-nav__label"><span class="admin-nav__initial">M</span>étricas</span>
                   <svg class="admin-nav__icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
                     <path d="M4 2h6v6M10 2 2 10" fill="none" stroke="currentColor" stroke-width="1.5" />
                   </svg>

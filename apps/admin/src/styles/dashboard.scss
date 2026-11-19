@@ -1,7 +1,9 @@
-// Casca e quadros do admin no tema claro "Mesa de luz" (#378). Tokens e regras de uso em
-// `_admin-tokens.scss` e `apps/admin/DESIGN.md`: nenhuma cor literal aqui.
+// Casca e quadros do admin no tema "Colagem" (#541), sobre a estrutura da "Mesa de luz" (#378).
+// Tokens e regras de uso em `_admin-tokens.scss` e `apps/admin/DESIGN.md`: nenhuma cor literal aqui.
 @use 'sass:meta';
 @use 'admin-tokens' as *;
+// A base (reset, fonte, foco) vem antes de tudo e na mesma folha: uma cópia só dos `@font-face`.
+@use 'admin-global';
 
 // Aviso do admin beta (#517): faixa no topo, no fluxo, só no host de preview do Pages. Com ela
 // visível, `--admin-notice-h` desconta a altura dela dos `100dvh` da casca e do quadro, para a
@@ -60,6 +62,31 @@ $admin-beta-notice-wrapped-height: calc(
   }
 }
 
+// Adesivo (#541): o halo pega a `color` (a cor da seção) e o glifo é pintado no texto.
+@mixin admin-sticker($r, $color) {
+  color: $color;
+  -webkit-text-fill-color: $admin-text;
+  text-shadow: admin-halo($r);
+}
+
+// --- Cor por seção (#541) ---
+// A tela (`data-section` do `<body>`, pela rota) e cada item do menu (`data-nav`) levam a cor do
+// halo da seção correspondente no menu da Home do site. O seletor fica preso ao `<body>`: os
+// cartões de Sobre e contato também têm um `data-section` (o nome da seção do formulário).
+@each $key, $color in $admin-sections {
+  body[data-section='#{$key}'] {
+    --admin-section: #{$color};
+  }
+
+  [data-nav='#{$key}'] {
+    --admin-nav-color: #{$color};
+  }
+}
+
+[data-nav='metrics'] {
+  @extend [data-nav='limpeza'];
+}
+
 .admin-app {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
@@ -80,11 +107,15 @@ $admin-beta-notice-wrapped-height: calc(
 }
 
 .admin-nav__brand {
-  font-family: $font-body;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: $admin-text;
-  text-decoration: none;
+  display: block;
+  width: fit-content;
+}
+
+// Logo "Gabi" de pérolas do site (#541): a imagem é decorativa, o nome do link é "gabi.archive".
+.admin-nav__brand-img {
+  display: block;
+  width: $admin-brand-width;
+  height: auto;
 }
 
 .admin-nav__links {
@@ -96,11 +127,15 @@ $admin-beta-notice-wrapped-height: calc(
 .admin-nav__group-label {
   margin-bottom: $admin-space-1;
   padding-left: $admin-space-5;
-  font-size: 12px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: $admin-text-muted;
 }
 
 .admin-nav__list {
+  display: grid;
+  gap: 6px;
   list-style: none;
 }
 
@@ -120,19 +155,38 @@ $admin-beta-notice-wrapped-height: calc(
   border-radius: $admin-radius;
   color: $admin-text;
   text-decoration: none;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
+}
+
+.admin-nav__link {
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
 }
 
 .admin-nav__link[hidden] {
   display: none;
 }
 
-.admin-nav__link:hover,
 .admin-nav__site:hover {
   text-decoration: underline;
 }
 
-// Item ativo: bold e o quadradinho rosa à esquerda, sem fundo colorido.
+// Todo item é um adesivo (#541): halo na cor da seção e a inicial em PF Pixel Script.
+.admin-nav__label {
+  @include admin-sticker($admin-halo-nav, var(--admin-nav-color));
+}
+
+.admin-nav__initial {
+  font-family: $font-pixel;
+  font-weight: 400;
+  font-size: 1.1em;
+}
+
+.admin-nav__link:hover .admin-nav__label {
+  transform: translateY(-2px);
+}
+
+// Item ativo (não depende só da cor): bold, a estrela preta do site à esquerda e o rótulo girado.
 .admin-nav__link.is-active {
   font-weight: 700;
 }
@@ -140,12 +194,23 @@ $admin-beta-notice-wrapped-height: calc(
 .admin-nav__link.is-active::before {
   content: '';
   position: absolute;
-  left: $admin-space-2;
+  left: 0;
   top: 50%;
-  width: $admin-nav-marker;
-  height: $admin-nav-marker;
-  background: $admin-accent;
+  width: $admin-nav-star-width;
+  height: $admin-nav-star-height;
+  background: url('/images/estrela.png') center / contain no-repeat;
   transform: translateY(-50%);
+}
+
+.admin-nav__link.is-active .admin-nav__label {
+  transform: rotate(-2deg);
+}
+
+// Sem transição com `prefers-reduced-motion: reduce`: o rótulo só muda de lugar.
+@media (prefers-reduced-motion: no-preference) {
+  .admin-nav__label {
+    transition: transform 0.15s ease;
+  }
 }
 
 .admin-nav__site {
@@ -178,8 +243,7 @@ $admin-beta-notice-wrapped-height: calc(
   flex-wrap: wrap;
   align-items: flex-end;
   gap: $admin-space-4 $admin-space-5;
-  padding: $admin-space-5 $admin-space-5 $admin-space-4;
-  border-bottom: 1px solid $admin-divider;
+  padding: $admin-space-6 $admin-space-5 $admin-space-4;
 }
 
 .board__notice {
@@ -197,16 +261,40 @@ $admin-beta-notice-wrapped-height: calc(
   display: none;
 }
 
+// Título da tela como adesivo grande (#541): halo na cor da seção e a inicial pixelada.
+// A família é a do corpo, herdada: `$font-display` e `$font-body` são a Archivo Narrow.
 .board__heading h1 {
-  font-family: $font-body;
-  font-size: 1.6rem;
-  font-weight: 700;
+  font-size: 3rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: $letter-spacing-body;
+  @include admin-sticker($admin-halo-title, var(--admin-section));
+}
+
+// Em cores forçadas o halo some e a `color` vira a do sistema. Chromium e Firefox já pintam o glifo
+// nessa cor (medido em 19/11/2026); a regra garante o mesmo onde o `-webkit-text-fill-color` não
+// for forçado, para o glifo não ficar escuro sobre fundo escuro. Uma regra só para os adesivos (no
+// mixin ela sairia uma vez por adesivo e estouraria o orçamento de CSS), depois do último que usa o
+// `admin-sticker`, para ganhar dele na ordem; quem usar o mixin entra na lista.
+@media (forced-colors: active) {
+  .admin-nav__label,
+  .board__heading h1 {
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+.board__heading h1::first-letter,
+.admin-dialog__head h2::first-letter,
+.site-form__section h2::first-letter {
+  font-family: $font-pixel;
+  font-weight: 400;
+  font-size: 1.1em;
 }
 
 .board__heading p {
-  margin-top: $admin-space-1;
+  margin-top: $admin-space-2;
   color: $admin-text-muted;
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 .board__status,
@@ -236,30 +324,33 @@ $admin-beta-notice-wrapped-height: calc(
 
 // Busca da barra: vale de propósito para todos os quadros com busca (Acervo, Colagens, Branding e
 // Trabalhos), que seguem o mesmo padrão de tabela + modal (#450, item 4 da #427).
+// Botões, busca e filtros do Acervo em pílula, com o traço de 1,5px em `$admin-text` (#541).
+.board__btn,
+.archive__filter,
+.board__tools input[type='search'] {
+  min-height: $admin-target;
+  border: $admin-line-ink solid $admin-text;
+  border-radius: 999px;
+  background: $admin-sheet;
+  color: $admin-text;
+  font: inherit;
+}
+
+.board__btn,
+.archive__filter {
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
 .board__tools input[type='search'] {
   min-width: 220px;
-  min-height: $admin-target;
-  padding: 0 $admin-space-3;
-  border: 1px solid $admin-border-field;
-  background: $admin-sheet;
-  color: $admin-text;
-  border-radius: $admin-radius;
-  font: inherit;
-}
-
-.board__btn {
-  min-height: $admin-target;
   padding: 0 $admin-space-4;
-  border: 1px solid $admin-border-field;
-  background: $admin-sheet;
-  color: $admin-text;
-  border-radius: $admin-radius;
-  cursor: pointer;
-  font: inherit;
 }
 
-.board__btn:hover:not(:disabled) {
-  border-color: $admin-text;
+// O `<label>` do "Enviar faixa" não centra o texto sozinho como o `<button>` (#541).
+.board__btn {
+  padding: 0 $admin-space-4;
+  align-content: center;
 }
 
 .board__btn:disabled {
@@ -267,16 +358,22 @@ $admin-beta-notice-wrapped-height: calc(
   cursor: not-allowed;
 }
 
-// Salvar (#372): texto escuro sobre o rosa da marca, 4,98:1.
+// Salvar (#541): o botão preto do "contato.exe" do site, com a estrela rosa antes do texto. Branco
+// sobre o preto 19,8:1; rosa sobre o preto 5,66:1. A estrela é decorativa: o texto alternativo vazio
+// (`/ ''`) a tira do nome acessível; a primeira declaração fica para o navegador sem essa sintaxe.
 .board__btn--primary {
-  background: $admin-accent;
-  border-color: $admin-accent;
-  color: $admin-on-accent;
+  background: $admin-ink;
+  border-color: $admin-ink;
+  color: $admin-on-ink;
+  border-radius: $admin-paper-radius;
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-.board__btn--primary:hover:not(:disabled) {
-  border-color: $admin-on-accent;
+.board__btn--primary::before {
+  content: '★ ';
+  content: '★ ' / '';
+  color: $admin-accent;
 }
 
 .board__btn--danger {
@@ -363,7 +460,7 @@ $admin-beta-notice-wrapped-height: calc(
   display: flex;
   flex-direction: column;
   gap: $admin-space-1;
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   color: $admin-text-muted;
 }
 
@@ -454,10 +551,10 @@ $admin-beta-notice-wrapped-height: calc(
   inset: auto $admin-space-5 $admin-space-5 auto;
   margin: 0;
   padding: $admin-space-3 $admin-space-4;
-  background: $admin-sheet;
-  color: $admin-text;
-  border: 1px solid $admin-border-field;
-  border-radius: $admin-radius;
+  background: $admin-ink;
+  color: $admin-on-ink;
+  border: 0;
+  border-radius: $admin-paper-radius;
   opacity: 0;
   pointer-events: none;
   transform: translateY(8px);
@@ -498,21 +595,17 @@ $admin-beta-notice-wrapped-height: calc(
 }
 
 .archive__filter {
-  min-height: $admin-target;
   padding: 0 $admin-space-3;
-  border: 1px solid $admin-border-field;
-  border-radius: 999px;
-  background: $admin-sheet;
-  color: $admin-text;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
 }
 
+// Filtro ativo (#541): fundo na cor da seção; a contagem herda o texto (o cinza não passa no azul).
 .archive__filter[aria-pressed='true'] {
-  border-color: $admin-text;
-  box-shadow: inset 0 0 0 1px $admin-text;
+  background: var(--admin-section);
   font-weight: 700;
+}
+
+.archive__filter[aria-pressed='true'] .archive__filter-count {
+  color: inherit;
 }
 
 .archive__filter-count {
@@ -522,9 +615,8 @@ $admin-beta-notice-wrapped-height: calc(
 
 .archive__bulk {
   padding: $admin-space-2 $admin-space-3;
-  border: 1px solid $admin-accent;
-  border-radius: $admin-radius;
-  background: $admin-selection;
+  border-radius: $admin-paper-radius;
+  background: color-mix(in srgb, var(--admin-section) $admin-mix-bulk, $admin-sheet);
   color: $admin-text;
   font-weight: 700;
 }
@@ -546,7 +638,7 @@ $admin-beta-notice-wrapped-height: calc(
   gap: $admin-space-3;
   margin: auto (-$admin-space-5) 0;
   padding: $admin-space-2 $admin-space-5;
-  border-top: 1px solid $admin-divider;
+  border-top: $admin-line-ink solid $admin-text;
   background: $admin-bg;
   color: $admin-text;
   font-size: 0.875rem;
@@ -715,6 +807,26 @@ $admin-beta-notice-wrapped-height: calc(
     margin-left: auto;
   }
 
+  // Os adesivos de cada grupo em linha, com quebra (#541).
+  .admin-nav__brand-img {
+    width: $admin-brand-width-compact;
+  }
+
+  .admin-nav__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 $admin-space-1;
+  }
+
+  .admin-nav__link {
+    padding-left: $admin-nav-star-width + $admin-space-1;
+    font-size: 1.15rem;
+  }
+
+  .board__heading h1 {
+    font-size: 2.3rem;
+  }
+
   .board {
     height: auto;
     min-height: calc(100dvh - 4rem - var(--admin-notice-h, 0px));
@@ -763,20 +875,21 @@ $admin-beta-notice-wrapped-height: calc(
   padding-bottom: $admin-space-5;
 }
 
+// Cartão como folha de papel (#541): a sombra da tabela, sem borda; o h2 com a inicial pixelada.
 .site-form__section {
   display: flex;
   flex-direction: column;
   gap: $admin-space-3;
   padding: $admin-space-5;
-  border: 1px solid $admin-divider-soft;
-  border-radius: $admin-radius;
+  border-radius: $admin-paper-radius;
   background: $admin-sheet;
+  box-shadow: $admin-shadow-paper;
 }
 
 .site-form__section h2 {
-  font-family: $font-body;
   font-size: 1.15rem;
   font-weight: 700;
+  letter-spacing: -0.04em;
 }
 
 .site-form__group {

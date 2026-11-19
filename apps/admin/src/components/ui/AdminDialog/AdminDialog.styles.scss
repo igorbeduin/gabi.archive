@@ -1,4 +1,6 @@
-// Modal do admin (#379): folha branca no meio da tela, fundo escurecido.
+// Modal do admin (#379): folha branca no meio da tela, fundo escurecido. No tema "Colagem" (#541) é
+// uma folha de papel com uma fita adesiva na cor da seção; a rolagem fica no corpo, para a fita, que
+// passa da borda de cima, não ser cortada.
 @use '../../../styles/admin-tokens' as *;
 
 .admin-dialog {
@@ -6,10 +8,26 @@
   max-height: calc(100dvh - #{$admin-space-4 * 2});
   margin: auto;
   padding: 0;
-  border: 1px solid $admin-divider;
-  border-radius: $admin-radius;
+  overflow: visible;
+  border: 0;
+  border-radius: $admin-paper-radius;
   background: $admin-sheet;
   color: $admin-text;
+  box-shadow: $admin-shadow-sheet;
+}
+
+// Fita adesiva: decorativa, centrada no topo e girada.
+.admin-dialog::before {
+  content: '';
+  position: absolute;
+  top: -$admin-space-2;
+  left: 50%;
+  z-index: 1;
+  width: $admin-tape-width;
+  height: $admin-tape-height;
+  background: color-mix(in srgb, var(--admin-section) $admin-mix-tape, transparent);
+  transform: translateX(-50%) rotate(-3deg);
+  pointer-events: none;
 }
 
 // Modal largo (Branding e Trabalhos, #412): a "Página do projeto" ocupa a largura toda.
@@ -22,6 +40,8 @@
 }
 
 .admin-dialog__body {
+  max-height: calc(100dvh - #{$admin-space-4 * 2});
+  overflow-y: auto;
   padding: $admin-space-4 $admin-space-5 $admin-space-5;
 }
 
@@ -36,8 +56,9 @@
 .admin-dialog__head h2 {
   flex: 1;
   min-width: 0;
-  font-size: 1.15rem;
+  font-size: 1.6rem;
   font-weight: 700;
+  letter-spacing: -0.04em;
 }
 
 .admin-dialog__x {

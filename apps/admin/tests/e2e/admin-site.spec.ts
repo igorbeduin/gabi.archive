@@ -54,7 +54,8 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
 
     await expect(page.locator('[data-admin-nav] [data-nav="site"]')).toHaveClass(/is-active/);
     await expect(page.locator('h1')).toHaveText('Sobre e contato');
-    const sections = page.locator('[data-section]');
+    // Só os cartões: o `<body>` também tem `data-section` (a cor da tela, #541).
+    const sections = page.locator('section[data-section]');
     await expect(sections).toHaveText([
       /Manifesto/,
       /Trajetória/,

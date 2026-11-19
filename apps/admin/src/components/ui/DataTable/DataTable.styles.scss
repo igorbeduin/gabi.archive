@@ -1,27 +1,30 @@
-// Tabela do admin (#379): caixa com rolagem horizontal própria, linhas clicáveis.
+// Tabela do admin (#379): caixa com rolagem horizontal própria, linhas clicáveis. No tema "Colagem"
+// (#541) a caixa é uma folha de papel e as miniaturas são fotos coladas.
 @use '../../../styles/admin-tokens' as *;
 
 .data-table-wrap {
   overflow-x: auto;
-  border: 1px solid $admin-divider;
-  border-radius: $admin-radius;
+  border-radius: $admin-paper-radius;
   background: $admin-sheet;
+  box-shadow: $admin-shadow-paper;
 }
 
 .data-table {
   width: 100%;
   min-width: 560px;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: 0.95rem;
 }
 
 .data-table th {
   padding: $admin-space-2 $admin-space-3;
-  border-bottom: 1px solid $admin-divider;
+  border-bottom: $admin-line-ink solid $admin-text;
   color: $admin-text-muted;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
   text-align: left;
+  text-transform: uppercase;
 }
 
 .data-table td {
@@ -34,13 +37,20 @@
   cursor: pointer;
 }
 
+// Linha em hover e linha aberta ou marcada: a cor da seção misturada à folha (#541).
 .data-table__row:hover {
-  background: $admin-bg;
+  background: color-mix(in srgb, var(--admin-section) $admin-mix-row-hover, $admin-sheet);
 }
 
 .data-table__row.is-selected,
 .data-table__row.is-bulk-selected {
-  background: $admin-row-selected;
+  background: color-mix(in srgb, var(--admin-section) $admin-mix-row-selected, $admin-sheet);
+}
+
+// O cinza secundário não passa de 4,5:1 sobre a linha marcada do azul do Acervo (4,28:1): nela, ele
+// herda o texto (o `admin-contrast.test.ts` mede).
+.data-table__row:is(.is-selected, .is-bulk-selected) :is(.data-table__id, .data-table__none) {
+  color: inherit;
 }
 
 .data-table__check {
@@ -109,9 +119,21 @@ td.data-table__num {
   min-height: 0;
   aspect-ratio: auto;
   object-fit: cover;
-  border-radius: 2px;
   background: $admin-divider-soft;
   font-size: 0;
+}
+
+// Foto colada (#541): borda branca, sombra curta e um giro que alterna entre as linhas.
+.data-table__thumb > * {
+  box-shadow: $admin-shadow-photo;
+}
+
+.data-table__row:nth-child(odd) .data-table__thumb {
+  transform: rotate(-3deg);
+}
+
+.data-table__row:nth-child(even) .data-table__thumb {
+  transform: rotate(2deg);
 }
 
 // A peça inteira na miniatura, sem corte (Colagens, #411).

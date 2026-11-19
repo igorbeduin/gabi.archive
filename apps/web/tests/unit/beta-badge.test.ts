@@ -15,6 +15,8 @@ describe('BetaBadge (#515)', () => {
       props: { host: 'beta-gabi-archive.beduinigor.workers.dev', label: 'beta' },
     });
     expect(html).toContain('data-beta-badge');
+    // A classe é o que o E2E `beta-badge.spec.ts` copia no `injectBadge`.
+    expect(html).toMatch(/class="beta-badge"/);
     expect(html).toMatch(/>beta</);
   });
 

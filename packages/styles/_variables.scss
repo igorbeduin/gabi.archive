@@ -71,6 +71,11 @@ $corner-row-beta-full-min: 399px;
 // Com o "voltar" só na seta, a fileira com o selo cabe a partir de 332 px (338 px com a fonte de
 // fallback). Até este corte o selo some: o celular de 320 px não tem lugar para ele.
 $beta-badge-min: 349px;
+// Selo "BETA" no celular (até `$bp-mobile`, #515, #530): letra fixa abaixo do `$text-xs` (o menor
+// da escala fluida, que não desce de 0,7rem) para o selo caber na fileira perto da flor, e a 0,5rem
+// do "voltar" (a fileira usa o `$corner-gap`; o selo encurta o vão com margem negativa).
+$beta-badge-font-size-compact: 0.625rem;
+$beta-badge-gap-compact: 0.5rem;
 // Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no
 // Lightbox (Figma, `image 2`, 135 × 69).
 $archive-label-radius: 8px;

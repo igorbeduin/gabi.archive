@@ -14,6 +14,11 @@ for (const path of ['/', '/about', '/archive', '/colagens']) {
 /**
  * O host do E2E é local, então o selo é posto à mão na fileira do canto (como o `BetaBadge` o
  * renderiza no beta) para medir onde ele cai com o CSS de verdade.
+ *
+ * Cópia do markup de `apps/web/src/components/ui/BetaBadge/BetaBadge.astro` (`span.beta-badge`
+ * com `data-beta-badge`), conferido por `apps/web/tests/unit/beta-badge.test.ts`. Mudou a classe,
+ * o atributo ou o lugar dele na fileira (o `Layout.astro` o põe no início da `.global-return`)? Mude
+ * aqui também, senão este E2E mede um selo que o site não renderiza mais.
  */
 async function injectBadge(page: Page) {
   await page.evaluate(() => {
@@ -119,8 +124,10 @@ test('com o menu aberto o selo sai de cena', async ({ page }) => {
   await injectBadge(page);
   const badge = page.locator('[data-beta-badge]');
   await expect(badge).toBeVisible();
-  await page.evaluate(() => {
-    document.body.dataset.navOpen = 'true';
-  });
+  // Pelo clique na flor (#530): prova também a ligação do `NavMenu` com o `data-nav-open` do body.
+  const trigger = page.locator('.nav-trigger');
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('body')).toHaveAttribute('data-nav-open', 'true');
   await expect(badge).toBeHidden();
 });

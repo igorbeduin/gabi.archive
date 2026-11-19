@@ -12,6 +12,8 @@
   font-family: $font-body;
   font-size: $text-xs;
   font-weight: 700;
+  // O espaçamento das letras fica em `em` aqui (e no celular): é proporcional à letra do próprio
+  // selo, em caixa alta, e nenhum outro texto usa; não vira token (#530).
   letter-spacing: 0.08em;
   line-height: 1;
   text-transform: uppercase;
@@ -20,11 +22,11 @@
   user-select: none;
 
   // No celular a fileira fica perto da flor do menu (#364): selo menor e mais junto do "voltar",
-  // a 0,5rem dele (o vão da fileira é o `$corner-gap`, #539).
+  // a `$beta-badge-gap-compact` dele (o vão da fileira é o `$corner-gap`, #539).
   @media (max-width: $bp-mobile) {
-    margin-right: calc(0.5rem - #{$corner-gap});
+    margin-right: calc(#{$beta-badge-gap-compact} - #{$corner-gap});
     padding: 0.05rem 0.3rem;
-    font-size: 0.625rem;
+    font-size: $beta-badge-font-size-compact;
     letter-spacing: 0.04em;
   }
 }

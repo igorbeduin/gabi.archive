@@ -57,6 +57,16 @@ interface Schema {
   doubles: number;
   /** O double de peso (`1/taxa`): o último do evento. */
   weight: number;
+  /** O blob do ambiente (`beta` | `production`, #515): o único que muda entre os dois. */
+  env: number;
+}
+
+/** A coluna (1 em diante) do único blob que difere entre o ponto do beta e o da produção. */
+function envColumn(beta: string[], production: string[]): number {
+  const diff = production.flatMap((blob, i) => (blob === beta[i] ? [] : [i + 1]));
+  expect(diff).toHaveLength(1);
+  expect(production[(diff[0] as number) - 1]).toBe('production');
+  return diff[0] as number;
 }
 /** Eventos de cada dataset do ADR 015 e as colunas que gravam. `admin`: conferido no admin. */
 const DATASETS: Record<string, Map<string, Schema | 'admin'>> = {
@@ -64,17 +74,21 @@ const DATASETS: Record<string, Map<string, Schema | 'admin'>> = {
     [
       'request',
       (() => {
-        const point = requestPoint({
-          pathname: '/',
-          method: 'GET',
-          host: 'localhost',
-          status: 200,
-          durationMs: 1,
-          r2: ZERO,
-          weight: 1,
-        });
+        const pointOn = (host: string) =>
+          requestPoint({
+            pathname: '/',
+            method: 'GET',
+            host,
+            status: 200,
+            durationMs: 1,
+            r2: ZERO,
+            weight: 1,
+          });
+        const point = pointOn('localhost');
+        const beta = pointOn('beta-gabi-archive.beduinigor.workers.dev');
         const doubles = point.doubles.length;
-        return { blobs: point.blobs.length, doubles, weight: doubles };
+        const env = envColumn(beta.blobs, point.blobs);
+        return { blobs: point.blobs.length, doubles, weight: doubles, env };
       })(),
     ],
     ['admin', 'admin'],
@@ -83,7 +97,8 @@ const DATASETS: Record<string, Map<string, Schema | 'admin'>> = {
     RUM_SAMPLES.map((event) => {
       const point = rumPoint(event, 1, 'production');
       const doubles = point.doubles.length;
-      return [event.t, { blobs: point.blobs.length, doubles, weight: doubles }];
+      const env = envColumn(rumPoint(event, 1, 'beta').blobs, point.blobs);
+      return [event.t, { blobs: point.blobs.length, doubles, weight: doubles, env }];
     })
   ),
 };
@@ -223,6 +238,38 @@ describe('observability/grafana/gabi.json', () => {
       for (const [use, n] of uses) {
         expect(Number(n), `${panel.title}: ${use}`).toBe(schema.weight);
       }
+    }
+  });
+
+  it('toda consulta do site mostra só a produção, filtrando o blob de ambiente do evento', () => {
+    // #529: beta e produção gravam nos mesmos datasets (#515). O filtro fixo tira só o `beta`: o
+    // ponto antigo, sem a coluna, fica, venha ela como `''` ou como `NULL`. O `blobN != 'beta'`
+    // descartaria o `NULL`; o `if` cai no ramo falso quando a condição não é verdadeira, e a API
+    // SQL do WAE só documenta o `if` entre as funções condicionais (sem `IS NULL` nem `coalesce`).
+    let site = 0;
+    for (const { panel, sql } of queries) {
+      const schema = DATASETS[tablesOf(sql)[0] as string]?.get(eventsOf(sql)[0] as string);
+      if (!schema || schema === 'admin') {
+        continue;
+      }
+      site += 1;
+      const filter = `AND if(blob${schema.env} = 'beta', 0, 1) = 1 AND timestamp >=`;
+      expect(sql, panel.title).toContain(filter);
+      // Nenhuma outra menção ao ambiente: nem filtro na coluna errada, nem um `!=` que perde o NULL.
+      expect(sql.match(/'beta'|'production'/g), panel.title).toHaveLength(1);
+    }
+    expect(site).toBe(12);
+  });
+
+  it('a coluna de ambiente de cada evento é a que o README documenta', () => {
+    const columns = Object.values(DATASETS)
+      .flatMap((events) => [...events])
+      .flatMap(([event, schema]) =>
+        schema === 'admin' ? [] : [`\`${event}\` → \`blob${schema.env}\``]
+      );
+    expect(columns).toHaveLength(6);
+    for (const column of columns) {
+      expect(README, column).toContain(column);
     }
   });
 

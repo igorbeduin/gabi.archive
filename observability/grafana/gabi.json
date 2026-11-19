@@ -72,7 +72,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Métricas do gabi.archive no Workers Analytics Engine (ADR 015): o dataset `gabi_backend` (requisições SSR do site e operações do admin) e o `gabi_rum` (Web Vitals, mídias do R2, long tasks e erros de JS no navegador). Contagens e percentis somam a amostragem do WAE (`_sample_interval`) e a do gabi (o double de peso). Sem atualização automática: cada consulta gasta a cota de leitura do WAE, compartilhada com a trama.\n\nA CPU do Worker `gabi-archive` e das Functions do admin não está aqui: veja o painel nativo da Cloudflare, nos links do topo. Como importar e mudar: `observability/README.md`."
+        "content": "Métricas do gabi.archive no Workers Analytics Engine (ADR 015): o dataset `gabi_backend` (requisições SSR do site e operações do admin) e o `gabi_rum` (Web Vitals, mídias do R2, long tasks e erros de JS no navegador). Contagens e percentis somam a amostragem do WAE (`_sample_interval`) e a do gabi (o double de peso). Sem atualização automática: cada consulta gasta a cota de leitura do WAE, compartilhada com a trama. Os painéis do site mostram só a produção: os pontos do beta (`*-gabi-archive.beduinigor.workers.dev`) ficam de fora.\n\nA CPU do Worker `gabi-archive` e das Functions do admin não está aqui: veja o painel nativo da Cloudflare, nos links do topo. Como importar e mudar: `observability/README.md`."
       }
     },
     {
@@ -97,7 +97,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double7) AS requisicoes FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double7) AS requisicoes FROM gabi_backend WHERE blob1 = 'request' AND if(blob4 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeColDataType": "timestamp"
@@ -131,7 +131,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double7) AS requisicoes, quantileExactWeighted(0.5)(double2, toUInt32(_sample_interval * double7)) AS p50_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double7)) AS p95_ms FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY requisicoes DESC",
+          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double7) AS requisicoes, quantileExactWeighted(0.5)(double2, toUInt32(_sample_interval * double7)) AS p50_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double7)) AS p95_ms FROM gabi_backend WHERE blob1 = 'request' AND if(blob4 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY requisicoes DESC",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"
@@ -165,7 +165,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob2 AS pagina, intDiv(double1, 100) * 100 AS classe, sum(_sample_interval * double7) AS requisicoes FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, classe ORDER BY pagina, classe",
+          "query": "SELECT blob2 AS pagina, intDiv(double1, 100) * 100 AS classe, sum(_sample_interval * double7) AS requisicoes FROM gabi_backend WHERE blob1 = 'request' AND if(blob4 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, classe ORDER BY pagina, classe",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"
@@ -199,7 +199,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double7) AS erros_5xx FROM gabi_backend WHERE blob1 = 'request' AND double1 >= 500 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double7) AS erros_5xx FROM gabi_backend WHERE blob1 = 'request' AND double1 >= 500 AND if(blob4 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeColDataType": "timestamp"
@@ -233,7 +233,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, quantileExactWeighted(0.5)(double2, toUInt32(_sample_interval * double7)) AS p50_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double7)) AS p95_ms FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, quantileExactWeighted(0.5)(double2, toUInt32(_sample_interval * double7)) AS p50_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double7)) AS p95_ms FROM gabi_backend WHERE blob1 = 'request' AND if(blob4 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeColDataType": "timestamp"
@@ -267,7 +267,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double7 * double3) / sum(_sample_interval * double7) AS leituras_por_req, sum(_sample_interval * double7 * double4) / sum(_sample_interval * double7) AS bytes_por_req, quantileExactWeighted(0.95)(double5, toUInt32(_sample_interval * double7)) AS p95_leituras_ms, quantileExactWeighted(0.95)(double6, toUInt32(_sample_interval * double7)) AS p95_indice_ms FROM gabi_backend WHERE blob1 = 'request' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY leituras_por_req DESC",
+          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double7 * double3) / sum(_sample_interval * double7) AS leituras_por_req, sum(_sample_interval * double7 * double4) / sum(_sample_interval * double7) AS bytes_por_req, quantileExactWeighted(0.95)(double5, toUInt32(_sample_interval * double7)) AS p95_leituras_ms, quantileExactWeighted(0.95)(double6, toUInt32(_sample_interval * double7)) AS p95_indice_ms FROM gabi_backend WHERE blob1 = 'request' AND if(blob4 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY leituras_por_req DESC",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"
@@ -301,7 +301,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob2 AS pagina, blob3 AS metrica, quantileExactWeighted(0.75)(double1, toUInt32(_sample_interval * double2)) AS p75, sum(_sample_interval * double2) AS amostras FROM gabi_rum WHERE blob1 = 'vital' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, metrica ORDER BY pagina, metrica",
+          "query": "SELECT blob2 AS pagina, blob3 AS metrica, quantileExactWeighted(0.75)(double1, toUInt32(_sample_interval * double2)) AS p75, sum(_sample_interval * double2) AS amostras FROM gabi_rum WHERE blob1 = 'vital' AND if(blob6 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, metrica ORDER BY pagina, metrica",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"
@@ -335,7 +335,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob3 AS metrica, blob4 AS nota, sum(_sample_interval * double2) AS amostras FROM gabi_rum WHERE blob1 = 'vital' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY metrica, nota ORDER BY metrica, nota",
+          "query": "SELECT blob3 AS metrica, blob4 AS nota, sum(_sample_interval * double2) AS amostras FROM gabi_rum WHERE blob1 = 'vital' AND if(blob6 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY metrica, nota ORDER BY metrica, nota",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"
@@ -369,7 +369,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob2 AS pagina, blob3 AS tipo, sum(_sample_interval * double5 * double1) AS midias, sum(_sample_interval * double5 * double3) / sum(_sample_interval * double5 * double1) AS media_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double5)) AS p95_maior_ms FROM gabi_rum WHERE blob1 = 'media' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, tipo ORDER BY pagina, tipo",
+          "query": "SELECT blob2 AS pagina, blob3 AS tipo, sum(_sample_interval * double5 * double1) AS midias, sum(_sample_interval * double5 * double3) / sum(_sample_interval * double5 * double1) AS media_ms, quantileExactWeighted(0.95)(double2, toUInt32(_sample_interval * double5)) AS p95_maior_ms FROM gabi_rum WHERE blob1 = 'media' AND if(blob4 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, tipo ORDER BY pagina, tipo",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"
@@ -403,7 +403,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double4 * double1) / sum(_sample_interval * double4) AS por_carga, sum(_sample_interval * double4 * double2) / sum(_sample_interval * double4) AS soma_ms_por_carga, quantileExactWeighted(0.95)(double3, toUInt32(_sample_interval * double4)) AS p95_maior_ms FROM gabi_rum WHERE blob1 = 'longtask' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY por_carga DESC",
+          "query": "SELECT blob2 AS pagina, sum(_sample_interval * double4 * double1) / sum(_sample_interval * double4) AS por_carga, sum(_sample_interval * double4 * double2) / sum(_sample_interval * double4) AS soma_ms_por_carga, quantileExactWeighted(0.95)(double3, toUInt32(_sample_interval * double4)) AS p95_maior_ms FROM gabi_rum WHERE blob1 = 'longtask' AND if(blob3 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina ORDER BY por_carga DESC",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"
@@ -437,7 +437,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double2 * double1) AS erros FROM gabi_rum WHERE blob1 = 'error' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
+          "query": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 * 1000 AS t, sum(_sample_interval * double2 * double1) AS erros FROM gabi_rum WHERE blob1 = 'error' AND if(blob5 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY t ORDER BY t",
           "rawQuery": true,
           "format": "time_series",
           "dateTimeColDataType": "timestamp"
@@ -471,7 +471,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "query": "SELECT blob2 AS pagina, blob3 AS mensagem, blob4 AS arquivo, sum(_sample_interval * double2 * double1) AS ocorrencias FROM gabi_rum WHERE blob1 = 'error' AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, mensagem, arquivo ORDER BY ocorrencias DESC",
+          "query": "SELECT blob2 AS pagina, blob3 AS mensagem, blob4 AS arquivo, sum(_sample_interval * double2 * double1) AS ocorrencias FROM gabi_rum WHERE blob1 = 'error' AND if(blob5 = 'beta', 0, 1) = 1 AND timestamp >= toDateTime($from) AND timestamp < toDateTime($to) GROUP BY pagina, mensagem, arquivo ORDER BY ocorrencias DESC",
           "rawQuery": true,
           "format": "table",
           "dateTimeColDataType": "timestamp"

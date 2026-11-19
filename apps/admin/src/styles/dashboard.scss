@@ -7,7 +7,20 @@
 // visível, `--admin-notice-h` desconta a altura dela dos `100dvh` da casca e do quadro, para a
 // barra do pé (R2 e alterações não salvas) continuar na tela. Texto rosa sobre o rosa claro da
 // seleção (contraste medido pelo `admin-contrast.test.ts`).
-$admin-beta-notice-height: 40px;
+//
+// Zoom só de texto (#523): a altura vai em `rem` e a quebra de linha num breakpoint em `em`, as
+// duas coisas que crescem com a fonte (o `px` do breakpoint do celular, não). A frase tem ~23em em
+// negrito (366px no Chromium, 368px no Firefox) e, com os 32px de padding, cabe numa linha a partir
+// de 25em (400px na fonte padrão). Abaixo disso ela tem duas linhas, numa altura também fixa, que o
+// `--admin-notice-h` acompanha. A linha de 1.4rem é a da regra do celular (`1.4` com a fonte de
+// 1rem): no celular estreito, as duas linhas medem o que o `--admin-notice-h` desconta. Se a frase
+// mudar, o E2E do zoom (`toHaveText`) falha e a conta tem de ser refeita.
+$admin-beta-notice-height: 2.5rem; // 40px na fonte padrão
+$admin-beta-notice-wrap-below: 25em;
+$admin-beta-notice-wrapped-line: 1.4rem;
+$admin-beta-notice-wrapped-height: calc(
+  2 * #{$admin-beta-notice-wrapped-line} + 2 * #{$admin-space-2} + 1px
+);
 
 .admin-beta-notice {
   box-sizing: border-box;
@@ -18,7 +31,7 @@ $admin-beta-notice-height: 40px;
   background: $admin-selection;
   color: $admin-text-pink;
   font-weight: 700;
-  line-height: $admin-beta-notice-height - 1px;
+  line-height: calc(#{$admin-beta-notice-height} - 1px);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -31,6 +44,20 @@ $admin-beta-notice-height: 40px;
 
 :root:has(.admin-beta-notice:not([hidden])) {
   --admin-notice-h: #{$admin-beta-notice-height};
+}
+
+@media (max-width: $admin-beta-notice-wrap-below) {
+  .admin-beta-notice {
+    height: $admin-beta-notice-wrapped-height;
+    padding: $admin-space-2 $admin-space-4;
+    align-content: center;
+    line-height: $admin-beta-notice-wrapped-line;
+    white-space: normal;
+  }
+
+  :root:has(.admin-beta-notice:not([hidden])) {
+    --admin-notice-h: #{$admin-beta-notice-wrapped-height};
+  }
 }
 
 .admin-app {

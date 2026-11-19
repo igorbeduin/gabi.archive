@@ -407,6 +407,14 @@ $admin-beta-notice-height: 40px;
   min-width: 0;
 }
 
+// Contador do bloco de texto do case (#474): na coluna do campo, abaixo dele.
+.dialog-form__media-alts .dialog-form__count {
+  grid-column: 2;
+  justify-self: end;
+  font-size: 0.8rem;
+  color: $admin-text-muted;
+}
+
 // Bloco de texto do case (#348): o parágrafo corre em várias linhas.
 .dialog-form__media-alts textarea {
   resize: vertical;
@@ -523,7 +531,7 @@ $admin-beta-notice-height: 40px;
   object-fit: contain;
 }
 
-// Contador "N / limite" da descrição da peça (#417).
+// Contador "N / limite" dos campos com limite (#417, #474).
 .dialog-form__count {
   align-self: flex-end;
   font-variant-numeric: tabular-nums;

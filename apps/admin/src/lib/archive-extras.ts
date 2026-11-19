@@ -5,11 +5,18 @@ import {
   type Locale,
   setLocalized,
 } from '@gabi/catalog';
-import { EN_FALLBACK_HINT, escapeHtml, moveItem, storedText } from './board-ui';
+import {
+  countMarkup,
+  EN_FALLBACK_HINT,
+  escapeHtml,
+  moveItem,
+  storedText,
+  syncCount,
+} from './board-ui';
 
 /**
- * Ficha da peça do Acervo (#417): a descrição PT/EN, com contador e o limite do schema, e a
- * lista das imagens auxiliares (enviar, ↑ ↓, remover). Só o estado e a marcação: o quadro
+ * Ficha da peça do Acervo (#417): a descrição PT/EN, com o contador comum (`countMarkup`, #474)
+ * e o limite do schema, e a lista das imagens auxiliares (enviar, ↑ ↓, remover). Só o estado e a marcação: o quadro
  * (`archive-board.ts`) liga os eventos e faz o upload.
  */
 
@@ -18,11 +25,6 @@ export type DescriptionField = keyof typeof DESCRIPTION_FIELDS;
 
 export function isDescriptionField(name: string | undefined): name is DescriptionField {
   return name === 'description' || name === 'description-en';
-}
-
-/** Contador ao lado do campo: "N / limite". */
-export function descriptionCountLabel(length: number): string {
-  return `${length} / ${ARCHIVE_DESCRIPTION_MAX_LENGTH}`;
 }
 
 export function isDescriptionTooLong(value: string): boolean {
@@ -47,12 +49,11 @@ export function descriptionFieldsMarkup(item: ArchiveItem): string {
   const area = (field: DescriptionField) => {
     const locale = DESCRIPTION_FIELDS[field];
     const value = item.description === undefined ? '' : storedText(item.description, locale);
-    const countId = `archive-${field}-count`;
+    const countId = `archive-${field}-count` as const;
     const placeholder = locale === 'en' ? ` placeholder="${EN_FALLBACK_HINT}"` : '';
     const invalid = isDescriptionTooLong(value) ? ' aria-invalid="true"' : '';
     return `<label class="dialog-form__label"><span>Descrição <span class="dialog-form__locale">${locale.toUpperCase()}</span></span>
-          <textarea rows="4" data-field="${field}" maxlength="${ARCHIVE_DESCRIPTION_MAX_LENGTH}" aria-describedby="${countId}"${placeholder}${invalid}>${escapeHtml(value)}</textarea>
-          <span class="dialog-form__count" id="${countId}" data-description-count="${field}">${descriptionCountLabel(value.length)}</span>
+          <textarea rows="4" data-field="${field}" maxlength="${ARCHIVE_DESCRIPTION_MAX_LENGTH}" aria-describedby="${countId}"${placeholder}${invalid}>${escapeHtml(value)}</textarea>${countMarkup(countId, value.length, ARCHIVE_DESCRIPTION_MAX_LENGTH)}
         </label>`;
   };
   return `<div class="dialog-form__locales">
@@ -63,10 +64,7 @@ export function descriptionFieldsMarkup(item: ArchiveItem): string {
 
 /** Atualiza contador e estado inválido do campo que acabou de mudar, sem redesenhar a ficha. */
 export function syncDescriptionCount(field: HTMLTextAreaElement): void {
-  const count = field.closest('label')?.querySelector('[data-description-count]');
-  if (count) {
-    count.textContent = descriptionCountLabel(field.value.length);
-  }
+  syncCount(field);
   if (isDescriptionTooLong(field.value)) {
     field.setAttribute('aria-invalid', 'true');
   } else {

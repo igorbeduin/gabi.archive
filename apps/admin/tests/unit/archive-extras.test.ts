@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   addExtraImage,
   applyDescription,
-  descriptionCountLabel,
   descriptionFieldsMarkup,
   extraImagesMarkup,
   hasDescriptionTooLong,
@@ -46,10 +45,12 @@ describe('descrição da peça', () => {
   });
 
   it('contador e limite vêm da constante do schema', () => {
-    expect(descriptionCountLabel(12)).toBe(`12 / ${ARCHIVE_DESCRIPTION_MAX_LENGTH}`);
     const markup = descriptionFieldsMarkup(piece({ description: { pt: 'abc' } }));
     expect(markup).toContain(`maxlength="${ARCHIVE_DESCRIPTION_MAX_LENGTH}"`);
-    expect(markup).toContain(`3 / ${ARCHIVE_DESCRIPTION_MAX_LENGTH}`);
+    expect(markup).toContain(`aria-describedby="archive-description-count"`);
+    expect(markup).toContain(
+      `</textarea><span class="dialog-form__count" id="archive-description-count">3 / ${ARCHIVE_DESCRIPTION_MAX_LENGTH}</span>`
+    );
     expect(
       hasDescriptionTooLong(piece({ description: 'a'.repeat(ARCHIVE_DESCRIPTION_MAX_LENGTH) }))
     ).toBe(false);

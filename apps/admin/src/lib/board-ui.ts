@@ -1,4 +1,6 @@
 import { isLocalizedObject, type Locale, type LocalizedText } from '@gabi/catalog';
+import type { DescriptionField } from './archive-extras';
+import type { TextBlockField } from './showcase-items';
 
 /**
  * Toast de save. O site lê o banco a cada requisição (ADR 011), então o save
@@ -88,6 +90,27 @@ export function localizedTextareas(
         ${area(field, 'PT', pt)}
         ${area(`${field}-en`, 'EN', en, EN_FALLBACK_HINT)}
       </div>`;
+}
+
+/** Id do contador: só constantes e o índice do bloco, porque entra cru no HTML (#458). */
+export type CountId = `archive-${DescriptionField}-count` | `${TextBlockField}-${number}-count`;
+
+/**
+ * Contador "N / limite" de um campo com `maxlength` (#417, #474), colado logo depois do
+ * campo, sem espaço (`syncCount` atualiza o `nextSibling`), que aponta para ele com
+ * `aria-describedby`. Não é região viva: anunciar a cada tecla atrapalha; o leitor de tela lê
+ * o contador ao entrar no campo.
+ */
+export function countMarkup(id: CountId, length: number, max: number): string {
+  return `<span class="dialog-form__count" id="${id}">${length} / ${max}</span>`;
+}
+
+/** Atualiza o contador do campo que acabou de mudar (o mesmo "N / limite"), sem redesenhar. */
+export function syncCount(field: HTMLInputElement | HTMLTextAreaElement): void {
+  const count = field.nextSibling;
+  if (count) {
+    count.textContent = `${field.value.length} / ${field.maxLength}`;
+  }
 }
 
 const toastTimers = new WeakMap<HTMLElement, number>();

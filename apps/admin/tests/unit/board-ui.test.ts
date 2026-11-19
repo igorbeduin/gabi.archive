@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countMarkup,
   EN_FALLBACK_HINT,
   escapeHtml,
   localizedInputs,
@@ -18,6 +19,14 @@ describe('escapeHtml (invariante 5, #458)', () => {
   it('um atributo entre aspas simples também segura o texto do banco', () => {
     const html = `<span title='${escapeHtml("x' onmouseover='alert(1)")}'></span>`;
     expect(html).toBe(`<span title='x&#39; onmouseover=&#39;alert(1)'></span>`);
+  });
+});
+
+describe('contador de caracteres (#417, #474)', () => {
+  it('"N / limite", ligado ao campo pelo id', () => {
+    expect(countMarkup('text-body-2-count', 3, 3000)).toBe(
+      '<span class="dialog-form__count" id="text-body-2-count">3 / 3000</span>'
+    );
   });
 });
 

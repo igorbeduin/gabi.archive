@@ -76,11 +76,10 @@ test('Acervo: descrição PT/EN e auxiliares (enviar, reordenar, remover) chegam
   const pt = dialog.locator('[data-field="description"]');
   const en = dialog.locator('[data-field="description-en"]');
   await expect(pt).toHaveAttribute('maxlength', String(LIMIT));
-  await expect(dialog.locator('[data-description-count="description"]')).toHaveText(`0 / ${LIMIT}`);
+  // O contador é a descrição acessível do campo (`aria-describedby`, #474).
+  await expect(pt).toHaveAccessibleDescription(`0 / ${LIMIT}`);
   await pt.fill('Camiseta estampada.\nSerigrafia.');
-  await expect(dialog.locator('[data-description-count="description"]')).toHaveText(
-    `31 / ${LIMIT}`
-  );
+  await expect(pt).toHaveAccessibleDescription(`31 / ${LIMIT}`);
   await en.fill('Printed t-shirt.');
   // Acima do limite o campo não aceita: o navegador corta no `maxlength`.
   await en.fill('a'.repeat(LIMIT + 50));

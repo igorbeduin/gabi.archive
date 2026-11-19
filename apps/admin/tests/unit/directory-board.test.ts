@@ -203,7 +203,7 @@ describe('modal do projeto com texto hostil (#458)', () => {
     expect(html).toContain(`hover/${HOSTILE_ESCAPED}.jpg" alt="${HOSTILE_ESCAPED}"`);
     expect(html).toContain(`showcase/${HOSTILE_ESCAPED}.jpg" alt="${HOSTILE_ESCAPED}"`);
     expect(html).toContain(`O que aparece em /showcase/${HOSTILE_ESCAPED}, nesta ordem.`);
-    expect(html).toContain(`value="${HOSTILE_ESCAPED}" placeholder="Título (opcional)"`);
-    expect(html).toContain(`aria-label="Texto do bloco (PT)">${HOSTILE_ESCAPED}</textarea>`);
+    expect(html).toContain(`"text-title-1-count" value="${HOSTILE_ESCAPED}" />`);
+    expect(html).toContain(`"text-body-1-count">${HOSTILE_ESCAPED}</textarea>`);
   });
 });

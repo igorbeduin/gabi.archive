@@ -7,7 +7,7 @@ import {
   type ShowcaseTextItem,
   setLocalized,
 } from '@gabi/catalog';
-import { EN_FALLBACK_HINT, escapeHtml, moveItem, storedText } from './board-ui';
+import { countMarkup, EN_FALLBACK_HINT, escapeHtml, moveItem, storedText } from './board-ui';
 
 /**
  * A lista "Página do projeto" do modal de Branding e Trabalhos (#348, #412, ADR 017): mídias e
@@ -58,7 +58,11 @@ export function editTextBlock(block: ShowcaseTextItem, field: TextBlockField, va
  */
 type BlockLabel = `${'Título' | 'Texto'} do bloco (${'PT' | 'EN'})`;
 
-function localeInput(
+/**
+ * Um campo do bloco de texto (título em `input`, texto em `textarea`) com o `maxlength` do schema
+ * (#369) e o contador "N / limite" logo depois, no `aria-describedby` (#474).
+ */
+function localeField(
   field: TextBlockField,
   index: number,
   value: string,
@@ -66,26 +70,21 @@ function localeInput(
   en: boolean,
   hint: 'Título (opcional)' | typeof EN_FALLBACK_HINT | '' = en ? EN_FALLBACK_HINT : ''
 ) {
-  const placeholder = hint ? ` placeholder="${hint}"` : '';
-  return `<label><span class="dialog-form__locale">${en ? 'EN' : 'PT'}</span><input type="text" data-field="${field}" data-index="${index}" maxlength="${SHOWCASE_TEXT_TITLE_MAX_LENGTH}" value="${escapeHtml(value)}"${placeholder} aria-label="${label}" /></label>`;
-}
-
-function localeTextarea(
-  field: TextBlockField,
-  index: number,
-  value: string,
-  label: BlockLabel,
-  en: boolean
-) {
-  const placeholder = en ? ` placeholder="${EN_FALLBACK_HINT}"` : '';
-  return `<label><span class="dialog-form__locale">${en ? 'EN' : 'PT'}</span><textarea rows="4" data-field="${field}" data-index="${index}" maxlength="${SHOWCASE_TEXT_MAX_LENGTH}"${placeholder} aria-label="${label}">${escapeHtml(value)}</textarea></label>`;
+  const body = field.includes('body');
+  const max = body ? SHOWCASE_TEXT_MAX_LENGTH : SHOWCASE_TEXT_TITLE_MAX_LENGTH;
+  const countId = `${field}-${index}-count` as const;
+  const attrs = `data-field="${field}" data-index="${index}" maxlength="${max}" placeholder="${hint}" aria-label="${label}" aria-describedby="${countId}"`;
+  const control = body
+    ? `<textarea rows="4" ${attrs}>${escapeHtml(value)}</textarea>`
+    : `<input type="text" ${attrs} value="${escapeHtml(value)}" />`;
+  return `<label><span class="dialog-form__locale">${en ? 'EN' : 'PT'}</span>${control}${countMarkup(countId, value.length, max)}</label>`;
 }
 
 function textRow(block: ShowcaseTextItem, index: number): string {
   const title = block.title ?? '';
   return [
     '<div class="dialog-form__media-alts">',
-    localeInput(
+    localeField(
       'text-title',
       index,
       storedText(title, 'pt'),
@@ -93,15 +92,9 @@ function textRow(block: ShowcaseTextItem, index: number): string {
       false,
       'Título (opcional)'
     ),
-    localeInput('text-title-en', index, storedText(title, 'en'), 'Título do bloco (EN)', true),
-    localeTextarea('text-body', index, storedText(block.text, 'pt'), 'Texto do bloco (PT)', false),
-    localeTextarea(
-      'text-body-en',
-      index,
-      storedText(block.text, 'en'),
-      'Texto do bloco (EN)',
-      true
-    ),
+    localeField('text-title-en', index, storedText(title, 'en'), 'Título do bloco (EN)', true),
+    localeField('text-body', index, storedText(block.text, 'pt'), 'Texto do bloco (PT)', false),
+    localeField('text-body-en', index, storedText(block.text, 'en'), 'Texto do bloco (EN)', true),
     '</div>',
   ].join('');
 }

@@ -41,6 +41,7 @@ import {
   SAVED_TOAST,
   showToast,
   storedText,
+  syncCount,
   uniqueId,
 } from './board-ui';
 import {
@@ -858,7 +859,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   root.addEventListener('input', (event) => {
     const field = event.target;
     if (field instanceof HTMLTextAreaElement) {
-      editTextBlockField(field);
+      editTextBlockField(field, event);
       return;
     }
     if (!(field instanceof HTMLInputElement) || field.type === 'file') {
@@ -944,11 +945,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
-    editTextBlockField(field);
+    editTextBlockField(field, event);
   });
 
-  /** Título e texto de um bloco de texto do case (#348), em PT ou EN. */
-  function editTextBlockField(field: HTMLInputElement | HTMLTextAreaElement) {
+  /** Título e texto de um bloco de texto do case (#348), em PT ou EN, com o contador (#474). */
+  function editTextBlockField(field: HTMLInputElement | HTMLTextAreaElement, event: Event) {
     const kind = field.dataset.field;
     const item = selectedId && manifest ? manifest.items[selectedId] : null;
     const block = item ? caseFor(item).media[Number(field.dataset.index)] : undefined;
@@ -956,6 +957,15 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
     editTextBlock(block, kind, field.value);
+    syncCount(field);
+    // Colado até o limite: o `maxlength` corta o excesso em silêncio; o toast (região viva
+    // educada, `role="status"`) avisa. Digitar até o limite não avisa.
+    if (
+      (event as InputEvent).inputType === 'insertFromPaste' &&
+      field.value.length >= field.maxLength
+    ) {
+      toast('Texto colado cortado no limite.', 5000);
+    }
     refresh();
   }
 

@@ -83,6 +83,35 @@ describe('showcaseItemRows', () => {
     }
   });
 
+  it('cada campo do bloco de texto tem o contador "N / limite" no aria-describedby (#474)', () => {
+    const html = showcaseItemRows(items, 'Langart');
+    const fields = [
+      ...html.matchAll(/<(?:input|textarea) [^>]*data-field="(text-[a-z-]+)"[^>]*>/g),
+    ];
+    expect(fields.map(([, field]) => field)).toEqual([
+      'text-title',
+      'text-title-en',
+      'text-body',
+      'text-body-en',
+    ]);
+    for (const [tag, field] of fields) {
+      expect(tag).toContain(`aria-describedby="${field}-1-count"`);
+    }
+    // O contador vem logo depois do campo (o `input` atualiza o vizinho) e não é região viva:
+    // o aviso de texto cortado sai no toast (`role="status"`), não a cada tecla.
+    expect(html).toContain(
+      `value="FICHA" /><span class="dialog-form__count" id="text-title-1-count">5 / ${SHOWCASE_TEXT_TITLE_MAX_LENGTH}</span>`
+    );
+    expect(html).toContain(
+      `id="text-title-en-1-count">0 / ${SHOWCASE_TEXT_TITLE_MAX_LENGTH}</span>`
+    );
+    expect(html).toContain(
+      `</textarea><span class="dialog-form__count" id="text-body-1-count">25 / ${SHOWCASE_TEXT_MAX_LENGTH}</span>`
+    );
+    expect(html).toContain(`id="text-body-en-1-count">0 / ${SHOWCASE_TEXT_MAX_LENGTH}</span>`);
+    expect(html).not.toContain('aria-live');
+  });
+
   it('o texto do banco é escapado, nunca vira HTML', () => {
     const html = showcaseItemRows(items, 'Langart');
     expect(html).not.toContain('<script>');

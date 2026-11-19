@@ -482,6 +482,19 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
     ['U+3000', 'conta maria\u3000@\u3000gmail.com bloqueada'],
     ['U+FEFF', 'conta maria\ufeff@gmail.com bloqueada'],
     ['espaço e zero-width', 'conta maria \u200b@gmail.com bloqueada'],
+    ['U+2007 (\\p{Zs})', 'conta maria\u2007@\u2007gmail.com bloqueada'],
+    ['Hangul filler (U+3164)', 'conta maria \u3164@gmail.com bloqueada'],
+    [
+      'Hangul fillers U+115F, U+1160 e U+FFA0',
+      'conta maria \u115f\u1160\uffa0@gmail.com bloqueada',
+    ],
+    ['Braille em branco (U+2800)', 'conta maria \u2800@gmail.com bloqueada'],
+    ['marca combinante solta (U+0301)', 'conta maria \u0301@gmail.com bloqueada'],
+    ['branco e marca misturados', 'conta maria \u3164\u0301 \u200b\u0301@gmail.com bloqueada'],
+    ['<', 'conta maria <@gmail.com bloqueada'],
+    ['>', 'conta maria >@gmail.com bloqueada'],
+    ['aspas em volta do @', 'conta maria "@" gmail.com bloqueada'],
+    ['aspas simples', "conta maria '@gmail.com bloqueada"],
   ])('e-mail com %s sai inteiro', (_variant, message) => {
     expect(normalizeErrorMessage(message)).toBe('conta [email] bloqueada');
   });
@@ -503,6 +516,8 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
     ['soft hyphen antes do @', 497, 'maria \u00ad@gmail.com'],
     ['＠ (fullwidth) depois do espaço', 497, 'maria ＠gmail.com'],
     ['﹫ espaçado', 500, 'maria ﹫ gmail.com'],
+    ['Hangul filler antes do @', 497, 'maria \u3164@gmail.com'],
+    ['Braille em branco antes do @', 497, 'maria \u2800@gmail.com'],
   ])('o corte da entrada tira a parte local (%s)', (_variant, pad, tail) => {
     const message = `erro${' '.repeat(pad)}${tail}`;
     expect(message.length).toBeGreaterThan(512);
@@ -545,5 +560,40 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
 
   it('o modificador espaçado sai já composto', () => {
     expect(normalizeErrorMessage('erro a¨b falhou')).toBe('erro äb falhou');
+  });
+});
+
+describe('normalização de mensagens: brancos, marcação e barras Unicode (#442)', () => {
+  it.each([
+    ['∕ (division slash)', 'erro C:\u2215Users\u2215maria falhou', 'erro [caminho] falhou'],
+    ['⁄ (fraction slash)', 'erro \u2044home\u2044maria falhou', 'erro [caminho] falhou'],
+    ['⧸ (big solidus)', 'erro \u29f8home\u29f8maria falhou', 'erro [caminho] falhou'],
+    [
+      'as duas da issue',
+      'erro C:\u2215Users\u2215maria e \u2044home\u2044maria',
+      'erro [caminho] e [caminho]',
+    ],
+  ])('caminho com barra que o NFKC não dobra sai inteiro (%s)', (_variant, message, expected) => {
+    expect(normalizeErrorMessage(message)).toBe(expected);
+  });
+
+  it.each([
+    ['caminho com espaço', 'falhou em /Users/Maria Souza', 'falhou em [caminho] Souza'],
+    ['nome antes do e-mail', 'Maria Souza <maria@x.com>', 'Maria Souza [email]'],
+  ])(
+    'limite documentado: não há como saber onde o nome acaba (%s)',
+    (_variant, message, expected) => {
+      expect(normalizeErrorMessage(message)).toBe(expected);
+    }
+  );
+
+  it.each([
+    ['Hangul filler', 'conta maria \u3164@gmail.com bloqueada'],
+    ['marca combinante solta', 'conta maria \u0301@gmail.com bloqueada'],
+    ['marcação antes do @', 'conta maria "@" gmail.com bloqueada'],
+    ['barras Unicode', 'erro C:\u2215Users\u2215maria e \u2044home\u2044maria'],
+  ])('é idempotente (%s)', (_variant, message) => {
+    const once = normalizeErrorMessage(message);
+    expect(normalizeErrorMessage(once)).toBe(once);
   });
 });

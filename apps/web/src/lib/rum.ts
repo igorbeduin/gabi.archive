@@ -140,8 +140,13 @@ function sliceWhole(text: string, max: number): string {
   return /[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head;
 }
 
-/** Caracteres de controle e de formatação invisíveis (`\u200B`, `\u2060`), fora os espaços. */
-const INVISIBLE = /[^\P{C}\s]/gu;
+/**
+ * O que some do texto: caracteres de controle e de formatação invisíveis (`\u200B`, `\u2060`), fora
+ * os espaços, e os brancos visuais que não são `\s` (#442): os ignoráveis por padrão (`\p{DI}`: os
+ * preenchedores Hangul U+115F, U+1160, U+3164 e U+FFA0, o U+FEFF, os seletores de variação) e o
+ * Braille em branco (U+2800). Sumir em vez de virar espaço só junta termos, o que nunca solta dado.
+ */
+const INVISIBLE = /[^\P{C}\s]|[\p{DI}\u2800]/gu;
 
 /**
  * O último termo do corte, com a parte local antes de um `@` espaçado (`maria @`, `maria @ x`).
@@ -181,7 +186,18 @@ function clipInput(message: string): string {
  * NFKC pode alongar o texto, a entrada é cortada de novo, com a mesma regra.
  *
  * E-mail (#322): os invisíveis saem antes do corte, os espaços em volta do `@` (comum, NBSP, U+3000,
- * U+FEFF) somem, e todo termo com `@` vira `[email]`, com quantos `@` tiver. Idempotente
+ * todo `\p{Zs}`) somem, e todo termo com `@` vira `[email]`, com quantos `@` tiver. A marcação
+ * (`<>"'` e crase) sai antes das expressões, e uma marca combinante solta antes do `@` conta como
+ * espaço (#442): `maria "@" x` e `maria \u0301@x` não deixam a parte local. Caminho (#442): conta como
+ * barra o que o NFKC não dobra para `/` (U+2215, U+2044, U+29F8). A barra invertida sai só pela
+ * expressão de caminho, que leva todo termo com ela.
+ *
+ * Limites (#442), sem regra segura porque não dá para saber onde o nome acaba: um caminho com
+ * espaço só troca a parte antes do espaço (`/Users/Maria Souza` → `[caminho] Souza`), e um nome
+ * antes de um e-mail fica (`Maria Souza <maria@x.com>` → `Maria Souza [email]`). No corte da
+ * entrada, uma marca combinante solta entre o espaço e o `@` ainda separa a parte local.
+ *
+ * Idempotente
  * (`f(f(x)) === f(x)`, o Worker normaliza de novo o que o cliente já normalizou): os dígitos
  * colapsam depois da limpeza da marcação, que pode juntá-los; o NFC no fim compõe a marca
  * combinante que o NFKC do termo deixou solta (`a¨b`); e o corte final não parte par surrogate
@@ -195,12 +211,13 @@ export function normalizeErrorMessage(message: string): string {
     )
   );
   const clean = terms
-    .replace(/\s*@\s*/g, '@')
+    // Texto livre para quem lê o dataset: sem marcação. Antes das expressões, para não separar a
+    // parte local do `@` (`maria "@" x`).
+    .replace(/[<>"'`]/g, '')
+    .replace(/[\s\p{M}]*@\s*/gu, '@')
     .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
     .replace(/\S+/g, (term) => (term.includes('@') ? '[email]' : term))
-    .replace(/\S*[/\\]\S*/g, '[caminho]')
-    // Texto livre para quem lê o dataset: sem marcação nem caracteres de controle.
-    .replace(/[<>"'`\\]/g, '')
+    .replace(/\S*[/\\\u2215\u2044\u29F8]\S*/g, '[caminho]')
     // Defesa: os invisíveis já saíram antes do corte; aqui, o que algum mapeamento devolvesse.
     .replace(INVISIBLE, '')
     .replace(/\p{N}+/gu, '0')

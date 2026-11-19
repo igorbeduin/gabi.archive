@@ -24,44 +24,97 @@ html {
     height: $viewport-height;
     width: $viewport-width;
 
-    // Ponteiro pixelado da Gabi (hotspot na ponta da seta).
-    // `cursor.svg` é a origem (viewBox 240×400). O PNG 19×32 é derivado —
-    // `cursor: url()` com SVG falha em Safari/Firefox (tamanho/hotspot).
+    // Cursores pixelados da Gabi, todos na mesma grade (células de 20 unidades
+    // no SVG, contorno preto e miolo branco): a seta em tudo (hotspot na ponta),
+    // a mão nos clicáveis (ponta do indicador), a mão aberta no que se arrasta
+    // (centro da palma) e a mão fechada durante o arraste e o giro (#544).
+    // O SVG é a origem; o PNG (1,6 px por célula: seta 19×32, mão 24×32, aberta
+    // 26×34, fechada 26×22) vem primeiro porque `cursor: url()` com SVG falha em
+    // Safari/Firefox (tamanho/hotspot). A palavra-chave depois do `var()` é o
+    // cursor nativo de reserva. `/images` tem cache de um dia (`public/_headers`,
+    // #546): desenho novo pede nome novo, não a troca no mesmo arquivo.
     --cursor-gabi: url('/images/cursor.png') 2 0, url('/images/cursor.svg') 2 0;
+    --cursor-gabi-hand: url('/images/cursor-hand.png') 9 0, url('/images/cursor-hand.svg') 9 0;
+    --cursor-gabi-grab: url('/images/cursor-grab.png') 13 18, url('/images/cursor-grab.svg') 13 18;
+    --cursor-gabi-grabbing: url('/images/cursor-grabbing.png') 13 11, url('/images/cursor-grabbing.svg') 13 11;
     cursor: var(--cursor-gabi), auto;
 }
 
+// Esta seta com `!important` vence qualquer `cursor` das folhas dos componentes:
+// um cursor próprio só vale aqui, com `!important` e especificidade maior (#544).
 html *:not(input):not(textarea):not(select) {
     cursor: var(--cursor-gabi), auto !important;
 }
 
-// Colagens playground: grab on the artwork, not the global pixel cursor.
+// Mão em tudo o que se clica e nos descendentes (o ícone ou a imagem dentro do
+// link também), #544. Vence a seta pela especificidade maior (as duas são
+// `!important`). `.archive-item`: o item do Acervo abre o Lightbox sem ser
+// `<a>`/`<button>`. As regras de grab/grabbing abaixo têm especificidade maior
+// ainda: um botão dentro do que se arrasta continua com a mão aberta.
+html :is(a[href], button, [role='button'], summary, label[for], .archive-item),
+html :is(a[href], button, [role='button'], summary, label[for], .archive-item) * {
+    cursor: var(--cursor-gabi-hand), pointer !important;
+}
+
+// Controle desabilitado não tem ação: volta à seta.
+html :is(a[href], button, [role='button'], summary, label[for], .archive-item):is(:disabled, [aria-disabled='true']),
+html
+    :is(a[href], button, [role='button'], summary, label[for], .archive-item):is(:disabled, [aria-disabled='true'])
+    * {
+    cursor: var(--cursor-gabi), auto !important;
+}
+
+// Colagens playground: mão aberta na arte, fechada no arraste e no giro. Com a
+// captura do ponteiro, a mão fechada segue mesmo fora da peça no meio do gesto.
 html .colagens .drag-composition__visual,
 html .colagens .drag-composition__visual * {
-    cursor: grab !important;
+    cursor: var(--cursor-gabi-grab), grab !important;
 }
 
 html .colagens .drag-composition.is-dragging .drag-composition__visual,
 html .colagens .drag-composition.is-dragging .drag-composition__visual * {
-    cursor: grabbing !important;
+    cursor: var(--cursor-gabi-grabbing), grabbing !important;
 }
 
-html .colagens .rotate-composition__handle {
-    cursor: grab !important;
+// O ícone dentro da alça também: sem o `*`, a regra da mão o pegaria.
+html .colagens .rotate-composition__handle,
+html .colagens .rotate-composition__handle * {
+    cursor: var(--cursor-gabi-grab), grab !important;
 }
 
 html .colagens .rotate-composition__handle:active,
-html .colagens .drag-composition.is-rotating .rotate-composition__handle {
-    cursor: grabbing !important;
+html .colagens .rotate-composition__handle:active *,
+html .colagens .drag-composition.is-rotating .rotate-composition__handle,
+html .colagens .drag-composition.is-rotating .rotate-composition__handle * {
+    cursor: var(--cursor-gabi-grabbing), grabbing !important;
+}
+
+// Alça que move a seção da Home no modo debug: é botão, então sem esta regra
+// ficaria com a mão (a da folha do componente não tem `!important`).
+html .home-section .home-section__drag,
+html .home-section .home-section__drag * {
+    cursor: var(--cursor-gabi-grab), grab !important;
+}
+
+html .home-section .home-section__drag:active,
+html .home-section .home-section__drag:active *,
+html .home-section.is-section-dragging .home-section__drag,
+html .home-section.is-section-dragging .home-section__drag * {
+    cursor: var(--cursor-gabi-grabbing), grabbing !important;
+}
+
+// A faixa que muda a altura da seção (debug) é botão, mas puxa na vertical.
+html .home-section .home-section__resize {
+    cursor: ns-resize !important;
 }
 
 html .collage-editable--debug .collage-editable__drag-handle {
-    cursor: grab !important;
+    cursor: var(--cursor-gabi-grab), grab !important;
 }
 
 html .collage-editable--debug .collage-editable__drag-handle:active,
 html .collage-editable--debug.is-dragging .collage-editable__drag-handle {
-    cursor: grabbing !important;
+    cursor: var(--cursor-gabi-grabbing), grabbing !important;
 }
 
 // Play mode: grab/grabbing only when global edit is on and the piece's Editar is on.
@@ -75,7 +128,7 @@ html #home-container[data-debug-active='true']
     [data-home-collage-stage]
     .collage-editable__inspector[data-collage-editing='true']
     .collage-editable__rotate {
-    cursor: grab !important;
+    cursor: var(--cursor-gabi-grab), grab !important;
 }
 
 html [data-collage-hud='on']
@@ -106,7 +159,7 @@ html #home-container[data-debug-active='true']
     [data-home-collage-stage]
     .collage-editable__inspector[data-collage-editing='true'].is-rotating
     .collage-editable__rotate {
-    cursor: grabbing !important;
+    cursor: var(--cursor-gabi-grabbing), grabbing !important;
 }
 
 body {

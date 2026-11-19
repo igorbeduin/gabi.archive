@@ -89,7 +89,7 @@
   border-radius: 0.25rem;
   background: rgba(255, 198, 248, 0.95);
   color: $color-text-dark;
-  cursor: grab;
+  cursor: var(--cursor-gabi-grab), grab;
   pointer-events: auto;
   touch-action: none;
   place-items: center;
@@ -102,7 +102,7 @@
 
   &:active,
   .home-section.is-section-dragging & {
-    cursor: grabbing;
+    cursor: var(--cursor-gabi-grabbing), grabbing;
   }
 
   &:hover {

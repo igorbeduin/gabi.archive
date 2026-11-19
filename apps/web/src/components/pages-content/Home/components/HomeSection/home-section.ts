@@ -186,6 +186,11 @@ function bindSection(el: HTMLElement): void {
       dragging = false;
       pointerId = null;
       el.classList.remove('is-section-dragging');
+      try {
+        dragHandle.releasePointerCapture(event.pointerId);
+      } catch {
+        // jsdom / captura perdida
+      }
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('pointercancel', endDrag);
@@ -214,6 +219,12 @@ function bindSection(el: HTMLElement): void {
         originY = current.y;
         scale = homeScaleOf(el);
         el.classList.add('is-section-dragging');
+        // Com a captura, a mão fechada segue o ponteiro mesmo fora da alça (#544).
+        try {
+          dragHandle.setPointerCapture(event.pointerId);
+        } catch {
+          // jsdom / captura perdida
+        }
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', endDrag);
         window.addEventListener('pointercancel', endDrag);

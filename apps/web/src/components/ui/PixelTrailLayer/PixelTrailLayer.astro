@@ -32,21 +32,33 @@
 </style>
 
 <script>
-  import { createPixelTrail, getPixelTrail } from '../../../lib/pixel-trail';
+  import { EFFECT_INTERACTION_EVENTS, scheduleEffect } from '../../../lib/defer-effect';
 
+  // Persistido: o script roda uma vez. O módulo da trilha só chega depois da primeira pintura
+  // (#550), ou antes, no primeiro gesto ou movimento do ponteiro, que é quando a trilha aparece.
   function initPixelTrailLayer() {
-    if (getPixelTrail()) return;
-
-    const layer = document.getElementById('pixel-trail-layer');
-    if (!(layer instanceof HTMLElement)) return;
-
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
 
-    // HMR / reentrada: remove canvas órfão sem handle ativo.
-    layer.querySelector('.pixel-trail-canvas')?.remove();
-    createPixelTrail({ container: layer });
+    scheduleEffect(
+      () => {
+        void import('../../../lib/pixel-trail').then(
+          ({ createPixelTrail, getPixelTrail }) => {
+            if (getPixelTrail()) return;
+
+            const layer = document.getElementById('pixel-trail-layer');
+            if (!(layer instanceof HTMLElement)) return;
+
+            // HMR / reentrada: remove canvas órfão sem handle ativo.
+            layer.querySelector('.pixel-trail-canvas')?.remove();
+            createPixelTrail({ container: layer });
+          },
+          () => undefined
+        );
+      },
+      { interactions: [...EFFECT_INTERACTION_EVENTS, 'pointermove'] }
+    );
   }
 
   initPixelTrailLayer();

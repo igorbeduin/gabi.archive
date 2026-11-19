@@ -101,9 +101,13 @@ const rumSample = Astro.locals.rumSample ?? undefined;
           document.addEventListener('astro:after-swap', fitHomeAfterSwap);
         </script>
         <script>
-          // Sem `data-rum-sample` (RUM desligado), o código do RUM nem é baixado.
-          if (document.documentElement.dataset.rumSample !== undefined) {
-            import('../lib/rum-client').then(({ installRum }) => installRum());
+          import { drawRumVisit } from '../lib/rum-sample';
+          // A visita é sorteada antes do download (#550): sem `data-rum-sample` (RUM desligado) ou
+          // fora da amostra, o código do RUM nem é baixado. Na amostra, o `installRum` recebe o
+          // resultado do sorteio, sem sortear de novo.
+          const inSample = drawRumVisit(document.documentElement);
+          if (inSample) {
+            import('../lib/rum-client').then(({ installRum }) => installRum(inSample));
           }
         </script>
     </head>

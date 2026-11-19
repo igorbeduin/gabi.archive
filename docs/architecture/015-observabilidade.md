@@ -65,7 +65,7 @@ O esquema é do gabi (#161, decisão do dono em 03/11/2026: a trama ainda não d
 **Coleta no navegador** (`apps/web/src/lib/rum-client.ts`, chamado uma vez por carga dura no `Layout.astro`):
 
 - O Worker só põe `data-rum-sample` no `<html>` com `RUM_ENABLED=true`. Sem o atributo, o código do RUM nem é baixado.
-- A visita é sorteada uma vez, com a taxa de `RUM_SAMPLE` (0 a 1; ausente ou inválida = 10%). Fora da amostra, nada é observado e o pacote `web-vitals` nem é baixado: ele entra por `import()` dinâmico.
+- A visita é sorteada uma vez, com a taxa de `RUM_SAMPLE` (0 a 1; ausente ou inválida = 10%), no próprio script do layout (`rum-sample.ts`), antes de baixar o cliente (#550). O `installRum` recebe o resultado, sem sortear de novo. Fora da amostra, nada é observado e nem o `rum-client` nem o pacote `web-vitals` são baixados. O `rum-client` entra por `import()` sem `modulepreload` (plugin `gabi:rum-without-modulepreload` do `astro.config.mjs`), e o `web-vitals` é importado de dentro dele.
 - O que juntou vai num beacon (`navigator.sendBeacon`, com `fetch` `keepalive` de reserva) cada vez que a página fica oculta (`visibilitychange` ou `pagehide`). Os ouvintes do envio entram já na instalação: uma visita que sai antes de o `web-vitals` carregar ainda manda o resto, sem os Web Vitals.
 - Só observadores passivos (`PerformanceObserver` e ouvintes de evento): nenhum laço de `requestAnimationFrame` nem timer recorrente. Medido na #161: na home parada, 10 s com o RUM ligado custam ~1 ms a mais de script, uma vez só (a janela do `idle`), e nenhum layout ou recálculo de estilo a mais.
 

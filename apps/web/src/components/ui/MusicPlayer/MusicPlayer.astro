@@ -33,11 +33,18 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 </div>
 
 <script>
-    import { mountMusicPlayer } from '../../../lib/music-player';
+    import { scheduleEffect } from '../../../lib/defer-effect';
 
+    // O player fica escondido (`hidden` no SSR) até a playlist chegar; o módulo dele, com o leitor
+    // do banco, só é baixado depois da primeira pintura ou no primeiro gesto (#550).
     const root = document.querySelector('[data-music-player]');
     if (root instanceof HTMLElement) {
-        mountMusicPlayer(root);
+        scheduleEffect(() => {
+            void import('../../../lib/music-player').then(
+                ({ mountMusicPlayer }) => mountMusicPlayer(root),
+                () => undefined
+            );
+        });
     }
 </script>
 

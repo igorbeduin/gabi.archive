@@ -96,7 +96,7 @@ const fadeClamped = normalizeTiltFade(fade);
 }
 
 <script>
-  import { initTiltOnScroll } from './tilt-on-scroll';
+  import { deferEffect } from '../../../lib/defer-effect';
 
   let disposeTiltOnScroll: (() => void) | undefined;
 
@@ -109,7 +109,9 @@ const fadeClamped = normalizeTiltFade(fade);
       return;
     }
 
-    const dispose = initTiltOnScroll();
+    // O módulo (com o GSAP) chega depois da primeira pintura ou no primeiro gesto (#550): até
+    // lá a peça fica parada, que é o estado do CSS.
+    const dispose = deferEffect(() => import('./tilt-on-scroll').then((m) => m.initTiltOnScroll));
     const cleanup = () => {
       dispose();
       document.removeEventListener('astro:before-swap', cleanup);

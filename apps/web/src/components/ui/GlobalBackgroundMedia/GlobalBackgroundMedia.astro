@@ -22,7 +22,6 @@
 </style>
 
 <script>
-  import { gsap } from 'gsap';
   import {
     dispatchHoverBackgroundGone,
     HOVER_BG_FADE_IN,
@@ -32,6 +31,7 @@
     resolveHoverPlay,
     shouldAbortFailedLoad,
   } from '../../../lib/hover-background-media';
+  import { loadedGsap, loadGsap } from '../../../lib/lazy-gsap';
 
   function prefersReducedMotion() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -53,11 +53,22 @@
     // deixa o guard de reentrada passar quando não deveria.
     let isVisible = false;
 
+    // O GSAP chega com o primeiro hover (#550), em paralelo com a imagem. Antes dele nenhum
+    // fade rodou, e o fundo está na opacidade 0 do CSS; sem ele (rede), a troca é seca.
+    function setOpacity(opacity: number) {
+      const gsap = loadedGsap();
+      if (gsap) {
+        gsap.set(video, { opacity });
+      } else {
+        video.style.opacity = String(opacity);
+      }
+    }
+
     function abortFailedLoad(requestedSrc: string) {
       if (!shouldAbortFailedLoad(currentSrc, requestedSrc)) return;
 
-      gsap.killTweensOf(video);
-      gsap.set(video, { opacity: 0 });
+      loadedGsap()?.killTweensOf(video);
+      setOpacity(0);
       video.removeAttribute('src');
       currentSrc = '';
       isVisible = false;
@@ -69,7 +80,8 @@
 
       if (src === currentSrc && isVisible) return;
 
-      gsap.killTweensOf(video);
+      const gsapReady = loadGsap().catch(() => null);
+      loadedGsap()?.killTweensOf(video);
       currentSrc = src;
       isVisible = true;
 
@@ -91,6 +103,13 @@
           continue;
         }
 
+        // Já carregado, segue síncrono como antes; senão espera o GSAP e confere de novo.
+        const gsap = loadedGsap() ?? (await gsapReady);
+        if (currentSrc !== src || !isVisible) return;
+        if (!gsap) {
+          setOpacity(1);
+          return;
+        }
         gsap.to(video, {
           opacity: 1,
           duration: fadeDuration(HOVER_BG_FADE_IN.duration),
@@ -104,10 +123,18 @@
     }
 
     function handleStop() {
-      gsap.killTweensOf(video);
+      const gsap = loadedGsap();
+      gsap?.killTweensOf(video);
 
       isVisible = false;
       currentSrc = '';
+
+      if (!gsap) {
+        // Sem GSAP, nenhum fade rodou: o fundo já está invisível (ou aparece seco, sem rede).
+        setOpacity(0);
+        dispatchHoverBackgroundGone();
+        return;
+      }
 
       const currentOpacity = Number(gsap.getProperty(video, 'opacity'));
       const duration = currentOpacity < 0.01 ? 0 : fadeDuration(HOVER_BG_FADE_OUT.duration);

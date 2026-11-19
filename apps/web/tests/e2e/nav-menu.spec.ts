@@ -386,3 +386,72 @@ test.describe('Nav drawer no desktop (#294, #308)', () => {
     expect(direction).toBe('row');
   });
 });
+
+/**
+ * GSAP do menu sob demanda (#550): o pacote só desce na intenção (ponteiro, foco, toque) ou no
+ * clique. Com ele atrasado, o clique e o teclado ainda terminam com o menu aberto e o foco no
+ * primeiro link; sem ele (rede), o menu abre e fecha sem a animação.
+ */
+test.describe('Nav Menu com o GSAP sob demanda (#550)', () => {
+  const GSAP_CHUNK = '**/_astro/gsap.*.js';
+
+  /** O foco está no primeiro item focável do drawer (o mesmo seletor do NavMenu). */
+  const focusOnFirstItem = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => {
+      const first = document
+        .getElementById('nav-drawer')
+        ?.querySelector('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      return first !== null && first !== undefined && document.activeElement === first;
+    });
+
+  const drawerOpacity = (page: import('@playwright/test').Page) =>
+    page.locator('#nav-drawer').evaluate((el) => getComputedStyle(el).opacity);
+
+  for (const via of ['clique', 'Tab e Enter'] as const) {
+    test(`com o GSAP atrasado, ${via} abre o menu inteiro`, async ({ page, browserName }) => {
+      test.skip(via === 'Tab e Enter' && browserName === 'webkit', 'Tab do WebKit não foca botões');
+      await page.route(GSAP_CHUNK, async (route) => {
+        // Atraso no servidor falso, não no teste: o menu é acionado antes de o GSAP chegar.
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await route.continue();
+      });
+      await page.goto('/about');
+      const trigger = page.locator('#nav-trigger');
+      await expect(trigger).toBeVisible();
+
+      if (via === 'clique') {
+        await trigger.click();
+      } else {
+        for (let i = 0; i < 10; i += 1) {
+          await page.keyboard.press('Tab');
+          if (await trigger.evaluate((el) => el === document.activeElement)) {
+            break;
+          }
+        }
+        await expect(trigger).toBeFocused();
+        await page.keyboard.press('Enter');
+      }
+
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await expect.poll(() => drawerOpacity(page)).toBe('1');
+      await expect.poll(() => focusOnFirstItem(page)).toBe(true);
+    });
+  }
+
+  test('sem o GSAP (rede), o menu abre e fecha sem a animação', async ({ page }) => {
+    await page.route(GSAP_CHUNK, (route) => route.abort());
+    await page.goto('/about');
+    const trigger = page.locator('#nav-trigger');
+    const drawer = page.locator('#nav-drawer');
+
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => drawerOpacity(page)).toBe('1');
+    await expect.poll(() => focusOnFirstItem(page)).toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(() => drawerOpacity(page)).toBe('0');
+    await expect(drawer).not.toHaveClass(/is-open/);
+  });
+});

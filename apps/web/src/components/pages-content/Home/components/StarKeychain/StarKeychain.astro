@@ -37,86 +37,24 @@ import { homeImageSizes } from '../HomeSection/home-fit';
 </style>
 
 <script>
-  import { gsap } from 'gsap';
-  import {
-    getPixelTrail,
-    PIXEL_TRAIL_SCROLL_BURST,
-  } from '../../../../../lib/pixel-trail';
-  import { SCROLL_OBSERVER_EVENTS } from '../../../../ui/ScrollObserver/scroll-observer';
-
-  const ROTATION_DEG = 18;
+  import { deferEffect } from '../../../../../lib/defer-effect';
 
   let disposeStarKeychainScroll: (() => void) | undefined;
 
   function initStarKeychainScroll() {
     disposeStarKeychainScroll?.();
+    disposeStarKeychainScroll = undefined;
 
-    const chaveiro = document.querySelector<HTMLElement>('[data-home-chaveiro]');
-    const observer = chaveiro?.closest<HTMLElement>('[data-scroll-observer]');
-    if (!chaveiro || !observer) {
-      disposeStarKeychainScroll = undefined;
+    if (!document.querySelector('[data-home-chaveiro]')) {
       return;
     }
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let isUp = false;
-    let isDown = false;
-
-    const emitFromChaveiro = (up: boolean, down: boolean) => {
-      const trail = getPixelTrail();
-      if (!trail) return;
-      const biasX = up ? 1 : down ? -1 : 0;
-      trail.emitFromElement(chaveiro, {
-        mode: PIXEL_TRAIL_SCROLL_BURST.mode,
-        count: PIXEL_TRAIL_SCROLL_BURST.count,
-        biasX,
-      });
-    };
-
-    const syncRotation = (up: boolean, down: boolean, emit = true) => {
-      const rotation = up ? ROTATION_DEG : down ? -ROTATION_DEG : 0;
-      const tween = {
-        rotation,
-        transformOrigin: '50% 0%',
-      } as const;
-
-      gsap.killTweensOf(chaveiro);
-      if (prefersReduced) {
-        gsap.set(chaveiro, tween);
-        return;
-      }
-      gsap.to(chaveiro, {
-        ...tween,
-        duration: 0.3,
-        ease: 'power2.out',
-        overwrite: true,
-      });
-      if (emit) emitFromChaveiro(up, down);
-    };
-
-    const setDirection = (up: boolean, down: boolean, emit = true) => {
-      const changed = up !== isUp || down !== isDown;
-      isUp = up;
-      isDown = down;
-      if (changed) syncRotation(up, down, emit);
-    };
-
-    const onScrollUp = () => setDirection(true, false);
-    const onScrollDown = () => setDirection(false, true);
-    const onIdle = () => setDirection(false, false, false);
-
-    observer.addEventListener(SCROLL_OBSERVER_EVENTS.up, onScrollUp);
-    observer.addEventListener(SCROLL_OBSERVER_EVENTS.down, onScrollDown);
-    observer.addEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
-
-    syncRotation(false, false, false);
-
+    // O giro (com o GSAP) chega depois da primeira pintura ou no primeiro gesto (#550).
+    const dispose = deferEffect(() =>
+      import('./star-keychain-scroll').then((m) => m.bindStarKeychainScroll)
+    );
     const cleanup = () => {
-      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.up, onScrollUp);
-      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.down, onScrollDown);
-      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
-      gsap.killTweensOf(chaveiro);
-      gsap.set(chaveiro, { clearProps: 'transform' });
+      dispose();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeStarKeychainScroll === cleanup) {
         disposeStarKeychainScroll = undefined;

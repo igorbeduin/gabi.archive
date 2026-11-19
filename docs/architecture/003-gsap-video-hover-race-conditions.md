@@ -69,6 +69,8 @@ As demais decisões estão ativas:
 | 3. Promise handling | **Não aplicável** | Ver acima. |
 | 4. Hover intent (debounce de saída) | **Implementada** | `HOVER_DEBOUNCE_MS = 80` em `src/components/ui/VideoHoverTrigger/VideoHoverTrigger.astro`. |
 
+*18/11/2026 (#550):* o GSAP do player global é baixado sob demanda (`lib/lazy-gsap.ts`). O primeiro `video-play` espera o GSAP chegar, em paralelo com a imagem, e confere de novo a intenção (`currentSrc`/`isVisible`) antes do fade; depois disso o caminho volta a ser síncrono, como nas decisões acima.
+
 ### Correção aplicada na auditoria
 
 O timer de debounce era declarado **por trigger**, dentro do `forEach`. Isso reabria a race condition que o ADR pretendia fechar: ao mover o cursor diretamente de um card para o vizinho, o `mouseleave` do primeiro agendava um `video-stop` que era entregue *depois* do `video-play` do segundo, apagando o vídeo recém-solicitado. O timer passou a ser compartilhado por todos os triggers da página, de modo que qualquer `mouseenter` cancela a saída pendente de qualquer outro card.

@@ -3,8 +3,8 @@
  * não roda de novo nas navegações do `ClientRouter`).
  *
  * Só começa se o HTML trouxer `data-rum-sample` no `<html>` (o Worker só o põe com
- * `RUM_ENABLED=true`) e a visita cair na amostra. Fora da amostra, nada é observado e o
- * `web-vitals` nem é baixado. Dentro dela:
+ * `RUM_ENABLED=true`) e a visita cair na amostra. O layout sorteia antes (`rum-sample.ts`, #550):
+ * fora da amostra, nem este módulo nem o `web-vitals` são baixados. Dentro dela:
  *
  * - Web Vitals (`web-vitals`: LCP, INP, CLS, TTFB), da carga dura;
  * - mídias do R2 (Resource Timing), somadas por tipo de página e de mídia;
@@ -345,22 +345,14 @@ async function watchVitals(queue: RumQueue, page: string) {
   onTTFB(report);
 }
 
-/** Lê a amostragem do `<html>` e sorteia a visita. */
-export function rumSampleOf(root: HTMLElement): number | null {
-  const raw = root.dataset.rumSample;
-  if (raw === undefined) {
-    return null;
-  }
-  const sample = Number(raw);
-  return Number.isFinite(sample) ? Math.min(Math.max(sample, 0), 1) : null;
-}
-
 let installed = false;
 
-/** Liga o RUM nesta carga, se o HTML pedir e a visita cair na amostra. */
-export function installRum(random: () => number = Math.random): void {
-  const sample = rumSampleOf(document.documentElement);
-  if (installed || sample === null || !(random() < sample)) {
+/**
+ * Liga o RUM nesta carga. Quem chama já sorteou a visita (`drawRumVisit`, `rum-sample.ts`) antes
+ * de baixar este módulo e passa o resultado: o sorteio não se repete aqui (#550).
+ */
+export function installRum(inSample: boolean): void {
+  if (installed || !inSample) {
     return;
   }
   installed = true;

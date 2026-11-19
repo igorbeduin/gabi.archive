@@ -135,6 +135,39 @@ About, Contato e 404 não pedem.
 extensão `.jpg`. Virou JPEG de 1200 × 630 (~59 KB): a margem transparente cortada e o resto,
 inteiro, centrado sobre o fundo da Home (`#f2f2f2`), `quality` 85 (mozjpeg).
 
+## Efeitos depois da primeira pintura (#550)
+
+Efeito que não muda a primeira dobra não entra no caminho crítico. O script do componente só
+agenda (`lib/defer-effect.ts`), e o módulo do efeito chega por `import()` depois do `load`, de um
+quadro pintado e de um `requestIdleCallback` (teto de 2 s; sem ele, `setTimeout` de 200 ms), ou
+antes, no primeiro gesto (`pointerdown`, `keydown`, `touchstart`, `wheel`). Até lá vale o estado
+do CSS, que é o de antes do efeito: peças paradas, trilha vazia, player escondido, drawer fechado,
+fundo de hover invisível.
+
+| Efeito | Quando o módulo chega |
+| :--- | :--- |
+| Trilha de pixels (`PixelTrailLayer`) | ocioso, ou primeiro gesto ou movimento do ponteiro |
+| Tilt e giro no scroll (`TiltOnScroll`, `RotateOnScroll`) e chaveiro (`star-keychain-scroll.ts`) | ocioso ou primeiro gesto |
+| Música (`MusicPlayer`) | ocioso ou primeiro gesto; a playlist, depois, como antes |
+| GSAP do menu (`NavMenu`) | ponteiro sobre a flor, foco ou toque; no máximo, o clique que abre |
+| GSAP do fundo de hover (`GlobalBackgroundMedia`) | primeiro `video-play`, junto com a imagem |
+| Amostra do hover (`hover-luminance`, do `hover-contrast`) | primeiro `video-play` |
+| RUM (`rum-client`) | só na amostra: o layout sorteia antes (`rum-sample.ts`) |
+
+O `lib/lazy-gsap.ts` guarda o GSAP carregado: depois da primeira vez, menu e fundo de hover
+seguem síncronos como antes (ordem dos eventos, ADR 003). Ficam de saída o que pinta a primeira
+dobra ou responde ao primeiro gesto: `HaloTitle` (o raio do halo vem do script; o SSR traz
+`radius="10"`), a Home (`Home.astro`, `home-fit`), `GifPlayback` e `CenterPortraitGif` (flor e
+retrato, #545), `ScrollObserver`, `home-perf` e o `Observer` do Showcase e do Acervo.
+
+O HTML não traz `modulepreload`. Na hora do `import()` de um efeito, o ajudante do Vite põe o
+`<link rel="modulepreload">` do módulo e das dependências dele (o GSAP desce junto com o
+`tilt-on-scroll`, sem cascata). O `rum-client` é a exceção: o plugin
+`gabi:rum-without-modulepreload` do `astro.config.mjs` (o Astro sobrescreve o
+`build.modulePreload` direto) tira os dele, e o RUM entra só pelo `import()`. O
+`effects-deferred.spec.ts` reprova módulo de efeito no JS de saída da Home e do case, efeito
+baixado antes do `first-contentful-paint` e `modulepreload` do `rum-client`.
+
 ## Chrome DevTools MCP
 
 Not configured in this Cursor workspace. To add:

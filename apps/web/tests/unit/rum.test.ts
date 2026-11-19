@@ -22,9 +22,9 @@ import {
   IDLE_QUIET_MS,
   IDLE_WINDOW_MS,
   mediaKindOf,
-  rumSampleOf,
   watchIdleHome,
 } from '../../src/lib/rum-client';
+import { rumSampleOf } from '../../src/lib/rum-sample';
 
 // RUM do site (#161, ADR 015): esquema fechado, origem, tamanho, limite por IP e nada sensível.
 const SITE = 'https://gabi.archive';

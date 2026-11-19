@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import cloudflare from '@astrojs/cloudflare';
 import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
+import { preloadDependencies } from './src/lib/module-preload.ts';
 import { productionBaseProblems } from './src/lib/production-base.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,24 @@ export default defineConfig({
     routing: { prefixDefaultLocale: false },
   },
   vite: {
+    plugins: [
+      {
+        // O `rum-client` entra só pelo `import()` (#550), sem o `<link rel="modulepreload">` que o
+        // ajudante do Vite põe no `<head>` para cada dependência de um `import()`. Os efeitos
+        // adiados (`lib/defer-effect.ts`) continuam com ele: o módulo e as dependências (o GSAP)
+        // descem juntos, depois da primeira pintura. Plugin, e não `build.modulePreload`: o Astro
+        // sobrescreve essa opção com `{ polyfill: false }`; o hook `config` vem depois.
+        name: 'gabi:rum-without-modulepreload',
+        config: () => ({
+          build: {
+            modulePreload: {
+              polyfill: false,
+              resolveDependencies: preloadDependencies,
+            },
+          },
+        }),
+      },
+    ],
     resolve: {
       alias: {
         '@gabi/catalog/fetch': path.resolve(

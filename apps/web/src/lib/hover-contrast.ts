@@ -5,9 +5,10 @@
  * Os dois controles ficam empilhados no mesmo canto, então compartilham uma
  * única amostra: a união dos retângulos visíveis. Cada controle recebe o
  * mesmo `data-hover-bg` (`dark` | `light`) e o CSS de cada um decide a cor.
+ *
+ * A amostra da mídia (`hover-luminance`, com o leitor de imagem CORS) só é baixada no primeiro
+ * hover (#550): o "voltar" persiste em toda página e não a puxa mais na carga.
  */
-
-import { isHoverBackgroundDark } from './hover-luminance';
 
 // O módulo é singleton; o `<html>` perde os atributos na View Transition,
 // então a trava não pode morar no dataset dele.
@@ -56,6 +57,17 @@ export function bindHoverContrast(getTargets: () => HTMLElement[]): void {
     token += 1;
     const current = token;
     const targets = getTargets();
+    let luminance: typeof import('./hover-luminance');
+    try {
+      luminance = await import('./hover-luminance');
+    } catch {
+      // Sem o módulo (rede), os controles ficam na cor de sempre neste hover.
+      return;
+    }
+    if (current !== token) {
+      return;
+    }
+    const { isHoverBackgroundDark } = luminance;
     const dark = await isHoverBackgroundDark(src, {
       viewWidth: window.innerWidth,
       viewHeight: window.innerHeight,

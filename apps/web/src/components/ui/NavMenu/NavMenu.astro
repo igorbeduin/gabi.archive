@@ -83,8 +83,8 @@ const t = ui(Astro.locals.locale);
 </div>
 
 <script>
-    import { gsap } from "gsap";
     import { isHomePath } from "../../../lib/i18n";
+    import { type Gsap, loadedGsap, loadGsap } from "../../../lib/lazy-gsap";
     import { applyDrawerCurrentState } from "../../../lib/nav-current";
     import { FLOWER_VARIANT_CLASSES, flowerVariantClass } from "../../../lib/nav-flower";
 
@@ -145,6 +145,53 @@ const t = ui(Astro.locals.locale);
 
         drawer.addEventListener('keydown', handleDrawerKeydown);
 
+        // O GSAP só é baixado quando o menu vai ser usado (#550): na intenção (ponteiro sobre a
+        // flor, foco, toque) ou, no máximo, no clique que abre. Até lá o drawer fica no estado do
+        // CSS (fechado). `tweenRequest` garante que só a última ação pedida anima: abrir e fechar
+        // antes de o GSAP chegar termina fechado, como no clique duplo com o GSAP já carregado.
+        let tweenRequest = 0;
+
+        function warmGsap() {
+            loadGsap().catch(() => undefined);
+        }
+
+        trigger.addEventListener("pointerenter", warmGsap, { once: true });
+        trigger.addEventListener("focus", warmGsap, { once: true });
+        trigger.addEventListener("touchstart", warmGsap, { once: true, passive: true });
+
+        function tweenDrawer(
+            vars: { opacity: number; x: number; duration: number; ease: string },
+            onComplete: () => void
+        ) {
+            tweenRequest += 1;
+            const request = tweenRequest;
+            const run = (gsap: Gsap) => {
+                gsap.killTweensOf(drawer);
+                gsap.to(drawer, { ...vars, onComplete });
+            };
+            const ready = loadedGsap();
+            if (ready) {
+                run(ready);
+                return;
+            }
+            loadGsap().then(
+                (gsap) => {
+                    if (request === tweenRequest) {
+                        run(gsap);
+                    }
+                },
+                () => {
+                    if (request !== tweenRequest || !drawer) {
+                        return;
+                    }
+                    // Sem o GSAP (rede), o menu troca de estado sem a animação.
+                    drawer.style.opacity = String(vars.opacity);
+                    drawer.style.transform = `translateX(${vars.x}px)`;
+                    onComplete();
+                }
+            );
+        }
+
         // A regra global de `prefers-reduced-motion` (global.scss) zera
         // transições e animações CSS, mas não alcança tweens do GSAP — item
         // 7.13. Checar a cada chamada (não guardar num const) porque a
@@ -170,18 +217,19 @@ const t = ui(Astro.locals.locale);
             // Reabrir durante o fechamento (#189): sem matar o tween de fechar,
             // o `onComplete` dele tirava `is-open` depois desta abertura, e o
             // drawer ficava visível, com `aria-expanded="true"`, mas sem clique.
-            gsap.killTweensOf(drawer);
-            gsap.to(drawer, {
-                opacity: 1,
-                x: 0,
-                duration: prefersReducedMotion() ? 0 : 0.4,
-                ease: "power2.out",
-                onComplete: () => {
+            tweenDrawer(
+                {
+                    opacity: 1,
+                    x: 0,
+                    duration: prefersReducedMotion() ? 0 : 0.4,
+                    ease: "power2.out",
+                },
+                () => {
                     if (drawer) {
                         focusFirstItem(drawer);
                     }
                 }
-            });
+            );
         }
 
         function closeDrawer() {
@@ -196,20 +244,21 @@ const t = ui(Astro.locals.locale);
                 drawer.inert = true;
             }
 
-            gsap.killTweensOf(drawer);
-            gsap.to(drawer, {
-                opacity: 0,
-                x: -20,
-                duration: prefersReducedMotion() ? 0 : 0.3,
-                ease: "power2.in",
-                onComplete: () => {
+            tweenDrawer(
+                {
+                    opacity: 0,
+                    x: -20,
+                    duration: prefersReducedMotion() ? 0 : 0.3,
+                    ease: "power2.in",
+                },
+                () => {
                     // Defesa extra (#189): o `killTweensOf` da abertura já mata este
                     // tween; se um dia não matar, um drawer reaberto não perde `is-open`.
                     if (!isOpen) {
                         drawer?.classList.remove("is-open");
                     }
-                },
-            });
+                }
+            );
         }
 
         function syncBgColorState() {

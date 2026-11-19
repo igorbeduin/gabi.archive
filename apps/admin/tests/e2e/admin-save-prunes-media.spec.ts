@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
  * #60 — o admin é o dono do ciclo de vida das mídias: depois do save, o que
@@ -121,7 +122,9 @@ test.describe('Admin save prunes removed media (#60)', () => {
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
-    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado', {
+      timeout: UPLOAD_DONE_TIMEOUT,
+    });
     // O Acervo edita num modal (#379): fecha antes de salvar.
     await page.getByRole('button', { name: 'Concluir' }).click();
     await save(page);
@@ -174,7 +177,9 @@ test.describe('Admin save prunes removed media (#60)', () => {
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
-    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado', {
+      timeout: UPLOAD_DONE_TIMEOUT,
+    });
     // As Colagens editam num modal (#411): fecha antes de salvar.
     await page.getByRole('button', { name: 'Concluir' }).click();
     await save(page);
@@ -245,7 +250,9 @@ test.describe('Admin save prunes removed media (#60)', () => {
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
-    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado', {
+      timeout: UPLOAD_DONE_TIMEOUT,
+    });
     await page.getByRole('button', { name: 'Concluir' }).click();
 
     await expectRetryAfterFailedReindex(page, calls);

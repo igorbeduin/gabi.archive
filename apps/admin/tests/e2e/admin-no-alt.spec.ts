@@ -17,6 +17,12 @@ function fixture(path: string) {
 
 const ALT_FIELDS = '[data-field="alt"], [data-field="alt-en"], [data-field^="media-alt"]';
 
+/** 1×1 PNG para a miniatura da mídia do case. */
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+);
+
 test('Acervo: a ficha não tem campo de alt', async ({ page }) => {
   const archive = fixture('archive.manifest.json');
   const id = archive.order[0];
@@ -33,6 +39,12 @@ test('Acervo: a ficha não tem campo de alt', async ({ page }) => {
 test('Branding: as mídias do case não têm campo de alt', async ({ page }) => {
   const langart = fixture('showcase/langart.json');
   await mockCatalogApi(page);
+  // A miniatura carrega do próprio teste (#504): `showcase/langart.png` não existe no R2, e quando
+  // o 404 chegava antes da última conferência (máquina carregada) o `<img>` já tinha virado o aviso
+  // "Falha ao carregar", sem `alt` para conferir.
+  await page.route(/\/showcase\/langart\.png$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+  );
   await page.route('**/catalogs/showcase/langart.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
   );

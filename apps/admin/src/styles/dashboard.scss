@@ -650,6 +650,9 @@ $admin-beta-notice-height: 40px;
   display: block;
   width: 120px;
   height: 80px;
+  // O aviso "Falha ao carregar" (`.board__media-empty`) traz `min-height: 8rem`, que venceria o
+  // `height` e esticaria a miniatura quebrada para 128 px (#504).
+  min-height: 0;
   object-fit: cover;
   border-radius: 4px;
   background: $admin-divider-soft;

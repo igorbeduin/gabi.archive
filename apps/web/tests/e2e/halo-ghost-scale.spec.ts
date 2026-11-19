@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { settleHome } from './fixtures/settle';
-import { expect, test } from './fixtures/test';
+import { expect, serveR2Locally, test } from './fixtures/test';
 
 /**
  * #416: com a Home encolhida por `transform: scale` (#330), o contorno tracejado (ghost) do hover
@@ -76,12 +76,17 @@ function expectWrapsHorizontally(items: Awaited<ReturnType<typeof measureGhosts>
   }
 }
 
+/** Desliga o modo debug da Home (`gabi-debug`), como o resto das specs da Home. */
+async function hideDebug(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('gabi-debug', '0');
+  });
+}
+
 test.describe('Ghost do menu da Home com a Home escalada (#416)', () => {
   test.beforeEach(async ({ page, isMobile }) => {
     test.skip(isMobile, 'hover de mouse');
-    await page.addInitScript(() => {
-      localStorage.setItem('gabi-debug', '0');
-    });
+    await hideDebug(page);
   });
 
   // Em 1920×1080 a Home fica a 85% do quadro (HOME_FIT_FACTOR, #375).
@@ -91,27 +96,66 @@ test.describe('Ghost do menu da Home com a Home escalada (#416)', () => {
     expectWrapsHorizontally(items);
   });
 
-  for (const viewport of SCALED_VIEWPORTS) {
-    test(`${viewport.width}×${viewport.height}: o ghost acompanha o texto como em 1920×1080`, async ({
-      page,
-    }) => {
-      const reference = await measureGhosts(page, REFERENCE);
-      const scaled = await measureGhosts(page, viewport);
-      expect(scaled.scale).toBeLessThan(reference.scale);
-      expectWrapsHorizontally(scaled.items);
+  test.describe('comparado a 1920×1080', () => {
+    // A referência de 1920×1080 é medida uma vez por worker, num contexto próprio (#504). Medida
+    // dentro de cada teste, eram duas cargas da Home e dois hovers por item no mesmo orçamento de
+    // 30 s; com a máquina carregada o teste estourava o tempo no último hover da segunda medição,
+    // e o erro saía como o ghost do 7º item sem `d`. O `beforeAll` tem o próprio orçamento.
+    let reference: Awaited<ReturnType<typeof measureGhosts>>;
 
-      // Mesma forma que em 1920×1080: as folgas, em proporção da altura do texto, não mudam.
-      expect(scaled.items.length).toBe(reference.items.length);
-      scaled.items.forEach((item, i) => {
-        const ref = reference.items[i];
-        const info = JSON.stringify({ item, ref });
-        for (const side of ['left', 'right', 'top', 'bottom'] as const) {
-          expect(item[side] / item.fill.height, `${side} ${info}`).toBeCloseTo(
-            ref[side] / ref.fill.height,
-            1
-          );
-        }
+    test.beforeAll(async ({ browser }, testInfo) => {
+      const {
+        isMobile,
+        hasTouch,
+        baseURL,
+        locale,
+        deviceScaleFactor,
+        userAgent,
+        colorScheme,
+        extraHTTPHeaders,
+      } = testInfo.project.use;
+      test.skip(Boolean(isMobile), 'hover de mouse');
+      // As mesmas opções que o Playwright passa ao contexto dos testes (o `devicePixelRatio`, por
+      // exemplo, muda o raster do ghost). O viewport fica de fora: o `measureGhosts` o define. O
+      // `screen` dos dispositivos não entra: o Playwright também não o passa ao contexto dos testes.
+      const context = await browser.newContext({
+        baseURL,
+        locale,
+        deviceScaleFactor,
+        userAgent,
+        isMobile,
+        hasTouch,
+        colorScheme,
+        extraHTTPHeaders,
       });
+      await serveR2Locally(context);
+      const page = await context.newPage();
+      await hideDebug(page);
+      reference = await measureGhosts(page, REFERENCE);
+      await context.close();
     });
-  }
+
+    for (const viewport of SCALED_VIEWPORTS) {
+      test(`${viewport.width}×${viewport.height}: o ghost acompanha o texto como em 1920×1080`, async ({
+        page,
+      }) => {
+        const scaled = await measureGhosts(page, viewport);
+        expect(scaled.scale).toBeLessThan(reference.scale);
+        expectWrapsHorizontally(scaled.items);
+
+        // Mesma forma que em 1920×1080: as folgas, em proporção da altura do texto, não mudam.
+        expect(scaled.items.length).toBe(reference.items.length);
+        scaled.items.forEach((item, i) => {
+          const ref = reference.items[i];
+          const info = JSON.stringify({ item, ref });
+          for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+            expect(item[side] / item.fill.height, `${side} ${info}`).toBeCloseTo(
+              ref[side] / ref.fill.height,
+              1
+            );
+          }
+        });
+      });
+    }
+  });
 });

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
  * #461 — estado de salvar dos quadros em tabela (lógica comum em `table-board.ts`): o que muda
@@ -202,7 +203,7 @@ test('Acervo: upload que termina durante o save não sai do bucket (#461)', asyn
   await saveBtn(page).click();
   await expect.poll(() => writes.puts.length).toBe(1);
   upload.release();
-  await expect(toast(page)).toContainText('Arquivo enviado');
+  await expect(toast(page)).toContainText('Arquivo enviado', { timeout: UPLOAD_DONE_TIMEOUT });
   put.release();
 
   await expect.poll(() => writes.reindexes).toBe(1);

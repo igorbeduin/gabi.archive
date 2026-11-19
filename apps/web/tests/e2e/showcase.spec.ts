@@ -433,17 +433,21 @@ test.describe('Showcase long text (#370)', () => {
       test.slow();
       const cdp = await page.context().newCDPSession(page);
       const x = 195;
+      // Um único `touchMove` até o destino (#504). Com dez passos esperados um a um, o swipe de
+      // 300 px durava quase 2 s com a máquina carregada; a troca de seção acaba em ~1,1 s e o
+      // Observer (`tolerance: 50`) dispara outro `onUp`/`onDown` a cada 50 px do mesmo arrasto depois
+      // disso, então um swipe lento pulava o texto (capa → imagem). Com um passo só, o arrasto soma
+      // 300 px de uma vez: um `onUp`/`onDown` por swipe, em qualquer velocidade da máquina, e a caixa
+      // do texto rola os mesmos 300 px de antes.
       const swipe = async (fromY: number, toY: number) => {
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart',
           touchPoints: [{ x, y: fromY }],
         });
-        for (let i = 1; i <= 10; i++) {
-          await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [{ x, y: Math.round(fromY + ((toY - fromY) * i) / 10) }],
-          });
-        }
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: toY }],
+        });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       };
       const swipeUp = () => swipe(600, 300);

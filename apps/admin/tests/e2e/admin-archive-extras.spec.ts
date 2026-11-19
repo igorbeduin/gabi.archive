@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
  * #417 — na ficha da peça do Acervo, a descrição PT/EN (com contador e o limite) e as imagens
@@ -60,7 +61,9 @@ async function addExtra(page: Page, name: string) {
   await page
     .locator('[data-field="extra-file"]')
     .setInputFiles({ name, mimeType: 'image/png', buffer: TINY_PNG });
-  await expect(page.locator('[data-toast]')).toContainText('Imagem auxiliar enviada');
+  await expect(page.locator('[data-toast]')).toContainText('Imagem auxiliar enviada', {
+    timeout: UPLOAD_DONE_TIMEOUT,
+  });
 }
 
 test('Acervo: descrição PT/EN e auxiliares (enviar, reordenar, remover) chegam ao save', async ({

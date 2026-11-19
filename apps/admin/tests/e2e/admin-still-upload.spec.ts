@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
  * #41 — uma imagem enviada pelo admin vira fallback + `.webp` (canvas do
@@ -81,7 +82,9 @@ test.describe('Admin still upload (#41, #196)', () => {
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'troca.png', mimeType: 'image/png', buffer: TINY_PNG });
-    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado', {
+      timeout: UPLOAD_DONE_TIMEOUT,
+    });
 
     // Preview: só a fonte que existe.
     const preview = page.locator('.dialog-form__preview picture');
@@ -116,7 +119,9 @@ test.describe('Admin still upload (#41, #196)', () => {
     await page
       .locator('[data-field="file"]')
       .setInputFiles({ name: 'peca.png', mimeType: 'image/png', buffer: TINY_PNG });
-    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado');
+    await expect(page.locator('[data-toast]')).toContainText('Arquivo enviado', {
+      timeout: UPLOAD_DONE_TIMEOUT,
+    });
     // As Colagens editam num modal (#411): fecha antes de salvar.
     await page.getByRole('button', { name: 'Concluir' }).click();
 
@@ -143,7 +148,9 @@ test.describe('Admin still upload (#41, #196)', () => {
     await page
       .locator('[data-action="add-media"]')
       .setInputFiles({ name: 'secao.png', mimeType: 'image/png', buffer: TINY_PNG });
-    await expect(page.locator('[data-toast]')).toContainText('Anexo enviado');
+    await expect(page.locator('[data-toast]')).toContainText('Anexo enviado', {
+      timeout: UPLOAD_DONE_TIMEOUT,
+    });
     // Branding e Trabalhos editam num modal (#412): fecha antes de salvar.
     await page.getByRole('button', { name: 'Concluir' }).click();
 

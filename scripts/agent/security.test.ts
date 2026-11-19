@@ -995,7 +995,6 @@ describe('configuração de conta é merge do dono (#297)', () => {
     }
     for (const line of [
       '    "wrangler": "^4.151.3"',
-      '    "pages:deploy": "wrangler pages deploy dist --project-name=gabi-archive-admin"',
       '    "build": "astro build --name x"',
       '    "deploy": "wrangler deploy --variant x"',
     ]) {
@@ -1004,6 +1003,70 @@ describe('configuração de conta é merge do dono (#297)', () => {
     const flagLine = '"deploy": "wrangler deploy --var A:1"';
     expect('accountConfig' in script('apps/web/README.md', flagLine)).toBe(false);
     expect('accountConfig' in script('scripts/deploy.mjs', flagLine)).toBe(false);
+  });
+
+  it('as outras flags de conta do wrangler também dão accountConfig (#444)', () => {
+    const script = (line: string, path = 'apps/admin/package.json') =>
+      classifyRisk([{ path, status: 'M', added: [line] }]);
+    for (const line of [
+      '    "deploy": "wrangler deploy --env production"',
+      '    "deploy": "wrangler deploy --env=production"',
+      '    "deploy": "wrangler deploy -e production"',
+      '    "deploy": "wrangler deploy -e=beta"',
+      '    "deploy": "wrangler deploy --config wrangler.beta.jsonc"',
+      '    "deploy": "wrangler deploy -c outro.toml"',
+      '    "deploy": "wrangler deploy --route example.com/*"',
+      '    "deploy": "wrangler deploy --routes=example.com/*"',
+      '    "deploy": "wrangler deploy --compatibility-flags nodejs_compat"',
+      '    "deploy": "wrangler deploy --compatibility-flag=nodejs_compat"',
+      '    "pages:deploy": "wrangler pages deploy dist --project-name=gabi-archive-admin"',
+      '    "pages:deploy": "wrangler pages deploy dist --project-name gabi-archive-admin"',
+      // A linha de hoje do `apps/admin/package.json`: reescrita, acende.
+      '    "pages:deploy": "npm run pages:build && wrangler pages deploy dist --project-name=gabi-archive-admin --branch=main",',
+      '    "pages:beta": "npm run pages:build && wrangler pages deploy dist --branch=beta"',
+      '    "pages:create": "wrangler pages project create x --production-branch=main"',
+      '    "deploy": "npx wrangler deploy --env"',
+      // Na dúvida acende: o `-e` é do `node`, mas vem depois do `wrangler` na mesma linha.
+      '    "deploy": "wrangler deploy && node -e 1"',
+    ]) {
+      expect(script(line).accountConfig).toBe(true);
+    }
+    // A linha de hoje do `package.json` da raiz: reescrita, acende.
+    const create =
+      '    "pages:project:create:admin": "wrangler pages project create gabi-archive-admin --production-branch=main",';
+    expect(script(create, 'package.json').accountConfig).toBe(true);
+    for (const line of [
+      '    "pages:dev": "wrangler pages dev dist --port 8789"',
+      '    "deploy": "wrangler deploy --environment x"',
+      '    "dev": "wrangler dev --env-file .env.local"',
+      '    "deploy": "wrangler deploy --branches x"',
+      '    "deploy": "wrangler deploy -ex"',
+      '    "deploy": "astro build --env production -c x"',
+    ]) {
+      expect('accountConfig' in script(line)).toBe(false);
+    }
+  });
+
+  it('CLOUDFLARE_ENV ou CLOUDFLARE_ACCOUNT_ID num script dá accountConfig (#444)', () => {
+    const script = (line: string, path = 'apps/web/package.json') =>
+      classifyRisk([{ path, status: 'M', added: [line] }]);
+    for (const line of [
+      // A linha de hoje do `apps/web/package.json`: escolhe o `env.production` sem flag.
+      '    "build:production": "CLOUDFLARE_ENV=production astro build"',
+      '    "build:beta": "CLOUDFLARE_ENV=beta astro build && wrangler deploy"',
+      '    "deploy": "cross-env CLOUDFLARE_ACCOUNT_ID=0123456789abcdef wrangler deploy"',
+    ]) {
+      expect(script(line).accountConfig).toBe(true);
+      expect(script(line, 'package.json').accountConfig).toBe(true);
+    }
+    for (const line of [
+      '    "build": "MY_CLOUDFLARE_ENV=1 astro build"',
+      '    "build": "CLOUDFLARE_ENVIRONMENT=1 astro build"',
+    ]) {
+      expect('accountConfig' in script(line)).toBe(false);
+    }
+    const envLine = '"build:production": "CLOUDFLARE_ENV=production astro build"';
+    expect('accountConfig' in script(envLine, 'apps/web/README.md')).toBe(false);
   });
 
   it('classifyRisk dá accountConfig com o astro.config mudado (bindings do adapter, #325)', () => {

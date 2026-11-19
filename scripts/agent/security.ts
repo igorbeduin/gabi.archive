@@ -471,22 +471,37 @@ export function isAccountConfig(path: string): boolean {
 }
 
 /**
- * Flag do `wrangler` que muda a conta numa linha de script (#325): `--var`, `--name` e
- * `--compatibility-date`, com espaço ou `=` depois. Só a linha acrescentada é vista: tirar a
- * flag sem mexer em mais nada da linha não acende (o diff guarda só o que entra).
+ * Flag do `wrangler` que muda a conta numa linha de script, com espaço, `=`, aspas ou o fim da
+ * linha depois: `--var`, `--name` e `--compatibility-date` (#325); `--env`/`-e` e
+ * `--config`/`-c` (outro ambiente ou outro arquivo de configuração), `--route(s)`,
+ * `--compatibility-flag(s)`, e `--project-name`, `--branch` e `--production-branch` do Pages
+ * (#444). Na dúvida acende: um `-e` ou `-c` de outro comando depois do `wrangler` na mesma linha
+ * também conta (lado seguro). Só a linha acrescentada é vista: tirar a flag sem mexer em mais
+ * nada da linha não acende (o diff guarda só o que entra), e o `wrangler` chamado de forma
+ * indireta (`npm run x -- --var A:1`, `execFile('wrangler', …)`) fica com o review completo
+ * (limites em `docs/security/threat-model.md`, "Regras do agente").
  */
-const WRANGLER_ACCOUNT_FLAG = /\bwrangler\b.*\s--(?:var|name|compatibility-date)(?:[\s=]|$)/;
+const WRANGLER_ACCOUNT_FLAG =
+  /\bwrangler\b.*\s(?:--(?:var|name|compatibility-date|compatibility-flags?|env|config|routes?|project-name|branch|production-branch)|-[ec])(?:[\s="']|$)/;
+
+/** Variável que escolhe o ambiente ou a conta do wrangler e do adapter (#444). */
+const CLOUDFLARE_TARGET_ENV = /\bCLOUDFLARE_(?:ENV|ACCOUNT_ID)=/;
 
 /**
- * Mudança de configuração de conta no arquivo (#297, #325): o caminho de `isAccountConfig` ou,
- * num `package.json`, uma linha acrescentada que roda o `wrangler` com flag de conta.
+ * Mudança de configuração de conta no arquivo (#297, #325, #444): o caminho de `isAccountConfig` ou,
+ * num `package.json`, uma linha acrescentada que roda o `wrangler` com flag de conta ou que
+ * define `CLOUDFLARE_ENV` ou `CLOUDFLARE_ACCOUNT_ID` (o `build:production` do web escolhe o
+ * `env.production` assim, com um `wrangler deploy` sem flag).
  */
 export function changesAccountConfig({ path, added }: ChangedFile): boolean {
   if (isAccountConfig(path)) {
     return true;
   }
   const isPackageJson = path === 'package.json' || path.endsWith('/package.json');
-  return isPackageJson && added.some((text) => WRANGLER_ACCOUNT_FLAG.test(text));
+  return (
+    isPackageJson &&
+    added.some((text) => WRANGLER_ACCOUNT_FLAG.test(text) || CLOUDFLARE_TARGET_ENV.test(text))
+  );
 }
 
 // --- Risco ------------------------------------------------------------------------------------
@@ -506,7 +521,7 @@ export interface Risk {
   review: 'rápido' | 'padrão' | 'completo';
   /** Mudança nas invariantes (#247): o roteiro casa este campo, nunca o texto do motivo. */
   securityInvariant?: InvariantSignal;
-  /** Configuração de conta (`wrangler.*`, `astro.config.*`, flags do `wrangler`; #297, #325): merge do dono; o roteiro casa este campo. */
+  /** Configuração de conta (`wrangler.*`, `astro.config.*`, flags do `wrangler`; #297, #325, #444): merge do dono; o roteiro casa este campo. */
   accountConfig?: true;
 }
 

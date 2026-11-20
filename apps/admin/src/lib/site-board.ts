@@ -201,8 +201,14 @@ function localizedKey(value: unknown): string {
   return JSON.stringify(isLocalizedObject(value) ? [value.pt, value.en ?? ''] : [value ?? '', '']);
 }
 
-/** O que conta como alteração: os campos fixos, na ordem, e cada lista como texto por item. */
-function changeKeys(config: SiteConfig): { fields: string[]; lists: string[][] } {
+/** O documento como texto comparável: os campos fixos, na ordem, e cada lista como texto por item. */
+export type SiteChangeKeys = { fields: string[]; lists: string[][] };
+
+/**
+ * O que conta como alteração em `config`. O quadro guarda isto do `site.json` salvo, no load e no
+ * save, em vez de refazer a cada tecla (#467).
+ */
+export function siteChangeKeys(config: SiteConfig): SiteChangeKeys {
   const { about, site, contact = emptyContact() } = configToSave(config, '');
   return {
     fields: [
@@ -220,9 +226,14 @@ function changeKeys(config: SiteConfig): { fields: string[]; lists: string[][] }
   };
 }
 
-/** Itens que entraram ou saíram da lista; um item editado conta uma vez. */
+/**
+ * Itens que entraram ou saíram da lista; um item editado conta uma vez. Os itens que ficaram e
+ * mudaram de posição contam um cada: trocar o texto de dois clientes entre si conta dois (#467);
+ * tirar ou pôr um item não conta os que só andaram com ele.
+ */
 function listChangeCount(before: readonly string[], after: readonly string[]): number {
   const left = [...before];
+  const kept: string[] = [];
   let added = 0;
   for (const item of after) {
     const index = left.indexOf(item);
@@ -230,20 +241,30 @@ function listChangeCount(before: readonly string[], after: readonly string[]): n
       added += 1;
     } else {
       left.splice(index, 1);
+      kept.push(item);
     }
   }
-  return Math.max(added, left.length);
+  // Os mesmos itens que ficaram, na ordem do `before`: tira deles uma ocorrência de cada que saiu.
+  const gone = [...left];
+  const keptBefore = before.filter((item) => {
+    const index = gone.indexOf(item);
+    if (index !== -1) {
+      gone.splice(index, 1);
+    }
+    return index === -1;
+  });
+  const moved = kept.filter((item, i) => item !== keptBefore[i]).length;
+  return Math.max(added, left.length) + moved;
 }
 
 /**
- * Alterações de `current` em relação a `saved` (o `site.json` que está no R2), para a contagem do
- * Salvar e da barra do pé (#414). Um campo mudado conta um; numa lista (clientes, branding,
- * trajetória, sites do contato), cada item que entrou, saiu ou mudou conta um. Linha deixada vazia
- * não conta: o save não a grava (`configToSave`).
+ * Alterações de `current` em relação a `before` (o `siteChangeKeys` do `site.json` que está no R2),
+ * para a contagem do Salvar e da barra do pé (#414). Um campo mudado conta um; numa lista
+ * (clientes, branding, trajetória, sites do contato), cada item que entrou, saiu, mudou ou trocou
+ * de posição conta um. Linha deixada vazia não conta: o save não a grava (`configToSave`).
  */
-export function siteChangeCount(saved: SiteConfig, current: SiteConfig): number {
-  const before = changeKeys(saved);
-  const after = changeKeys(current);
+export function siteChangeCount(before: SiteChangeKeys, current: SiteConfig): number {
+  const after = siteChangeKeys(current);
   const fields = after.fields.filter((key, i) => key !== before.fields[i]).length;
   return after.lists.reduce(
     (count, list, i) => count + listChangeCount(before.lists[i] ?? [], list),
@@ -413,7 +434,7 @@ function applyInput(config: SiteConfig, field: EventTarget | null): boolean {
 export async function mountSiteBoard(root: HTMLElement): Promise<void> {
   let config: SiteConfig | null = null;
   /** O `site.json` como está no R2 (carregado ou salvo por esta aba): base da contagem do Salvar. */
-  let saved: SiteConfig | null = null;
+  let saved: SiteChangeKeys | null = null;
   /** Versão do `site.json` que esta aba carregou ou salvou por último (#93). */
   let baseVersion: BaseVersion = null;
   let saving = false;
@@ -453,7 +474,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
         return;
       }
       config = loaded.config;
-      saved = structuredClone(loaded.config);
+      saved = siteChangeKeys(loaded.config);
       baseVersion = loaded.version;
       rerender();
     } catch (err) {
@@ -484,7 +505,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
         showToast(root, message, 'error', 5000);
         return;
       }
-      saved = next;
+      saved = siteChangeKeys(next);
       savedOnce = true;
       if (config) {
         config.updatedAt = next.updatedAt;

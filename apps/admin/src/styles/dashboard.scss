@@ -377,6 +377,22 @@ $admin-beta-notice-wrapped-height: calc(
   margin-top: 0;
 }
 
+// Botão só com ícone (o X de tirar um item da lista, #414): quadrado de 44px, o traço do SVG na cor
+// do texto.
+.board__btn--icon {
+  display: inline-grid;
+  place-items: center;
+  width: $admin-target;
+  padding: 0;
+}
+
+.board__btn--icon path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 // Duas colunas do layout antigo: hoje só a Limpeza (`MediaCleanup`) usa, e a #450 não mexe nela.
 .board__body {
   display: grid;
@@ -902,7 +918,10 @@ $admin-beta-notice-wrapped-height: calc(
   gap: $admin-space-2;
 }
 
-.site-form__job .dialog-form__locales {
+// Campos estreitos (as colunas da Trajetória e a grade de Clientes e branding): o PT em cima do EN
+// em qualquer largura; os campos largos ficam lado a lado (decisão do dono, #467).
+.site-form__job .dialog-form__locales,
+.site-form__list .dialog-form__locales {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -926,20 +945,6 @@ $admin-beta-notice-wrapped-height: calc(
 
 .site-form__item > .board__btn--icon {
   flex: none;
-}
-
-.board__btn--icon {
-  display: inline-grid;
-  place-items: center;
-  width: $admin-target;
-  padding: 0;
-}
-
-.board__btn--icon path {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
 }
 
 .site-form textarea {

@@ -205,6 +205,12 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
       items.slice(0, 2).map((item) => item.getBoundingClientRect().top)
     );
     expect(first).toBe(second);
+    // Campo estreito (decisão do dono, #467): o EN embaixo do PT mesmo onde caberia ao lado.
+    const [pt, en] = await clients
+      .first()
+      .locator('input')
+      .evaluateAll((inputs) => inputs.map((input) => input.getBoundingClientRect().top));
+    expect(en).toBeGreaterThan(pt ?? Number.POSITIVE_INFINITY);
 
     await page.locator('[data-field="about.clients.0"]').fill('ABDI, Brasil (editado)');
     await expect(save).toHaveText('Salvar 1 alteração');
@@ -233,6 +239,44 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
       ...site,
       about: { ...site.about, clients: [] },
       updatedAt: '',
+    });
+  });
+
+  test('390px: sem rolagem lateral, barra do pé na tela e o X ao lado dos campos (#467)', async ({
+    page,
+  }) => {
+    await mockSiteApi(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/site');
+    await expect(page.locator('[data-site-form] > section')).toHaveCount(6);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await expect(page.locator('.board__statusbar [data-save-status]')).toBeInViewport({
+      ratio: 1,
+    });
+
+    // "Outros sites": rótulo, link e o X na mesma linha, os três dentro do cartão.
+    const row = await page.locator('[data-contact-site="0"]').evaluate((item) => {
+      const card = item.closest('section')?.getBoundingClientRect();
+      const [label, link, remove] = [...item.children].map((el) => el.getBoundingClientRect());
+      return { card, label, link, remove };
+    });
+    if (!row.card || !row.label || !row.link || !row.remove) {
+      throw new Error('linha do site do contato incompleta');
+    }
+    expect(row.link.left).toBeGreaterThanOrEqual(row.label.right);
+    expect(row.remove.left).toBeGreaterThanOrEqual(row.link.right);
+    expect(row.remove.right).toBeLessThanOrEqual(row.card.right);
+    expect(Math.abs(row.remove.bottom - row.link.bottom)).toBeLessThan(1);
+    expect(row.remove.width).toBeGreaterThanOrEqual(44);
+
+    // Rolando até o fim, a barra do pé continua na tela.
+    await page.getByRole('button', { name: 'Tirar site 1' }).scrollIntoViewIfNeeded();
+    await expect(page.locator('.board__statusbar [data-save-status]')).toBeInViewport({
+      ratio: 1,
     });
   });
 

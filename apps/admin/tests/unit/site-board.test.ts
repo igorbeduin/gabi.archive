@@ -9,6 +9,7 @@ import {
   setContactField,
   setLocalizedField,
   siteChangeCount,
+  siteChangeKeys,
   siteFormMarkup,
   storedLines,
   textToLines,
@@ -232,14 +233,14 @@ describe('siteChangeCount (#414)', () => {
   it('conta zero no documento carregado e um por campo mudado', () => {
     const saved = fixture();
     const current = structuredClone(saved);
-    expect(siteChangeCount(saved, current)).toBe(0);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(0);
     setLocalizedField(current, 'about.footer.location', 'en', 'Brasília, Brazil');
     setLocalizedField(current, 'site.description', 'pt', 'Outra descrição');
     setContactField(current, 'email', 'outra@example.com');
-    expect(siteChangeCount(saved, current)).toBe(3);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(3);
     // Voltar ao texto do R2 deixa de contar.
     setLocalizedField(current, 'about.footer.location', 'en', '');
-    expect(siteChangeCount(saved, current)).toBe(2);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(2);
   });
 
   it('conta um por item de lista que entrou, saiu ou mudou, sem contar a linha vazia', () => {
@@ -248,13 +249,13 @@ describe('siteChangeCount (#414)', () => {
     setLocalizedField(current, 'about.clients.0', 'pt', 'Cliente editado, Brasil');
     current.about.clients.push('Cliente novo, Brasil');
     current.about.clients.push('');
-    expect(siteChangeCount(saved, current)).toBe(2);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(2);
     // Tirar o primeiro de branding conta um, não um por item que andou de posição.
     current.about.branding.splice(0, 1);
-    expect(siteChangeCount(saved, current)).toBe(3);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(3);
     current.about.trajectory.push({ title: 'Estúdio Novo', period: '2026', role: null });
     applyContactAction(current, 'add-site', Number.NaN);
-    expect(siteChangeCount(saved, current)).toBe(4);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(4);
   });
 
   it('não conta como mudança o mesmo texto em outro formato (string ou { pt })', () => {
@@ -262,7 +263,22 @@ describe('siteChangeCount (#414)', () => {
     const current = structuredClone(saved);
     setLocalizedField(current, 'about.footer.role', 'en', 'Designer');
     setLocalizedField(current, 'about.footer.role', 'en', '');
-    expect(siteChangeCount(saved, current)).toBe(0);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(0);
+  });
+
+  it('conta a troca de texto entre dois itens da lista, que não muda o conjunto (#467)', () => {
+    const saved = fixture();
+    const current = structuredClone(saved);
+    const [first, second] = saved.about.clients;
+    // A vira B e B vira A, como a Gabi faria editando os dois campos.
+    setLocalizedField(current, 'about.clients.0', 'pt', String(second));
+    setLocalizedField(current, 'about.clients.1', 'pt', String(first));
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(2);
+    // Desfazer a troca volta a zero; tirar um item não conta os que só andaram com ele.
+    current.about.clients = structuredClone(saved.about.clients);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(0);
+    current.about.clients.splice(0, 1);
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(1);
   });
 });
 

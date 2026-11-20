@@ -375,10 +375,33 @@ export function parseColagensManifest(data: unknown): ColagensManifest {
   return manifest;
 }
 
-export function parseMusicManifest(data: unknown): MusicManifest {
+/**
+ * Playlist como o player do site a lê: a `key` já é de mídia do bucket (`MediaKeySchema`), mas a
+ * pasta e a extensão não são conferidas (#465). Uma faixa fora de `music/` só deixaria de tocar, e
+ * a checagem pesaria no JS do cliente, que está no limite do orçamento.
+ */
+export function parseMusicPlaylist(data: unknown): MusicManifest {
   const manifest = MusicManifestSchema.parse(data);
   assertOrderIdsExist(manifest.order, manifest.items, 'music');
   assertItemIdsMatchKeys(manifest.items, 'music');
+  return manifest;
+}
+
+/**
+ * Manifesto de música para quem grava ou apaga (admin, endpoint de save, scripts do banco): além da
+ * playlist, cada faixa mora em `music/` e a `key` termina na extensão de `ext`, como o admin grava
+ * (#465). Sem isso, tirar uma faixa com `archive/…` na `key` faria o admin apagar mídia de outra
+ * pasta.
+ */
+export function parseMusicManifest(data: unknown): MusicManifest {
+  const manifest = parseMusicPlaylist(data);
+  for (const track of Object.values(manifest.items)) {
+    if (!track.key.startsWith('music/') || !track.key.endsWith(`.${track.ext}`)) {
+      throw new Error(
+        `music: items["${track.id}"].key "${track.key}" precisa estar em music/ e terminar em .${track.ext}`
+      );
+    }
+  }
   return manifest;
 }
 

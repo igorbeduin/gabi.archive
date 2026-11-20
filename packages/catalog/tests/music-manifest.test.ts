@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DB_DOCUMENT, isSafeR2ObjectKey, MEDIA_PREFIXES } from '../src/db-paths';
 import { buildDatabaseIndex } from '../src/ingest/build-index';
-import { parseMusicManifest } from '../src/schemas';
+import { parseMusicManifest, parseMusicPlaylist } from '../src/schemas';
 
 const track = {
   id: 'happy-lullaby',
@@ -43,6 +43,55 @@ describe('parseMusicManifest', () => {
     expect(() =>
       parseMusicManifest(manifest({ items: { 'happy-lullaby': { ...track, ext: 'wav' } } }))
     ).toThrow();
+  });
+
+  // #465: quem grava e apaga (admin, save, scripts) só aceita a faixa em music/ com a extensão de ext.
+  const withKey = (key: string, ext = 'mp3') =>
+    manifest({ items: { 'happy-lullaby': { ...track, key, ext } } });
+
+  it('rejects a key outside music/, with traversal, absolute or not ending in .ext (#465)', () => {
+    for (const key of [
+      'archive/happy-lullaby-abc.mp3',
+      'videos/happy-lullaby-abc.mp3',
+      'music/happy-lullaby-abc.ogg',
+      'music/happy-lullaby-abc.wav',
+      'music/happy-lullaby-abc',
+      'music/happy-lullaby-abc.mp3.exe',
+    ]) {
+      expect(() => parseMusicManifest(withKey(key)), key).toThrow(/precisa estar em music\//);
+    }
+    for (const key of ['https://evil.example/music/a.mp3', 'music/../archive/a.mp3']) {
+      expect(() => parseMusicManifest(withKey(key)), key).toThrow(/key de mídia inválida/);
+    }
+    expect(() => parseMusicManifest(withKey('music/happy-lullaby-abc.mp3', 'ogg'))).toThrow(
+      /terminar em \.ogg/
+    );
+  });
+
+  it('accepts the keys the admin writes, mp3 and ogg (#465)', () => {
+    expect(
+      parseMusicManifest(withKey('music/happy-lullaby-abc.mp3')).items['happy-lullaby'].key
+    ).toBe('music/happy-lullaby-abc.mp3');
+    expect(parseMusicManifest(withKey('music/happy-lullaby-abc.ogg', 'ogg')).order).toEqual([
+      'happy-lullaby',
+    ]);
+  });
+});
+
+describe('parseMusicPlaylist (player do site)', () => {
+  it('checks the manifest like parseMusicManifest but not the folder of the key (#465)', () => {
+    const elsewhere = manifest({
+      items: { 'happy-lullaby': { ...track, key: 'archive/happy-lullaby-abc.mp3' } },
+    });
+    expect(parseMusicPlaylist(elsewhere).items['happy-lullaby'].key).toBe(
+      'archive/happy-lullaby-abc.mp3'
+    );
+    expect(() =>
+      parseMusicPlaylist(
+        manifest({ items: { 'happy-lullaby': { ...track, key: 'https://evil.example/a.mp3' } } })
+      )
+    ).toThrow(/key de mídia inválida/);
+    expect(() => parseMusicPlaylist(manifest({ order: ['nope'] }))).toThrow(/missing id/);
   });
 });
 

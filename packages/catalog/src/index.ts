@@ -112,6 +112,7 @@ export {
   parseColagensManifest,
   parseDirectoryManifest,
   parseMusicManifest,
+  parseMusicPlaylist,
   parseShowcaseCase,
   type ResolvedShowcaseCase,
   SHOWCASE_LOCALIZED_PATHS,

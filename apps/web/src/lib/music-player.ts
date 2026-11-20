@@ -12,7 +12,7 @@ import {
   getManifestBaseUrl,
   type MusicManifest,
   type MusicTrack,
-  parseMusicManifest,
+  parseMusicPlaylist,
   resolveMediaUrl,
 } from '@gabi/catalog';
 import { labelWithVisibleText } from './label-in-name';
@@ -70,7 +70,7 @@ export async function fetchMusicManifest(
     if (!res.ok) {
       return null;
     }
-    return parseMusicManifest(await res.json());
+    return parseMusicPlaylist(await res.json());
   } catch {
     return null;
   }

@@ -215,6 +215,34 @@ test.describe('Admin Música (/admin/music), tabela + modal (#413)', () => {
     await expect(field).toBeFocused();
   });
 
+  test('"Enviar faixa" pelo teclado: Tab chega ao envio, com foco visível, e Enter abre o seletor (#466)', async ({
+    page,
+  }) => {
+    await mockMusicApi(page, musicFixture);
+    // A espera pelo seletor entra antes de tudo: o Playwright liga a interceptação do seletor de
+    // arquivo de forma assíncrona ao ganhar o primeiro ouvinte, e um Enter logo depois ainda podia
+    // abrir o seletor nativo, sem o evento (1 em 15 rodadas).
+    const chooser = page.waitForEvent('filechooser');
+    await page.goto('/admin/music');
+    // Quadro pronto: faixas na tabela, R2 lido e nada pendente (como nos outros testes da Música).
+    await expect(rows(page)).toHaveCount(3);
+    await expect(page.locator('[data-r2-status]')).toHaveText('R2 conectado');
+    await expect(page.locator('[data-save-status]')).toHaveText('Sem alterações.');
+    const input = page.locator('[data-upload-input]');
+    await expect(input).toBeEnabled();
+
+    // Do "Reprodução", o próximo Tab é o envio (o Salvar sem alterações está desabilitado).
+    await modeSelect(page).focus();
+    await page.keyboard.press('Tab');
+    // O campo é visualmente oculto: o contorno do foco aparece no rótulo, que é o botão visível.
+    await expect(page.locator('label.board__upload')).toHaveCSS('outline-style', 'solid');
+
+    await expect(input).toBeFocused();
+    await page.keyboard.press('Enter');
+    await (await chooser).setFiles({ name: 'nova.mp3', mimeType: 'audio/mpeg', buffer: SILENCE });
+    await expect(rows(page)).toHaveCount(4);
+  });
+
   test('uploads tracks, reads the duration and saves the playlist', async ({ page }) => {
     const calls = await mockMusicApi(page, null);
     await page.goto('/admin/music');

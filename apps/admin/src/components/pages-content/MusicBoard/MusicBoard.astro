@@ -22,7 +22,14 @@ import DataTable from '@ui/DataTable/DataTable.astro';
       </label>
       <label class="board__btn board__upload">
         Enviar faixa
-        <input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" multiple data-upload-input disabled />
+        <input
+          type="file"
+          class="visually-hidden"
+          accept="audio/mpeg,audio/ogg,.mp3,.ogg"
+          multiple
+          data-upload-input
+          disabled
+        />
       </label>
       <button type="button" class="board__btn board__btn--primary" data-action="save" disabled>Salvar</button>
     </div>

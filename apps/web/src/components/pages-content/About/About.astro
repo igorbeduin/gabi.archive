@@ -298,8 +298,12 @@ const t = ui(Astro.locals.locale);
         column-gap: figma-u(24);
       }
 
+      // Nome que quebra de linha: a continuação recua, para não parecer outro
+      // cliente (#468).
       &__clients--two-columns &__list > li {
         break-inside: avoid;
+        padding-left: 1em;
+        text-indent: -1em;
       }
 
       &__branding &__list {
@@ -311,7 +315,8 @@ const t = ui(Astro.locals.locale);
         margin-left: figma-u(9);
       }
 
-      // Texto em y ~1015 no quadro: 31 px da borda de baixo, com a linha de 34 px.
+      // Texto em y ~1011 no quadro com a Archivo Narrow (#351): 31 px da borda de
+      // baixo, com a linha de 38 px.
       &__footer {
         left: figma-u(37);
         right: figma-u(37);

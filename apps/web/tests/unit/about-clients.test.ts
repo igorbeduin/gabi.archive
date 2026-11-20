@@ -11,7 +11,8 @@ import { CLIENTS_ONE_COLUMN_MAX, clientColumns } from '../../src/lib/about-clien
 /**
  * #359 — no quadro do Figma do `/about` (desktop), a lista de Clientes passa a duas colunas
  * acima de N clientes, para não passar por baixo do rodapé. Com os 23 de hoje, uma coluna.
- * A geometria (nenhum item cruza o rodapé) está no `about-figma-layout.spec.ts`.
+ * A geometria (N cabem em uma coluna, N+1 não caberiam e nenhum item cruza o rodapé) está no
+ * `about-figma-layout.spec.ts`; aqui o valor de N não é fixado, só a troca de classe (#468).
  */
 const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');
 const stored = JSON.parse(readFileSync(join(DB_DIR, 'site.json'), 'utf8'));
@@ -34,10 +35,6 @@ beforeAll(async () => {
 });
 
 describe('clientColumns', () => {
-  it('N sai do quadro do Figma: 23 clientes cabem em uma coluna', () => {
-    expect(CLIENTS_ONE_COLUMN_MAX).toBe(23);
-  });
-
   it('uma coluna até N, duas acima', () => {
     expect(clientColumns(0)).toBe(1);
     expect(clientColumns(CLIENTS_ONE_COLUMN_MAX)).toBe(1);

@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import { CLIENTS_ONE_COLUMN_MAX } from '../../src/lib/about-clients';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -58,7 +59,7 @@ test.describe('Sobre mim como no Figma (#353)', () => {
     await expect(jobs.locator('.about-panel__job-title').first()).toHaveCSS('font-weight', '700');
 
     const footer = page.locator('.about-panel__footer');
-    await expectAt(footer.locator('> *').first(), 37, 1015);
+    await expectAt(footer.locator('> *').first(), 37, 1011);
     await expect(footer).toHaveCSS('font-size', '28px');
 
     await expect(page.locator('.about-panel__rule')).toHaveCount(0);
@@ -66,9 +67,11 @@ test.describe('Sobre mim como no Figma (#353)', () => {
 
   // #359: a lista de Clientes não passa por baixo do rodapé. O SSR liga a classe de duas
   // colunas acima de N (`@lib/about-clients`, provado em `tests/unit/about-clients.test.ts`); o
-  // banco dos E2E tem 23 clientes, então o caso N+1 acrescenta um item e a classe no DOM.
+  // banco dos E2E tem 23 clientes, então os casos com outra contagem refazem a lista no DOM.
+  // #468: N é o máximo de verdade (N cabem em uma coluna e N+1 não caberiam) e, em duas colunas,
+  // a continuação de um nome que quebra recua.
   for (const path of ['/about', '/en/about']) {
-    test(`Clientes em uma coluna com 23 e em duas com N+1, sem cruzar o rodapé (${path})`, async ({
+    test(`Clientes em uma coluna até N e em duas com N+1, sem cruzar o rodapé (${path})`, async ({
       page,
     }) => {
       await page.goto(path);
@@ -85,32 +88,74 @@ test.describe('Sobre mim como no Figma (#353)', () => {
             bottom: Math.max(...boxes.map((box) => box.bottom)),
           };
         });
+      // Refaz a lista com `count` clientes, repetindo os nomes do banco, e liga ou não as duas
+      // colunas. Clones de um item do SSR, para levar o atributo de escopo do CSS do Astro.
+      const fill = (count: number, twoColumns: boolean, extra?: string) =>
+        clients.evaluate(
+          (element, args) => {
+            const list = element.querySelector('ul');
+            const template = list?.firstElementChild;
+            if (!list || !template) {
+              throw new Error('lista de Clientes vazia');
+            }
+            const names = [...list.children].map((li) => li.textContent ?? '');
+            const lis = Array.from({ length: args.count }, (_, i) => {
+              const li = template.cloneNode() as HTMLElement;
+              li.textContent =
+                args.extra && i === args.count - 1 ? args.extra : names[i % names.length];
+              return li;
+            });
+            list.replaceChildren(...lis);
+            element.classList.toggle('about-panel__clients--two-columns', args.twoColumns);
+          },
+          { count, twoColumns, extra }
+        );
 
       await expect(items).toHaveCount(23);
       await expect(clients).not.toHaveClass(/about-panel__clients--two-columns/);
-      const oneColumn = await layout();
-      expect(oneColumn.columns).toBe(1);
+      const ssr = await layout();
+      expect(ssr.columns).toBe(1);
       // A folga de ~24 px da decisão do dono.
-      expect(oneColumn.bottom).toBeLessThanOrEqual((await footerTop()) - 20);
+      expect(ssr.bottom).toBeLessThanOrEqual((await footerTop()) - 20);
 
-      await clients.evaluate((element) => {
-        // Clone de um item do SSR, para levar o atributo de escopo do CSS do Astro.
-        const list = element.querySelector('ul');
-        const extra = list?.lastElementChild?.cloneNode() as HTMLElement | undefined;
-        if (!list || !extra) {
-          throw new Error('lista de Clientes vazia');
-        }
-        extra.textContent = 'Casa de Biscoitos Mineiros Extra, Brasil';
-        list.append(extra);
-        element.classList.add('about-panel__clients--two-columns');
-      });
-      await expect(items).toHaveCount(24);
+      // N cabem em uma coluna; N+1 já não caberiam (passam da folga de 24 px).
+      await fill(CLIENTS_ONE_COLUMN_MAX, false);
+      const atMax = await layout();
+      expect(atMax.columns).toBe(1);
+      expect(atMax.bottom).toBeLessThanOrEqual((await footerTop()) - 20);
+      await fill(CLIENTS_ONE_COLUMN_MAX + 1, false);
+      const overMax = await layout();
+      expect(overMax.columns).toBe(1);
+      expect(overMax.bottom).toBeGreaterThan((await footerTop()) - 24);
+
+      // N+1 em duas colunas, com um nome longo no fim.
+      await fill(CLIENTS_ONE_COLUMN_MAX + 1, true, 'Casa de Biscoitos Mineiros Extra, Brasil');
+      await expect(items).toHaveCount(CLIENTS_ONE_COLUMN_MAX + 1);
       const twoColumns = await layout();
       expect(twoColumns.columns).toBe(2);
       expect(twoColumns.bottom).toBeLessThan(await footerTop());
       // As duas colunas ficam na largura da coluna de Clientes (até antes de Branding, x 1495).
       const listBox = await clients.locator('ul').boundingBox();
       expect((listBox?.x ?? 0) + (listBox?.width ?? 0)).toBeLessThanOrEqual(1435 + TOLERANCE);
+
+      // Nome que quebra: as linhas de continuação começam à direita da primeira (recuo de
+      // 1em = 24 px), para não parecerem outro cliente.
+      const wrapped = await items.evaluateAll((lis) =>
+        lis.flatMap((li) => {
+          const range = document.createRange();
+          range.selectNodeContents(li);
+          const lines = [...range.getClientRects()];
+          if (lines.length < 2) {
+            return [];
+          }
+          const first = lines[0]?.left ?? 0;
+          return [Math.min(...lines.slice(1).map((line) => line.left)) - first];
+        })
+      );
+      expect(wrapped.length).toBeGreaterThan(0);
+      for (const indent of wrapped) {
+        expect(indent).toBeGreaterThanOrEqual(20);
+      }
     });
   }
 

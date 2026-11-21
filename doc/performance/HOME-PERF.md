@@ -179,4 +179,6 @@ Not configured in this Cursor workspace. To add:
 }
 ```
 
-Existing script: `npm run audit:lighthouse` (requires `build` + `preview`).
+Existing script: `npm run audit:lighthouse -w @gabi/web` (requires `build` + `preview`). It measures
+mobile and desktop, 3 runs per route (median), and writes `docs/performance/lighthouse-baseline.{md,json}`
+at the repo root (#551).

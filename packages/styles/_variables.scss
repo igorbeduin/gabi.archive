@@ -38,6 +38,12 @@ $nav-flower-icon-size:   120px;
 $nav-trigger-padding:    8px;
 $nav-flower-clearance:   16px;
 $nav-flower-reserve:     calc(#{$gutter} + #{$nav-flower-icon-size} + 2 * #{$nav-trigger-padding} + #{$nav-flower-clearance});
+// Folga do topo do Contato (#266, #472): o card "Let's talk!" é centrado na altura entre esta folga e
+// o `$gutter` de baixo, então nada dele começa perto do canto da flor, e a folga fica 56 px abaixo da
+// área reservada (a posição do card desde a #266; a área inteira desceria o card ~28 px). Deriva da
+// área: se a flor mudar de tamanho, o Contato acompanha.
+$contato-flower-compensation: 56px;
+$contato-top-padding: calc(#{$nav-flower-reserve} - #{$contato-flower-compensation});
 // Menu aberto (#355): a linha de itens ocupa uma faixa de 136 de altura em 1920
 // (Figma). Com os 7 itens do site (o Figma mostra 5), a letra cresce só até a
 // linha caber na tela.

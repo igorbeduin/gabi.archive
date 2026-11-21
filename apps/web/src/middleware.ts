@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import {
   bucketDbReader,
   createDb,
+  DbDocumentInvalidError,
   DbDocumentMissingError,
   DbUnavailableError,
   httpDbReader,
@@ -75,7 +76,13 @@ export const onRequest = defineMiddleware((context, next) => {
       }
       return response;
     } catch (err) {
-      if (err instanceof DbUnavailableError || err instanceof DbDocumentMissingError) {
+      // Documento inválido (#475) também: existe, só está quebrado, e o conserto é do dono. O log
+      // diz o documento e os campos, sem valores (`DbDocumentInvalidError`).
+      if (
+        err instanceof DbUnavailableError ||
+        err instanceof DbDocumentMissingError ||
+        err instanceof DbDocumentInvalidError
+      ) {
         console.error(err);
         return new Response(UNAVAILABLE_HTML, {
           status: 503,
@@ -102,5 +109,6 @@ export const onRequest = defineMiddleware((context, next) => {
   );
 });
 
-// Sem conteúdo do mirror: se o R2 não responde, o site diz isso (#48).
+// Sem conteúdo do mirror: se o R2 não responde, ou o documento está ausente ou inválido, o site
+// diz isso (#48, #475).
 const UNAVAILABLE_HTML = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>gabi.archive</title><style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f2f2f2;color:#1a1a1a;font:16px/1.4 system-ui,sans-serif;text-align:center}</style></head><body><p>O site está fora do ar por um instante.<br>Volte em alguns segundos.</p></body></html>`;

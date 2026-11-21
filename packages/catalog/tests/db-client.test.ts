@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import {
   bucketDbReader,
   createDb,
+  DbDocumentInvalidError,
   DbDocumentMissingError,
   type DbReader,
   DbUnavailableError,
@@ -85,6 +87,95 @@ describe('createDb', () => {
     const db = createDb(reader);
     await expect(db.site()).rejects.toBeInstanceOf(DbUnavailableError);
     expect((await db.site()).site.name).toBeTruthy();
+  });
+});
+
+/** Valor posto no campo inválido: não pode aparecer em nada que o erro leva para o log (#475). */
+const SENTINEL = 'sentinela-475-vazamento';
+
+/** Tudo o que um `console.error(err)` pode escrever: mensagem, stack e campos próprios. */
+function loggable(err: unknown): string {
+  const error = err as Error & { cause?: unknown };
+  return [error.message, error.stack, JSON.stringify(error), String(error.cause ?? '')].join('\n');
+}
+
+async function invalidError(promise: Promise<unknown>): Promise<DbDocumentInvalidError> {
+  const err = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason
+  );
+  expect(err).toBeInstanceOf(DbDocumentInvalidError);
+  return err as DbDocumentInvalidError;
+}
+
+describe('documento inválido (#475)', () => {
+  it('um case fora do schema vira DbDocumentInvalidError com documento e campo, sem o valor', async () => {
+    const langart = fixture('showcase/langart.json') as { media: unknown[] };
+    const db = createDb(
+      fixtureReader({
+        'showcase/langart.json': {
+          ...langart,
+          media: [...langart.media, { type: 'text', text: `${SENTINEL} `.repeat(200) }],
+        },
+      })
+    );
+    const err = await invalidError(db.showcase('langart'));
+    expect(err.name).toBe('DbDocumentInvalidError');
+    expect(err.documentPath).toBe('showcase/langart.json');
+    expect(err.fields).toEqual([{ path: 'media[1].text', code: expect.any(String) }]);
+    expect(err.message).toContain('"showcase/langart.json"');
+    expect(err.message).toContain('media[1].text');
+    expect(err.cause).toBeUndefined();
+    expect(loggable(err)).not.toContain(SENTINEL);
+    // os outros documentos seguem legíveis na mesma instância
+    expect((await db.showcase('a-leste'))?.slug).toBe('a-leste');
+  });
+
+  it('vale para o site.json pela mesma via', async () => {
+    const site = fixture('site.json') as object;
+    const db = createDb(fixtureReader({ 'site.json': { ...site, site: SENTINEL } }));
+    const err = await invalidError(db.site());
+    expect(err.documentPath).toBe('site.json');
+    expect(err.fields).toEqual([{ path: 'site', code: 'invalid_type' }]);
+    expect(loggable(err)).not.toContain(SENTINEL);
+  });
+
+  it('vale para um catálogo', async () => {
+    const colagens = fixture('colagens.manifest.json') as object;
+    const db = createDb(
+      fixtureReader({ 'colagens.manifest.json': { ...colagens, items: SENTINEL } })
+    );
+    const err = await invalidError(db.catalog('colagens'));
+    expect(err.documentPath).toBe('colagens.manifest.json');
+    expect(err.fields.map((field) => field.path)).toEqual(['items']);
+    expect(loggable(err)).not.toContain(SENTINEL);
+  });
+
+  it('a regra de consistência do índice (slug duplicado) não leva o slug para a mensagem', async () => {
+    const index = fixture('db.json') as { projects: Record<string, unknown>[] };
+    const twin = { ...index.projects[0], slug: SENTINEL, path: `showcase/${SENTINEL}.json` };
+    const db = createDb(fixtureReader({ 'db.json': { ...index, projects: [twin, twin] } }));
+    const err = await invalidError(db.showcase('langart'));
+    expect(err.documentPath).toBe('db.json');
+    expect(err.fields).toEqual([{ path: '(documento)', code: 'consistency' }]);
+    expect(loggable(err)).not.toContain(SENTINEL);
+  });
+
+  it('chave de registro que não parece id vira * no caminho', () => {
+    const key = `${SENTINEL} <b>`;
+    const parsed = z.record(z.string(), z.number()).safeParse({ [key]: 'x', ok: 'y' });
+    const err = new DbDocumentInvalidError('archive.manifest.json', parsed.error);
+    expect(err.fields.map((field) => field.path).sort()).toEqual(['*', 'ok']);
+    expect(loggable(err)).not.toContain(SENTINEL);
+  });
+
+  it('lista no máximo cinco campos e conta o resto', () => {
+    const parsed = z.array(z.number()).safeParse(Array.from({ length: 7 }, () => SENTINEL));
+    const err = new DbDocumentInvalidError('x.json', parsed.error);
+    expect(err.fields).toHaveLength(7);
+    expect(err.message).toContain('[4] (invalid_type)');
+    expect(err.message).not.toContain('[5]');
+    expect(err.message).toContain('e mais 2');
   });
 });
 

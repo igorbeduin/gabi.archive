@@ -86,7 +86,11 @@ const { caseData } = Astro.props;
   import { stripLocale } from '../../../lib/i18n';
   import { drawShowcaseBackdrop } from '../../../lib/showcase-backdrop';
   import { type Size, showcaseMediaFit } from '../../../lib/showcase-fit';
-  import { bindShowcaseTextScroll, canScrollText } from '../../../lib/showcase-text-scroll';
+  import {
+    bindShowcaseTextScroll,
+    canScrollText,
+    GESTURE_DEAD_ZONE_PX,
+  } from '../../../lib/showcase-text-scroll';
 
   gsap.registerPlugin(Observer);
 
@@ -191,6 +195,8 @@ const { caseData } = Astro.props;
       onUp: () => goToSection(1),
       onDown: () => goToSection(-1),
       ignoreCheck: (event) => textScroll.consumes(event),
+      // Mesma zona morta do texto longo (#477): o arrasto só conta depois de 8 px.
+      dragMinimum: GESTURE_DEAD_ZONE_PX,
       tolerance: 50,
       preventDefault: true,
     });

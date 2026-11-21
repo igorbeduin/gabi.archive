@@ -6,12 +6,24 @@
  * caixa, e o `Observer` ignora o evento (`ignoreCheck` com `consumes`). O gesto inteiro fica com a
  * caixa: quando o texto chega ao fim (ou ao início, subindo), só o gesto seguinte troca de seção.
  * Texto que cabe na tela nunca rola, e o primeiro gesto troca de seção, como antes.
+ *
+ * Refinamentos da #477: o dono do gesto só se decide depois de `GESTURE_DEAD_ZONE_PX` de movimento
+ * (um tremor de 1 px na direção contrária não entrega o gesto ao `Observer`); a roda e o toque sobre
+ * a caixa ficam com o próprio navegador (rolagem suave da roda, inércia do toque, sem
+ * `preventDefault`), e só o arrasto do mouse e o gesto fora da caixa (nas margens da seção) rolam à
+ * mão; o `pointermove` sem o botão principal apertado não rola (ponteiro solto fora da janela).
  */
 
 import { wheelDeltaPixels } from './wheel-gesture';
 
 /** Pausa da roda (ms) que encerra um gesto: a inércia do trackpad chega em intervalos bem menores. */
 export const WHEEL_GESTURE_GAP_MS = 250;
+
+/**
+ * Movimento (px) somado antes de decidir o dono do gesto (#477). O mesmo `dragMinimum` do `Observer`
+ * do Showcase: nenhum dos dois reage antes disso.
+ */
+export const GESTURE_DEAD_ZONE_PX = 8;
 
 /** Folga (px) do fim da rolagem: com zoom, `scrollTop` pode parar numa fração antes do máximo. */
 const SCROLL_EPSILON = 1;
@@ -38,10 +50,18 @@ function wheelPixels(event: WheelEvent): number {
 }
 
 /**
- * Dono de um gesto: `undefined` = ainda não decidido (nenhum movimento), `null` = a navegação entre
- * seções, um elemento = a caixa de texto que o gesto rola.
+ * Um gesto: `owner` `undefined` = ainda não decidido, `null` = a navegação entre seções, um elemento
+ * = a caixa de texto que o gesto rola. `pending` soma o movimento enquanto o dono não se decide.
+ * `reach` guarda, do primeiro evento sobre a caixa, para onde ela ainda rolava: na zona morta o
+ * navegador já pode tê-la rolado até o fim, e o gesto que começou com ela rolável fica com ela.
  */
-type GestureOwner = HTMLElement | null | undefined;
+interface Gesture {
+  owner: HTMLElement | null | undefined;
+  pending: number;
+  reach?: { up: boolean; down: boolean };
+}
+
+const newGesture = (): Gesture => ({ owner: undefined, pending: 0 });
 
 export interface ShowcaseTextScroll {
   /** O evento rolou (ou pertence a um gesto que rola) a caixa de texto: o `Observer` o ignora. */
@@ -68,62 +88,108 @@ export function bindShowcaseTextScroll(
   const now = options.now ?? (() => performance.now());
   const consumed = new WeakSet<Event>();
 
-  let wheelOwner: GestureOwner;
+  let wheel = newGesture();
   let lastWheelAt = Number.NEGATIVE_INFINITY;
-  let dragOwner: GestureOwner;
+  let drag = newGesture();
   let dragY = 0;
   let pressed = false;
 
-  /** A caixa de texto da seção ativa, se o evento veio de dentro dessa seção. */
-  function activeTextBox(target: EventTarget | null): HTMLElement | null {
+  /** A caixa de texto da seção ativa, se o evento veio de dentro dessa seção e ela transborda. */
+  function scrollableTextBox(target: EventTarget | null): HTMLElement | null {
     const section = root.querySelector('.showcase-section--active.showcase-section--text');
     if (!section || !(target instanceof Node) || !section.contains(target)) {
       return null;
     }
-    return section.querySelector<HTMLElement>('.showcase-text');
+    const box = section.querySelector<HTMLElement>('.showcase-text');
+    return box && (canScrollText(box, 1) || canScrollText(box, -1)) ? box : null;
   }
 
-  /** Decide o dono do gesto no primeiro movimento e, se for a caixa, rola e consome o evento. */
-  function step(event: Event, owner: GestureOwner, delta: number): GestureOwner {
-    let next = owner;
-    if (next === undefined && delta !== 0) {
-      const box = activeTextBox(event.target);
-      next = box && canScrollText(box, delta) ? box : null;
+  /**
+   * O navegador rola a caixa sozinho neste evento? Roda e toque com o alvo dentro dela, sim (com a
+   * inércia e a rolagem suave dele); e também o evento que não dá mais para cancelar, porque aí a
+   * rolagem nativa já começou. O arrasto do mouse e o gesto nas margens da seção, não.
+   */
+  function browserScrolls(event: Event, box: HTMLElement): boolean {
+    // Só três tipos chegam aqui: `wheel`, `touchmove` e `pointermove`.
+    if (event.type === 'pointermove') {
+      return false;
     }
-    if (next) {
-      scrollTextBy(next, delta);
-      consumed.add(event);
-      if (event.cancelable) {
-        event.preventDefault();
+    return !event.cancelable || (event.target instanceof Node && box.contains(event.target));
+  }
+
+  /**
+   * Tira o evento do `Observer` e, quando o navegador não rola a caixa por ele, rola `scrollBy` à
+   * mão (0 na zona morta) e cancela o default.
+   */
+  function take(event: Event, box: HTMLElement, scrollBy: number) {
+    consumed.add(event);
+    if (!browserScrolls(event, box)) {
+      scrollTextBy(box, scrollBy);
+      event.preventDefault();
+    }
+  }
+
+  /**
+   * Gesto ainda sem dono: soma o movimento e decide depois da zona morta. Devolve quanto rolar à mão
+   * se a caixa ficou com o gesto agora (o movimento da zona morta junto), ou `null`.
+   */
+  function decide(event: Event, gesture: Gesture, delta: number): number | null {
+    const box = scrollableTextBox(event.target);
+    if (!box) {
+      // Fora do texto ativo, ou texto que cabe na tela: o `Observer` fica com o gesto, como antes.
+      if (delta !== 0) {
+        gesture.owner = null;
       }
+      return null;
     }
-    return next;
+    // Antes de qualquer rolagem do gesto: depois, a nativa da zona morta já mudou o `scrollTop`.
+    gesture.reach ??= { up: canScrollText(box, -1), down: canScrollText(box, 1) };
+    gesture.pending += delta;
+    if (Math.abs(gesture.pending) < GESTURE_DEAD_ZONE_PX) {
+      take(event, box, 0);
+      return null;
+    }
+    const canScroll = gesture.pending > 0 ? gesture.reach.down : gesture.reach.up;
+    gesture.owner = canScroll ? box : null;
+    return gesture.pending;
+  }
+
+  /**
+   * Avança o gesto com o movimento do evento. Enquanto o dono não se decide (zona morta), o evento
+   * fica fora do `Observer` sem rolar nada à mão; decidido pela caixa, o navegador rola ou a caixa
+   * rola à mão e o evento é consumido.
+   */
+  function step(event: Event, gesture: Gesture, delta: number) {
+    const scrollBy = gesture.owner === undefined ? decide(event, gesture, delta) : delta;
+    if (gesture.owner && scrollBy !== null) {
+      take(event, gesture.owner, scrollBy);
+    }
   }
 
   const onWheel = (event: WheelEvent) => {
     const time = now();
     if (time - lastWheelAt > WHEEL_GESTURE_GAP_MS) {
-      wheelOwner = undefined;
+      wheel = newGesture();
     }
     lastWheelAt = time;
-    wheelOwner = step(event, wheelOwner, wheelPixels(event));
+    step(event, wheel, wheelPixels(event));
   };
 
-  /** Começo de um arrasto (toque ou ponteiro): o dono do gesto se decide no primeiro movimento. */
+  /** Começo de um arrasto (toque ou ponteiro): o dono do gesto se decide depois da zona morta. */
   const press = (y: number) => {
     pressed = true;
-    dragOwner = undefined;
+    drag = newGesture();
     dragY = y;
   };
 
   /** Arrastar para cima (y diminui) desce o texto, como a rolagem nativa. */
-  const drag = (event: Event, y: number) => {
+  const move = (event: Event, y: number) => {
     if (!pressed) {
       return;
     }
     const delta = dragY - y;
     dragY = y;
-    dragOwner = step(event, dragOwner, delta);
+    step(event, drag, delta);
   };
 
   const release = () => {
@@ -146,7 +212,7 @@ export function bindShowcaseTextScroll(
             ((event: TouchEvent) => {
               const touch = event.touches[0];
               if (touch) {
-                drag(event, touch.clientY);
+                move(event, touch.clientY);
               }
             }) as EventListener,
           ],
@@ -162,19 +228,32 @@ export function bindShowcaseTextScroll(
               }
             }) as EventListener,
           ],
-          ['pointermove', ((event: PointerEvent) => drag(event, event.clientY)) as EventListener],
+          [
+            'pointermove',
+            ((event: PointerEvent) => {
+              // Botão principal solto (o `pointerup` caiu fora da janela, #477): o arrasto acabou.
+              if (!(event.buttons & 1)) {
+                release();
+                return;
+              }
+              move(event, event.clientY);
+            }) as EventListener,
+          ],
           ['pointerup', release],
           ['pointercancel', release],
         ];
 
   // Captura na janela, o primeiro ponto do caminho do evento: roda antes dos listeners do
-  // `Observer` (na janela e no documento). `passive: false` para o `preventDefault` valer.
+  // `Observer` (o do arrasto fica no documento, em captura, então a raiz do Showcase chegaria tarde,
+  // #477). Só os de movimento cancelam (`passive: false`, para o `preventDefault` da rolagem à mão
+  // valer); começo e fim do gesto são passivos.
   const listeners: Array<[string, EventListener]> = [
     ['wheel', onWheel as EventListener],
     ...dragListeners,
   ];
   for (const [type, listener] of listeners) {
-    window.addEventListener(type, listener, { capture: true, passive: false });
+    const passive = !(type === 'wheel' || type.endsWith('move'));
+    window.addEventListener(type, listener, { capture: true, passive });
   }
 
   return {

@@ -49,3 +49,12 @@ O resto são escolhas da implementação, não do dono:
 - Durante a animação entre seções, as teclas não fazem nada (o default segue cancelado): senão a tecla segurada rolaria o texto da seção que ainda está entrando.
 - Alt, Ctrl e Meta, Shift fora do espaço e o foco num controle dentro da raiz deixam a tecla com o navegador.
 - O foco fica na raiz, e a seção nova é a única visível (as outras ficam com `visibility: hidden`, fora da árvore de acessibilidade).
+
+## Atualização (21/11/2026, #477)
+
+Refinamentos do gesto no texto longo da #370 (`apps/web/src/lib/showcase-text-scroll.ts`), com a opção (a) da triagem do dono (18/11/2026) para a rolagem:
+
+- **Rolagem nativa:** a roda e o toque sobre a caixa ficam com o navegador (sem `preventDefault`), com a rolagem suave da roda e a inércia do toque; o `Observer` só ignora o evento (`ignoreCheck`). Com o `Observer` ligado (`data-showcase-bound`), a caixa tem `overscroll-behavior: contain`; com movimento reduzido nada muda. Continuam rolando à mão o arrasto do mouse (o navegador não rola por ele) e o gesto nas margens da seção de texto, fora da caixa. O teclado segue como na #371.
+- **Zona morta:** o dono do gesto (a caixa ou o `Observer`) só se decide depois de 8 px somados (`GESTURE_DEAD_ZONE_PX`, também o `dragMinimum` do `Observer`); um tremor de 1 px na direção contrária no início ou no fim do texto não troca mais de seção.
+- **Ponteiro preso:** `pointermove` sem o botão principal (`buttons & 1`) encerra o arrasto em vez de rolar.
+- **Listeners na janela:** continuam em captura na janela, porque o `Observer` ouve o arrasto no documento em captura e um listener na raiz rodaria depois dele; só os de movimento (`wheel`, `touchmove`, `pointermove`) são não passivos. O Lighthouse do case no celular (laboratório) não mudou: TBT ~0 ms antes e depois.

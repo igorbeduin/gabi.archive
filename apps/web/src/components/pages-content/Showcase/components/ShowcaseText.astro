@@ -48,6 +48,13 @@ const paragraphs = text
       margin-inline: $gutter;
     }
 
+    // Com o `Observer` ligado, o navegador rola a caixa (#477): no fim do texto, a rolagem não passa
+    // para a página (nem puxa o "recarregar" do celular). Com movimento reduzido, a página rola
+    // sozinha e a caixa continua passando a rolagem para ela.
+    :global(.showcase-layout[data-showcase-bound]) & {
+      overscroll-behavior: contain;
+    }
+
     &__title {
       margin: 0;
       font-size: 1em;

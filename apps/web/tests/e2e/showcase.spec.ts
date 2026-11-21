@@ -289,6 +289,36 @@ test.describe('Showcase long text (#370)', () => {
     );
   }
 
+  /**
+   * Passa a anotar se cada evento `type` chegou cancelado ao fim do caminho (bolha na janela, depois
+   * do `Observer`). Devolve a função que entrega (e zera) o que foi anotado. Desde a #477, a roda e o
+   * toque sobre a caixa do texto ficam com o navegador: nenhum deles é cancelado.
+   */
+  async function recordPrevented(page: Page, type: 'wheel' | 'touchmove') {
+    await page.evaluate((eventType) => {
+      const log: boolean[] = [];
+      (window as unknown as { __prevented: boolean[] }).__prevented = log;
+      window.addEventListener(eventType, (event) => log.push(event.defaultPrevented), {
+        passive: true,
+      });
+    }, type);
+    return () =>
+      page.evaluate(() => (window as unknown as { __prevented: boolean[] }).__prevented.splice(0));
+  }
+
+  /**
+   * Relógio dos toques do CDP (`timestamp`, em s): nunca volta, mesmo com o `touchEnd` datado no
+   * futuro, e cada gesto reserva `span` s. Parte da hora real, para não ficar para trás dela.
+   */
+  function touchClock(span = 0.4) {
+    let last = 0;
+    return () => {
+      const t0 = Math.max(last, Date.now() / 1000);
+      last = t0 + span;
+      return t0;
+    };
+  }
+
   /** Pausa sem roda que encerra o gesto da roda (`WHEEL_GESTURE_GAP_MS`): o próximo é outro gesto. */
   async function endWheelGesture(page: Page) {
     const pause = WHEEL_GESTURE_GAP_MS + 150;
@@ -359,11 +389,16 @@ test.describe('Showcase long text (#370)', () => {
       );
       await endWheelGesture(page);
 
+      const prevented = await recordPrevented(page, 'wheel');
       const gestures = await readText(page, sections.nth(1), box, 1, () =>
         page.mouse.wheel(0, 120)
       );
       expect(gestures).toBeGreaterThan(1);
       await expect(box.locator('.showcase-text__paragraph').last()).toBeInViewport();
+      // A roda sobre a caixa rolou pelo navegador (#477), sem `preventDefault`.
+      const wheels = await prevented();
+      expect(wheels.length).toBeGreaterThan(0);
+      expect(wheels).not.toContain(true);
 
       await endWheelGesture(page);
       await page.mouse.wheel(0, 120);
@@ -437,27 +472,42 @@ test.describe('Showcase long text (#370)', () => {
       // 300 px durava quase 2 s com a máquina carregada; a troca de seção acaba em ~1,1 s e o
       // Observer (`tolerance: 50`) dispara outro `onUp`/`onDown` a cada 50 px do mesmo arrasto depois
       // disso, então um swipe lento pulava o texto (capa → imagem). Com um passo só, o arrasto soma
-      // 300 px de uma vez: um `onUp`/`onDown` por swipe, em qualquer velocidade da máquina, e a caixa
-      // do texto rola os mesmos 300 px de antes.
+      // 300 px de uma vez: um `onUp`/`onDown` por swipe, em qualquer velocidade da máquina.
+      // Desde a #477 o navegador rola a caixa, com inércia: o dedo fica parado 300 ms antes de soltar
+      // (no `timestamp` do CDP, sem esperar de verdade), a inércia some, e cada swipe lê ~300 px do
+      // texto (menos a folga do toque do Chrome), sem chegar ao fim de uma vez.
+      const nextT0 = touchClock();
       const swipe = async (fromY: number, toY: number) => {
+        const t0 = nextT0();
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart',
           touchPoints: [{ x, y: fromY }],
+          timestamp: t0,
         });
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [{ x, y: toY }],
+          timestamp: t0 + 0.05,
         });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+          timestamp: t0 + 0.35,
+        });
       };
       const swipeUp = () => swipe(600, 300);
       const swipeDown = () => swipe(300, 600);
 
       const { sections, box } = await openLongText(page, swipeUp);
 
+      const prevented = await recordPrevented(page, 'touchmove');
       const gestures = await readText(page, sections.nth(1), box, 1, swipeUp);
       expect(gestures).toBeGreaterThan(1);
       await expect(box.locator('.showcase-text__paragraph').last()).toBeInViewport();
+      // O toque sobre a caixa rolou pelo navegador (#477), sem `preventDefault`.
+      const moves = await prevented();
+      expect(moves.length).toBeGreaterThan(0);
+      expect(moves).not.toContain(true);
 
       await swipeUp();
       await expect(sections.nth(2)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
@@ -471,6 +521,38 @@ test.describe('Showcase long text (#370)', () => {
 
       await swipeDown();
       await expect(sections.nth(0)).toHaveClass(/showcase-section--active/, { timeout: 3000 });
+    });
+
+    test('a flick keeps the long text moving after the finger lifts (native inertia)', async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'touch via CDP');
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type: string, y: number | null, timestamp: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type: type as 'touchStart' | 'touchMove' | 'touchEnd',
+          touchPoints: y === null ? [] : [{ x: 195, y }],
+          timestamp,
+        });
+      const nextT0 = touchClock();
+      const { sections, box } = await openLongText(page, async () => {
+        const t0 = nextT0();
+        await touch('touchStart', 600, t0);
+        await touch('touchMove', 300, t0 + 0.05);
+        await touch('touchEnd', null, t0 + 0.35);
+      });
+
+      // Peteleco de 100 px em 32 ms (`timestamp` do CDP): o dedo sai em movimento.
+      const t0 = nextT0();
+      await touch('touchStart', 500, t0);
+      await touch('touchMove', 450, t0 + 0.016);
+      await touch('touchMove', 400, t0 + 0.032);
+      await touch('touchEnd', null, t0 + 0.04);
+
+      // Com a inércia do navegador, a caixa anda bem mais que o dedo, e a seção não troca.
+      await expect.poll(async () => (await scrollState(box)).top).toBeGreaterThan(200);
+      await expect(sections.nth(1)).toHaveClass(/showcase-section--active/);
     });
   });
 });

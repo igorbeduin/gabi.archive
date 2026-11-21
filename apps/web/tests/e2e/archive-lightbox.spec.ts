@@ -15,8 +15,7 @@ test.describe('Archive lightbox', () => {
       throw new Error('missing data-archive-title');
     }
 
-    // force: flor do menu pode interceptar o centro do primeiro item.
-    await item.click({ force: true });
+    await item.click();
 
     const dialog = page.locator('[data-archive-lightbox]');
     await expect(dialog).toBeVisible();
@@ -51,13 +50,13 @@ test.describe('Archive lightbox', () => {
     await close.click();
     await expect(dialog).toHaveJSProperty('open', false);
 
-    await item.click({ force: true });
+    await item.click();
     await expect(dialog).toHaveJSProperty('open', true);
     // Clique no backdrop (o próprio <dialog>, fora do shell).
     await dialog.click({ position: { x: 4, y: 4 } });
     await expect(dialog).toHaveJSProperty('open', false);
 
-    await item.click({ force: true });
+    await item.click();
     await expect(dialog).toHaveJSProperty('open', true);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveJSProperty('open', false);
@@ -70,7 +69,7 @@ test.describe('Archive lightbox', () => {
     }) => {
       await page.emulateMedia({ reducedMotion });
       await page.goto('/archive');
-      await page.locator('[data-archive-set] [data-archive-item]').first().click({ force: true });
+      await page.locator('[data-archive-set] [data-archive-item]').first().click();
 
       const dialog = page.locator('[data-archive-lightbox]');
       await expect(dialog).toHaveJSProperty('open', true);
@@ -113,7 +112,7 @@ test.describe('Archive lightbox', () => {
     }) => {
       await page.emulateMedia({ reducedMotion });
       await page.goto('/archive');
-      await page.locator('[data-archive-set] [data-archive-item]').first().click({ force: true });
+      await page.locator('[data-archive-set] [data-archive-item]').first().click();
 
       const dialog = page.locator('[data-archive-lightbox]');
       await expect(dialog).toHaveJSProperty('open', true);

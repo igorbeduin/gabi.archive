@@ -57,9 +57,9 @@ test.describe('Archive item proportions (M6-04)', () => {
     });
 
     expect(metrics.trackPaddingTop).toBe('0px');
-    // Centro vertical: respiros superior e inferior próximos (tolerância
-    // larga — a flor do menu sobrepõe o topo sem entrar no fluxo).
-    expect(Math.abs(metrics.spaceAbove - metrics.spaceBelow)).toBeLessThan(80);
+    // Centro vertical: respiros superior e inferior iguais (a flor do menu é
+    // fixa, fora do fluxo, e não desloca o trilho; #364, #473).
+    expect(Math.abs(metrics.spaceAbove - metrics.spaceBelow)).toBeLessThan(2);
   });
 });
 
@@ -82,7 +82,7 @@ test.describe('Archive tooltip (M6-04)', () => {
       .and(page.locator(`[data-archive-title="${longestTitle}"]`))
       .first();
     await expect(longItem).toBeVisible();
-    await longItem.hover({ force: true });
+    await longItem.hover();
     await expect
       .poll(() =>
         longItem.locator('.archive-item__tooltip').evaluate((el) => getComputedStyle(el).opacity)
@@ -106,7 +106,7 @@ test.describe('Archive tooltip (M6-04)', () => {
       .locator('[data-archive-set] .archive-gallery__row--bottom .archive-item')
       .first();
     const tooltip = bottomItem.locator('.archive-item__tooltip');
-    await bottomItem.hover({ force: true });
+    await bottomItem.hover();
     await expect.poll(() => tooltip.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
 
     const metrics = await page.evaluate(() => {
@@ -142,8 +142,7 @@ test.describe('Archive tooltip (M6-04)', () => {
     const tooltip = item.locator('.archive-item__tooltip');
     const tipOpacity = () => tooltip.evaluate((el) => getComputedStyle(el).opacity);
 
-    // force: a flor do menu pode interceptar o centro do primeiro item.
-    await item.hover({ force: true });
+    await item.hover();
     await expect.poll(tipOpacity).toBe('1');
 
     // Sai do hover → some (não fica “selecionado”).
@@ -151,7 +150,7 @@ test.describe('Archive tooltip (M6-04)', () => {
     await expect.poll(tipOpacity).toBe('0');
 
     // Click no item e depois sai do hover → não gruda a etiqueta.
-    await item.click({ force: true });
+    await item.click();
     await page.mouse.move(0, 0);
     await expect.poll(tipOpacity).toBe('0');
   });

@@ -59,13 +59,13 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-me
     await expect(item).toBeVisible();
 
     // Hover no primeiro item exibe a tooltip com data e título
-    await item.hover({ force: true });
+    await item.hover();
     const tooltip = item.locator('.archive-item__tooltip');
     await expect(tooltip).toBeVisible();
     await expect(tooltip.locator('.archive-item__title')).toBeVisible();
 
     // Clique abre o lightbox com a imagem do R2
-    await item.click({ force: true });
+    await item.click();
     const dialog = page.locator('[data-archive-lightbox]');
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveJSProperty('open', true);

@@ -91,7 +91,7 @@ test.describe('Captura da baseline visual', () => {
     await closeMenu(page);
 
     const firstItem = page.locator('.archive-item').first();
-    await firstItem.hover({ force: true });
+    await firstItem.hover();
     // O tooltip aparece por opacidade (transição CSS), não por display.
     await expect(firstItem.locator('.archive-item__tooltip')).toHaveCSS('opacity', '1');
     await shoot(page, '07-archive-detalhe-tooltip');

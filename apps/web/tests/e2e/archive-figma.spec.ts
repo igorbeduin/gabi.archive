@@ -87,7 +87,7 @@ test.describe('Acervo como no Figma (#356)', () => {
     const tag = item.locator('.archive-item__tooltip');
     await expect(tag).toHaveCSS('opacity', '0');
 
-    await item.hover({ force: true });
+    await item.hover();
     await expect.poll(() => tag.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
 
     const style = await tag.evaluate((el) => {

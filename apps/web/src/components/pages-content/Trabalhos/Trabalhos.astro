@@ -87,6 +87,25 @@ const t = ui(Astro.locals.locale);
       & :global(.project-card__label) {
         line-height: 1;
       }
+
+      // Lista maior que a tela (#469, decisão do dono de 18/11/2026): só a lista
+      // rola, dentro da própria área; a página e o fundo do hover (fixo) ficam
+      // parados, e a letra e o passo não mudam. Até 3 cases a lista cabe em
+      // qualquer tela do desktop (termina em y 1024 do quadro), e nada muda. Com
+      // 4 ou mais, a área vira rolável (em 16:9 a 4ª linha já passaria da borda;
+      // em telas mais altas, como 16:10, ela cabe e não há o que rolar).
+      // `contain: layout`: o que passa da linha de 140 (a caixa da letra
+      // pixelada, a linha do texto) conta como tinta e não estica a rolagem.
+      // `scroll-margin-block`: o foco que rola a lista deixa o anel inteiro (2 px
+      // a 3 px da linha) à vista.
+      &:has(> :global(.video-hover-trigger:nth-of-type(4))) {
+        overflow: hidden auto;
+
+        > :global(.video-hover-trigger) {
+          contain: layout;
+          scroll-margin-block: 0.5rem;
+        }
+      }
     }
   }
 </style>

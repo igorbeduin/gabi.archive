@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { growList } from './fixtures/directory';
 import { settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
@@ -9,17 +9,6 @@ import { expect, test } from './fixtures/test';
  * continua na tela e nada a cobre, com 3 cases (o fixture) e com 5 (duas linhas a mais,
  * clonadas no DOM: a lista é só CSS), em 1920 × 1080 e em telas menores, em que o quadro encolhe.
  */
-
-/** Acrescenta cópias da última linha até a lista ter `count` linhas. */
-async function growList(page: Page, count: number): Promise<void> {
-  await page.locator('.directory').evaluate((list, n) => {
-    const rows = list.querySelectorAll(':scope > .video-hover-trigger');
-    const last = rows[rows.length - 1];
-    for (let i = rows.length; i < n; i++) {
-      list.appendChild(last.cloneNode(true));
-    }
-  }, count);
-}
 
 const VIEWPORTS = [
   { width: 1920, height: 1080 },

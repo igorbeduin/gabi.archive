@@ -40,6 +40,7 @@ import {
   moveInDialog,
   type RetryPending,
   refocusFileField,
+  refreshRow,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -207,13 +208,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     }
     const position = new Map(current.order.map((id, index) => [id, index + 1]));
     const rows = visibleIds()
-      .map((id) =>
-        colagensRowMarkup(
-          current.items[id] as ColagensItem,
-          position.get(id) ?? 0,
-          id === selectedId
-        )
-      )
+      .map((id) => rowMarkup(current, id, position.get(id) ?? 0))
       .join('');
     listEl.innerHTML = dataTableMarkup({
       caption: 'Peças das Colagens, na ordem do catálogo',
@@ -223,9 +218,31 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     });
   }
 
+  /** A linha da peça `id`: a mesma na tabela inteira e na troca só da linha aberta (#593). */
+  function rowMarkup(current: ColagensManifest, id: string, position: number): string {
+    return colagensRowMarkup(current.items[id] as ColagensItem, position, id === selectedId);
+  }
+
   /** Tudo o que depende da lista: tabela e Salvar. */
   function refresh() {
     renderList();
+    syncSaveState();
+  }
+
+  /**
+   * O `refresh` de quem digita no modal (#593): troca só a linha da peça aberta, sem recriar as
+   * miniaturas; se a edição a tirou da busca (ou a trouxe de volta), refaz a lista.
+   */
+  function refreshOpenRow() {
+    const current = manifest;
+    const id = selectedId;
+    const markup =
+      current && id && visibleIds().includes(id)
+        ? rowMarkup(current, id, current.order.indexOf(id) + 1)
+        : null;
+    if (!id || !refreshRow(listEl, id, markup)) {
+      renderList();
+    }
     syncSaveState();
   }
 
@@ -459,7 +476,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     if (heading) {
       heading.textContent = item.title || item.id;
     }
-    refresh();
+    refreshOpenRow();
   });
 
   root.addEventListener('change', async (event) => {

@@ -31,6 +31,7 @@ import {
   moveInDialog,
   type RetryPending,
   refocusFileField,
+  refreshRow,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -235,19 +236,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     if (countEl) {
       countEl.textContent = String(current.order.length);
     }
-    const rows = current.order
-      .map((id, index) => {
-        const track = current.items[id];
-        return track
-          ? musicRowMarkup(
-              track,
-              index + 1,
-              id === selectedId,
-              current.mode === 'single' && index === 0
-            )
-          : '';
-      })
-      .join('');
+    const rows = current.order.map((id, index) => rowMarkup(current, id, index)).join('');
     listEl.innerHTML = dataTableMarkup({
       caption: 'Faixas do player do site, na ordem de reprodução',
       columns: MUSIC_COLUMNS,
@@ -257,9 +246,33 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     });
   }
 
+  /** A linha da faixa `id` (`index` na ordem): a mesma na tabela inteira e na troca só dela (#593). */
+  function rowMarkup(current: MusicManifest, id: string, index: number): string {
+    const track = current.items[id];
+    return track
+      ? musicRowMarkup(
+          track,
+          index + 1,
+          id === selectedId,
+          current.mode === 'single' && index === 0
+        )
+      : '';
+  }
+
   /** Tudo o que depende da lista: tabela e Salvar. */
   function refresh() {
     renderList();
+    syncSaveState();
+  }
+
+  /** O `refresh` de quem digita no modal (#593): troca só a linha da faixa aberta. */
+  function refreshOpenRow() {
+    const current = manifest;
+    const id = selectedId;
+    const markup = current && id ? rowMarkup(current, id, current.order.indexOf(id)) || null : null;
+    if (!id || !refreshRow(listEl, id, markup)) {
+      renderList();
+    }
     syncSaveState();
   }
 
@@ -575,7 +588,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     } else {
       delete track[name];
     }
-    refresh();
+    refreshOpenRow();
   });
 
   syncSaveState();

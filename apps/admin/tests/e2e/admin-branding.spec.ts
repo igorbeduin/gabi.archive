@@ -88,6 +88,31 @@ test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
     await expect(dialog(page).locator('[data-dialog-title]')).toHaveText('Estúdio Aurora');
   });
 
+  test('digitar o título troca só a linha aberta, sem recriar o hover (#593)', async ({ page }) => {
+    await page.goto('/admin/branding');
+    const langart = rows(page).filter({ hasText: 'Langart' });
+    await expect(langart).toBeVisible();
+    await langart.locator('[data-action="select"]').click();
+    await expect(dialog(page)).toBeVisible();
+    // Depois de abrir: abrir redesenha a tabela para marcar a linha.
+    const thumbs = await page.locator('[data-list] .data-table__thumb > *').elementHandles();
+
+    const title = dialog(page).locator('[data-field="title"]');
+    await title.press('End');
+    await title.pressSequentially(' Studio');
+    await dialog(page).locator('[data-field="title-en"]').fill('Langart EN');
+    await expect(langart.locator('[data-item-title]')).toHaveText('Langart Studio');
+    await expect(langart.locator('td').nth(3)).toHaveText('Feito');
+    expect(
+      await page
+        .locator('[data-list] .data-table__thumb > *')
+        .evaluateAll(
+          (els, before) => els.length === before.length && els.every((el, i) => el === before[i]),
+          thumbs
+        )
+    ).toBe(true);
+  });
+
   test('↑ no modal sobe o projeto na lista e o Salvar conta a alteração', async ({ page }) => {
     await page.goto('/admin/branding');
     await expect(rows(page).nth(1)).toBeVisible();

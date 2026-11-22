@@ -132,6 +132,31 @@ test.describe('Admin Colagens (/admin/colagens), tabela + modal (#411)', () => {
     await expect(saveBtn(page)).toBeDisabled();
   });
 
+  test('digitar o título troca só a linha aberta, sem recriar as miniaturas (#593)', async ({
+    page,
+  }) => {
+    await openColagens(page);
+    const open = rows(page).first();
+    await open.getByRole('button', { name: /Flor suave/ }).click();
+    await expect(dialog(page)).toBeVisible();
+    // Depois de abrir: abrir redesenha a tabela para marcar a linha.
+    const thumbs = await page.locator('[data-list] img').elementHandles();
+    expect(thumbs).toHaveLength(2);
+
+    const title = dialog(page).getByLabel('Título');
+    await title.press('End');
+    await title.pressSequentially(' nova');
+    await expect(open.locator('[data-item-title]')).toHaveText('Flor suave nova');
+    expect(
+      await page
+        .locator('[data-list] img')
+        .evaluateAll(
+          (els, before) => els.length === before.length && els.every((el, i) => el === before[i]),
+          thumbs
+        )
+    ).toBe(true);
+  });
+
   test('↑ ↓ reordenam, Anterior e Próxima andam, Esc fecha e o foco volta', async ({ page }) => {
     const puts = await captureSaves(page);
     await openColagens(page);

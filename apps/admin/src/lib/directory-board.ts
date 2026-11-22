@@ -87,6 +87,7 @@ import {
   moveInDialog,
   type RetryPending,
   refocusFileField,
+  refreshRow,
   requireEl,
   rowAfterRemoval,
   setR2Status,
@@ -355,15 +356,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
     const position = new Map(current.order.map((id, index) => [id, index + 1]));
     const rows = visibleIds()
-      .map((id) => {
-        const item = current.items[id] as DirectoryItem;
-        return directoryRowMarkup(
-          item,
-          cases[item.slug] || cases[item.id] || emptyCase(item),
-          position.get(id) ?? 0,
-          id === selectedId
-        );
-      })
+      .map((id) => rowMarkup(current, id, position.get(id) ?? 0))
       .join('');
     listEl.innerHTML = dataTableMarkup({
       caption: `Projetos de ${category === 'branding' ? 'Branding' : 'Trabalhos'}, na ordem da listagem`,
@@ -373,9 +366,33 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     });
   }
 
+  /** A linha do projeto `id`: a mesma na tabela inteira e na troca só da linha aberta (#593). */
+  function rowMarkup(current: DirectoryManifest, id: string, position: number): string {
+    const item = current.items[id] as DirectoryItem;
+    const showcase = cases[item.slug] || cases[item.id] || emptyCase(item);
+    return directoryRowMarkup(item, showcase, position, id === selectedId);
+  }
+
   /** Tudo o que depende da lista: tabela e Salvar. */
   function refresh() {
     renderList();
+    syncSaveState();
+  }
+
+  /**
+   * O `refresh` de quem digita no modal (#593): troca só a linha do projeto aberto, sem recriar
+   * os fundos de hover; se a edição o tirou da busca (ou o trouxe de volta), refaz a lista.
+   */
+  function refreshOpenRow() {
+    const current = manifest;
+    const id = selectedId;
+    const markup =
+      current && id && visibleIds().includes(id)
+        ? rowMarkup(current, id, current.order.indexOf(id) + 1)
+        : null;
+    if (!id || !refreshRow(listEl, id, markup)) {
+      renderList();
+    }
     syncSaveState();
   }
 
@@ -949,14 +966,14 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (heading) {
         heading.textContent = item.title || item.slug;
       }
-      refresh();
+      refreshOpenRow();
       return;
     }
 
     if (field.dataset.field === 'title-en') {
       const showcase = caseFor(item);
       showcase.title = setLocalized(showcase.title, 'en', field.value);
-      refresh();
+      refreshOpenRow();
       return;
     }
 
@@ -988,7 +1005,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         }
       }
       item.slug = nextSlug || item.slug;
-      refresh();
+      refreshOpenRow();
       return;
     }
 
@@ -1013,7 +1030,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     ) {
       toast('Texto colado cortado no limite.', 'error', 5000);
     }
-    refresh();
+    refreshOpenRow();
   }
 
   root.addEventListener('change', async (event) => {

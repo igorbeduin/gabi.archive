@@ -46,7 +46,13 @@ const ALLOWED: Allowed = {
   'apps/admin/src/lib/media-cleanup.ts': { sinks: { innerHTML: 1 }, reason: ADMIN_ESCAPED },
   'apps/admin/src/lib/music-board.ts': { sinks: { innerHTML: 4 }, reason: ADMIN_ESCAPED },
   'apps/admin/src/lib/site-board.ts': { sinks: { innerHTML: 3 }, reason: ADMIN_ESCAPED },
+  // Parse da linha aberta no `refreshRow` (#593, ADR 016, Atualização de 22/11/2026): o markup é o
+  // da linha da tabela, que o quadro monta com o mesmo `*RowMarkup` (escapado) da tabela inteira.
+  'apps/admin/src/lib/table-board.ts': { sinks: { innerHTML: 1 }, reason: ADMIN_ESCAPED },
 };
+
+/** Helper comum dos quadros em tabela: o sink dele só parseia a linha que o quadro manda (#593). */
+const TABLE_BOARD = 'apps/admin/src/lib/table-board.ts';
 
 const ROOT = join(import.meta.dirname, '../../../..');
 // `packages/catalog/src` entra porque o barrel dele roda no browser do site e do admin.
@@ -115,6 +121,55 @@ function looseAttributes(sources: Source[]): string[] {
       (match) => `${path}:${text.slice(0, match.index).split('\n').length}`
     )
   );
+}
+
+/** Corpo (entre as chaves) da primeira função que começa em `signature`; `null` se não houver. */
+function functionBody(text: string, signature: RegExp): string | null {
+  const match = signature.exec(text);
+  const open = match ? text.indexOf('{', match.index + match[0].length) : -1;
+  if (open < 0) {
+    return null;
+  }
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    depth += text[i] === '{' ? 1 : text[i] === '}' ? -1 : 0;
+    if (depth === 0) {
+      return text.slice(open + 1, i);
+    }
+  }
+  return null;
+}
+
+const REFRESH_ROW =
+  /export function refreshRow\(\s*list: HTMLElement,\s*id: string,\s*rowMarkup: string \| null\s*\)/;
+/** Escrita no `rowMarkup` (`=`, `+=`, `??=`…, mas não `==`/`===`) ou declaração de outro com o nome. */
+const ROW_MARKUP_WRITE =
+  /\browMarkup\s*(?:[-+*/%&|^?<>]{1,3})?=(?!=)|\b(?:let|var|const)\s+rowMarkup\b/;
+
+/**
+ * O sink do `table-board.ts` (#593): o único `innerHTML` do arquivo é `template.innerHTML =
+ * rowMarkup;` dentro do corpo do `refreshRow`, e o `rowMarkup` (o parâmetro, markup da linha que o
+ * quadro monta com o `*RowMarkup` escapado) nunca é reatribuído no arquivo.
+ */
+function refreshRowSinkProblems(text: string): string[] {
+  const body = functionBody(text, REFRESH_ROW);
+  if (body === null) {
+    return ['sem a assinatura do refreshRow'];
+  }
+  const problems: string[] = [];
+  const sinks = text.match(/^.*\binnerHTML\b.*$/gm)?.map((line) => line.trim()) ?? [];
+  const inBody = body.match(/^.*\binnerHTML\b.*$/gm)?.map((line) => line.trim()) ?? [];
+  if (
+    sinks.length !== 1 ||
+    inBody.length !== 1 ||
+    inBody[0] !== 'template.innerHTML = rowMarkup;'
+  ) {
+    problems.push('innerHTML fora do corpo do refreshRow');
+  }
+  if (ROW_MARKUP_WRITE.test(text)) {
+    problems.push('rowMarkup reatribuído');
+  }
+  return problems;
 }
 
 const sortKeys = (counts: SinkCounts) =>
@@ -247,11 +302,38 @@ describe('HTML cru só na lista explícita (invariante 5, #235)', () => {
   });
 
   it('no admin, todo arquivo da lista importa o escapeHtml do board-ui', () => {
-    for (const path of Object.keys(ALLOWED).filter((p) => p.startsWith('apps/admin/'))) {
+    // Menos o `table-board.ts`, que não interpola nada: a forma do sink dele é conferida abaixo.
+    const admin = Object.keys(ALLOWED).filter(
+      (p) => p.startsWith('apps/admin/') && p !== TABLE_BOARD
+    );
+    for (const path of admin) {
       const text = sources.find((source) => source.path === path)?.text ?? '';
       expect(text, path).toMatch(
         /import\s*\{[^}]*\bescapeHtml\b[^}]*\}\s*from\s*'(?:@lib|\.)\/board-ui'/
       );
     }
+  });
+
+  it('no table-board, o único innerHTML fica no refreshRow e parseia o rowMarkup intacto (#593)', () => {
+    const text = sources.find((source) => source.path === TABLE_BOARD)?.text ?? '';
+    expect(refreshRowSinkProblems(text)).toEqual([]);
+  });
+
+  it('o innerHTML fora do refreshRow ou com o rowMarkup reatribuído reprova (#593)', () => {
+    const sig =
+      'export function refreshRow(list: HTMLElement, id: string, rowMarkup: string | null)';
+    const ok = `${sig}: boolean {\n  const t = document.createElement('template');\n  template.innerHTML = rowMarkup;\n  return true;\n}`;
+    expect(refreshRowSinkProblems(ok)).toEqual([]);
+    const moved = `${sig}: boolean {\n  return true;\n}\nfunction other(rowMarkup: string) {\n  template.innerHTML = rowMarkup;\n}`;
+    expect(refreshRowSinkProblems(moved)).toEqual(['innerHTML fora do corpo do refreshRow']);
+    for (const write of ['rowMarkup = x;', 'rowMarkup += x;', 'rowMarkup ??= x;']) {
+      expect(
+        refreshRowSinkProblems(ok.replace('  return true;', `  ${write}\n  return true;`))
+      ).toEqual(['rowMarkup reatribuído']);
+    }
+    expect(refreshRowSinkProblems(`let rowMarkup = x;\n${ok}`)).toEqual(['rowMarkup reatribuído']);
+    expect(
+      refreshRowSinkProblems(ok.replace(sig, 'export function refreshRow(rowMarkup: string)'))
+    ).toEqual(['sem a assinatura do refreshRow']);
   });
 });

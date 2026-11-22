@@ -66,6 +66,7 @@ import {
   lockFileInputs,
   moveInDialog,
   type RetryPending,
+  refreshRow,
   requireEl,
   rowAfterRemoval,
   saveAndPrune,
@@ -324,15 +325,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
     const position = new Map(current.order.map((id, index) => [id, index + 1]));
     const rows = visibleIds()
-      .map((id) => {
-        const item = current.items[id] as ArchiveItem;
-        return archiveRowMarkup(
-          item,
-          position.get(id) ?? 0,
-          id === selectedId,
-          bulkSelected.has(id)
-        );
-      })
+      .map((id) => rowMarkup(current, id, position.get(id) ?? 0))
       .join('');
     listEl.innerHTML = dataTableMarkup({
       caption: 'Peças do Acervo, na ordem do catálogo',
@@ -342,12 +335,39 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     });
   }
 
+  /** A linha da peça `id`: a mesma na tabela inteira e na troca só da linha aberta (#593). */
+  function rowMarkup(current: ArchiveManifest, id: string, position: number): string {
+    const item = current.items[id] as ArchiveItem;
+    return archiveRowMarkup(item, position, id === selectedId, bulkSelected.has(id));
+  }
+
   /** Tudo o que depende da lista: tabela, filtros, seleção em lote e Salvar. */
   function refresh() {
     renderList();
+    syncAfterList();
+  }
+
+  function syncAfterList() {
     syncFilters();
     syncBulkBar();
     syncSaveState();
+  }
+
+  /**
+   * O `refresh` de quem digita no modal (#593): troca só a linha da peça aberta, sem recriar as
+   * miniaturas; se a edição a tirou do filtro ou da busca (ou a trouxe de volta), refaz a lista.
+   */
+  function refreshOpenRow() {
+    const current = manifest;
+    const id = selectedId;
+    const markup =
+      current && id && visibleIds().includes(id)
+        ? rowMarkup(current, id, current.order.indexOf(id) + 1)
+        : null;
+    if (!id || !refreshRow(listEl, id, markup)) {
+      renderList();
+    }
+    syncAfterList();
   }
 
   function renderLoadError() {
@@ -678,7 +698,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     if (item && isDescriptionField(name)) {
       applyDescription(item, DESCRIPTION_FIELDS[name], field.value);
       syncDescriptionCount(field);
-      refresh();
+      refreshOpenRow();
     }
   }
 
@@ -721,7 +741,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
         heading.textContent = pt(item.title) || item.id;
       }
     }
-    refresh();
+    refreshOpenRow();
   });
 
   root.addEventListener('change', async (event) => {

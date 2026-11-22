@@ -202,6 +202,27 @@ test.describe('Admin Música (/admin/music), tabela + modal (#413)', () => {
     expect(calls.deletes).toEqual([]);
   });
 
+  test('digitar no modal troca só o texto da linha aberta (#593)', async ({ page }) => {
+    await mockMusicApi(page, musicFixture);
+    await page.goto('/admin/music');
+    const open = page.locator('[data-item="kawaii-8bit"]');
+    await open.locator('[data-action="select"]').click();
+    await expect(dialog(page)).toBeVisible();
+    // Depois de abrir: abrir redesenha a tabela para marcar a linha.
+    const rowsBefore = await rows(page).elementHandles();
+
+    const artist = dialog(page).locator('[data-field="artist"]');
+    await artist.press('End');
+    await artist.pressSequentially(' & co');
+    await expect(open.locator('.data-table__id')).toHaveText('haruta & co');
+    expect(
+      await rows(page).evaluateAll(
+        (els, before) => els.length === before.length && els.every((el, i) => el === before[i]),
+        rowsBefore
+      )
+    ).toBe(true);
+  });
+
   test('"Trocar arquivo" no modal devolve o foco ao campo de arquivo (#459)', async ({ page }) => {
     await mockMusicApi(page, musicFixture);
     await page.goto('/admin/music');

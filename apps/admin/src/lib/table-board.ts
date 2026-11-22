@@ -76,6 +76,70 @@ export function focusRow(list: HTMLElement, id: string | null): void {
   (button ?? list).focus();
 }
 
+/** Acerta os atributos de `current` pelos de `next`; um atributo igual não é regravado. */
+function syncAttributes(current: Element, next: Element): void {
+  for (const name of current.getAttributeNames()) {
+    if (!next.hasAttribute(name)) {
+      current.removeAttribute(name);
+    }
+  }
+  for (const name of next.getAttributeNames()) {
+    const value = next.getAttribute(name) ?? '';
+    if (current.getAttribute(name) !== value) {
+      current.setAttribute(name, value);
+    }
+  }
+}
+
+/**
+ * Leva `current` a ficar igual a `next` mexendo só no que difere (#593): no mesmo elemento com o
+ * mesmo número de filhos, acerta os atributos e compara filho a filho; no texto, troca o valor; no
+ * resto, troca o nó. Um `<img>` com o mesmo `src` continua o mesmo nó e não recarrega.
+ */
+function patchNode(current: Node, next: Node): void {
+  if (current.isEqualNode(next)) {
+    return;
+  }
+  if (
+    current instanceof Element &&
+    next instanceof Element &&
+    current.tagName === next.tagName &&
+    current.childNodes.length === next.childNodes.length
+  ) {
+    syncAttributes(current, next);
+    const nextChildren = [...next.childNodes];
+    [...current.childNodes].forEach((child, index) => {
+      patchNode(child, nextChildren[index] as Node);
+    });
+  } else if (current.nodeType === Node.TEXT_NODE && next.nodeType === Node.TEXT_NODE) {
+    current.nodeValue = next.nodeValue;
+  } else {
+    current.parentNode?.replaceChild(next, current);
+  }
+}
+
+/**
+ * Atualiza só a linha `id` da tabela enquanto se digita no modal (#593), sem redesenhar as outras
+ * nem recriar as miniaturas. `rowMarkup` é o markup da linha, do mesmo `*RowMarkup` que monta a
+ * tabela (o texto do banco já sai escapado por ele), ou `null` quando a busca ou o filtro escondem
+ * a linha. Devolve `false` quando a linha entrou ou saiu do que está visível: aí o quadro refaz a
+ * lista inteira, na ordem.
+ */
+export function refreshRow(list: HTMLElement, id: string, rowMarkup: string | null): boolean {
+  const row = list.querySelector(`tr[data-item="${CSS.escape(id)}"]`);
+  if (!row || rowMarkup === null) {
+    return !row && rowMarkup === null;
+  }
+  const template = document.createElement('template');
+  template.innerHTML = rowMarkup;
+  const next = template.content.firstElementChild;
+  if (!next) {
+    return false;
+  }
+  patchNode(row, next);
+  return true;
+}
+
 /**
  * Depois de um upload que redesenhou o modal, devolve o foco ao campo de arquivo `selector` (#459):
  * o HTML novo troca o campo usado e o foco cai no `body`, e quem usa o teclado perde o lugar.

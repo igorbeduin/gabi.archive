@@ -227,6 +227,58 @@ test.describe('Admin Acervo (/admin)', () => {
     await expect(dialog(page)).toBeHidden();
   });
 
+  test('digitar no modal troca só a linha aberta: as miniaturas continuam os mesmos nós (#593)', async ({
+    page,
+  }) => {
+    await openAcervo(page);
+    const open = rows(page).nth(1);
+    await open.locator('[data-action="select"]').click();
+    await expect(dialog(page)).toBeVisible();
+    // Depois de abrir: abrir redesenha a tabela para marcar a linha.
+    const openThumb = await open.locator('img').elementHandle();
+    const otherThumb = await rows(page).first().locator('img').elementHandle();
+
+    const title = dialog(page).locator('[data-field="title"]');
+    await title.fill('');
+    await title.pressSequentially('Cartaz novo');
+    await dialog(page).locator('[data-field="client"]').fill('Aleste');
+    await expect(open.locator('[data-item-title]')).toHaveText('Cartaz novo');
+    await expect(open.locator('td').nth(4)).toHaveText('Aleste');
+    await expect(saveBtn(page)).toHaveText('Salvar 1 alteração');
+    // O mesmo `<img>` de antes de digitar, na linha aberta e na vizinha.
+    expect(await open.locator('img').evaluate((el, before) => el === before, openThumb)).toBe(true);
+    expect(
+      await rows(page)
+        .first()
+        .locator('img')
+        .evaluate((el, before) => el === before, otherThumb)
+    ).toBe(true);
+  });
+
+  test('a linha que a edição tira do filtro sai da lista, e volta na ordem (#593)', async ({
+    page,
+  }) => {
+    const [first] = NO_DATE as [string];
+    await openAcervo(page);
+    const noDate = page.getByRole('button', { name: /^Sem data/ });
+    await noDate.click();
+    await page.locator(`[data-item="${first}"] [data-action="select"]`).click();
+    await expect(dialog(page)).toBeVisible();
+
+    const date = dialog(page).locator('[data-field="date"]');
+    await date.pressSequentially('2024');
+    await expect(page.locator(`[data-list] [data-item="${first}"]`)).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(NO_DATE.length - 1);
+    await expect(noDate).toHaveText(`Sem data ${NO_DATE.length - 1}`);
+
+    await date.fill('');
+    await expect(rows(page)).toHaveCount(NO_DATE.length);
+    expect(await rows(page).evaluateAll((els) => els.map((el) => el.dataset.item))).toEqual(
+      NO_DATE
+    );
+    await expect(page.locator(`[data-item="${first}"]`)).toHaveClass(/is-selected/);
+  });
+
   test('apagar com filtro ativo devolve o foco à próxima linha visível (#427)', async ({
     page,
   }) => {

@@ -459,7 +459,9 @@ $admin-beta-notice-wrapped-height: calc(
   background: $admin-divider-soft;
 }
 
-.dialog-form__label {
+// Campos de edição comuns aos modais e a Sobre e contato, que não tem modal (#487): rótulo,
+// dica e o par PT/EN. O que só existe no modal continua `dialog-form__*`.
+.edit-form__label {
   display: flex;
   flex-direction: column;
   gap: $admin-space-1;
@@ -467,8 +469,8 @@ $admin-beta-notice-wrapped-height: calc(
   color: $admin-text-muted;
 }
 
-.dialog-form__label input,
-.dialog-form__label textarea,
+.edit-form__label input,
+.edit-form__label textarea,
 .dialog-form__media-alts input,
 .dialog-form__media-alts textarea {
   min-height: $admin-target;
@@ -481,31 +483,31 @@ $admin-beta-notice-wrapped-height: calc(
 }
 
 // Slug recusado (já usado nesta ou na outra listagem, #61).
-.dialog-form__label input[aria-invalid='true'],
-.dialog-form__label textarea[aria-invalid='true'] {
+.edit-form__label input[aria-invalid='true'],
+.edit-form__label textarea[aria-invalid='true'] {
   border-color: $admin-text-pink;
   box-shadow: 0 0 0 1px $admin-text-pink;
 }
 
-.dialog-form__locales {
+.edit-form__locales {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: $admin-space-2;
 }
 
-.dialog-form__locales > *,
-.dialog-form__locales input,
-.dialog-form__locales textarea {
+.edit-form__locales > *,
+.edit-form__locales input,
+.edit-form__locales textarea {
   min-width: 0;
 }
 
-.dialog-form__locale {
+.edit-form__locale {
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   color: $admin-text-muted;
 }
 
-.dialog-form__hint {
+.edit-form__hint {
   font-size: 0.8rem;
   color: $admin-text-muted;
 }
@@ -756,7 +758,7 @@ $admin-beta-notice-wrapped-height: calc(
   background: $admin-sheet;
 }
 
-.project-page__item > .dialog-form__hint,
+.project-page__item > .edit-form__hint,
 .project-page__item > .dialog-form__media-alts {
   flex: 1 1 12rem;
 }
@@ -920,8 +922,8 @@ $admin-beta-notice-wrapped-height: calc(
 
 // Campos estreitos (as colunas da Trajetória e a grade de Clientes e branding): o PT em cima do EN
 // em qualquer largura; os campos largos ficam lado a lado (decisão do dono, #467).
-.site-form__job .dialog-form__locales,
-.site-form__list .dialog-form__locales {
+.site-form__job .edit-form__locales,
+.site-form__list .edit-form__locales {
   grid-template-columns: minmax(0, 1fr);
 }
 

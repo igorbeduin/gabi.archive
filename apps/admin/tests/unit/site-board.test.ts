@@ -215,9 +215,9 @@ describe('cartões por seção (#414)', () => {
   it('mostra cada cargo com Onde, Período e Função, em PT e EN', () => {
     const html = siteFormMarkup(fixture());
     const job = html.slice(html.indexOf('data-job="0"'), html.indexOf('data-job="1"'));
-    const labels = [
-      ...job.matchAll(/<span>([^<]+) <span class="dialog-form__locale">(PT|EN)/g),
-    ].map((match) => `${match[1]} ${match[2]}`);
+    const labels = [...job.matchAll(/<span>([^<]+) <span class="edit-form__locale">(PT|EN)/g)].map(
+      (match) => `${match[1]} ${match[2]}`
+    );
     expect(labels).toEqual([
       'Onde PT',
       'Onde EN',
@@ -337,7 +337,7 @@ describe('Sobre e contato com site.json hostil (#458)', () => {
     expectNoRawHostile(card);
     expect(card).toContain(`data-section="${HOSTILE_ESCAPED}"`);
     expect(card).toContain(`<h2>${HOSTILE_ESCAPED}</h2>`);
-    expect(card).toContain(`<p class="dialog-form__hint">${HOSTILE_ESCAPED}</p>`);
+    expect(card).toContain(`<p class="edit-form__hint">${HOSTILE_ESCAPED}</p>`);
     expect(card).toContain('<p>corpo</p>');
   });
 });

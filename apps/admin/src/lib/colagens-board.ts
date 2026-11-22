@@ -106,7 +106,7 @@ export function colagensRowMarkup(item: ColagensItem, position: number, selected
   ].join('');
 }
 
-/** Ficha da peça no modal: posição, ↑ ↓ e Apagar; prévia, arquivo, título e a dica do palco. */
+/** Modal da peça: posição, ↑ ↓ e Apagar; prévia, arquivo, título e a dica do palco. */
 export function colagensDialogMarkup(item: ColagensItem, order: readonly string[]): string {
   const hasFile = Boolean(previewSrc(item));
   // Sem quebras de linha nem recuo dentro do markup: é texto que vai inteiro para o bundle.
@@ -115,12 +115,12 @@ export function colagensDialogMarkup(item: ColagensItem, order: readonly string[
     dialogHeadMarkup(COLAGENS_DIALOG_TITLE_ID, item.title || item.id),
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar peça'),
     `<div class="dialog-form__preview" data-preview>${piecePreviewMarkup(item, 'Envie o arquivo')}</div>`,
-    `<label class="dialog-form__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
+    `<label class="edit-form__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" /></label>',
-    '<label class="dialog-form__label">Título',
+    '<label class="edit-form__label">Título',
     `<input type="text" data-field="title" value="${escapeHtml(item.title)}" /></label>`,
-    `<p class="dialog-form__hint" data-stage-hint>${escapeHtml(STAGE_POSITION_HINT)}</p>`,
-    `<p class="dialog-form__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
+    `<p class="edit-form__hint" data-stage-hint>${escapeHtml(STAGE_POSITION_HINT)}</p>`,
+    `<p class="edit-form__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
     '</form>',
   ].join('');
@@ -238,7 +238,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
     syncSaveState();
   }
 
-  /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
+  /** Redesenha o modal e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
   function renderDialog(focusAction?: string) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
     dialogBodyEl.innerHTML = item && manifest ? colagensDialogMarkup(item, manifest.order) : '';

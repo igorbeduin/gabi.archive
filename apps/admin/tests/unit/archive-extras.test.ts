@@ -10,7 +10,7 @@ import {
   removeExtraImage,
 } from '../../src/lib/archive-extras';
 
-/** #417 — descrição PT/EN e imagens auxiliares na ficha da peça do Acervo. */
+/** #417 — descrição PT/EN e imagens auxiliares no modal da peça do Acervo. */
 
 function piece(extra: Partial<ArchiveItem> = {}): ArchiveItem {
   return {
@@ -61,7 +61,7 @@ describe('descrição da peça', () => {
     ).toBe(true);
   });
 
-  it('escapa o texto da descrição na marcação da ficha', () => {
+  it('escapa o texto da descrição na marcação do modal', () => {
     const markup = descriptionFieldsMarkup(
       piece({ description: '</textarea><img src=x onerror=alert(1)>' })
     );

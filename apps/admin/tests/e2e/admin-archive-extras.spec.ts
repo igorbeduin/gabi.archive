@@ -3,7 +3,7 @@ import { mockCatalogApi } from './fixtures/catalog-mock';
 import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
- * #417 — na ficha da peça do Acervo, a descrição PT/EN (com contador e o limite) e as imagens
+ * #417 — no modal da peça do Acervo, a descrição PT/EN (com contador e o limite) e as imagens
  * auxiliares (enviar, reordenar, remover) chegam ao documento salvo.
  */
 
@@ -125,7 +125,7 @@ test('Acervo: descrição PT/EN e auxiliares (enviar, reordenar, remover) chegam
   expect(pruned).not.toContain(`${kept.key}.webp`);
 });
 
-test('Acervo: a ficha mostra as auxiliares e a descrição que o catálogo já tem', async ({
+test('Acervo: o modal mostra as auxiliares e a descrição que o catálogo já tem', async ({
   page,
 }) => {
   await openBoard(page);

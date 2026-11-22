@@ -287,7 +287,7 @@ function removeButton(attrs: string, label: string): string {
  */
 export function sectionCard(name: string, title: string, hint: string, body: string): string {
   return `<section class="site-form__section" data-section="${escapeHtml(name)}">
-      <h2>${escapeHtml(title)}</h2>${hint ? `<p class="dialog-form__hint">${escapeHtml(hint)}</p>` : ''}
+      <h2>${escapeHtml(title)}</h2>${hint ? `<p class="edit-form__hint">${escapeHtml(hint)}</p>` : ''}
       ${body}
     </section>`;
 }
@@ -311,7 +311,7 @@ function contactInput(
   value: string,
   type: 'text' | 'url' | 'email' = 'text'
 ): string {
-  return `<label class="dialog-form__label"><span>${escapeHtml(label)}</span>
+  return `<label class="edit-form__label"><span>${escapeHtml(label)}</span>
         <input type="${type}" data-contact-field="${escapeHtml(name)}" value="${escapeHtml(value)}" />
       </label>`;
 }

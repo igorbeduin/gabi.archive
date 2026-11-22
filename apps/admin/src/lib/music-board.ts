@@ -114,7 +114,7 @@ export function musicRowMarkup(
   ].join('');
 }
 
-/** Ficha da faixa no modal: posição, ↑ ↓ e Tirar faixa; o player, os campos, a duração e o arquivo. */
+/** Modal da faixa: posição, ↑ ↓ e Tirar faixa; o player, os campos, a duração e o arquivo. */
 export function musicDialogMarkup(track: MusicTrack, order: readonly string[]): string {
   const src = trackUrl(track);
   // Campo e rótulo entram crus no markup: só as constantes (#458).
@@ -123,7 +123,7 @@ export function musicDialogMarkup(track: MusicTrack, order: readonly string[]): 
     label: 'Título' | 'Artista' | 'Crédito / licença',
     value = ''
   ) =>
-    `<label class="dialog-form__label">${label}<input type="text" data-field="${field}" value="${escapeHtml(value)}" /></label>`;
+    `<label class="edit-form__label">${label}<input type="text" data-field="${field}" value="${escapeHtml(value)}" /></label>`;
   return [
     '<form class="dialog-form" data-dialog-form>',
     dialogHeadMarkup(MUSIC_DIALOG_TITLE_ID, track.title),
@@ -134,8 +134,8 @@ export function musicDialogMarkup(track: MusicTrack, order: readonly string[]): 
     input('title', 'Título', track.title),
     input('artist', 'Artista', track.artist),
     input('credit', 'Crédito / licença', track.credit),
-    `<p class="dialog-form__hint">Duração ${formatDuration(track.duration)} · <code>${escapeHtml(track.key)}</code></p>`,
-    '<label class="dialog-form__label">Trocar arquivo',
+    `<p class="edit-form__hint">Duração ${formatDuration(track.duration)} · <code>${escapeHtml(track.key)}</code></p>`,
+    '<label class="edit-form__label">Trocar arquivo',
     '<input type="file" accept="audio/mpeg,audio/ogg,.mp3,.ogg" data-field="file" /></label>',
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
     '</form>',
@@ -263,7 +263,7 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     syncSaveState();
   }
 
-  /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
+  /** Redesenha o modal e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
   function renderDialog(focusAction?: string) {
     const track = manifest && selectedId ? manifest.items[selectedId] : null;
     dialogBodyEl.innerHTML = track && manifest ? musicDialogMarkup(track, manifest.order) : '';

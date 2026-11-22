@@ -159,7 +159,7 @@ export function directoryRowMarkup(
 }
 
 /**
- * Ficha do projeto no modal: posição, ↑ ↓ e Apagar; à esquerda o fundo de hover, à direita os
+ * Modal do projeto: posição, ↑ ↓ e Apagar; à esquerda o fundo de hover, à direita os
  * títulos PT/EN e o slug; embaixo, na largura toda, a "Página do projeto".
  */
 export function directoryDialogMarkup(
@@ -175,16 +175,16 @@ export function directoryDialogMarkup(
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar projeto'),
     '<div class="project-dialog__top"><div class="dialog-form">',
     `<div class="dialog-form__preview" data-preview>${hoverMarkup(item, 'Envie o fundo de hover')}</div>`,
-    '<p class="dialog-form__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
-    `<label class="dialog-form__label">${isPendingHover(item) ? 'Enviar' : 'Trocar'} fundo de hover`,
+    '<p class="edit-form__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
+    `<label class="edit-form__label">${isPendingHover(item) ? 'Enviar' : 'Trocar'} fundo de hover`,
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" /></label>',
-    '</div><div class="dialog-form"><div class="dialog-form__locales">',
-    '<label class="dialog-form__label"><span>Título <span class="dialog-form__locale">PT</span></span>',
+    '</div><div class="dialog-form"><div class="edit-form__locales">',
+    '<label class="edit-form__label"><span>Título <span class="edit-form__locale">PT</span></span>',
     `<input type="text" data-field="title" value="${escapeHtml(item.title)}" /></label>`,
-    '<label class="dialog-form__label"><span>Título <span class="dialog-form__locale">EN</span></span>',
+    '<label class="edit-form__label"><span>Título <span class="edit-form__locale">EN</span></span>',
     `<input type="text" data-field="title-en" value="${escapeHtml(storedText(showcase.title, 'en'))}" placeholder="Usa o título PT" /></label></div>`,
-    '<p class="dialog-form__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>',
-    '<label class="dialog-form__label">Endereço da página (slug)',
+    '<p class="edit-form__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>',
+    '<label class="edit-form__label">Endereço da página (slug)',
     `<input type="text" data-field="slug" value="${escapeHtml(item.slug)}" /></label>`,
     `<a class="dialog-form__link" href="${escapeHtml(publicUrl)}" data-public-link>Ver no site</a>`,
     '</div></div>',
@@ -382,7 +382,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     syncSaveState();
   }
 
-  /** Redesenha a ficha e devolve o foco ao primeiro elemento de `focus` que existir e aceitar. */
+  /** Redesenha o modal e devolve o foco ao primeiro elemento de `focus` que existir e aceitar. */
   function renderDialog(...focus: string[]) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
     dialogBodyEl.innerHTML =

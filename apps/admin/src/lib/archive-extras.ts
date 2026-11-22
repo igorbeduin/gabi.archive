@@ -15,7 +15,7 @@ import {
 } from './board-ui';
 
 /**
- * Ficha da peça do Acervo (#417): a descrição PT/EN, com o contador comum (`countMarkup`, #474)
+ * Modal da peça do Acervo (#417): a descrição PT/EN, com o contador comum (`countMarkup`, #474)
  * e o limite do schema, e a lista das imagens auxiliares (enviar, ↑ ↓, remover). Só o estado e a marcação: o quadro
  * (`archive-board.ts`) liga os eventos e faz o upload.
  */
@@ -52,17 +52,17 @@ export function descriptionFieldsMarkup(item: ArchiveItem): string {
     const countId = `archive-${field}-count` as const;
     const placeholder = locale === 'en' ? ` placeholder="${EN_FALLBACK_HINT}"` : '';
     const invalid = isDescriptionTooLong(value) ? ' aria-invalid="true"' : '';
-    return `<label class="dialog-form__label"><span>Descrição <span class="dialog-form__locale">${locale.toUpperCase()}</span></span>
+    return `<label class="edit-form__label"><span>Descrição <span class="edit-form__locale">${locale.toUpperCase()}</span></span>
           <textarea rows="4" data-field="${field}" maxlength="${ARCHIVE_DESCRIPTION_MAX_LENGTH}" aria-describedby="${countId}"${placeholder}${invalid}>${escapeHtml(value)}</textarea>${countMarkup(countId, value.length, ARCHIVE_DESCRIPTION_MAX_LENGTH)}
         </label>`;
   };
-  return `<div class="dialog-form__locales">
+  return `<div class="edit-form__locales">
         ${area('description')}
         ${area('description-en')}
       </div>`;
 }
 
-/** Atualiza contador e estado inválido do campo que acabou de mudar, sem redesenhar a ficha. */
+/** Atualiza contador e estado inválido do campo que acabou de mudar, sem redesenhar o modal. */
 export function syncDescriptionCount(field: HTMLTextAreaElement): void {
   syncCount(field);
   if (isDescriptionTooLong(field.value)) {
@@ -114,7 +114,7 @@ export function addExtraImage(item: ArchiveItem, image: ArchiveImage): void {
 }
 
 /**
- * Lista "Imagens auxiliares" da ficha. `preview` desenha a miniatura de cada uma (a mesma do
+ * Lista "Imagens auxiliares" do modal. `preview` desenha a miniatura de cada uma (a mesma do
  * arquivo principal, com só os derivados que existem). `preview` devolve markup confiável,
  * montado pelo quadro com o texto já escapado.
  */
@@ -137,9 +137,9 @@ export function extraImagesMarkup(
     .join('');
   return `<fieldset class="archive-extras" data-extra-images>
         <legend>Imagens auxiliares</legend>
-        <p class="dialog-form__hint">Aparecem no site abaixo da imagem principal, nesta ordem.</p>
-        ${rows ? `<ol class="archive-extras__list">${rows}</ol>` : '<p class="dialog-form__hint">Nenhuma imagem auxiliar.</p>'}
-        <label class="dialog-form__label">Adicionar imagem auxiliar
+        <p class="edit-form__hint">Aparecem no site abaixo da imagem principal, nesta ordem.</p>
+        ${rows ? `<ol class="archive-extras__list">${rows}</ol>` : '<p class="edit-form__hint">Nenhuma imagem auxiliar.</p>'}
+        <label class="edit-form__label">Adicionar imagem auxiliar
           <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="extra-file" />
         </label>
       </fieldset>`;

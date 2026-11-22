@@ -77,7 +77,7 @@ function localeField(
   const control = body
     ? `<textarea rows="4" ${attrs}>${escapeHtml(value)}</textarea>`
     : `<input type="text" ${attrs} value="${escapeHtml(value)}" />`;
-  return `<label><span class="dialog-form__locale">${en ? 'EN' : 'PT'}</span>${control}${countMarkup(countId, value.length, max)}</label>`;
+  return `<label><span class="edit-form__locale">${en ? 'EN' : 'PT'}</span>${control}${countMarkup(countId, value.length, max)}</label>`;
 }
 
 function textRow(block: ShowcaseTextItem, index: number): string {
@@ -119,7 +119,7 @@ export function mediaThumbMarkup(key: string, projectTitle: string): string {
 
 function mediaRow(media: ShowcaseMediaItem, projectTitle: string): string {
   const fileName = media.src.split('/').pop() || media.src;
-  return `<span class="project-page__thumb">${mediaThumbMarkup(media.src, projectTitle)}</span><span class="dialog-form__hint">${escapeHtml(fileName)}</span>`;
+  return `<span class="project-page__thumb">${mediaThumbMarkup(media.src, projectTitle)}</span><span class="edit-form__hint">${escapeHtml(fileName)}</span>`;
 }
 
 /**
@@ -168,9 +168,9 @@ export function projectPageMarkup(items: ShowcaseItem[], projectTitle: string, s
   return [
     '<section class="project-page" data-showcase-extras aria-labelledby="project-page-title">',
     `<h3 id="project-page-title">Página do projeto: ${escapeHtml(pageItemsLabel(items))}</h3>`,
-    `<p class="dialog-form__hint">O que aparece em /showcase/${escapeHtml(slug)}, nesta ordem. Linha em branco separa parágrafos.</p>`,
-    `<ol class="project-page__list" data-media-list>${rows || '<li class="dialog-form__hint">Nenhum item ainda.</li>'}</ol>`,
-    '<div class="project-page__add"><label class="dialog-form__label">Adicionar imagem ou vídeo',
+    `<p class="edit-form__hint">O que aparece em /showcase/${escapeHtml(slug)}, nesta ordem. Linha em branco separa parágrafos.</p>`,
+    `<ol class="project-page__list" data-media-list>${rows || '<li class="edit-form__hint">Nenhum item ainda.</li>'}</ol>`,
+    '<div class="project-page__add"><label class="edit-form__label">Adicionar imagem ou vídeo',
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-action="add-media" /></label>',
     '<button type="button" class="board__btn" data-action="add-text">Adicionar texto</button></div></section>',
   ].join('');

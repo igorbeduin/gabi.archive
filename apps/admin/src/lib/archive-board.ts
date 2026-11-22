@@ -163,7 +163,7 @@ export function archiveRowMarkup(
   ].join('');
 }
 
-/** Ficha da peça no modal: arquivo, título, data, cliente, descrição e imagens auxiliares. */
+/** Modal da peça: arquivo, título, data, cliente, descrição e imagens auxiliares. */
 export function archiveDialogMarkup(item: ArchiveItem, order: readonly string[]): string {
   const hasFile = Boolean(previewSrc(item));
   // Sem quebras de linha nem recuo dentro do markup: é texto que vai inteiro para o bundle.
@@ -172,19 +172,19 @@ export function archiveDialogMarkup(item: ArchiveItem, order: readonly string[])
     dialogHeadMarkup(ARCHIVE_DIALOG_TITLE_ID, pt(item.title) || item.id),
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar peça'),
     `<div class="dialog-form__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>`,
-    `<p class="dialog-form__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>`,
-    `<label class="dialog-form__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
+    `<p class="edit-form__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>`,
+    `<label class="edit-form__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" /></label>',
     localizedInputs('title', 'Título', item.title),
-    '<label class="dialog-form__label">Data',
+    '<label class="edit-form__label">Data',
     `<input type="text" data-field="date" value="${escapeHtml(item.date)}" /></label>`,
-    '<label class="dialog-form__label">Cliente',
+    '<label class="edit-form__label">Cliente',
     `<input type="text" data-field="client" value="${escapeHtml(item.client || '')}" /></label>`,
     descriptionFieldsMarkup(item),
     extraImagesMarkup(item, (image) =>
       imagePreviewMarkup(image, pt(item.title), 'Sem arquivo', true)
     ),
-    `<p class="dialog-form__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
+    `<p class="edit-form__hint">id: <code>${escapeHtml(item.id)}</code></p>`,
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
     '</form>',
   ].join('');
@@ -360,7 +360,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     syncSaveState();
   }
 
-  /** Redesenha a ficha e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
+  /** Redesenha o modal e devolve o foco ao botão que a redesenhou (Anterior, Próxima). */
   function renderDialog(focusAction?: string) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
     dialogBodyEl.innerHTML = item && manifest ? archiveDialogMarkup(item, manifest.order) : '';
@@ -536,7 +536,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     toast('Arquivo enviado.', 'success');
   }
 
-  /** Redesenha a ficha aberta depois de mexer nas auxiliares (#417) e devolve o foco a `focus`. */
+  /** Redesenha o modal aberto depois de mexer nas auxiliares (#417) e devolve o foco a `focus`. */
   function renderExtraImages(focus: string) {
     renderDialog();
     dialogBodyEl.querySelector<HTMLElement>(`[data-extra-images] ${focus}`)?.focus();
@@ -560,7 +560,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     toast('Imagem auxiliar enviada.', 'success');
   }
 
-  /** ↑ ↓ e Remover de uma auxiliar da ficha aberta. */
+  /** ↑ ↓ e Remover de uma auxiliar do modal aberto. */
   function editExtraImage(
     target: HTMLElement,
     edit: (item: ArchiveItem, index: number) => boolean
@@ -650,7 +650,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
 
   dialogBodyEl.addEventListener('submit', (event) => event.preventDefault());
 
-  /** Edição de um campo da ficha; devolve se o título PT mudou. */
+  /** Edição de um campo do modal; devolve se o título PT mudou. */
   function applyField(item: ArchiveItem, name: string | undefined, value: string): boolean {
     if (name === 'title') {
       item.title = setLocalized(item.title, 'pt', value);
@@ -671,7 +671,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     return false;
   }
 
-  /** Descrição PT/EN da ficha (#417): grava, atualiza o contador e o Salvar. */
+  /** Descrição PT/EN do modal (#417): grava, atualiza o contador e o Salvar. */
   function onDescriptionInput(field: HTMLTextAreaElement) {
     const item = selectedId && manifest ? manifest.items[selectedId] : null;
     const name = field.dataset.field;
@@ -682,7 +682,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
   }
 
-  /** Arquivo principal ou auxiliar escolhido na ficha. */
+  /** Arquivo principal ou auxiliar escolhido no modal. */
   async function onFileChange(field: HTMLInputElement) {
     const isExtra = field.dataset.field === 'extra-file';
     const file = field.dataset.field === 'file' || isExtra ? field.files?.[0] : undefined;

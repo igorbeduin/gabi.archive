@@ -105,7 +105,7 @@ function inspectorOrder(page: Page): Promise<string[]> {
     items.map((row) =>
       row.hasAttribute('data-media-text')
         ? `text:${row.querySelector<HTMLTextAreaElement>('[data-field="text-body"]')?.value ?? ''}`
-        : (row.querySelector(':scope > .dialog-form__hint')?.textContent ?? '')
+        : (row.querySelector(':scope > .edit-form__hint')?.textContent ?? '')
     )
   );
 }

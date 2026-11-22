@@ -23,7 +23,7 @@ const TINY_PNG = Buffer.from(
   'base64'
 );
 
-test('Acervo: a ficha não tem campo de alt', async ({ page }) => {
+test('Acervo: o modal não tem campo de alt', async ({ page }) => {
   const archive = fixture('archive.manifest.json');
   const id = archive.order[0];
   await mockCatalogApi(page, { archive });

@@ -51,15 +51,15 @@ export function storedText(value: LocalizedText | undefined, locale: Locale): st
 }
 
 /**
- * Um campo traduzível do modal de edição: PT em `data-field="<field>"` e EN ao lado
- * em `data-field="<field>-en"` (#72).
+ * Um campo traduzível (modais e Sobre e contato, por isso `edit-form__*`, #487): PT em
+ * `data-field="<field>"` e EN ao lado em `data-field="<field>-en"` (#72).
  */
 export function localizedInputs(field: string, label: string, value: LocalizedText): string {
-  return `<div class="dialog-form__locales">
-        <label class="dialog-form__label"><span>${escapeHtml(label)} <span class="dialog-form__locale">PT</span></span>
+  return `<div class="edit-form__locales">
+        <label class="edit-form__label"><span>${escapeHtml(label)} <span class="edit-form__locale">PT</span></span>
           <input type="text" data-field="${escapeHtml(field)}" value="${escapeHtml(storedText(value, 'pt'))}" />
         </label>
-        <label class="dialog-form__label"><span>${escapeHtml(label)} <span class="dialog-form__locale">EN</span></span>
+        <label class="edit-form__label"><span>${escapeHtml(label)} <span class="edit-form__locale">EN</span></span>
           <input type="text" data-field="${escapeHtml(field)}-en" value="${escapeHtml(storedText(value, 'en'))}" placeholder="${EN_FALLBACK_HINT}" />
         </label>
       </div>`;
@@ -83,10 +83,10 @@ export function localizedTextareas(
     value: string,
     placeholder: typeof EN_FALLBACK_HINT | '' = ''
   ) =>
-    `<label class="dialog-form__label"><span>${escapeHtml(label)} <span class="dialog-form__locale">${locale}</span></span>
+    `<label class="edit-form__label"><span>${escapeHtml(label)} <span class="edit-form__locale">${locale}</span></span>
           <textarea rows="${rows}" data-field="${escapeHtml(name)}"${placeholder ? ` placeholder="${placeholder}"` : ''}>${escapeHtml(value)}</textarea>
         </label>`;
-  return `<div class="dialog-form__locales">
+  return `<div class="edit-form__locales">
         ${area(field, 'PT', pt)}
         ${area(`${field}-en`, 'EN', en, EN_FALLBACK_HINT)}
       </div>`;

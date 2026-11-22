@@ -203,7 +203,7 @@ test.describe('Admin Acervo (/admin)', () => {
     await openAcervo(page);
     await page.getByRole('button', { name: /^Sem data/ }).click();
     await rows(page).first().click();
-    const id = dialog(page).locator('.dialog-form__hint code').last();
+    const id = dialog(page).locator('.edit-form__hint code').last();
     await expect(id).toHaveText(NO_DATE[0] as string);
 
     await dialog(page).getByRole('button', { name: 'Próxima' }).click();
@@ -222,7 +222,7 @@ test.describe('Admin Acervo (/admin)', () => {
 
     await rows(page).first().click();
     await expect(dialog(page)).toBeVisible();
-    // Canto de cima da tela: fora da ficha, no fundo escuro.
+    // Canto de cima da tela: fora do modal, no fundo escuro.
     await page.mouse.click(5, 5);
     await expect(dialog(page)).toBeHidden();
   });

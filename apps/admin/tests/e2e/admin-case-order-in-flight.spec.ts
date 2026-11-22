@@ -3,9 +3,10 @@ import { mockCatalogApi } from './fixtures/catalog-mock';
 
 /**
  * #415 — regressão da #461 no case de Trabalhos: o save grava todos os cases da lista, e um PUT
- * lento deixa o case aberto depois do Salvar ir para o R2 no meio da edição (texto novo ainda no
- * fim). A ordem que a "Página do projeto" mostra tem de acabar gravada: o Salvar continua ligado
- * e o save seguinte manda essa ordem.
+ * lento deixa o case aberto ser editado com o save em andamento. O save grava as cópias tiradas
+ * junto com a da listagem (#491): o texto novo fica de fora dele. A ordem que a "Página do
+ * projeto" mostra tem de acabar gravada: o Salvar continua ligado e o save seguinte manda essa
+ * ordem.
  */
 
 const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
@@ -150,8 +151,8 @@ test('Trabalhos: ordem dos blocos editada durante um PUT lento é a que fica gra
   await saveBtn(page).click();
   await expect.poll(() => writes.cases.map((put) => put.slug)).toEqual(['fylhas-do-dragao']);
 
-  // 2. Com o save em andamento, Djs Gostosas ganha um texto (no fim). O PUT do case sai assim,
-  // e o texto sobe até a 2ª posição enquanto o PUT dele ainda não respondeu.
+  // 2. Com o save em andamento, Djs Gostosas ganha um texto (no fim). O PUT do case sai sem ele
+  // (#491), e o texto sobe até a 2ª posição enquanto o PUT ainda não respondeu.
   await openCase(page, 'Djs Gostosas', 3);
   await addText(page, TEXT, 3);
   firstCase.release();
@@ -163,12 +164,12 @@ test('Trabalhos: ordem dos blocos editada durante um PUT lento é a que fica gra
   await expect.poll(() => writes.reindexes).toBe(1);
   await expect(page.locator('[data-toast]')).toContainText(SAVED);
 
-  // O primeiro save gravou o texto no fim, como na issue: a ordem mostrada ainda falta gravar.
+  // O primeiro save gravou o case como estava quando o Salvar foi clicado (#491): o texto ainda
+  // falta gravar.
   expect(savedOrder(lastPut(writes.cases, 'djs-gostosas'))).toEqual([
     'djs-1.jpg',
     'djs-2.jpg',
     'djs-3.jpg',
-    `text:${TEXT}`,
   ]);
   await expect(
     saveBtn(page),

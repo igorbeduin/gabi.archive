@@ -291,13 +291,19 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     return created;
   }
 
-  /** Cada projeto com o case dele (sem criar o case que falta): o que a contagem compara. */
-  function snapshot(current: DirectoryManifest): OrderedList {
+  /**
+   * Cada projeto com o case dele (sem criar o case que falta): o que a contagem compara. `source`
+   * são os cases da aba, ou as cópias que o save grava (#491).
+   */
+  function snapshot(
+    current: DirectoryManifest,
+    source: Readonly<Record<string, ShowcaseCase>> = cases
+  ): OrderedList {
     const items: Record<string, string> = {};
     for (const id of current.order) {
       const item = current.items[id];
       if (item) {
-        items[id] = JSON.stringify([item, cases[item.slug] || cases[item.id] || emptyCase(item)]);
+        items[id] = JSON.stringify([item, source[item.slug] || source[item.id] || emptyCase(item)]);
       }
     }
     return { order: [...current.order], items };
@@ -730,11 +736,15 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         cases[item.slug] = showcase;
         showcases.set(item.slug, showcase);
       }
-      // O que vai ser gravado, tirado antes dos PUTs (#461): uma edição feita durante o save
-      // continua contada, e a poda parte das mídias gravadas.
-      const savedBaseline = snapshot(current);
+      // O que vai ser gravado, tirado antes dos PUTs (#461): a listagem e os cases saem destas
+      // cópias, não dos objetos que o modal edita (#491). Uma edição feita durante o save fica só
+      // na aba e continua contada, e a poda parte das mídias gravadas.
       const savedManifest = structuredClone(current);
+      const savedCases = structuredClone(showcases);
+      const savedBaseline = snapshot(savedManifest, Object.fromEntries(savedCases));
       const savedMedia = structuredClone(mediaState(current));
+      // A fila de deletes também: um slug trocado durante o save fica para o próximo.
+      const queued = [...pendingCaseDeletes.keys()];
       // Outra aba pode ter salvo (e apagado mídias) depois que esta carregou:
       // nada é gravado se o manifesto ou algum case mudou no R2 (#93).
       const bases: Record<string, BaseVersion> = {
@@ -744,7 +754,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       // o R2 tem agora, como antes do #93; um case deixado lá por um rename
       // antigo não pode travar o save para sempre.
       const read = httpDbReader(undefined, freshDbFetch);
-      for (const slug of showcases.keys()) {
+      for (const slug of savedCases.keys()) {
         if (!caseVersions.has(slug)) {
           const data = await read(DB_DOCUMENT.showcase(slug));
           caseVersions.set(slug, data == null ? null : await documentVersion(data));
@@ -752,8 +762,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
       }
       // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
-      const queued = [...pendingCaseDeletes.keys()];
-      const deletes = queued.filter((slug) => !(slug in cases) && !otherSlugs.has(slug));
+      const deletes = queued.filter((slug) => !savedCases.has(slug) && !otherSlugs.has(slug));
       // O case que sai do bucket também confere a versão (#462): uma edição feita noutra aba
       // depois que esta carregou não é apagada sem ninguém ver.
       for (const slug of deletes) {
@@ -763,8 +772,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       manifestVersion = await putCatalog(catalogName, savedManifest, manifestVersion);
       // Slug antigo → slug novo do mesmo projeto: o antigo só sai depois do novo gravado (#462).
       const replacedBy = new Map<string, string>();
-      for (const [slug, id] of pendingCaseDeletes) {
-        const next = id == null ? undefined : current.items[id]?.slug;
+      for (const slug of queued) {
+        const id = pendingCaseDeletes.get(slug);
+        const next = id == null ? undefined : savedManifest.items[id]?.slug;
         if (next) {
           replacedBy.set(slug, next);
         }
@@ -789,7 +799,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           },
           reindexDatabase,
         },
-        showcases,
+        savedCases,
         deletes,
         replacedBy
       );

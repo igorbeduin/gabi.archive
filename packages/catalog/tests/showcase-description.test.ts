@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   localizeDocument,
   parseShowcaseCase,
   type ResolvedShowcaseCase,
+  SHOWCASE_SEO_DESCRIPTION_MAX_CODE_UNITS,
   SHOWCASE_SEO_DESCRIPTION_MAX_LENGTH,
   showcaseSeoDescription,
 } from '../src/index';
@@ -74,6 +75,34 @@ describe('showcaseSeoDescription (#385)', () => {
     ).toBe('Peças gráficas, p. ex. cartazes (e.g. o do festival).');
   });
 
+  it('não termina a frase numa inicial de nome ou sigla com pontos (#479)', () => {
+    expect(
+      showcaseSeoDescription({ media: [text('J. K. Rowling desenhou a capa. Depois.')] })
+    ).toBe('J. K. Rowling desenhou a capa.');
+    expect(
+      showcaseSeoDescription({ media: [text('Com (J.K. Rowling) e Édipo É. Silva. Fim.')] })
+    ).toBe('Com (J.K. Rowling) e Édipo É. Silva.');
+    expect(showcaseSeoDescription({ media: [text('Turnê pelos E.U.A. em 2024. Fim.')] })).toBe(
+      'Turnê pelos E.U.A. em 2024.'
+    );
+    // Sigla sem pontos internos e minúscula sozinha seguem terminando a frase.
+    expect(showcaseSeoDescription({ media: [text('Turnê pelos EUA. Fim.')] })).toBe(
+      'Turnê pelos EUA.'
+    );
+    expect(showcaseSeoDescription({ media: [text('Item a. Fim.')] })).toBe('Item a.');
+  });
+
+  it('lê a linha uma vez só, mesmo com milhares de iniciais seguidas (#479)', () => {
+    // Antes, cada inicial pulada partia a linha inteira até ela: 10 mil iniciais levavam segundos
+    // (quadrático). Linear, é bem abaixo de 1 ms por mil; o teto de 1 s só pega a volta do quadrático.
+    const initials = 'A. '.repeat(10_000);
+    const started = performance.now();
+    const result = showcaseSeoDescription({ media: [text(`${initials}Fim. Depois.`)] });
+    const elapsed = performance.now() - started;
+    expect(result).toBe(`${'A. '.repeat(52)}A…`);
+    expect(elapsed).toBeLessThan(1000);
+  });
+
   it('aceita o fim de frase antes de aspas ou parêntese de fechamento', () => {
     expect(showcaseSeoDescription({ media: [text('Ela disse "fim." E seguiu.')] })).toBe(
       'Ela disse "fim."'
@@ -95,6 +124,60 @@ describe('showcaseSeoDescription (#385)', () => {
     expect(result).not.toMatch(
       /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
     );
+  });
+
+  describe('não parte um grafema composto numa "palavra" maior que o limite (#479)', () => {
+    const max = SHOWCASE_SEO_DESCRIPTION_MAX_LENGTH;
+    // Em cada caso, o grafema composto ocupa a última posição antes do "…" (a de número max - 1).
+    const family = '\u{1F469}\u200D\u{1F469}\u200D\u{1F467}';
+    const flag = '\u{1F1E7}\u{1F1F7}';
+    // "q" com acento agudo não tem forma composta: segue com duas unidades mesmo em NFC.
+    const combining = 'q\u0301';
+    const cases = [
+      ['emoji com ZWJ', family],
+      ['bandeira', flag],
+      ['acento combinante', combining],
+    ] as const;
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each(cases)('%s', (_name, grapheme) => {
+      const head = `${'a'.repeat(max - 2)}${grapheme}`;
+      const result = showcaseSeoDescription({ media: [text(`${head}${'b'.repeat(40)}`)] });
+      expect(result).toBe(`${head}…`);
+    });
+
+    it('texto em NFD sai em NFC, dentro do limite', () => {
+      const nfd = 'Coração de ação.'.normalize('NFD');
+      expect(showcaseSeoDescription({ media: [text(nfd)] })).toBe('Coração de ação.');
+      const long = 'é'.normalize('NFD').repeat(max + 20);
+      const result = showcaseSeoDescription({ media: [text(long)] }) ?? '';
+      expect(result).toBe(`${'é'.repeat(max - 1)}…`);
+      expect(result.length).toBe(max);
+    });
+
+    it('inicial acentuada em NFD também é inicial', () => {
+      const nfd = 'Com Édipo É. Silva. Fim.'.normalize('NFD');
+      expect(showcaseSeoDescription({ media: [text(nfd)] })).toBe('Com Édipo É. Silva.');
+    });
+
+    it('acentos empilhados (zalgo) param no teto em unidades UTF-16, sem partir grafema', () => {
+      // 100 grafemas de 21 unidades: cabe nos 160 grafemas, mas passa muito do teto.
+      // Já em NFC (a normalização reordena acentos de classes diferentes).
+      const zalgo = `x${'\u0350\u0351\u0352\u0353\u0354'.repeat(4)}`.normalize('NFC');
+      expect(zalgo.length).toBe(21);
+      const result = showcaseSeoDescription({ media: [text(zalgo.repeat(100))] }) ?? '';
+      expect(result.length).toBeLessThanOrEqual(SHOWCASE_SEO_DESCRIPTION_MAX_CODE_UNITS);
+      expect(result).toBe(`${zalgo.repeat(15)}…`);
+    });
+
+    it('sem Intl.Segmenter, cai no corte por code point sem partir surrogate', () => {
+      vi.stubGlobal('Intl', Object.assign(Object.create(Intl), { Segmenter: undefined }));
+      const result = showcaseSeoDescription({ media: [text('😀'.repeat(max + 20))] }) ?? '';
+      expect(result).toBe(`${'😀'.repeat(max - 1)}…`);
+    });
   });
 
   it('mantém a última palavra quando o corte cai logo antes de um espaço', () => {

@@ -36,7 +36,7 @@ No Figma, toda página de case tem texto visível entre as mídias: capa → tex
 
 ## Atualização (13/11/2026, #385)
 
-A descrição de SEO do case (`meta description`, Open Graph, Twitter e JSON-LD) passa a ser gerada por `showcaseSeoDescription` (`packages/catalog/src/showcase-description.ts`, decisão do dono de 12/11/2026): a primeira frase do primeiro bloco de texto, cortada em ~160 caracteres no fim de uma palavra. Sem bloco de texto, vale o `description` do case, exceto o texto provisório ("conteúdo editorial pendente"); sem nenhum dos dois, a descrição padrão do site. O `description` continua no contrato só como esse plano B: não há campo para ele no admin.
+A descrição de SEO do case (`meta description`, Open Graph, Twitter e JSON-LD) passa a ser gerada por `showcaseSeoDescription` (`packages/catalog/src/showcase-description.ts`, decisão do dono de 12/11/2026): a primeira frase do primeiro bloco de texto, cortada em ~160 caracteres no fim de uma palavra. Sem bloco de texto com texto (o bloco vazio é pulado), vale o `description` do case, exceto o texto provisório ("conteúdo editorial pendente"); sem nenhum dos dois, a descrição padrão do site. O `description` continua no contrato só como esse plano B: não há campo para ele no admin.
 
 ## Atualização (19/11/2026, #371)
 

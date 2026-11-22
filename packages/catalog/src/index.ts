@@ -128,6 +128,7 @@ export {
   ShowcaseTextItemSchema,
 } from './schemas';
 export {
+  SHOWCASE_SEO_DESCRIPTION_MAX_CODE_UNITS,
   SHOWCASE_SEO_DESCRIPTION_MAX_LENGTH,
   showcaseSeoDescription,
 } from './showcase-description';

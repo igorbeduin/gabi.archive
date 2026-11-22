@@ -27,23 +27,25 @@ interface Props {
   /** Items do menu — cada um com `href` + `haloColor` + `label`. */
   items?: readonly HomeNavItem[];
   /**
-   * Leading unitless do stack Trabalhos / Selecionados (default `0.875`, #510).
+   * Leading unitless do stack Trabalhos / Selecionados (#510). Sem valor
+   * finito, vale o default do mixin `stacked-nav-label` (fonte única, #532),
+   * como nos dois offsets abaixo.
    * Vira `--nav-trabalhos-line-height` → `margin-top` na 2ª linha
-   * (`(lh - 1) * 150px`; 0.875 ≡ −18,75px). Não usa `line-height`
+   * (`(lh - 1) * 150px`). Não usa `line-height`
    * no wrapper: HaloTitle/DynamicTitle forçam `line-height: 1` e o link
    * é flex column — `line-height` do pai não afeta o gap entre itens.
    */
   trabalhosLineHeight?: number;
   /**
    * Offset horizontal unitless da 2ª linha (Selecionados) relativo a
-   * Trabalhos (default `-1`). Vira `--nav-trabalhos-stacked-offset`
+   * Trabalhos (default no mixin). Vira `--nav-trabalhos-stacked-offset`
    * → `translateX(calc(var(--nav-size-token) * factor))` + `padding-left`
    * compensatório no link (evita colisão com Branding).
    */
   trabalhosStackedOffset?: number;
   /**
    * Offset horizontal unitless da 1ª linha (Trabalhos), em fator do token
-   * (default `-0.06`, #510). Vira `--nav-trabalhos-first-offset` → `left`.
+   * (default no mixin, #510). Vira `--nav-trabalhos-first-offset` → `left`.
    */
   trabalhosFirstOffset?: number;
   /**
@@ -61,25 +63,26 @@ interface Props {
 
 const {
   items = homeNavItems(Astro.locals.locale),
-  trabalhosLineHeight = 0.875,
-  trabalhosStackedOffset = -1,
-  trabalhosFirstOffset = -0.06,
+  trabalhosLineHeight,
+  trabalhosStackedOffset,
+  trabalhosFirstOffset,
   itemSize = 'xl',
   itemGap = 1.5,
   class: className,
 } = Astro.props;
 
-const lh = Number.isFinite(trabalhosLineHeight) ? trabalhosLineHeight : 0.875;
-const stackOffset = Number.isFinite(trabalhosStackedOffset) ? trabalhosStackedOffset : -1;
-const firstOffset = Number.isFinite(trabalhosFirstOffset) ? trabalhosFirstOffset : -0.06;
 const size: CollageTitleSize = COLLAGE_TITLE_SIZES.includes(itemSize) ? itemSize : 'xl';
 const gap = Number.isFinite(itemGap) ? itemGap : 1.5;
 const navClass = ['collage__nav', className].filter(Boolean).join(' ');
+// Só número finito vira variável: o resto cai no default do mixin (#532).
+const stackVars: [string, number | undefined][] = [
+  ['--nav-trabalhos-line-height', trabalhosLineHeight],
+  ['--nav-trabalhos-stacked-offset', trabalhosStackedOffset],
+  ['--nav-trabalhos-first-offset', trabalhosFirstOffset],
+];
 const navStyle = [
   `--nav-gap: ${gap}rem`,
-  `--nav-trabalhos-line-height: ${lh}`,
-  `--nav-trabalhos-stacked-offset: ${stackOffset}`,
-  `--nav-trabalhos-first-offset: ${firstOffset}`,
+  ...stackVars.flatMap(([name, value]) => (Number.isFinite(value) ? [`${name}: ${value}`] : [])),
 ].join('; ');
 ---
 

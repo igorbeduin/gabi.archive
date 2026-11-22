@@ -193,9 +193,11 @@ const STACKED_OFFSET = -1;
 const OVERLAP_PX = -18.75;
 
 /**
- * Mede em px de layout (a Home fica num quadro escalado, #330): o deslocamento lateral entre as
- * linhas descontado o centramento, em fatores do token da letra, e a distância vertical entre a
- * base da 1ª linha e o topo da 2ª.
+ * Mede em px de layout (a Home fica num quadro escalado, #330): o deslocamento lateral da 1ª
+ * linha contra a posição centrada dela no link e o deslocamento entre as linhas descontado o
+ * centramento, os dois em fatores do token da letra, e a distância vertical entre a base da 1ª
+ * linha e o topo da 2ª. Só a diferença entre as linhas não basta: `first = 0` e
+ * `stack = −0.94` dariam o mesmo `−0.94`, com outro desenho (#532).
  */
 async function stackGeometry(link: Locator, secondLine: string) {
   return link.evaluate((el, second) => {
@@ -214,14 +216,37 @@ async function stackGeometry(link: Locator, secondLine: string) {
     const b = stacked.getBoundingClientRect();
     const w1 = a.width / scale;
     const w2 = b.width / scale;
+    // Caixa de conteúdo do link (o `padding-left` reserva o hang da 2ª linha), em px de layout.
+    const link = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    const insetLeft = Number.parseFloat(css.borderLeftWidth) + Number.parseFloat(css.paddingLeft);
+    const insetRight =
+      Number.parseFloat(css.borderRightWidth) + Number.parseFloat(css.paddingRight);
+    const contentWidth = link.width / scale - insetLeft - insetRight;
+    // Sem offset, a 1ª linha fica centrada na caixa de conteúdo: (C − w1) / 2.
+    const firstShift = (a.left - link.left) / scale - insetLeft - (contentWidth - w1) / 2;
     // Flex em coluna centrado: sem offsets, a diferença das bordas esquerdas é (w1 − w2) / 2.
     const shift = (b.left - a.left) / scale - (w1 - w2) / 2;
-    return { token, relativeShift: shift / token, gap: (b.top - a.bottom) / scale };
+    return {
+      token,
+      firstShift: firstShift / token,
+      relativeShift: shift / token,
+      gap: (b.top - a.bottom) / scale,
+    };
   }, secondLine);
 }
 
-function expectApprovedStack(geo: { token: number; relativeShift: number; gap: number }) {
+function expectApprovedStack(geo: {
+  token: number;
+  firstShift: number;
+  relativeShift: number;
+  gap: number;
+}) {
   expect(geo.token).toBeGreaterThan(0);
+  expect(
+    Math.abs(geo.firstShift - FIRST_OFFSET),
+    `deslocamento de "Trabalhos" no link = ${geo.firstShift.toFixed(3)} × letra`
+  ).toBeLessThan(0.02);
   expect(
     Math.abs(geo.relativeShift - (STACKED_OFFSET - FIRST_OFFSET)),
     `deslocamento "Selecionados" − "Trabalhos" = ${geo.relativeShift.toFixed(3)} × letra`

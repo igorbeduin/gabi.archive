@@ -4,6 +4,8 @@
 // `--nav-trabalhos-stacked-offset` (default −1 × `--nav-size-token`) e
 // `--nav-trabalhos-first-offset` (default −0.06 × `--nav-size-token`, 1ª linha).
 // Valores aprovados pelo dono num teste local nos dois menus (#510).
+// Os defaults moram só nos fallbacks deste mixin (#532): os menus não definem as variáveis, então
+// elas herdam. Só o HomeNav (props) pode defini-las; nenhum ancestral deve, senão vale nos dois menus.
 //
 // Camadas (#264): os dois halos por baixo e as duas tintas por cima.
 // As linhas se sobrepõem de propósito (sem faixa branca entre os halos),

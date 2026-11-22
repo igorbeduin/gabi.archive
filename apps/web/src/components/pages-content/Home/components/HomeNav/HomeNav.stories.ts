@@ -28,17 +28,17 @@ const meta = {
     trabalhosLineHeight: {
       control: { type: 'range', min: 0.85, max: 1.05, step: 0.005 },
       description:
-        'Leading unitless do stack Trabalhos / Selecionados → margin-top da 2ª linha ((lh − 1) × 150px; 0.875 ≡ −18,75px, #510)',
+        'Leading unitless do stack Trabalhos / Selecionados → margin-top da 2ª linha ((lh − 1) × 150px, #510); sem valor, vale o default do mixin `stacked-nav-label`',
     },
     trabalhosStackedOffset: {
       control: { type: 'range', min: -1.5, max: 0, step: 0.01 },
       description:
-        'Offset horizontal unitless da 2ª linha (× --nav-size-token) → translateX + padding-left; default −1',
+        'Offset horizontal unitless da 2ª linha (× --nav-size-token) → translateX + padding-left; sem valor, vale o default do mixin',
     },
     trabalhosFirstOffset: {
       control: { type: 'range', min: -0.5, max: 0.5, step: 0.01 },
       description:
-        'Offset horizontal unitless da 1ª linha (× --nav-size-token) → left; default −0.06 (#510)',
+        'Offset horizontal unitless da 1ª linha (× --nav-size-token) → left (#510); sem valor, vale o default do mixin',
     },
     itemSize: {
       control: 'select',
@@ -50,11 +50,9 @@ const meta = {
       description: 'Gap entre itens do menu em rem (`--nav-gap`).',
     },
   },
+  // Sem os três ajustes do stack: vale o default do mixin (fonte única, #532).
   args: {
     items: [...defaultHomeNavItems],
-    trabalhosLineHeight: 0.875,
-    trabalhosStackedOffset: -1,
-    trabalhosFirstOffset: -0.06,
     itemSize: 'xl',
     itemGap: 1.5,
   },

@@ -1,14 +1,12 @@
 @use '@gabi/styles' as *;
 // Empilhamento Trabalhos / Selecionados — mesmos números da Home.
 // Folha não-scoped: HaloTitle é child component (Astro não aplica hash).
+// Deslocamentos e leading: vale o default do mixin (fonte única, #532).
 @use '../../../styles/stacked-nav-label' as *;
 
 .nav-drawer__link--stacked {
   @include stacked-nav-label-layout;
   --nav-size-token: #{$text-xl};
-  --nav-trabalhos-line-height: 0.875;
-  --nav-trabalhos-stacked-offset: -1;
-  --nav-trabalhos-first-offset: -0.06;
 }
 
 .nav-drawer__trabalhos-stacked {

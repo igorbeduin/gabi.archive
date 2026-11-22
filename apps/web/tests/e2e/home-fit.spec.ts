@@ -318,22 +318,25 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
     await page.locator('[data-collage-inspector="chaveiro"] [data-collage-edit-toggle]').click();
     await expect(piece).toHaveAttribute('data-collage-editing', 'true');
 
-    // Leva o topo da peça para 200 px de tela acima do topo do stage.
-    const before = await piece.boundingBox();
+    // Leva a alça (alinhada ao topo da peça, no inspetor) a 10 px do topo da janela: o topo da
+    // peça sai da janela, acima do stage, e o ponteiro fica dentro dela. Com o ponteiro fora da
+    // janela, o Firefox do Playwright entrega o último pointermove com x 0 e não dispara o
+    // pointerup, e o arraste nunca termina (#534); o navegador de verdade continua entregando
+    // os dois ao alvo capturado.
     const stageBox = await stage.boundingBox();
-    if (!before || !stageBox) {
-      throw new Error('sem caixa da peça ou do stage');
-    }
-    const dy = stageBox.y - 200 - before.y;
     const handle = page.locator('[data-collage-inspector="chaveiro"] [data-collage-drag-handle]');
     const h = await handle.boundingBox();
-    if (!h) {
-      throw new Error('sem alça de arrasto');
+    if (!stageBox || !h) {
+      throw new Error('sem caixa do stage ou da alça de arrasto');
     }
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    const x = h.x + h.width / 2;
+    await page.mouse.move(x, h.y + h.height / 2);
     await page.mouse.down();
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + dy / 2);
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + dy);
+    await page.mouse.move(x, (h.y + h.height / 2 + 10) / 2);
+    await page.mouse.move(x, 10);
+    const dragged = await piece.boundingBox();
+    expect(dragged?.y ?? 0).toBeLessThan(0);
+    expect(dragged?.y ?? 0).toBeLessThan(stageBox.y);
     await page.mouse.up();
 
     await expect

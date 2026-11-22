@@ -175,7 +175,7 @@ export type UiStrings = {
   about: { clients: string; branding: string; studies: string; work: string };
   music: { play: string; pause: string; word: string; waiting: string };
   /**
-   * Card "Let's talk!" da `/contato` (#268), o único contato do site (#540). O título vem do
+   * Card "Let’s talk!" da `/contato` (#268), o único contato do site (#540). O título vem do
    * portfólio, em inglês nos dois idiomas; os links mostram só o nome de cada contato.
    */
   contactPage: {
@@ -255,7 +255,7 @@ export const UI: Record<Locale, UiStrings> = {
       waiting: 'clique para tocar',
     },
     contactPage: {
-      title: "Let's talk!",
+      title: 'Let’s talk!',
       instagram: 'Instagram',
       archiveInstagram: 'Instagram do archive',
       studioInstagram: 'Instagram do estúdio',
@@ -325,7 +325,7 @@ export const UI: Record<Locale, UiStrings> = {
       waiting: 'click to play',
     },
     contactPage: {
-      title: "Let's talk!",
+      title: 'Let’s talk!',
       instagram: 'Instagram',
       archiveInstagram: 'Archive Instagram',
       studioInstagram: 'Studio Instagram',

@@ -1,19 +1,39 @@
 ---
 /**
- * `/contato` simplificada (#268): o card "Let's talk!" da página 16 do
- * portfólio. Fundo preto, título pixelado em rosa e, à direita, um link para
- * cada contato preenchido nos campos `contact` do `site.json` (#540): os
- * Instagrams, os sites e o e-mail, cada um com o nome. Campo vazio não vira
- * link. É o único contato do site: o botão flutuante saiu (#540).
+ * `/contato` (#268, #627): o card "Let’s talk!" das páginas 16 e 17 do portfólio. Preto puro, tudo
+ * em rosa e cada peça girada: o título sobe para a direita e os links descem numa diagonal, cada um
+ * uma estrela e o nome, girando para um lado e para o outro. No hover e no foco o link fica branco
+ * (página 17). Um link para cada contato preenchido nos campos `contact` do `site.json` (#540),
+ * lido a cada pedido: os Instagrams, os sites e o e-mail; campo vazio não vira link. Onde cada link
+ * fica e quanto gira vem só da quantidade (`contactLinksLayout`, a "diagonal alternada"). É o único
+ * contato do site: o botão flutuante saiu (#540).
  */
 import { localizeDocument } from '@gabi/catalog';
 import { contactLinks } from '@lib/contact';
+import { contactLinksLayout, labelFit, narrowLinkOffsets } from '@lib/contact-layout';
 import { englishLangIn, ui } from '@lib/i18n';
 
 const { contact } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
 const strings = ui(Astro.locals.locale);
 const t = strings.contactPage;
 const links = contactLinks(contact, t);
+const layout = contactLinksLayout(links.length);
+const narrowOffsets = narrowLinkOffsets(links.map((link) => link.label));
+// Posição, giro, largura do rótulo e área de clique de cada link (no quadro) e o recuo dele no
+// celular, como variáveis do CSS.
+const itemStyle = (i: number, label: string) => {
+  const place = layout.links[i];
+  return [
+    `--narrow-offset: ${narrowOffsets[i]}`,
+    `--x: ${place.x}`,
+    `--y: ${place.y}`,
+    `--rotate: ${place.rotate}deg`,
+    `--star-rotate: ${place.starRotate}deg`,
+    `--label-max: ${place.labelMax}`,
+    `--label-fit: ${labelFit(label, place.labelMax)}`,
+    `--hit: ${place.hit}`,
+  ].join('; ');
+};
 ---
 
 <section class="contato-card" aria-labelledby="contato-card-title">
@@ -22,9 +42,12 @@ const links = contactLinks(contact, t);
   </h1>
   {
     links.length > 0 && (
-      <ul class="contato-card__links">
-        {links.map((link) => (
-          <li>
+      <ul
+        class="contato-card__links"
+        style={`--links-count: ${links.length}; --links-scale: ${layout.scale};`}
+      >
+        {links.map((link, i) => (
+          <li class="contato-card__item" style={itemStyle(i, link.label)}>
             <a
               class="contato-card__link"
               href={link.href}
@@ -32,7 +55,16 @@ const links = contactLinks(contact, t);
               target={link.external ? '_blank' : undefined}
               rel={link.external ? 'noopener noreferrer' : undefined}
             >
-              {link.label}
+              {/* Estrela de 5 pontas do PDF (raio interno 0,382 do externo), em vetor e sem nome. */}
+              <svg
+                class="contato-card__star"
+                viewBox="-35.19 -33.5 70.38 66.93"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M0 -37L8.31 -11.43L35.19 -11.43L13.44 4.37L21.75 29.93L0 14.13L-21.75 29.93L-13.44 4.37L-35.19 -11.43L-8.31 -11.43Z" />
+              </svg>
+              <span class="contato-card__label">{link.label}</span>
               {link.external && <span class="visually-hidden"> {strings.newTab}</span>}
             </a>
           </li>
@@ -44,65 +76,202 @@ const links = contactLinks(contact, t);
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+
+  // Medidas da página 16 em px do quadro de 1920 × 1080 (#627). A estrela tem 70,38 × 66,93 px para
+  // um rótulo de 57,5 px: em `em` do rótulo, a largura e a altura dela.
+  $star-width: 1.224em;
+  $star-height: 1.164em;
+
   .contato-card {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: clamp(2rem, 6vw, 6rem);
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(0.75rem, 4dvh, 3.5rem);
     width: 100%;
     height: 100%;
+    // Área reservada da flor do menu (#364), uma vez só para as contas abaixo.
+    --reserve: #{$nav-flower-reserve};
     // Folga do menu da flor em cima, derivada da área reservada (#472).
     padding: $contato-top-padding clamp(1.5rem, 8vw, 9rem) $gutter;
     overflow: hidden;
-    color: $color-text-light;
-  }
-
-  .contato-card__title {
-    margin: 0;
-    font-family: $font-pixel;
-    font-size: clamp(3rem, 1.5rem + 7vw, 9rem);
-    font-weight: 400;
-    line-height: 0.9;
     color: $color-bg-pink;
   }
 
+  .contato-card__title {
+    align-self: center;
+    margin: 0;
+    font-family: $font-pixel;
+    // Na largura da tela (o título tem ~5 vezes a largura da letra), menor em tela baixa.
+    font-size: min(16vw, 7rem, 8dvh);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+    // A pixel script desenha as letras no alto da linha: a folga de cima põe o centro da caixa no
+    // centro da tinta, que é o ponto medido no PDF.
+    padding-top: 0.354em;
+    // A caixa do texto dela passa ~0,45 em da linha embaixo, e a ponta esquerda desce com o giro:
+    // no celular, a lista começa abaixo das duas; deitado, sem a margem a página ganharia rolagem.
+    margin-bottom: 0.6em;
+    transform: rotate(-7.5deg);
+  }
+
   .contato-card__links {
+    --links-gap: 0.5em;
     display: flex;
     flex-direction: column;
-    gap: clamp(0.75rem, 2vh, 1.5rem);
+    align-items: flex-start;
+    gap: var(--links-gap);
     margin: 0;
     padding: 0;
+    // A letra dos links (≥ 20 px) diminui com a quantidade até a lista caber abaixo do título.
+    font-size: clamp(
+      1.25rem,
+      min(6vw, (100dvh - var(--reserve) - #{$gutter} - 45vw - 1.5rem) / (var(--links-count) * 1.8 + 1.5)),
+      2.25rem
+    );
     list-style: none;
   }
 
+  // Desce o link quando o rótulo longo do de cima passaria por cima dele (`narrowLinkOffsets`).
+  .contato-card__item {
+    margin-top: calc(var(--narrow-offset, 0) * 1em);
+  }
+
+  // Zigue-zague no celular: os pares ficam à direita. Um par sempre vem depois de um link que desce
+  // para a direita (giro +5,9°) e sobe para a direita (−7,5°): à esquerda, os dois se cruzariam.
+  .contato-card__item:nth-child(even) {
+    align-self: flex-end;
+  }
+
   .contato-card__link {
-    font-family: $font-body;
-    font-size: clamp(1.1rem, 0.9rem + 1vw, 1.75rem);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
     color: inherit;
     text-decoration: none;
+    white-space: nowrap;
+    // Gira o link inteiro em volta do centro da estrela: o foco e a área de clique giram junto.
+    transform: rotate(var(--rotate));
+    transform-origin: calc(#{$star-width} / 2) 50%;
 
-    &::before {
-      // Texto alternativo vazio: o leitor de tela não lê "estrela".
-      content: '★ ';
-      content: '★ ' / '';
-      color: $color-bg-pink;
+    // Área de clique de até 44 px de altura mesmo com a letra pequena, sem mudar a caixa do link e
+    // sem invadir a do vizinho: no celular, um quarto do vão entre as linhas para cada lado.
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      height: max(100%, min(44px, calc(100% + var(--links-gap) / 2)));
+      transform: translateY(-50%);
     }
 
-    &:hover {
-      color: $color-bg-pink;
+    &:is(:hover, :focus-visible) {
+      color: $color-contato-link-active;
     }
 
     &:focus-visible {
-      outline: 2px solid $color-bg-pink;
-      outline-offset: 4px;
+      outline: 2px solid $color-contato-link-active;
+      outline-offset: 0.15em;
     }
   }
 
-  @media (max-width: $bp-tablet) {
+  .contato-card__star {
+    width: $star-width;
+    height: $star-height;
+    // O desenho sobe 3,5 px do quadro dentro da caixa, como no PDF.
+    overflow: visible;
+    fill: currentColor;
+    // A estrela do 1º link gira mais que o rótulo (+10,5° contra +5,9°).
+    transform: rotate(calc(var(--star-rotate) - var(--rotate)));
+  }
+
+  .contato-card__label {
+    // Rótulo do admin sem limite de tamanho: nunca passa da tela; se passar, reticências.
+    max-width: 70vw;
+    overflow: hidden;
+    // Altura da linha que não corta acento nem descendente com o `overflow`.
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    // No elemento com o texto (#456): o -7,5 % do PDF no lugar do -5 % do site.
+    letter-spacing: -0.075em;
+    // A linha de base fica ~0,43 em abaixo do centro da estrela, como no PDF.
+    transform: translateY(0.105em);
+  }
+
+  // Celular deitado (pouca altura): título embaixo à esquerda, longe da flor, e a lista em
+  // zigue-zague à direita, abaixo do "Voltar". No quadro, a letra dos links ficaria pequena demais.
+  @media (min-width: 568px) and (max-height: 479px) and (orientation: landscape) {
     .contato-card {
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      gap: 0 2rem;
+      padding: 3.5rem $gutter $gutter;
+    }
+
+    .contato-card__title {
+      align-self: end;
+      justify-self: center;
+      font-size: 7vw;
+    }
+
+    .contato-card__links {
+      font-size: clamp(1rem, min(3vw, (100dvh - 6rem) / (var(--links-count) * 1.8 + 1.5)), 1.75rem);
+    }
+  }
+
+  // Telas deitadas: a página 16 em escala, no quadro de 1920 × 1080. O quadro cabe na tela e começa
+  // à direita da área da flor do menu (o título começa em x = 224 do quadro): numa janela baixa, a
+  // flor de tamanho fixo ocupa boa parte da altura, e o quadro encolhe e vai para a direita.
+  @media (min-width: 568px) and (min-height: 480px) and (orientation: landscape) {
+    .contato-card {
+      // 1696 = 1920 − 224.
+      --u: min(100vw / 1920, 100dvh / 1080, (100vw - var(--reserve) - 8px) / 1696);
+      --frame-left: max(50vw - 960 * var(--u), var(--reserve) + 8px - 224 * var(--u));
+      position: relative;
+      display: block;
+      padding: 0;
+    }
+
+    .contato-card__title {
+      position: absolute;
+      top: calc(50% + (530 - 540) * var(--u));
+      left: calc(var(--frame-left) + 560 * var(--u));
+      font-size: figma-u(129.7);
+      transform: translate(-50%, -50%) rotate(-7.5deg);
+    }
+
+    // Cada item é um ponto no quadro: o centro da estrela (`--x`, `--y` de `contactLinksLayout`).
+    .contato-card__item {
+      position: absolute;
+      top: calc(50% + (var(--y) - 540) * var(--u));
+      left: calc(var(--frame-left) + var(--x) * var(--u));
+      margin: 0;
+    }
+
+    .contato-card__link {
+      position: absolute;
+      top: 0;
+      left: 0;
+      font-size: calc(57.5 * var(--u) * var(--links-scale));
+      transform: translate(-0.612em, -50%) rotate(var(--rotate));
+
+      // Área de clique: até 44 px, sem passar da distância até o vizinho (`--hit`, já sem invadir a
+      // dele). Num celular deitado com 8 links fica perto de 24 px (WCAG 2.5.8).
+      &::after {
+        height: max(100%, min(44px, calc(var(--hit) * var(--u))));
+      }
+    }
+
+    // Rótulo longo: a letra diminui (`--label-fit`, pela quantidade de caracteres) até caber na
+    // largura que a regra dá a ele (`--label-max`, px do quadro na letra do PDF). A letra pequena sai
+    // até ~7 % mais larga que a proporção: o corte só vem 8 % depois.
+    .contato-card__label {
+      max-width: calc(var(--label-max) * 1.08 / 57.5 / var(--label-fit) * 1em);
+      font-size: calc(var(--label-fit) * 1em);
     }
   }
 </style>

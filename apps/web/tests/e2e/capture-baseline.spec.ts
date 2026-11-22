@@ -155,6 +155,8 @@ test.describe('Captura da baseline visual', () => {
     await shoot(page, '11c-destaque-midia-intermediaria');
   });
 
+  // Páginas 16 e 17 do portfólio (#627): a composição girada em preto puro, no tamanho dos mockups e
+  // no quadro inteiro do PDF (1920 × 1080), em repouso, com o 1º link em destaque e com o menu aberto.
   test('contato', async ({ page }) => {
     await page.goto('/contato');
     await settlePage(page);
@@ -162,5 +164,12 @@ test.describe('Captura da baseline visual', () => {
 
     await openMenu(page);
     await shoot(page, '14-contato-dark-mode-menu-ativo');
+
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/contato');
+    await settlePage(page);
+    await shoot(page, '14b-contato-pagina-16-1920');
+    await page.locator('.contato-card__link').first().hover();
+    await shoot(page, '14c-contato-pagina-17-link-em-destaque-1920');
   });
 });

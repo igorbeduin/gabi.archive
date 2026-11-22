@@ -29,7 +29,22 @@ if (!includeWebKit) {
   );
 }
 
+/**
+ * A `/contato` com 1 a 10 links (#627): a spec troca os contatos do `site.json` no servidor do
+ * fixture, que todos os projetos leem. Por isso ela é um projeto à parte, em série, e todos os outros
+ * dependem dele: roda sozinho e antes, e nenhuma outra spec vê a troca. Dependência (e não "depois
+ * de todos") porque o Playwright roda as dependências do projeto filtrado: o `--project=chromium`
+ * do CI também roda as variantes. `--no-deps` pula.
+ */
+const CONTATO_VARIANTS = /contato-variants\.spec\.ts$/;
+
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
+  {
+    name: 'contato-variants',
+    testMatch: CONTATO_VARIANTS,
+    fullyParallel: false,
+    use: { ...devices['Desktop Chrome'] },
+  },
   {
     name: 'chromium',
     use: { ...devices['Desktop Chrome'] },
@@ -55,6 +70,13 @@ if (includeWebKit) {
       use: { ...devices['iPhone 12'] },
     }
   );
+}
+
+for (const project of projects) {
+  if (project.name !== 'contato-variants') {
+    project.testIgnore = CONTATO_VARIANTS;
+    project.dependencies = ['contato-variants'];
+  }
 }
 
 /**

@@ -175,7 +175,7 @@ test.describe('Music player (#39)', () => {
     await expect(page.locator('#return-button')).not.toHaveAttribute('data-hover-bg');
   });
 
-  // Regression guard: /contato is light by inheritance (body.bg-dark), not by #81.
+  // Regression guard: /contato is light by inheritance (body.bg-black, #627), not by #81.
   test('uses light text on /contato', async ({ page }) => {
     await mockMusic(page, MANIFEST);
     await page.goto('/contato');

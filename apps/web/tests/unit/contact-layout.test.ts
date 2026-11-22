@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bandHeight,
+  closestDistances,
+  contactLinksLayout,
+  FALLING_ROTATION,
+  FALLING_STAR_ROTATION,
+  FIRST_LINK_ANCHOR,
+  LABEL_MAX,
+  LAST_LINK_ANCHOR,
+  labelFit,
+  MAX_GUARANTEED_LINKS,
+  MIN_LABEL_FIT,
+  MIN_LINKS_SCALE,
+  RISING_ROTATION,
+} from '../../src/lib/contact-layout';
+
+/**
+ * #627 — a "diagonal alternada" da `/contato` (regra aprovada pelo dono em 22/11/2026): só a
+ * quantidade de links decide onde cada um fica e quanto gira, no quadro de 1920 × 1080 da página 16.
+ */
+
+/** O ponto está na reta das duas âncoras do PDF (a diagonal), com folga de arredondamento. */
+function onDiagonal({ x, y }: { x: number; y: number }): boolean {
+  const dx = LAST_LINK_ANCHOR.x - FIRST_LINK_ANCHOR.x;
+  const dy = LAST_LINK_ANCHOR.y - FIRST_LINK_ANCHOR.y;
+  const expectedX = FIRST_LINK_ANCHOR.x + ((y - FIRST_LINK_ANCHOR.y) * dx) / dy;
+  return Math.abs(x - expectedX) < 0.2;
+}
+
+describe('contactLinksLayout', () => {
+  it('sem links, sem posições (a lista nem aparece)', () => {
+    expect(contactLinksLayout(0)).toEqual({ scale: 1, links: [] });
+  });
+
+  it('um link só é o último: na âncora do "Email", subindo', () => {
+    expect(contactLinksLayout(1)).toMatchObject({
+      scale: 1,
+      links: [{ ...LAST_LINK_ANCHOR, rotate: RISING_ROTATION, starRotate: RISING_ROTATION }],
+    });
+  });
+
+  it('com 2 links reproduz a página 16: "Instagram" e "Email"', () => {
+    expect(contactLinksLayout(2)).toMatchObject({
+      scale: 1,
+      links: [
+        { x: 1464, y: 424, rotate: 5.9, starRotate: 10.5, labelMax: LABEL_MAX },
+        { x: 1250, y: 676, rotate: -7.5, starRotate: -7.5, labelMax: LABEL_MAX },
+      ],
+    });
+  });
+
+  it('com 3 links (a produção): o 1º e o último nas âncoras, o do meio na diagonal', () => {
+    const { scale, links } = contactLinksLayout(3);
+    expect(scale).toBe(1);
+    expect(links.map((link) => link.rotate)).toEqual([
+      FALLING_ROTATION,
+      RISING_ROTATION,
+      RISING_ROTATION,
+    ]);
+    expect(links[0]).toMatchObject(FIRST_LINK_ANCHOR);
+    // A tolerância da aceitação: ± 15 px do quadro.
+    expect(Math.abs(links[2].x - LAST_LINK_ANCHOR.x)).toBeLessThanOrEqual(15);
+    expect(Math.abs(links[2].y - LAST_LINK_ANCHOR.y)).toBeLessThanOrEqual(15);
+    expect(onDiagonal(links[1])).toBe(true);
+    expect(links[1].y).toBeGreaterThan(links[0].y);
+    expect(links[1].y).toBeLessThan(links[2].y);
+  });
+
+  for (const count of [5, 8]) {
+    it(`com ${count} links: giros alternados, o último −7,5°, todos na diagonal, descendo`, () => {
+      const { links } = contactLinksLayout(count);
+      expect(links).toHaveLength(count);
+      links.forEach((link, i) => {
+        const rotate = i === count - 1 || i % 2 === 1 ? RISING_ROTATION : FALLING_ROTATION;
+        expect(link.rotate, `giro do link ${i + 1}`).toBe(rotate);
+        expect(link.starRotate, `giro da estrela ${i + 1}`).toBe(
+          rotate === FALLING_ROTATION ? FALLING_STAR_ROTATION : RISING_ROTATION
+        );
+        expect(onDiagonal(link), `link ${i + 1} na diagonal`).toBe(true);
+        if (i > 0) {
+          expect(link.y, `link ${i + 1} abaixo do anterior`).toBeGreaterThan(links[i - 1].y);
+        }
+      });
+      expect(links[0]).toMatchObject(FIRST_LINK_ANCHOR);
+    });
+  }
+
+  it('a diagonal desce além da âncora do "Email" antes de a letra diminuir', () => {
+    const five = contactLinksLayout(5);
+    expect(five.scale).toBe(1);
+    expect(five.links[4].y).toBeGreaterThan(LAST_LINK_ANCHOR.y);
+  });
+
+  it(`até ${MAX_GUARANTEED_LINKS} links nenhum par de vizinhos encosta (passo ≥ o mínimo)`, () => {
+    for (let count = 2; count <= MAX_GUARANTEED_LINKS; count++) {
+      const layout = contactLinksLayout(count);
+      const minimum = bandHeight(layout.scale);
+      closestDistances(layout).forEach((distance, i) => {
+        // 0,3 px de folga: as posições saem arredondadas a 0,1 px.
+        expect(distance, `${count} links, par ${i + 1}–${i + 2}`).toBeGreaterThanOrEqual(
+          minimum - 0.3
+        );
+      });
+    }
+  });
+
+  it('com 8 links só os rótulos que sobem logo abaixo de um que desce ficam mais curtos', () => {
+    const { scale, links } = contactLinksLayout(8);
+    expect(scale).toBe(MIN_LINKS_SCALE);
+    links.forEach((link, i) => {
+      const shortened = i % 2 === 1;
+      expect(link.labelMax < LABEL_MAX, `link ${i + 1}`).toBe(shortened);
+    });
+  });
+
+  it('a área de clique de cada link cabe na distância até os vizinhos', () => {
+    for (let count = 2; count <= MAX_GUARANTEED_LINKS; count++) {
+      const layout = contactLinksLayout(count);
+      const distances = closestDistances(layout);
+      layout.links.forEach((link, i) => {
+        const room = Math.min(distances[i - 1] ?? Infinity, distances[i] ?? Infinity);
+        expect(link.hit, `${count} links, link ${i + 1}`).toBeLessThanOrEqual(room);
+        expect(link.hit).toBeGreaterThan(0);
+      });
+    }
+  });
+
+  it('com muitos links a letra diminui até o piso de 70 %, sem passar do fundo do quadro', () => {
+    let previous = 1;
+    for (const count of [6, 8, 10, 20]) {
+      const { scale, links } = contactLinksLayout(count);
+      expect(scale, `${count} links`).toBeLessThanOrEqual(previous);
+      expect(scale).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+      expect(links[count - 1].y).toBeLessThanOrEqual(1080 - 24 - 34 * scale + 0.1);
+      previous = scale;
+    }
+    expect(contactLinksLayout(8).scale).toBeLessThan(1);
+    expect(contactLinksLayout(20).scale).toBe(MIN_LINKS_SCALE);
+  });
+});
+
+describe('labelFit', () => {
+  it('não mexe em rótulo que cabe ("Instagram do archive", o mais longo de hoje)', () => {
+    expect(labelFit('Instagram do archive', LABEL_MAX)).toBe(1);
+    expect(labelFit('Email', 97)).toBe(1);
+  });
+
+  it('diminui a letra de um rótulo longo do admin, com piso', () => {
+    const fit = labelFit('Loja online da Gabi — S2 Studio', LABEL_MAX);
+    expect(fit).toBeLessThan(1);
+    expect(fit).toBeGreaterThan(0.6);
+    expect(labelFit('x'.repeat(200), LABEL_MAX)).toBe(MIN_LABEL_FIT);
+  });
+});

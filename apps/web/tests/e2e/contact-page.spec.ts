@@ -1,13 +1,14 @@
-import type { Locator, Page } from '@playwright/test';
-import { settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
  * #540 — o contato do site é só a `/contato`: o botão flutuante "contato.exe" (#266, #423) saiu de
- * todas as páginas, e o card "Let's talk!" mostra um link para cada contato preenchido no
+ * todas as páginas, e o card "Let’s talk!" mostra um link para cada contato preenchido no
  * `site.json`, só com o nome. O banco do fixture tem todos os campos preenchidos (placeholders):
  * os três Instagrams, um site e o e-mail. Que campo vazio não vira link está em
  * `tests/unit/contact.test.ts`.
+ *
+ * #627 — a composição girada da página 16 do portfólio, com 1 a 10 links, está em
+ * `contato-variants.spec.ts` (projeto `contato-variants`, que troca o `site.json` do fixture).
  */
 
 const ROUTES = [
@@ -97,84 +98,12 @@ test.describe('/contato com todos os contatos preenchidos (#540)', () => {
           await expect(link).toHaveAttribute('target', '_blank');
           await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
         }
-        // Estrela rosa antes do nome, sem o `@` nem o endereço.
-        const star = await link.evaluate((el) => getComputedStyle(el, '::before').content);
-        expect(star).toContain('★');
+        // Estrela vetorial antes do nome, fora da árvore de acessibilidade (#627), sem o `@` nem
+        // o endereço.
+        await expect(link.locator('svg.contato-card__star')).toHaveAttribute('aria-hidden', 'true');
+        await expect(link).not.toContainText('★');
         await expect(link).not.toContainText('@');
       }
     });
-  }
-});
-
-type Box = { x: number; y: number; width: number; height: number };
-
-async function boxOf(locator: Locator): Promise<Box> {
-  const box = await locator.boundingBox();
-  if (!box) {
-    throw new Error('elemento sem caixa');
-  }
-  return box;
-}
-
-function intersects(a: Box, b: Box): boolean {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
-/** Acrescenta cópias do último link até a lista ter `count` (a Gabi pode acrescentar sites). */
-async function growLinks(page: Page, count: number): Promise<void> {
-  await page.locator('.contato-card__links').evaluate((list, n) => {
-    const items = list.querySelectorAll(':scope > li');
-    const last = items[items.length - 1];
-    for (let i = items.length; i < n; i++) {
-      list.appendChild(last.cloneNode(true));
-    }
-  }, count);
-}
-
-const VIEWPORTS = [
-  { width: 1920, height: 1080 },
-  { width: 1280, height: 657 },
-  { width: 393, height: 727 },
-];
-
-test.describe('/contato cabe na tela travada com todos os links (#540)', () => {
-  for (const path of ['/contato', '/en/contato']) {
-    for (const viewport of VIEWPORTS) {
-      for (const count of [5, 8]) {
-        test(`${path} em ${viewport.width} × ${viewport.height} com ${count} links`, async ({
-          page,
-        }) => {
-          await page.setViewportSize(viewport);
-          await page.goto(path);
-          await settlePage(page);
-          await growLinks(page, count);
-          const links = page.locator('.contato-card__link');
-          await expect(links).toHaveCount(count);
-
-          const title = await boxOf(page.locator('.contato-card__title'));
-          for (let i = 0; i < count; i++) {
-            const box = await boxOf(links.nth(i));
-            expect(intersects(title, box), `título x link ${i + 1}`).toBe(false);
-            expect(box.x, `link ${i + 1} à esquerda da tela`).toBeGreaterThanOrEqual(0);
-            expect(box.y, `link ${i + 1} acima da tela`).toBeGreaterThanOrEqual(0);
-            expect(box.x + box.width, `link ${i + 1} à direita`).toBeLessThanOrEqual(
-              viewport.width
-            );
-            expect(box.y + box.height, `link ${i + 1} abaixo`).toBeLessThanOrEqual(viewport.height);
-          }
-          const metrics = await page.evaluate(() => {
-            const card = document.querySelector('.contato-card') as HTMLElement;
-            return {
-              client: document.documentElement.clientHeight,
-              scroll: document.documentElement.scrollHeight,
-              cardScroll: card.scrollHeight,
-              cardClient: card.clientHeight,
-            };
-          });
-          expect(metrics.scroll).toBeLessThanOrEqual(metrics.client + 1);
-          expect(metrics.cardScroll).toBeLessThanOrEqual(metrics.cardClient + 1);
-        });
-      }
-    }
   }
 });

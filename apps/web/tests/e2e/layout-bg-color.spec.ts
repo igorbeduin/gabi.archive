@@ -23,9 +23,18 @@ test.describe('Layout background color per route', () => {
     await expect(page.locator('body')).toHaveClass(/bg-light/);
   });
 
-  test('Contact page should keep the dark background', async ({ page }) => {
+  // Preto puro só no Contato, como a página 16 do portfólio (#627); a 404 fica no quase-preto.
+  test('Contact page should render with the pure black background', async ({ page }) => {
     await page.goto('/contato');
 
+    await expect(page.locator('body')).toHaveClass(/bg-black/);
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  });
+
+  test('404 page should keep the near-black background', async ({ page }) => {
+    await page.goto('/rota-que-nao-existe');
+
     await expect(page.locator('body')).toHaveClass(/bg-dark/);
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 10)');
   });
 });

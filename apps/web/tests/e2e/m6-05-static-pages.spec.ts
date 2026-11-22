@@ -101,14 +101,17 @@ test.describe('About Me content (M6-05)', () => {
   });
 });
 
-test.describe('Contato simplificada: card "Let\'s talk!" (#268)', () => {
+test.describe('Contato simplificada: card "Let’s talk!" (#268)', () => {
   // Os links (um por contato preenchido, #540) estão em `contact-page.spec.ts`.
+  // A composição girada da página 16 (#627) está em `contact-page.spec.ts`.
   test('mostra o título pixelado em rosa sobre o fundo preto', async ({ page }) => {
     await page.goto('/contato');
 
-    await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'dark');
+    await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'black');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
     const card = page.locator('.contato-card');
-    await expect(card.locator('h1')).toHaveText("Let's talk!");
+    // Apóstrofo tipográfico, como no PDF (#627).
+    await expect(card.locator('h1')).toHaveText('Let’s talk!');
     await expect(card.locator('h1')).toHaveCSS('color', 'rgb(255, 198, 248)');
     await expect(card.locator('.contato-card__link').first()).toBeVisible();
   });

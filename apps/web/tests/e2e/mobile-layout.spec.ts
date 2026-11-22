@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { installQuads, quadsOverlap } from './fixtures/quads';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -30,49 +31,45 @@ const OWN_LAYOUT_ROUTES = [
   '/colagens',
 ];
 
-/** Pares de blocos de texto visíveis cujas caixas se cruzam (sem contar ancestral × descendente). */
+/**
+ * Pares de blocos de texto visíveis cujos textos se cruzam (sem contar ancestral × descendente). O
+ * texto de cada bloco é o quadrilátero dele na tela (`fixtures/quads.ts`): num bloco girado (o título
+ * e os links da `/contato`, #627) o retângulo do `getClientRects` é maior que o texto e acusaria
+ * vizinhos que não se tocam.
+ */
 async function overlappingTextBlocks(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const blocks = [...document.querySelectorAll<HTMLElement>('main p, main li, main h1, main h2')]
+  await installQuads(page);
+  const blocks = await page.evaluate(() => {
+    const quads = window.__gabiQuads;
+    if (!quads) {
+      throw new Error('sem window.__gabiQuads');
+    }
+    const elements = [
+      ...document.querySelectorAll<HTMLElement>('main p, main li, main h1, main h2'),
+    ]
       .filter((el) => !el.closest('[aria-hidden="true"], .visually-hidden'))
       .filter((el) => (el.textContent ?? '').trim() !== '');
     // Caixa do texto (não do elemento): um `li` largo não conta como sobreposição. Num título do
     // `DynamicTitle`, só a parte na fonte de display: a inicial pixelada tem uma caixa de linha bem
     // mais alta que o desenho e invade a linha de baixo de propósito.
-    const textBox = (el: HTMLElement) => {
-      const range = document.createRange();
-      range.selectNodeContents(el.querySelector('.dynamic-title__display') ?? el);
-      const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
-      return rects.length === 0
-        ? null
-        : {
-            left: Math.min(...rects.map((r) => r.left)),
-            top: Math.min(...rects.map((r) => r.top)),
-            right: Math.max(...rects.map((r) => r.right)),
-            bottom: Math.max(...rects.map((r) => r.bottom)),
-          };
-    };
-    const boxes = blocks.map((el) => ({ el, box: textBox(el) }));
-    const label = (el: HTMLElement) =>
-      `${el.tagName} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
-    const found: string[] = [];
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i];
-        const b = boxes[j];
-        if (!a.box || !b.box || a.el.contains(b.el) || b.el.contains(a.el)) {
-          continue;
-        }
-        // 1 px de folga: linhas vizinhas encostam sem se cobrir.
-        const dx = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
-        const dy = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-        if (dx > 1 && dy > 1) {
-          found.push(`${label(a.el)} × ${label(b.el)}`);
-        }
+    return elements.map((el) => ({
+      label: `${el.tagName} "${(el.textContent ?? '').trim().slice(0, 30)}"`,
+      quad: quads.textQuad(el.querySelector('.dynamic-title__display') ?? el),
+      related: elements.map((other) => el.contains(other) || other.contains(el)),
+    }));
+  });
+  const found: string[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    for (let j = i + 1; j < blocks.length; j++) {
+      const a = blocks[i];
+      const b = blocks[j];
+      // 1 px de folga: linhas vizinhas encostam sem se cobrir.
+      if (a.quad && b.quad && !a.related[j] && quadsOverlap(a.quad, b.quad, 1)) {
+        found.push(`${a.label} × ${b.label}`);
       }
     }
-    return found;
-  });
+  }
+  return found;
 }
 
 /**
@@ -164,6 +161,26 @@ async function offscreenInteractive(page: Page): Promise<string[]> {
       });
   });
 }
+
+/** Dois parágrafos iguais girados 45°, um `offset` px abaixo do outro (#627). */
+function rotatedFixture(offset: number) {
+  const block = (top: number) =>
+    `<p style="position:absolute;left:40px;top:${top}px;margin:0;font:16px/20px monospace;white-space:nowrap;transform:rotate(45deg)">texto girado de exemplo</p>`;
+  return `<main style="position:relative;height:600px">${block(100)}${block(100 + offset)}</main>`;
+}
+
+test.describe('guarda de texto sobreposto com blocos girados (#627)', () => {
+  test('não acusa blocos girados que só se cruzam no retângulo que os contém', async ({ page }) => {
+    // 40 px abaixo, a 45°: ~28 px de distância entre as linhas, mais que a altura do texto.
+    await page.setContent(rotatedFixture(40));
+    expect(await overlappingTextBlocks(page)).toEqual([]);
+  });
+
+  test('acusa blocos girados que se cobrem de verdade', async ({ page }) => {
+    await page.setContent(rotatedFixture(8));
+    expect(await overlappingTextBlocks(page)).toHaveLength(1);
+  });
+});
 
 test.describe('guarda de elemento fora da tela (#314)', () => {
   test.use({ viewport: VIEWPORTS[0] });

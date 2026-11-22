@@ -9,7 +9,7 @@ export type ContactLinkKey =
   | 'site'
   | 'email';
 
-/** Um link do card "Let's talk!" da `/contato` (#268, #540): o rótulo é só o nome. */
+/** Um link do card "Let’s talk!" da `/contato` (#268, #540): o rótulo é só o nome. */
 export type ContactLink = { key: ContactLinkKey; label: string; href: string; external: boolean };
 
 /**

@@ -5,11 +5,14 @@
 // --- Cores Base ---
 $color-bg-light:   #f2f2f2;    // Cinza-branco neutro (Home), amostrado da prancha 01
 $color-bg-pink:    #ffc6f8;    // Rosa pastel do About Me (amostrado da prancha 03)
-$color-bg-dark:    #0a0a0a;    // Quase-preto (Contato)
+$color-bg-dark:    #0a0a0a;    // Quase-preto (404)
+$color-bg-black:   #000000;    // Preto puro do Contato (página 16 do portfólio, #627)
 $color-text-dark:  #1a1a1a;    // Tipografia sobre fundo claro
 $color-text-light: #f5f5f0;    // Tipografia sobre fundo escuro
 $color-accent:     #e8528a;    // Rosa — sotaque da marca (flor, highlights)
 $color-sheet:      #ffffff;    // Prancheta do /colagens (#35): folha branca da prancha 15
+// Link da /contato em destaque, no hover e no foco (página 17 do portfólio, #627).
+$color-contato-link-active: #ffffff;
 // Halo dos rótulos do NavDrawer (#30): branco em todos, rosa claro no item da rota atual (#387).
 // O rosa claro é o mesmo do "About me" do menu da Home (`apps/web/src/lib/home-nav.ts`, #267).
 $nav-drawer-halo:         #ffffff;
@@ -38,12 +41,11 @@ $nav-flower-icon-size:   120px;
 $nav-trigger-padding:    8px;
 $nav-flower-clearance:   16px;
 $nav-flower-reserve:     calc(#{$gutter} + #{$nav-flower-icon-size} + 2 * #{$nav-trigger-padding} + #{$nav-flower-clearance});
-// Folga do topo do Contato (#266, #472): o card "Let's talk!" é centrado na altura entre esta folga e
-// o `$gutter` de baixo, então nada dele começa perto do canto da flor, e a folga fica 56 px abaixo da
-// área reservada (a posição do card desde a #266; a área inteira desceria o card ~28 px). Deriva da
-// área: se a flor mudar de tamanho, o Contato acompanha.
-$contato-flower-compensation: 56px;
-$contato-top-padding: calc(#{$nav-flower-reserve} - #{$contato-flower-compensation});
+// Folga do topo do Contato no celular (#472, #627): o título "Let’s talk!" e a lista de links ficam
+// centrados na altura entre a área reservada da flor e o `$gutter` de baixo. O título girado ocupa a
+// largura da tela, então começa abaixo da área inteira (antes da #627 a folga era 56 px menor, com o
+// card mais estreito). Deriva da área: se a flor mudar de tamanho, o Contato acompanha.
+$contato-top-padding: $nav-flower-reserve;
 // Menu aberto (#355): a linha de itens ocupa uma faixa de 136 de altura em 1920
 // (Figma). Com os 7 itens do site (o Figma mostra 5), a letra cresce só até a
 // linha caber na tela.

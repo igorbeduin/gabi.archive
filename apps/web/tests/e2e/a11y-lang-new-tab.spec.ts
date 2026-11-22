@@ -2,7 +2,7 @@ import { expect, type Page, test } from './fixtures/test';
 
 /**
  * #279 — acessibilidade de idioma e de nova aba:
- * - texto de interface em inglês de propósito ("Let's talk!", "About me",
+ * - texto de interface em inglês de propósito ("Let’s talk!", "About me",
  *   "Archive") sai com `lang="en"` na página PT, para o leitor de tela não o
  *   pronunciar como português; na página EN o `lang` do `<html>` já basta;
  * - todo link com `target="_blank"` traz um texto visualmente oculto que avisa
@@ -28,10 +28,10 @@ async function expectNewTabNotice(page: Page, notice: string, requireSome: boole
 }
 
 test.describe('idioma do texto em inglês na página PT (#279)', () => {
-  test('/contato: o título "Let\'s talk!" tem lang="en"', async ({ page }) => {
+  test('/contato: o título "Let’s talk!" tem lang="en"', async ({ page }) => {
     await page.goto('/contato');
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
-    const title = page.getByRole('heading', { level: 1, name: "Let's talk!" });
+    const title = page.getByRole('heading', { level: 1, name: 'Let’s talk!' });
     await expect(title).toHaveAttribute('lang', 'en');
   });
 

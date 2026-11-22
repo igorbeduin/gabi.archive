@@ -3,17 +3,42 @@ import { expect, test } from './fixtures/test';
 // Variantes da flor (#355, tela `ICONES MENU` do Figma).
 const OUTLINE_DARK = /nav-trigger--outline-dark/;
 const OUTLINE_LIGHT = /nav-trigger--outline-light/;
+const OUTLINE_PINK = /nav-trigger--outline-pink/;
+
+/** Cor que o filtro de contorno da flor pinta (`feFlood` do filtro que o ícone usa). */
+async function flowerOutlineColor(page: import('@playwright/test').Page): Promise<string> {
+  return page.locator('.nav-trigger__icon').evaluate((icon) => {
+    const id = getComputedStyle(icon).filter.match(/#([\w-]+)/)?.[1];
+    const flood = id ? document.getElementById(id)?.querySelector('feFlood') : null;
+    return flood?.getAttribute('flood-color') ?? 'sem filtro';
+  });
+}
 const HIDDEN_WRAPPER = /nav-menu-wrapper--hidden/;
 
 test.describe('Nav Menu background awareness', () => {
-  test('uses the white outline flower on a dark background route', async ({ page }) => {
+  // #627: na `/contato` (preto puro), a flor é só o contorno rosa, como na página 16 do portfólio.
+  test('uses the pink outline flower on the black Contato background', async ({ page }) => {
     await page.goto('/contato');
 
+    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_PINK);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('.nav-trigger__icon')).toHaveCSS(
+      'filter',
+      /url\("?#nav-flower-outline-pink"?\)/
+    );
+    expect(await flowerOutlineColor(page)).toBe('#ffc6f8');
+  });
+
+  test('keeps the white outline flower on the dark 404', async ({ page }) => {
+    await page.goto('/rota-que-nao-existe');
+
     await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_PINK);
     await expect(page.locator('.nav-trigger__icon')).toHaveCSS(
       'filter',
       /url\("?#nav-flower-outline-light"?\)/
     );
+    expect(await flowerOutlineColor(page)).toBe('#f5f5f0');
   });
 
   test('uses the black outline flower on the pink About background', async ({ page }) => {
@@ -61,14 +86,14 @@ test.describe('Nav Menu background awareness', () => {
     await page.locator('.nav-drawer__link[href="/contato"]').click();
 
     await expect(page).toHaveURL(/\/contato/);
-    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_PINK);
     await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
 
     await page.locator('#nav-trigger').click();
     await page.locator('.nav-drawer__link[href="/archive"]').click();
 
     await expect(page).toHaveURL(/\/archive/);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
+    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_PINK);
     await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
 
     await page.locator('#nav-trigger').click();

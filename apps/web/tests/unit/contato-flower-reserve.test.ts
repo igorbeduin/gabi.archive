@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * #472 — a folga do topo do Contato deriva da área reservada da flor do menu (`$nav-flower-reserve`,
- * #364), menos a compensação do card centrado: a posição visível de hoje (o `$gutter` + 96 px da
- * #266) não muda, e o Contato acompanha se a flor mudar de tamanho. Compila o `<style>` do
- * `Contato.astro` com o Sass, uma vez com os tokens de verdade e outra com a flor maior, e avalia a
- * folga de cima em larguras de tela.
+ * #364): desde a #627 é a área inteira (o título girado ocupa a largura da tela no celular), e o
+ * Contato acompanha se a flor mudar de tamanho. Compila o `<style>` do `Contato.astro` com o Sass,
+ * uma vez com os tokens de verdade e outra com a flor maior, e avalia a folga de cima em larguras de
+ * tela.
  */
 
 const repoRoot = resolve(import.meta.dirname, '../..');
@@ -116,10 +116,10 @@ const gutter = (width: number) => Math.min(Math.max(0.02 * width, 16), 32);
 const WIDTHS = [320, 393, 768, 1024, 1280, 1600, 1920];
 
 describe('Folga do topo do Contato derivada da área da flor (#472)', () => {
-  it('fica onde estava desde a #266: $gutter + 96 px', () => {
+  it('é a área reservada da flor: $gutter + 152 px (#627)', () => {
     const top = compiledTopPadding();
     for (const width of WIDTHS) {
-      expect(evaluatePx(top, width), `${top} em ${width}px`).toBeCloseTo(gutter(width) + 96, 6);
+      expect(evaluatePx(top, width), `${top} em ${width}px`).toBeCloseTo(gutter(width) + 152, 6);
     }
   });
 
@@ -137,7 +137,7 @@ describe('Folga do topo do Contato derivada da área da flor (#472)', () => {
     });
     for (const width of WIDTHS) {
       expect(evaluatePx(bigFlower, width), `${bigFlower} em ${width}px`).toBeCloseTo(
-        gutter(width) + 96 + 80,
+        gutter(width) + 152 + 80,
         6
       );
     }

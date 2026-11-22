@@ -428,6 +428,11 @@ describe('/work-next-issue (#103)', () => {
     );
     assert.match(unclaimed, /`Trava sem claim em #N`/);
     assert.match(unclaimed, /`<!-- agent-unclaimed: #N -->`/);
+    // Só conta o aviso do dono: a mesma listagem do resíduo, filtrada por OWNER (#506).
+    assert.match(
+      unclaimed,
+      /a mesma listagem da issue de resíduo \(`ready-for-human`, do `OWNER`\), filtrando a primeira linha por `<!-- agent-unclaimed: #`/
+    );
     assert.match(unclaimed, /bloco `notify` com `evento: sua-vez`/);
     assert.match(command, /^\| `<!-- agent-unclaimed: #N -->` \| \*\*primeira linha do corpo\*\*/m);
   });

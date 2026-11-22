@@ -13,6 +13,8 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
+    // O `dev:e2e` (package.json, que não aceita comentário) usa `--ignore-lock`: dentro de um agente
+    // de IA o `astro dev` sobe em segundo plano e o Playwright o lê como caído (#501).
     command: 'npm run dev:e2e',
     url: 'http://localhost:4326/admin',
     reuseExistingServer: false,

@@ -37,24 +37,19 @@ EOF
 done
 ```
 
-Rode **cada bloco a partir da raiz do worktree** (os `cd` ficam em subshell). O `env -u …` é o de sempre para `astro dev`/`astro preview` dentro de um agente (ver `AGENTS.md`). Defina uma vez, no mesmo comando de cada bloco (variáveis de shell não passam de uma chamada para outra):
-
-```bash
-NOAGENT='env -u AI_AGENT -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_AGENT_SDK_VERSION'
-SCRATCH=<diretório de rascunho da sessão>   # fora do repositório
-```
+Rode **cada bloco a partir da raiz do worktree** (os `cd` ficam em subshell). Não precisa de `env -u …`: a config local herda os `webServer` da versionada, que sobem com `--ignore-lock` e ficam em primeiro plano mesmo dentro de um agente (#501, ver `AGENTS.md`).
 
 **Admin** (não depende de build):
 
 ```bash
-(cd apps/admin && $NOAGENT npx playwright test -c playwright.cloud.config.ts; echo "exit=$?"; npx astro dev stop)
+(cd apps/admin && npx playwright test -c playwright.cloud.config.ts; echo "exit=$?")
 ```
 
 **Site:** faça o build apontando o banco para o fixture e rode sem os `@r2-media`. O Playwright sobe sozinho o servidor do fixture em `http://localhost:4399/catalogs/` (`apps/web/tests/e2e/fixtures/catalog-server.mjs`, no `webServer`, #191):
 
 ```bash
 PUBLIC_MEDIA_MANIFEST_BASE=http://localhost:4399/catalogs npm run build:web; echo "exit=$?"
-(cd apps/web && PLAYWRIGHT_HTML_OPEN=never $NOAGENT npx playwright test -c playwright.cloud.config.ts --project=chromium --grep-invert @r2-media; echo "exit=$?")
+(cd apps/web && PLAYWRIGHT_HTML_OPEN=never npx playwright test -c playwright.cloud.config.ts --project=chromium --grep-invert @r2-media; echo "exit=$?")
 ```
 
 O `PLAYWRIGHT_HTML_OPEN=never` é obrigatório: o site usa o reporter `html`, que fora do CI abre um servidor e trava o comando quando algum teste falha, e o `exit=` nunca aparece.

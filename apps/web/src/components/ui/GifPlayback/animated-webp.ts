@@ -174,9 +174,16 @@ export async function createWebpFrameSource(
   const decodeRequested = (retry = false) => {
     const frameIndex = requested;
     let reopen = false;
+    let decoded: Promise<ImageDecodeResult>;
+    try {
+      decoded = decoder.decode({ frameIndex });
+    } catch (error) {
+      // Erro síncrono (fora da especificação) segue o caminho da promise rejeitada: sem isso,
+      // `decoding` ficaria `true` e a animação congelaria num quadro (#482).
+      decoded = Promise.reject(error);
+    }
     decoding = true;
-    decoder
-      .decode({ frameIndex })
+    decoded
       .then(
         ({ image }) => {
           try {

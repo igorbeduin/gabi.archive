@@ -171,7 +171,7 @@ describe('GifPlayback com WebP sem ImageDecoder', () => {
 
 /** `ImageDecoder` falso: cada `decode` fica pendente até o teste resolver. */
 function installFakeDecoder(
-  fail: { ready?: boolean; firstFrame?: boolean; reopen?: boolean } = {}
+  fail: { ready?: boolean; firstFrame?: boolean; reopen?: boolean; syncThrows?: number } = {}
 ) {
   const pending: { frameIndex: number; resolve: () => void; reject: (e: Error) => void }[] = [];
   const frames: { index: number; close: ReturnType<typeof vi.fn> }[] = [];
@@ -188,6 +188,11 @@ function installFakeDecoder(
       ready: fail.ready ? Promise.reject(new Error('sem suporte a image/webp')) : Promise.resolve(),
     };
     decode({ frameIndex }: { frameIndex: number }) {
+      // `syncThrows`: os próximos N `decode` depois do quadro 0 lançam na hora, sem promise (#482).
+      if (frames.length > 0 && (fail.syncThrows ?? 0) > 0) {
+        fail.syncThrows = (fail.syncThrows ?? 0) - 1;
+        throw new Error('decodificador falhou na hora');
+      }
       const image = { index: frameIndex, close: vi.fn() };
       frames.push(image);
       // Só o primeiro `decode(0)` (o que `createWebpFrameSource` aguarda) resolve na hora.
@@ -299,6 +304,31 @@ describe('createWebpFrameSource', () => {
     fake.pending[1]?.resolve();
     await flush();
     expect(drawn).toEqual([2]);
+    errorSpy.mockRestore();
+    source.dispose();
+  });
+
+  it('segue para o último pedido mesmo quando o decode lança erro síncrono (#482)', async () => {
+    const fake = installFakeDecoder({ syncThrows: 1 });
+    const source = await createWebpFrameSource(fakeWebp(8, 8, [200, 200, 200]), (d) => d);
+    const { ctx, drawn } = fakeCtx();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    // O erro não sobe para o laço de animação: vai para o log, como o da promise rejeitada.
+    expect(() => source.draw(ctx, 1)).not.toThrow();
+    source.draw(ctx, 2);
+    await flush();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]?.[0]).toMatch(/falha ao decodificar/);
+    // A fila não ficou presa: o último pedido (2) foi ao decodificador e é pintado.
+    expect(fake.pending.map((p) => p.frameIndex)).toEqual([2]);
+    fake.pending[0]?.resolve();
+    await flush();
+    expect(drawn).toEqual([2]);
+
+    // E o pedido seguinte vai direto ao decodificador.
+    source.draw(ctx, 1);
+    expect(fake.pending.map((p) => p.frameIndex)).toEqual([2, 1]);
     errorSpy.mockRestore();
     source.dispose();
   });

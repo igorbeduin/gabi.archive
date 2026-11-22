@@ -383,6 +383,20 @@ describe('/work-next-issue (#103)', () => {
       /que não comentou o claim\. A tolerância existe porque a label e o claim são duas chamadas seguidas/
     );
     assert.match(unclaimed, /um pouco atrás do evento\. /);
+    // A tolerância não atravessa o último unlabeled: claim de antes dele é do ciclo anterior (#537).
+    assert.match(
+      unclaimed,
+      /um pouco atrás do evento\. A tolerância \*\*nunca atravessa o último `unlabeled`\*\* de `agent-wip` \(#537\)/
+    );
+    assert.match(
+      unclaimed,
+      /\*\*maior ou igual ao início da trava menos 60 segundos e depois do último `unlabeled`\*\* \(no mesmo segundo dele não conta\)/
+    );
+    assert.match(
+      unclaimed,
+      /`created_at` ≥ máx\(início − 60 s, último `unlabeled` \+ 1 s\); sem `unlabeled`, vale só o início − 60 s\./
+    );
+    assert.match(unclaimed, /a trava humana continua sem claim\./);
     // Cada regra do item 3 é um parágrafo próprio, não continuação da sublista anterior.
     for (const rule of [
       '**Entregue num lote local, antes da #173:**',
@@ -417,6 +431,15 @@ describe('/work-next-issue (#103)', () => {
       unclaimed,
       /`gh api repos\/igorbeduin\/gabi\.archive\/issues\/N\/events[^`]*`, sem pipe e julgado pelo código de saída do `gh`/
     );
+    // O comando dos eventos lista os unlabeled, de onde sai o limite de baixo do claim (#537).
+    assert.match(
+      unclaimed,
+      /select\(\(\.event == "labeled" or \.event == "unlabeled"\) and \.label\.name == "agent-wip"\)/
+    );
+    assert.match(
+      unclaimed,
+      /A mesma saída dá o último `unlabeled`, o limite de baixo do claim que a tolerância não atravessa \(#537\)/
+    );
     // Trava de minutos pode ser outra execução entre a label e o claim: encerra a vez.
     assert.match(
       unclaimed,
@@ -449,7 +472,7 @@ describe('/work-next-issue (#103)', () => {
     // O claim é medido como na trava sem claim (#500).
     assert.match(
       offQueue,
-      /claim do `OWNER` no mesmo segundo ou depois do início da trava, com até 60 segundos de tolerância para antes \(a mesma medida da trava sem claim\)/
+      /claim do `OWNER` no mesmo segundo ou depois do início da trava, com até 60 segundos de tolerância para antes que nunca atravessa o último `unlabeled` \(a mesma medida da trava sem claim, #537\)/
     );
     assert.match(offQueue, /Só issue com `ready-for-agent` conta como "em andamento"/);
     // Trava fora da fila parada também avisa o dono, para não ficar presa para sempre.
@@ -484,10 +507,15 @@ describe('/work-next-issue (#103)', () => {
       /sem `ready-for-agent` é de uma sessão interativa \(fora `needs-info`\/`agent-blocked`, cuja trava continua sendo limpa\)/
     );
     assert.doesNotMatch(lockRule, /Nos dois casos \(fora `needs-info`/);
+    // A tolerância do claim não atravessa o último unlabeled (#537).
+    assert.match(
+      lockRule,
+      /depois do último `unlabeled`, com 60 segundos de tolerância para antes que nunca atravessa esse `unlabeled`: claim de antes ou do mesmo segundo dele é do ciclo anterior da trava, #537\)/
+    );
     // A definição de agent-wip nas labels cita a mesma tolerância do AGENTS.md (#500).
     assert.match(
       triage,
-      /^- `agent-wip` — [^\n]*depois do último `unlabeled`, com 60 segundos de tolerância para antes\)/m
+      /^- `agent-wip` — [^\n]*depois do último `unlabeled`, com 60 segundos de tolerância para antes que nunca atravessa esse `unlabeled`: claim de antes ou do mesmo segundo dele é do ciclo anterior da trava, #537\)/m
     );
     // A ressalva da limpeza em needs-info/agent-blocked também, como no AGENTS.md.
     assert.match(

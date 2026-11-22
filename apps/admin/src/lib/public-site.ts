@@ -15,7 +15,7 @@ export function publicHref(path: string): string {
   return publicHrefFrom(publicSiteOrigin(), path);
 }
 
-/** Link do site para `path` a partir de uma origem já lida (no cliente, `body[data-public-origin]`). */
+/** Link do site para `path` a partir de uma origem já lida. */
 export function publicHrefFrom(origin: string, path: string): string {
   const base = origin.replace(/\/+$/, '');
   const normalized = path.startsWith('/') ? path : `/${path}`;

@@ -26,6 +26,9 @@ export const HOME_FRAME = { width: 1920, height: 1080 } as const;
  * Premissa, a mesma da #390: as alturas padrão das seções (`HOME_SECTION_DEFAULTS`) e a escala
  * própria da peça ≤ 1. Alturas e escalas editadas no debug (layout salvo) podem fazer a conta
  * subestimar a peça, e a imagem sai um pouco mais macia até o 2x.
+ *
+ * O `home-image-sizes.test.ts` (#481) confere, para cada componente que chama esta função, que o
+ * `width` passado é a largura da peça no SCSS e que o `sizes` cobre a peça com a escala padrão dela.
  */
 export function homeImageSizes(width: number): string {
   const max = width * HOME_FIT_FACTOR;

@@ -10,8 +10,8 @@
  *   descrição (só texto). O conjunto coluna + caixa fica centralizado na tela. Abaixo de
  *   `$bp-desktop`, a caixa vai para baixo das imagens.
  * - **"x" pixelado:** no desktop, no canto superior direito da caixa rosa (#480), fora da rolagem
- *   dela; abaixo de `$bp-desktop`, no canto superior direito da imagem (a caixa pode estar fora
- *   da tela ao abrir).
+ *   dela (só a descrição rola, abaixo do "x", #483); abaixo de `$bp-desktop`, no canto superior
+ *   direito da imagem (a caixa pode estar fora da tela ao abrir).
  *
  * Fecha no X, no fundo (fora da coluna e da caixa) ou com Escape. O `<dialog>` nativo cobre
  * o focus trap leve via showModal().
@@ -63,7 +63,12 @@ const t = ui(Astro.locals.locale);
     <figcaption class="archive-lightbox__caption" data-archive-lightbox-caption>
       <span class="archive-lightbox__date" data-archive-lightbox-date></span>
       <span class="archive-lightbox__title" data-archive-lightbox-title></span>
-      <p class="archive-lightbox__description" data-archive-lightbox-description></p>
+      <!-- Região focável só quando rola (#483): o script põe tabindex, role e o nome abaixo. -->
+      <p
+        class="archive-lightbox__description"
+        data-archive-lightbox-description
+        data-region-label={t.archive.description}
+      ></p>
     </figcaption>
   </figure>
 </dialog>
@@ -86,12 +91,11 @@ const t = ui(Astro.locals.locale);
   );
   $lightbox-gap: 1rem;
   $images-gap: calc(#{$gutter} / 2);
-  // Caixa rosa (#480): o "x" (2,25rem, do `close-x-button`) fica no canto dela, por cima do
-  // padding; a data e o título reservam à direita o que ele entra no texto, mais um respiro.
+  // Caixa rosa (#480): o "x" (`$close-x-size`, do `close-x-button`) fica no canto dela, por
+  // cima do padding; a data e o título reservam à direita o que ele entra no texto, mais um respiro.
   $caption-padding-block: 0.75rem;
   $caption-padding-inline: 1rem;
-  $close-size: 2.25rem;
-  $caption-close-reserve: calc(#{$close-size} - #{$caption-padding-inline} + 0.25rem);
+  $caption-close-reserve: calc(#{$close-x-size} - #{$caption-padding-inline} + 0.25rem);
 
   // Setinhas pixeladas de 7 × 4 em `$color-text-dark` (#1a1a1a).
   $arrow-up: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v1h1v1h1v1h1v1H0V3h1V2h1V1h1z' fill='%231a1a1a'/%3E%3C/svg%3E";
@@ -286,7 +290,7 @@ const t = ui(Astro.locals.locale);
       line-height: 1.25;
       // Pode passar da altura da imagem (começa no topo dela), nunca da tela: o
       // limite foi medido em 1920 e 1366; numa tela menor (ou com muitas quebras
-      // de linha) a caixa rola em vez de cortar.
+      // de linha) a descrição rola em vez de cortar (no desktop, só ela: #483).
       max-height: calc(#{$viewport-height} - 2 * #{$gutter});
       overflow-y: auto;
       box-sizing: border-box;
@@ -317,6 +321,27 @@ const t = ui(Astro.locals.locale);
     &__description {
       margin: 0.5rem 0 0;
       white-space: pre-line;
+    }
+
+    // Desktop (#483): quem rola é a descrição, não a caixa. Ela começa abaixo do "x" (o título
+    // sempre tem uma linha), então nem a barra nem o texto rolado passam por baixo dele. As
+    // margens negativas levam a barra à borda direita e ao pé da caixa, como era a da caixa; o
+    // padding devolve o respiro (sem o `max-width: 100%`, que no border-box o comeria), e quando
+    // cabe nada muda. Abaixo de `$bp-desktop` a caixa rola. Quando rola, entra no Tab como a
+    // coluna das imagens, com o contorno por dentro (as margens negativas cortariam o de fora).
+    @media (min-width: $bp-desktop) {
+      &__description {
+        max-width: none;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0.5rem (-$caption-padding-inline) (-$caption-padding-block) 0;
+        padding: 0 $caption-padding-inline $caption-padding-block 0;
+
+        &:focus-visible {
+          outline: 2px solid $color-text-dark;
+          outline-offset: -2px;
+        }
+      }
     }
 
     // O `display: block` acima venceria o `[hidden]` do navegador (#356).
@@ -554,6 +579,26 @@ const t = ui(Astro.locals.locale);
     if (scroller) scroller.scrollTop = 0;
   }
 
+  /**
+   * A descrição que rola (desktop, #483) volta ao topo e vira região focável, como a coluna das
+   * imagens: o Safari não foca quem rola sem `tabindex`. Se cabe, sai da ordem do Tab. Depois do
+   * `showModal()`, que é quando há layout para medir.
+   */
+  function syncDescriptionScroll(dialog: HTMLDialogElement) {
+    const el = dialog.querySelector<HTMLElement>('[data-archive-lightbox-description]');
+    if (!el) return;
+    el.scrollTop = 0;
+    if (el.scrollHeight > el.clientHeight) {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'region');
+      el.setAttribute('aria-label', el.dataset.regionLabel ?? '');
+    } else {
+      el.removeAttribute('tabindex');
+      el.removeAttribute('role');
+      el.removeAttribute('aria-label');
+    }
+  }
+
   function openLightbox(dialog: HTMLDialogElement, item: HTMLElement) {
     const payload = parsePayload(item);
     if (!payload) return;
@@ -563,6 +608,7 @@ const t = ui(Astro.locals.locale);
     if (!dialog.open) {
       dialog.showModal();
     }
+    syncDescriptionScroll(dialog);
     document.body.dataset.archiveLightboxOpen = '';
     dialog.querySelector<HTMLButtonElement>('[data-archive-lightbox-close]')?.focus();
   }

@@ -166,6 +166,8 @@ export type UiStrings = {
     lightbox: string;
     close: string;
     images: string;
+    /** Nome da descrição quando ela rola e entra na ordem do Tab (#483). */
+    description: string;
     /** Verbo do `aria-label` de cada peça, seguido do título (#405): "Abrir <título>". */
     open: string;
   };
@@ -241,6 +243,7 @@ export const UI: Record<Locale, UiStrings> = {
       lightbox: 'Detalhe do item do acervo',
       close: 'Fechar',
       images: 'Imagens da peça',
+      description: 'Descrição da peça',
       open: 'Abrir',
     },
     directory: { branding: 'Cases de Branding', trabalhos: 'Trabalhos selecionados' },
@@ -310,6 +313,7 @@ export const UI: Record<Locale, UiStrings> = {
       lightbox: 'Archive item detail',
       close: 'Close',
       images: 'Images of the piece',
+      description: 'Description of the piece',
       open: 'Open',
     },
     directory: { branding: 'Branding cases', trabalhos: 'Selected works' },

@@ -5,10 +5,11 @@
 // (Figma), com o "x" em fonte pixelada. É o único filho do botão (um `<span
 // aria-hidden="true">x</span>`), que esmaece no hover para mostrar que é um
 // botão (#272), só onde há hover de verdade (sem hover preso no toque).
-// Usado pela Lightbox do Acervo.
+// Lado do quadrado: `$close-x-size` (`_variables.scss`, #483), que a Lightbox do Acervo também
+// lê para reservar o espaço dele.
 @mixin close-x-button($focus-color: $color-text-dark) {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: $close-x-size;
+  height: $close-x-size;
   padding: 0;
   border: none;
   border-radius: $archive-label-radius;

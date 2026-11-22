@@ -3,8 +3,8 @@ import { expect, type Page, test } from './fixtures/test';
 /**
  * Lightbox do Acervo no centro da tela (#449): a principal cabe inteira em ~960 × 820, a caixa
  * rosa de cantos retos sai do canto superior direito da coluna e o conjunto fica centralizado.
- * No desktop o "x" fica no canto superior direito da caixa rosa (#480); abaixo de `$bp-desktop`,
- * no canto superior direito da imagem.
+ * No desktop o "x" fica no canto superior direito da caixa rosa (#480) e, com descrição longa, só
+ * ela rola, abaixo do "x" (#483); abaixo de `$bp-desktop`, no canto superior direito da imagem.
  * Dados do fixture: `aleste-cartazinbloom` tem duas auxiliares (a coluna rola); a peça sem
  * `data-archive-images` não tem (a coluna não rola e a caixa encosta na imagem).
  */
@@ -80,6 +80,109 @@ function expectTextClearOfClose(m: Measure) {
       line.bottom > m.close.top;
     expect(overlaps).toBe(false);
   }
+}
+
+/**
+ * A área que rola na caixa rosa e as linhas de texto que aparecem, cada uma cortada pelos
+ * elementos que rolam entre ela e a caixa (inclusive): uma linha rolada para fora não conta.
+ */
+function captionScroll(page: Page) {
+  return page.evaluate(() => {
+    const caption = document.querySelector<HTMLElement>('[data-archive-lightbox-caption]');
+    if (!caption) {
+      throw new Error('sem caixa rosa');
+    }
+    const clips = (el: Element) => {
+      const out: Element[] = [];
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        if (getComputedStyle(node).overflowY !== 'visible') {
+          out.push(node);
+        }
+        if (node === caption) {
+          break;
+        }
+      }
+      return out;
+    };
+    // Caixa de padding, sem a barra: o que fica à mostra de quem rola.
+    const inner = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const left = r.left + el.clientLeft;
+      const top = r.top + el.clientTop;
+      return { left, top, right: left + el.clientWidth, bottom: top + el.clientHeight };
+    };
+    const scrollers = [caption, ...caption.querySelectorAll<HTMLElement>('*')].filter(
+      (el) => clips(el)[0] === el && el.scrollHeight > el.clientHeight
+    );
+    // A parte de cada linha que sobra depois dos cortes (vazia se rolou para fora).
+    const cut = (line: DOMRect, el: Element) =>
+      clips(el)
+        .map(inner)
+        .reduce(
+          (box, clip) => ({
+            left: Math.max(box.left, clip.left),
+            top: Math.max(box.top, clip.top),
+            right: Math.min(box.right, clip.right),
+            bottom: Math.min(box.bottom, clip.bottom),
+          }),
+          { left: line.left, top: line.top, right: line.right, bottom: line.bottom }
+        );
+    const visible = ['date', 'title', 'description']
+      .map((name) => document.querySelector<HTMLElement>(`[data-archive-lightbox-${name}]`))
+      .filter((el): el is HTMLElement => el !== null && !el.hidden)
+      .flatMap((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].map((line) => cut(line, el));
+      })
+      .filter((box) => box.right > box.left && box.bottom > box.top);
+    return {
+      scrollers: scrollers.map((el) => ({
+        rect: el.getBoundingClientRect().toJSON() as Rect,
+        scrollTop: el.scrollTop,
+        max: el.scrollHeight - el.clientHeight,
+      })),
+      visible,
+    };
+  });
+}
+
+/**
+ * No topo ou no fim da rolagem (#483): há o que rolar, cada área que rola (com a barra dela)
+ * começa abaixo do "x", e nenhuma linha à mostra fica sob o quadrado dele.
+ */
+function expectScrollClearOfClose(
+  state: Awaited<ReturnType<typeof captionScroll>>,
+  close: Rect,
+  to: 'start' | 'end'
+) {
+  expect(state.scrollers.length).toBeGreaterThan(0);
+  for (const scroller of state.scrollers) {
+    expect(scroller.rect.top).toBeGreaterThanOrEqual(close.bottom);
+    // Quem rola tem `max` de pelo menos 1 px: no fim, `scrollTop` passou de 0.
+    expect(Math.abs(scroller.scrollTop - (to === 'end' ? scroller.max : 0))).toBeLessThanOrEqual(1);
+  }
+  expect(state.visible.length).toBeGreaterThan(3);
+  for (const line of state.visible) {
+    const overlaps =
+      line.left < close.right &&
+      line.right > close.left &&
+      line.top < close.bottom &&
+      line.bottom > close.top;
+    expect(overlaps, `${to}: linha em ${JSON.stringify(line)}`).toBe(false);
+  }
+}
+
+/** Leva ao topo ou ao fim cada área que rola na caixa rosa. */
+async function scrollCaption(page: Page, to: 'start' | 'end') {
+  await page.evaluate((to) => {
+    const caption = document.querySelector('[data-archive-lightbox-caption]');
+    for (const el of [caption, ...(caption?.querySelectorAll('*') ?? [])]) {
+      if (el && el.scrollHeight > el.clientHeight) {
+        el.scrollTop = to === 'end' ? el.scrollHeight : 0;
+      }
+    }
+  }, to);
 }
 
 /** Troca textos da peça com auxiliares antes de abrir, como se viessem do banco. */
@@ -166,23 +269,26 @@ test.describe('"x" na caixa rosa no desktop (#480)', () => {
     expectTextClearOfClose(m);
   });
 
-  test('a caixa rola e o "x" fica no canto, visível e com foco', async ({ page }, testInfo) => {
+  test('a descrição rola e o "x" fica no canto, visível e com foco', async ({ page }, testInfo) => {
     await page.goto('/archive');
     await setPieceText(page, { archiveDescription: 'Descrição longa da peça.\n'.repeat(80) });
     await measure(page, WITH_EXTRA);
     const dialog = page.locator('[data-archive-lightbox]');
     const caption = dialog.locator('[data-archive-lightbox-caption]');
+    const description = dialog.locator('[data-archive-lightbox-description]');
     const close = dialog.locator('[data-archive-lightbox-close]');
     // Aberto pelo teclado: o foco visível está no "x".
     await expect(close).toBeFocused();
     await expect(close).toHaveCSS('outline-style', 'solid');
 
-    const overflow = await caption.evaluate((el) => el.scrollHeight - el.clientHeight);
+    // No desktop quem rola é a descrição (#483); a caixa não.
+    const overflow = await description.evaluate((el) => el.scrollHeight - el.clientHeight);
     expect(overflow).toBeGreaterThan(0);
-    await caption.evaluate((el) => {
+    await description.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });
-    await expect.poll(() => caption.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => description.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await caption.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 
     const [closeBox, captionBox] = await Promise.all([
       close.evaluate((el) => el.getBoundingClientRect().toJSON() as Rect),
@@ -218,7 +324,87 @@ test.describe('"x" na caixa rosa no desktop (#480)', () => {
     await close.click();
     await expect(dialog).toHaveJSProperty('open', false);
   });
+
+  test('a descrição que rola entra no Tab e rola com as setas; a que cabe, não (#483)', async ({
+    page,
+  }) => {
+    await page.goto('/archive');
+    await setPieceText(page, { archiveDescription: 'Descrição longa da peça.\n'.repeat(80) });
+    await measure(page, WITH_EXTRA);
+    const dialog = page.locator('[data-archive-lightbox]');
+    const images = dialog.locator('[data-archive-lightbox-images]');
+    const description = dialog.locator('[data-archive-lightbox-description]');
+    const scrollTop = () => description.evaluate((el) => el.scrollTop);
+    // Ao abrir, o foco segue no "x"; a descrição é uma região com nome, depois das imagens.
+    await expect(dialog.locator('[data-archive-lightbox-close]')).toBeFocused();
+    await expect(description).toHaveAttribute('role', 'region');
+    await expect(description).toHaveAttribute('aria-label', 'Descrição da peça');
+    await page.keyboard.press('Tab');
+    await expect(images).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(description).toBeFocused();
+    // Contorno por dentro: as margens negativas cortariam o de fora.
+    await expect(description).toHaveCSS('outline-style', 'solid');
+    await expect(description).toHaveCSS('outline-offset', '-2px');
+    expect(await scrollTop()).toBe(0);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+
+    // Reaberta, a descrição volta ao topo.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveJSProperty('open', false);
+    await measure(page, WITH_EXTRA);
+    expect(await scrollTop()).toBe(0);
+
+    // Uma descrição que cabe não rola nem entra no Tab.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveJSProperty('open', false);
+    await setPieceText(page, { archiveDescription: 'Descrição curta.' });
+    await measure(page, WITH_EXTRA);
+    await expect(description).toBeVisible();
+    await expect(description).not.toHaveAttribute('tabindex');
+    await expect(description).not.toHaveAttribute('role');
+    await expect(description).not.toHaveAttribute('aria-label');
+    await page.keyboard.press('Tab');
+    await expect(images).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(description).not.toBeFocused();
+  });
 });
+
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+]) {
+  test.describe(`Descrição longa em ${viewport.width} × ${viewport.height} (#483)`, () => {
+    test.use({ viewport });
+
+    // Sem data, só uma linha de título fica ao lado do "x": a menor folga acima da descrição.
+    for (const [name, extra] of [
+      ['com data', {}],
+      ['só título, sem data', { archiveDate: '' }],
+    ] as const) {
+      test(`${name}: a área que rola começa abaixo do "x" e nenhuma linha passa sob ele`, async ({
+        page,
+      }) => {
+        await page.goto('/archive');
+        await setPieceText(page, {
+          ...extra,
+          archiveDescription: 'Descrição longa da peça.\n'.repeat(80),
+        });
+        const { close } = await measure(page, WITH_EXTRA);
+        await expect(page.locator('[data-archive-lightbox-date]')).toBeVisible({
+          visible: !('archiveDate' in extra),
+        });
+
+        for (const to of ['start', 'end'] as const) {
+          await scrollCaption(page, to);
+          expectScrollClearOfClose(await captionScroll(page), close, to);
+        }
+      });
+    }
+  });
+}
 
 for (const viewport of [
   { width: 768, height: 1024 },

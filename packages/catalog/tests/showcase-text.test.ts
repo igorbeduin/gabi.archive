@@ -21,7 +21,6 @@ const image = (src: string): ShowcaseMediaItem => ({
   type: 'image',
   src,
   alt: src,
-  fullWidth: true,
 });
 
 const base = {

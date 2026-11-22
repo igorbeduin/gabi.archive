@@ -8,7 +8,6 @@
       "type": "image",
       "src": "hover/a-leste.jpg",
       "alt": "Prévia placeholder — A Leste",
-      "fullWidth": true,
       "width": 843,
       "height": 578
     },
@@ -23,7 +22,6 @@
       "type": "image",
       "src": "hover/a-leste.jpg",
       "alt": "Prévia placeholder — A Leste",
-      "fullWidth": true,
       "width": 843,
       "height": 578
     },

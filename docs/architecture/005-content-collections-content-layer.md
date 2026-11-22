@@ -6,6 +6,8 @@
 
 > **Atualizado pelo [ADR 017](./017-showcase-text-blocks.md) (12/11/2026):** a lista `media` do case aceita também blocos de texto (`{ type: 'text', title?, text }`), e o `description` fica só para o SEO.
 
+> **Atualização (21/11/2026, #478):** o bloco de código abaixo é o schema da época da decisão. Dois campos da mídia mudaram depois: `fullWidth` é obsoleto (#374, toda mídia do case é de ponta a ponta, #357), aceito nos documentos antigos e ignorado, e nem o ingest nem o admin o gravam; `alt` ficou opcional e também é ignorado (#384), porque o alt da mídia é o título do projeto. O schema vigente é o `ShowcaseMediaItemSchema` em [`packages/catalog/src/schemas.ts`](../../packages/catalog/src/schemas.ts).
+
 ## Contexto
 
 A rota `/showcase/[slug]` precisa renderizar a página imersiva de um Case a partir de dados estruturados: título, descrição, categoria e uma lista ordenada de mídias (imagem, vídeo ou GIF). Esses dados precisam ser tipados — um erro de digitação numa chave não pode chegar em produção como página quebrada — e precisam alimentar `getStaticPaths()` para que o build gere uma página por Case.

@@ -56,7 +56,7 @@ describe('moveItem', () => {
 
 describe('showcaseItemRows', () => {
   const items: ShowcaseItem[] = [
-    { type: 'video', src: 'showcase/x-01.mp4', fullWidth: true },
+    { type: 'video', src: 'showcase/x-01.mp4' },
     { type: 'text', title: 'FICHA', text: '<script>alert(1)</script>' },
   ];
 
@@ -123,7 +123,6 @@ describe('showcaseItemRows', () => {
       type: 'image',
       src: 'showcase/x-02.jpg',
       alt: 'Alt antigo',
-      fullWidth: true,
     };
     const html = showcaseItemRows([image], 'Langart <Estúdio>');
     expect(html).not.toContain('data-field="media-alt');
@@ -145,8 +144,9 @@ describe('newShowcaseMedia (#374)', () => {
       formats: ['webp'],
     });
     expect(ShowcaseMediaItemSchema.parse(media)).not.toHaveProperty('fullWidth');
-    expect(
-      newShowcaseMedia('video', 'showcase/x-04.mp4', { width: 0, height: 0 })
-    ).not.toHaveProperty('fullWidth');
+    // Vídeo com as dimensões que o `readImageSize` real devolve (cai em 1920×1080).
+    const video = newShowcaseMedia('video', 'showcase/x-04.mp4', { width: 1920, height: 1080 });
+    expect(video).toEqual({ type: 'video', src: 'showcase/x-04.mp4', width: 1920, height: 1080 });
+    expect(ShowcaseMediaItemSchema.parse(video)).not.toHaveProperty('fullWidth');
   });
 });

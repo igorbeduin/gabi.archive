@@ -15,8 +15,8 @@ import { countMarkup, EN_FALLBACK_HINT, escapeHtml, moveItem, storedText } from 
  */
 
 /**
- * A mídia que o envio de um anexo acrescenta à página do projeto. Sem `fullWidth` (#374): o campo
- * é obsoleto, toda mídia do case é de ponta a ponta (#357).
+ * A mídia que o envio de um anexo acrescenta à página do projeto. Sem o campo de largura (#374):
+ * ele é obsoleto, toda mídia do case é de ponta a ponta (#357).
  */
 export function newShowcaseMedia(
   type: ShowcaseMediaItem['type'],

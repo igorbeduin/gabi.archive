@@ -769,14 +769,14 @@ describe('prune protects every kind of reference (#60)', () => {
       title: 'Aurora',
       slug: 'aurora',
       category: 'branding',
-      media: [{ type: 'video', src: 'videos/aurora.mp4', alt: '', fullWidth: true }],
+      media: [{ type: 'video', src: 'videos/aurora.mp4', alt: '' }],
     });
     // Case tirado da listagem (fora do ar), mas guardado: a mídia dele fica.
     objects['catalogs/showcase/guardado.json'] = doc({
       title: 'Guardado',
       slug: 'guardado',
       category: 'trabalhos',
-      media: [{ type: 'gif', src: 'showcase/guardado.gif', alt: '', fullWidth: true }],
+      media: [{ type: 'gif', src: 'showcase/guardado.gif', alt: '' }],
     });
     objects['catalogs/colagens.manifest.json'] = doc({
       version: 1,

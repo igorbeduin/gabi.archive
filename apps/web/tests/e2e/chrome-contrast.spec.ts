@@ -57,7 +57,7 @@ async function mockMusic(page: Page) {
   );
 }
 
-/** A primeira mídia da Langart (`showcase/langart.png`, `fullWidth`) vira o PNG escuro. */
+/** A primeira mídia da Langart (`showcase/langart.png`, de ponta a ponta) vira o PNG escuro. */
 async function serveDarkLangart(page: Page) {
   await page.route(/\/showcase\/langart\.(png|webp|avif)/, (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: DARK_PNG })

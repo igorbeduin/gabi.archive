@@ -77,7 +77,6 @@ const baseShowcase = {
       type: 'image' as const,
       src: 'showcase/leticia-piercer-01.png',
       alt: 'Monograma LL',
-      fullWidth: true,
       width: 1920,
       height: 1080,
     },

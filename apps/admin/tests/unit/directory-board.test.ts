@@ -27,7 +27,6 @@ function project(extra: Partial<DirectoryItem> = {}): DirectoryItem {
 const image = (n: number): ShowcaseItem => ({
   type: 'image',
   src: `showcase/a-leste-${String(n).padStart(2, '0')}.jpg`,
-  fullWidth: true,
 });
 
 /** O caso do aceite: 11 itens (10 imagens e 1 texto) na página do projeto. */
@@ -141,7 +140,7 @@ describe('itens da página do projeto', () => {
   it('conta imagens, vídeos e textos; vazia, "só o hover"', () => {
     expect(pageItemsLabel([])).toBe('só o hover');
     expect(pageItemsLabel(elevenItems())).toBe('10 imagens e 1 texto');
-    const video: ShowcaseItem = { type: 'video', src: 'showcase/x.mp4', fullWidth: true };
+    const video: ShowcaseItem = { type: 'video', src: 'showcase/x.mp4' };
     expect(pageItemsLabel([image(1), video, { type: 'text', text: 'a' }])).toBe(
       '1 imagem, 1 vídeo e 1 texto'
     );
@@ -185,7 +184,7 @@ describe('modal do projeto com texto hostil (#458)', () => {
       hover: { key: `hover/${HOSTILE}.jpg` },
     });
     const media: ShowcaseItem[] = [
-      { type: 'image', src: `showcase/${HOSTILE}.jpg`, fullWidth: true },
+      { type: 'image', src: `showcase/${HOSTILE}.jpg` },
       { type: 'text', title: { pt: HOSTILE, en: HOSTILE }, text: { pt: HOSTILE, en: HOSTILE } },
     ];
     const html = directoryDialogMarkup(

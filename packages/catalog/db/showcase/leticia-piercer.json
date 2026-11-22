@@ -8,7 +8,6 @@
       "type": "image",
       "src": "showcase/leticia-piercer-01.png",
       "alt": "Monograma LL sobre coração — Leticila Piercer",
-      "fullWidth": true,
       "width": 1920,
       "height": 1080
     },
@@ -16,7 +15,6 @@
       "type": "image",
       "src": "showcase/leticia-piercer-02.png",
       "alt": "Logo Leticila Piercer — variações de cor",
-      "fullWidth": true,
       "width": 1920,
       "height": 1098
     },
@@ -24,7 +22,6 @@
       "type": "image",
       "src": "showcase/leticia-piercer-03.png",
       "alt": "Corações com nome e contato — Leticila Piercer",
-      "fullWidth": true,
       "width": 1920,
       "height": 1102
     },
@@ -32,7 +29,6 @@
       "type": "image",
       "src": "showcase/leticia-piercer-04.png",
       "alt": "Cartão fidelidade e ícones — Leticila Piercer",
-      "fullWidth": true,
       "width": 1920,
       "height": 1102
     }

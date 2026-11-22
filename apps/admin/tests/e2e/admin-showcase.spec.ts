@@ -17,13 +17,11 @@ const aLesteEleven = {
     ...Array.from({ length: 3 }, (_, i) => ({
       type: 'image',
       src: `showcase/a-leste-${i + 1}.jpg`,
-      fullWidth: true,
     })),
     { type: 'text', title: 'FICHA TÉCNICA', text: 'Texto do case.' },
     ...Array.from({ length: 7 }, (_, i) => ({
       type: 'image',
       src: `showcase/a-leste-${i + 4}.jpg`,
-      fullWidth: true,
     })),
   ],
 };

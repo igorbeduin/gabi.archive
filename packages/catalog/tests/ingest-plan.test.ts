@@ -719,9 +719,7 @@ describe('planProjects', () => {
         title: 'Aurora',
         slug: 'aurora',
         category: 'branding' as const,
-        media: [
-          { type: 'image' as const, src: 'showcase/aurora-01.jpg', alt: 'Aurora', fullWidth: true },
-        ],
+        media: [{ type: 'image' as const, src: 'showcase/aurora-01.jpg', alt: 'Aurora' }],
       },
     };
     const plan = planProjects({

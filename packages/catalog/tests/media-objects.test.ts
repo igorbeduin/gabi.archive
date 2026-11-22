@@ -70,12 +70,12 @@ const showcase: ShowcaseCase = {
   category: 'branding',
   videoPreview: 'hover/l-1.jpg',
   media: [
-    { type: 'image', src: 'showcase/l-01.PNG', alt: '', fullWidth: true },
-    { type: 'image', src: 'showcase/l-02.jpeg', alt: '', fullWidth: true, formats: ['webp'] },
-    { type: 'image', src: 'showcase/l-03', alt: '', fullWidth: true },
-    { type: 'video', src: 'videos/l.mp4', alt: '', fullWidth: true },
-    { type: 'gif', src: 'showcase/l.gif', alt: '', fullWidth: true },
-    { type: 'image', src: 'https://example.com/x.jpg', alt: '', fullWidth: true },
+    { type: 'image', src: 'showcase/l-01.PNG', alt: '' },
+    { type: 'image', src: 'showcase/l-02.jpeg', alt: '', formats: ['webp'] },
+    { type: 'image', src: 'showcase/l-03', alt: '' },
+    { type: 'video', src: 'videos/l.mp4', alt: '' },
+    { type: 'gif', src: 'showcase/l.gif', alt: '' },
+    { type: 'image', src: 'https://example.com/x.jpg', alt: '' },
   ],
 };
 

@@ -79,6 +79,16 @@ const AboutJobSchema = z.object({
   role: LocalizedTextSchema.nullable().optional(),
 });
 
+/**
+ * Máximo de clientes na página Sobre (#596, decisão do dono na #468): 42 é o que cabe em duas
+ * colunas acima do rodapé no pior caso, 1920 × 1080, com os nomes de hoje (medido em 20/11/2026;
+ * em telas mais altas que 16:9 cabe mais). O admin desliga o "Adicionar cliente" e recusa o save
+ * acima dele; `apps/web/src/lib/about-clients.ts` o reexporta para o E2E que mede o layout.
+ * O schema não o impõe: um `site.json` inválido derruba o site inteiro (#475), e a contagem da
+ * produção ainda não foi conferida.
+ */
+export const ABOUT_CLIENTS_MAX = 42;
+
 /** Texto comum a `/about` e `/contato`. */
 export const AboutContentSchema = z.object({
   manifesto: z.array(AboutBlockSchema),

@@ -1,4 +1,5 @@
 import {
+  ABOUT_CLIENTS_MAX,
   type ContactInfo,
   isLocalizedObject,
   type Locale,
@@ -92,6 +93,22 @@ type ListField = keyof typeof LIST_FIELDS;
 
 function isListField(value: string | undefined): value is ListField {
   return value !== undefined && value in LIST_FIELDS;
+}
+
+/**
+ * Aviso do limite de clientes (#596): aparece com a lista cheia, junto do "Adicionar cliente"
+ * desligado, e é a mesma mensagem do save recusado acima do limite.
+ */
+export const CLIENTS_LIMIT_MESSAGE = `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`;
+
+/**
+ * O que impede o save antes de gravar: clientes acima do limite (#596), sem contar a linha deixada
+ * vazia, que o save não grava (`configToSave`).
+ */
+export function siteSaveBlocker(config: SiteConfig): string | null {
+  return withoutBlankItems(config.about.clients).length > ABOUT_CLIENTS_MAX
+    ? CLIENTS_LIMIT_MESSAGE
+    : null;
 }
 
 /** Contatos do site (#266), mostrados na `/contato`: `site.json` de antes deles não tem o bloco. */
@@ -194,6 +211,14 @@ export function saveErrorMessage(err: unknown): string {
     return `Preencha o PT de “${FIELD_LABELS[path] ?? path}”.`;
   }
   return err instanceof Error ? err.message : 'Falha ao salvar.';
+}
+
+/** Falha do PUT → mensagem do toast: 409 é outra aba; o resto, a do servidor ou a do schema. */
+function putErrorMessage(err: unknown): string {
+  if (err instanceof AdminApiError) {
+    return err.status === 409 ? SITE_STALE_ERROR : err.message;
+  }
+  return saveErrorMessage(err);
 }
 
 /** Campo traduzível (texto ou linhas) como texto comparável: `'x'` e `{ pt: 'x' }` são o mesmo. */
@@ -335,12 +360,17 @@ function contactFields(contact: ContactInfo): string {
       <button type="button" class="board__btn" data-action="add-site">Adicionar site</button>`;
 }
 
-/** Clientes e branding: grade de campos, cada um com o X de tirar, e "Adicionar …" no fim. */
+/**
+ * Clientes e branding: grade de campos, cada um com o X de tirar, e "Adicionar …" no fim. Com os
+ * clientes no limite (#596), o "Adicionar cliente" fica desligado e o aviso aparece embaixo.
+ */
 function listFields(config: SiteConfig): string {
   return (Object.keys(LIST_FIELDS) as ListField[])
     .map((field) => {
       const label = LIST_FIELDS[field];
-      const items = (getAt(config, field) as LocalizedText[])
+      const list = getAt(config, field) as LocalizedText[];
+      const full = field === 'about.clients' && list.length >= ABOUT_CLIENTS_MAX;
+      const items = list
         .map(
           (item, i) => `<div class="site-form__item" data-list-item="${field}">
           ${localizedInputs(`${field}.${i}`, `${label} ${i + 1}`, item)}
@@ -350,7 +380,11 @@ function listFields(config: SiteConfig): string {
         .join('');
       return `<h3>${field === 'about.clients' ? 'Clientes' : 'Branding'}</h3>
       <div class="site-form__list">${items}</div>
-      <button type="button" class="board__btn" data-action="add-item" data-list="${field}">Adicionar ${label.toLowerCase()}</button>`;
+      <button type="button" class="board__btn" data-action="add-item" data-list="${field}"${full ? ' disabled aria-describedby="site-clients-limit"' : ''}>Adicionar ${label.toLowerCase()}</button>${
+        full
+          ? `<p class="edit-form__hint" id="site-clients-limit" data-clients-limit>${escapeHtml(CLIENTS_LIMIT_MESSAGE)}</p>`
+          : ''
+      }`;
     })
     .join('');
 }
@@ -488,6 +522,11 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
     if (!config || saving) {
       return;
     }
+    const blocker = siteSaveBlocker(config);
+    if (blocker) {
+      showToast(root, blocker, 'error', 5000);
+      return;
+    }
     saving = true;
     sync();
     try {
@@ -496,13 +535,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
       try {
         baseVersion = await putSiteConfig(next, baseVersion);
       } catch (err) {
-        const message =
-          err instanceof AdminApiError
-            ? err.status === 409
-              ? SITE_STALE_ERROR
-              : err.message
-            : saveErrorMessage(err);
-        showToast(root, message, 'error', 5000);
+        showToast(root, putErrorMessage(err), 'error', 5000);
         return;
       }
       saved = siteChangeKeys(next);
@@ -532,6 +565,9 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
         const field = button.dataset.list;
         if (isListField(field)) {
           const list = getAt(doc, field) as LocalizedText[];
+          if (field === 'about.clients' && list.length >= ABOUT_CLIENTS_MAX) {
+            return;
+          }
           list.push('');
           rerender(`[data-field="${field}.${list.length - 1}"]`);
         }

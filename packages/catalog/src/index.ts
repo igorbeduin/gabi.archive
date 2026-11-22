@@ -13,6 +13,7 @@ export {
   slugify,
 } from './db-paths';
 export {
+  ABOUT_CLIENTS_MAX,
   type AboutContent,
   AboutContentSchema,
   type ContactInfo,

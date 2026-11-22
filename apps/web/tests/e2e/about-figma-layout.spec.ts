@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { CLIENTS_ONE_COLUMN_MAX } from '../../src/lib/about-clients';
+import { ABOUT_CLIENTS_MAX, CLIENTS_ONE_COLUMN_MAX } from '../../src/lib/about-clients';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -8,6 +8,12 @@ import { expect, test } from './fixtures/test';
  */
 
 const TOLERANCE = 10;
+
+/**
+ * Folga mínima entre o fim da lista de Clientes e o texto do rodapé (~24 px, decisão do dono na
+ * #359). A mesma nos dois lados de cada máximo (#596): N cabem com ela, N+1 já não.
+ */
+const FOOTER_CLEARANCE = 24;
 
 async function topLeft(locator: Locator): Promise<{ x: number; y: number }> {
   const box = await locator.boundingBox();
@@ -69,9 +75,10 @@ test.describe('Sobre mim como no Figma (#353)', () => {
   // colunas acima de N (`@lib/about-clients`, provado em `tests/unit/about-clients.test.ts`); o
   // banco dos E2E tem 23 clientes, então os casos com outra contagem refazem a lista no DOM.
   // #468: N é o máximo de verdade (N cabem em uma coluna e N+1 não caberiam) e, em duas colunas,
-  // a continuação de um nome que quebra recua.
+  // a continuação de um nome que quebra recua. #596: em duas colunas cabem até 42 (o limite do
+  // admin) e 43 já não.
   for (const path of ['/about', '/en/about']) {
-    test(`Clientes em uma coluna até N e em duas com N+1, sem cruzar o rodapé (${path})`, async ({
+    test(`Clientes em uma coluna até N e em duas até 42, sem cruzar o rodapé (${path})`, async ({
       page,
     }) => {
       await page.goto(path);
@@ -88,6 +95,9 @@ test.describe('Sobre mim como no Figma (#353)', () => {
             bottom: Math.max(...boxes.map((box) => box.bottom)),
           };
         });
+      await expect(items).toHaveCount(23);
+      // Os nomes do banco, lidos uma vez: cada `fill` parte deles, não da lista do `fill` anterior.
+      const names = await items.allTextContents();
       // Refaz a lista com `count` clientes, repetindo os nomes do banco, e liga ou não as duas
       // colunas. Clones de um item do SSR, para levar o atributo de escopo do CSS do Astro.
       const fill = (count: number, twoColumns: boolean, extra?: string) =>
@@ -98,35 +108,34 @@ test.describe('Sobre mim como no Figma (#353)', () => {
             if (!list || !template) {
               throw new Error('lista de Clientes vazia');
             }
-            const names = [...list.children].map((li) => li.textContent ?? '');
             const lis = Array.from({ length: args.count }, (_, i) => {
               const li = template.cloneNode() as HTMLElement;
               li.textContent =
-                args.extra && i === args.count - 1 ? args.extra : names[i % names.length];
+                args.extra && i === args.count - 1
+                  ? args.extra
+                  : (args.names[i % args.names.length] ?? '');
               return li;
             });
             list.replaceChildren(...lis);
             element.classList.toggle('about-panel__clients--two-columns', args.twoColumns);
           },
-          { count, twoColumns, extra }
+          { count, twoColumns, extra, names }
         );
 
-      await expect(items).toHaveCount(23);
       await expect(clients).not.toHaveClass(/about-panel__clients--two-columns/);
       const ssr = await layout();
       expect(ssr.columns).toBe(1);
-      // A folga de ~24 px da decisão do dono.
-      expect(ssr.bottom).toBeLessThanOrEqual((await footerTop()) - 20);
+      expect(ssr.bottom).toBeLessThanOrEqual((await footerTop()) - FOOTER_CLEARANCE);
 
-      // N cabem em uma coluna; N+1 já não caberiam (passam da folga de 24 px).
+      // N cabem em uma coluna; N+1 já não caberiam (passam da folga).
       await fill(CLIENTS_ONE_COLUMN_MAX, false);
       const atMax = await layout();
       expect(atMax.columns).toBe(1);
-      expect(atMax.bottom).toBeLessThanOrEqual((await footerTop()) - 20);
+      expect(atMax.bottom).toBeLessThanOrEqual((await footerTop()) - FOOTER_CLEARANCE);
       await fill(CLIENTS_ONE_COLUMN_MAX + 1, false);
       const overMax = await layout();
       expect(overMax.columns).toBe(1);
-      expect(overMax.bottom).toBeGreaterThan((await footerTop()) - 24);
+      expect(overMax.bottom).toBeGreaterThan((await footerTop()) - FOOTER_CLEARANCE);
 
       // N+1 em duas colunas, com um nome longo no fim.
       await fill(CLIENTS_ONE_COLUMN_MAX + 1, true, 'Casa de Biscoitos Mineiros Extra, Brasil');
@@ -156,6 +165,31 @@ test.describe('Sobre mim como no Figma (#353)', () => {
       for (const indent of wrapped) {
         expect(indent).toBeGreaterThanOrEqual(20);
       }
+
+      // A primeira linha de cada nome começa na borda esquerda do `li` (o recuo só empurra as
+      // continuações): um nome que não quebra fica no mesmo x de antes do recuo.
+      const firstLineOffsets = await items.evaluateAll((lis) =>
+        lis.map((li) => {
+          const range = document.createRange();
+          range.selectNodeContents(li);
+          return (range.getClientRects()[0]?.left ?? Number.NaN) - li.getBoundingClientRect().left;
+        })
+      );
+      expect(firstLineOffsets).toHaveLength(CLIENTS_ONE_COLUMN_MAX + 1);
+      for (const offset of firstLineOffsets) {
+        expect(Math.abs(offset)).toBeLessThan(1);
+      }
+
+      // #596: o máximo do admin cabe em duas colunas, com a mesma folga, e um a mais já não.
+      await fill(ABOUT_CLIENTS_MAX, true);
+      const atTwoColumnsMax = await layout();
+      expect(atTwoColumnsMax.columns).toBe(2);
+      expect(atTwoColumnsMax.bottom).toBeLessThanOrEqual((await footerTop()) - FOOTER_CLEARANCE);
+
+      await fill(ABOUT_CLIENTS_MAX + 1, true);
+      const overTwoColumnsMax = await layout();
+      expect(overTwoColumnsMax.columns).toBe(2);
+      expect(overTwoColumnsMax.bottom).toBeGreaterThan((await footerTop()) - FOOTER_CLEARANCE);
     });
   }
 

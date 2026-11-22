@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ABOUT_CLIENTS_MAX } from '@gabi/catalog';
 import { expect, type Page, test } from '@playwright/test';
 import { documentVersion, STALE_DOCUMENT_ERROR } from '../../src/lib/document-version';
 
@@ -278,6 +279,60 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await expect(page.locator('.board__statusbar [data-save-status]')).toBeInViewport({
       ratio: 1,
     });
+  });
+
+  test('no máximo 42 clientes: o "Adicionar cliente" desliga com o aviso e o save recusa acima (#596)', async ({
+    page,
+  }) => {
+    const limit = `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`;
+    const withClients = (count: number) => ({
+      ...site,
+      about: {
+        ...site.about,
+        clients: Array.from({ length: count }, (_, i) => `Cliente ${i + 1}, Brasil`),
+      },
+    });
+    const lists = page.locator('[data-section="lists"]');
+    const add = lists.getByRole('button', { name: 'Adicionar cliente' });
+    const warning = lists.locator('[data-clients-limit]');
+    const clients = lists.locator('[data-list-item="about.clients"]');
+
+    // Um abaixo do limite: dá para adicionar, sem aviso. O que chega ao limite desliga o botão.
+    await mockSiteApi(page, withClients(ABOUT_CLIENTS_MAX - 1));
+    await page.goto('/admin/site');
+    await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX - 1);
+    await expect(add).toBeEnabled();
+    await expect(warning).toHaveCount(0);
+    await add.click();
+    await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX);
+    await expect(add).toBeDisabled();
+    await expect(warning).toHaveText(limit);
+    await expect(add).toHaveAttribute('aria-describedby', 'site-clients-limit');
+    // O branding não tem limite.
+    await expect(lists.getByRole('button', { name: 'Adicionar branding' })).toBeEnabled();
+
+    // Um `site.json` que já chega acima do limite (o schema não o impõe): aviso, botão desligado
+    // e o save recusado com a mesma mensagem, sem PUT, até tirar o excedente.
+    await page.unrouteAll();
+    const calls = await mockSiteApi(page, withClients(ABOUT_CLIENTS_MAX + 1));
+    await page.goto('/admin/site');
+    await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX + 1);
+    await expect(add).toBeDisabled();
+    await expect(warning).toHaveText(limit);
+    await page.locator('[data-field="about.footer.role-en"]').fill('Designer');
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toHaveText(limit);
+    await expect(page.locator('[data-toast]')).toHaveAttribute('data-state', 'error');
+    expect(calls.puts).toHaveLength(0);
+    await expect(page.locator('[data-action="save"]')).toBeEnabled();
+
+    await lists.getByRole('button', { name: `Tirar cliente ${ABOUT_CLIENTS_MAX + 1}` }).click();
+    await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX);
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    expect(calls.puts).toHaveLength(1);
+    const saved = calls.puts[0]?.body.about as typeof site.about | undefined;
+    expect(saved?.clients).toHaveLength(ABOUT_CLIENTS_MAX);
   });
 
   test('edits the floating contact box data (#266)', async ({ page }) => {

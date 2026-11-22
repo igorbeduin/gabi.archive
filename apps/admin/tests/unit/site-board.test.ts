@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { parseSiteConfig, type SiteConfig } from '@gabi/catalog';
+import { ABOUT_CLIENTS_MAX, parseSiteConfig, type SiteConfig } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   applyContactAction,
+  CLIENTS_LIMIT_MESSAGE,
   configToSave,
   saveErrorMessage,
   sectionCard,
@@ -11,6 +12,7 @@ import {
   siteChangeCount,
   siteChangeKeys,
   siteFormMarkup,
+  siteSaveBlocker,
   storedLines,
   textToLines,
   withoutBlankItems,
@@ -226,6 +228,37 @@ describe('cartões por seção (#414)', () => {
       'Função PT',
       'Função EN',
     ]);
+  });
+});
+
+describe('limite de clientes (#596)', () => {
+  function withClients(count: number): SiteConfig {
+    const config = fixture();
+    config.about.clients = Array.from({ length: count }, (_, i) => `Cliente ${i + 1}, Brasil`);
+    return config;
+  }
+
+  it('desliga o "Adicionar cliente" e mostra o aviso só com a lista cheia', () => {
+    const below = siteFormMarkup(withClients(ABOUT_CLIENTS_MAX - 1));
+    expect(below).toContain('data-list="about.clients">Adicionar cliente</button>');
+    expect(below).not.toContain('data-clients-limit');
+
+    const full = siteFormMarkup(withClients(ABOUT_CLIENTS_MAX));
+    expect(full).toContain(
+      'data-list="about.clients" disabled aria-describedby="site-clients-limit">Adicionar cliente</button><p class="edit-form__hint" id="site-clients-limit" data-clients-limit>'
+    );
+    expect(full).toContain(CLIENTS_LIMIT_MESSAGE);
+    // O branding não tem limite.
+    expect(full).toContain('data-list="about.branding">Adicionar branding</button>');
+  });
+
+  it('recusa o save acima do limite com a mesma mensagem, sem contar a linha vazia', () => {
+    expect(CLIENTS_LIMIT_MESSAGE).toContain(`${ABOUT_CLIENTS_MAX} clientes`);
+    expect(siteSaveBlocker(withClients(ABOUT_CLIENTS_MAX))).toBeNull();
+    expect(siteSaveBlocker(withClients(ABOUT_CLIENTS_MAX + 1))).toBe(CLIENTS_LIMIT_MESSAGE);
+    const blank = withClients(ABOUT_CLIENTS_MAX);
+    blank.about.clients.push('');
+    expect(siteSaveBlocker(blank)).toBeNull();
   });
 });
 

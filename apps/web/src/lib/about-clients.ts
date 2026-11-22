@@ -12,6 +12,13 @@
  */
 export const CLIENTS_ONE_COLUMN_MAX = 23;
 
+/**
+ * Máximo de clientes, o que cabe em duas colunas acima do rodapé (#596). Vem do `@gabi/catalog`
+ * porque o admin também o usa: desliga o "Adicionar cliente" e recusa o save acima dele. O
+ * `about-figma-layout.spec.ts` prova que esse número cabe em duas colunas e o seguinte não.
+ */
+export { ABOUT_CLIENTS_MAX } from '@gabi/catalog';
+
 /** Número de colunas da lista de Clientes para `count` clientes. */
 export function clientColumns(count: number): 1 | 2 {
   return count > CLIENTS_ONE_COLUMN_MAX ? 2 : 1;

@@ -9,10 +9,10 @@
  *
  * "Trabalhos / Selecionados" reusa o empilhamento da Home
  * (`stacked-nav-label` mixins, com os deslocamentos e o leading default do mixin, #510/#532),
- * halos das duas linhas por baixo e tintas por cima (#264). Halo branco nos rótulos e
- * rosa claro no item da rota atual (`--current`, #387), em qualquer rota (#30);
- * as cores por rota do HomeNav ficam só na Home. Cores em
- * `NavDrawer.styles.scss`.
+ * halos das duas linhas por baixo e tintas por cima (#264). Halo pela cor da página (#628):
+ * rosa no fundo claro e nos pretos, o branco do site no rosa do About; o item da rota atual
+ * (`--current`, #387) tem a outra cor e fica 120% maior, e no Contato tem halo preto e letra
+ * rosa. As cores por rota do HomeNav ficam só na Home. Cores em `NavDrawer.styles.scss`.
  */
 import { localizePath, type NavKey, navLangOf, ui } from '../../../lib/i18n';
 import { NAV_CURRENT_CLASS, type NavDrawerHref, resolveNavCurrent } from '../../../lib/nav-current';

@@ -34,25 +34,44 @@
   }
 }
 
-// Contorno branco nos rótulos, em qualquer rota (#30); o item atual é
-// sobrescrito logo abaixo (a regra dele precisa vir depois desta: mesma
-// especificidade).
+// Halo pela cor da página (#628, como no PDF do portfólio; substitui a regra de cor da #30 e da
+// #387): rosa no fundo claro e nos pretos (`black` do Contato, `dark` da 404), o branco do site no
+// rosa do About. O `<nav>` é persistido e passa para o `body` novo a cada rota, então o seletor
+// por `body[data-bg-color]` acompanha a rota só com CSS. O item atual tem a outra cor (regras
+// abaixo, depois destas: a do mesmo fundo precisa vir depois da geral).
 .nav-drawer__link .halo-title {
-  --halo-color: #{$nav-drawer-halo};
+  --halo-color: #{$nav-drawer-halo-pink};
+}
+
+body[data-bg-color='pink'] .nav-drawer__link .halo-title {
+  --halo-color: #{$nav-drawer-halo-white};
 }
 
 // Folha não-scoped: a classe também é ligada/desligada no persist (NavMenu JS).
-// Item atual: deixa de ser link e ganha o halo rosa claro (o do About da Home,
-// #267), que marca o "você está aqui" (#387); sem fade nem grayscale.
+// Item atual: deixa de ser link e fica com a cor invertida do halo (decisão da Gabi e do dono,
+// #628), sem contorno, aro nem sombra; no fundo claro o halo some no fundo, e é esse o destaque.
 .nav-drawer__link--current {
   pointer-events: none;
   cursor: default;
 
-  &:hover {
-    transform: none;
-  }
-
   .halo-title {
-    --halo-color: #{$nav-drawer-halo-current};
+    --halo-color: #{$nav-drawer-halo-white};
   }
+}
+
+// 120% maior, só visual (a fileira não muda). O `scale(1.05)` do hover vem do `<style>` scoped do
+// NavDrawer.astro, com o atributo do Astro (`.nav-drawer__link[…]:hover`, especificidade 0,3,0);
+// o `#nav-drawer` (1,1,0) faz o tamanho do atual vencer também com o ponteiro sobre ele.
+#nav-drawer .nav-drawer__link--current {
+  transform: scale($nav-drawer-current-scale);
+}
+
+body[data-bg-color='pink'] .nav-drawer__link--current .halo-title {
+  --halo-color: #{$nav-drawer-halo-pink};
+}
+
+// Só no Contato (`black`, #627): o atual tem o halo preto do próprio fundo e a letra rosa.
+body[data-bg-color='black'] .nav-drawer__link--current .halo-title {
+  --halo-color: #{$color-bg-black};
+  --fill-color: #{$color-bg-pink};
 }

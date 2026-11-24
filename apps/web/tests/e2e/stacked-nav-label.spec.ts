@@ -14,7 +14,7 @@ import { expect, test } from './fixtures/test';
 /** Pixels perdidos tolerados (antialias). Antes da correção, a 2×: 14 a 124, conforme a largura. */
 const MAX_LOST = 3;
 
-/** Escuro = tinta do texto (#1a1a1a e afins); halo verde, branco e fundo ficam bem acima. */
+/** Escuro = tinta do texto (#1a1a1a e afins); halo verde, branco, rosa e fundo ficam bem acima. */
 const DARK = 200;
 
 /** Raio do `feMorphology` no markup, antes do `halo-title.ts` medir a fonte. */
@@ -128,20 +128,26 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
       await expectBothLinesIntact(page, link, '.collage__nav-trabalhos-stacked');
     });
 
-    test(`menu da flor, ${width}px: as duas linhas ficam inteiras`, async ({ page, isMobile }) => {
-      test.skip(isMobile, 'largura de desktop');
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto('/about');
-      await page.locator('#nav-trigger').click();
-      const drawer = page.locator('#nav-drawer');
-      await expect(drawer).toHaveClass(/is-open/);
-      // A abertura é um tween do GSAP (opacidade e x juntos), fora do `animations: 'disabled'`
-      // da captura: opacidade 1 = tween terminado.
-      await expect(drawer).toHaveCSS('opacity', '1');
-      const link = page.locator('.nav-drawer__link--stacked');
-      await settle(page, link);
-      await expectBothLinesIntact(page, link, '.nav-drawer__trabalhos-stacked');
-    });
+    // Halo do branco do site no rosa do About e rosa no fundo claro do Archive (#628).
+    for (const path of ['/about', '/archive']) {
+      test(`menu da flor, ${path}, ${width}px: as duas linhas ficam inteiras`, async ({
+        page,
+        isMobile,
+      }) => {
+        test.skip(isMobile, 'largura de desktop');
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+        await page.locator('#nav-trigger').click();
+        const drawer = page.locator('#nav-drawer');
+        await expect(drawer).toHaveClass(/is-open/);
+        // A abertura é um tween do GSAP (opacidade e x juntos), fora do `animations: 'disabled'`
+        // da captura: opacidade 1 = tween terminado.
+        await expect(drawer).toHaveCSS('opacity', '1');
+        const link = page.locator('.nav-drawer__link--stacked');
+        await settle(page, link);
+        await expectBothLinesIntact(page, link, '.nav-drawer__trabalhos-stacked');
+      });
+    }
   }
 
   test('Home no celular: as duas linhas ficam inteiras', async ({ page, isMobile }) => {

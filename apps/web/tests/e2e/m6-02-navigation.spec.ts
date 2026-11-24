@@ -1,16 +1,86 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures/test';
 
 /**
- * Halo do NavDrawer (#30): branco nos rótulos; no item atual, o rosa claro do
- * "About me" da Home (`lib/home-nav.ts`), não o `$color-accent` (#267, #387).
+ * Halo do menu da flor pela cor da página (#628, substitui a regra de cor da #30 e da #387):
+ * rosa (`$color-bg-pink`) nos fundos claro e preto, o branco do site (`$color-bg-light`) no
+ * rosa do About. O item atual tem a outra cor e fica 120% maior; no Contato (`black`), halo
+ * preto e letra rosa. A 404 (`dark`) não tem item atual.
  */
-const DRAWER_HALO = '#ffffff';
-const DRAWER_HALO_CURRENT = '#f795e6';
+const PINK = { hex: '#ffc6f8', rgb: 'rgb(255, 198, 248)' };
+const SITE_WHITE = { hex: '#f2f2f2', rgb: 'rgb(242, 242, 242)' };
+const BLACK = { hex: '#000000', rgb: 'rgb(0, 0, 0)' };
+/** Tinta dos rótulos (`$color-text-dark`). */
+const INK_DARK = 'rgb(26, 26, 26)';
+/** `scale($nav-drawer-current-scale)` resolvido. */
+const CURRENT_TRANSFORM = 'matrix(1.2, 0, 0, 1.2, 0, 0)';
+const HOVER_TRANSFORM = 'matrix(1.05, 0, 0, 1.05, 0, 0)';
 
 /** `#fff` → `#ffffff`, lower-case: o minificador pode encurtar o hex. */
 function hex(value: string): string {
   const v = value.trim().toLowerCase();
   return /^#[0-9a-f]{3}$/.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : v;
+}
+
+type PageBg = 'light' | 'pink' | 'black' | 'dark';
+
+interface LabelColors {
+  halo: { hex: string; rgb: string };
+  ink: string;
+}
+
+/** Cores esperadas no fundo `bg`: dos itens comuns e do item atual. */
+const DRAWER_COLORS: Record<PageBg, { other: LabelColors; current: LabelColors }> = {
+  light: {
+    other: { halo: PINK, ink: INK_DARK },
+    current: { halo: SITE_WHITE, ink: INK_DARK },
+  },
+  pink: {
+    other: { halo: SITE_WHITE, ink: INK_DARK },
+    current: { halo: PINK, ink: INK_DARK },
+  },
+  black: {
+    other: { halo: PINK, ink: INK_DARK },
+    current: { halo: BLACK, ink: PINK.rgb },
+  },
+  // Sem item atual na 404.
+  dark: {
+    other: { halo: PINK, ink: INK_DARK },
+    current: { halo: PINK, ink: INK_DARK },
+  },
+};
+
+async function openDrawer(page: Page) {
+  await page.locator('#nav-trigger').click();
+  const drawer = page.locator('#nav-drawer');
+  await expect(drawer).toHaveClass(/is-open/);
+  // A abertura é um tween do GSAP: opacidade 1 = tween terminado.
+  await expect(drawer).toHaveCSS('opacity', '1');
+}
+
+/**
+ * Clica no item `href` do menu aberto e espera a rota nova assentar. O `astro:page-load` da rota
+ * nova fecha o menu depois da troca de URL: sem esperar por ele (e pelo fim do fechamento), uma
+ * reabertura logo depois é atropelada pelo fechamento.
+ */
+async function navigateViaDrawer(page: Page, href: string) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __pageLoad628?: boolean };
+    w.__pageLoad628 = false;
+    document.addEventListener(
+      'astro:page-load',
+      () => {
+        w.__pageLoad628 = true;
+      },
+      { once: true }
+    );
+  });
+  await page.locator(`.nav-drawer__link[data-nav-href="${href}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await page.waitForFunction(
+    () => (window as unknown as { __pageLoad628?: boolean }).__pageLoad628 === true
+  );
+  await expect(page.locator('#nav-drawer')).toHaveCSS('opacity', '0');
 }
 
 test.describe('Nav Drawer label overlap', () => {
@@ -89,8 +159,8 @@ test.describe('Nav Drawer label overlap', () => {
     expect(bottomMetrics.transform).toMatch(/matrix\(/);
     const tx = Number(bottomMetrics.transform.split(',')[4]);
     expect(tx).toBeLessThan(0);
-    // Item inativo: halo branco (não o verde da Home).
-    expect(hex(topMetrics.halo)).toBe(DRAWER_HALO);
+    // Item inativo no fundo claro: halo rosa (não o verde da Home, #628).
+    expect(hex(topMetrics.halo)).toBe(PINK.hex);
   });
 
   /** Mesmo defeito, mesma construção, repetido no rodapé da Home (item 6.1 da M6-02). */
@@ -206,36 +276,141 @@ test.describe('Nav Drawer includes Home as first item', () => {
   });
 });
 
-test.describe('Menu label halo is white on every route (#30)', () => {
-  /**
-   * Os rótulos do NavDrawer têm halo branco em qualquer fundo (rosa do
-   * About, claro do Archive, preto do Contato). HaloTitle expõe a cor em
-   * `--halo-color` (SVG flood). O item atual fica rosa (ver abaixo, #387).
-   */
-  for (const [path, href] of [
-    ['/about', '/archive'],
-    ['/archive', '/colagens'],
-    ['/contato', '/branding'],
-  ] as const) {
-    test(`inactive items use the white halo on ${path}`, async ({ page }) => {
-      await page.goto(path);
+interface DrawerLabel {
+  /** `--halo-color` como o CSS o resolve. */
+  halo: string;
+  /** Cor pintada pelo filtro (`flood-color` resolvido do `<feFlood>`). */
+  flood: string;
+  /** Tinta: `color` resolvida da camada `.halo-title__fill`. */
+  ink: string;
+}
 
-      const color = await page
-        .locator(`.nav-drawer__link[data-nav-href="${href}"] .halo-title`)
-        .first()
-        .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color'));
+interface DrawerItem {
+  href: string;
+  tag: string;
+  current: boolean;
+  ariaCurrent: string | null;
+  transform: string;
+  /** Reforços visuais que o item atual não pode ter a mais que os outros (#628). */
+  extras: string;
+  labels: DrawerLabel[];
+}
 
-      expect(hex(color)).toBe(DRAWER_HALO);
+/** Lê do menu aberto, por item: estado de atual, `transform` e as cores de cada linha. */
+function readDrawerItems(page: Page): Promise<DrawerItem[]> {
+  return page.locator('.nav-drawer__link').evaluateAll((els) =>
+    els.map((el) => {
+      const s = getComputedStyle(el);
+      return {
+        href: el.getAttribute('data-nav-href') ?? '',
+        tag: el.localName,
+        current: el.classList.contains('nav-drawer__link--current'),
+        ariaCurrent: el.getAttribute('aria-current'),
+        transform: s.transform,
+        extras: [s.filter, s.boxShadow, s.outlineStyle, s.textDecorationLine].join(' | '),
+        labels: [...el.querySelectorAll(':scope > .halo-title')].map((t) => {
+          const flood = t.querySelector('[data-halo-flood]');
+          const fill = t.querySelector('.halo-title__fill');
+          return {
+            halo: getComputedStyle(t).getPropertyValue('--halo-color'),
+            flood: flood ? getComputedStyle(flood).floodColor : '',
+            ink: fill ? getComputedStyle(fill).color : '',
+          };
+        }),
+      };
+    })
+  );
+}
+
+/**
+ * Item atual: classe, `aria-current`, a outra cor e 120%; os demais, sem os dois, com a cor do
+ * fundo e sem `transform`. Confere a variável e a cor pintada pelo filtro.
+ */
+function expectDrawerItem(item: DrawerItem, currentHref: string | null, bg: PageBg): void {
+  const isCurrent = item.href === currentHref;
+  const { halo, ink } = isCurrent ? DRAWER_COLORS[bg].current : DRAWER_COLORS[bg].other;
+  expect(item.current, item.href).toBe(isCurrent);
+  expect(item.ariaCurrent, item.href).toBe(isCurrent ? 'page' : null);
+  expect(item.tag, item.href).toBe(isCurrent ? 'span' : 'a');
+  expect(item.transform, item.href).toBe(isCurrent ? CURRENT_TRANSFORM : 'none');
+  expect(item.labels.length, item.href).toBeGreaterThan(0);
+  for (const label of item.labels) {
+    expect(hex(label.halo), `${item.href} --halo-color`).toBe(halo.hex);
+    expect(label.flood, `${item.href} feFlood`).toBe(halo.rgb);
+    expect(label.ink, `${item.href} tinta`).toBe(ink);
+    expect(hex(label.halo), `${item.href}: nenhum halo branco puro`).not.toBe('#ffffff');
+  }
+}
+
+/** Espera o `transform` do item atual assentar (a troca de classe passa pela transição). */
+async function settleCurrentScale(page: Page) {
+  const current = page.locator('.nav-drawer__link--current');
+  if ((await current.count()) > 0) {
+    await expect(current).toHaveCSS('transform', CURRENT_TRANSFORM);
+  }
+}
+
+const DRAWER_ROUTES: ReadonlyArray<{ path: string; current: string | null; bg: PageBg }> = [
+  { path: '/archive', current: '/archive', bg: 'light' },
+  { path: '/branding', current: '/branding', bg: 'light' },
+  { path: '/trabalhos', current: '/trabalhos', bg: 'light' },
+  { path: '/colagens', current: '/colagens', bg: 'light' },
+  { path: '/showcase/langart', current: '/branding', bg: 'light' },
+  { path: '/showcase/djs-gostosas', current: '/trabalhos', bg: 'light' },
+  { path: '/en/archive', current: '/archive', bg: 'light' },
+  { path: '/about', current: '/about', bg: 'pink' },
+  { path: '/en/about', current: '/about', bg: 'pink' },
+  { path: '/contato', current: '/contato', bg: 'black' },
+  { path: '/en/contato', current: '/contato', bg: 'black' },
+  { path: '/rota-que-nao-existe', current: null, bg: 'dark' },
+];
+
+/**
+ * Abre o menu em `path` (fundo `bg`) e confere todos os itens: exatamente um atual (nenhum na
+ * 404), as cores e o tamanho de cada um, as duas linhas de "Trabalhos / Selecionados" e nenhum
+ * reforço visual a mais no atual.
+ */
+async function expectDrawerRoute(page: Page, path: string, current: string | null, bg: PageBg) {
+  await page.goto(path);
+  await expect(page.locator('body')).toHaveAttribute('data-bg-color', bg);
+  await openDrawer(page);
+  await settleCurrentScale(page);
+
+  const items = await readDrawerItems(page);
+  expect(items).toHaveLength(7);
+  // Exatamente um item atual (nenhum na 404).
+  expect(items.filter((item) => item.current).map((item) => item.href)).toEqual(
+    current ? [current] : []
+  );
+  for (const item of items) {
+    expectDrawerItem(item, current, bg);
+  }
+  // As duas linhas de "Trabalhos / Selecionados" têm sempre a mesma cor.
+  const trabalhos = items.find((item) => item.href === '/trabalhos');
+  expect(trabalhos?.labels).toHaveLength(2);
+  // Sem reforço no item atual: nada de filtro, sombra, contorno nem sublinhado a mais.
+  const currentItem = items.find((item) => item.current);
+  const otherItem = items.find((item) => !item.current);
+  if (currentItem && otherItem) {
+    expect(currentItem.extras).toBe(otherItem.extras);
+  }
+}
+
+test.describe('Menu da flor: halo pela cor da página e item atual invertido (#628)', () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  for (const bg of ['light', 'pink', 'black', 'dark'] as const) {
+    test(`halos no fundo ${bg}`, async ({ page, isMobile }) => {
+      test.skip(isMobile, 'medido a 1920 × 1080');
+      test.setTimeout(90_000);
+      for (const { path, current } of DRAWER_ROUTES.filter((route) => route.bg === bg)) {
+        await test.step(path, () => expectDrawerRoute(page, path, current, bg));
+      }
     });
   }
 });
 
 test.describe('Nav Drawer disables the current-route item', () => {
-  async function openDrawer(page: import('@playwright/test').Page) {
-    await page.locator('#nav-trigger').click();
-    await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
-  }
-
   test('About item is not a link and uses the pink current halo when already on /about', async ({
     page,
   }) => {
@@ -252,17 +427,24 @@ test.describe('Nav Drawer disables the current-route item', () => {
     await expect(current).toHaveJSProperty('tabIndex', -1);
     await expect(current).not.toHaveAttribute('href');
     await expect(current).toHaveCSS('pointer-events', 'none');
+    // Seta do site (`--cursor-gabi`, o `default` do `global.scss`, #544), não a mão dos links.
+    await expect(current).toHaveCSS('cursor', /cursor\.png.*, auto$/);
     await expect(current).toHaveCSS('opacity', '1');
     await expect(current).toHaveCSS('filter', 'none');
+    // O estado atual não depende só da cor: 120% maior (#628).
+    await expect(current).toHaveCSS('transform', CURRENT_TRANSFORM);
 
+    // No fundo rosa do About, o atual tem o halo rosa e os demais o branco do site.
     const currentHalo = await current
       .locator('.halo-title')
       .first()
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim());
-    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
+    expect(hex(currentHalo)).toBe(PINK.hex);
 
     await expect(other).toHaveAttribute('href', '/archive');
     await expect(other).not.toHaveClass(/nav-drawer__link--current/);
+    await expect(other).toHaveCSS('cursor', /cursor-hand\.png.*, pointer$/);
+    await expect(other).toHaveCSS('transform', 'none');
 
     const hrefs = await page
       .locator('#nav-drawer a[href]')
@@ -270,7 +452,35 @@ test.describe('Nav Drawer disables the current-route item', () => {
     expect(hrefs).not.toContain('/about');
   });
 
-  test('current Colagens item uses the pink halo, not grayscale', async ({ page }) => {
+  test('current item keeps 120% under the pointer; the others keep the hover scale', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'hover de mouse');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/archive');
+    await openDrawer(page);
+
+    const current = page.locator('.nav-drawer__link--current');
+    const other = page.locator('.nav-drawer__link[data-nav-href="/about"]');
+    await expect(current).toHaveCSS('transform', CURRENT_TRANSFORM);
+
+    // Com `pointer-events: none` o `:hover` nunca chega ao atual; liga os eventos só aqui para
+    // provar que a regra do atual também vence o `scale(1.05)` do hover.
+    // Sem a transição de `transform`: senão a primeira leitura depois do hover ainda veria o
+    // 1.2 do repouso mesmo se o `scale(1.05)` do hover vencesse.
+    await current.evaluate((el) => {
+      (el as HTMLElement).style.pointerEvents = 'auto';
+      (el as HTMLElement).style.transition = 'none';
+    });
+    await current.hover();
+    await expect(current).toHaveCSS('transform', CURRENT_TRANSFORM);
+
+    await other.hover();
+    await expect(other).toHaveCSS('transform', HOVER_TRANSFORM);
+  });
+
+  test('current Colagens item uses the site-white halo, not grayscale', async ({ page }) => {
     await page.goto('/colagens');
     await openDrawer(page);
 
@@ -291,8 +501,8 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(hex(currentHalo)).toBe(DRAWER_HALO_CURRENT);
-    expect(hex(otherHalo)).toBe(DRAWER_HALO);
+    expect(hex(currentHalo)).toBe(SITE_WHITE.hex);
+    expect(hex(otherHalo)).toBe(PINK.hex);
   });
 
   test('Archive, Colagens, Branding, Trabalhos and Contato disable their own item', async ({
@@ -349,8 +559,7 @@ test.describe('Nav Drawer disables the current-route item', () => {
       'href'
     );
 
-    await page.locator('.nav-drawer__link[href="/archive"]').click();
-    await expect(page).toHaveURL(/\/archive/);
+    await navigateViaDrawer(page, '/archive');
 
     await openDrawer(page);
     await expect(page.locator('.nav-drawer__link[data-nav-href="/archive"]')).toHaveClass(
@@ -374,65 +583,139 @@ test.describe('Nav Drawer disables the current-route item', () => {
         .first()
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--halo-color').trim()),
     ]);
-    expect(hex(archiveHalo)).toBe(DRAWER_HALO_CURRENT);
-    expect(hex(aboutHalo)).toBe(DRAWER_HALO);
+    expect(hex(archiveHalo)).toBe(SITE_WHITE.hex);
+    expect(hex(aboutHalo)).toBe(PINK.hex);
   });
 });
 
-interface DrawerItem {
+test.describe('Menu persistido troca o halo junto com o fundo (#628)', () => {
+  /**
+   * O `<nav>` é persistido entre rotas e a cor sai do `body[data-bg-color]` da rota nova, só
+   * com CSS. Nenhum halo, tinta nem tamanho pode ficar com o estado da rota anterior.
+   */
+  test('archive → about → contato → archive, sem recarga', async ({ page }) => {
+    await page.goto('/archive');
+    // Marca a janela: some se a página recarregar.
+    await page.evaluate(() => {
+      (window as unknown as { __noReload628?: boolean }).__noReload628 = true;
+    });
+
+    const steps: ReadonlyArray<{ href: string; bg: PageBg }> = [
+      { href: '/about', bg: 'pink' },
+      { href: '/contato', bg: 'black' },
+      { href: '/archive', bg: 'light' },
+    ];
+    // Cada volta termina com o menu aberto na rota nova, de onde sai o próximo clique.
+    await openDrawer(page);
+    for (const { href, bg } of steps) {
+      await navigateViaDrawer(page, href);
+      await expect(page.locator('body')).toHaveAttribute('data-bg-color', bg);
+      await openDrawer(page);
+      await settleCurrentScale(page);
+      // A transição de `transform` dos que deixaram de ser atuais também termina.
+      await expect
+        .poll(() =>
+          page
+            .locator('.nav-drawer__link:not(.nav-drawer__link--current)')
+            .evaluateAll((els) => els.map((el) => getComputedStyle(el).transform))
+        )
+        .toEqual(Array(6).fill('none'));
+
+      for (const item of await readDrawerItems(page)) {
+        expectDrawerItem(item, href, bg);
+      }
+    }
+
+    // Voltou ao Archive: o Contato tem de novo a tinta escura e o tamanho normal.
+    const contato = (await readDrawerItems(page)).find((item) => item.href === '/contato');
+    expect(contato?.labels.map((label) => label.ink)).toEqual([INK_DARK]);
+    expect(contato?.transform).toBe('none');
+    expect(
+      await page.evaluate(() => (window as unknown as { __noReload628?: boolean }).__noReload628)
+    ).toBe(true);
+  });
+});
+
+interface HaloBox {
   href: string;
   current: boolean;
-  ariaCurrent: string | null;
-  halos: string[];
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
-/** Lê do menu aberto, por item: `data-nav-href`, estado de atual e o halo de cada linha. */
-function readDrawerItems(page: import('@playwright/test').Page): Promise<DrawerItem[]> {
+/**
+ * Caixa do halo de cada item: a camada `.halo-title__halo` (já com o `transform` do item)
+ * aumentada pelo raio do `feMorphology`, que também cresce com a escala do item.
+ */
+function readHaloBoxes(page: Page): Promise<HaloBox[]> {
   return page.locator('.nav-drawer__link').evaluateAll((els) =>
-    els.map((el) => ({
-      href: el.getAttribute('data-nav-href') ?? '',
-      current: el.classList.contains('nav-drawer__link--current'),
-      ariaCurrent: el.getAttribute('aria-current'),
-      halos: [...el.querySelectorAll('.halo-title')].map((t) =>
-        getComputedStyle(t).getPropertyValue('--halo-color')
-      ),
-    }))
+    els.map((el) => {
+      const transform = getComputedStyle(el).transform;
+      const scale = transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a;
+      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      for (const title of el.querySelectorAll(':scope > .halo-title')) {
+        const layer = title.querySelector('.halo-title__halo');
+        const morph = title.querySelector('[data-halo-morph]');
+        if (!layer || !morph) {
+          continue;
+        }
+        const r = layer.getBoundingClientRect();
+        const radius = Number(morph.getAttribute('radius')) * scale;
+        box.left = Math.min(box.left, r.left - radius);
+        box.top = Math.min(box.top, r.top - radius);
+        box.right = Math.max(box.right, r.right + radius);
+        box.bottom = Math.max(box.bottom, r.bottom + radius);
+      }
+      return {
+        href: el.getAttribute('data-nav-href') ?? '',
+        current: el.classList.contains('nav-drawer__link--current'),
+        ...box,
+      };
+    })
   );
 }
 
-/** Item atual: classe, `aria-current` e halo rosa; os demais, sem os dois e com halo branco. */
-function expectDrawerItem(item: DrawerItem, currentHref: string): void {
-  const isCurrent = item.href === currentHref;
-  const halo = isCurrent ? DRAWER_HALO_CURRENT : DRAWER_HALO;
-  expect(item.current, item.href).toBe(isCurrent);
-  expect(item.ariaCurrent, item.href).toBe(isCurrent ? 'page' : null);
-  expect(item.halos.length, item.href).toBeGreaterThan(0);
-  expect(item.halos.map(hex), item.href).toEqual(item.halos.map(() => halo));
-}
+test.describe('Item atual a 120% não encosta nos vizinhos (#628)', () => {
+  for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`${viewport.width} × ${viewport.height}`, async ({ page, isMobile }) => {
+      test.skip(isMobile, 'viewport fixada');
+      test.setTimeout(90_000);
+      await page.setViewportSize(viewport);
+      for (const path of ['/about', '/archive', '/branding', '/trabalhos', '/contato']) {
+        await test.step(path, async () => {
+          await page.goto(path);
+          await page.evaluate(() => document.fonts.ready);
+          await openDrawer(page);
+          await settleCurrentScale(page);
+          // O `halo-title.ts` troca o raio do markup (10) pelo medido, com duas casas.
+          await expect
+            .poll(() =>
+              page
+                .locator('.nav-drawer [data-halo-morph]')
+                .evaluateAll((els) => els.map((el) => el.getAttribute('radius')))
+            )
+            .not.toContain('10');
 
-test.describe('Current menu item is pink in both languages (#387)', () => {
-  /**
-   * O item da página atual tem o halo rosa claro (`#f795e6`) e os demais o
-   * branco, em PT e em `/en`. `data-nav-href` não leva o prefixo de idioma, e
-   * "Trabalhos / Selecionados" tem um `.halo-title` por linha (as duas rosa).
-   */
-  for (const [path, currentHref, currentLines] of [
-    ['/archive', '/archive', 1],
-    ['/en/about', '/about', 1],
-    ['/trabalhos', '/trabalhos', 2],
-  ] as const) {
-    test(`only the current item has the pink halo on ${path}`, async ({ page }) => {
-      await page.goto(path);
-      await page.locator('#nav-trigger').click();
-      await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
-
-      const items = await readDrawerItems(page);
-      expect(items.length).toBeGreaterThan(1);
-      const current = items.filter((item) => item.current);
-      expect(current.map((item) => item.href)).toEqual([currentHref]);
-      expect(current[0].halos).toHaveLength(currentLines);
-      for (const item of items) {
-        expectDrawerItem(item, currentHref);
+          const boxes = await readHaloBoxes(page);
+          const current = boxes.find((box) => box.current);
+          expect(current, `item atual em ${path}`).toBeDefined();
+          for (const other of boxes.filter((box) => !box.current)) {
+            const overlap =
+              current !== undefined &&
+              current.left < other.right &&
+              other.left < current.right &&
+              current.top < other.bottom &&
+              other.top < current.bottom;
+            expect(overlap, `${path}: halo do atual cruza o de ${other.href}`).toBe(false);
+          }
+        });
       }
     });
   }

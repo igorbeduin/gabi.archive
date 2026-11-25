@@ -2,7 +2,7 @@
   "bundle": {
     "apps/web/dist/client": {
       "jsBytes": 343168,
-      "cssBytes": 91665
+      "cssBytes": 105216
     },
     "apps/web/dist/server": {
       "jsBytes": 941490,

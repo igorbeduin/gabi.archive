@@ -9,7 +9,7 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. Dois apps n
 - `apps/web` — site público, renderizado por requisição num **Worker** da Cloudflare (`gabi-archive`, ADR 011)
 - `apps/admin` — painel de mídia, projeto Pages separado (`gabi-archive-admin`), atrás do Cloudflare Access
 
-O site público **não** serve `/admin`. Topologia e deploy: `docs/deploy/README.md`.
+O site público **não** serve `/admin`. Cada app tem um **beta** e uma **produção** (ver "Publicação"). Topologia e deploy: `docs/deploy/README.md`.
 
 O traço definidor é a **viewport travada**: em quase todas as telas não há rolagem nativa. O **Showcase** avança entre blocos de mídia com o `Observer` do GSAP. O **Archive** rola na horizontal. Com `prefers-reduced-motion`, os dois caem em rolagem nativa.
 
@@ -77,6 +77,13 @@ Termos oficiais do site em `/en`. Vêm dos textos EN gravados no R2 (textos fixo
 - **Perfil e `/about`** (#420): Designer Gráfico e Artista Multimídia → **Graphic Designer and Multimedia Artist** (`author.jobTitle` e descrição de SEO); no rodapé, em minúsculas como o PT, "Designer & artista multimídia" → **Designer & multimedia artist**; portfólio digital → **digital portfolio**; identidade visual → **visual identity**; experimentos criativos → **creative experiments**; ilustrações → **illustrations**; direção de arte → **art direction**; diagramações → **editorial layout**; projetos pessoais → **personal projects**; Designer Gráfico (cargo) → **Graphic Designer**; Freelancer Designer → **Freelance Designer**; "agora" nos períodos → **present** ("2021-present"); Comunicação Social → **Communication Studies**; Brasil → **Brazil** (rodapé e listas de clientes e Branding; Portugal e USA ficam iguais).
 - **Cases** (#73): ficha técnica → **CREDITS** (título do bloco de texto da ficha, em caixa alta como o PT "FICHA TÉCNICA"); papéis da ficha: Design gráfico → **Graphic design**, Beleza → **Beauty**, Fotografia → **Photography**, Vídeos → **Videos**, Modelos → **Models**, Styling → **Styling**.
 - **Títulos do Acervo** (#73): cartaz → **poster**; pré-anúncio → **teaser**; cianotipia → **cyanotype**; "3 anos" (aniversário) → **3rd anniversary**; colagem → **collage**; capa → **cover**; bordados → **embroidery**; impresso → **print**; postal → **postcard**; adesivos → **stickers**; chaveiros → **keychains**; ecobag → **tote bag**; canga → **sarong**; camiseta → **T-shirt**; selos → **stamps**; cartões → **cards**; retrospectiva → **recap**; testes → **tests**; flores desfocadas → **blurred flowers**; cravos → **carnations**.
+
+### Publicação (ADR 018)
+
+- **Beta**: o ambiente que recebe cada push verde na `main`, atrás do Access: no site, a versão mais nova do Worker `gabi-archive` com o alias `beta` (`https://beta-gabi-archive.beduinigor.workers.dev`), enviada pelo `upload:beta`; no admin, o branch `beta` do Pages (`https://beta.gabi-archive-admin.pages.dev`), que abre o site beta e grava no bucket de produção. Issue fechada = está no beta. "Publicar" (o `/publicar-lote`) = levar à `main` = levar ao beta.
+- **Produção**: o que os visitantes veem: a versão do Worker em 100% (`https://gabi-archive.beduinigor.workers.dev`) e o branch `main` do Pages do admin. Só muda por ação do dono (invariante 7). O registro é a tag `prod/<data>-<n>` no git, mais o comentário "em produção" nas issues.
+- **Promoção**: a ação do dono que leva à produção exatamente a versão que o beta serviu (`wrangler versions deploy <id>@100%`, sem rebuild do site) e refaz o admin de produção do mesmo sha, pelo `promote:web` local ou pelo `promote.yml`; o agente só a prepara e registra (`/promover`). O contrário é o **rollback**, sempre com o id da versão anterior. Fora da promoção, só o **deploy de emergência** (`deploy:emergencia`), também só do dono.
+- **URL de versão**: o endereço próprio de cada versão enviada do Worker (`<8 primeiros do id>-gabi-archive.beduinigor.workers.dev`), atrás do Access como o beta.
 
 ## Fora deste arquivo
 

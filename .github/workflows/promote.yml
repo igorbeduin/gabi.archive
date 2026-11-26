@@ -1,0 +1,121 @@
+# Promoção do beta para a produção (ADR 018, D4; #518). Só o dono dispara, pela aba Actions
+# (`workflow_dispatch`, com o sha, a partir da main): nenhum push, PR ou outro workflow chama este
+# arquivo, e o agente nunca o dispara (invariante 7). Os dois `if:` (`github.actor` e
+# `github.triggering_actor`) só barram outra conta: o agente usa a conta do dono, e quem o barra é
+# o roteiro (`docs/security/threat-model.md`).
+#
+# Job `promocao`: roda o mesmo `scripts/ci/promote.mjs` do comando local
+# (`npm run promote:web -- <sha>`), com `--executar --actions`, depois de conferir que o sha está
+# na main (o script que confere nunca é o de um sha não verificado). Confere o CI verde com os E2E
+# e que a versão da tag do sha, com o sha completo na mensagem, é a do alias `beta`; promove essa
+# versão (`wrangler versions deploy <id>@100%`) e refaz o admin de produção (branch `main` do
+# Pages) quando o diff desde a última `prod/*` mexe nele. O token do GitHub desse job só lê, e só
+# o `gh` o recebe; o da Cloudflare só chega ao wrangler e ao build e envio do admin. Qualquer aviso
+# vira recusa, e o que precisa de `--confirmo-triggers` ou `--confirmo-envio` (configuração fora
+# da versão mudada; caminho 2.3 do `/publicar-lote`) vai pelo comando local, onde o dono confirma.
+#
+# Job `tag`: o único com escrita no GitHub (`contents: write`), sem checkout nem código do
+# repositório: cria a tag `prod/<data>-<n>` (nome e sha vindos do job anterior, conferidos por
+# formato) pela API. Essa tag não passa pelo `.githooks/pre-push`.
+#
+# Rollback nunca por aqui: sempre o comando local com o id que a promoção imprime.
+# Secrets: CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID, os mesmos dos deploys.
+name: Promote (produção)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Sha completo (40 caracteres) de um commit da main já enviado ao beta
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Os mesmos grupos dos deploys (deploy-web.yml e deploy-admin.yml), um no workflow e outro no job:
+# a promoção nunca roda junto de um envio ao beta do site ou do admin.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  promocao:
+    if: >-
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Só leitura: os runs e jobs do ci.yml, o PR com o mesmo tree e as issues da prova 2.3.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    concurrency:
+      group: deploy-admin
+      cancel-in-progress: false
+    outputs:
+      tag: ${{ steps.promote.outputs.tag }}
+      sha: ${{ steps.promote.outputs.sha }}
+    steps:
+      - name: Sha da entrada
+        shell: bash
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::sha inválido: use o sha completo (40 caracteres hexadecimais)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          # O admin é buildado deste checkout: HEAD no sha, worktree limpo. Com `fetch-depth: 0`
+          # vêm a origin/main e as tags prod/* que o promote.mjs confere.
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sha na main
+        shell: bash
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::$SHA não está na origin/main: nada roda deste checkout."
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+      - run: npm ci
+      - name: Promoção
+        id: promote
+        run: node scripts/ci/promote.mjs "$SHA" --executar --actions
+        env:
+          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  tag:
+    needs: promocao
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag prod/*
+        shell: bash
+        env:
+          TAG: ${{ needs.promocao.outputs.tag }}
+          SHA: ${{ needs.promocao.outputs.sha }}
+          INPUT_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$TAG" =~ ^prod/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+$ ]] ||
+            [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$SHA" != "$INPUT_SHA" ]]; then
+            echo "::error::tag ou sha fora do formato vindo da promoção."
+            exit 1
+          fi
+          gh api -X POST repos/igorbeduin/gabi.archive/git/refs -f "ref=refs/tags/$TAG" -f "sha=$SHA"

@@ -56,7 +56,7 @@ O `PLAYWRIGHT_HTML_OPEN=never` é obrigatório: o site usa o reporter `html`, qu
 
 Cuidados:
 
-- O `dist/` desse build aponta para `localhost:4399`: serve só para os E2E. Ele não chega à produção (#193): um `wrangler deploy` direto dele vai para o Worker `gabi-archive-local`, não para o `gabi-archive`; o `npm run deploy` o recusa; e um build de produção com essa base falha já na config. Para outra validação (ex.: o `npm run build:web` do "antes de concluir"), faça o build de novo sem a variável.
+- O `dist/` desse build aponta para `localhost:4399`: serve só para os E2E. Ele não chega à produção (#193): um `wrangler deploy` direto dele vai para o Worker `gabi-archive-local`, não para o `gabi-archive`; o `upload:beta` e o `deploy:emergencia` o recusam; e um build de produção com essa base falha já na config. Para outra validação (ex.: o `npm run build:web` do "antes de concluir"), faça o build de novo sem a variável.
 - Para encerrar um servidor de fundo, mate o processo pelo PID, não com `pkill -f` cujo padrão aparece na própria linha de comando (derruba o shell).
 - O `npm run typecheck` (`astro check`) enxerga as `playwright.cloud.config.ts` enquanto elas existem (o Biome não: estão no `.gitignore`). Elas passam no typecheck, mas apague-as antes da validação final se quiser o estado idêntico ao do CI.
 - Anote no PR as contagens (`N passed`) e o `exit=0` de cada suíte, e diga que os `@r2-media` ficaram para o CI.

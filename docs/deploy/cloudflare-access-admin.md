@@ -1,6 +1,6 @@
 # Cloudflare Access + Google on the admin Pages project
 
-Protects `gabi-archive-admin.pages.dev` (and preview `*.gabi-archive-admin.pages.dev`). The Astro admin app does **not** implement OAuth. Access runs in front of `dist/` and Pages Functions.
+Protects `gabi-archive-admin.pages.dev` (and preview `*.gabi-archive-admin.pages.dev`, which includes the beta alias `beta.gabi-archive-admin.pages.dev`, ADR 018). The Astro admin app does **not** implement OAuth. Access runs in front of `dist/` and Pages Functions.
 
 Google as IdP (official): [Google as an identity provider](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/).
 
@@ -13,10 +13,10 @@ This round: **no custom domain**. Allowlist: the operator Gmail and Gabi's Gmail
 | Resource | Name |
 | :--- | :--- |
 | Worker (public, ADR 011) | `gabi-archive` → `https://gabi-archive.beduinigor.workers.dev` |
-| Pages (admin) | `gabi-archive-admin` → `https://gabi-archive-admin.pages.dev` |
+| Pages (admin) | `gabi-archive-admin` → `https://gabi-archive-admin.pages.dev` (production, branch `main`) and the beta alias `https://beta.gabi-archive-admin.pages.dev` (branch `beta`, ADR 018) |
 | R2 bucket | `gabi-archive-media` (public read via `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`) |
 | Zero Trust team | `gabi-archive` — login host `https://gabi-archive.cloudflareaccess.com` |
-| Access app | `gabi-archive-admin` covering `gabi-archive-admin.pages.dev` and `*.gabi-archive-admin.pages.dev` |
+| Access app | `gabi-archive-admin` covering `gabi-archive-admin.pages.dev` and `*.gabi-archive-admin.pages.dev` (which covers the beta alias `beta.gabi-archive-admin.pages.dev`) |
 | Allow policies | Legacy app policy `Allow operator Gmail` (`beduinigor@gmail.com`) plus the reusable policy `Igor + Gabi` (the operator's and Gabi's Gmail, shared with the site app). Session 24h |
 | Identity provider | `Google` only, Instant authentication on (since 11/11/2026, #334) |
 | Google OAuth client | Project `gabi-archive-sso`, Web client `cloudflare-access`. Secret in the owner's Bitwarden, item `gabi.archive - Google OAuth (Cloudflare Access)` |
@@ -44,7 +44,7 @@ From the repo root (npm workspaces):
 
 ```bash
 npm run pages:project:create:admin   # once
-npm run pages:deploy:admin           # manual deploy (CI does this on pushes to main that touch the admin)
+# deploys: CI publishes the beta branch; the production admin (branch main) only changes through the owner's promotion (`npm run promote:web`, ADR 018)
 ```
 
 `wrangler.toml` in `apps/admin` already declares `name = "gabi-archive-admin"` and the R2 binding. Wrangler applies the binding on deploy.
@@ -98,7 +98,7 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 1. Zero Trust → **Access controls → Applications → Add → Self-hosted**.
 2. Destinations (public hostnames):
    - `gabi-archive-admin.pages.dev`
-   - `*.gabi-archive-admin.pages.dev` (previews; an uncovered preview would bypass isolation)
+   - `*.gabi-archive-admin.pages.dev` (previews, including the beta alias `beta.gabi-archive-admin.pages.dev`; an uncovered preview would bypass isolation)
 3. Identity providers: **Google only**. Turn on **Instant authentication**.
 4. Policies (Access already denies unmatched requests):
    - Attach the reusable policy **`Igor + Gabi`** (Allow; the operator's and Gabi's Gmail). This one gives Gabi access to the panel (#334).
@@ -111,6 +111,7 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 | :--- | :--- |
 | Incognito `https://gabi-archive.beduinigor.workers.dev/admin` | After the public site's Access login (pre-launch, see `cloudflare-access-web.md`), **404** — not the Home fallback. |
 | Incognito `https://gabi-archive-admin.pages.dev/admin` | Redirect to Google |
+| Incognito `https://beta.gabi-archive-admin.pages.dev/admin` (admin beta, ADR 018) | Redirect to Google |
 | Google account **not** in the allowlist | Blocked |
 | Logged in as `Beduinigor@gmail.com` | Admin dashboard (Acervo / Branding / Trabalhos) |
 | `POST /api/media/upload` without Access cookie | Access login or **401** from `REQUIRE_CF_ACCESS` — never an anonymous R2 `put` |
@@ -123,20 +124,20 @@ Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploa
 
 ## Public site deploy
 
-Since ADR 011 the public site is the Worker `gabi-archive`, deployed by `.github/workflows/deploy-web.yml` (called by `CI` after `quality` + `e2e` on pushes to `main` that touch the site). The old Pages project `gabi-archive` (the static build, Git connect) was deleted on 11/11/2026 (#82); what it was is kept in [`docs/deploy/site-estatico-pages.md`](./site-estatico-pages.md).
+Since ADR 011 the public site is the Worker `gabi-archive`. Since the beta switch (#518, ADR 018), `.github/workflows/deploy-web.yml` (called by `CI` after `quality` + `e2e` on pushes to `main` that touch the site) only uploads a new version behind the `beta` alias; production changes only when the owner promotes a version (`/promover`, `docs/deploy/README.md`). The old Pages project `gabi-archive` (the static build, Git connect) was deleted on 11/11/2026 (#82); what it was is kept in [`docs/deploy/site-estatico-pages.md`](./site-estatico-pages.md).
 
-The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the reusable GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role: it runs `npm ci` + `npm run pages:deploy:admin`, uploading `dist/` and the Functions to `gabi-archive-admin`. Project, URL, Access app, R2 binding and variables stay as they are.
+The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the reusable GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role. Since the beta switch (#518) it runs `npm ci` + `npm run pages:deploy:beta -w @gabi/admin`, uploading `dist/` and the Functions to the `beta` branch of `gabi-archive-admin` (`beta.gabi-archive-admin.pages.dev`). The admin beta writes to the production bucket (ADR 018, D3) and says so on screen (#517). The production admin (branch `main`) only changes with the owner's promotion, which rebuilds it from the same sha. Project, URL, Access app, R2 binding and variables stay as they are.
 
 It runs in two ways:
 
 - **From `CI`** (`.github/workflows/ci.yml`, job `deploy-admin`): on a push to `main`, only after `quality` and `e2e` pass, and only if the push changed `apps/admin/`, `packages/`, `apps/web/public/` (brand assets copied by `prebuild`), `package.json`, `package-lock.json`, `.node-version` or one of the two workflows. A push without a usable previous commit (force push) always deploys.
-- **Manually** (`workflow_dispatch`): Actions tab → *Deploy admin* → *Run workflow*, to redeploy without a new commit.
+- **Manually** (`workflow_dispatch`): Actions tab → *Deploy admin (beta)* → *Run workflow*, to redeploy the beta without a new commit. It never touches production.
 
-`PUBLIC_SITE_ORIGIN` is read at build time (the "Ver Acervo" links), so the workflow sets it in the step env; the `[vars]` in `wrangler.toml` only reach the Functions. For a manual deploy, keep it in `apps/admin/.env` (see `apps/admin/.env.example`).
+`PUBLIC_SITE_ORIGIN` is read at build time (the "Ver Acervo" links), so the workflow sets it in the step env (the beta site, `https://beta-gabi-archive.beduinigor.workers.dev`, for the admin beta; the promotion sets the production site); the `[vars]` in `wrangler.toml` only reach the Functions. For a manual deploy, keep it in `apps/admin/.env` (see `apps/admin/.env.example`).
 
 Repository secrets (GitHub → Settings → Secrets and variables → Actions):
 
 | Secret | Value |
 | :--- | :--- |
-| `CLOUDFLARE_API_TOKEN` | API token with Cloudflare **Pages: Edit + Workers Scripts: Edit** on the account, the same secret `deploy-web.yml` uses (see `docs/deploy/README.md`); not the local `.env` token, which also writes to R2 |
+| `CLOUDFLARE_API_TOKEN` | API token with Cloudflare **Pages: Edit + Workers Scripts: Edit** on the account, the same secret `deploy-web.yml` and `promote.yml` use (see `docs/deploy/README.md`); not the local `.env` token, which also writes to R2 |
 | `CLOUDFLARE_ACCOUNT_ID` | Account id (same as in `.env`) |

@@ -38,6 +38,11 @@ export const PERIMETER = [
   'packages/catalog/tests/',
   'packages/styles/',
   'scripts/agent/security.test.ts',
+  // A promoção do beta para a produção (ADR 018, #518): o script e o workflow que a executam, e o
+  // plano do CI, de onde o script tira a prova do CI e o que cada diff publica.
+  'scripts/ci/plan.mjs',
+  'scripts/ci/promote.mjs',
+  '.github/workflows/promote.yml',
 ] as const;
 
 /** Regras e guardas do agente (roteiro, passo 4, "Regras e guardas do agente"). */
@@ -96,6 +101,9 @@ export const ALLOWED_HOSTS = [
   'registry.npmjs.org',
   'gabi-archive.beduinigor.workers.dev',
   'gabi-archive-admin.pages.dev',
+  // O beta (ADR 018, #518): o alias do Worker e o branch `beta` do Pages, atrás do Access.
+  'beta-gabi-archive.beduinigor.workers.dev',
+  'beta.gabi-archive-admin.pages.dev',
   // URL pública do bucket R2 de mídia (ADR 010).
   'pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev',
 ] as const;
@@ -310,6 +318,13 @@ export function allowedHost(host: string): boolean {
 export const INVARIANTS_ADR = 'docs/architecture/016-invariantes-de-seguranca.md';
 
 /**
+ * O ADR do beta e da promoção (#518): as invariantes 2 e 7 delegam a ele o deploy de emergência
+ * (D6), os curingas do Access (D7) e a promoção (D4). Qualquer diff nele também é mudança de
+ * invariante, no mesmo papel do ADR 016.
+ */
+export const BETA_ADR = 'docs/architecture/018-ambiente-beta-e-promocao.md';
+
+/**
  * As exceções do `npm audit` (#501): qualquer diff nelas também é mudança de invariante, porque
  * afrouxam a invariante 6 (renovar uma exceção é decisão do dono).
  */
@@ -444,8 +459,8 @@ export function invariantSignal(
   files: readonly ChangedFile[],
   { section, claudeLink }: InvariantInputs
 ): InvariantSignal | null {
-  const touched = files.some(
-    ({ path }) => path === INVARIANTS_ADR || path === 'CLAUDE.md' || path === AUDIT_EXCEPTIONS
+  const touched = files.some(({ path }) =>
+    [INVARIANTS_ADR, BETA_ADR, 'CLAUDE.md', AUDIT_EXCEPTIONS].includes(path)
   );
   if (touched || (claudeLink && claudeLink.before !== claudeLink.after)) {
     return 'edit';
@@ -487,24 +502,67 @@ const WRANGLER_ACCOUNT_FLAG =
   /\bwrangler\b.*[\s'"](?:--(?:var|name|compatibility-date|compatibility-flags?|env|config|routes?|project-name|branch|production-branch|triggers|dispatch-namespace|preview-alias)|-[ec])(?![\w-])/;
 
 /**
- * Subcomando do `wrangler` que muda o que a conta serve sem `wrangler deploy` (#516, ADR 018): o
- * envio ao beta (`versions upload`), a promoção (`versions deploy`), o `rollback` e o
- * `triggers deploy` (configurações fora da versão).
+ * Subcomando do `wrangler` que muda o que a conta serve (#516, ADR 018): o envio ao beta
+ * (`versions upload`), a promoção (`versions deploy`), o `rollback`, o `triggers deploy`
+ * (configurações fora da versão) e, desde a #518, o `deploy` e o `pages deploy` mesmo sem flag
+ * (produção direta; #586, item 2).
  */
 const WRANGLER_ACCOUNT_COMMAND =
-  /\bwrangler\b.*[\s'"](?:versions\s+(?:deploy|upload)|rollback|triggers\s+deploy)(?![\w-])/;
+  /\bwrangler\b.*[\s'"](?:versions\s+(?:deploy|upload)|rollback|triggers\s+deploy|deploy|pages\s+deploy)(?![\w-])/;
+
+/**
+ * Segredo do Worker (#518): `wrangler secret put` e `wrangler versions secret put` mudam o que a
+ * conta serve fora do registro de promoção (ADR 018, Consequências).
+ */
+const WRANGLER_SECRET = /\bwrangler\b.*[\s'"](?:versions\s+)?secret\s+(?:put|bulk)(?![\w-])/;
 
 /** Variável que escolhe o ambiente ou a conta do wrangler e do adapter (#444). */
 const CLOUDFLARE_TARGET_ENV = /\bCLOUDFLARE_(?:ENV|ACCOUNT_ID)=/;
 
 /**
- * Mudança de configuração de conta no arquivo (#297, #325, #444): o caminho de `isAccountConfig` ou,
- * num `package.json`, uma linha acrescentada que roda o `wrangler` com flag ou subcomando de conta
- * (#516) ou que define `CLOUDFLARE_ENV` ou `CLOUDFLARE_ACCOUNT_ID` (o `build:production` do web
- * escolhe o `env.production` assim, com um `wrangler deploy` sem flag).
+ * Os scripts e workflows de envio ao beta, promoção e emergência (ADR 018, #518): mudar um deles
+ * muda o que chega à conta, mesmo sem tocar no `wrangler.*`. As travas do `dist` e do sha
+ * (`assert-production-dist.mjs`, #193; `assert-deploy-sha.mjs`, #516) fazem parte deles.
+ */
+export const DEPLOY_FILES = [
+  // O ci.yml decide se o deploy-web e o deploy-admin rodam (e com que prova).
+  '.github/workflows/ci.yml',
+  'scripts/ci/plan.mjs',
+  'scripts/ci/promote.mjs',
+  'apps/web/scripts/assert-deploy-sha.mjs',
+  'apps/web/scripts/assert-production-dist.mjs',
+  '.github/workflows/deploy-web.yml',
+  '.github/workflows/deploy-admin.yml',
+  '.github/workflows/promote.yml',
+] as const;
+
+/**
+ * Linha de script que chama um deles (#518): o `promote:web` (`promote.mjs`), e o `deploy`,
+ * o `upload:beta` e o `deploy:emergencia` (as travas do `dist` e do sha antes do `wrangler`).
+ * Assim o `deploy:emergencia`, que é um `wrangler deploy` sem flag, também acende.
+ */
+const DEPLOY_SCRIPT_CALL = /\b(?:promote|assert-deploy-sha|assert-production-dist)\.mjs\b/;
+
+/**
+ * A chave de um script de build, envio, promoção ou emergência (#518), numa linha acrescentada ou
+ * alterada, com o hook `pre`/`post` do npm (que roda junto dele): trocar o que ela roda
+ * (`"upload:beta": "npm run deploy"`, `"postupload:beta": "npm run deploy:emergencia"`) muda o que
+ * chega à conta, mesmo sem `wrangler` na linha. O `build` entra porque o `pages:build` do admin e o
+ * `build:production` do site o chamam.
+ */
+const DEPLOY_SCRIPT_KEY =
+  /^\s*"(?:pre|post)?(?:upload:beta|pages:deploy:beta|pages:deploy|pages:build|build|deploy|deploy:web|deploy:emergencia|build:production|promote:web|pages:deploy:admin)"\s*:/;
+
+/**
+ * Mudança de configuração de conta no arquivo (#297, #325, #444): o caminho de `isAccountConfig`
+ * ou de `DEPLOY_FILES` (#518) ou, num `package.json`, uma linha acrescentada que roda o `wrangler`
+ * com flag ou subcomando de conta (#516), que grava segredo do Worker, chama um dos scripts de
+ * envio, promoção ou emergência ou define um deles pela chave (#518), ou que define `CLOUDFLARE_ENV` ou `CLOUDFLARE_ACCOUNT_ID`
+ * (o `build:production` do web escolhe o `env.production` assim, com um `wrangler deploy` sem
+ * flag).
  */
 export function changesAccountConfig({ path, added }: ChangedFile): boolean {
-  if (isAccountConfig(path)) {
+  if (isAccountConfig(path) || (DEPLOY_FILES as readonly string[]).includes(path)) {
     return true;
   }
   const isPackageJson = path === 'package.json' || path.endsWith('/package.json');
@@ -514,6 +572,9 @@ export function changesAccountConfig({ path, added }: ChangedFile): boolean {
       (text) =>
         WRANGLER_ACCOUNT_FLAG.test(text) ||
         WRANGLER_ACCOUNT_COMMAND.test(text) ||
+        WRANGLER_SECRET.test(text) ||
+        DEPLOY_SCRIPT_CALL.test(text) ||
+        DEPLOY_SCRIPT_KEY.test(text) ||
         CLOUDFLARE_TARGET_ENV.test(text)
     )
   );
@@ -536,7 +597,7 @@ export interface Risk {
   review: 'rápido' | 'padrão' | 'completo';
   /** Mudança nas invariantes (#247): o roteiro casa este campo, nunca o texto do motivo. */
   securityInvariant?: InvariantSignal;
-  /** Configuração de conta (`wrangler.*`, `astro.config.*`, flags do `wrangler`; #297, #325, #444): merge do dono; o roteiro casa este campo. */
+  /** Configuração de conta (`wrangler.*`, `astro.config.*`, flags do `wrangler`, scripts e workflows de deploy; #297, #325, #444, #518): merge do dono; o roteiro casa este campo. */
   accountConfig?: true;
 }
 

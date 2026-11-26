@@ -1214,7 +1214,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     assert.match(agents, /Bug → `ready-for-agent` \+ `bug` \+ `P2`/);
   });
 
-  it('publicar: a ordem só vale do dono no chat; reviews e checks na ponta; push literal; trava só com deploy feito', () => {
+  it('publicar: a ordem só vale do dono no chat; reviews e checks na ponta; push literal; trava só com o beta feito', () => {
     assert.match(
       publish,
       /\*\*Só com a ordem explícita do dono\*\* \("publicar"\)\. Sem ela, não comece\./
@@ -1252,7 +1252,7 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     assert.match(publish, /tire `agent-delivered` \(e `agent-wip`, nos lotes de antes da #173\)/);
     assert.match(
       publish,
-      /^- Tirar `agent-delivered` \(ou `agent-wip`\) antes de o CI do push terminar verde com o deploy feito, ou, no caminho do passo 2\.3, antes da conferência da produção\.$/m
+      /^- Tirar `agent-delivered` \(ou `agent-wip`\) antes de o CI do push terminar verde com o envio ao beta feito, ou, no caminho do passo 2\.3, antes da conferência do beta\.$/m
     );
     assert.match(agents, /#### Modo local \(sessão na máquina do dono, em lote\)/);
     assert.match(
@@ -1391,8 +1391,6 @@ describe('autoridade, segredos e rede (#170, mesma regra da trama)', async () =>
       'db:reindex',
       'db:migrate-locales',
       'db:check',
-      'deploy:web',
-      'pages:deploy:admin',
       'pages:project:create:admin',
       'cf:login',
     ]) {
@@ -1772,25 +1770,33 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     has('`git rev-parse HEAD` dá `<sha>` e que `git status --porcelain` sai vazio');
     has('`npm ci` e o build **sem o token no ambiente**');
     has(`\`${noToken} npm ci\``);
-    // `npm run deploy:web -- --message` deixaria o --message com o npm; o -w o entrega ao wrangler.
-    has(`\`${noToken} npm -w @gabi/web run deploy -- --message <sha>\``);
+    // Desde a virada (#518), o caminho 2.3 envia ao beta com o mesmo script do deploy-web.yml,
+    // que confere o sha, o worktree e o dist antes do `wrangler versions upload`.
+    has(`\`${noToken} DEPLOY_SHA=<sha> npm -w @gabi/web run upload:beta\``);
     has('assert-production-dist.mjs`, #193');
+    has('assert-deploy-sha.mjs`, #516');
     assert.match(
       read('apps/web/package.json'),
-      /"deploy": "npm run build:production && node scripts\/assert-production-dist\.mjs && wrangler deploy"/
+      /"upload:beta": "node scripts\/assert-deploy-sha\.mjs && npm run build:production && node scripts\/assert-production-dist\.mjs && wrangler versions upload --preview-alias beta /
     );
+    assert.ok(!actionsDown.includes('run deploy --'), 'o 2.3 nunca publica a produção');
     // Sem a origem do deploy-admin.yml, o worktree limpo (sem apps/admin/.env) quebra os links do admin.
-    const origin = 'PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev';
+    const origin = 'PUBLIC_SITE_ORIGIN=https://beta-gabi-archive.beduinigor.workers.dev';
     // Mesmo motivo do --message do site: o -w entrega o --commit-hash ao wrangler (#225).
-    has(`\`${noToken} ${origin} npm -w @gabi/admin run pages:deploy -- --commit-hash <sha>\``);
+    has(`\`${noToken} ${origin} npm -w @gabi/admin run pages:deploy:beta -- --commit-hash <sha>\``);
     assert.match(
       read('apps/admin/package.json'),
-      /"pages:deploy": "npm run pages:build && wrangler pages deploy dist [^"]*"/
+      /"pages:deploy:beta": "npm run pages:build && wrangler pages deploy dist [^"]*--branch=beta"/
     );
     assert.ok(read('.github/workflows/deploy-admin.yml').includes(origin.replace('=', ': ')));
-    for (const name of ['deploy:web', 'pages:deploy:admin', 'cf:login', 'db:check']) {
+    for (const name of ['cf:login', 'db:check']) {
       assert.ok(pkg.scripts[name], name);
     }
+    // Não há mais produção direta sem a trava do sha (#518).
+    for (const name of ['deploy:web', 'pages:deploy:admin']) {
+      assert.equal(pkg.scripts[name], undefined, name);
+    }
+    assert.equal(JSON.parse(read('apps/web/package.json')).scripts.deploy, undefined);
   });
 
   it('ajustes finos do deploy manual (#225): account id, HEAD ≠ sha, env de build, login do wrangler', () => {
@@ -1829,8 +1835,10 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
 
   it('conferência do admin e corrida do rerun (#225)', () => {
     has(
-      'o deployment mais novo do projeto Pages `gabi-archive-admin` (branch `main`) traz o `<sha>` como commit'
+      'o deployment mais novo do projeto Pages `gabi-archive-admin` (branch `beta`) traz o `<sha>` como commit'
     );
+    has('é a que está atrás do alias `beta`');
+    has('a produção (`https://gabi-archive.beduinigor.workers.dev`) continua na versão de antes');
     has('Versão ou deployment com outro commit é "Falha"');
     has(
       'conferido com `git ls-remote origin refs/heads/main` **imediatamente antes** de disparar o rerun'
@@ -1844,8 +1852,8 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     has('`env -u CLOUDFLARE_API_TOKEN … CLOUDFLARE_ACCOUNT_ID=<id da conta> npm -w … run …`');
   });
 
-  it('conferência da produção pelo dono e rerun obrigatório numa issue ready-for-human', () => {
-    has('**Conferência da produção**');
+  it('conferência do beta pelo dono e rerun obrigatório numa issue ready-for-human', () => {
+    has('**Conferência do beta**');
     has('**relato do próprio dono no chat desta sessão**, nunca como comentário de issue');
     has('respondem 200');
     has('`npm run db:check -- --remote` com código 0');
@@ -1864,12 +1872,12 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     assert.match(step(3), /minutos do Actions sem o OK do dono para o passo 2\.3/);
   });
 
-  it('Nunca: seguir o 2.3 sem o OK, rodar o deploy, pedir o token', () => {
+  it('Nunca: seguir o 2.3 sem o OK, rodar o envio ou a promoção, pedir o token', () => {
     assert.match(
       never,
-      /^- Seguir o passo 2\.3 sem o OK do dono no chat desta sessão; rodar o deploy ou o `wrangler` contra a conta; pedir ao dono que cole ou exporte o token\.$/m
+      /^- Seguir o passo 2\.3 sem o OK do dono no chat desta sessão; rodar o envio, a promoção ou o `wrangler` contra a conta; pedir ao dono que cole ou exporte o token\.$/m
     );
-    assert.match(never, /no caminho do passo 2\.3, antes da conferência da produção/);
+    assert.match(never, /no caminho do passo 2\.3, antes da conferência do beta/);
   });
 });
 
@@ -2068,5 +2076,266 @@ describe('referências ao que o diff tirou (#284)', () => {
   it('o script exclui só as pastas congeladas', () => {
     const source = read('scripts/agent/stale-refs.ts');
     assert.match(source, /export const FROZEN_DIRS = \['docs\/history\/', 'docs\/specs\/'\];/);
+  });
+});
+
+describe('virada do deploy para o beta (#518, ADR 018)', () => {
+  const workflow = (name) => read(`.github/workflows/${name}`);
+  /** O workflow sem as linhas de comentário: o que o Actions de fato lê. */
+  const code = (name) => workflow(name).replace(/^\s*#.*\n/gm, '');
+  const promoter = read('.claude/commands/promover.md');
+  const local = read('.claude/commands/work-next-issue-local.md');
+  const publish = read('.claude/commands/publicar-lote.md');
+  const never = (text) => text.split(/^## Nunca$/m)[1] ?? '';
+  /** Os comandos que o agente nunca roda (o "Nunca" e a lista de proibidos da #518). */
+  const FORBIDDEN = [
+    '`versions deploy`',
+    '`versions upload`',
+    '`rollback`',
+    '`triggers deploy`',
+    '`secret put`',
+    '`versions secret put`',
+    '`promote:web`',
+    '`upload:beta`',
+    '`deploy:emergencia`',
+    '`pages:deploy`',
+    'pelo dashboard',
+    'tag `prod/*`',
+    '`GABI_ALLOW_PROD_TAG`',
+  ];
+
+  it('promote.yml: só workflow_dispatch com o sha, só o dono, permissões mínimas, os grupos dos deploys', () => {
+    const text = code('promote.yml');
+    const on = text.split(/^on:\n/m)[1]?.split(/^\S/m)[0] ?? '';
+    // Um gatilho só, no primeiro nível do `on:`.
+    assert.deepEqual(
+      [...on.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]),
+      ['workflow_dispatch']
+    );
+    assert.match(on, /^ {4}inputs:\n {6}sha:\n/m);
+    assert.doesNotMatch(text, /workflow_call|pull_request|push:|schedule:|repository_dispatch/);
+    /** As linhas do bloco `permissions:` com a indentação dada. */
+    const permissions = (block, indent) => {
+      const lines = (block.split(new RegExp(`^ {${indent}}permissions:\\n`, 'm'))[1] ?? '').split(
+        '\n'
+      );
+      const end = lines.findIndex((l) => !l.startsWith(' '.repeat(indent + 2)));
+      return lines.slice(0, end).map((l) => l.trim());
+    };
+    assert.deepEqual(permissions(text, 0), ['contents: read']);
+    const jobs = text.split(/^jobs:\n/m)[1] ?? '';
+    const [, promotion = '', tag = ''] = jobs.split(/^ {2}(?=[a-z]+:$)/m);
+    assert.match(promotion, /^promocao:$/m);
+    assert.match(tag, /^tag:$/m);
+    // A promoção (npm ci, astro, wrangler) só lê no GitHub; a escrita fica no job da tag.
+    assert.deepEqual(permissions(promotion, 4), [
+      'contents: read',
+      'actions: read',
+      'pull-requests: read',
+      'issues: read',
+    ]);
+    assert.deepEqual(permissions(tag, 4), ['contents: write']);
+    assert.doesNotMatch(promotion, /contents: write/);
+    // O job da tag não roda código do repositório: sem checkout, setup-node nem npm.
+    assert.doesNotMatch(tag, /actions\/checkout|setup-node|npm |node /);
+    assert.match(tag, /^ {4}needs: promocao$/m);
+    assert.match(
+      tag,
+      /\[\[ ! "\$TAG" =~ \^prod\/\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}-\[0-9\]\+\$ \]\]/
+    );
+    assert.match(tag, /\[\[ "\$SHA" != "\$INPUT_SHA" \]\]/);
+    assert.match(
+      tag,
+      /^ {10}gh api -X POST repos\/igorbeduin\/gabi\.archive\/git\/refs -f "ref=refs\/tags\/\$TAG" -f "sha=\$SHA"$/m
+    );
+    assert.match(text, /^concurrency:\n {2}group: deploy-web\n {2}cancel-in-progress: false$/m);
+    assert.match(
+      promotion,
+      /^ {4}concurrency:\n {6}group: deploy-admin\n {6}cancel-in-progress: false$/m
+    );
+    for (const name of ['deploy-web.yml', 'deploy-admin.yml']) {
+      const group = name.replace('.yml', '');
+      assert.match(code(name), new RegExp(`group: ${group}\\n`), name);
+    }
+    assert.match(
+      promotion,
+      /^ {4}if: >-\n {6}github\.ref == 'refs\/heads\/main' && github\.actor == github\.repository_owner &&\n {6}github\.triggering_actor == github\.repository_owner$/m
+    );
+    // O sha da entrada só entra no shell por variável, conferido antes do checkout, e tem de estar
+    // na main antes do npm ci (o script que confere nunca é o de um sha não verificado).
+    assert.match(promotion, /\[\[ ! "\$SHA" =~ \^\[0-9a-f\]\{40\}\$ \]\]/);
+    assert.doesNotMatch(text, /run:[^\n]*\$\{\{/);
+    const mainCheck = promotion.indexOf('git merge-base --is-ancestor "$SHA" origin/main');
+    assert.ok(mainCheck > promotion.indexOf('actions/checkout'), 'depois do checkout');
+    assert.ok(mainCheck < promotion.indexOf('setup-node'), 'antes do setup-node e do npm ci');
+    assert.match(
+      promotion,
+      /^ {8}run: node scripts\/ci\/promote\.mjs "\$SHA" --executar --actions$/m
+    );
+    assert.match(promotion, /fetch-depth: 0/);
+    assert.match(promotion, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+    assert.match(promotion, /^ {6}tag: \$\{\{ steps\.promote\.outputs\.tag \}\}$/m);
+    assert.match(promotion, /^ {6}sha: \$\{\{ steps\.promote\.outputs\.sha \}\}$/m);
+    // O job da tag só roda com a promoção em success: nenhum `if:` (nem always() ou !cancelled()).
+    assert.doesNotMatch(tag, /^\s*if:|always\(\)|!cancelled\(\)|failure\(\)/m);
+  });
+
+  it('deploy-web.yml e deploy-admin.yml só publicam o beta', () => {
+    const web = code('deploy-web.yml');
+    assert.match(web, /^name: Deploy web \(beta\)$/m);
+    assert.match(web, /^ {8}run: npm -w @gabi\/web run upload:beta$/m);
+    assert.match(web, /DEPLOY_SHA: \$\{\{ github\.sha \}\}/);
+    assert.match(web, /ref: \$\{\{ github\.sha \}\}/);
+    assert.match(web, /WRANGLER_OUTPUT_FILE_PATH: \$\{\{ runner\.temp \}\}\/upload-output\.ndjson/);
+    assert.match(
+      web,
+      /run: node scripts\/ci\/upload-summary\.mjs "\$RUNNER_TEMP\/upload-output\.ndjson" "\$DEPLOY_SHA" >> "\$GITHUB_STEP_SUMMARY"/
+    );
+    for (const name of ['deploy-web.yml', 'deploy-admin.yml']) {
+      // Um disparo manual de outra branch não move o beta.
+      assert.match(code(name), /^ {4}if: github\.ref == 'refs\/heads\/main'$/m, name);
+    }
+    const admin = code('deploy-admin.yml');
+    assert.match(admin, /^name: Deploy admin \(beta\)$/m);
+    assert.match(admin, /^ {6}- run: npm run pages:deploy:beta -w @gabi\/admin$/m);
+    assert.match(
+      admin,
+      /PUBLIC_SITE_ORIGIN: https:\/\/beta-gabi-archive\.beduinigor\.workers\.dev$/m
+    );
+    // Nenhum workflow publica a produção, fora o promote.yml (pelo promote.mjs).
+    for (const name of readdirSync(join(ROOT, '.github/workflows'))) {
+      const text = code(name);
+      assert.doesNotMatch(
+        text,
+        /deploy:web|pages:deploy:admin|deploy:emergencia|run pages:deploy\b(?!:)|wrangler (?:deploy|versions|rollback|triggers|secret)|--branch=main/,
+        name
+      );
+      if (name !== 'promote.yml') {
+        assert.doesNotMatch(text, /promote|--executar/, name);
+      }
+    }
+  });
+
+  it('/promover: só com a ordem do dono, conferência sem --executar, registro depois do relato', () => {
+    assert.match(
+      promoter,
+      /\*\*Só com a ordem explícita do dono\*\* \("promover"\)\. Sem ela, não comece\./
+    );
+    assert.match(promoter, /\*\*mensagem do próprio dono no chat desta sessão\*\*/);
+    assert.match(promoter, /A tarefa agendada da nuvem \*\*nunca\*\* promove\./);
+    assert.match(promoter, /\*\*O agente nunca executa a promoção\*\*/);
+    assert.match(promoter, /`npm run promote:web -- <sha>`, sempre \*\*sem\*\* `--executar`/);
+    // A conferência roda num worktree limpo na origin/main: nunca um promote.mjs não revisado.
+    const check =
+      promoter.split('\n').find((l) => l.startsWith('4. **Conferência, sem executar:**')) ?? '';
+    const worktree = check.indexOf(
+      'git worktree add --detach ../gabi.archive-promover origin/main'
+    );
+    assert.ok(worktree > 0 && worktree < check.indexOf('npm run promote:web'), check);
+    assert.match(
+      check,
+      /`git status --porcelain` sai vazio e que `git rev-parse HEAD` é igual a `git rev-parse origin\/main`; senão, não rode nada/
+    );
+    assert.match(never(promoter), /fora de um worktree limpo na `origin\/main`/);
+    // O re-run do job `tag` sugerido no docs/deploy/README.md é só do dono.
+    assert.match(
+      never(promoter),
+      /refazer \(\*re-run\*\) qualquer job dele ou de outro workflow de deploy, inclusive o job `tag`/
+    );
+    assert.match(promoter, /`git log --oneline <última prod>\.\.<sha>`/);
+    assert.match(promoter, /`Refs #N`/);
+    assert.match(promoter, /labels=ready-for-human/);
+    assert.match(promoter, /"em produção \(`<sha>`, versão `<id>`\)"/);
+    assert.match(promoter, /`\.github\/workflows\/promote\.yml`/);
+    assert.match(
+      promoter,
+      /^- Comentar "em produção" ou fechar uma `Refs #N` antes do relato do dono\.$/m
+    );
+    for (const item of FORBIDDEN) {
+      assert.ok(never(promoter).includes(item), `/promover, Nunca: ${item}`);
+    }
+    // Os scripts citados existem; o roteiro só cita npm run de scripts reais.
+    for (const [, name] of promoter.matchAll(/npm run (?:-s )?([\w:-]+)/g)) {
+      assert.ok(pkg.scripts[name], `npm script ${name}`);
+    }
+    for (const [, path] of promoter.matchAll(/`((?:\.claude|\.github|docs|scripts)\/[^`\s]+)`/g)) {
+      assert.ok(existsSync(join(ROOT, path)), path);
+    }
+    const web = JSON.parse(read('apps/web/package.json'));
+    for (const name of ['upload:beta', 'deploy:emergencia', 'promote:web']) {
+      assert.ok(web.scripts[name], name);
+    }
+    assert.ok(JSON.parse(read('apps/admin/package.json')).scripts['pages:deploy:beta']);
+  });
+
+  it('roteiros: o CI da main publica o beta; os comandos de produção são proibidos ao agente', () => {
+    const rede = command.split('\n').find((l) => l.startsWith('  Nenhum outro subcomando')) ?? '';
+    assert.match(rede, /o CI da `main` publica o \*\*beta\*\*/);
+    const remoteNever = command.split(/^## /m).find((s) => s.startsWith('Nunca')) ?? '';
+    // A lista da Rede são os comandos e o dashboard; a tag e o escape ficam no "Nunca".
+    for (const item of FORBIDDEN.slice(0, -2)) {
+      assert.ok(rede.includes(item), `Rede: ${item}`);
+    }
+    // O `--actions` só confere `GITHUB_ACTIONS=true`, que se forja: os dois são proibidos ao agente.
+    for (const item of ['`--actions`', '`GITHUB_ACTIONS=true`', 'a API `git/refs`']) {
+      assert.ok(remoteNever.includes(item), `remoto, Nunca: ${item}`);
+      assert.ok(never(local).includes(item), `local, Nunca: ${item}`);
+      assert.ok(never(promoter).includes(item.replace('a API ', '')), `/promover, Nunca: ${item}`);
+    }
+    for (const item of FORBIDDEN) {
+      assert.ok(remoteNever.includes(item), `remoto, Nunca: ${item}`);
+      assert.ok(never(local).includes(item), `local, Nunca: ${item}`);
+    }
+    assert.match(command, /É ele que publica o \*\*beta\*\* do site e\/ou do admin/);
+    assert.match(local, /o CI da `main` publica o \*\*beta\*\*/);
+    assert.match(publish, /"Publicar" = push na `main` = \*\*beta\*\*/);
+    assert.match(publish, /comente "no beta \(versão <id>\)"/);
+    assert.match(
+      agents,
+      /confira o CI da `main`, que publica o \*\*beta\*\* do site e\/ou do admin/
+    );
+    assert.match(
+      agents,
+      /- Promoção do beta para a produção → `\/promover` \(`\.claude\/commands\/promover\.md`\)/
+    );
+    assert.match(
+      agents,
+      /push de tag `prod\/\*`, o registro de produção \(escape: `GABI_ALLOW_PROD_TAG=1`/
+    );
+  });
+
+  it('nenhum roteiro ou doc vivo diz que o push na main publica a produção', () => {
+    const docs = [
+      ...readdirSync(join(ROOT, '.claude/commands')).map((n) => `.claude/commands/${n}`),
+      ...readdirSync(join(ROOT, 'docs'), { recursive: true })
+        .map((n) => `docs/${n}`)
+        .filter((p) => p.endsWith('.md'))
+        .filter((p) => !/^docs\/(?:history|specs|architecture)\//.test(p)),
+      'AGENTS.md',
+      'CONTEXT.md',
+      'README.md',
+      'apps/web/README.md',
+      'apps/admin/README.md',
+      'observability/README.md',
+    ];
+    // As frases de antes da virada (os ADRs 016 e 018 contam a transição e ficam de fora).
+    const stale = [
+      /o CI faz isso na main/,
+      /que publica site e\/ou admin/,
+      /É ele que publica site/,
+      /na produção até a virada/,
+      /os deploys são do CI/,
+      /CI does this on pushes/,
+      /\(o deploy é do CI/,
+      /`deploy-web\.yml` → `npm run deploy:web`/,
+      /normalmente feito pelo CI/,
+      /publica direto na produção/,
+    ];
+    for (const doc of docs) {
+      const text = read(doc);
+      for (const pattern of stale) {
+        assert.doesNotMatch(text, pattern, `${doc}: ${pattern}`);
+      }
+    }
   });
 });

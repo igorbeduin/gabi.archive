@@ -34,16 +34,28 @@ describe('alvo do deploy', () => {
     expect(wrangler.routes).toBeUndefined();
   });
 
-  it('o npm run deploy e o deploy-web.yml passam pelo build de produção e pela checagem', () => {
+  it('nenhum script publica a produção sem a trava do sha; o deploy-web.yml (beta) passa pela checagem', () => {
     const web = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
     expect(web.scripts['build:production']).toMatch(/^CLOUDFLARE_ENV=production astro build$/);
-    expect(web.scripts.deploy).toBe(
-      'npm run build:production && node scripts/assert-production-dist.mjs && wrangler deploy'
-    );
+    // O `deploy` (wrangler deploy sem o sha) e os atalhos da raiz saíram na virada (#518): a
+    // produção só muda pela promoção ou pelo `deploy:emergencia`, que confere o sha.
+    expect(web.scripts.deploy).toBeUndefined();
     const root = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
-    expect(root.scripts['deploy:web']).toBe('npm run deploy -w @gabi/web');
+    expect(root.scripts['deploy:web']).toBeUndefined();
+    expect(root.scripts['pages:deploy:admin']).toBeUndefined();
+    for (const scripts of [web.scripts, root.scripts]) {
+      for (const [name, script] of Object.entries(scripts as Record<string, string>)) {
+        if (/wrangler deploy\b/.test(script)) {
+          expect(script, name).toMatch(/^node scripts\/assert-deploy-sha\.mjs && /);
+        }
+      }
+    }
     const workflow = readFileSync(join(repoRoot, '.github/workflows/deploy-web.yml'), 'utf8');
-    expect(workflow).toMatch(/- run: npm run deploy:web\n/);
+    // Desde a virada (#518, ADR 018), o CI só envia ao beta, pelo `upload:beta` (que confere o sha
+    // e o dist antes do `wrangler versions upload`), com o sha do push.
+    expect(workflow).toMatch(/\n {8}run: npm -w @gabi\/web run upload:beta\n/);
+    expect(workflow).toMatch(/\n {10}DEPLOY_SHA: \$\{\{ github\.sha \}\}\n/);
+    expect(workflow).not.toMatch(/deploy:web|deploy:emergencia|run deploy\b/);
     // Nenhum passo chama o wrangler direto (o comentário do topo pode citá-lo).
     expect(workflow).not.toMatch(/run:.*wrangler/);
   });

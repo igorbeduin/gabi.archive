@@ -21,7 +21,6 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "build:production": "CLOUDFLARE_ENV=production astro build",
-    "deploy": "npm run build:production && node scripts/assert-production-dist.mjs && wrangler deploy",
     "upload:beta": "node scripts/assert-deploy-sha.mjs && npm run build:production && node scripts/assert-production-dist.mjs && wrangler versions upload --preview-alias beta --tag \"$(printf %.7s \"$DEPLOY_SHA\")\" --message \"$DEPLOY_SHA\"",
     "deploy:emergencia": "node scripts/assert-deploy-sha.mjs && npm run build:production && node scripts/assert-production-dist.mjs && wrangler deploy --message \"$DEPLOY_SHA\"",
     "promote:web": "node ../../scripts/ci/promote.mjs"

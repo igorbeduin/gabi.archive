@@ -73,8 +73,7 @@ Na **raiz** do repositório (workspaces). `npm run dev` sobe o portfólio.
 | `npm run test:dev-all` | Confere que `dev:all` sobe as duas portas e que o Ctrl+C libera as duas (manual, fora do CI) |
 | `npm run catalogs:check` | Apelido de `db:check`: valida o banco de mídia |
 | `npm run storybook` | Storybook do web em `localhost:6006` |
-| `npm run deploy:web` | Build de produção + `wrangler deploy` do Worker `gabi-archive` (ADR 011; normalmente feito pelo CI) |
-| `npm run pages:deploy:admin` | Build + deploy no Pages `gabi-archive-admin` |
+| `npm run promote:web -- <sha>` | Só o dono: promove para a produção a versão que o beta serviu (ADR 018; `docs/deploy/README.md`, `/promover`) |
 
 Scripts só do site (`audit:lighthouse`, `build:production`, `test:e2e:ui`) ficam em `@gabi/web`: `npm run audit:lighthouse -w @gabi/web`, etc. Mídia de conteúdo (Acervo, cases, hover, colagens, vídeos) mora só no R2; `apps/web/public` guarda apenas os assets estáticos da interface (ícones, fontes, GIFs da Home).
 

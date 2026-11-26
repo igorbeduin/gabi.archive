@@ -78,7 +78,7 @@ Criar uma GitHub issue (não escrever TODO em markdown).
 PRs são a forma de entregar trabalho:
 
 - Branch a partir de `main`, Conventional Commits, um PR por unidade lógica.
-- Body do PR liga a issue com `Closes #N` (ou `Refs #N` se não fechar).
+- Body do PR liga a issue com `Closes #N` (ou `Refs #N` se não fechar; veja "Beta e produção" abaixo).
 - PR sem issue só é aceitável para o trabalho já em voo (ex.: PR #4) ou chore trivial (typo).
 - GitHub compartilha numeração entre issues e PRs. `#42` pode ser os dois: `gh api repos/igorbeduin/gabi.archive/issues/42 --jq '{title, pr: (.pull_request != null)}'` responde pelos dois (só o PR tem `pull_request`).
 
@@ -88,7 +88,13 @@ Como executar uma issue (worktree, PR, prova por teste, review por outro agente,
 
 - **Antes:** a issue passa pela triagem (`triage-labels.md`). Decisões tomadas numa conversa vão para a issue na hora.
 - **No review:** quando a correção de um achado bloqueante muda o código de forma relevante, ela passa por uma segunda rodada do mesmo revisor antes do merge.
-- **Depois do merge:** o push na `main` roda o CI de novo e publica o que mudou (`docs/deploy/README.md`).
+- **Depois do merge:** o push na `main` roda o CI de novo e publica o **beta** do que mudou (`docs/deploy/README.md`). A produção não muda com o merge.
+
+### Beta e produção (ADR 018)
+
+- **Issue fechada = está no beta**, não na produção: o `Closes #N` fecha a issue quando o commit chega à `main`, e a `main` só publica o beta.
+- **`Refs #N`** também serve para a issue cujo aceite só se mede em produção (#518): ela fica aberta depois da publicação e é fechada no `/promover` (`.claude/commands/promover.md`), quando o relato do dono prova o aceite.
+- **Registro de produção = tag `prod/<data>-<n>`** no git, gravada só pela promoção do dono (o agente nunca cria, move nem apaga uma), mais o comentário "em produção (`<sha>`, versão `<id>`)" que o `/promover` deixa em cada issue do intervalo. Não há label de produção.
 
 Achado fora do escopo durante o trabalho vira issue nova (`needs-triage`, com contexto completo), não um "aproveito e corrijo".
 
@@ -100,7 +106,7 @@ Achado fora do escopo durante o trabalho vira issue nova (`needs-triage`, com co
 | :--- | :--- | :--- |
 | `quality` | PR e push | Primeiro o **plano** (`scripts/ci/plan.mjs`, #164); depois `npm ci`, `lint`, `typecheck`, `npm test` (unit de todos os workspaces), `catalogs:check` (= `db:check` na fixture), `build:web`, `build:admin` |
 | (E2E, dentro do `quality`) | PR e push, quando o plano pede (#174: um job só, sem repetir checkout, `npm ci` e cache) | Passos `E2E …`: Playwright do site (só Chromium) contra um build com o banco do mirror (#191), e Playwright do admin; navegador em cache pela versão do Playwright |
-| `deploy-web` / `deploy-admin` | só push, com `quality` verde (o E2E dentro dele só é pulado num push verificado por PR) | `deploy-web.yml` (Worker) e `deploy-admin.yml` (Pages), conforme o diff |
+| `deploy-web` / `deploy-admin` | só push, com `quality` verde (o E2E dentro dele só é pulado num push verificado por PR) | `deploy-web.yml` (versão do Worker com o alias `beta`) e `deploy-admin.yml` (branch `beta` do Pages), conforme o diff: só o beta; a produção é o `promote.yml` ou o `promote:web`, disparados pelo dono |
 
 **O plano (#164)** economiza minutos sem perder garantia:
 - **Push na `main` igual a um PR verde:** quando o `tree` do commit é igual ao do head de um PR mergeado e o run mais recente do `ci.yml` nesse head (lido pela API do Actions) terminou com `quality` verde e os passos `E2E site` e `E2E admin` dele verdes, os passos de validação e de E2E do `quality` são pulados, e só o deploy roda. Um E2E pulado no PR só vale quando o push não faz deploy.

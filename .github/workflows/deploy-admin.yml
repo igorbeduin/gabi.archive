@@ -1,18 +1,22 @@
-# Deploy do painel (`gabi-archive-admin`).
+# Envio do painel ao beta (`gabi-archive-admin`, branch `beta` do Pages; ADR 018, D2).
 #
 # O projeto Pages do admin foi criado por Direct Upload, e a Cloudflare não
 # deixa ligar esse tipo de projeto ao Git depois. Este workflow faz o papel do
-# Git connect do portfólio: build + `wrangler pages deploy` com as Functions.
+# Git connect: build + `wrangler pages deploy --branch=beta` com as Functions
+# (`npm run pages:deploy:beta -w @gabi/admin`). O admin beta fica em
+# https://beta.gabi-archive-admin.pages.dev, atrás do curinga do Access, e grava no bucket de
+# produção (D3, com o aviso da #517). O admin de produção (branch `main`) só muda na promoção do
+# dono (`npm run promote:web` ou o promote.yml; `/promover`, invariante 7).
 # Projeto, URL, app do Access, binding R2 e variáveis ficam no dashboard.
 #
 # Roda chamado pelo CI (push na main que mexe no admin, depois do quality verde
 # com o E2E dentro dele, pulado pelo plano só quando o push é igual a um PR que passou;
-# scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions.
+# scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions (também só para o beta).
 #
 # Secrets: CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit + Workers Scripts:
 # Edit; o mesmo token do deploy-web.yml) e CLOUDFLARE_ACCOUNT_ID. Ver
 # docs/deploy/cloudflare-access-admin.md.
-name: Deploy admin
+name: Deploy admin (beta)
 
 on:
   workflow_call:
@@ -23,6 +27,8 @@ permissions:
 
 jobs:
   deploy:
+    # Só a main move o beta: um disparo manual de outra branch não publica nada (#518).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-admin
@@ -36,10 +42,10 @@ jobs:
           node-version-file: '.node-version'
           cache: npm
       - run: npm ci
-      - run: npm run pages:deploy:admin
+      - run: npm run pages:deploy:beta -w @gabi/admin
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Lido no build (links "Ver no site"); o [vars] do wrangler.toml só
-          # chega nas Functions.
-          PUBLIC_SITE_ORIGIN: https://gabi-archive.beduinigor.workers.dev
+          # Lido no build (links "Ver no site"): o admin beta abre o site beta (D2). O [vars] do
+          # wrangler.toml só chega nas Functions.
+          PUBLIC_SITE_ORIGIN: https://beta-gabi-archive.beduinigor.workers.dev

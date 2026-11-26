@@ -22,7 +22,12 @@ const steps = (name) =>
 
 describe('banco de fixture só nos E2E (#191)', () => {
   it('os deploys não usam localhost nem trocam a base do banco', () => {
-    for (const path of ['.github/workflows/deploy-web.yml', '.github/workflows/deploy-admin.yml']) {
+    for (const path of [
+      '.github/workflows/deploy-web.yml',
+      '.github/workflows/deploy-admin.yml',
+      // A promoção refaz o admin de produção no Actions (#518).
+      '.github/workflows/promote.yml',
+    ]) {
       const text = read(path);
       assert.doesNotMatch(text, /localhost|127\.0\.0\.1/, path);
       assert.doesNotMatch(text, /PUBLIC_MEDIA_MANIFEST_BASE/, path);

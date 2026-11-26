@@ -21,7 +21,7 @@
       "name": "gabi-archive",
       "workers_dev": true,
       // URLs de versão e o alias `beta` (ADR 018, #516). Configuração fora da versão: o
-      // `versions upload` não a aplica; vale no próximo `wrangler deploy` de produção (`deploy:web`,
+      // `versions upload` não a aplica; vale no próximo `wrangler deploy` de produção (o
       // `deploy:emergencia`) ou no `wrangler triggers deploy --env production` do dono (#519). As
       // URLs ficam atrás do curinga do Access (`*-gabi-archive.beduinigor.workers.dev`).
       "preview_urls": true,

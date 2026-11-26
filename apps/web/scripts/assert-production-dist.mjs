@@ -1,4 +1,5 @@
-// Antes do `wrangler deploy` do `npm run deploy` (#193): recusa um `dist` que não é o de produção.
+// Antes do `wrangler` do `upload:beta` e do `deploy:emergencia` (#193, #516): recusa um `dist` que
+// não é o de produção.
 // Sem condição de "rodando como script": este arquivo é só o CLI, e a regra está em
 // `production-dist.mjs` (uma condição pelo caminho falharia calada com espaço ou symlink).
 //

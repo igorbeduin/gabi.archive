@@ -1,17 +1,20 @@
-# Deploy do portfólio (Worker `gabi-archive`, ADR 011).
+# Envio do portfólio ao beta (Worker `gabi-archive`, ADR 011 e ADR 018).
 #
-# O adapter do Astro não publica mais no Cloudflare Pages: o site é um Worker
-# com assets estáticos, em https://gabi-archive.beduinigor.workers.dev, atrás
-# do Cloudflare Access até o lançamento. Build com CLOUDFLARE_ENV=production
-# (binding R2_BUCKET) + `wrangler deploy`.
+# O CI só envia ao beta: `npm -w @gabi/web run upload:beta` faz o build de produção
+# (CLOUDFLARE_ENV=production, binding R2_BUCKET), confere o `dist` e o sha
+# (assert-production-dist.mjs, assert-deploy-sha.mjs) e roda `wrangler versions upload` com o alias
+# `beta` e a tag do sha curto. O beta fica em https://beta-gabi-archive.beduinigor.workers.dev, atrás
+# do Access como as URLs de versão (invariante 2). A produção
+# (https://gabi-archive.beduinigor.workers.dev) não muda: só o dono promove uma versão
+# (`npm run promote:web` ou o promote.yml; `/promover`, invariante 7).
 #
 # Roda chamado pelo CI (push na main que mexe no site, depois do quality verde
 # com o E2E dentro dele, pulado pelo plano só quando o push é igual a um PR que passou;
-# scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions.
+# scripts/ci/plan.mjs, #164) ou manualmente pela aba Actions (também só para o beta).
 #
 # Secrets: CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit + Workers Scripts:
 # Edit) e CLOUDFLARE_ACCOUNT_ID.
-name: Deploy web
+name: Deploy web (beta)
 
 on:
   workflow_call:
@@ -22,6 +25,8 @@ permissions:
 
 jobs:
   deploy:
+    # Só a main move o beta: um disparo manual de outra branch não publica nada (#518).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-web
@@ -29,13 +34,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # O `assert-deploy-sha.mjs` exige o HEAD igual ao DEPLOY_SHA, com o worktree limpo.
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.node-version'
           cache: npm
       - run: npm ci
-      - run: npm run deploy:web
+      - name: Envio ao beta
+        run: npm -w @gabi/web run upload:beta
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_SHA: ${{ github.sha }}
+          # Saída estruturada do envio (evento `version-upload`), lida no resumo abaixo.
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/upload-output.ndjson
+      # Id da versão e URL do beta no resumo do job (#519 confere por aqui o primeiro envio).
+      - name: Resumo do beta
+        run: node scripts/ci/upload-summary.mjs "$RUNNER_TEMP/upload-output.ndjson" "$DEPLOY_SHA" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          DEPLOY_SHA: ${{ github.sha }}

@@ -10,9 +10,11 @@ import {
   type AuditReport,
   allowedHost,
   auditExceptions,
+  BETA_ADR,
   type ChangedFile,
   checkLockfile,
   classifyRisk,
+  DEPLOY_FILES,
   evaluateAudit,
   GUARDS,
   INVARIANTS_ADR,
@@ -713,6 +715,10 @@ describe('adaptação ao gabi.archive (#175)', () => {
     expect(allowedHost('pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev')).toBe(true);
     expect(allowedHost('schema.org')).toBe(true);
     expect(allowedHost('pub-outro.r2.dev')).toBe(false);
+    // O beta do projeto (ADR 018, #518), e só ele.
+    expect(allowedHost('beta-gabi-archive.beduinigor.workers.dev')).toBe(true);
+    expect(allowedHost('beta.gabi-archive-admin.pages.dev')).toBe(true);
+    expect(allowedHost('outro-gabi-archive.beduinigor.workers.dev')).toBe(false);
   });
 
   it('vulnerabilidade alta que chega ao astro (build do site e do admin) falha', () => {
@@ -905,6 +911,15 @@ describe('invariantes de segurança (#247)', () => {
     expect(invariantSignal(file('docs/architecture/010-r2-media-database.md'), {})).toBe(null);
   });
 
+  it('qualquer diff no ADR 018 (beta, promoção, emergência, curingas do Access) é edit (#518)', () => {
+    expect(BETA_ADR).toBe('docs/architecture/018-ambiente-beta-e-promocao.md');
+    expect(invariantSignal([{ path: BETA_ADR, status: 'M', added: [] }], {})).toBe('edit');
+    expect(invariantSignal([{ path: BETA_ADR, status: 'D', added: [] }], {})).toBe('edit');
+    const risk = classifyRisk([{ path: BETA_ADR, status: 'M', added: ['- **D6.** outro texto'] }]);
+    expect(risk.securityInvariant).toBe('edit');
+    expect(risk.review).toBe('completo');
+  });
+
   it('classifyRisk expõe securityInvariant e o motivo; sem entradas, nada muda', () => {
     const files: ChangedFile[] = [{ path: 'AGENTS.md', status: 'M', added: ['x'] }];
     const edit = classifyRisk(files, {
@@ -995,8 +1010,8 @@ describe('configuração de conta é merge do dono (#297)', () => {
     }
     for (const line of [
       '    "wrangler": "^4.151.3"',
-      '    "build": "astro build --name x"',
-      '    "deploy": "wrangler deploy --variant x"',
+      '    "x": "astro build --name x"',
+      '    "x": "wrangler dev --variant x"',
     ]) {
       expect('accountConfig' in script('apps/web/package.json', line)).toBe(false);
     }
@@ -1037,11 +1052,11 @@ describe('configuração de conta é merge do dono (#297)', () => {
     expect(script(create, 'package.json').accountConfig).toBe(true);
     for (const line of [
       '    "pages:dev": "wrangler pages dev dist --port 8789"',
-      '    "deploy": "wrangler deploy --environment x"',
+      '    "x": "wrangler dev --environment x"',
       '    "dev": "wrangler dev --env-file .env.local"',
-      '    "deploy": "wrangler deploy --branches x"',
-      '    "deploy": "wrangler deploy -ex"',
-      '    "deploy": "astro build --env production -c x"',
+      '    "x": "wrangler dev --branches x"',
+      '    "x": "wrangler dev -ex"',
+      '    "x": "astro build --env production -c x"',
     ]) {
       expect('accountConfig' in script(line)).toBe(false);
     }
@@ -1081,13 +1096,99 @@ describe('configuração de conta é merge do dono (#297)', () => {
       '    "versions": "wrangler versions view 1234"',
       '    "status": "wrangler deployments status --json"',
       '    "triggers": "wrangler triggers list"',
-      '    "deploy": "wrangler deploy --triggered"',
-      '    "deploy": "wrangler deploy \\"--environment\\" x"',
+      '    "x": "wrangler dev --triggered"',
+      '    "x": "wrangler dev \\"--environment\\" x"',
       '    "x": "wrangler rollbacks"',
       '    "x": "wrangler versions deploy-list"',
       '    "upload": "wrangler versions uploads"',
     ];
     expect(otherLines.filter((line) => lights(line))).toEqual([]);
+  });
+
+  it('scripts e workflows de envio ao beta, promoção e emergência dão accountConfig (#518)', () => {
+    const changed = (path: string, added: string[] = []) =>
+      classifyRisk([{ path, status: 'M', added }]);
+    for (const path of DEPLOY_FILES) {
+      expect(changed(path).accountConfig).toBe(true);
+      expect(classifyRisk([{ path, status: 'D', added: [] }]).accountConfig).toBe(true);
+    }
+    expect(DEPLOY_FILES).toContain('scripts/ci/promote.mjs');
+    expect(DEPLOY_FILES).toContain('.github/workflows/promote.yml');
+    // O promote.mjs e o promote.yml são perímetro: review de segurança completo.
+    expect(inPerimeter('scripts/ci/promote.mjs')).toBe(true);
+    expect(inPerimeter('.github/workflows/promote.yml')).toBe(true);
+    for (const path of [
+      'scripts/ci/e2e-db.test.mjs',
+      '.github/workflows/x.yml',
+      'scripts/ci/x.mjs',
+    ]) {
+      expect('accountConfig' in changed(path)).toBe(false);
+    }
+    const lights = (line: string, path = 'apps/web/package.json') =>
+      changed(path, [line]).accountConfig === true;
+    const accountLines = [
+      // As linhas de hoje do `apps/web/package.json` e do `package.json` da raiz (#516).
+      '    "deploy:emergencia": "node scripts/assert-deploy-sha.mjs && npm run build:production && node scripts/assert-production-dist.mjs && wrangler deploy --message \\"$DEPLOY_SHA\\""',
+      '    "promote:web": "node ../../scripts/ci/promote.mjs"',
+      '    "promote:web": "node scripts/ci/promote.mjs"',
+      '    "deploy": "npm run build:production && node scripts/assert-production-dist.mjs && wrangler deploy"',
+      // Segredo do Worker fora do registro de promoção (ADR 018, Consequências).
+      '    "secret": "wrangler secret put TOKEN"',
+      '    "secret": "wrangler versions secret put TOKEN"',
+      '    "secret": "wrangler secret bulk segredos.json"',
+    ];
+    expect(accountLines.filter((line) => !lights(line))).toEqual([]);
+    expect(accountLines.filter((line) => !lights(line, 'package.json'))).toEqual([]);
+    // Hooks pre/post do npm e `wrangler deploy`/`pages deploy` sem flag: a produção direta
+    // voltaria por eles sem merge do dono (2ª rodada do review da #518; #586, item 2).
+    for (const line of [
+      '    "postupload:beta": "wrangler deploy"',
+      '    "postupload:beta": "npm run deploy:emergencia"',
+      '    "prepages:deploy:beta": "wrangler pages deploy dist"',
+      '    "x": "wrangler deploy"',
+      '    "x": "wrangler pages deploy dist"',
+      '    "prebuild": "node x.mjs"',
+      '    "build": "astro build"',
+    ]) {
+      expect(lights(line)).toBe(true);
+      expect(lights(line, 'apps/admin/package.json')).toBe(true);
+    }
+    // O ci.yml decide se os deploys rodam.
+    expect(DEPLOY_FILES).toContain('.github/workflows/ci.yml');
+    expect(changed('.github/workflows/ci.yml').accountConfig).toBe(true);
+    // A chave de um script de deploy acende mesmo sem `wrangler` na linha.
+    for (const key of [
+      'upload:beta',
+      'pages:deploy:beta',
+      'pages:deploy',
+      'pages:build',
+      'deploy',
+      'deploy:web',
+      'deploy:emergencia',
+      'build:production',
+      'promote:web',
+      'pages:deploy:admin',
+    ]) {
+      expect(lights(`    "${key}": "npm run deploy",`)).toBe(true);
+      expect(lights(`  "${key}":"echo"`, 'package.json')).toBe(true);
+    }
+    // O plano do CI dá a prova e o diff da promoção (#518): perímetro e accountConfig.
+    expect(DEPLOY_FILES).toContain('scripts/ci/plan.mjs');
+    expect(inPerimeter('scripts/ci/plan.mjs')).toBe(true);
+    const otherLines = [
+      '    "x": "astro build"',
+      '    "deployer": "npm run x"',
+      '    "x": "upload:beta"',
+      '    "secrets": "wrangler secret list"',
+      '    "plan": "node scripts/ci/plan.mjs"',
+      '    "x": "node scripts/promoted.mjs"',
+      '    "x": "wrangler dev --variant x"',
+    ];
+    expect(otherLines.filter((line) => lights(line))).toEqual([]);
+    // Fora de um package.json, a linha não conta (o arquivo é que conta, se estiver na lista).
+    expect('accountConfig' in changed('docs/deploy/README.md', [accountLines[1] ?? ''])).toBe(
+      false
+    );
   });
 
   it('CLOUDFLARE_ENV ou CLOUDFLARE_ACCOUNT_ID num script dá accountConfig (#444)', () => {
@@ -1103,8 +1204,8 @@ describe('configuração de conta é merge do dono (#297)', () => {
       expect(script(line, 'package.json').accountConfig).toBe(true);
     }
     for (const line of [
-      '    "build": "MY_CLOUDFLARE_ENV=1 astro build"',
-      '    "build": "CLOUDFLARE_ENVIRONMENT=1 astro build"',
+      '    "x": "MY_CLOUDFLARE_ENV=1 astro build"',
+      '    "x": "CLOUDFLARE_ENVIRONMENT=1 astro build"',
     ]) {
       expect('accountConfig' in script(line)).toBe(false);
     }

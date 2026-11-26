@@ -10,6 +10,8 @@ import {
   lastProdTag,
   nextProdTag,
   outOfVersionChanges,
+  outputLines,
+  PROD_TAG_ESCAPE,
   parseVersions,
   promote,
   rerunProof,
@@ -29,10 +31,13 @@ const version = (id, created, annotations) => ({
 const PROD = version('v-prod', '2026-11-18T10:00:00Z', {
   'workers/tag': 'def5678',
   'workers/alias': 'beta',
+  'workers/message': PREV,
 });
+// O `upload:beta` grava o sha curto na tag e o sha completo na mensagem.
 const NEW = version('v-new', '2026-11-19T10:00:00Z', {
   'workers/tag': 'abc1234',
   'workers/alias': 'beta',
+  'workers/message': SHA,
 });
 const config = {
   name: 'gabi-archive-local',
@@ -215,6 +220,30 @@ describe('decide', () => {
     assert.ok(result.warnings.some((w) => /2 versões com a tag abc1234/.test(w)));
   });
 
+  it('versão da tag com outro sha na mensagem (colisão do prefixo de 7): recusa (#518)', () => {
+    const other = `abc1234${'f'.repeat(33)}`;
+    const collision = { ...NEW, annotations: { ...NEW.annotations, 'workers/message': other } };
+    refused(decide({ ...facts, versions: [PROD, collision] }), /não traz o sha completo/);
+    const noMessage = {
+      ...NEW,
+      annotations: { 'workers/tag': 'abc1234', 'workers/alias': 'beta' },
+    };
+    refused(decide({ ...facts, versions: [PROD, noMessage] }), /não traz o sha completo/);
+  });
+
+  it('no Actions, todo aviso vira recusa (#518)', () => {
+    const older = version('v-old', '2026-11-19T09:00:00Z', {
+      'workers/tag': 'abc1234',
+      'workers/alias': 'beta',
+      'workers/message': SHA,
+    });
+    const versions = [NEW, PROD, older];
+    assert.deepEqual(decide({ ...facts, versions }).errors, []);
+    const result = decide({ ...facts, versions }, { executar: true, actions: true });
+    assert.deepEqual(result.warnings, []);
+    refused(result, /^No Actions, aviso vira recusa .*2 versões com a tag abc1234/);
+  });
+
   it('versão que não é a do alias beta: recusa', () => {
     const later = version('v-later', '2026-11-19T11:00:00Z', {
       'workers/tag': 'fff9999',
@@ -330,7 +359,72 @@ describe('decide', () => {
   it('o ambiente dos comandos nunca leva o token da Cloudflare', () => {
     const base = { CLOUDFLARE_API_TOKEN: 'x', PATH: '/bin', PUBLIC_DEBUG: '1' };
     assert.deepEqual(childEnv(base), { PATH: '/bin', PUBLIC_DEBUG: '1' });
-    assert.deepEqual(childEnv(base, { A: '1' }, ['PUBLIC_DEBUG']), { PATH: '/bin', A: '1' });
+    assert.deepEqual(childEnv(base, { env: { A: '1' }, unset: ['PUBLIC_DEBUG'] }), {
+      PATH: '/bin',
+      A: '1',
+    });
+  });
+
+  it('o que cada filho recebe, na máquina do dono e no Actions (#518)', () => {
+    const base = { CLOUDFLARE_API_TOKEN: 'cf', GH_TOKEN: 'gh', GITHUB_TOKEN: 'gt', PATH: '/bin' };
+    const keys = (kind, actions) => Object.keys(childEnv(base, { kind, actions })).sort();
+    // Na máquina do dono: o token do GitHub só no `gh`; o da Cloudflare em nenhum filho.
+    assert.deepEqual(keys('git', false), ['PATH']);
+    assert.deepEqual(keys('gh', false), ['GH_TOKEN', 'GITHUB_TOKEN', 'PATH']);
+    assert.deepEqual(keys('wrangler', false), ['PATH']);
+    assert.deepEqual(keys('exec', false), ['PATH']);
+    // No Actions: o da Cloudflare só no wrangler e nos comandos da promoção (versions deploy, o
+    // build e o envio do admin); o do GitHub continua só no `gh`.
+    assert.deepEqual(keys('git', true), ['PATH']);
+    assert.deepEqual(keys('gh', true), ['GH_TOKEN', 'GITHUB_TOKEN', 'PATH']);
+    assert.deepEqual(keys('wrangler', true), ['CLOUDFLARE_API_TOKEN', 'PATH']);
+    assert.deepEqual(keys('exec', true), ['CLOUDFLARE_API_TOKEN', 'PATH']);
+    // O `unset` do comando continua valendo, e um `env` do comando não devolve o token do GitHub.
+    const admin = childEnv(
+      { ...base, PUBLIC_DEBUG: '1' },
+      { env: { PUBLIC_SITE_ORIGIN: 'o' }, unset: ['PUBLIC_DEBUG'], actions: true }
+    );
+    assert.deepEqual(Object.keys(admin).sort(), [
+      'CLOUDFLARE_API_TOKEN',
+      'PATH',
+      'PUBLIC_SITE_ORIGIN',
+    ]);
+  });
+
+  it('push da tag prod/* com o escape do pre-push só no próprio comando (#518)', () => {
+    const result = decide(facts);
+    const push = result.commands.at(-1);
+    assert.equal(push.argv.join(' '), 'git push origin refs/tags/prod/2026-11-19-1');
+    assert.deepEqual(push.env, { [PROD_TAG_ESCAPE]: '1' });
+    assert.equal(
+      formatCommand(push),
+      'GABI_ALLOW_PROD_TAG=1 git push origin refs/tags/prod/2026-11-19-1'
+    );
+    // Só o push leva o escape: nenhum outro comando o recebe.
+    assert.ok(result.commands.slice(0, -1).every((c) => !(c.env && PROD_TAG_ESCAPE in c.env)));
+  });
+
+  it('caminho do Actions (#518): token dos secrets no wrangler e no admin, sem tag nem gh', () => {
+    const result = decide(
+      { ...facts, files: ['apps/web/src/x.ts', 'apps/admin/src/y.ts'] },
+      { executar: true, actions: true }
+    );
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(
+      result.commands.map((c) => c.argv.slice(0, 3).join(' ')),
+      ['./node_modules/.bin/wrangler versions deploy', 'npm -w @gabi/admin']
+    );
+    for (const command of result.commands) {
+      assert.ok(!(command.unset ?? []).includes('CLOUDFLARE_API_TOKEN'), command.argv.join(' '));
+    }
+    // O build do admin continua sem as variáveis de build do shell.
+    assert.ok(result.commands[1].unset.includes('PUBLIC_DEBUG'));
+    // A tag é do job seguinte do promote.yml (o único com escrita no GitHub).
+    assert.equal(result.tag, 'prod/2026-11-19-1');
+    assert.ok(!argvOf(result).some((c) => /^(git|gh) /.test(c)));
+    // O rollback é do dono, na máquina dele: sempre sem o token.
+    assert.match(formatCommand(result.rollback[0]), /^env -u CLOUDFLARE_API_TOKEN /);
+    assert.ok(result.rollback[1].unset.includes('CLOUDFLARE_API_TOKEN'));
   });
 
   it('produção sem uma versão em 100%: recusa', () => {
@@ -424,6 +518,68 @@ describe('promote (git, GitHub e wrangler por stubs)', () => {
       `git tag prod/2026-11-19-1 ${SHA}`,
       'git push origin refs/tags/prod/2026-11-19-1',
     ]);
+  });
+
+  it('--actions só no GitHub Actions; lá, sem git fetch e a tag no GITHUB_OUTPUT (#518)', async () => {
+    const executed = [];
+    const outputs = [];
+    let synced = 0;
+    const lines = [];
+    const local = {
+      ...deps([PROD, NEW], executed),
+      sync: () => synced++,
+      log: (l) => lines.push(l),
+    };
+    const output = (values) => outputs.push(outputLines(values));
+    assert.equal(await promote([SHA, '--executar', '--actions'], local), 2);
+    assert.equal(await promote([SHA, '--executar', '--actions'], { ...local, output }), 2);
+    assert.equal(
+      await promote([SHA, '--executar', '--actions'], { ...local, actions: true, output: null }),
+      2
+    );
+    assert.ok(lines.some((l) => /--actions só vale no GitHub Actions/.test(l)));
+    assert.deepEqual(executed, []);
+    assert.equal(synced, 0);
+    const actions = { ...local, actions: true, output };
+    assert.equal(await promote([SHA, '--executar', '--actions'], actions), 0);
+    assert.equal(synced, 0, 'no Actions o checkout já trouxe a main e as tags');
+    assert.deepEqual(executed, [
+      `./node_modules/.bin/wrangler versions deploy v-new@100% --name gabi-archive -y --message promote ${SHA}`,
+    ]);
+    assert.deepEqual(outputs, [`tag=prod/2026-11-19-1\nsha=${SHA}\n`]);
+    assert.throws(() => outputLines({ tag: 'prod/x\nsha=1', sha: SHA }), /fora do formato/);
+    assert.throws(() => outputLines({ tag: 'prod/2026-11-19-1', sha: 'abc' }), /fora do formato/);
+    // Sem `--actions`, sincroniza como sempre.
+    assert.equal(await promote([SHA], local), 0);
+    assert.equal(synced, 1);
+  });
+
+  it('no Actions, um comando que falha no meio não grava output: nenhuma tag sem promoção completa (#518)', async () => {
+    const executed = [];
+    const outputs = [];
+    const both = (...args) =>
+      args.join(' ') === `diff --name-only ${PREV} ${SHA}`
+        ? 'apps/web/src/x.ts\napps/admin/src/y.ts'
+        : git(...args);
+    const run = {
+      ...deps([PROD, NEW], executed),
+      git: both,
+      actions: true,
+      output: (values) => outputs.push(outputLines(values)),
+      exec: (command) => {
+        executed.push(command.argv.slice(0, 3).join(' '));
+        if (command.argv[0] === 'npm') {
+          throw new Error('build do admin falhou');
+        }
+      },
+    };
+    await assert.rejects(promote([SHA, '--executar', '--actions'], run), /build do admin falhou/);
+    // O versions deploy rodou, o admin falhou: o job da tag não recebe nada e não roda.
+    assert.deepEqual(executed, [
+      './node_modules/.bin/wrangler versions deploy',
+      'npm -w @gabi/admin',
+    ]);
+    assert.deepEqual(outputs, []);
   });
 
   it('sha que não descende da última prod/*: recusa sem executar', async () => {

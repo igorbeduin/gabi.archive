@@ -1,4 +1,5 @@
-// O `dist` que o `npm run deploy` aceita (#193): o build de produção, com o Worker `gabi-archive`.
+// O `dist` que o `upload:beta` e o `deploy:emergencia` aceitam (#193, #516): o build de produção,
+// com o Worker `gabi-archive`.
 // Um `dist` dos E2E (banco em `localhost`) ou de `npm run build` sai com `targetEnvironment` vazio
 // e o nome `gabi-archive-local`. O CLI é `assert-production-dist.mjs`.
 

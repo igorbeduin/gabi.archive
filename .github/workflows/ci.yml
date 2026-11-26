@@ -11,7 +11,7 @@ permissions:
   pull-requests: read
   actions: read
 # Push novo num PR cancela o CI anterior do mesmo PR. Na main, um CI por vez, na ordem dos pushes,
-# sem cancelar o que roda: um commit mais novo nunca publica antes de um mais velho (#164). O GitHub
+# sem cancelar o que roda: um commit mais novo nunca chega ao beta antes de um mais velho (#164). O GitHub
 # guarda só um run esperando por grupo: com três pushes seguidos, o do meio é cancelado. O seguinte
 # cobre o commit dele (o diff dos deploys é contra o último verde da main, scripts/ci/plan.mjs).
 concurrency:
@@ -89,7 +89,7 @@ jobs:
         if: steps.plan.outputs.e2e == 'true' && steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       # Os E2E leem o banco do mirror do git (packages/catalog/db), servido pelo Playwright em
-      # localhost:4399, e não do R2 (#191). Só neste build: o deploy (deploy-web.yml) usa a base real.
+      # localhost:4399, e não do R2 (#191). Só neste build: o envio ao beta (deploy-web.yml) usa a base real.
       - name: E2E build do site
         if: steps.plan.outputs.e2e == 'true'
         run: npm run build:web
@@ -101,9 +101,11 @@ jobs:
       - name: E2E admin
         if: steps.plan.outputs.e2e == 'true'
         run: npm run test:e2e:admin
-  # Push na main → deploy do que mudou (admin: deploy-admin.yml, Pages; site: deploy-web.yml,
-  # Worker; ADR 011), só com o quality verde: ele inclui o E2E, que só fica de fora num push
-  # verificado por PR. `!cancelled()` em vez de `always()`: um cancelamento manual não publica.
+  # Push na main → publica o beta do que mudou (admin: deploy-admin.yml, branch `beta` do Pages;
+  # site: deploy-web.yml, versão do Worker com o alias `beta`; ADR 011 e ADR 018), só com o
+  # quality verde: ele inclui o E2E, que só fica de fora num push verificado por PR. A produção
+  # nunca muda aqui: só a promoção do dono (promote.yml ou `npm run promote:web`, invariante 7).
+  # `!cancelled()` em vez de `always()`: um cancelamento manual não publica o beta.
   deploy-admin:
     needs: [quality]
     if: >-

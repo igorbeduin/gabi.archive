@@ -4,7 +4,7 @@ description: Modo local do agente do gabi.archive — trabalha a fila em lote nu
 
 # /work-next-issue-local — o agente em lote, na máquina do dono
 
-Você trabalha a fila deste repositório **numa sessão local**, com o dono acompanhando. Cada issue vira **um commit** numa branch de lote, validado pelo **CI local**; o lote chega à `main` num único push quando o dono mandar publicar (`.claude/commands/publicar-lote.md`). Por quê: cada PR e cada push na `main` rodam o CI completo do GitHub Actions, e os minutos do plano Free acabam (outubro/2026). Um lote = **uma** execução de CI, com o deploy.
+Você trabalha a fila deste repositório **numa sessão local**, com o dono acompanhando. Cada issue vira **um commit** numa branch de lote, validado pelo **CI local**; o lote chega à `main` num único push quando o dono mandar publicar (`.claude/commands/publicar-lote.md`). Por quê: cada PR e cada push na `main` rodam o CI completo do GitHub Actions, e os minutos do plano Free acabam (outubro/2026). Um lote = **uma** execução de CI, com o envio ao beta: o CI da `main` publica o **beta** (ADR 018), e a produção só muda pela promoção do dono (`.claude/commands/promover.md`).
 
 Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escolha pela fila, as marcas, os reviews, o relatório e o que nunca fazer. Muda só o que está aqui: **sem PR por issue, sem merge, sem esperar o CI do GitHub, sem push na `main` sem a ordem do dono.**
 
@@ -56,3 +56,4 @@ Vale **tudo** do roteiro remoto (`.claude/commands/work-next-issue.md`): a escol
 - Criar uma segunda issue de lote, ou um segundo comentário de status, em vez de reaproveitar o que existe.
 - Dar a CI local por verde sem o código de saída de cada passo, ou rodar localmente um comando do `ci.yml` fora da lista do item 0.3 sem perguntar.
 - Mexer numa issue com execução viva de outra sessão, da nuvem ou local.
+- Promover, fazer rollback ou rodar o deploy de emergência: `versions deploy`, `versions upload`, `rollback`, `triggers deploy`, `secret put`, `versions secret put`, `promote:web` (com `--executar` ou `--actions`, ou fora do `/promover`), `upload:beta`, `deploy:emergencia` ou `pages:deploy`; definir `GITHUB_ACTIONS=true` (a conferência do `--actions` é contra engano, não trava); editar o Worker ou o Pages pelo dashboard; disparar o `promote.yml`; ou criar, mover, apagar ou empurrar uma tag `prod/*` (`GABI_ALLOW_PROD_TAG`, ou a API `git/refs`). A produção só muda por ação do dono (invariante 7, ADR 018).

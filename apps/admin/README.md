@@ -25,7 +25,7 @@ Uploading a still (an Acervo item or a Showcase page image) writes the fallback 
 ```bash
 # from repo root
 npm run dev:admin
-npm run pages:deploy:admin
+# deploy: CI publishes the beta branch (pages:deploy:beta); production only through the owner's promotion (promote:web, ADR 018)
 ```
 
 The site's fonts (Archivo Narrow with its OFL license, and PF Pixel Script), the brand images the "Colagem" theme uses (the pearl "Gabi" logo and the active-item star, #541) and the favicon from `@gabi/web` are copied to `public/` on `predev` / `prebuild` (`scripts/sync-brand-assets.mjs`). Do not commit `public/`. Visual rules live in `DESIGN.md`.

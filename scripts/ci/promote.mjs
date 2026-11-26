@@ -1,10 +1,17 @@
-// Promoção do beta para a produção (#516, ADR 018). Só o dono roda, com o login do wrangler e sem
-// token no ambiente: `npm run promote:web -- <sha>` confere tudo e imprime os comandos exatos; só com
-// `--executar` eles rodam. O agente nunca roda este script (invariante 7).
+// Promoção do beta para a produção (#516, ADR 018). Só o dono promove, com o login do wrangler e
+// sem token no ambiente: `npm run promote:web -- <sha>` confere tudo e imprime os comandos exatos; só
+// com `--executar` eles rodam. O agente nunca roda com `--executar` (invariante 7); sem ele, só no
+// `/promover`, com a ordem do dono no chat (`.claude/commands/promover.md`, #518).
+// No GitHub Actions (`.github/workflows/promote.yml`, só `workflow_dispatch`, #518), `--actions` é o
+// caminho explícito do CI: o wrangler e o build do admin usam o `CLOUDFLARE_API_TOKEN` dos secrets,
+// a main e as tags vêm do checkout (sem `git fetch`), todo aviso vira recusa, e a tag `prod/*` não é
+// gravada aqui: o nome dela sai no `GITHUB_OUTPUT`, e um segundo job do workflow, sem código do
+// repositório, a cria pela API com o único token de escrita do GitHub.
 // Falha fechada: dado que falta ou não confere para a promoção, com a razão na saída.
 // Lógica pura exportada para o teste (`decide` e os auxiliares); `promote` só junta git, GitHub
 // (`gh api`, REST) e wrangler, recebidos de fora para o teste trocar por stubs.
 import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deploys, e2eOfRun, verifiedByPr } from './plan.mjs';
@@ -25,6 +32,8 @@ const WRANGLER = './node_modules/.bin/wrangler';
 export const REPO = 'igorbeduin/gabi.archive';
 /** Só o login do wrangler, nunca o token no ambiente (decisão do dono na #516). */
 const TOKEN = 'CLOUDFLARE_API_TOKEN';
+/** Tokens do GitHub: só o `gh` os recebe (#518). */
+const GITHUB_TOKENS = ['GH_TOKEN', 'GITHUB_TOKEN'];
 /** Variáveis de build que não podem vazar para o build do admin de produção (`/publicar-lote`). */
 const ADMIN_UNSET = [
   TOKEN,
@@ -33,7 +42,9 @@ const ADMIN_UNSET = [
   'PUBLIC_MEDIA_BASE_URL',
   'PUBLIC_MEDIA_MANIFEST_BASE',
 ];
-const FLAGS = new Set(['--executar', '--confirmo-triggers', '--confirmo-envio']);
+const FLAGS = new Set(['--executar', '--confirmo-triggers', '--confirmo-envio', '--actions']);
+/** Escape do `.githooks/pre-push` para a tag `prod/*` (#518): só o push da promoção o leva. */
+export const PROD_TAG_ESCAPE = 'GABI_ALLOW_PROD_TAG';
 
 const short = (sha) => sha.slice(0, TAG_LENGTH);
 const newestFirst = (a, b) =>
@@ -241,6 +252,22 @@ function checkProof(facts, options, out) {
   }
 }
 
+/** A versão da tag do sha: avisa duplicata e exige o sha completo na mensagem. */
+function checkTaggedVersion(sha, version, duplicates, out) {
+  if (duplicates > 1) {
+    out.warnings.push(
+      `${duplicates} versões com a tag ${short(sha)}: usa a mais nova (${version.id}).`
+    );
+  }
+  // A tag é só o prefixo de 7 caracteres: o `upload:beta` grava o sha completo na mensagem, e é
+  // ela que prova que a versão é deste commit e não de outro com o mesmo prefixo (#518).
+  if (version.annotations?.['workers/message'] !== sha) {
+    out.errors.push(
+      `A versão ${version.id} (tag ${short(sha)}) não traz o sha completo ${sha} na mensagem (\`workers/message\`): pode ser de outro commit com o mesmo prefixo.`
+    );
+  }
+}
+
 /**
  * A versão do site a promover: a da tag do sha, que tem de ser a do alias `beta`, e a produção
  * atual (alvo do rollback). Devolve `{ id, productionId }`, ou `null` quando não há o que promover
@@ -255,10 +282,8 @@ function checkSite(facts, out) {
     out.errors.push(
       `Versão ausente: nenhuma versão do Worker ${WORKER} com a tag ${short(facts.sha)} entre as ${LISTED_VERSIONS} listadas. Se o sha só mexeu no admin depois do último upload, promova antes o sha da versão do beta.`
     );
-  } else if (duplicates > 1) {
-    out.warnings.push(
-      `${duplicates} versões com a tag ${short(facts.sha)}: usa a mais nova (${version.id}).`
-    );
+  } else {
+    checkTaggedVersion(facts.sha, version, duplicates, out);
   }
   if (beta.missing) {
     out.errors.push(
@@ -303,15 +328,36 @@ function checkTriggers(facts, options, since, out) {
   }
 }
 
-const adminDeploy = (sha, where) => ({
+/** No Actions o token fica (é a credencial do CI); na máquina do dono, nunca. */
+const withoutToken = (names, actions) => (actions ? names.filter((n) => n !== TOKEN) : names);
+
+const adminDeploy = (sha, { where, actions = false } = {}) => ({
   argv: ['npm', '-w', '@gabi/admin', 'run', 'pages:deploy', '--', '--commit-hash', sha],
   env: { PUBLIC_SITE_ORIGIN: SITE_ORIGIN },
-  unset: ADMIN_UNSET,
+  unset: withoutToken(ADMIN_UNSET, actions),
   ...(where ? { where } : {}),
 });
 
-/** Os comandos da promoção, na ordem, e o rollback correspondente (só impresso, sempre com id). */
-function buildCommands(facts, site, admin) {
+/**
+ * Grava a tag `prod/*`: `git tag` e `git push` com o escape do hook. No Actions, nenhum comando:
+ * o job seguinte do `promote.yml` a cria pela API, com o nome que este script põe no
+ * `GITHUB_OUTPUT`.
+ */
+function tagCommands(tag, sha, { actions }) {
+  if (actions) {
+    return [];
+  }
+  return [
+    { argv: ['git', 'tag', tag, sha] },
+    { argv: ['git', 'push', 'origin', `refs/tags/${tag}`], env: { [PROD_TAG_ESCAPE]: '1' } },
+  ];
+}
+
+/**
+ * Os comandos da promoção, na ordem, e o rollback correspondente (só impresso, sempre com id e
+ * sempre na máquina do dono, sem o token).
+ */
+function buildCommands(facts, site, admin, { actions = false } = {}) {
   const { sha } = facts;
   const commands = [];
   const rollback = [];
@@ -319,7 +365,7 @@ function buildCommands(facts, site, admin) {
     const worker = ['--name', WORKER, '-y', '--message'];
     commands.push({
       argv: [WRANGLER, 'versions', 'deploy', `${site.id}@100%`, ...worker, `promote ${sha}`],
-      unset: [TOKEN],
+      unset: withoutToken([TOKEN], actions),
     });
     rollback.push({
       argv: [WRANGLER, 'rollback', site.productionId, ...worker, `rollback de ${sha}`],
@@ -327,19 +373,17 @@ function buildCommands(facts, site, admin) {
     });
   }
   if (admin) {
-    commands.push(adminDeploy(sha));
+    commands.push(adminDeploy(sha, { actions }));
     if (facts.lastProdSha) {
       rollback.push(
-        adminDeploy(
-          facts.lastProdSha,
-          `num worktree limpo em ${facts.lastProdSha} (${facts.lastProdTag})`
-        )
+        adminDeploy(facts.lastProdSha, {
+          where: `num worktree limpo em ${facts.lastProdSha} (${facts.lastProdTag})`,
+        })
       );
     }
   }
   const tag = nextProdTag(facts.tags ?? [], facts.today);
-  commands.push({ argv: ['git', 'tag', tag, sha] });
-  commands.push({ argv: ['git', 'push', 'origin', `refs/tags/${tag}`] });
+  commands.push(...tagCommands(tag, sha, { actions }));
   return { commands, rollback, tag };
 }
 
@@ -369,7 +413,15 @@ export function decide(facts, options = {}) {
   if (!site && !deploy.admin && !out.errors.length) {
     out.errors.push(`Nada a promover desde ${since}.`);
   }
-  return { ...out, ...buildCommands(facts, site, deploy.admin) };
+  if (options.actions) {
+    // No Actions ninguém lê o aviso antes de a produção mudar: todo aviso vira recusa, e o caso
+    // vai pelo comando local, onde o dono confere (#518).
+    out.errors.push(
+      ...out.warnings.map((w) => `No Actions, aviso vira recusa (use o comando local): ${w}`)
+    );
+    out.warnings = [];
+  }
+  return { ...out, ...buildCommands(facts, site, deploy.admin, { actions: options.actions }) };
 }
 
 /** Comando como o dono o digitaria, na raiz do repositório. */
@@ -509,6 +561,7 @@ function parseArgs(argv) {
       executar: argv.includes('--executar'),
       confirmTriggers: argv.includes('--confirmo-triggers'),
       confirmUpload: argv.includes('--confirmo-envio'),
+      actions: argv.includes('--actions'),
     },
   };
 }
@@ -544,11 +597,25 @@ export async function promote(argv, deps) {
   const { log } = deps;
   const { sha, unknown, options } = parseArgs(argv);
   if (!sha || unknown.length) {
-    log('Uso: npm run promote:web -- <sha> [--executar] [--confirmo-triggers] [--confirmo-envio]');
+    log(
+      'Uso: npm run promote:web -- <sha> [--executar] [--confirmo-triggers] [--confirmo-envio] [--actions]'
+    );
     return 2;
   }
-  // A main e as tags prod/* atualizadas antes de conferir.
-  deps.sync();
+  // `GITHUB_ACTIONS=true` se forja com uma variável de ambiente: a conferência protege contra
+  // engano, não é trava. O agente nunca passa `--actions` nem define `GITHUB_ACTIONS` (roteiro,
+  // "Nunca"; `docs/security/threat-model.md`).
+  if (options.actions && !(deps.actions && deps.output)) {
+    log(
+      'Recusado: --actions só vale no GitHub Actions (promote.yml), com GITHUB_ACTIONS=true e GITHUB_OUTPUT.'
+    );
+    return 2;
+  }
+  // A main e as tags prod/* atualizadas antes de conferir. No Actions, o checkout já as trouxe
+  // (`fetch-depth: 0`) e não guarda credencial para um `git fetch` (#211).
+  if (!options.actions) {
+    deps.sync();
+  }
   const facts = await gather(sha, deps);
   if (facts.unknown || facts.wranglerError) {
     log(
@@ -568,44 +635,80 @@ export async function promote(argv, deps) {
     log(`$ ${formatCommand(command)}`);
     deps.exec(command);
   }
+  if (options.actions) {
+    deps.output({ tag: result.tag, sha: facts.sha });
+    log(`Promovido: ${facts.sha}; a tag ${result.tag} sai no job seguinte do promote.yml.`);
+    return 0;
+  }
   log(`Promovido: ${facts.sha} em ${result.tag}.`);
   return 0;
 }
 
-/** Ambiente de um comando executado: o de base, mais `env`, sem `unset` e nunca com o token. */
-export function childEnv(base, env = {}, unset = []) {
+/**
+ * Ambiente de cada processo filho (#518), pelo tipo (`kind`):
+ * - `gh` (só leituras da prova do CI): o único que recebe o token do GitHub;
+ * - `wrangler` (leituras) e `exec` (os comandos da promoção: `versions deploy`, o build e o envio
+ *   do admin, a tag local): o token da Cloudflare só no Actions (`actions`); na máquina do dono,
+ *   nunca, e o wrangler usa o login do dono;
+ * - `git`: nenhum token.
+ * `env` acrescenta variáveis; `unset` tira.
+ */
+export function childEnv(base, { kind = 'exec', env = {}, unset = [], actions = false } = {}) {
   const result = { ...base, ...env };
-  for (const name of [TOKEN, ...unset]) {
+  const drop = [...unset];
+  if (kind !== 'gh') {
+    drop.push(...GITHUB_TOKENS);
+  }
+  if (!actions || kind === 'gh' || kind === 'git') {
+    drop.push(TOKEN);
+  }
+  for (const name of drop) {
     delete result[name];
   }
   return result;
 }
 
-function realDeps() {
-  // Nenhum processo filho recebe o token da Cloudflare: o wrangler usa só o login do dono.
-  const baseEnv = { ...process.env };
-  delete baseEnv[TOKEN];
-  const run = (file, args) =>
+/** As saídas do passo para o job da tag (`GITHUB_OUTPUT`), conferidas por formato. */
+export function outputLines({ tag, sha }) {
+  if (!PROD_TAG.test(tag) || !/^[0-9a-f]{40}$/.test(sha)) {
+    throw new Error('tag ou sha fora do formato para o GITHUB_OUTPUT');
+  }
+  return `tag=${tag}\nsha=${sha}\n`;
+}
+
+function realDeps(argv) {
+  const inActions = process.env.GITHUB_ACTIONS === 'true';
+  // Só o `--actions` dentro do Actions guarda o token da Cloudflare (#518).
+  const actions = inActions && argv.includes('--actions');
+  const outputFile = process.env.GITHUB_OUTPUT;
+  const run = (kind, file, args) =>
     execFileSync(file, args, {
       cwd: ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: baseEnv,
+      env: childEnv(process.env, { kind, actions }),
     }).trim();
-  const git = (...args) => run('git', ['-c', 'core.quotePath=false', ...args]);
+  const git = (...args) => run('git', 'git', ['-c', 'core.quotePath=false', ...args]);
   return {
     git,
     sync: () => git('fetch', '--quiet', '--tags', 'origin', 'main'),
-    gh: async (path) => JSON.parse(run('gh', ['api', `repos/${REPO}/${path}`])),
-    wrangler: (args) => run(WRANGLER, args),
+    gh: async (path) => JSON.parse(run('gh', 'gh', ['api', `repos/${REPO}/${path}`])),
+    wrangler: (args) => run('wrangler', WRANGLER, args),
     exec: ({ argv: [file, ...args], env = {}, unset = [] }) =>
-      execFileSync(file, args, { cwd: ROOT, stdio: 'inherit', env: childEnv(baseEnv, env, unset) }),
+      execFileSync(file, args, {
+        cwd: ROOT,
+        stdio: 'inherit',
+        env: childEnv(process.env, { env, unset, actions }),
+      }),
+    output: outputFile ? (values) => appendFileSync(outputFile, outputLines(values)) : null,
     today: () =>
       new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()),
     log: (line) => console.log(line),
+    actions: inActions,
   };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = await promote(process.argv.slice(2), realDeps());
+  const argv = process.argv.slice(2);
+  process.exitCode = await promote(argv, realDeps(argv));
 }

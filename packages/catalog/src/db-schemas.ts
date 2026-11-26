@@ -134,6 +134,44 @@ const InstagramUrlSchema = z.string().refine(isInstagramUrl, {
 });
 
 /**
+ * Máximo de contatos da `/contato` (#630, decisão do dono na #627): os Instagrams e o e-mail
+ * preenchidos mais os sites, um link cada. Até 9 links, a "diagonal alternada" da página
+ * (`MAX_GUARANTEED_LINKS` de `apps/web/src/lib/contact-layout.ts`) garante que nenhum encosta no
+ * vizinho em nenhuma tela; acima disso os passos encolhem. O admin desliga o "Adicionar site" e
+ * recusa o save acima dele. O schema não o impõe: um `site.json` inválido derruba o site inteiro
+ * (#475), e o site continua mostrando o que o banco tiver.
+ */
+export const CONTACT_LINKS_MAX = 9;
+
+/**
+ * Máximo de contatos da `/contato` com mais de um Instagram preenchido (#630, decisão do dono em
+ * 25/11/2026). Os rótulos fixos "Instagram do archive" e "Instagram do estúdio" (em inglês,
+ * "Archive Instagram" e "Studio Instagram") caem nas primeiras posições. Com 6 e 7 links a letra
+ * de todos já diminui, mas fica acima do piso (90 % e 79 % da do PDF); a partir de 8 links a
+ * diagonal encurta o rótulo da 2ª posição e a letra dele cai abaixo de 70 %. Medido em
+ * 25/11/2026 no E2E da `/contato` (`contato-variants.spec.ts`), em pt e en: o maior total em que os
+ * rótulos fixos ficam com a letra em pelo menos 70 % e sem reticências em todas as telas testadas,
+ * com qualquer combinação de dois ou três Instagrams. O schema não o impõe, como o de cima.
+ */
+export const CONTACT_LINKS_MAX_INSTAGRAMS = 7;
+
+/** Máximo de contatos para `instagrams` Instagrams preenchidos (#630). */
+export function contactLinksLimit(instagrams: number): number {
+  return instagrams > 1 ? CONTACT_LINKS_MAX_INSTAGRAMS : CONTACT_LINKS_MAX;
+}
+
+/**
+ * Máximo de caracteres do rótulo de um site do contato (#630), contados como o site os conta
+ * (`labelFit` de `apps/web/src/lib/contact-layout.ts`, por caractere Unicode). Medido em 25/11/2026
+ * no E2E da `/contato` (`contato-variants.spec.ts`): o maior rótulo que, com `CONTACT_LINKS_MAX`
+ * links, fica com a letra em pelo menos 70 % da do PDF e sem reticências em todas as telas testadas.
+ * Com 10 caracteres a letra já cai para 65,7 %. O dono escolheu 9 em 25/11/2026, entre 9, 13 e 16,
+ * vendo as capturas. O admin avisa e recusa o save acima dele; o schema não o impõe, pelo mesmo
+ * motivo do limite acima.
+ */
+export const CONTACT_SITE_LABEL_MAX = 9;
+
+/**
  * Contatos do site, mostrados na `/contato` (#266, #540). Vazio = o site não mostra o link.
  * Opcional para o `site.json` publicado antes dele continuar válido.
  */

@@ -189,7 +189,8 @@ const itemStyle = (i: number, label: string) => {
   }
 
   .contato-card__label {
-    // Rótulo do admin sem limite de tamanho: nunca passa da tela; se passar, reticências.
+    // Rótulo do admin: o admin o limita (#630), mas um `site.json` de antes do limite pode ter um
+    // maior. Nunca passa da tela; se passar, reticências.
     max-width: 70vw;
     overflow: hidden;
     // Altura da linha que não corta acento nem descendente com o `overflow`.

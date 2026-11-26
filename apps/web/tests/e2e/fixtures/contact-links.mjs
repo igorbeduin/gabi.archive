@@ -6,15 +6,28 @@
 // (`contato-variants.spec.ts`): ele roda sozinho, em série, antes de todos os outros projetos (que
 // dependem dele), e volta ao fixture depois de cada teste. Nenhuma outra spec vê a troca.
 
-/** Caminho do servidor do fixture: `?links=N` liga a troca; sem `links`, volta ao fixture. */
+/**
+ * Caminho do servidor do fixture: `?links=N` liga a troca; sem `links`, volta ao fixture. Com
+ * `&siteLabel=…`, os N links são sites com esse rótulo e o e-mail (`contactWithSiteLabels`), mais os
+ * Instagrams de `&instagrams=instagram,archiveInstagram…`, se houver.
+ */
 export const CONTACT_LINKS_PATH = '/__e2e/contact-links';
 
 /** Menor e maior quantidade de links que a troca monta. */
 export const MIN_CONTACT_LINKS = 1;
 export const MAX_CONTACT_LINKS = 10;
 
-/** Rótulo longo e realista de um site do admin (o campo não tem limite de tamanho). */
+/**
+ * Rótulo longo e realista de um site do admin, acima do limite que o admin impõe hoje (#630): o
+ * `site.json` de antes do limite ainda pode tê-lo, e o site não o corta.
+ */
 export const LONG_SITE_LABEL = 'Loja online da Gabi — S2 Studio';
+
+/** Os campos de Instagram do `contact`, na ordem da `/contato` (#540). */
+export const INSTAGRAM_FIELDS = ['instagram', 'archiveInstagram', 'studioInstagram'];
+
+/** Maior rótulo que a troca aceita no `siteLabel`. */
+export const MAX_SITE_LABEL_LENGTH = 200;
 
 /** Sites a mais, depois do site do fixture, a partir de 6 links. */
 const EXTRA_SITES = [LONG_SITE_LABEL, 'Behance', 'Portfólio de ilustração', 'Newsletter', 'Vimeo'];
@@ -44,4 +57,26 @@ export function contactWithLinks(contact, count) {
     url: `${site.url}_${i + 2}`,
   }));
   return { ...contact, sites: [site, ...extra] };
+}
+
+/**
+ * O `contact` do fixture com `count` links em que todo rótulo de site é `label` (#630): os
+ * Instagrams de `instagrams` (campos de `INSTAGRAM_FIELDS`, com os links do fixture), os sites que
+ * faltam para `count` com esse rótulo e o e-mail. Sem Instagram, os sites ocupam todas as posições
+ * antes do e-mail, inclusive as que a diagonal encurta, que são o pior caso de um rótulo do admin;
+ * com Instagrams, os rótulos fixos deles caem nas primeiras posições.
+ */
+export function contactWithSiteLabels(contact, count, label, instagrams = []) {
+  const [site] = contact.sites;
+  const filled = Object.fromEntries(
+    INSTAGRAM_FIELDS.map((field) => [field, instagrams.includes(field) ? contact[field] : ''])
+  );
+  return {
+    ...contact,
+    ...filled,
+    sites: Array.from({ length: count - 1 - instagrams.length }, (_, i) => ({
+      label,
+      url: `${site.url}_${i + 1}`,
+    })),
+  };
 }

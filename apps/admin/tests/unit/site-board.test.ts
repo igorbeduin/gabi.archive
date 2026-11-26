@@ -1,10 +1,22 @@
 import { readFileSync } from 'node:fs';
-import { ABOUT_CLIENTS_MAX, parseSiteConfig, type SiteConfig } from '@gabi/catalog';
+import {
+  ABOUT_CLIENTS_MAX,
+  CONTACT_LINKS_MAX,
+  CONTACT_LINKS_MAX_INSTAGRAMS,
+  CONTACT_SITE_LABEL_MAX,
+  parseSiteConfig,
+  type SiteConfig,
+} from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   applyContactAction,
   CLIENTS_LIMIT_MESSAGE,
+  CONTACTS_INSTAGRAMS_LIMIT_MESSAGE,
+  CONTACTS_LIMIT_MESSAGE,
   configToSave,
+  contactCount,
+  contactsLimit,
+  emptyContact,
   saveErrorMessage,
   sectionCard,
   setContactField,
@@ -12,6 +24,8 @@ import {
   siteChangeCount,
   siteChangeKeys,
   siteFormMarkup,
+  siteLabelLength,
+  siteLabelLimitMessage,
   siteSaveBlocker,
   storedLines,
   textToLines,
@@ -259,6 +273,165 @@ describe('limite de clientes (#596)', () => {
     const blank = withClients(ABOUT_CLIENTS_MAX);
     blank.about.clients.push('');
     expect(siteSaveBlocker(blank)).toBeNull();
+  });
+});
+
+describe('limites do contato (#630)', () => {
+  /**
+   * O fixture com `count` sites e só os Instagrams de `instagrams` (o fixture tem os três): com o
+   * e-mail, `instagrams.length + 1 + count` contatos.
+   */
+  function withSites(
+    count: number,
+    label = 'Site',
+    instagrams: string[] = ['instagram']
+  ): SiteConfig {
+    const config = fixture();
+    for (const field of ['instagram', 'archiveInstagram', 'studioInstagram']) {
+      if (!instagrams.includes(field)) {
+        setContactField(config, field, '');
+      }
+    }
+    if (config.contact) {
+      config.contact.sites = Array.from({ length: count }, (_, i) => ({
+        label,
+        url: `https://example.com/site_${i + 1}`,
+      }));
+    }
+    return config;
+  }
+  // Um Instagram e o e-mail: os sites que enchem o limite.
+  const filled = CONTACT_LINKS_MAX - 2;
+  const two = ['instagram', 'archiveInstagram'];
+  // Dois Instagrams e o e-mail: os sites que enchem o limite menor.
+  const filledTwo = CONTACT_LINKS_MAX_INSTAGRAMS - 3;
+
+  it('conta os Instagrams e o e-mail preenchidos e cada linha de site', () => {
+    expect(contactCount(fixture().contact ?? emptyContact())).toBe(5);
+    const config = withSites(2, 'Site', ['instagram', 'studioInstagram', 'archiveInstagram']);
+    setContactField(config, 'studioInstagram', '');
+    setContactField(config, 'email', ' ');
+    config.contact?.sites.push({ label: '', url: '' });
+    expect(contactCount(config.contact ?? emptyContact())).toBe(5);
+  });
+
+  it('o limite baixa com mais de um Instagram preenchido', () => {
+    expect(CONTACT_LINKS_MAX_INSTAGRAMS).toBeLessThan(CONTACT_LINKS_MAX);
+    for (const instagrams of [[], ['instagram'], ['archiveInstagram'], ['studioInstagram']]) {
+      expect(contactsLimit(withSites(0, 'Site', instagrams).contact ?? emptyContact())).toEqual({
+        max: CONTACT_LINKS_MAX,
+        message: CONTACTS_LIMIT_MESSAGE,
+      });
+    }
+    for (const instagrams of [
+      two,
+      ['instagram', 'studioInstagram'],
+      ['archiveInstagram', 'studioInstagram'],
+      ['instagram', 'archiveInstagram', 'studioInstagram'],
+    ]) {
+      expect(contactsLimit(withSites(0, 'Site', instagrams).contact ?? emptyContact())).toEqual({
+        max: CONTACT_LINKS_MAX_INSTAGRAMS,
+        message: CONTACTS_INSTAGRAMS_LIMIT_MESSAGE,
+      });
+    }
+    // Um Instagram só de espaços não conta.
+    const blank = withSites(0);
+    setContactField(blank, 'studioInstagram', '   ');
+    expect(contactsLimit(blank.contact ?? emptyContact()).max).toBe(CONTACT_LINKS_MAX);
+  });
+
+  it('desliga o "Adicionar site" e mostra o aviso só com os contatos no limite', () => {
+    const below = siteFormMarkup(withSites(filled - 1));
+    expect(below).toContain('data-action="add-site">Adicionar site</button>');
+    expect(below).not.toContain('data-contacts-limit');
+
+    const full = siteFormMarkup(withSites(filled));
+    expect(full).toContain(
+      'data-action="add-site" disabled aria-describedby="site-contacts-limit">Adicionar site</button><p class="edit-form__hint" id="site-contacts-limit" data-contacts-limit>'
+    );
+    expect(full).toContain(CONTACTS_LIMIT_MESSAGE);
+
+    // Sem o Instagram, cabe mais um site.
+    const freed = withSites(filled);
+    setContactField(freed, 'instagram', '');
+    expect(siteFormMarkup(freed)).not.toContain('data-contacts-limit');
+  });
+
+  it('com dois Instagrams o "Adicionar site" desliga no limite menor, com o aviso dele', () => {
+    expect(siteFormMarkup(withSites(filledTwo - 1, 'Site', two))).not.toContain(
+      'data-contacts-limit'
+    );
+    const full = siteFormMarkup(withSites(filledTwo, 'Site', two));
+    expect(full).toContain(
+      'data-action="add-site" disabled aria-describedby="site-contacts-limit"'
+    );
+    expect(full).toContain(CONTACTS_INSTAGRAMS_LIMIT_MESSAGE);
+    expect(full).not.toContain(CONTACTS_LIMIT_MESSAGE);
+    const config = withSites(filledTwo, 'Site', two);
+    expect(applyContactAction(config, 'add-site', Number.NaN)).toBe(false);
+  });
+
+  it('o "Adicionar site" não adiciona com os contatos no limite', () => {
+    const config = withSites(filled);
+    expect(applyContactAction(config, 'add-site', Number.NaN)).toBe(false);
+    expect(config.contact?.sites).toHaveLength(filled);
+    setContactField(config, 'email', '');
+    expect(applyContactAction(config, 'add-site', Number.NaN)).toBe(`sites.${filled}.label`);
+  });
+
+  it('recusa o save acima do limite de contatos, sem contar a linha vazia', () => {
+    expect(CONTACTS_LIMIT_MESSAGE).toContain(`${CONTACT_LINKS_MAX} contatos`);
+    expect(siteSaveBlocker(withSites(filled))).toBeNull();
+    expect(siteSaveBlocker(withSites(filled + 1))).toBe(CONTACTS_LIMIT_MESSAGE);
+    const blank = withSites(filled);
+    blank.contact?.sites.push({ label: ' ', url: '' });
+    expect(siteSaveBlocker(blank)).toBeNull();
+  });
+
+  it('com mais de um Instagram recusa o save acima do limite menor', () => {
+    expect(CONTACTS_INSTAGRAMS_LIMIT_MESSAGE).toContain(
+      `no máximo ${CONTACT_LINKS_MAX_INSTAGRAMS} contatos`
+    );
+    expect(siteSaveBlocker(withSites(filledTwo, 'Site', two))).toBeNull();
+    expect(siteSaveBlocker(withSites(filledTwo + 1, 'Site', two))).toBe(
+      CONTACTS_INSTAGRAMS_LIMIT_MESSAGE
+    );
+    // O mesmo total com um Instagram só passa.
+    expect(siteSaveBlocker(withSites(filledTwo + 2))).toBeNull();
+  });
+
+  it('conta e grava o rótulo em NFC: "Portfólio" com acento composto tem 9 caracteres', () => {
+    const nfd = 'Portfo\u0301lio';
+    expect([...nfd]).toHaveLength(10);
+    expect(siteLabelLength(nfd)).toBe(9);
+    const config = withSites(1);
+    setContactField(config, 'sites.0.label', ` ${nfd} `);
+    expect(config.contact?.sites[0]?.label).toBe('Portfólio');
+    expect(siteSaveBlocker(withSites(1, nfd))).toBeNull();
+    expect(siteFormMarkup(withSites(1, nfd))).not.toContain('data-site-label-limit');
+  });
+
+  it('avisa no campo e recusa o save com rótulo de site acima do limite de caracteres', () => {
+    const atLimit = 'a'.repeat(CONTACT_SITE_LABEL_MAX);
+    expect(siteSaveBlocker(withSites(2, atLimit))).toBeNull();
+    // Acento composto conta como o site conta: um caractere por ponto de código.
+    expect(siteSaveBlocker(withSites(2, ` ${'ç'.repeat(CONTACT_SITE_LABEL_MAX)} `))).toBeNull();
+    expect(siteFormMarkup(withSites(2, atLimit))).not.toContain('data-site-label-limit');
+
+    const config = withSites(2);
+    config.contact?.sites.unshift({ label: '', url: '' });
+    setContactField(config, 'sites.2.label', `${atLimit}b`);
+    expect(siteSaveBlocker(config)).toBe(siteLabelLimitMessage(2));
+    expect(siteLabelLimitMessage(2)).toContain(
+      `site 3 passa de ${CONTACT_SITE_LABEL_MAX} caracteres`
+    );
+    const html = siteFormMarkup(config);
+    expect(html).toContain(
+      'data-contact-field="sites.2.label" value="' +
+        `${atLimit}b" aria-invalid="true" aria-describedby="site-label-limit-2" />`
+    );
+    expect(html).toContain('id="site-label-limit-2" data-site-label-limit="2"');
+    expect(html).not.toContain('data-site-label-limit="1"');
   });
 });
 

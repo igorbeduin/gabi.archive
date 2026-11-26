@@ -10,7 +10,10 @@ import { join, normalize, sep } from 'node:path';
 import {
   CONTACT_LINKS_PATH,
   contactWithLinks,
+  contactWithSiteLabels,
+  INSTAGRAM_FIELDS,
   MAX_CONTACT_LINKS,
+  MAX_SITE_LABEL_LENGTH,
   MIN_CONTACT_LINKS,
 } from './contact-links.mjs';
 import { INVALID_CASE_PATH, invalidCaseDocument, withInvalidCase } from './invalid-case.mjs';
@@ -19,7 +22,10 @@ const CATALOG_PORT = 4399;
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..', '..', 'packages', 'catalog', 'db');
 const PREFIX = '/catalogs/';
 
-/** Quantidade de links da troca dos contatos do `site.json` (#627); `null` = o fixture. */
+/**
+ * Troca dos contatos do `site.json` (#627): a quantidade de links e, se houver, o rótulo de todos os
+ * sites e os Instagrams preenchidos (#630); `null` = o fixture.
+ */
 let contactLinks = null;
 
 createServer(async (req, res) => {
@@ -73,7 +79,11 @@ function documentBody(documentPath, raw) {
   return raw;
 }
 
-/** `?links=N` liga a troca dos contatos; sem `links`, volta ao fixture. */
+/**
+ * `?links=N` liga a troca dos contatos; `&siteLabel=…` põe esse rótulo em todos os sites, e
+ * `&instagrams=instagram,archiveInstagram…` (só com `siteLabel`) preenche esses Instagrams. Sem
+ * `links`, volta ao fixture.
+ */
 function switchContactLinks(params, res) {
   if (!params.has('links')) {
     contactLinks = null;
@@ -85,12 +95,32 @@ function switchContactLinks(params, res) {
     res.writeHead(400).end();
     return;
   }
-  contactLinks = count;
+  const siteLabel = params.get('siteLabel');
+  if (siteLabel !== null && !(siteLabel.trim() && siteLabel.length <= MAX_SITE_LABEL_LENGTH)) {
+    res.writeHead(400).end();
+    return;
+  }
+  const instagrams = params.get('instagrams')?.split(',').filter(Boolean) ?? [];
+  const known = instagrams.every((field) => INSTAGRAM_FIELDS.includes(field));
+  if (
+    !known ||
+    new Set(instagrams).size !== instagrams.length ||
+    (instagrams.length > 0 && siteLabel === null) ||
+    count - 1 - instagrams.length < 0
+  ) {
+    res.writeHead(400).end();
+    return;
+  }
+  contactLinks = { count, siteLabel, instagrams };
   res.writeHead(204).end();
 }
 
-function withContacts(site, count) {
-  return { ...site, contact: contactWithLinks(site.contact, count) };
+function withContacts(site, { count, siteLabel, instagrams }) {
+  const contact =
+    siteLabel === null
+      ? contactWithLinks(site.contact, count)
+      : contactWithSiteLabels(site.contact, count, siteLabel, instagrams);
+  return { ...site, contact };
 }
 
 function sendJson(res, method, body) {

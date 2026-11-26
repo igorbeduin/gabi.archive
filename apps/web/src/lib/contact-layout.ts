@@ -48,7 +48,10 @@ export const RISING_ROTATION = -7.5;
 /** Piso da letra dos links: 70 % do tamanho do PDF. */
 export const MIN_LINKS_SCALE = 0.7;
 
-/** Até quantos links a regra garante que nada encosta (com rótulo de até `LABEL_MAX`). */
+/**
+ * Até quantos links a regra garante que nada encosta (com rótulo de até `LABEL_MAX`). O admin não
+ * deixa passar disso (`CONTACT_LINKS_MAX` do `@gabi/catalog`, #630).
+ */
 export const MAX_GUARANTEED_LINKS = 9;
 
 /** Tamanho do rótulo no PDF e o vão entre a estrela e ele, em px do quadro. */
@@ -257,6 +260,12 @@ export function contactLinksLayout(count: number): ContactLinksLayout {
   return { scale: Math.round(scale * 1000) / 1000, links };
 }
 
+/**
+ * Caracteres de um rótulo: por ponto de código, em NFC, para um acento composto ("o" + U+0301)
+ * contar um só, como o admin conta o limite (`siteLabelLength`, #630).
+ */
+export const labelLength = (label: string) => [...label.normalize('NFC')].length;
+
 /** Largura média de um caractere da Archivo Narrow com o −7,5 % do PDF, em `em` (medida). */
 const CHAR_WIDTH_EM = 0.31;
 /** Menor fator da letra de um rótulo longo; além disso, o rótulo é cortado com reticências. */
@@ -264,11 +273,13 @@ export const MIN_LABEL_FIT = 0.4;
 
 /**
  * Fator da letra de um rótulo para caber em `labelMax` (px do quadro na letra do PDF), pela
- * quantidade de caracteres: rótulos do admin não têm limite de tamanho. O CSS ainda limita a
- * largura e corta com reticências, se a estimativa errar para menos.
+ * quantidade de caracteres. O admin limita o rótulo de site (`CONTACT_SITE_LABEL_MAX` do
+ * `@gabi/catalog`, #630) para a letra não cair abaixo do piso, mas um `site.json` de antes do limite
+ * pode ter um maior. O CSS ainda limita a largura e corta com reticências, se a estimativa errar
+ * para menos.
  */
 export function labelFit(label: string, labelMax: number): number {
-  const estimate = [...label].length * CHAR_WIDTH_EM * LABEL_FONT_SIZE;
+  const estimate = labelLength(label) * CHAR_WIDTH_EM * LABEL_FONT_SIZE;
   // Quando diminui, 5 % de folga: a média por caractere erra para menos em letras largas.
   const fit = estimate <= labelMax ? 1 : (0.95 * labelMax) / estimate;
   return Math.round(Math.max(MIN_LABEL_FIT, fit) * 1000) / 1000;
@@ -314,7 +325,7 @@ export function narrowLinkOffsets(labels: string[]): number[] {
   const count = labels.length;
   const widths = labels.map(
     (label) =>
-      NARROW_STAR + NARROW_GAP + Math.min(NARROW_LABEL_MAX, [...label].length * NARROW_CHAR_WIDTH)
+      NARROW_STAR + NARROW_GAP + Math.min(NARROW_LABEL_MAX, labelLength(label) * NARROW_CHAR_WIDTH)
   );
   // Centro da estrela de cada link: à esquerda (posição ímpar) ou alinhado à direita (par).
   const left = widths.map((width, i) => (i % 2 === 1 ? NARROW_WIDTH - width : 0));

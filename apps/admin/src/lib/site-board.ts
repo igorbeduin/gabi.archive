@@ -1,6 +1,10 @@
 import {
   ABOUT_CLIENTS_MAX,
+  CONTACT_LINKS_MAX,
+  CONTACT_LINKS_MAX_INSTAGRAMS,
+  CONTACT_SITE_LABEL_MAX,
   type ContactInfo,
+  contactLinksLimit,
   isLocalizedObject,
   type Locale,
   type LocalizedLines,
@@ -102,13 +106,26 @@ function isListField(value: string | undefined): value is ListField {
 export const CLIENTS_LIMIT_MESSAGE = `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`;
 
 /**
- * O que impede o save antes de gravar: clientes acima do limite (#596), sem contar a linha deixada
- * vazia, que o save não grava (`configToSave`).
+ * Aviso do limite de contatos (#630): aparece com o "Adicionar site" desligado, quando mais um site
+ * passaria do limite, e é a mesma mensagem do save recusado acima dele. Com mais de um Instagram
+ * preenchido vale o limite menor (`CONTACTS_INSTAGRAMS_LIMIT_MESSAGE`).
  */
-export function siteSaveBlocker(config: SiteConfig): string | null {
-  return withoutBlankItems(config.about.clients).length > ABOUT_CLIENTS_MAX
-    ? CLIENTS_LIMIT_MESSAGE
-    : null;
+export const CONTACTS_LIMIT_MESSAGE = `No máximo ${CONTACT_LINKS_MAX} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
+
+/** O mesmo aviso com mais de um Instagram preenchido (#630): o limite é menor. */
+export const CONTACTS_INSTAGRAMS_LIMIT_MESSAGE = `Com mais de um Instagram, no máximo ${CONTACT_LINKS_MAX_INSTAGRAMS} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
+
+/** Aviso do rótulo de site acima do limite de caracteres (#630), no campo e no save recusado. */
+export function siteLabelLimitMessage(index: number): string {
+  return `O rótulo do site ${index + 1} passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`;
+}
+
+/**
+ * Caracteres de um rótulo, contados como o site os conta (`labelFit`): por ponto de código, sem as
+ * pontas e em NFC, para um acento composto ("o" + U+0301) contar um só.
+ */
+export function siteLabelLength(label: string): number {
+  return [...label.trim().normalize('NFC')].length;
 }
 
 /** Contatos do site (#266), mostrados na `/contato`: `site.json` de antes deles não tem o bloco. */
@@ -122,6 +139,50 @@ export function withoutBlankSites(contact: ContactInfo): ContactInfo {
     ...contact,
     sites: contact.sites.filter((site) => site.label.trim() || site.url.trim()),
   };
+}
+
+/**
+ * Links que a `/contato` mostra (#630): cada Instagram e o e-mail preenchidos e cada linha de site,
+ * inclusive a que acabou de ser adicionada e ainda está vazia (ela ocupa a vaga no formulário).
+ */
+export function contactCount(contact: ContactInfo): number {
+  return CONTACT_FIELDS.filter((field) => contact[field].trim()).length + contact.sites.length;
+}
+
+/** Máximo de contatos para `contact` e o aviso dele: menor com mais de um Instagram (#630). */
+export function contactsLimit(contact: ContactInfo): { max: number; message: string } {
+  const instagrams = INSTAGRAM_FIELDS.filter((field) => contact[field].trim()).length;
+  const max = contactLinksLimit(instagrams);
+  return {
+    max,
+    message: max === CONTACT_LINKS_MAX ? CONTACTS_LIMIT_MESSAGE : CONTACTS_INSTAGRAMS_LIMIT_MESSAGE,
+  };
+}
+
+/**
+ * O que impede o save antes de gravar: clientes acima do limite (#596), contatos acima do limite e
+ * rótulo de site acima do limite de caracteres (#630). As linhas deixadas vazias não contam: o save
+ * não as grava (`configToSave`).
+ */
+export function siteSaveBlocker(config: SiteConfig): string | null {
+  if (withoutBlankItems(config.about.clients).length > ABOUT_CLIENTS_MAX) {
+    return CLIENTS_LIMIT_MESSAGE;
+  }
+  if (!config.contact) {
+    return null;
+  }
+  const contact = withoutBlankSites(config.contact);
+  const limit = contactsLimit(contact);
+  if (contactCount(contact) > limit.max) {
+    return limit.message;
+  }
+  const long = contact.sites.findIndex(
+    (site) => siteLabelLength(site.label) > CONTACT_SITE_LABEL_MAX
+  );
+  // O índice da tela, que conta as linhas vazias.
+  return long === -1
+    ? null
+    : siteLabelLimitMessage(config.contact.sites.indexOf(contact.sites[long]));
 }
 
 /** O documento que vai ao R2: sem as linhas deixadas vazias nas listas e nos sites. */
@@ -140,7 +201,8 @@ export function configToSave(config: SiteConfig, updatedAt: string): SiteConfig 
 
 /**
  * Botões dos sites do contato: `add-site` devolve o campo que recebe o foco,
- * `remove-site` tira a linha `index`. Outra ação: `false`, nada mudou.
+ * `remove-site` tira a linha `index`. Outra ação, ou `add-site` com os contatos no limite (#630):
+ * `false`, nada mudou.
  */
 export function applyContactAction(
   config: SiteConfig,
@@ -149,6 +211,9 @@ export function applyContactAction(
 ): string | null | false {
   if (action === 'add-site') {
     config.contact ??= emptyContact();
+    if (contactsFull(config.contact)) {
+      return false;
+    }
     config.contact.sites.push({ label: '', url: '' });
     return `sites.${config.contact.sites.length - 1}.label`;
   }
@@ -159,12 +224,14 @@ export function applyContactAction(
   return false;
 }
 
-const CONTACT_FIELDS = ['email', 'instagram', 'studioInstagram', 'archiveInstagram'] as const;
+const INSTAGRAM_FIELDS = ['instagram', 'studioInstagram', 'archiveInstagram'] as const;
+const CONTACT_FIELDS = ['email', ...INSTAGRAM_FIELDS] as const;
 type ContactField = (typeof CONTACT_FIELDS)[number];
 
 /**
  * Grava um campo do contato. `name` é `email`, `instagram`, `studioInstagram`,
- * `archiveInstagram` ou `sites.<i>.label` / `sites.<i>.url`. O texto vai sem espaços nas pontas.
+ * `archiveInstagram` ou `sites.<i>.label` / `sites.<i>.url`. O texto vai sem espaços nas pontas, e
+ * o rótulo de site em NFC (#630), como `siteLabelLength` o conta.
  */
 export function setContactField(config: SiteConfig, name: string, value: string): void {
   config.contact ??= emptyContact();
@@ -176,7 +243,11 @@ export function setContactField(config: SiteConfig, name: string, value: string)
   const match = /^sites\.(\d+)\.(label|url)$/.exec(name);
   const site = match ? config.contact.sites[Number(match[1])] : undefined;
   if (match && site) {
-    site[match[2] as 'label' | 'url'] = text;
+    if (match[2] === 'label') {
+      site.label = text.normalize('NFC');
+    } else {
+      site.url = text;
+    }
   }
 }
 
@@ -330,26 +401,95 @@ function jobFields(job: SiteConfig['about']['trajectory'][number], index: number
     </fieldset>`;
 }
 
+/** Campo do contato; com `invalidHint`, marcado inválido e descrito pelo aviso com esse id. */
 function contactInput(
   name: string,
   label: string,
   value: string,
-  type: 'text' | 'url' | 'email' = 'text'
+  type: 'text' | 'url' | 'email' = 'text',
+  invalidHint?: string
 ): string {
+  const invalid = invalidHint
+    ? ` aria-invalid="true" aria-describedby="${escapeHtml(invalidHint)}"`
+    : '';
   return `<label class="edit-form__label"><span>${escapeHtml(label)}</span>
-        <input type="${type}" data-contact-field="${escapeHtml(name)}" value="${escapeHtml(value)}" />
+        <input type="${type}" data-contact-field="${escapeHtml(name)}" value="${escapeHtml(value)}"${invalid} />
       </label>`;
+}
+
+/** Id do aviso de rótulo longo do site `index`, para o `aria-describedby` do campo. */
+const labelLimitId = (index: number) => `site-label-limit-${index}`;
+
+/**
+ * Um aviso de limite (#596, #630): id (para o `aria-describedby`), o atributo `data-` que o marca,
+ * o valor dele (vazio = atributo sem valor) e o texto. É a fonte única das duas formas do aviso: em
+ * markup, no desenho da tela (`hintMarkup`), e no DOM, quando muda enquanto se digita
+ * (`hintElement`).
+ */
+export type LimitHint = { id: string; attribute: string; value: string; text: string };
+
+/** O aviso em markup, com tudo escapado. */
+export function hintMarkup({ id, attribute, value, text }: LimitHint): string {
+  const marker = value ? `${attribute}="${escapeHtml(value)}"` : attribute;
+  return `<p class="edit-form__hint" id="${escapeHtml(id)}" ${marker}>${escapeHtml(text)}</p>`;
+}
+
+/** O mesmo aviso montado pelo DOM, com o texto como `textContent`. */
+export function hintElement({ id, attribute, value, text }: LimitHint): HTMLElement {
+  const hint = document.createElement('p');
+  hint.className = 'edit-form__hint';
+  hint.id = id;
+  hint.setAttribute(attribute, value);
+  hint.textContent = text;
+  return hint;
+}
+
+/** Aviso de rótulo acima do limite (#630), logo abaixo da linha do site `index`. */
+export const siteLabelLimitHint = (index: number): LimitHint => ({
+  id: labelLimitId(index),
+  attribute: 'data-site-label-limit',
+  value: String(index),
+  text: siteLabelLimitMessage(index),
+});
+
+/** Id do aviso do limite de contatos, para o `aria-describedby` do "Adicionar site". */
+const CONTACTS_LIMIT_ID = 'site-contacts-limit';
+
+/** Aviso do limite de contatos (#630), logo abaixo do "Adicionar site" desligado. */
+export const contactsLimitHint = (message: string): LimitHint => ({
+  id: CONTACTS_LIMIT_ID,
+  attribute: 'data-contacts-limit',
+  value: '',
+  text: message,
+});
+
+/** Aviso do limite de clientes (#596), logo abaixo do "Adicionar cliente" desligado. */
+export const clientsLimitHint = (): LimitHint => ({
+  id: 'site-clients-limit',
+  attribute: 'data-clients-limit',
+  value: '',
+  text: CLIENTS_LIMIT_MESSAGE,
+});
+
+/** Os contatos já no limite: mais um site passaria dele (#630). */
+const contactsFull = (contact: ContactInfo) => contactCount(contact) >= contactsLimit(contact).max;
+
+/** "Adicionar site" (#630): desligado, com o aviso embaixo, com os contatos no limite. */
+function addSiteMarkup(contact: ContactInfo): string {
+  const full = contactsFull(contact);
+  return `<button type="button" class="board__btn" data-action="add-site"${full ? ` disabled aria-describedby="${CONTACTS_LIMIT_ID}"` : ''}>Adicionar site</button>${full ? hintMarkup(contactsLimitHint(contactsLimit(contact).message)) : ''}`;
 }
 
 function contactFields(contact: ContactInfo): string {
   const sites = contact.sites
-    .map(
-      (site, i) => `<div class="site-form__item" data-contact-site="${i}">
-          ${contactInput(`sites.${i}.label`, `Site ${i + 1}: rótulo`, site.label)}
+    .map((site, i) => {
+      const long = siteLabelLength(site.label) > CONTACT_SITE_LABEL_MAX;
+      return `<div class="site-form__item" data-contact-site="${i}">
+          ${contactInput(`sites.${i}.label`, `Site ${i + 1}: rótulo`, site.label, 'text', long ? labelLimitId(i) : undefined)}
           ${contactInput(`sites.${i}.url`, `Site ${i + 1}: link`, site.url, 'url')}
           ${removeButton(`data-action="remove-site" data-index="${i}"`, `Tirar site ${i + 1}`)}
-        </div>`
-    )
+        </div>${long ? hintMarkup(siteLabelLimitHint(i)) : ''}`;
+    })
     .join('');
   return `${contactInput('email', FIELD_LABELS['contact.email'] ?? '', contact.email, 'email')}
       ${contactInput('instagram', `${FIELD_LABELS['contact.instagram']} (https://instagram.com/…)`, contact.instagram, 'url')}
@@ -357,7 +497,7 @@ function contactFields(contact: ContactInfo): string {
       ${contactInput('studioInstagram', `${FIELD_LABELS['contact.studioInstagram']} (https://instagram.com/…)`, contact.studioInstagram, 'url')}
       <h3>Outros sites</h3>
       ${sites}
-      <button type="button" class="board__btn" data-action="add-site">Adicionar site</button>`;
+      ${addSiteMarkup(contact)}`;
 }
 
 /**
@@ -381,9 +521,7 @@ function listFields(config: SiteConfig): string {
       return `<h3>${field === 'about.clients' ? 'Clientes' : 'Branding'}</h3>
       <div class="site-form__list">${items}</div>
       <button type="button" class="board__btn" data-action="add-item" data-list="${field}"${full ? ' disabled aria-describedby="site-clients-limit"' : ''}>Adicionar ${label.toLowerCase()}</button>${
-        full
-          ? `<p class="edit-form__hint" id="site-clients-limit" data-clients-limit>${escapeHtml(CLIENTS_LIMIT_MESSAGE)}</p>`
-          : ''
+        full ? hintMarkup(clientsLimitHint()) : ''
       }`;
     })
     .join('');
@@ -465,6 +603,60 @@ function applyInput(config: SiteConfig, field: EventTarget | null): boolean {
   return true;
 }
 
+/** O "Adicionar site" e o aviso do limite de contatos acompanham `contact` (#630). */
+function syncAddSite(formEl: HTMLElement, contact: ContactInfo): void {
+  const add = formEl.querySelector<HTMLButtonElement>('[data-action="add-site"]');
+  if (!add) {
+    return;
+  }
+  const full = contactsFull(contact);
+  const { message } = contactsLimit(contact);
+  const hint = formEl.querySelector('[data-contacts-limit]');
+  // Sem mudança: nem o estado do botão nem o texto do aviso (o limite muda com os Instagrams).
+  if (add.disabled === full && (!full || hint?.textContent === message)) {
+    return;
+  }
+  add.disabled = full;
+  hint?.remove();
+  if (full) {
+    add.setAttribute('aria-describedby', CONTACTS_LIMIT_ID);
+    add.after(hintElement(contactsLimitHint(message)));
+  } else {
+    add.removeAttribute('aria-describedby');
+  }
+}
+
+/** O campo de rótulo do site `index` ganha ou perde o aviso de caracteres (#630). */
+function syncSiteLabel(formEl: HTMLElement, field: HTMLInputElement, index: number): void {
+  const long = siteLabelLength(field.value) > CONTACT_SITE_LABEL_MAX;
+  const hint = formEl.querySelector(`[data-site-label-limit="${index}"]`);
+  if (long && !hint) {
+    formEl
+      .querySelector(`[data-contact-site="${index}"]`)
+      ?.after(hintElement(siteLabelLimitHint(index)));
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', labelLimitId(index));
+  } else if (!long && hint) {
+    hint.remove();
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-describedby');
+  }
+}
+
+/**
+ * Limites do contato enquanto se digita (#630), sem redesenhar a tela (o foco fica no campo): o
+ * "Adicionar site" muda quando um Instagram ou o e-mail é preenchido ou esvaziado, e o rótulo de
+ * site ganha ou perde o aviso de caracteres. `field` é um campo do contato, já gravado em `config`.
+ */
+function syncContactLimits(formEl: HTMLElement, config: SiteConfig, field: HTMLInputElement): void {
+  const site = /^sites\.(\d+)\.label$/.exec(field.dataset.contactField ?? '');
+  if (site) {
+    syncSiteLabel(formEl, field, Number(site[1]));
+  } else if (config.contact) {
+    syncAddSite(formEl, config.contact);
+  }
+}
+
 export async function mountSiteBoard(root: HTMLElement): Promise<void> {
   let config: SiteConfig | null = null;
   /** O `site.json` como está no R2 (carregado ou salvo por esta aba): base da contagem do Salvar. */
@@ -477,6 +669,29 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
   const formEl = requireEl(root, '[data-site-form]');
   const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
   const saveStatus = requireEl(root, '[data-save-status]');
+
+  /**
+   * Regiões vivas dos avisos de limite (#596, #630), no markup desde a montagem e fora do formulário,
+   * que é redesenhado: um leitor de tela só anuncia uma região que já existia. Recebem o texto dos
+   * avisos de cada seção quando eles aparecem, mudam ou somem.
+   */
+  const liveRegions: [Element | null, string][] = [
+    [
+      root.querySelector('[data-limit-live="contact"]'),
+      '[data-contacts-limit], [data-site-label-limit]',
+    ],
+    [root.querySelector('[data-limit-live="lists"]'), '[data-clients-limit]'],
+  ];
+  function announceLimits() {
+    for (const [region, selector] of liveRegions) {
+      const text = [...formEl.querySelectorAll(selector)]
+        .map((hint) => hint.textContent ?? '')
+        .join(' ');
+      if (region && region.textContent !== text) {
+        region.textContent = text;
+      }
+    }
+  }
 
   function sync() {
     syncSaveControls(saveBtn, saveStatus, {
@@ -492,6 +707,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
   function rerender(focus?: string) {
     if (config) {
       formEl.innerHTML = siteFormMarkup(config);
+      announceLimits();
     }
     sync();
     if (focus) {
@@ -630,6 +846,10 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
 
   root.addEventListener('input', (event) => {
     if (config && applyInput(config, event.target)) {
+      if (event.target instanceof HTMLInputElement && event.target.dataset.contactField) {
+        syncContactLimits(formEl, config, event.target);
+        announceLimits();
+      }
       sync();
     }
   });

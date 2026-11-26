@@ -1,3 +1,8 @@
+import {
+  CONTACT_LINKS_MAX,
+  CONTACT_LINKS_MAX_INSTAGRAMS,
+  CONTACT_SITE_LABEL_MAX,
+} from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   bandHeight,
@@ -9,11 +14,14 @@ import {
   LABEL_MAX,
   LAST_LINK_ANCHOR,
   labelFit,
+  labelLength,
   MAX_GUARANTEED_LINKS,
   MIN_LABEL_FIT,
   MIN_LINKS_SCALE,
+  narrowLinkOffsets,
   RISING_ROTATION,
 } from '../../src/lib/contact-layout';
+import { ui } from '../../src/lib/i18n';
 
 /**
  * #627 — a "diagonal alternada" da `/contato` (regra aprovada pelo dono em 22/11/2026): só a
@@ -141,6 +149,20 @@ describe('contactLinksLayout', () => {
 });
 
 describe('labelFit', () => {
+  it('conta o acento composto (NFD) como um caractere só, como o admin (#630)', () => {
+    const nfc = 'Portfólio';
+    const nfd = 'Portfo\u0301lio';
+    expect(nfd).not.toBe(nfc);
+    expect(labelLength(nfd)).toBe(9);
+    // A vaga mais curta com o máximo de contatos: 9 caracteres cabem sem diminuir a letra.
+    const shortest = Math.min(
+      ...contactLinksLayout(CONTACT_LINKS_MAX).links.map((l) => l.labelMax)
+    );
+    expect(labelFit(nfd, shortest)).toBe(1);
+    expect(labelFit(nfd, shortest)).toBe(labelFit(nfc, shortest));
+    expect(narrowLinkOffsets(['Instagram', nfd])).toEqual(narrowLinkOffsets(['Instagram', nfc]));
+  });
+
   it('não mexe em rótulo que cabe ("Instagram do archive", o mais longo de hoje)', () => {
     expect(labelFit('Instagram do archive', LABEL_MAX)).toBe(1);
     expect(labelFit('Email', 97)).toBe(1);
@@ -151,5 +173,40 @@ describe('labelFit', () => {
     expect(fit).toBeLessThan(1);
     expect(fit).toBeGreaterThan(0.6);
     expect(labelFit('x'.repeat(200), LABEL_MAX)).toBe(MIN_LABEL_FIT);
+  });
+});
+
+describe('limites do admin (#630)', () => {
+  it('o máximo de contatos do admin está dentro do que a regra garante', () => {
+    expect(CONTACT_LINKS_MAX).toBeLessThanOrEqual(MAX_GUARANTEED_LINKS);
+  });
+
+  it('com o máximo de contatos, um rótulo de site no limite não tem a letra reduzida', () => {
+    const { scale, links } = contactLinksLayout(CONTACT_LINKS_MAX);
+    // A letra do rótulo é `scale · labelFit`: com o fator 1, fica no piso de 70 % do PDF.
+    expect(scale).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+    const label = 'x'.repeat(CONTACT_SITE_LABEL_MAX);
+    for (const [i, link] of links.entries()) {
+      expect(labelFit(label, link.labelMax), `link ${i + 1}`).toBe(1);
+    }
+    // Um caractere a mais já reduz a letra de algum link: o limite é o maior que cabe.
+    const longer = 'x'.repeat(CONTACT_SITE_LABEL_MAX + 1);
+    expect(links.some((link) => labelFit(longer, link.labelMax) < 1)).toBe(true);
+  });
+
+  it('com mais de um Instagram e o máximo menor, os rótulos fixos ficam no piso de 70 %', () => {
+    const fixed = (['pt', 'en'] as const).flatMap((locale) => {
+      const t = ui(locale).contactPage;
+      return [t.archiveInstagram, t.studioInstagram];
+    });
+    const letters = (count: number) => {
+      const { scale, links } = contactLinksLayout(count);
+      return links.flatMap((link) => fixed.map((label) => scale * labelFit(label, link.labelMax)));
+    };
+    for (const letter of letters(CONTACT_LINKS_MAX_INSTAGRAMS)) {
+      expect(letter).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+    }
+    // Com um link a mais, algum rótulo fixo já fica abaixo do piso: o limite é o maior que cabe.
+    expect(Math.min(...letters(CONTACT_LINKS_MAX_INSTAGRAMS + 1))).toBeLessThan(MIN_LINKS_SCALE);
   });
 });

@@ -1,3 +1,8 @@
+import {
+  CONTACT_LINKS_MAX,
+  CONTACT_LINKS_MAX_INSTAGRAMS,
+  CONTACT_SITE_LABEL_MAX,
+} from '@gabi/catalog';
 import type { Page } from '@playwright/test';
 import { CONTACT_LINKS_PATH, LONG_SITE_LABEL } from './fixtures/contact-links.mjs';
 import { installQuads, type Point, type Quad, quadsOverlap } from './fixtures/quads';
@@ -21,8 +26,26 @@ test.describe.configure({ mode: 'default' });
 
 const CATALOG = 'http://localhost:4399';
 
-async function setContactLinks(count: number | null): Promise<void> {
-  const query = count === null ? '' : `?links=${count}`;
+/**
+ * Troca os contatos do fixture: `count` links; com `siteLabel`, sites com ele e o e-mail, mais os
+ * Instagrams de `instagrams` (campos do `contact`), nas primeiras posições.
+ */
+async function setContactLinks(
+  count: number | null,
+  siteLabel?: string,
+  instagrams: string[] = []
+): Promise<void> {
+  const params = new URLSearchParams();
+  if (count !== null) {
+    params.set('links', String(count));
+  }
+  if (siteLabel !== undefined) {
+    params.set('siteLabel', siteLabel);
+  }
+  if (instagrams.length > 0) {
+    params.set('instagrams', instagrams.join(','));
+  }
+  const query = params.size > 0 ? `?${params}` : '';
   const res = await fetch(`${CATALOG}${CONTACT_LINKS_PATH}${query}`);
   expect(res.status, 'troca dos contatos do fixture').toBe(204);
 }
@@ -31,9 +54,15 @@ test.afterEach(async () => {
   await setContactLinks(null);
 });
 
-/** Abre `path` com o `site.json` servido com `count` links. */
-async function gotoContato(page: Page, path: string, count: number): Promise<void> {
-  await setContactLinks(count);
+/** Abre `path` com o `site.json` servido com `count` links (ver `setContactLinks`). */
+async function gotoContato(
+  page: Page,
+  path: string,
+  count: number,
+  siteLabel?: string,
+  instagrams?: string[]
+): Promise<void> {
+  await setContactLinks(count, siteLabel, instagrams);
   await page.goto(path);
   await settlePage(page);
   await installQuads(page);
@@ -347,6 +376,113 @@ test.describe('/contato cabe na tela travada sem nada encostar (#540, #627)', ()
           expect(metrics.cardScroll).toBeLessThanOrEqual(metrics.cardClient + 1);
         });
       }
+    }
+  }
+});
+
+/**
+ * Rótulo de site com `CONTACT_SITE_LABEL_MAX` caracteres, de um texto realista (minúsculas e
+ * acento, sem espaço no corte): é o caso que o limite mede. Letras largas (maiúsculas, "m") não
+ * cabem no mesmo número sem reticências.
+ */
+const SITE_LABEL_AT_LIMIT = [...'Ilustrações e design gráfico']
+  .slice(0, CONTACT_SITE_LABEL_MAX)
+  .join('');
+
+/**
+ * A letra de cada rótulo em relação à do PDF e se ele aparece inteiro. No quadro (telas deitadas), a
+ * letra do link dividida pela escala da lista (`--links-scale`) é a letra do PDF na tela; nas listas
+ * do celular, a do link é a letra da lista, que não diminui por rótulo.
+ */
+async function labelLetters(
+  page: Page
+): Promise<{ text: string; letter: number; whole: boolean }[]> {
+  return page.evaluate(() => {
+    const list = document.querySelector('.contato-card__links') as HTMLElement;
+    const scale = Number.parseFloat(list.style.getPropertyValue('--links-scale'));
+    return [...document.querySelectorAll<HTMLElement>('.contato-card__link')].map((link) => {
+      const label = link.querySelector('.contato-card__label') as HTMLElement;
+      const framed = getComputedStyle(link.parentElement as Element).position === 'absolute';
+      const linkSize = Number.parseFloat(getComputedStyle(link).fontSize);
+      const labelSize = Number.parseFloat(getComputedStyle(label).fontSize);
+      return {
+        text: label.textContent ?? '',
+        letter: labelSize / (framed ? linkSize / scale : linkSize),
+        whole: label.scrollWidth <= label.clientWidth + 1,
+      };
+    });
+  });
+}
+
+/** Letra ≥ 70 % do PDF (0,005 de folga: o navegador arredonda a letra) e nenhum rótulo cortado. */
+function expectReadable(labels: { text: string; letter: number; whole: boolean }[], what: string) {
+  for (const [i, label] of labels.entries()) {
+    const name = `${what}, rótulo ${i + 1} (${label.text})`;
+    expect(label.letter, `letra do ${name}`).toBeGreaterThanOrEqual(0.7 - 0.005);
+    expect(label.whole, `${name} inteiro, sem reticências`).toBe(true);
+  }
+}
+
+test.describe('/contato com o máximo de contatos do admin e rótulos no limite (#630)', () => {
+  for (const path of ['/contato', '/en/contato']) {
+    for (const viewport of VIEWPORTS) {
+      test(`${path} em ${viewport.width} × ${viewport.height}: letra ≥ 70 % e nenhum rótulo cortado`, async ({
+        page,
+      }) => {
+        expect([...SITE_LABEL_AT_LIMIT.trim()]).toHaveLength(CONTACT_SITE_LABEL_MAX);
+        await page.setViewportSize(viewport);
+        // Só sites antes do e-mail: o rótulo do admin em todas as posições, inclusive as que a
+        // diagonal encurta (o pior caso).
+        await gotoContato(page, path, CONTACT_LINKS_MAX, SITE_LABEL_AT_LIMIT);
+        const labels = page.locator('.contato-card__label');
+        await expect(labels).toHaveCount(CONTACT_LINKS_MAX);
+        await expect(labels.first()).toHaveText(SITE_LABEL_AT_LIMIT);
+        await expect(labels.nth(CONTACT_LINKS_MAX - 2)).toHaveText(SITE_LABEL_AT_LIMIT);
+        expectReadable(await labelLetters(page), `${CONTACT_LINKS_MAX} links`);
+      });
+    }
+  }
+});
+
+/**
+ * Combinações de mais de um Instagram: a de pior caso (pessoal e archive põe "Instagram do archive",
+ * o rótulo fixo mais longo, na 2ª posição, a que a diagonal encurta) em todas as telas; as outras só
+ * em 1920 × 1080, onde a letra no quadro é a mesma das outras telas deitadas.
+ */
+const WORST_INSTAGRAMS = ['instagram', 'archiveInstagram'];
+const OTHER_INSTAGRAMS = [
+  ['instagram', 'studioInstagram'],
+  ['archiveInstagram', 'studioInstagram'],
+  ['instagram', 'archiveInstagram', 'studioInstagram'],
+];
+
+test.describe('/contato com mais de um Instagram e o máximo menor do admin (#630)', () => {
+  for (const path of ['/contato', '/en/contato']) {
+    for (const viewport of VIEWPORTS) {
+      const combos =
+        viewport.width === 1920 ? [WORST_INSTAGRAMS, ...OTHER_INSTAGRAMS] : [WORST_INSTAGRAMS];
+      test(`${path} em ${viewport.width} × ${viewport.height}: "Instagram do archive" e "do estúdio" com letra ≥ 70 % e inteiros`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        for (const instagrams of combos) {
+          await gotoContato(
+            page,
+            path,
+            CONTACT_LINKS_MAX_INSTAGRAMS,
+            SITE_LABEL_AT_LIMIT,
+            instagrams
+          );
+          const labels = await labelLetters(page);
+          expect(labels).toHaveLength(CONTACT_LINKS_MAX_INSTAGRAMS);
+          // Os rótulos fixos estão lá (o 2º é sempre um deles, na posição que a diagonal encurta).
+          expect(labels[1]?.text).toMatch(/Instagram/);
+          expectReadable(
+            labels,
+            `${CONTACT_LINKS_MAX_INSTAGRAMS} links com ${instagrams.join(' + ')}`
+          );
+        }
+      });
     }
   }
 });

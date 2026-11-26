@@ -1,5 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { ABOUT_CLIENTS_MAX } from '@gabi/catalog';
+import {
+  ABOUT_CLIENTS_MAX,
+  CONTACT_LINKS_MAX,
+  CONTACT_LINKS_MAX_INSTAGRAMS,
+  CONTACT_SITE_LABEL_MAX,
+} from '@gabi/catalog';
 import { expect, type Page, test } from '@playwright/test';
 import { documentVersion, STALE_DOCUMENT_ERROR } from '../../src/lib/document-version';
 
@@ -296,6 +301,8 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     const add = lists.getByRole('button', { name: 'Adicionar cliente' });
     const warning = lists.locator('[data-clients-limit]');
     const clients = lists.locator('[data-list-item="about.clients"]');
+    // A região viva do aviso (#630), fora do formulário redesenhado: existe desde a montagem.
+    const live = page.locator('[data-limit-live="lists"]');
 
     // Um abaixo do limite: dá para adicionar, sem aviso. O que chega ao limite desliga o botão.
     await mockSiteApi(page, withClients(ABOUT_CLIENTS_MAX - 1));
@@ -303,10 +310,13 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX - 1);
     await expect(add).toBeEnabled();
     await expect(warning).toHaveCount(0);
+    await expect(live).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toHaveText('');
     await add.click();
     await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX);
     await expect(add).toBeDisabled();
     await expect(warning).toHaveText(limit);
+    await expect(live).toHaveText(limit);
     await expect(add).toHaveAttribute('aria-describedby', 'site-clients-limit');
     // O branding não tem limite.
     await expect(lists.getByRole('button', { name: 'Adicionar branding' })).toBeEnabled();
@@ -333,6 +343,176 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     expect(calls.puts).toHaveLength(1);
     const saved = calls.puts[0]?.body.about as typeof site.about | undefined;
     expect(saved?.clients).toHaveLength(ABOUT_CLIENTS_MAX);
+  });
+
+  test('no máximo 9 contatos: o "Adicionar site" desliga com o aviso, e rótulo longo é recusado (#630)', async ({
+    page,
+  }) => {
+    const limit = `No máximo ${CONTACT_LINKS_MAX} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
+    // Só o Instagram pessoal (com mais de um, o limite é outro) e o e-mail: 2 contatos e os sites.
+    const withSites = (count: number) => ({
+      ...site,
+      contact: {
+        ...site.contact,
+        archiveInstagram: '',
+        studioInstagram: '',
+        sites: Array.from({ length: count }, (_, i) => ({
+          label: `Site ${i + 1}`,
+          url: `https://example.com/site_${i + 1}`,
+        })),
+      },
+    });
+    const full = CONTACT_LINKS_MAX - 2;
+    const contact = page.locator('[data-section="contact"]');
+    const add = contact.getByRole('button', { name: 'Adicionar site' });
+    const warning = contact.locator('[data-contacts-limit]');
+    const sites = contact.locator('[data-contact-site]');
+    const save = page.locator('[data-action="save"]');
+    const toast = page.locator('[data-toast]');
+    // A região viva dos avisos do contato, fora do formulário redesenhado: existe desde a montagem.
+    const live = page.locator('[data-limit-live="contact"]');
+
+    // Um abaixo do limite: dá para adicionar, sem aviso. O 9º contato desliga o botão.
+    const calls = await mockSiteApi(page, withSites(full - 1));
+    await page.goto('/admin/site');
+    await expect(sites).toHaveCount(full - 1);
+    await expect(add).toBeEnabled();
+    await expect(warning).toHaveCount(0);
+    await expect(live).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toHaveText('');
+    await add.click();
+    await expect(sites).toHaveCount(full);
+    await expect(add).toBeDisabled();
+    await expect(warning).toHaveText(limit);
+    await expect(add).toHaveAttribute('aria-describedby', 'site-contacts-limit');
+    await expect(live).toHaveText(limit);
+
+    // Esvaziar o Instagram libera uma vaga; preenchê-lo de novo desliga o botão. O foco fica no
+    // campo: digitar não redesenha a tela.
+    const instagram = contact.locator('[data-contact-field="instagram"]');
+    await instagram.fill('');
+    await expect(instagram).toBeFocused();
+    await expect(add).toBeEnabled();
+    await expect(warning).toHaveCount(0);
+    await expect(live).toHaveText('');
+    await instagram.fill(site.contact.instagram);
+    await expect(instagram).toBeFocused();
+    await expect(add).toBeDisabled();
+    await expect(warning).toHaveText(limit);
+    await expect(live).toHaveText(limit);
+
+    // Rótulo acima do limite de caracteres: aviso no campo e save recusado, sem PUT.
+    const label = contact.locator(`[data-contact-field="sites.${full - 1}.label"]`);
+    const labelLimit = `O rótulo do site ${full} passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`;
+    const labelWarning = contact.locator(`[data-site-label-limit="${full - 1}"]`);
+    await label.fill('a'.repeat(CONTACT_SITE_LABEL_MAX));
+    await expect(label).toBeFocused();
+    await contact
+      .locator(`[data-contact-field="sites.${full - 1}.url"]`)
+      .fill('https://example.com/novo');
+    await expect(labelWarning).toHaveCount(0);
+    await label.fill('a'.repeat(CONTACT_SITE_LABEL_MAX + 1));
+    await expect(label).toBeFocused();
+    await expect(labelWarning).toHaveText(labelLimit);
+    // Na ordem da tela: o aviso do rótulo (na linha do site) e o dos contatos (no fim).
+    await expect(live).toHaveText(`${labelLimit} ${limit}`);
+    await expect(label).toHaveAttribute('aria-invalid', 'true');
+    await expect(label).toHaveAttribute('aria-describedby', `site-label-limit-${full - 1}`);
+    await save.click();
+    await expect(toast).toHaveText(labelLimit);
+    await expect(toast).toHaveAttribute('data-state', 'error');
+    expect(calls.puts).toHaveLength(0);
+
+    // No limite, o save entra.
+    await label.fill('a'.repeat(CONTACT_SITE_LABEL_MAX));
+    await expect(label).toBeFocused();
+    await expect(labelWarning).toHaveCount(0);
+    await expect(live).toHaveText(limit);
+    await expect(label).not.toHaveAttribute('aria-invalid', 'true');
+    await save.click();
+    await expect(toast).toContainText('Salvo no R2');
+    expect(calls.puts).toHaveLength(1);
+    const saved = calls.puts[0]?.body.contact as typeof site.contact | undefined;
+    expect(saved?.sites).toHaveLength(full);
+    expect(saved?.sites.at(-1)?.label).toBe('a'.repeat(CONTACT_SITE_LABEL_MAX));
+
+    // Um `site.json` que já chega acima do limite (o schema não o impõe): aviso, botão desligado
+    // e o save recusado com a mesma mensagem, sem PUT.
+    await page.unrouteAll();
+    const over = await mockSiteApi(page, withSites(full + 1));
+    await page.goto('/admin/site');
+    await expect(sites).toHaveCount(full + 1);
+    await expect(add).toBeDisabled();
+    await expect(warning).toHaveText(limit);
+    await page.locator('[data-field="about.footer.role-en"]').fill('Designer');
+    await save.click();
+    await expect(toast).toHaveText(limit);
+    expect(over.puts).toHaveLength(0);
+  });
+
+  test('com mais de um Instagram o limite de contatos baixa, com o aviso dele (#630)', async ({
+    page,
+  }) => {
+    const limit = `Com mais de um Instagram, no máximo ${CONTACT_LINKS_MAX_INSTAGRAMS} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
+    // O Instagram pessoal, o do archive se `archive`, o e-mail e `count` sites.
+    const withSites = (count: number, archive: boolean) => ({
+      ...site,
+      contact: {
+        ...site.contact,
+        archiveInstagram: archive ? site.contact.archiveInstagram : '',
+        studioInstagram: '',
+        sites: Array.from({ length: count }, (_, i) => ({
+          label: `Site ${i + 1}`,
+          url: `https://example.com/site_${i + 1}`,
+        })),
+      },
+    });
+    const contact = page.locator('[data-section="contact"]');
+    const add = contact.getByRole('button', { name: 'Adicionar site' });
+    const warning = contact.locator('[data-contacts-limit]');
+    const save = page.locator('[data-action="save"]');
+    const toast = page.locator('[data-toast]');
+
+    // Um Instagram, o e-mail e 4 sites: 6 contatos, cabe mais. Preencher o 2º Instagram chega aos
+    // 7 do limite menor: o botão desliga com o aviso dele; esvaziá-lo religa.
+    const sites = CONTACT_LINKS_MAX_INSTAGRAMS - 3;
+    await mockSiteApi(page, withSites(sites, false));
+    await page.goto('/admin/site');
+    await expect(add).toBeEnabled();
+    await expect(warning).toHaveCount(0);
+    const live = page.locator('[data-limit-live="contact"]');
+    const archive = contact.locator('[data-contact-field="archiveInstagram"]');
+    await archive.fill(site.contact.archiveInstagram);
+    await expect(archive).toBeFocused();
+    await expect(add).toBeDisabled();
+    await expect(warning).toHaveText(limit);
+    await expect(add).toHaveAttribute('aria-describedby', 'site-contacts-limit');
+    await expect(live).toHaveText(limit);
+    await archive.fill('');
+    await expect(archive).toBeFocused();
+    await expect(add).toBeEnabled();
+    await expect(warning).toHaveCount(0);
+    await expect(live).toHaveText('');
+
+    // Um `site.json` com dois Instagrams e 8 contatos: aviso e save recusado sem PUT; tirando um
+    // site, o save entra.
+    await page.unrouteAll();
+    const calls = await mockSiteApi(page, withSites(sites + 1, true));
+    await page.goto('/admin/site');
+    await expect(add).toBeDisabled();
+    await expect(warning).toHaveText(limit);
+    await page.locator('[data-field="about.footer.role-en"]').fill('Designer');
+    await save.click();
+    await expect(toast).toHaveText(limit);
+    await expect(toast).toHaveAttribute('data-state', 'error');
+    expect(calls.puts).toHaveLength(0);
+    await contact.getByRole('button', { name: `Tirar site ${sites + 1}` }).click();
+    await save.click();
+    await expect(toast).toContainText('Salvo no R2');
+    expect(calls.puts).toHaveLength(1);
+    const saved = calls.puts[0]?.body.contact as typeof site.contact | undefined;
+    expect(saved?.sites).toHaveLength(sites);
+    expect(saved?.archiveInstagram).toBe(site.contact.archiveInstagram);
   });
 
   test('edits the floating contact box data (#266)', async ({ page }) => {

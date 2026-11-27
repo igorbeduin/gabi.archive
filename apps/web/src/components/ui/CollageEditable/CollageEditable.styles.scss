@@ -864,3 +864,18 @@ $collage-hud-z-collapsed: 10000;
     width: 100%;
   }
 }
+
+// `object-fit: contain` na estrelinha, no chaveiro e nos dois rótulos (#604). A caixa de cada um
+// tem a proporção do arquivo, então `contain` pinta igual a `fill` (prova pixel a pixel na #604).
+// O motivo é o `image-size-responsive` do Lighthouse: ele mede a caixa antes da escala do
+// home-fit (`transform`), pede ~1,1× essa largura em pixels e acusa de baixa resolução imagens que
+// na tela têm ~3× os pixels necessários; imagens sem `fill` ficam fora da auditoria. Se uma regra
+// prender a altura de uma delas (hoje `height: auto`, a caixa segue o arquivo), o `contain`
+// deixaria faixas vazias, e o `home-image-object-fit.spec.ts` reprova (ver
+// `doc/performance/HOME-PERF.md`).
+.collage__star--right-gif.collage-editable img,
+.collage__chaveiro.collage-editable img[data-home-chaveiro],
+.collage__text--designer.collage-editable .starred-label__image,
+.collage__text--artista.collage-editable .starred-label__image {
+  object-fit: contain;
+}

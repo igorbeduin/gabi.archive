@@ -168,6 +168,62 @@ O HTML não traz `modulepreload`. Na hora do `import()` de um efeito, o ajudante
 `effects-deferred.spec.ts` reprova módulo de efeito no JS de saída da Home e do case, efeito
 baixado antes do `first-contentful-paint` e `modulepreload` do `rum-client`.
 
+## `image-size-responsive` e a escala da Home (#604)
+
+No celular, o `image-size-responsive` do Lighthouse reprovava a estrelinha, o chaveiro e os dois
+rótulos da Home: Best Practices 92 no laboratório e 96 na produção (PageSpeed de 26/11/2026, só a
+`estrelinha-587.webp`). Era falso positivo. O Lighthouse 13 toma como tamanho exibido o
+`img.width`, que é a caixa de layout **antes** do `transform` do home-fit, e busca o tamanho
+natural do `currentSrc` à parte. Com o DPR 1,75 arredondado para 1,5 e o fator 0,75 das imagens
+maiores que 64 px, ele pede 1,125 × a caixa sem escala (o "esperado" do relatório é 1,5 ×). Na
+tela, a Home está em escala 0,181, e cada imagem tem cerca de 3 × os pixels de que precisa.
+
+Medido no build de fixture, Chromium do Playwright, 412 × 823 com DPR 1,75 (o celular do
+Lighthouse), igual em `/` e `/en`:
+
+| Imagem servida | Na tela (`getBoundingClientRect`) | Caixa sem escala (`img.width`) | Pede o Lighthouse | Pede a tela (× 1,75) | Arquivo |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `estrelinha-587.webp` | 106,1 × 106,1 | 586 × 586 | 660 | 186 | 587 × 587 |
+| `chaveiro-540.webp` | 97,7 × 97,7 | 540 × 540 | 608 | 172 | 540 × 540 |
+| `rotulo-designer-200.webp` | 36,2 × 38,4 | 200 × 212 | 225 × 239 | 64 × 68 | 200 × 212 |
+| `rotulo-artista-205.webp` | 37,1 × 36,2 | 205 × 200 | 231 × 225 | 65 × 64 | 205 × 200 |
+
+Passar na auditoria com pixels custaria peso sem ganho visível: o 2x que já existe, no celular,
+levaria as quatro de 50,9 KB para 126,8 KB; variantes no mínimo do Lighthouse (660, 608, 225 e
+231 px), +6,9 KB, e ainda exigiriam um `sizes` maior que a peça. Na produção, o PageSpeed acusou
+só a estrelinha provavelmente porque o Lighthouse ordena as imagens por área e tem 5 s para buscar
+o tamanho natural; as que ficam sem tamanho saem da auditoria.
+
+**Regra adotada (decisão do dono na #604):** as quatro imagens têm `object-fit: contain`
+(`CollageEditable.styles.scss`, só nos seletores delas). O Lighthouse deixa de fora da auditoria
+toda imagem sem `object-fit: fill`, como já fazia com as pérolas e a polaroid, que tinham `contain`
+por layout. Como a caixa de cada uma tem a proporção do arquivo, o `contain` pinta igual ao
+`fill`. Na #604, a comparação pixel a pixel antes × depois cobriu `/` e `/en` em 12 viewports
+(desktop, tablet, celular e DPR 2), com a página parada (`prefers-reduced-motion`), depois do
+wheel que gira o chaveiro e inclina os rótulos (relógio do Playwright parado, `Math.random` com
+semente) e com o ponteiro sobre cada rótulo: 96 casos, todos com 0 pixel de diferença para uma
+captura do HEAD. A única variação foi a do halo do menu a 360 × 640, que também muda entre duas
+capturas do HEAD, abaixo das quatro imagens. A geometria e o resto do estilo computado de todas as
+imagens, na Home e nas outras rotas, não mudaram. Peso: 0 byte. O `sizes` continua coberto pelo
+`home-image-sizes.test.ts`.
+
+Lighthouse no build de fixture, mediana de 3 execuções: celular, `image-size-responsive` de
+reprovado para aprovado e BP de 92 para 96 em `/` e `/en` (sobra o `errors-in-console` do fixture;
+na produção, o esperado é 100). Performance, LCP e CLS ficaram dentro da variação da máquina (CLS 0
+nos dois); no desktop, o LCP da Home oscila entre ~1,2 s e ~2,1 s nos dois builds.
+
+**Quando o `contain` deixaria faixas.** Hoje as quatro imagens têm `height: auto` no
+`CollageEditable.styles.scss` (a estrelinha e o chaveiro) e no `StarredLabel.styles.scss` (o `.starred-label__image` dos rótulos):
+a largura vem da peça e a altura segue a proporção do arquivo carregado. Por isso, trocar o
+arquivo por um de outra proporção só muda a altura da caixa, como com `fill`, sem faixa nenhuma. A
+faixa só aparece se uma regra prender a altura de uma delas: `height` fixo, `max-height`,
+`aspect-ratio` ou estiramento em flex ou grid. Aí a caixa sai da proporção do arquivo, o `contain` deixa faixas vazias em vez de esticar, e o
+`home-image-object-fit.spec.ts` reprova quando a faixa passaria de 0,5 px de layout. A correção é
+voltar a `height: auto` ou ajustar a regra à proporção do arquivo. Não troque o `contain` por
+`fill` para o teste passar: o `fill` esticaria a arte e devolveria a reprovação do Lighthouse. Uma
+imagem nova dentro da escala da Home pode cair na mesma auditoria; ela leva o mesmo `contain`, com
+`height: auto`.
+
 ## Chrome DevTools MCP
 
 Not configured in this Cursor workspace. To add:

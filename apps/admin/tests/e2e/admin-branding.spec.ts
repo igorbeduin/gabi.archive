@@ -9,12 +9,23 @@ const SHOWCASE_DIR = join(
   '../../../../packages/catalog/db/showcase'
 );
 
+/** 1×1 PNG para os fundos de hover: a miniatura não depende do que existe no R2 (#646). */
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+);
+
 const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
 const dialog = (page: Page) => page.locator('[data-project-dialog]');
 
 test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
   test.beforeEach(async ({ page }) => {
     await mockCatalogApi(page);
+    // Os hovers do fixture vêm do próprio teste (#646): um que falha no R2 vira "Falha ao carregar"
+    // quando o erro chega, e se chegasse depois de o teste guardar as miniaturas, trocava um nó.
+    await page.route(/\/hover\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+    );
   });
 
   test('tabela com as quatro colunas, contador, R2 e Salvar', async ({ page }) => {
@@ -89,12 +100,43 @@ test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
   });
 
   test('digitar o título troca só a linha aberta, sem recriar o hover (#593)', async ({ page }) => {
+    // Abrir relê o case do R2 e, sem alteração na aba, redesenha a tabela de novo (#464). O case
+    // relido ganha uma imagem para o teste saber, pela linha, que esse redesenho já passou (#646).
+    const langartCase = JSON.parse(readFileSync(join(SHOWCASE_DIR, 'langart.json'), 'utf8'));
+    let reread = false;
+    await page.route('**/catalogs/showcase/langart.json*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          reread
+            ? { ...langartCase, media: [...langartCase.media, langartCase.media[0]] }
+            : langartCase
+        ),
+      })
+    );
     await page.goto('/admin/branding');
     const langart = rows(page).filter({ hasText: 'Langart' });
     await expect(langart).toBeVisible();
+    reread = true;
     await langart.locator('[data-action="select"]').click();
     await expect(dialog(page)).toBeVisible();
-    // Depois de abrir: abrir redesenha a tabela para marcar a linha.
+    // Guarda as miniaturas só depois dos dois redesenhos da abertura (a linha marcada e o case
+    // relido) e com todos os hovers carregados.
+    await expect(langart).toHaveClass(/is-selected/);
+    await expect(langart.locator('td').nth(2)).toHaveText('2 imagens');
+    const thumbImages = page.locator('[data-list] .data-table__thumb img');
+    await expect(thumbImages).toHaveCount(3);
+    await expect
+      .poll(() =>
+        thumbImages.evaluateAll((imgs) =>
+          imgs.every(
+            (img) =>
+              (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0
+          )
+        )
+      )
+      .toBe(true);
     const thumbs = await page.locator('[data-list] .data-table__thumb > *').elementHandles();
 
     const title = dialog(page).locator('[data-field="title"]');

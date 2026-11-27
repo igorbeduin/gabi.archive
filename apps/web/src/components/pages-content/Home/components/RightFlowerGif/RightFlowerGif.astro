@@ -16,6 +16,11 @@
  *
  * O poster é o `flores-poster.webp` recomprimido (`flores-poster-420.webp`, mesmo tamanho, #546),
  * dentro da compressão que o Lighthouse aceita para um WebP (`image-delivery-insight`).
+ *
+ * O poster sai com carregamento eager e `fetchpriority="high"` (#599): no celular ele é um dos
+ * elementos LCP da Home, junto com o chaveiro (`StarKeychain`), e com `loading="lazy"` o navegador
+ * só o pedia depois do layout (`lcp-discovery-insight` reprovava). Só a Home usa este componente;
+ * o `GifPlayback` em si não muda.
  */
 import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
 ---
@@ -25,7 +30,8 @@ import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
     src="/images/flores-poster-420.webp"
     data-gif-src="/images/flores.webp"
     alt="Flores"
-    loading="lazy"
+    fetchpriority="high"
+    loading="eager"
     draggable="false"
     data-home-right-flower
     width="420"

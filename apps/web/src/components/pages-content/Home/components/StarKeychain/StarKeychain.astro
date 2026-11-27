@@ -8,6 +8,9 @@
  *
  * Espelhado na horizontal como no Figma (#352). O espelho fica num invólucro, fora do `transform`
  * que o GSAP anima no `<img>`, e por isso o giro do scroll também sai espelhado.
+ *
+ * Carregamento eager e `fetchpriority="high"` (#599): no celular o chaveiro disputa o LCP da Home
+ * com o poster da flor (`RightFlowerGif`), e foi o LCP da `/en` no PageSpeed da produção.
  */
 import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 import { homeImageSizes } from '../HomeSection/home-fit';
@@ -20,6 +23,8 @@ import { homeImageSizes } from '../HomeSection/home-fit';
       srcset="/images/chaveiro-540.webp 540w, /images/chaveiro.webp 1080w"
       sizes={homeImageSizes(540)}
       alt="Chaveiro estrela"
+      fetchpriority="high"
+      loading="eager"
       width="540"
       height="540"
       data-home-chaveiro

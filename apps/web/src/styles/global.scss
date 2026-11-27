@@ -33,11 +33,18 @@ html {
     // Safari/Firefox (tamanho/hotspot). A palavra-chave depois do `var()` é o
     // cursor nativo de reserva. `/images` tem cache de um dia (`public/_headers`,
     // #546): desenho novo pede nome novo, não a troca no mesmo arquivo.
-    --cursor-gabi: url('/images/cursor.png') 2 0, url('/images/cursor.svg') 2 0;
-    --cursor-gabi-hand: url('/images/cursor-hand.png') 9 0, url('/images/cursor-hand.svg') 9 0;
-    --cursor-gabi-grab: url('/images/cursor-grab.png') 13 18, url('/images/cursor-grab.svg') 13 18;
-    --cursor-gabi-grabbing: url('/images/cursor-grabbing.png') 13 11, url('/images/cursor-grabbing.svg') 13 11;
+    // Só com um ponteiro fino (mouse, trackpad) os tokens existem (#602): no toque não há cursor
+    // para desenhar, e os PNG/SVG pedidos logo depois do CSS entravam no caminho do LCP no celular.
+    // Sem o token, o `cursor: var(--cursor-gabi), auto` é inválido no valor computado e o
+    // `cursor` volta a ser o herdado (`auto`).
     cursor: var(--cursor-gabi), auto;
+
+    @media (any-pointer: fine) {
+        --cursor-gabi: url('/images/cursor.png') 2 0, url('/images/cursor.svg') 2 0;
+        --cursor-gabi-hand: url('/images/cursor-hand.png') 9 0, url('/images/cursor-hand.svg') 9 0;
+        --cursor-gabi-grab: url('/images/cursor-grab.png') 13 18, url('/images/cursor-grab.svg') 13 18;
+        --cursor-gabi-grabbing: url('/images/cursor-grabbing.png') 13 11, url('/images/cursor-grabbing.svg') 13 11;
+    }
 }
 
 // Esta seta com `!important` vence qualquer `cursor` das folhas dos componentes:

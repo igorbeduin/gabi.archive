@@ -56,7 +56,9 @@ export function localizePath(pathname: string, locale: Locale): string {
 
 /** Home in any locale (`/`, `/en`, `/en/`). */
 export function isHomePath(pathname: string): boolean {
-  return stripLocale(pathname).replace(/\/+$/, '') === '';
+  // Só barras depois do idioma. Âncora nas duas pontas (#602): o `replace(/\/+$/, '')` de antes
+  // era quadrático num caminho como `/////…/a`, e esta função roda no SSR de toda página.
+  return /^\/*$/.test(stripLocale(pathname));
 }
 
 /**

@@ -413,6 +413,7 @@ test.describe('Menu da flor: halo pela cor da página e item atual invertido (#6
 test.describe('Nav Drawer disables the current-route item', () => {
   test('About item is not a link and uses the pink current halo when already on /about', async ({
     page,
+    isMobile,
   }) => {
     await page.goto('/about');
     await openDrawer(page);
@@ -427,8 +428,11 @@ test.describe('Nav Drawer disables the current-route item', () => {
     await expect(current).toHaveJSProperty('tabIndex', -1);
     await expect(current).not.toHaveAttribute('href');
     await expect(current).toHaveCSS('pointer-events', 'none');
-    // Seta do site (`--cursor-gabi`, o `default` do `global.scss`, #544), não a mão dos links.
-    await expect(current).toHaveCSS('cursor', /cursor\.png.*, auto$/);
+    // Seta do site (`--cursor-gabi`, o `default` do `global.scss`, #544), não a mão dos links. No
+    // toque não há cursor: os tokens só existem com um ponteiro fino (#602).
+    if (!isMobile) {
+      await expect(current).toHaveCSS('cursor', /cursor\.png.*, auto$/);
+    }
     await expect(current).toHaveCSS('opacity', '1');
     await expect(current).toHaveCSS('filter', 'none');
     // O estado atual não depende só da cor: 120% maior (#628).
@@ -443,7 +447,9 @@ test.describe('Nav Drawer disables the current-route item', () => {
 
     await expect(other).toHaveAttribute('href', '/archive');
     await expect(other).not.toHaveClass(/nav-drawer__link--current/);
-    await expect(other).toHaveCSS('cursor', /cursor-hand\.png.*, pointer$/);
+    if (!isMobile) {
+      await expect(other).toHaveCSS('cursor', /cursor-hand\.png.*, pointer$/);
+    }
     await expect(other).toHaveCSS('transform', 'none');
 
     const hrefs = await page

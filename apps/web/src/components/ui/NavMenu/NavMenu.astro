@@ -12,8 +12,14 @@
  * Os contornos saem do mesmo PNG por um filtro SVG (silhueta + letras), sem
  * outro arquivo de imagem. Sem halo no trigger: os halos ficam nos links.
  * O PNG de 512 px sai em WebP de 120 e 240 px, o tamanho do ícone em 1x e 2x (#546).
+ *
+ * Fora da Home a flor sai com `fetchpriority="high"` (#602): no celular ela é o LCP de
+ * `/colagens`, `/archive` e dos cases no laboratório (e de `/colagens` na produção), e sem a dica
+ * o navegador só a pedia depois dos scripts do `<head>` (`lcp-discovery-insight` reprovava). Na
+ * Home a flor fica escondida (M6-05) e não é LCP; lá as imagens com prioridade alta são as três
+ * da #599, e uma quarta anularia o efeito.
  */
-import { ui } from '../../../lib/i18n';
+import { isHomePath, ui } from '../../../lib/i18n';
 import { flowerVariantClass } from '../../../lib/nav-flower';
 import NavDrawer from '../NavDrawer/NavDrawer.astro';
 
@@ -26,6 +32,9 @@ interface Props {
 
 const { bgColor = 'light', currentHref } = Astro.props;
 const t = ui(Astro.locals.locale);
+// Só vale na primeira carga: o servidor renderiza a flor de novo a cada rota, mas o
+// `transition:persist` mantém o elemento da primeira carga (e a imagem já está em cache).
+const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
 ---
 
 <div class="nav-menu-wrapper">
@@ -43,6 +52,7 @@ const t = ui(Astro.locals.locale);
             alt=""
             width="120"
             height="107"
+            fetchpriority={flowerPriority}
             class="nav-trigger__icon"
         />
     </button>

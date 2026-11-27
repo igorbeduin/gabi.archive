@@ -43,6 +43,25 @@ describe('locale paths', () => {
     expect(isHomePath('/about')).toBe(false);
     expect(isHomePath('/en/about')).toBe(false);
   });
+
+  it('isHomePath: só barras depois do idioma é Home, o resto não', () => {
+    for (const path of ['/', '/en', '/en/', '//', '/en//', '']) {
+      expect(isHomePath(path), path).toBe(true);
+    }
+    for (const path of ['/archive', '/en/archive', '/archive/', '//a', '/english']) {
+      expect(isHomePath(path), path).toBe(false);
+    }
+  });
+
+  it('isHomePath é linear num caminho com milhares de barras (#602)', () => {
+    // O NavMenu chama isHomePath no SSR de toda página, com o caminho da URL. A regex antiga
+    // (`/\/+$/` sem âncora) era quadrática aqui: ~170 ms de CPU por requisição com 16 mil barras.
+    const path = `${'/'.repeat(16_000)}a`;
+    const start = performance.now();
+    expect(isHomePath(path)).toBe(false);
+    expect(isHomePath(`/en${path}`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(50);
+  });
 });
 
 describe('preferredLocale', () => {

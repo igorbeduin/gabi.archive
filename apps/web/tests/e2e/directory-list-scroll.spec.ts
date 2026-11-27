@@ -69,6 +69,20 @@ function endTolerance(browserName: string, height: number, step: number): number
   return browserName === 'chromium' ? 1 : Math.max((step - height) / 2, (height * 10) / 140) + 1;
 }
 
+/**
+ * Tira o filtro SVG do halo dos títulos (#638). Com o hover, a lista ganha `has-bg` e todos os
+ * títulos mostram o halo, um `feMorphology` por título. No Chromium do E2E, sem GPU, os quadros
+ * com os 9 halos em 1920 × 1080 levam ~0,85 s num worker só e ~6 s sob carga. Depois de um quadro
+ * de mais de 500 ms, o GSAP avança só 33 ms (`lagSmoothing`), então o fade de 0,3 s do fundo
+ * ficava abaixo de 1 no fim dos 5 s do `expect` (0,967 numa CI) ou, quando passava, os passos
+ * seguintes estouravam os 30 s do teste. O objeto destes testes é a rolagem da lista; o halo tem as
+ * próprias specs (`m6-06-portfolio-pages`, #527, com `has-bg`; `m6-03-global-components`, no hover
+ * e no foco do título), e o filtro, a `stacked-nav-label`.
+ */
+async function withoutHaloFilter(page: Page) {
+  await page.addStyleTag({ content: '.halo-title__halo { filter: none !important; }' });
+}
+
 const LISTS = [
   // `fits`: quantos cases cabem em qualquer tela do desktop; `step`: passo das linhas de 140 no
   // quadro do Figma.
@@ -130,6 +144,7 @@ test.describe('Listas maiores que a tela: só a lista rola (#469)', () => {
       }) => {
         await page.setViewportSize(viewport);
         await page.goto(list.path);
+        await withoutHaloFilter(page);
         await settlePage(page);
         const directory = page.locator('.directory');
         const rows = directory.locator(':scope > .video-hover-trigger');

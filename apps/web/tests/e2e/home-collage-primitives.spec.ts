@@ -1,3 +1,4 @@
+import { armAttributePulse } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -226,18 +227,25 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     page,
   }) => {
     await page.goto('/');
+    // O listener do wheel se liga no init da Home; um wheel antes dele não muda nada (#638). O
+    // `data-home-section-bound` sai do mesmo `tryInitHome`, síncrono, depois do listener; o
+    // `settleHome` inteiro esperaria também a rede ociosa, que este teste não usa.
+    await expect(page.locator('[data-home-section-bound="true"]').first()).toBeAttached();
 
     const home = page.locator('#home-container');
     await expect(home).toHaveAttribute('data-scrolling-down', 'false');
     await expect(home).toHaveAttribute('data-scrolling-up', 'false');
 
-    // Scroll down
+    // Cada flag fica `true` só por IDLE_MS (150 ms) depois do wheel. Sob carga, a primeira leitura
+    // de um `expect` chegava depois do fim do pulso e via `false` (#638). O pulso `true` → `false`
+    // é observado na própria página, armado antes do wheel (#329).
+    const scrollDown = await armAttributePulse(page, '#home-container', 'data-scrolling-down');
     await wheelEvent(page, 120);
-    await expect(home).toHaveAttribute('data-scrolling-down', 'true', { timeout: 2000 });
+    await scrollDown({ timeout: 5000 });
 
-    // Scroll up
+    const scrollUp = await armAttributePulse(page, '#home-container', 'data-scrolling-up');
     await wheelEvent(page, -120);
-    await expect(home).toHaveAttribute('data-scrolling-up', 'true', { timeout: 2000 });
+    await scrollUp({ timeout: 5000 });
   });
 
   test('retrato central usa o poster até o scroll decodificar', async ({ page }) => {

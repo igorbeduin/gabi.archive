@@ -114,6 +114,23 @@
     }
   }
 
+  // Halo estático (`staticHalo`, #649): o canvas desenhado pelo halo-title.ts fica dentro do
+  // `__halo` (que segue com a opacidade de sempre); pronto o canvas, o filtro ao vivo sai (o
+  // `!important` vence o `filter` inline) e o texto do halo some sem mudar a caixa.
+  &__static {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+  }
+
+  &[data-halo-static-ready] &__halo {
+    filter: none !important;
+
+    .dynamic-title {
+      visibility: hidden;
+    }
+  }
+
   &__fill {
     position: relative;
     z-index: 1;

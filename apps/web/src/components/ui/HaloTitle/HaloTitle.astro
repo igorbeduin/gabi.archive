@@ -73,6 +73,11 @@ interface Props {
    * Default `0.08em`.
    */
   popDashGap?: string | number;
+  /**
+   * Halo desenhado uma vez num canvas (no DPR do dispositivo) no lugar do filtro SVG ao vivo.
+   * Para títulos cujo halo pisca junto com outros (listas com `has-bg`, #649). Default `false`.
+   */
+  staticHalo?: boolean;
 }
 
 function toEmVar(value: string | number, fallbackEm: string): string {
@@ -101,6 +106,7 @@ const {
   popDashThickness = '0.04em',
   popDashLength = '0.12em',
   popDashGap = '0.08em',
+  staticHalo = false,
 } = Astro.props;
 
 // Avoid crypto.randomUUID — unavailable in Storybook Astro SSR renderer.
@@ -138,12 +144,16 @@ const titleProps = {
   style={layerVars}
   data-halo-title
   data-pop-on-hover={popOnHover ? '' : undefined}
+  data-halo-static={staticHalo ? '' : undefined}
 >
   {/*
     Filtro SVG por instância (sticker):
     SourceAlpha → dilate → (opcional) blur → threshold alpha → flood.
     O blur arredonda o kernel quadrado do dilate; o threshold devolve
     borda sólida. Radius/blur em px vêm do script (font-size × CSS vars).
+    A região abaixo (-100% / 300%) só vale até o script rodar: o
+    `haloFilterRegion` (halo-title.ts) a aperta ao raio + blur + a tinta que
+    vaza da caixa, para a GPU não filtrar nove vezes a área do título (#649).
 
     Ghost (popOnHover): SVG <path> com stroke-dasharray no perímetro da
     silhueta — halo-title.ts aplica o mesmo filter live via ctx.filter.

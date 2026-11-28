@@ -27,7 +27,7 @@
     "apps/web/src/components/ui/CollageEditable/collage-home-persist.ts": 1,
     "apps/web/src/components/ui/TextComposition/text-composition.ts": 1,
     "apps/web/src/components/ui/TiltOnScroll/tilt-on-scroll.ts": 1,
-    "apps/web/src/lib/halo-title.ts": 3,
+    "apps/web/src/lib/halo-title.ts": 2,
     "apps/web/src/lib/i18n.ts": 1,
     "apps/web/src/lib/pixel-trail.ts": 1,
     "apps/web/src/middleware.ts": 1,

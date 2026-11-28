@@ -33,7 +33,8 @@ const numberLabel =
     )}
     {/*
       Halo branco só no hover (global.scss): em repouso a camada de halo
-      fica invisível; no hover/focus aparece atrás do título.
+      fica invisível; no hover/focus aparece atrás do título. `staticHalo`: o
+      halo é um canvas desenhado uma vez, não o filtro ao vivo (#649).
     */}
     <HaloTitle
       text={title}
@@ -42,6 +43,7 @@ const numberLabel =
       preserveCase={true}
       haloColor="#ffffff"
       class="project-card__title"
+      staticHalo
     />
     {numberLabel && numberPosition === 'suffix' && (
       <span class="project-card__number" data-text={` ${numberLabel}`} aria-hidden="true">{` ${numberLabel}`}</span>

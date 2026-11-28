@@ -212,18 +212,43 @@ function measureLayoutFrame(fillEl: HTMLElement): LayoutFrame | null {
   };
 }
 
-/** Desenha `text` centrado na vertical da caixa `r` (px de tela), em px de layout. */
+/**
+ * Desenha `text` na caixa `r` (px de tela), em px de layout. Por padrão (ghost), centrado na
+ * vertical; com `alphabetic` (halo estático, #649), na linha de base que o DOM usa: a caixa do
+ * texto é a área de conteúdo (ascendente + descendente da fonte), centrada na linha.
+ */
 function fillGlyphAt(
   ctx: CanvasRenderingContext2D,
   text: string,
   r: DOMRect,
   frame: LayoutFrame,
-  pad: number
+  pad: number,
+  alphabetic = false
 ): void {
-  ctx.textBaseline = 'middle';
   const x = (r.left - frame.left) / frame.sx + pad;
-  const y = (r.top - frame.top + r.height / 2) / frame.sy + pad;
-  ctx.fillText(text, x, y);
+  if (!alphabetic) {
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, (r.top - frame.top + r.height / 2) / frame.sy + pad);
+    return;
+  }
+  ctx.textBaseline = 'alphabetic';
+  const m = ctx.measureText(text);
+  const ascent = m.fontBoundingBoxAscent;
+  const box = r.height / frame.sy;
+  const y =
+    (r.top - frame.top) / frame.sy + (box - (ascent + m.fontBoundingBoxDescent)) / 2 + ascent;
+  ctx.fillText(text, x, y + pad);
+}
+
+/**
+ * O caractere como o CSS o mostra (`text-transform`), para o canvas desenhar os mesmos glifos do
+ * DOM. `wordStart`: o caractere abre uma palavra (vale para `capitalize`).
+ */
+function transformedChar(ch: string, transform: string, wordStart: boolean): string {
+  if (transform === 'uppercase' || (transform === 'capitalize' && wordStart)) {
+    return ch.toLocaleUpperCase();
+  }
+  return transform === 'lowercase' ? ch.toLocaleLowerCase() : ch;
 }
 
 /**
@@ -236,12 +261,15 @@ function paintTitleSilhouette(
   ctx: CanvasRenderingContext2D,
   fillEl: HTMLElement,
   frame: LayoutFrame,
-  pad: number
+  pad: number,
+  alphabetic = false
 ): void {
   const parts = fillEl.querySelectorAll<HTMLElement>(
     '.dynamic-title__pixel, .dynamic-title__display'
   );
   ctx.fillStyle = '#000';
+  // Último caractere já visto: decide o começo de palavra do `capitalize` entre as partes.
+  let previous = '';
 
   for (const el of parts) {
     const text = el.textContent ?? '';
@@ -249,6 +277,8 @@ function paintTitleSilhouette(
       continue;
     }
     const cs = getComputedStyle(el);
+    const shown = (ch: string, before: string) =>
+      transformedChar(ch, cs.textTransform, before === '' || /\s/.test(before));
     ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
@@ -261,12 +291,15 @@ function paintTitleSilhouette(
     // Per-glyph Range boxes match CSS layout (letter-spacing, transforms).
     const textNode = el.firstChild;
     if (text.length === 1 || !textNode || textNode.nodeType !== Node.TEXT_NODE) {
-      fillGlyphAt(ctx, text, el.getBoundingClientRect(), frame, pad);
+      const glyphs = [...text].map((ch, i) => shown(ch, i === 0 ? previous : text[i - 1])).join('');
+      fillGlyphAt(ctx, glyphs, el.getBoundingClientRect(), frame, pad, alphabetic);
+      previous = text[text.length - 1];
       continue;
     }
 
     for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
+      const raw = text[i];
+      const ch = raw && shown(raw, i === 0 ? previous : text[i - 1]);
       if (!ch || ch === '\n') {
         continue;
       }
@@ -279,24 +312,34 @@ function paintTitleSilhouette(
       if (!r || r.width < 0.1) {
         continue;
       }
-      fillGlyphAt(ctx, ch, r, frame, pad);
+      fillGlyphAt(ctx, ch, r, frame, pad, alphabetic);
     }
+    previous = text[text.length - 1];
   }
 }
 
 /**
- * Run painted glyphs through the live HaloTitle SVG filter (same morph / blur /
- * threshold / flood instance as the pink sticker), then return a binary mask.
+ * Passa os glifos desenhados pelo mesmo filtro SVG ao vivo do HaloTitle (a mesma instância de
+ * dilate, blur, threshold e flood do halo). O canvas devolvido já tem o halo na cor do flood: é a
+ * imagem estática das listas (#649) e a base da máscara do ghost. `filtered` diz se o navegador
+ * aplicou o filtro: sem `ctx.filter` (Safari antes do 18), o canvas sai só com os glifos.
  */
-function rasterizeHaloSilhouetteMask(
+function rasterizeHaloCanvas(
   root: HTMLElement,
   fillEl: HTMLElement,
   frame: LayoutFrame,
   pad: number,
   scale: number,
   radius: number,
-  std: number
-): { mask: Uint8Array; cw: number; ch: number } | null {
+  std: number,
+  alphabetic = false
+): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  cw: number;
+  ch: number;
+  filtered: boolean;
+} | null {
   const filterEl = root.querySelector('filter');
   const morph = root.querySelector('feMorphology[data-halo-morph]');
   const blur = root.querySelector('feGaussianBlur[data-halo-blur]');
@@ -325,7 +368,7 @@ function rasterizeHaloSilhouetteMask(
   srcCtx.clearRect(0, 0, cw, ch);
   srcCtx.save();
   srcCtx.scale(scale, scale);
-  paintTitleSilhouette(srcCtx, fillEl, frame, pad);
+  paintTitleSilhouette(srcCtx, fillEl, frame, pad, alphabetic);
   srcCtx.restore();
 
   const out = document.createElement('canvas');
@@ -347,9 +390,12 @@ function rasterizeHaloSilhouetteMask(
     blur.setAttribute('stdDeviation', (std * scale).toFixed(2));
   }
 
+  let filtered = false;
   try {
     ctx.clearRect(0, 0, cw, ch);
     ctx.filter = `url(#${filterEl.id})`;
+    // Navegador sem suporte ignora a atribuição e o valor continua 'none'.
+    filtered = ctx.filter !== 'none';
     ctx.drawImage(src, 0, 0);
     ctx.filter = 'none';
   } finally {
@@ -361,6 +407,24 @@ function rasterizeHaloSilhouetteMask(
     }
   }
 
+  return { canvas: out, ctx, cw, ch, filtered };
+}
+
+/** Máscara binária da silhueta do halo (contorno do ghost). */
+function rasterizeHaloSilhouetteMask(
+  root: HTMLElement,
+  fillEl: HTMLElement,
+  frame: LayoutFrame,
+  pad: number,
+  scale: number,
+  radius: number,
+  std: number
+): { mask: Uint8Array; cw: number; ch: number } | null {
+  const raster = rasterizeHaloCanvas(root, fillEl, frame, pad, scale, radius, std);
+  if (!raster) {
+    return null;
+  }
+  const { ctx, cw, ch } = raster;
   const data = ctx.getImageData(0, 0, cw, ch).data;
   const mask = new Uint8Array(cw * ch);
   // Flood+composite sticker is opaque; tolerate slight AA on the perimeter.
@@ -368,6 +432,157 @@ function rasterizeHaloSilhouetteMask(
     mask[i] = data[p + 3] >= 128 ? 255 : 0;
   }
   return { mask, cw, ch };
+}
+
+/**
+ * Folga, em em do título, para a tinta dos glifos que sai da caixa do halo (`line-height: 1`:
+ * acentos como o de "Dragão" e descendentes passam da linha). Com 0,1 em os prints já saíam
+ * iguais aos da região antiga; 0,25 em fica com margem (#649).
+ */
+export const HALO_FILTER_INK_EM = 0.25;
+
+export type HaloFilterRegion = { x: string; y: string; width: string; height: string };
+
+/**
+ * Região do `<filter>` do halo (em `objectBoundingBox`, frações da caixa do `.halo-title__halo`),
+ * justa ao que o filtro desenha: a caixa mais o raio do dilate, 3σ do blur, a tinta que vaza e
+ * 2 px de antialiasing. A região antiga (`-100%` / `300%`, nove vezes a área do título) fazia a
+ * GPU processar o filtro numa superfície enorme a cada hover das listas (#649). Arredonda para
+ * fora, para nunca cortar a borda. `null` com a caixa vazia (título escondido): fica a região do
+ * SSR até o ResizeObserver sincronizar de novo.
+ */
+export function haloFilterRegion(
+  box: { width: number; height: number },
+  fontSize: number,
+  radius: number,
+  std: number
+): HaloFilterRegion | null {
+  if (!(box.width > 0 && box.height > 0)) {
+    return null;
+  }
+  const pad = radius + 3 * std + HALO_FILTER_INK_EM * fontSize + 2;
+  const down = (v: number) => (Math.floor(v * 1e4) / 1e4).toFixed(4);
+  const up = (v: number) => (Math.ceil(v * 1e4) / 1e4).toFixed(4);
+  return {
+    x: down(-pad / box.width),
+    y: down(-pad / box.height),
+    width: up(1 + (2 * pad) / box.width),
+    height: up(1 + (2 * pad) / box.height),
+  };
+}
+
+function syncFilterRegion(root: HTMLElement, fontSize: number, radius: number, std: number) {
+  const filterEl = root.querySelector('filter');
+  const haloEl = root.querySelector<HTMLElement>('.halo-title__halo');
+  if (!(filterEl instanceof SVGFilterElement) || !haloEl) {
+    return;
+  }
+  // Caixa de layout (offset*), sem o `transform: scale` da Home: a região é em espaço local.
+  const box = { width: haloEl.offsetWidth, height: haloEl.offsetHeight };
+  const region = haloFilterRegion(box, fontSize, radius, std);
+  if (!region) {
+    return;
+  }
+  // Só troca o que mudou: cada escrita invalida o filtro e repinta o halo.
+  for (const [name, value] of Object.entries(region)) {
+    if (filterEl.getAttribute(name) !== value) {
+      filterEl.setAttribute(name, value);
+    }
+  }
+}
+
+let staticHaloSupport: boolean | undefined;
+
+/**
+ * O halo estático precisa de `ctx.filter` (Safari antes do 18 não tem) e das métricas
+ * `fontBoundingBox*` do `measureText` (Firefox antes do 116 não tem): sem elas, fica o filtro ao
+ * vivo.
+ */
+function canDrawStaticHalo(): boolean {
+  if (staticHaloSupport === undefined) {
+    const probe = document.createElement('canvas').getContext('2d');
+    const metrics = probe?.measureText('x');
+    staticHaloSupport =
+      'filter' in CanvasRenderingContext2D.prototype &&
+      Number.isFinite(metrics?.fontBoundingBoxAscent) &&
+      Number.isFinite(metrics?.fontBoundingBoxDescent);
+  }
+  return staticHaloSupport;
+}
+
+/** Entradas do último desenho de cada halo estático; fora do DOM (revisão de segurança, #649). */
+const staticHaloKeys = new WeakMap<HTMLElement, string>();
+
+/** Volta ao filtro ao vivo: sem o canvas velho (o filtro o dilataria) e sem a marca de pronto. */
+function dropStaticHalo(root: HTMLElement, halo: HTMLElement | null): void {
+  halo?.querySelector('.halo-title__static')?.remove();
+  delete root.dataset.haloStaticReady;
+  staticHaloKeys.delete(root);
+}
+
+/**
+ * Halo estático (`data-halo-static`, títulos das listas, #649): desenha o halo uma vez, pelo
+ * mesmo filtro, num canvas no DPR do dispositivo e o mostra no lugar do filtro ao vivo. No hover
+ * com `has-bg` os três halos da lista trocam de opacidade juntos; com o filtro ao vivo, a GPU
+ * refazia o filtro de cada um a cada troca. Só redesenha quando caixa, posição na grade, fonte,
+ * raio, blur, threshold, cor, texto ou DPR mudam. Sem suporte ou sem canvas (falha ou caixa
+ * vazia), o filtro ao vivo continua valendo.
+ */
+function syncStaticHalo(
+  root: HTMLElement,
+  fontSize: number,
+  radius: number,
+  std: number,
+  threshold: number
+) {
+  if (!root.hasAttribute('data-halo-static') || !canDrawStaticHalo()) {
+    return;
+  }
+  const halo = root.querySelector<HTMLElement>('.halo-title__halo');
+  const fillEl = root.querySelector<HTMLElement>('.halo-title__fill');
+  const frame = fillEl ? measureLayoutFrame(fillEl) : null;
+  if (!halo || !fillEl || !frame) {
+    return;
+  }
+  const dpr = window.devicePixelRatio || 1;
+  // Canvas alinhado à grade de pixels no momento do desenho: a fração da posição do título vai
+  // para dentro do desenho, e o navegador não reamostra o canvas (borda borrada). A folga também
+  // é inteira em pixels de tela.
+  const fx = (frame.left * dpr - Math.floor(frame.left * dpr)) / dpr;
+  const fy = (frame.top * dpr - Math.floor(frame.top * dpr)) / dpr;
+  const color = getComputedStyle(root).getPropertyValue('--halo-color').trim();
+  const fonts = [...fillEl.querySelectorAll('.dynamic-title__pixel, .dynamic-title__display')]
+    .map((el) => getComputedStyle(el).fontFamily)
+    .join(',');
+  const key = [frame.width, frame.height, fx, fy, fontSize, radius, std, threshold, dpr, color]
+    .concat(fonts, fillEl.textContent ?? '')
+    .join('|');
+  if (staticHaloKeys.get(root) === key) {
+    return;
+  }
+  const pad = Math.ceil((radius + 3 * std + HALO_FILTER_INK_EM * fontSize + 2) * dpr) / dpr;
+  const snapped = { ...frame, left: frame.left - fx * frame.sx, top: frame.top - fy * frame.sy };
+  const raster = rasterizeHaloCanvas(root, fillEl, snapped, pad, dpr, radius, std, true);
+  if (!raster?.filtered) {
+    dropStaticHalo(root, halo);
+    return;
+  }
+  const { canvas, cw, ch } = raster;
+  canvas.className = 'halo-title__static';
+  canvas.setAttribute('aria-hidden', 'true');
+  // Tamanho CSS = backing store / DPR: um pixel do canvas por pixel de tela.
+  canvas.style.left = `${-pad - fx}px`;
+  canvas.style.top = `${-pad - fy}px`;
+  canvas.style.width = `${cw / dpr}px`;
+  canvas.style.height = `${ch / dpr}px`;
+  const previous = halo.querySelector('.halo-title__static');
+  if (previous) {
+    previous.replaceWith(canvas);
+  } else {
+    halo.append(canvas);
+  }
+  staticHaloKeys.set(root, key);
+  root.dataset.haloStaticReady = 'true';
 }
 
 type HaloLayoutParams = {
@@ -538,6 +753,8 @@ export function syncHaloTitle(root: HTMLElement): void {
     setThresholdMatrix(threshold, t);
   }
 
+  syncFilterRegion(root, fontSize, radius, std);
+
   if (flood instanceof SVGFEFloodElement) {
     const color =
       root.style.getPropertyValue('--halo-color').trim() ||
@@ -545,6 +762,8 @@ export function syncHaloTitle(root: HTMLElement): void {
       '#FDC5F6';
     flood.setAttribute('flood-color', color);
   }
+
+  syncStaticHalo(root, fontSize, radius, std, t);
 
   // --pop-offset-em is authored in em of the *title* size; resolve to px so
   // translateY does not use the root's inherited 16px font-size.
@@ -571,6 +790,7 @@ type HaloRo = ResizeObserver & { __haloObserved?: WeakSet<Element> };
 declare global {
   interface Window {
     __haloTitleRO?: HaloRo;
+    __haloDprWatch?: boolean;
   }
 }
 
@@ -606,7 +826,31 @@ function observeHaloTitles(): void {
   });
 }
 
+/**
+ * Troca de DPR (zoom, outra tela): os halos estáticos são redesenhados no DPR novo. O
+ * `matchMedia` só avisa a saída do DPR atual, então a escuta é refeita a cada troca. Uma vez por
+ * documento: sobrevive às View Transitions.
+ */
+function watchDevicePixelRatio(): void {
+  if (window.__haloDprWatch) {
+    return;
+  }
+  window.__haloDprWatch = true;
+  const arm = () => {
+    matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener(
+      'change',
+      () => {
+        syncAllHaloTitles();
+        arm();
+      },
+      { once: true }
+    );
+  };
+  arm();
+}
+
 export function initHaloTitles(): void {
+  watchDevicePixelRatio();
   const run = () => {
     syncAllHaloTitles();
     observeHaloTitles();

@@ -242,20 +242,33 @@ function fillGlyphAt(
 
 /**
  * O caractere como o CSS o mostra (`text-transform`), para o canvas desenhar os mesmos glifos do
- * DOM. `wordStart`: o caractere abre uma palavra (vale para `capitalize`).
+ * DOM, na língua do elemento (`lang`). `wordStart`: o caractere abre uma palavra (vale para
+ * `capitalize`). Aqui só o espaço em branco separa palavras; hífen, apóstrofo e pontuação não
+ * (o CSS usa a segmentação de palavras da língua).
  */
-function transformedChar(ch: string, transform: string, wordStart: boolean): string {
-  if (transform === 'uppercase' || (transform === 'capitalize' && wordStart)) {
-    return ch.toLocaleUpperCase();
+function transformedChar(
+  ch: string,
+  transform: string,
+  wordStart: boolean,
+  lang: string | undefined
+): string {
+  const upper = transform === 'uppercase' || (transform === 'capitalize' && wordStart);
+  if (!upper && transform !== 'lowercase') {
+    return ch;
   }
-  return transform === 'lowercase' ? ch.toLocaleLowerCase() : ch;
+  try {
+    return upper ? ch.toLocaleUpperCase(lang) : ch.toLocaleLowerCase(lang);
+  } catch {
+    // `lang` inválido (RangeError): sem locale, em vez de cortar o desenho de todos os títulos.
+    return upper ? ch.toLocaleUpperCase() : ch.toLocaleLowerCase();
+  }
 }
 
 /**
- * Paint title glyphs into a canvas in CSS-px space (caller may ctx.scale).
- * Uses layout boxes from the live fill layer so kerning/pixel offset match.
- * Multi-glyph spans are drawn glyph-by-glyph via Range rects to honor CSS
- * letter-spacing the same way the HTML halo does.
+ * Desenha os glifos do título num canvas, em px de CSS (quem chama pode usar `ctx.scale`). Usa as
+ * caixas de layout da camada de tinta, para o kerning e o deslocamento da letra pixelada baterem.
+ * Os spans de vários glifos são desenhados glifo a glifo pelas caixas de `Range`, que já incluem o
+ * `letter-spacing` do CSS, como no halo em HTML.
  */
 function paintTitleSilhouette(
   ctx: CanvasRenderingContext2D,
@@ -277,35 +290,40 @@ function paintTitleSilhouette(
       continue;
     }
     const cs = getComputedStyle(el);
+    const lang = el.closest('[lang]')?.getAttribute('lang') || undefined;
     const shown = (ch: string, before: string) =>
-      transformedChar(ch, cs.textTransform, before === '' || /\s/.test(before));
+      transformedChar(ch, cs.textTransform, before === '' || /\s/.test(before), lang);
     ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    // Do not set ctx.letterSpacing when drawing per-glyph — Range rects
-    // already include CSS letter-spacing.
+    // Sem `ctx.letterSpacing` no desenho glifo a glifo: as caixas de `Range` já incluem o
+    // `letter-spacing` do CSS.
     if ('letterSpacing' in ctx) {
       (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
     }
 
-    // Per-glyph Range boxes match CSS layout (letter-spacing, transforms).
+    // Caixas de `Range` por glifo, iguais às do layout do CSS (letter-spacing, transforms). O texto
+    // anda por code point (`[...text]`); o `Range`, por code unit (`raw.length`).
+    const chars = [...text];
     const textNode = el.firstChild;
-    if (text.length === 1 || !textNode || textNode.nodeType !== Node.TEXT_NODE) {
-      const glyphs = [...text].map((ch, i) => shown(ch, i === 0 ? previous : text[i - 1])).join('');
+    if (chars.length === 1 || !textNode || textNode.nodeType !== Node.TEXT_NODE) {
+      const glyphs = chars.map((ch, i) => shown(ch, i === 0 ? previous : chars[i - 1])).join('');
       fillGlyphAt(ctx, glyphs, el.getBoundingClientRect(), frame, pad, alphabetic);
-      previous = text[text.length - 1];
+      previous = chars[chars.length - 1];
       continue;
     }
 
-    for (let i = 0; i < text.length; i++) {
-      const raw = text[i];
-      const ch = raw && shown(raw, i === 0 ? previous : text[i - 1]);
-      if (!ch || ch === '\n') {
+    let offset = 0;
+    for (const [i, raw] of chars.entries()) {
+      const start = offset;
+      offset += raw.length;
+      const ch = shown(raw, i === 0 ? previous : chars[i - 1]);
+      if (ch === '\n') {
         continue;
       }
       const range = document.createRange();
-      range.setStart(textNode, i);
-      range.setEnd(textNode, i + 1);
+      range.setStart(textNode, start);
+      range.setEnd(textNode, offset);
       const rects = range.getClientRects();
       range.detach?.();
       const r = rects[0];
@@ -314,15 +332,15 @@ function paintTitleSilhouette(
       }
       fillGlyphAt(ctx, ch, r, frame, pad, alphabetic);
     }
-    previous = text[text.length - 1];
+    previous = chars[chars.length - 1];
   }
 }
 
 /**
  * Passa os glifos desenhados pelo mesmo filtro SVG ao vivo do HaloTitle (a mesma instância de
  * dilate, blur, threshold e flood do halo). O canvas devolvido já tem o halo na cor do flood: é a
- * imagem estática das listas (#649) e a base da máscara do ghost. `filtered` diz se o navegador
- * aplicou o filtro: sem `ctx.filter` (Safari antes do 18), o canvas sai só com os glifos.
+ * imagem estática das listas (#649) e a base da máscara do ghost. `source` é o canvas só com os
+ * glifos, para quem precisa conferir que o filtro desenhou (`haloFilterAreas`).
  */
 function rasterizeHaloCanvas(
   root: HTMLElement,
@@ -338,7 +356,7 @@ function rasterizeHaloCanvas(
   ctx: CanvasRenderingContext2D;
   cw: number;
   ch: number;
-  filtered: boolean;
+  source: CanvasRenderingContext2D;
 } | null {
   const filterEl = root.querySelector('filter');
   const morph = root.querySelector('feMorphology[data-halo-morph]');
@@ -379,9 +397,9 @@ function rasterizeHaloCanvas(
     return null;
   }
 
-  // Scale filter kernel to the hi-res canvas so user-space radius matches CSS px
-  // when the source glyphs are painted at `scale`. Restore immediately after
-  // draw so the visible pink halo never keeps the scaled attrs.
+  // O kernel do filtro acompanha a escala do canvas, para o raio em espaço do usuário valer px de
+  // CSS com os glifos desenhados em `scale`. Os atributos voltam logo depois do desenho, para o
+  // halo visível nunca ficar com eles escalados.
   const prevRadius = morph.getAttribute('radius');
   const prevStd =
     blur instanceof SVGFEGaussianBlurElement ? blur.getAttribute('stdDeviation') : null;
@@ -390,12 +408,9 @@ function rasterizeHaloCanvas(
     blur.setAttribute('stdDeviation', (std * scale).toFixed(2));
   }
 
-  let filtered = false;
   try {
     ctx.clearRect(0, 0, cw, ch);
     ctx.filter = `url(#${filterEl.id})`;
-    // Navegador sem suporte ignora a atribuição e o valor continua 'none'.
-    filtered = ctx.filter !== 'none';
     ctx.drawImage(src, 0, 0);
     ctx.filter = 'none';
   } finally {
@@ -407,7 +422,32 @@ function rasterizeHaloCanvas(
     }
   }
 
-  return { canvas: out, ctx, cw, ch, filtered };
+  return { canvas: out, ctx, cw, ch, source: srcCtx };
+}
+
+/** Pixels com alpha ≥ 128 (a parte opaca do desenho). */
+function opaqueArea(ctx: CanvasRenderingContext2D, width: number, height: number): number {
+  const data = ctx.getImageData(0, 0, width, height).data;
+  let area = 0;
+  for (let p = 3; p < data.length; p += 4) {
+    if (data[p] >= 128) {
+      area++;
+    }
+  }
+  return area;
+}
+
+/**
+ * Parte opaca dos glifos e do resultado. O filtro desenhou de fato se o resultado passou os glifos:
+ * o dilate sempre cresce a silhueta. A string de `ctx.filter` não prova nada: sem suporte, a
+ * atribuição vira uma propriedade comum e a leitura devolve o `url(#…)`; e há navegador que aceita
+ * o `url()` sem desenhar o filtro SVG (sai só com os glifos pretos, ou vazio).
+ */
+function haloFilterAreas(raster: NonNullable<ReturnType<typeof rasterizeHaloCanvas>>) {
+  return {
+    glyphs: opaqueArea(raster.source, raster.cw, raster.ch),
+    drawn: opaqueArea(raster.ctx, raster.cw, raster.ch),
+  };
 }
 
 /** Máscara binária da silhueta do halo (contorno do ghost). */
@@ -427,7 +467,7 @@ function rasterizeHaloSilhouetteMask(
   const { ctx, cw, ch } = raster;
   const data = ctx.getImageData(0, 0, cw, ch).data;
   const mask = new Uint8Array(cw * ch);
-  // Flood+composite sticker is opaque; tolerate slight AA on the perimeter.
+  // O flood com o composite sai opaco; o limiar tolera o antialiasing da borda.
   for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
     mask[i] = data[p + 3] >= 128 ? 255 : 0;
   }
@@ -493,6 +533,9 @@ function syncFilterRegion(root: HTMLElement, fontSize: number, radius: number, s
 
 let staticHaloSupport: boolean | undefined;
 
+/** Conta os `loadingdone` do `document.fonts`: troca de fonte com a mesma largura muda a chave. */
+let fontLoadEpoch = 0;
+
 /**
  * O halo estático precisa de `ctx.filter` (Safari antes do 18 não tem) e das métricas
  * `fontBoundingBox*` do `measureText` (Firefox antes do 116 não tem): sem elas, fica o filtro ao
@@ -513,6 +556,12 @@ function canDrawStaticHalo(): boolean {
 /** Entradas do último desenho de cada halo estático; fora do DOM (revisão de segurança, #649). */
 const staticHaloKeys = new WeakMap<HTMLElement, string>();
 
+/**
+ * Chave do último desenho que falhou em cada título: a mesma chave não tenta de novo (o raster e as
+ * duas leituras de pixels custam caro justo nos navegadores que já pagam o filtro ao vivo).
+ */
+const staticHaloFailed = new WeakMap<HTMLElement, string>();
+
 /** Volta ao filtro ao vivo: sem o canvas velho (o filtro o dilataria) e sem a marca de pronto. */
 function dropStaticHalo(root: HTMLElement, halo: HTMLElement | null): void {
   halo?.querySelector('.halo-title__static')?.remove();
@@ -521,58 +570,72 @@ function dropStaticHalo(root: HTMLElement, halo: HTMLElement | null): void {
 }
 
 /**
- * Halo estático (`data-halo-static`, títulos das listas, #649): desenha o halo uma vez, pelo
- * mesmo filtro, num canvas no DPR do dispositivo e o mostra no lugar do filtro ao vivo. No hover
- * com `has-bg` os três halos da lista trocam de opacidade juntos; com o filtro ao vivo, a GPU
- * refazia o filtro de cada um a cada troca. Só redesenha quando caixa, posição na grade, fonte,
- * raio, blur, threshold, cor, texto ou DPR mudam. Sem suporte ou sem canvas (falha ou caixa
- * vazia), o filtro ao vivo continua valendo.
+ * O título que pode ter halo estático agora, com a caixa medida; `null` deixa o filtro ao vivo.
+ * Sem suporte no meio da página (outro título viu o filtro não desenhar), o canvas que ficou seria
+ * de uma chave velha, e o título volta ao filtro ao vivo. Sob `transform: scale` (sx, sy ≠ 1), o
+ * desenho em px de layout não bateria com a tela, e também.
  */
-function syncStaticHalo(
-  root: HTMLElement,
-  fontSize: number,
-  radius: number,
-  std: number,
-  threshold: number
-) {
-  if (!root.hasAttribute('data-halo-static') || !canDrawStaticHalo()) {
-    return;
+function staticHaloTarget(root: HTMLElement) {
+  if (!root.hasAttribute('data-halo-static')) {
+    return null;
   }
   const halo = root.querySelector<HTMLElement>('.halo-title__halo');
+  if (!canDrawStaticHalo()) {
+    if (root.dataset.haloStaticReady) {
+      dropStaticHalo(root, halo);
+    }
+    return null;
+  }
   const fillEl = root.querySelector<HTMLElement>('.halo-title__fill');
   const frame = fillEl ? measureLayoutFrame(fillEl) : null;
   if (!halo || !fillEl || !frame) {
-    return;
+    return null;
   }
-  const dpr = window.devicePixelRatio || 1;
-  // Canvas alinhado à grade de pixels no momento do desenho: a fração da posição do título vai
-  // para dentro do desenho, e o navegador não reamostra o canvas (borda borrada). A folga também
-  // é inteira em pixels de tela.
-  const fx = (frame.left * dpr - Math.floor(frame.left * dpr)) / dpr;
-  const fy = (frame.top * dpr - Math.floor(frame.top * dpr)) / dpr;
+  if (Math.abs(frame.sx - 1) > 1e-3 || Math.abs(frame.sy - 1) > 1e-3) {
+    dropStaticHalo(root, halo);
+    return null;
+  }
+  return { halo, fillEl, frame };
+}
+
+/** Fração de pixel de tela em `v` (px de CSS), para alinhar o canvas à grade. */
+const pixelFraction = (v: number, dpr: number) => (v * dpr - Math.floor(v * dpr)) / dpr;
+
+/** Chave do desenho: tudo o que muda o canvas (caixa, grade, fonte, filtro, cor, texto, DPR). */
+function staticHaloKey(root: HTMLElement, fillEl: HTMLElement, values: number[]): string {
   const color = getComputedStyle(root).getPropertyValue('--halo-color').trim();
   const fonts = [...fillEl.querySelectorAll('.dynamic-title__pixel, .dynamic-title__display')]
     .map((el) => getComputedStyle(el).fontFamily)
     .join(',');
-  const key = [frame.width, frame.height, fx, fy, fontSize, radius, std, threshold, dpr, color]
-    .concat(fonts, fillEl.textContent ?? '')
-    .join('|');
-  if (staticHaloKeys.get(root) === key) {
-    return;
+  return [...values, color, fonts, fontLoadEpoch, fillEl.textContent ?? ''].join('|');
+}
+
+/**
+ * Recusa o desenho e guarda a chave que falhou. Com glifos e sem crescimento, o navegador não
+ * desenha o filtro SVG no canvas: nenhum título do documento vai conseguir, e o halo estático é
+ * desligado de vez.
+ */
+function rejectStaticHalo(root: HTMLElement, halo: HTMLElement, key: string, glyphs: number): void {
+  if (glyphs > 0) {
+    staticHaloSupport = false;
   }
-  const pad = Math.ceil((radius + 3 * std + HALO_FILTER_INK_EM * fontSize + 2) * dpr) / dpr;
-  const snapped = { ...frame, left: frame.left - fx * frame.sx, top: frame.top - fy * frame.sy };
-  const raster = rasterizeHaloCanvas(root, fillEl, snapped, pad, dpr, radius, std, true);
-  if (!raster?.filtered) {
-    dropStaticHalo(root, halo);
-    return;
-  }
+  dropStaticHalo(root, halo);
+  staticHaloFailed.set(root, key);
+}
+
+/** Põe o canvas no `__halo`, um pixel do canvas por pixel de tela, no lugar do anterior. */
+function placeStaticCanvas(
+  halo: HTMLElement,
+  raster: NonNullable<ReturnType<typeof rasterizeHaloCanvas>>,
+  left: number,
+  top: number,
+  dpr: number
+): void {
   const { canvas, cw, ch } = raster;
   canvas.className = 'halo-title__static';
   canvas.setAttribute('aria-hidden', 'true');
-  // Tamanho CSS = backing store / DPR: um pixel do canvas por pixel de tela.
-  canvas.style.left = `${-pad - fx}px`;
-  canvas.style.top = `${-pad - fy}px`;
+  canvas.style.left = `${left}px`;
+  canvas.style.top = `${top}px`;
   canvas.style.width = `${cw / dpr}px`;
   canvas.style.height = `${ch / dpr}px`;
   const previous = halo.querySelector('.halo-title__static');
@@ -581,6 +644,59 @@ function syncStaticHalo(
   } else {
     halo.append(canvas);
   }
+}
+
+/**
+ * Halo estático (`data-halo-static`, títulos das listas, #649): desenha o halo uma vez, pelo
+ * mesmo filtro, num canvas no DPR do dispositivo e o mostra no lugar do filtro ao vivo. No hover
+ * com `has-bg` os três halos da lista trocam de opacidade juntos; com o filtro ao vivo, a GPU
+ * refazia o filtro de cada um a cada troca. Só redesenha quando caixa, posição na grade, fonte,
+ * raio, blur, threshold, cor, texto, DPR ou fonte carregada (`fontLoadEpoch`) mudam. Sem suporte
+ * ou sem canvas (falha ou caixa vazia), o filtro ao vivo continua valendo; uma falha só é tentada
+ * de novo com outra chave.
+ */
+function syncStaticHalo(
+  root: HTMLElement,
+  fontSize: number,
+  radius: number,
+  std: number,
+  threshold: number
+) {
+  const target = staticHaloTarget(root);
+  if (!target) {
+    return;
+  }
+  const { halo, fillEl, frame } = target;
+  const dpr = window.devicePixelRatio || 1;
+  // Canvas alinhado à grade de pixels no momento do desenho: a fração da posição do título vai
+  // para dentro do desenho, e o navegador não reamostra o canvas (borda borrada). A folga também
+  // é inteira em pixels de tela.
+  const fx = pixelFraction(frame.left, dpr);
+  const fy = pixelFraction(frame.top, dpr);
+  const key = staticHaloKey(root, fillEl, [
+    frame.width,
+    frame.height,
+    fx,
+    fy,
+    fontSize,
+    radius,
+    std,
+    threshold,
+    dpr,
+  ]);
+  if (staticHaloKeys.get(root) === key || staticHaloFailed.get(root) === key) {
+    return;
+  }
+  const pad = Math.ceil((radius + 3 * std + HALO_FILTER_INK_EM * fontSize + 2) * dpr) / dpr;
+  const snapped = { ...frame, left: frame.left - fx * frame.sx, top: frame.top - fy * frame.sy };
+  const raster = rasterizeHaloCanvas(root, fillEl, snapped, pad, dpr, radius, std, true);
+  const areas = raster ? haloFilterAreas(raster) : { glyphs: 0, drawn: 0 };
+  if (!raster || !(areas.glyphs > 0 && areas.drawn > areas.glyphs)) {
+    rejectStaticHalo(root, halo, key, areas.glyphs);
+    return;
+  }
+  staticHaloFailed.delete(root);
+  placeStaticCanvas(halo, raster, -pad - fx, -pad - fy, dpr);
   staticHaloKeys.set(root, key);
   root.dataset.haloStaticReady = 'true';
 }
@@ -791,6 +907,7 @@ declare global {
   interface Window {
     __haloTitleRO?: HaloRo;
     __haloDprWatch?: boolean;
+    __haloFontWatch?: boolean;
   }
 }
 
@@ -849,8 +966,44 @@ function watchDevicePixelRatio(): void {
   arm();
 }
 
+/** Nome de família de fonte comparável: sem aspas, sem espaços nas pontas, em minúsculas. */
+const familyName = (family: string) =>
+  family
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .toLowerCase();
+
+/**
+ * Fonte carregada depois do desenho: se for uma família dos títulos estáticos, a chave muda e eles
+ * são redesenhados. Uma vez por documento.
+ */
+function watchFontLoads(): void {
+  if (window.__haloFontWatch || !document.fonts) {
+    return;
+  }
+  window.__haloFontWatch = true;
+  document.fonts.addEventListener('loadingdone', (event) => {
+    const loaded = new Set(
+      ((event as FontFaceSetLoadEvent).fontfaces ?? []).map((face) => familyName(face.family))
+    );
+    const used = document.querySelectorAll(
+      '[data-halo-static] .dynamic-title__pixel, [data-halo-static] .dynamic-title__display'
+    );
+    const relevant = [...used].some((el) =>
+      getComputedStyle(el)
+        .fontFamily.split(',')
+        .some((family) => loaded.has(familyName(family)))
+    );
+    if (relevant) {
+      fontLoadEpoch++;
+    }
+    syncAllHaloTitles();
+  });
+}
+
 export function initHaloTitles(): void {
   watchDevicePixelRatio();
+  watchFontLoads();
   const run = () => {
     syncAllHaloTitles();
     observeHaloTitles();

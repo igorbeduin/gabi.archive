@@ -309,11 +309,13 @@ test.describe('Conteúdo e redesenho do halo estático (#649)', () => {
     );
 
     // O Chromium não avisa o `matchMedia` nem dispara `resize` quando o DPR muda por CDP (só o
-    // zoom de verdade avisa). O teste guarda os ouvintes de `(resolution: …)` que a página registra
-    // e os chama depois da troca, como o navegador faria.
+    // zoom de verdade avisa). O teste guarda os ouvintes de `(resolution: …)` que a página registra,
+    // com a query de cada um, e os chama depois da troca, como o navegador faria.
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => {
-        const store = window as unknown as { __dprListeners: EventListener[] };
+        const store = window as unknown as {
+          __dprListeners: { query: string; listener: EventListener }[];
+        };
         store.__dprListeners = [];
         const original = window.matchMedia.bind(window);
         window.matchMedia = (query: string) => {
@@ -322,7 +324,7 @@ test.describe('Conteúdo e redesenho do halo estático (#649)', () => {
             const add = list.addEventListener.bind(list);
             list.addEventListener = ((type: string, listener: EventListener, options?: never) => {
               if (type === 'change') {
-                store.__dprListeners.push(listener);
+                store.__dprListeners.push({ query, listener });
               }
               add(type, listener, options);
             }) as typeof list.addEventListener;
@@ -333,11 +335,22 @@ test.describe('Conteúdo e redesenho do halo estático (#649)', () => {
     });
 
     test('/branding: o canvas é redesenhado no DPR novo', async ({ page }) => {
+      type Store = { __dprListeners: { query: string; listener: EventListener }[] };
+      const queries = () =>
+        page.evaluate(() =>
+          (window as unknown as Store).__dprListeners.map(({ query }) => ({
+            query,
+            matches: matchMedia(query).matches,
+          }))
+        );
       await page.setViewportSize({ width: 1920, height: 1080 });
       await page.goto('/branding');
       await settlePage(page);
       await expect(page.locator(STATIC_HALO)).toHaveCount(3);
       const before = await firstCanvasWidth(page);
+      // A página escuta a saída do DPR atual (1), e a query bate antes da troca.
+      expect(await queries()).toEqual([{ query: '(resolution: 1dppx)', matches: true }]);
+
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: 1920,
@@ -346,19 +359,150 @@ test.describe('Conteúdo e redesenho do halo estático (#649)', () => {
         mobile: false,
       });
       await expect.poll(() => page.evaluate(() => window.devicePixelRatio)).toBe(2);
-      const notified = await page.evaluate(() => {
-        const store = window as unknown as { __dprListeners: EventListener[] };
-        const listeners = store.__dprListeners.splice(0);
-        for (const listener of listeners) {
+      // Depois da troca, a mesma query deixa de bater: é aí que o navegador avisaria.
+      expect(await queries()).toEqual([{ query: '(resolution: 1dppx)', matches: false }]);
+      await page.evaluate(() => {
+        for (const { listener } of (window as unknown as Store).__dprListeners.splice(0)) {
           listener(new Event('change'));
         }
-        return listeners.length;
       });
-      expect(notified, 'ouvinte de troca de DPR').toBeGreaterThan(0);
       await expect.poll(() => firstCanvasWidth(page)).toBeGreaterThan(before * 1.9);
       for (const halo of await readStaticHalos(page)) {
         expect(Math.abs((halo.backing?.[0] ?? 0) - (halo.css?.[0] ?? 0) * 2)).toBeLessThan(1);
       }
+      // E a página volta a escutar, agora a saída do DPR novo.
+      expect(await queries()).toEqual([{ query: '(resolution: 2dppx)', matches: true }]);
     });
+  });
+});
+
+/** Estado de volta ao filtro ao vivo de cada título da lista. */
+async function readLiveFallback(page: Page) {
+  return page.locator('.video-hover-trigger [data-halo-title]').evaluateAll((roots) =>
+    roots.map((root) => ({
+      ready: root.hasAttribute('data-halo-static-ready'),
+      canvas: root.querySelector('.halo-title__static') !== null,
+      filter: getComputedStyle(root.querySelector('.halo-title__halo') as Element).filter,
+      textVisibility: getComputedStyle(
+        root.querySelector('.halo-title__halo .dynamic-title') as Element
+      ).visibility,
+    }))
+  );
+}
+
+/** Todos os títulos da lista com o filtro ao vivo: sem canvas, sem marca e o texto do halo visível. */
+async function expectLiveFilter(page: Page) {
+  const states = await readLiveFallback(page);
+  expect(states).toHaveLength(3);
+  for (const state of states) {
+    expect(state.ready).toBe(false);
+    expect(state.canvas).toBe(false);
+    expect(state.filter).toMatch(/^url\(/);
+    expect(state.textVisibility).toBe('visible');
+  }
+}
+
+// #649: sem o que o halo estático precisa, ou quando o desenho falha, fica o filtro SVG ao vivo.
+test.describe('Halo estático: volta ao filtro ao vivo (#649)', () => {
+  test.skip(({ isMobile }) => isMobile, 'as listas do desktop');
+
+  test('sem ctx.filter (Safari antes do 18), fica o filtro ao vivo', async ({ page }) => {
+    await page.addInitScript(() => {
+      delete (CanvasRenderingContext2D.prototype as { filter?: string }).filter;
+    });
+    await page.goto('/branding');
+    await settlePage(page);
+    await expect
+      .poll(() => page.evaluate(() => 'filter' in CanvasRenderingContext2D.prototype))
+      .toBe(false);
+    // O script sincroniza no `fonts.ready` e de novo em 100 e 400 ms: a região justa prova que rodou.
+    await expect
+      .poll(async () =>
+        page.locator('.video-hover-trigger [data-halo-title] filter').first().getAttribute('width')
+      )
+      .not.toContain('%');
+    await expectLiveFilter(page);
+  });
+
+  test('sem fontBoundingBoxAscent (Firefox antes do 116), fica o filtro ao vivo', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      delete (TextMetrics.prototype as { fontBoundingBoxAscent?: number }).fontBoundingBoxAscent;
+    });
+    await page.goto('/branding');
+    await settlePage(page);
+    await expect
+      .poll(async () =>
+        page.locator('.video-hover-trigger [data-halo-title] filter').first().getAttribute('width')
+      )
+      .not.toContain('%');
+    await expectLiveFilter(page);
+  });
+
+  test('com um ctx.filter que aceita o url() e não desenha, fica o filtro ao vivo', async ({
+    page,
+  }) => {
+    // O valor é guardado e devolvido, mas o filtro nunca chega ao desenho: o canvas sairia só com
+    // os glifos pretos. As leituras de pixels são contadas: a falha não pode ser refeita a cada sync.
+    await page.addInitScript(() => {
+      const counter = window as unknown as { __pixelReads: number };
+      counter.__pixelReads = 0;
+      const getImageData = CanvasRenderingContext2D.prototype.getImageData;
+      CanvasRenderingContext2D.prototype.getImageData = function (
+        this: CanvasRenderingContext2D,
+        ...args: Parameters<typeof getImageData>
+      ) {
+        counter.__pixelReads++;
+        return getImageData.apply(this, args);
+      } as typeof getImageData;
+      const values = new WeakMap<object, string>();
+      Object.defineProperty(CanvasRenderingContext2D.prototype, 'filter', {
+        configurable: true,
+        get() {
+          return values.get(this) ?? 'none';
+        },
+        set(value: string) {
+          values.set(this, value);
+        },
+      });
+    });
+    await page.goto('/branding');
+    await settlePage(page);
+    await expect
+      .poll(async () =>
+        page.locator('.video-hover-trigger [data-halo-title] filter').first().getAttribute('width')
+      )
+      .not.toContain('%');
+    await expectLiveFilter(page);
+
+    // Novos syncs com a mesma chave (o `loadingdone` sem fonte dos títulos sincroniza na hora, sem
+    // mudar a chave): nenhuma leitura de pixels a mais.
+    const reads = () =>
+      page.evaluate(() => (window as unknown as { __pixelReads: number }).__pixelReads);
+    const before = await reads();
+    expect(before).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      for (let i = 0; i < 3; i++) {
+        document.fonts.dispatchEvent(new Event('loadingdone'));
+      }
+    });
+    expect(await reads()).toBe(before);
+    await expectLiveFilter(page);
+  });
+
+  test('um redesenho que falha tira o canvas velho e volta ao filtro ao vivo', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/branding');
+    await settlePage(page);
+    await expect(page.locator(STATIC_HALO)).toHaveCount(3);
+    // Depois do primeiro desenho, o `drawImage` deixa de desenhar: no redesenho do resize (pelo
+    // ResizeObserver), o resultado não cresce sobre os glifos, e a conferência de pixels recusa.
+    await page.evaluate(() => {
+      CanvasRenderingContext2D.prototype.drawImage = () => {};
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.locator(STATIC_HALO)).toHaveCount(0);
+    await expectLiveFilter(page);
   });
 });

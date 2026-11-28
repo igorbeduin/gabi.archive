@@ -11,9 +11,11 @@ interface Props {
   description?: string;
   /** Ignored — kept so existing pages can pass the old Layout API. */
   bgColor?: string;
+  /** Liga os Guias no menu lateral (#380). */
+  guides?: boolean;
 }
 
-const { title, description = 'Painel de mídia — gabi.archive' } = Astro.props;
+const { title, description = 'Painel de mídia — gabi.archive', guides = false } = Astro.props;
 
 const mediaBaseUrl = getMediaBaseUrl();
 const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+$/, '');
@@ -39,7 +41,7 @@ const section = adminSectionOf(Astro.url.pathname);
         JS ele fica escondido, mas sem JS o admin não carrega nem salva quadro nenhum. */}
     <p class="admin-beta-notice" data-beta-notice role="status" hidden>{BETA_ADMIN_NOTICE}</p>
     <div class="admin-app">
-      <AdminNav />
+      <AdminNav guides={guides} />
       <main id="main-content" class="admin-shell">
         <slot />
       </main>

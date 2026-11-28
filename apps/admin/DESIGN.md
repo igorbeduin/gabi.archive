@@ -22,6 +22,7 @@ Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do 
 | `$admin-text-muted` | `#5f5f5a` | Texto secundário, rótulos dos grupos do menu |
 | `$admin-text-pink` | `#a3134d` | Texto rosa: avisos, links, "Apagar", "Ver site" |
 | `$admin-text-ok` | `#1f7a3a` | Estado bom ("R2 conectado") |
+| `$admin-ok-bg` | `#e3f2e7` | Fundo da faixa "Pronto." dos Guias (#380) |
 | `$admin-border-field` | `#8a8a85` | Borda de campo (>= 3:1 contra o branco) |
 | `$admin-divider` / `$admin-divider-soft` | `#c9c9c3` / `#e2e2de` | Divisórias |
 | `$admin-accent` | `#e8528a` (`$color-accent`) | Rosa da marca (ver regra abaixo) |
@@ -63,7 +64,7 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 
 ## Regras
 
-- **Rosa da marca só como estrela e marcação.** `$admin-accent` é a estrela "★" antes do texto do Salvar (rosa sobre o preto, 5,66:1; decorativa, fora do nome acessível) e a cor da caixa de seleção da tabela. Fora da estrela do Salvar, nunca é cor de texto.
+- **Rosa da marca só como estrela e marcação.** `$admin-accent` é a estrela "★" antes do texto do Salvar (rosa sobre o preto, 5,66:1; decorativa, fora do nome acessível), a cor da caixa de seleção da tabela e o anel do passo atual dos Guias (#380, pedido pela issue). Fora da estrela do Salvar, nunca é cor de texto.
 - **Texto rosa sobre fundo claro é sempre `#a3134d`** (`$admin-text-pink`, >= 7:1 sobre o branco).
 - **Salvar preto**: fundo `$admin-ink`, texto branco, raio de 2px, a estrela rosa antes do texto, como o botão "contato.exe" do site. Desabilitado, a opacidade de sempre.
 - **Item ativo do menu não depende só da cor:** bold, a estrela preta do site (`/images/estrela.png`, 16 × 15px) à esquerda, o rótulo girado -2deg e `aria-current="page"`. O hover levanta o rótulo 2px, sem transição com `prefers-reduced-motion: reduce`; o item ativo não levanta (fica girado e parado, como no protótipo aprovado: ele já é a tela aberta).
@@ -115,6 +116,10 @@ Clicar numa linha abre a peça num **modal** (`<dialog>` com `showModal()`): no 
 - `@ui/DataTable/DataTable.astro` (a caixa com rolagem horizontal, focável) + `@lib/data-table` (`dataTableMarkup`: `<caption>`, `<th scope="col">` e a linha de vazio; e a lógica comum dos quadros em tabela: `countListChanges`, `saveLabel`, `unsavedLabel`, `positionLabel`, `neighborId`). As classes `data-table__row`, `__check`, `__num`, `__missing`, `__none` e a coluna Peça (`__piece`, `__thumb`, `__name`, `__id`; `__thumb--contain` mostra a peça inteira, `__thumb--wide` é a miniatura 80 × 50 do hover) valem para qualquer tabela. O `pieceCellMarkup` recebe a variante da miniatura e a linha de baixo (o id, por padrão); sem miniatura, a célula fica só com o texto (Faixa da Música).
 - `@lib/table-board` liga o que os quadros em tabela fazem igual no DOM (#464): o aviso de ponta de Anterior/Próxima diz o substantivo do quadro (`stepInDialog`: peça, projeto ou faixa); e `bindBrokenImageFallback` troca a imagem quebrada da tabela e do modal por "Falha ao carregar".
 - O quadro em tabela usa `board--table`, `board__main` (a coluna da tabela) e `board__statusbar` (a barra fixa do pé, com o R2 e as alterações), e o toast em popover (`popover="manual"`), que o `showToast` sobe acima do modal.
+
+## Guias do Acervo (#380)
+
+Só no Acervo (`AdminLayout` com `guides`). O botão "Guias" é a pílula dos botões (`board__btn`), fixa no pé do menu, acima de "Ver site", com o selo das pendências (sem data + sem inglês, as contagens dos filtros) no preto do Salvar. Aberto, o cartão (folha sem borda, raio do papel, sombra dos cartões) ocupa o lugar dos links do menu; em tela estreita, flutua no canto de baixo. Com um guia ativo e o modal aberto, o cartão sobe para a camada de cima (popover), no mesmo lugar, **só** quando cabe inteiro na altura da tela (lá ele é inerte e não rola), o retângulo dele não cruza o do `<dialog>` e o navegador tem a Popover API (uma regra só, por geometria, sem breakpoint: o modal de 560px centrado cruza o cartão do menu abaixo de ~992px de largura, como no tablet em retrato e no celular deitado). Quando não sobe, o cartão fica atrás do fundo e o passo aparece na **faixa do modal**: o `<p class="guide-live">` no alto do modal, em bold, com "Passo N de M: o que fazer", do qual o JS tira o `.visually-hidden`. Ela fica grudada no topo da área que rola (`position: sticky`, fundo da folha, `z-index: 1`, para o botão desabilitado que rola por baixo não pintar por cima; a fita adesiva do modal tem `z-index: 2` e continua por cima dela), e essa área ganha `scroll-padding-top` com a altura dela, para o campo focado não ficar escondido. Em tela estreita, o cartão fixo no rodapé ganha um espaço do mesmo tamanho no fim da página (`--guide-pad`, medido no JS), para as últimas peças e a barra do pé não ficarem só atrás dele. A faixa é também a região viva do passo com o modal aberto (o resto da página fica inerte); com o modal fechado, a região viva é a do menu, fora do cartão. O cartão é medido de novo a cada mudança de tamanho da janela (um quadro por vez). Passo feito: marcador verde com ✓; passo atual: número em `$admin-text-pink`, texto em bold e `aria-current="step"`. O controle do passo atual recebe `box-shadow: 0 0 0 3px $admin-accent` (o foco é `outline` e continua visível); a regra fica no fim do `dashboard.scss`, depois das folhas da tabela e do modal. Cartão montado com nós do DOM, sem HTML cru; nada é guardado. Lógica pura em `src/lib/archive-guide.ts`; DOM em `src/lib/archive-guide-ui.ts`.
 
 ## Colagens (#411)
 

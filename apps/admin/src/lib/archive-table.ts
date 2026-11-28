@@ -9,6 +9,9 @@ import { storedText } from './board-ui';
 
 export type ArchiveFilter = 'all' | 'no-date' | 'no-client' | 'no-en';
 
+/** Título com que "Nova peça" cria a peça; o guia de peça nova não o conta como escrito (#380). */
+export const NEW_PIECE_TITLE = 'Nova peça';
+
 /** Os botões de filtro; `id` e `label` entram crus no markup, por isso só constantes (#458). */
 export const ARCHIVE_FILTERS = [
   { id: 'all', label: 'Todas' },

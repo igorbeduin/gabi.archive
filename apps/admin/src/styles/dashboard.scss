@@ -215,6 +215,193 @@ $admin-beta-notice-wrapped-height: calc(
   height: 12px;
 }
 
+.admin-nav__links[hidden] {
+  display: none;
+}
+
+// --- Guias (#380): botão no pé do menu e cartão de passos no lugar dos links ---
+// O botão é a pílula dos outros botões (`board__btn`); o selo, o preto do Salvar.
+
+.admin-nav__guides {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $admin-space-2;
+  margin-top: auto;
+}
+
+.admin-nav__guides + .admin-nav__site {
+  margin-top: 0;
+}
+
+.admin-nav__badge {
+  min-width: 1.5rem;
+  padding: 0 $admin-space-2;
+  border-radius: 999px;
+  background: $admin-ink;
+  color: $admin-on-ink;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-nav__badge[hidden] {
+  display: none;
+}
+
+// Cartão (#541): folha sem borda, raio do papel e a sombra dos cartões.
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-3;
+  padding: $admin-space-4;
+  border: 0;
+  border-radius: $admin-paper-radius;
+  background: $admin-sheet;
+  box-shadow: $admin-shadow-paper;
+  color: $admin-text;
+}
+
+.guide[hidden] {
+  display: none;
+}
+
+// Com o modal aberto, o cartão sobe para a camada de cima no mesmo lugar (popover, acima do
+// fundo escurecido). As medidas vêm do lugar dele no menu, medidas antes de subir; ele só sobe
+// quando cabe inteiro na tela, então não precisa de `max-height` nem de rolagem.
+.guide:popover-open {
+  position: fixed;
+  inset: auto;
+  top: var(--guide-top);
+  left: var(--guide-left);
+  width: var(--guide-width);
+  margin: 0;
+}
+
+.guide__progress {
+  font-size: 0.8rem;
+  color: $admin-text-muted;
+}
+
+.guide__progress:empty {
+  display: none;
+}
+
+.guide__title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.guide__tasks,
+.guide__steps {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-2;
+  list-style: none;
+}
+
+// Cada tarefa é um papel com o traço dos botões, não uma pílula: o texto tem duas linhas.
+.guide__task {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-1;
+  width: 100%;
+  min-height: $admin-target;
+  padding: $admin-space-2 $admin-space-3;
+  border: $admin-line-ink solid $admin-text;
+  border-radius: $admin-paper-radius;
+  background: $admin-sheet;
+  color: $admin-text;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide__task:hover {
+  background: color-mix(in srgb, var(--admin-section) $admin-mix-row-hover, $admin-sheet);
+}
+
+.guide__task-name {
+  font-weight: 700;
+}
+
+.guide__task-desc,
+.guide__task-count,
+.guide__hint {
+  font-size: 0.85rem;
+  color: $admin-text-muted;
+}
+
+.guide__task-count {
+  color: $admin-text-pink;
+}
+
+.guide__step {
+  display: flex;
+  gap: $admin-space-2;
+  font-size: 0.95rem;
+}
+
+.guide__marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: $admin-line-ink solid $admin-border-field;
+  border-radius: 50%;
+  font-size: 0.8rem;
+}
+
+.guide__step.is-done .guide__marker {
+  border-color: $admin-text-ok;
+  background: $admin-text-ok;
+  color: $admin-sheet;
+}
+
+// Passo atual: o número em `#a3134d` (#380), além do bold e de `aria-current`.
+.guide__step.is-current .guide__marker {
+  border-color: $admin-text-pink;
+  color: $admin-text-pink;
+  font-weight: 700;
+}
+
+.guide__hint {
+  display: block;
+  margin-top: $admin-space-1;
+}
+
+.guide__done {
+  padding: $admin-space-2 $admin-space-3;
+  border-radius: $admin-paper-radius;
+  background: $admin-ok-bg;
+  color: $admin-text-ok;
+}
+
+// Faixa do passo no alto do modal, quando o cartão não sobe (o JS tira o `.visually-hidden`),
+// grudada no topo da área que rola, para não sumir quando a ficha rola. `z-index: 1`: sem ele, o
+// que rola por baixo e cria contexto de empilhamento (o botão desabilitado, com `opacity`) pinta
+// por cima dela; a fita do modal tem `z-index: 2` e continua por cima. O Chromium gruda a faixa
+// dentro do padding da área que rola: o `top` e a margem negativos a levam até a borda, e o
+// padding de cima a tira de baixo da fita.
+.guide-live:not(.visually-hidden) {
+  position: sticky;
+  top: -$admin-space-4;
+  z-index: 1;
+  margin: (-$admin-space-4) 0 $admin-space-3;
+  padding: $admin-space-5 0 $admin-space-2;
+  background: $admin-sheet;
+  font-weight: 700;
+}
+
+.guide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $admin-space-2;
+}
+
 .admin-shell {
   min-height: calc(100dvh - var(--admin-notice-h, 0px));
   min-width: 0;
@@ -832,6 +1019,27 @@ $admin-beta-notice-wrapped-height: calc(
     font-size: 2.3rem;
   }
 
+  .admin-nav__guides {
+    margin-top: 0;
+  }
+
+  // Menu empilhado: o cartão do guia flutua no canto de baixo, sem cobrir a lista inteira. Com o
+  // modal aberto ele cruza o modal e não sobe: o passo vira a faixa do alto do modal.
+  .guide {
+    position: fixed;
+    right: $admin-space-4;
+    bottom: $admin-space-4;
+    left: $admin-space-4;
+    z-index: 10;
+    max-height: 60dvh;
+    overflow: auto;
+  }
+
+  // Espaço do tamanho do cartão no fim da página (medido no JS): nada fica só atrás dele.
+  .admin-app {
+    padding-bottom: var(--guide-pad);
+  }
+
   .board {
     height: auto;
     min-height: calc(100dvh - 4rem - var(--admin-notice-h, 0px));
@@ -965,3 +1173,10 @@ $admin-beta-notice-wrapped-height: calc(
 @include meta.load-css('../components/ui/DataTable/DataTable.styles');
 @include meta.load-css('../components/ui/AdminDialog/AdminDialog.styles');
 
+// Controle do passo atual: anel rosa por fora (#380). É `box-shadow`, e o foco é `outline`: um
+// não apaga o outro. Fica depois das folhas da tabela e do modal para vencer a sombra de papel da
+// caixa da tabela (mesma especificidade). A issue pede este rosa: é a exceção à regra "rosa da
+// marca só como estrela e marcação" do DESIGN.md.
+.is-guide-target {
+  box-shadow: 0 0 0 3px $admin-accent;
+}

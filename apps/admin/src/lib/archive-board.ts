@@ -37,6 +37,8 @@ import {
   removeExtraImage,
   syncDescriptionCount,
 } from '@lib/archive-extras';
+import { guideTask } from '@lib/archive-guide';
+import { type ArchiveGuide, mountArchiveGuide } from '@lib/archive-guide-ui';
 import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
@@ -45,6 +47,7 @@ import {
   deletePiecesLabel,
   isArchiveFilter,
   matchesArchiveFilter,
+  NEW_PIECE_TITLE,
   selectedLabel,
 } from '@lib/archive-table';
 import {
@@ -231,6 +234,10 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   /** O que o último save deixou para o próximo refazer (`RetryPending`). */
   let retryPending: RetryPending = 'none';
   const bulkSelected = new Set<string>();
+  /** Guias do Acervo (#380); montados no fim, depois do que o `snapshot` lê. */
+  let guide: ArchiveGuide | null = null;
+  /** A última carga do catálogo falhou (os Guias dizem isso em vez de "carregando"). */
+  let loadFailed = false;
 
   const listEl = requireEl(root, '[data-list]');
   const filtersEl = requireEl(root, '[data-filters]');
@@ -244,6 +251,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     dialogBodyEl.innerHTML = '';
     renderList();
     focusRow(listEl, back);
+    guide?.sync();
   });
   const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
   const saveStatus = requireEl(root, '[data-save-status]');
@@ -341,7 +349,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     return archiveRowMarkup(item, position, id === selectedId, bulkSelected.has(id));
   }
 
-  /** Tudo o que depende da lista: tabela, filtros, seleção em lote e Salvar. */
+  /** Tudo o que depende da lista: tabela, filtros, seleção em lote, Salvar e o guia. */
   function refresh() {
     renderList();
     syncAfterList();
@@ -351,6 +359,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     syncFilters();
     syncBulkBar();
     syncSaveState();
+    guide?.sync();
   }
 
   /**
@@ -401,6 +410,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       openerId = id;
       dialog.open();
     }
+    guide?.sync();
   }
 
   function removePieces(ids: string[]) {
@@ -441,6 +451,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     selectedId = next;
     renderDialog(action);
     renderList();
+    guide?.sync();
   }
 
   function addPiece() {
@@ -452,7 +463,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     const item: ArchiveItem = {
       id,
       key: 'archive/pending.jpg',
-      title: 'Nova peça',
+      title: NEW_PIECE_TITLE,
       date: String(new Date().getFullYear()),
       width: 1,
       height: 1,
@@ -531,6 +542,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     retryPending = retry ?? retryPending;
     saving = false;
     syncSaveState();
+    guide?.sync();
   }
 
   async function replaceFile(item: ArchiveItem, file: File) {
@@ -608,12 +620,14 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       baseVersion = await documentVersion(raw);
       janitor.reset({ archive: manifest });
       retryPending = 'none';
+      loadFailed = false;
       setR2Status(r2StatusEl, true);
       refresh();
     } catch {
       manifest = null;
       baseline = null;
       selectedId = null;
+      loadFailed = true;
       setR2Status(r2StatusEl, false);
       renderLoadError();
     }
@@ -764,6 +778,44 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   if (searchInput instanceof HTMLInputElement) {
     searchInput.value = '';
   }
+
+  /** Abre a primeira peça visível do filtro que o guia ligou (o "Abrir uma" dos Guias). */
+  function openFirstOf(next: ArchiveFilter) {
+    filter = next;
+    refresh();
+    const first = visibleIds()[0];
+    if (first) {
+      openPiece(first);
+    } else {
+      toast('Nenhuma peça para abrir neste filtro.', 'error');
+    }
+  }
+
+  guide = mountArchiveGuide(root, {
+    snapshot: () =>
+      manifest && baseline
+        ? {
+            manifest,
+            baseline,
+            selectedId,
+            changes: changeCount(),
+            // Salvando conta como pendente: o `baseline` muda antes do reindex terminar, e um
+            // `sync` nessa janela não pode dar o guia por pronto.
+            savePending: saving || retryPending !== 'none',
+            dialogOpen: dialog.isOpen,
+          }
+        : null,
+    loadFailed: () => loadFailed,
+    onStart: (task) => {
+      const taskFilter = guideTask(task).filter;
+      if (taskFilter) {
+        filter = taskFilter;
+        refresh();
+      }
+    },
+    openPiece,
+    openFirst: (task) => openFirstOf(guideTask(task).filter ?? 'all'),
+  });
 
   bindBrokenImageFallback(listEl);
   bindBrokenImageFallback(dialogBodyEl);

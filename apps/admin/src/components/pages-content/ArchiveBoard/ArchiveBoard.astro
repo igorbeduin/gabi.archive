@@ -40,6 +40,9 @@ import DataTable from '@ui/DataTable/DataTable.astro';
   </div>
 
   <AdminDialog labelledby={ARCHIVE_DIALOG_TITLE_ID} data-piece-dialog>
+    {/* Passo dos Guias (#380) com o modal aberto: região viva (o resto da página fica inerte) e,
+        quando o cartão não sobe, a faixa visível, grudada no topo da área que rola. */}
+    <p class="guide-live visually-hidden" role="status" data-guide-live-dialog></p>
     <div data-dialog-body></div>
   </AdminDialog>
 

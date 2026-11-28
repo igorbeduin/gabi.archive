@@ -16,13 +16,14 @@
   box-shadow: $admin-shadow-sheet;
 }
 
-// Fita adesiva: decorativa, centrada no topo e girada.
+// Fita adesiva: decorativa, centrada no topo e girada. `z-index: 2`: por cima da faixa do passo
+// dos Guias (#380), que gruda no topo da ficha com `z-index: 1`.
 .admin-dialog::before {
   content: '';
   position: absolute;
   top: -$admin-space-2;
   left: 50%;
-  z-index: 1;
+  z-index: 2;
   width: $admin-tape-width;
   height: $admin-tape-height;
   background: color-mix(in srgb, var(--admin-section) $admin-mix-tape, transparent);

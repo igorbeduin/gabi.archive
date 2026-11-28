@@ -3,16 +3,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { fulfillTinyImage, getOnly } from './fixtures/read-route';
 
 const SHOWCASE_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
   '../../../../packages/catalog/db/showcase'
-);
-
-/** 1×1 PNG para os fundos de hover: a miniatura não depende do que existe no R2 (#646). */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
 );
 
 const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
@@ -23,9 +18,7 @@ test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
     await mockCatalogApi(page);
     // Os hovers do fixture vêm do próprio teste (#646): um que falha no R2 vira "Falha ao carregar"
     // quando o erro chega, e se chegasse depois de o teste guardar as miniaturas, trocava um nó.
-    await page.route(/\/hover\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, (route) =>
-      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
-    );
+    await page.route(/\/hover\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, fulfillTinyImage);
   });
 
   test('tabela com as quatro colunas, contador, R2 e Salvar', async ({ page }) => {
@@ -104,16 +97,19 @@ test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
     // relido ganha uma imagem para o teste saber, pela linha, que esse redesenho já passou (#646).
     const langartCase = JSON.parse(readFileSync(join(SHOWCASE_DIR, 'langart.json'), 'utf8'));
     let reread = false;
-    await page.route('**/catalogs/showcase/langart.json*', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          reread
-            ? { ...langartCase, media: [...langartCase.media, langartCase.media[0]] }
-            : langartCase
-        ),
-      })
+    await page.route(
+      '**/catalogs/showcase/langart.json*',
+      getOnly((route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            reread
+              ? { ...langartCase, media: [...langartCase.media, langartCase.media[0]] }
+              : langartCase
+          ),
+        })
+      )
     );
     await page.goto('/admin/branding');
     const langart = rows(page).filter({ hasText: 'Langart' });
@@ -176,8 +172,15 @@ test.describe('Admin Branding (/admin/branding), tabela + modal (#412)', () => {
     // O case da Leticia no R2; a "outra aba" troca o título em inglês depois de a tabela carregar.
     const leticia = JSON.parse(readFileSync(join(SHOWCASE_DIR, 'leticia-piercer.json'), 'utf8'));
     let served = leticia;
-    await page.route('**/catalogs/showcase/leticia-piercer.json*', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(served) })
+    await page.route(
+      '**/catalogs/showcase/leticia-piercer.json*',
+      getOnly((route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(served),
+        })
+      )
     );
     await page.goto('/admin/branding');
     await expect(rows(page).nth(1)).toHaveAttribute('data-item', 'leticia-piercer');

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { fulfillTinyImage, getOnly, TINY_PNG } from './fixtures/read-route';
 import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
@@ -16,12 +17,6 @@ interface Writes {
   uploads: Upload[];
   puts: Record<string, unknown>;
 }
-
-/** 1×1 PNG. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 function parseUpload(body: string): Upload {
   const key = body.match(/name="key"\r\n\r\n([^\r\n]+)/)?.[1] ?? '';
@@ -40,8 +35,9 @@ async function openBoard(page: Page, path: string): Promise<Writes> {
   });
   await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
   // O case público vem do R2; aqui fica sem documento remoto.
-  await page.route('**/catalogs/showcase/*.json*', (route) =>
-    route.fulfill({ status: 404, body: '' })
+  await page.route(
+    '**/catalogs/showcase/*.json*',
+    getOnly((route) => route.fulfill({ status: 404, body: '' }))
   );
   const capturePut = async (route: import('@playwright/test').Route) => {
     if (route.request().method() === 'PUT') {
@@ -71,9 +67,7 @@ test.describe('Admin still upload (#41, #196)', () => {
     const writes = await openBoard(page, '/admin');
     // A prévia pede ao R2 o arquivo recém-enviado: sem resposta, o fallback de imagem
     // quebrada troca o <picture> antes da conferência das <source> (corrida no teste).
-    await page.route(/\/archive\/[^/?#]+\.(webp|png)(\?.*)?$/, (route) =>
-      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
-    );
+    await page.route(/\/archive\/[^/?#]+\.(webp|png)(\?.*)?$/, fulfillTinyImage);
     const id = await page
       .locator('[data-list] [data-action="select"]')
       .first()

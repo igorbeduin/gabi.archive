@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * #415 — regressão da #461 no case de Trabalhos: o save grava todos os cases da lista, e um PUT
@@ -135,11 +136,14 @@ test('Trabalhos: ordem dos blocos editada durante um PUT lento é a que fica gra
   const writes = await mockWrites(page, holds);
   // O R2 do Djs Gostosas: o fixture até o primeiro PUT, depois o último documento gravado.
   // Registrada depois do mock: o Playwright tenta primeiro a rota mais recente.
-  await page.route('**/catalogs/showcase/djs-gostosas.json*', (route) =>
-    route.fulfill({
-      ...ok,
-      body: JSON.stringify(lastPut(writes.cases, 'djs-gostosas')?.body ?? djsCase),
-    })
+  await page.route(
+    '**/catalogs/showcase/djs-gostosas.json*',
+    getOnly((route) =>
+      route.fulfill({
+        ...ok,
+        body: JSON.stringify(lastPut(writes.cases, 'djs-gostosas')?.body ?? djsCase),
+      })
+    )
   );
   await page.goto('/admin/trabalhos');
 

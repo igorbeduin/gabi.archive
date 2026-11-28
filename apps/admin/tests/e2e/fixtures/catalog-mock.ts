@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page, Route } from '@playwright/test';
+import { getOnly } from './read-route';
 
 const MANIFESTS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -39,11 +40,7 @@ function catalogNameFromUrl(url: string): string | null {
   return null;
 }
 
-async function fulfillShowcase(route: Route): Promise<void> {
-  if (route.request().method() !== 'GET') {
-    await route.continue();
-    return;
-  }
+const fulfillShowcase = getOnly(async (route: Route) => {
   const file = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
   const path = join(MANIFESTS_DIR, 'showcase', file);
   if (!/^[\w-]+\.json$/.test(file) || !existsSync(path)) {
@@ -55,7 +52,7 @@ async function fulfillShowcase(route: Route): Promise<void> {
     contentType: 'application/json',
     body: readFileSync(path, 'utf8'),
   });
-}
+});
 
 /** Intercept public R2 manifests and the authenticated catalog API with local JSON. */
 export async function mockCatalogApi(
@@ -64,12 +61,7 @@ export async function mockCatalogApi(
 ): Promise<void> {
   const manifests = { ...loadLocalManifests(), ...overrides };
 
-  const fulfillCatalog = async (route: Route) => {
-    if (route.request().method() !== 'GET') {
-      await route.continue();
-      return;
-    }
-
+  const fulfillCatalog = getOnly(async (route: Route) => {
     const name = catalogNameFromUrl(route.request().url());
     if (!name || !(name in manifests)) {
       await route.fulfill({
@@ -85,7 +77,7 @@ export async function mockCatalogApi(
       contentType: 'application/json',
       body: JSON.stringify(manifests[name]),
     });
-  };
+  });
 
   await page.route('**/catalogs/*.manifest.json', fulfillCatalog);
   await page.route('**/api/catalogs/*', fulfillCatalog);

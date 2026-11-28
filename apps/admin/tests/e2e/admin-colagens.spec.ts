@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { fulfillTinyImage, getOnly } from './fixtures/read-route';
 
 const colagensFixture = {
   version: 1,
@@ -21,12 +22,6 @@ const colagensFixture = {
     ceu: { id: 'ceu', key: 'colagens/ceu', title: 'Céu', width: 800, height: 600, ext: 'jpg' },
   },
 };
-
-/** 1×1 PNG para as miniaturas: as peças do fixture não existem no R2. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
 const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
@@ -57,9 +52,7 @@ test.describe('Admin Colagens (/admin/colagens), tabela + modal (#411)', () => {
   test.beforeEach(async ({ page }) => {
     await mockCatalogApi(page, { colagens: colagensFixture });
     // Com o "Falha ao carregar" (#464), uma miniatura que dá 404 deixa de ser `<img>`.
-    await page.route(/\/colagens\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, (route) =>
-      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
-    );
+    await page.route(/\/colagens\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, fulfillTinyImage);
   });
 
   test('tabela com Nº e Peça, barra do pé com R2 e Salvar sem alterações', async ({ page }) => {
@@ -249,8 +242,11 @@ test.describe('Admin Colagens (/admin/colagens), tabela + modal (#411)', () => {
   });
 
   test('miniatura e prévia quebradas mostram "Falha ao carregar" (#464)', async ({ page }) => {
-    await page.route(/\/colagens\/flor\.(avif|webp|jpg)(\?.*)?$/, (route) =>
-      route.fulfill({ status: 404, contentType: 'text/plain', body: 'fora do R2' })
+    await page.route(
+      /\/colagens\/flor\.(avif|webp|jpg)(\?.*)?$/,
+      getOnly((route) =>
+        route.fulfill({ status: 404, contentType: 'text/plain', body: 'fora do R2' })
+      )
     );
     await openColagens(page);
     await expect(rows(page).first().locator('.board__media-empty')).toHaveText('Falha ao carregar');

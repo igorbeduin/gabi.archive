@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * #72 / ADR 013 — os campos traduzíveis têm PT e EN lado a lado. EN vazio é
@@ -68,8 +69,11 @@ test('Acervo: edita e salva o título em EN', async ({ page }) => {
 test('Branding: edita e salva o título do case em EN', async ({ page }) => {
   const langart = fixture('showcase/langart.json');
   await mockCatalogApi(page);
-  await page.route('**/catalogs/showcase/langart.json*', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
+  await page.route(
+    '**/catalogs/showcase/langart.json*',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
+    )
   );
 
   const cases: Record<string, { title: unknown }> = {};

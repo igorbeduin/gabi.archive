@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /** 8×8 JPEG generated locally so thumbnail decode does not depend on the CDN. */
 const ARCHIVE_JPG_FIXTURE = Buffer.from(
@@ -15,13 +16,16 @@ async function mockArchiveImages(page: Page) {
   // that 404s does not fall back to the <img> — it breaks the image — and the
   // real catalog items are extension-less keys rendered through <picture>.
   // Chromium sniffs the bytes, so JPEG bytes decode under any extension.
-  await page.route(/\/archive\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'image/jpeg',
-      body: ARCHIVE_JPG_FIXTURE,
-    });
-  });
+  await page.route(
+    /\/archive\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/,
+    getOnly(async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/jpeg',
+        body: ARCHIVE_JPG_FIXTURE,
+      });
+    })
+  );
 }
 
 const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');

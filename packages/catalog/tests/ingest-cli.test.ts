@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TINY_PNG } from './fixtures/tiny-png';
 
 /**
  * #46 — roda o `db:ingest` de verdade contra um "R2" HTTP local: o estado
@@ -22,10 +23,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  */
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE_DB = path.join(PACKAGE_DIR, 'db');
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 /** Documentos do "R2": a fixture + um case que só existe no bucket. */
 function bucketDocuments(): Map<string, unknown> {

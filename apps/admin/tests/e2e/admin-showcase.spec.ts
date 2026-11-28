@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { fulfillTinyImage, getOnly } from './fixtures/read-route';
 
 const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
 const rows = (page: Page) => page.locator('[data-list] tr[data-item]');
@@ -25,12 +26,6 @@ const aLesteEleven = {
     })),
   ],
 };
-
-/** 1×1 PNG para as miniaturas das mídias do case. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 /** Grava os PUTs dos cases e responde aos PUTs do manifesto e ao reindex. */
 async function captureCaseSaves(page: Page): Promise<Record<string, { media: SavedItem[] }>> {
@@ -116,19 +111,20 @@ test.describe('Admin Trabalhos (/admin/trabalhos), tabela + modal (#412)', () =>
   test('aceite: 11 itens com miniatura; a 2ª imagem sobe ao topo, um texto entra, Concluir e Salvar', async ({
     page,
   }) => {
-    await page.route('**/catalogs/showcase/a-leste.json*', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(aLesteEleven),
-      })
+    await page.route(
+      '**/catalogs/showcase/a-leste.json*',
+      getOnly((route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(aLesteEleven),
+        })
+      )
     );
     // As miniaturas carregam do próprio teste (#504): `showcase/a-leste-N.jpg` não existe no R2, e
     // conforme o 404 chegasse antes ou depois da conferência, o tamanho medido era o do `<img>` ou o
     // do aviso "Falha ao carregar" (que tem teste próprio, abaixo).
-    await page.route(/\/showcase\/a-leste-\d+\.jpg$/, (route) =>
-      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
-    );
+    await page.route(/\/showcase\/a-leste-\d+\.jpg$/, fulfillTinyImage);
     const cases = await captureCaseSaves(page);
 
     await page.goto('/admin/trabalhos');
@@ -177,15 +173,21 @@ test.describe('Admin Trabalhos (/admin/trabalhos), tabela + modal (#412)', () =>
   // falhava com a máquina carregada: as imagens do fixture não existem no R2, e o 404 chegava antes
   // da conferência do tamanho. Aqui o 404 é do próprio teste, então chega sempre.
   test('a miniatura que não carrega fica no mesmo 120×80', async ({ page }) => {
-    await page.route('**/catalogs/showcase/a-leste.json*', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(aLesteEleven),
-      })
+    await page.route(
+      '**/catalogs/showcase/a-leste.json*',
+      getOnly((route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(aLesteEleven),
+        })
+      )
     );
-    await page.route(/\/showcase\/a-leste-\d+\.jpg$/, (route) =>
-      route.fulfill({ status: 404, contentType: 'text/plain', body: 'fora do R2' })
+    await page.route(
+      /\/showcase\/a-leste-\d+\.jpg$/,
+      getOnly((route) =>
+        route.fulfill({ status: 404, contentType: 'text/plain', body: 'fora do R2' })
+      )
     );
 
     await page.goto('/admin/trabalhos');

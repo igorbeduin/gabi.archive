@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TINY_PNG } from './fixtures/tiny-png';
 
 /**
  * #171 — a playlist chega à cópia do R2 pelo `db:pull` e entra no `db.json` do ingest offline,
@@ -23,10 +24,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE_DB = path.join(PACKAGE_DIR, 'db');
 const CLI_TIMEOUT = 30_000;
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 const MUSIC = {
   version: 1,
   catalog: 'music',

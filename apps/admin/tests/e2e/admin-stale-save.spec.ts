@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { documentVersion, STALE_DOCUMENT_ERROR } from '../../src/lib/document-version';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * #93 — uma aba aberta antes de outra salvar não pode regravar o documento
@@ -80,11 +81,15 @@ async function mockR2(page: Page): Promise<R2> {
     await json(route, 200, r2.docs.get(path));
   };
 
-  await page.route('**/catalogs/*.manifest.json', (route) =>
-    serve(route, new URL(route.request().url()).pathname.split('/').pop() ?? '')
+  await page.route(
+    '**/catalogs/*.manifest.json',
+    getOnly((route) => serve(route, new URL(route.request().url()).pathname.split('/').pop() ?? ''))
   );
-  await page.route('**/catalogs/showcase/*.json*', (route) =>
-    serve(route, `showcase/${new URL(route.request().url()).pathname.split('/').pop()}`)
+  await page.route(
+    '**/catalogs/showcase/*.json*',
+    getOnly((route) =>
+      serve(route, `showcase/${new URL(route.request().url()).pathname.split('/').pop()}`)
+    )
   );
   await page.route('**/api/catalogs/*', async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();

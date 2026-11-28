@@ -5,6 +5,7 @@ import { parseShowcaseCase } from '@gabi/catalog';
 import { expect, type Page, test } from '@playwright/test';
 import { documentVersion } from '../../src/lib/document-version';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * #215 — um case listado inválido no bucket não pode travar a board do
@@ -20,8 +21,11 @@ const invalid = { ...fixture, media: [{ type: 'image' }] };
 async function serveInvalidLangart(page: Page) {
   await mockCatalogApi(page);
   expect(() => parseShowcaseCase(invalid)).toThrow();
-  await page.route('**/catalogs/showcase/langart.json*', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(invalid) })
+  await page.route(
+    '**/catalogs/showcase/langart.json*',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(invalid) })
+    )
   );
 }
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
+import { getOnly } from './fixtures/read-route';
 
 const SILENCE = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), '../../../web/tests/e2e/fixtures/silence.mp3')
@@ -78,8 +79,9 @@ async function mockMusicApi(page: Page, manifest: unknown | null): Promise<Calls
     calls.reindex += 1;
     await route.fulfill(ok);
   });
-  await page.route('**/music/*.mp3', (route) =>
-    route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE })
+  await page.route(
+    '**/music/*.mp3',
+    getOnly((route) => route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE }))
   );
   return calls;
 }

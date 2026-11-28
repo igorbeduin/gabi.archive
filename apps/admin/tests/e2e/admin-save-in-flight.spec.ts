@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly, TINY_PNG } from './fixtures/read-route';
 import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
@@ -177,12 +178,6 @@ for (const board of BOARDS) {
   });
 }
 
-/** 1×1 PNG, só para o `readImageSize` do upload resolver. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
-
 test('Acervo: upload que termina durante o save não sai do bucket (#461)', async ({ page }) => {
   await mockCatalogApi(page);
   const put = gate();
@@ -289,8 +284,9 @@ async function openMusic(page: Page, opts: Parameters<typeof mockWrites>[2] = {}
     }
     await route.fulfill({ ...ok, body: JSON.stringify(musicFixture) });
   });
-  await page.route('**/music/*.mp3', (route) =>
-    route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE })
+  await page.route(
+    '**/music/*.mp3',
+    getOnly((route) => route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE }))
   );
   // Registrada depois: o Playwright tenta primeiro a rota mais recente, que cai no GET acima.
   const writes = await mockWrites(page, '**/api/catalogs/music', opts);

@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { TINY_PNG } from './fixtures/tiny-png';
 
 /**
  * Invariante 3 da #182 (#234): nenhum CLI do catálogo grava nem apaga no
@@ -31,10 +32,6 @@ const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const FIXTURE_DB = path.join(PACKAGE_DIR, 'db');
 const FAKE_FETCH = path.join(PACKAGE_DIR, 'tests', 'fixtures', 'fake-r2-fetch.mjs');
 const BUCKET = 'bucket-de-teste';
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 /** Cada caso faz `spawn` do CLI (e o ingest codifica imagens): mesmo teto do #113. */
 const CLI_TIMEOUT = 30_000;

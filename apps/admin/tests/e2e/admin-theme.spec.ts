@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * Tema "Colagem" do admin (#541), sobre a estrutura da "Mesa de luz" (#378): toda tela abre com o
@@ -40,8 +41,11 @@ const GROUPS: Record<string, string[]> = {
 
 test.beforeEach(async ({ page }) => {
   await mockCatalogApi(page);
-  await page.route('**/api/metrics-link', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '{"url":null}' })
+  await page.route(
+    '**/api/metrics-link',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{"url":null}' })
+    )
   );
 });
 

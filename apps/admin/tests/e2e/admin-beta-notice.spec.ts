@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * Zoom só de texto (#523). O Chromium não tem esse zoom; o do Firefox aumenta a fonte padrão (o
@@ -21,8 +22,11 @@ async function emulateTextZoom(page: Page, factor: number): Promise<void> {
  */
 test.beforeEach(async ({ page }) => {
   await mockCatalogApi(page);
-  await page.route('**/api/metrics-link', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '{"url":null}' })
+  await page.route(
+    '**/api/metrics-link',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{"url":null}' })
+    )
   );
 });
 

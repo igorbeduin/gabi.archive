@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly, TINY_PNG } from './fixtures/read-route';
 import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
@@ -16,12 +17,6 @@ type Calls = {
   mediaDeletes: string[];
   showcaseDeletes: string[];
 };
-
-/** 1×1 PNG, só para o `readImageSize` do upload resolver. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 async function mockWrites(page: Page, pruneStatus: () => number = () => 200): Promise<Calls> {
   const calls: Calls = { order: [], prunes: [], mediaDeletes: [], showcaseDeletes: [] };
@@ -194,8 +189,11 @@ test.describe('Admin save prunes removed media (#60)', () => {
       ),
       'utf8'
     );
-    await page.route('**/catalogs/showcase/langart.json*', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: langart })
+    await page.route(
+      '**/catalogs/showcase/langart.json*',
+      getOnly((route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: langart })
+      )
     );
     const calls = await openBoard(page, '/admin/branding');
     await page

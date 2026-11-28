@@ -1,15 +1,19 @@
 import { expect, test } from '@playwright/test';
+import { getOnly } from './fixtures/read-route';
 
 /** #60 — limpeza única dos órfãos: lista, confirma e apaga pelo prune. */
 test('Limpeza lista os órfãos e só apaga depois de confirmar', async ({ page }) => {
   const orphans = ['archive/velho.jpg', 'hover/antigo.png'];
   const prunes: string[][] = [];
-  await page.route('**/api/media/orphans', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ orphans }),
-    })
+  await page.route(
+    '**/api/media/orphans',
+    getOnly((route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ orphans }),
+      })
+    )
   );
   await page.route('**/api/media/prune', async (route) => {
     const keys = (route.request().postDataJSON() as { keys: string[] }).keys;

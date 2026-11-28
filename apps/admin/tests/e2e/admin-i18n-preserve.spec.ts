@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * #71 / ADR 013 — os campos EN são editados ao lado (#72, `admin-i18n-edit`).
@@ -53,8 +54,11 @@ test('Branding: editar o título em PT mantém o EN do case', async ({ page }) =
   const langart = fixture('showcase/langart.json');
   langart.title = { pt: 'Langart', en: 'Langart (EN)' };
   await mockCatalogApi(page);
-  await page.route('**/catalogs/showcase/langart.json*', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
+  await page.route(
+    '**/catalogs/showcase/langart.json*',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
+    )
   );
 
   const cases: Record<string, { title: unknown }> = {};

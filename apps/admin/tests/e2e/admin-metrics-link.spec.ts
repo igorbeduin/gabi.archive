@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * #162 — item "Métricas" do menu: aparece só com a METRICS_URL configurada (que a Function
@@ -10,8 +11,11 @@ import { mockCatalogApi } from './fixtures/catalog-mock';
 const GRAFANA = 'https://gabi.grafana.net/d/gabi-archive/gabi-archive';
 
 async function mockMetricsLink(page: Page, url: string | null): Promise<void> {
-  await page.route('**/api/metrics-link', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url }) })
+  await page.route(
+    '**/api/metrics-link',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url }) })
+    )
   );
 }
 

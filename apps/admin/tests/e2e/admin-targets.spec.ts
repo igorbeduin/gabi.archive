@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { getOnly } from './fixtures/read-route';
 
 /**
  * #403 — alvos de 44px (`$admin-target`, #378) nos botões que sobraram da base clara. Os botões de
@@ -43,8 +44,11 @@ async function failCatalogs(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await mockCatalogApi(page);
-  await page.route('**/api/metrics-link', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '{"url":null}' })
+  await page.route(
+    '**/api/metrics-link',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{"url":null}' })
+    )
   );
 });
 
@@ -58,12 +62,15 @@ for (const path of ['/admin', '/admin/colagens', '/admin/branding', '/admin/musi
 }
 
 test('/admin/site: "Tentar de novo" do erro do R2 tem 44px de altura', async ({ page }) => {
-  await page.route('**/api/config/site', (route) =>
-    route.fulfill({
-      status: 503,
-      contentType: 'application/json',
-      body: JSON.stringify({ error: 'Binding R2 ausente neste ambiente.' }),
-    })
+  await page.route(
+    '**/api/config/site',
+    getOnly((route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Binding R2 ausente neste ambiente.' }),
+      })
+    )
   );
   await page.goto('/admin/site');
   await expect(page.locator('.board__error')).toContainText('site.json');

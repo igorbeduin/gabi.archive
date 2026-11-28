@@ -1,17 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { fulfillTinyImage, TINY_PNG } from './fixtures/read-route';
 import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
 
 /**
  * #417 — no modal da peça do Acervo, a descrição PT/EN (com contador e o limite) e as imagens
  * auxiliares (enviar, reordenar, remover) chegam ao documento salvo.
  */
-
-/** 1×1 PNG. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 const LIMIT = 1000;
 
@@ -26,9 +21,7 @@ async function openBoard(page: Page) {
   const puts: Record<string, unknown> = {};
   const pruned: string[] = [];
   const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
-  await page.route(/\/archive\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
-  );
+  await page.route(/\/archive\/[^/?#]+\.(avif|webp|jpg|png)(\?.*)?$/, fulfillTinyImage);
   await page.route('**/api/media/upload', async (route) => {
     const body = route.request().postDataBuffer()?.toString('latin1') ?? '';
     uploads.push(body.match(/name="key"\r\n\r\n([^\r\n]+)/)?.[1] ?? '');

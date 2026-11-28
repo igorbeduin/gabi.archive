@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { mockCatalogApi } from './fixtures/catalog-mock';
+import { fulfillTinyImage, getOnly } from './fixtures/read-route';
 
 /**
  * #384 — o alt de toda imagem é o título: o admin não tem nenhum campo de alt, e o campo das
@@ -16,12 +17,6 @@ function fixture(path: string) {
 }
 
 const ALT_FIELDS = '[data-field="alt"], [data-field="alt-en"], [data-field^="media-alt"]';
-
-/** 1×1 PNG para a miniatura da mídia do case. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64'
-);
 
 test('Acervo: o modal não tem campo de alt', async ({ page }) => {
   const archive = fixture('archive.manifest.json');
@@ -42,11 +37,12 @@ test('Branding: as mídias do case não têm campo de alt', async ({ page }) => 
   // A miniatura carrega do próprio teste (#504): `showcase/langart.png` não existe no R2, e quando
   // o 404 chegava antes da última conferência (máquina carregada) o `<img>` já tinha virado o aviso
   // "Falha ao carregar", sem `alt` para conferir.
-  await page.route(/\/showcase\/langart\.png$/, (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
-  );
-  await page.route('**/catalogs/showcase/langart.json*', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
+  await page.route(/\/showcase\/langart\.png$/, fulfillTinyImage);
+  await page.route(
+    '**/catalogs/showcase/langart.json*',
+    getOnly((route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(langart) })
+    )
   );
 
   await page.goto('/admin/branding');

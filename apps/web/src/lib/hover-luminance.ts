@@ -5,15 +5,43 @@
  * (where voltar sits) but brighter elsewhere. We map the control's viewport
  * rect through `object-fit: cover` (same as `.global-bg-video`) and compare
  * WCAG contrast of dark vs light text against that sample.
+ *
+ * Desempenho (#656): `drawImage` de um `<img>` obriga o navegador a decodificar
+ * a imagem inteira no thread principal (`Decode LazyPixelRef`, até 933 ms na
+ * medição da #649). Por isso a amostra vem de um `ImageBitmap` feito do arquivo
+ * (`fetch` do cache + `createImageBitmap(blob)`), que o navegador decodifica
+ * fora do thread principal. Sem essas APIs, ou se o caminho falhar ou passar do
+ * prazo, cai no `drawImage` síncrono de antes, mais lento.
+ *
+ * O bitmap é a imagem inteira, já na orientação do EXIF, e o recorte é feito no
+ * `drawImage`: o Chromium aplica o recorte do `createImageBitmap(blob, sx, …)`
+ * antes da rotação do EXIF, e numa foto girada ele pegaria outra região.
+ *
+ * Os dois caminhos não dão pixels idênticos: os decodificadores podem diferir em
+ * alguns níveis de 8 bits (no webp, por exemplo), o que só muda a classificação
+ * de uma amostra muito perto do limiar. Numa mídia animada (GIF ou WebP
+ * animado), o `createImageBitmap(blob)` amostra o 1º quadro, e o
+ * `drawImage(<img>)` de antes amostrava o quadro atual.
  */
 
+import { getMediaBaseUrl } from '@gabi/catalog';
 import { loadCorsImage } from './cors-image';
 import { matchesHoverImageSrc } from './hover-background-media';
 
 const SAMPLE_SIZE = 16;
 const REGION_PAD_PX = 8;
+/**
+ * Prazo do `fetch` da amostra. Ele quase sempre sai do cache; se o cache falhar
+ * e o R2 estiver lento, a amostra cai no `drawImage` em vez de esperar o
+ * download (e segurar os hovers seguintes da mesma mídia).
+ */
+export const SAMPLE_FETCH_TIMEOUT_MS = 1500;
 
 const cache = new Map<string, boolean>();
+/** Amostras em andamento: hovers rápidos na mesma mídia não decodificam duas vezes. */
+const pending = new Map<string, Promise<boolean>>();
+/** Sobe a cada reset: uma amostra em voo de antes do reset não grava no cache. */
+let generation = 0;
 
 /** sRGB 8-bit channel → linear light (WCAG 2). */
 export function srgbToLinear(channel: number): number {
@@ -181,13 +209,13 @@ function existingHoverImage(src: string): HTMLImageElement | null {
   return null;
 }
 
-export function sampleCoverLuminance(
+/** Pixels da mídia (coordenadas da imagem inteira) que ficam atrás dos controles. */
+export function sampleSourceRect(
   img: Pick<HTMLImageElement, 'naturalWidth' | 'naturalHeight'>,
-  pixels: { draw: (sx: number, sy: number, sw: number, sh: number) => Uint8ClampedArray | null },
   options: HoverLuminanceOptions
-): number {
+): CoverSourceRect {
   const region = resolveSampleRegion(options.viewWidth, options.viewHeight, options.region);
-  const { sx, sy, sw, sh } = coverSourceRect(
+  return coverSourceRect(
     img.naturalWidth,
     img.naturalHeight,
     options.viewWidth,
@@ -197,6 +225,14 @@ export function sampleCoverLuminance(
     region.w,
     region.h
   );
+}
+
+export function sampleCoverLuminance(
+  img: Pick<HTMLImageElement, 'naturalWidth' | 'naturalHeight'>,
+  pixels: { draw: (sx: number, sy: number, sw: number, sh: number) => Uint8ClampedArray | null },
+  options: HoverLuminanceOptions
+): number {
+  const { sx, sy, sw, sh } = sampleSourceRect(img, options);
   const data = pixels.draw(sx, sy, sw, sh);
   if (!data) {
     return 1;
@@ -204,7 +240,93 @@ export function sampleCoverLuminance(
   return averageRelativeLuminance(data);
 }
 
-function canvasSampler(img: HTMLImageElement): {
+/**
+ * Retrato da mídia tirado antes de qualquer `await`: o `#global-bg-video` é
+ * vivo e compartilhado, e pode trocar de mídia no meio da amostra.
+ */
+type MediaSnapshot = { url: string; naturalWidth: number; naturalHeight: number };
+
+function snapshotOf(img: HTMLImageElement): MediaSnapshot {
+  return {
+    url: img.currentSrc || img.src,
+    naturalWidth: img.naturalWidth,
+    naturalHeight: img.naturalHeight,
+  };
+}
+
+/** O elemento ainda mostra a mesma mídia do retrato, já carregada. */
+function stillShows(img: HTMLImageElement, media: MediaSnapshot): boolean {
+  return (
+    img.complete &&
+    (img.currentSrc || img.src) === media.url &&
+    img.naturalWidth === media.naturalWidth &&
+    img.naturalHeight === media.naturalHeight
+  );
+}
+
+/** `AbortSignal.timeout`, ou o equivalente com `AbortController` onde ele não existe. */
+function timeoutSignal(ms: number): { signal: AbortSignal; done: () => void } {
+  if (typeof AbortSignal.timeout === 'function') {
+    return { signal: AbortSignal.timeout(ms), done: () => {} };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { signal: controller.signal, done: () => clearTimeout(timer) };
+}
+
+/**
+ * A mídia inteira, na orientação do EXIF, decodificada fora do thread
+ * principal. `null` quando o navegador não tem as APIs, o caminho falha (CORS,
+ * rede, prazo, formato) ou o bitmap não tem as dimensões do retrato: quem chama
+ * usa o `drawImage` síncrono.
+ */
+async function decodeMediaBitmap(media: MediaSnapshot): Promise<ImageBitmap | null> {
+  if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') {
+    return null;
+  }
+  const { url } = media;
+  if (!url) {
+    return null;
+  }
+  // Criado dentro do `try`: se o navegador não tiver as APIs do prazo, o erro
+  // cai no `catch` e a amostra vai para o `drawImage`.
+  let deadline: ReturnType<typeof timeoutSignal> | undefined;
+  try {
+    deadline = timeoutSignal(SAMPLE_FETCH_TIMEOUT_MS);
+    // Só a base de mídia do site (o R2): nenhum outro host recebe o `fetch`.
+    if (new URL(url).origin !== new URL(getMediaBaseUrl()).origin) {
+      return null;
+    }
+    // Mesmo modo do `crossOrigin="anonymous"` do `<img>`: a resposta sai do cache HTTP.
+    const response = await fetch(url, {
+      mode: 'cors',
+      credentials: 'same-origin',
+      cache: 'force-cache',
+      signal: deadline.signal,
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const blob = await response.blob();
+    const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+    if (bitmap.width !== media.naturalWidth || bitmap.height !== media.naturalHeight) {
+      // Eixos trocados (EXIF Orientation 5 a 8 aplicado de um jeito no bitmap e de
+      // outro no `<img>`) ou outro arquivo: a região não bateria. A conferência não
+      // pega rotação de 180°, espelhamento nem imagem quadrada, em que as dimensões
+      // são as mesmas.
+      bitmap.close();
+      return null;
+    }
+    return bitmap;
+  } catch {
+    return null;
+  } finally {
+    deadline?.done();
+  }
+}
+
+/** Desenha a área amostrada de `source` (a mídia inteira) num canvas 16×16. */
+function canvasSampler(source: CanvasImageSource): {
   draw: (sx: number, sy: number, sw: number, sh: number) => Uint8ClampedArray | null;
 } {
   return {
@@ -217,7 +339,7 @@ function canvasSampler(img: HTMLImageElement): {
         return null;
       }
       try {
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+        ctx.drawImage(source, sx, sy, sw, sh, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
         return ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data;
       } catch {
         // Tainted canvas (cross-origin CDN without CORS) — keep dark text.
@@ -239,19 +361,57 @@ export async function isHoverBackgroundDark(
   if (cached !== undefined) {
     return cached;
   }
-
-  try {
-    const img = existingHoverImage(src) ?? (await loadCorsImage(src));
-    const luma = sampleCoverLuminance(img, canvasSampler(img), options);
-    const dark = prefersLightText(luma);
-    cache.set(key, dark);
-    return dark;
-  } catch {
-    return false;
+  const inFlight = pending.get(key);
+  if (inFlight) {
+    return inFlight;
   }
+
+  // Nunca rejeita: quem pega a amostra em andamento também recebe `false` na falha.
+  const startedAt = generation;
+  const sample: Promise<boolean> = sampleHoverBackground(src, options)
+    .then((dark) => {
+      if (startedAt === generation) {
+        cache.set(key, dark);
+      }
+      return dark;
+    })
+    .catch(() => false)
+    .finally(() => {
+      // Depois de um reset, a chave pode ter uma amostra mais nova: não é esta que sai.
+      if (pending.get(key) === sample) {
+        pending.delete(key);
+      }
+    });
+  pending.set(key, sample);
+  return sample;
+}
+
+async function sampleHoverBackground(
+  src: string,
+  options: HoverLuminanceOptions
+): Promise<boolean> {
+  const img = existingHoverImage(src) ?? (await loadCorsImage(src));
+  // Retrato antes do `await`: o retângulo sai das dimensões dele, mesmo que o
+  // fundo troque de mídia durante o `fetch` e a decodificação.
+  const media = snapshotOf(img);
+  const bitmap = await decodeMediaBitmap(media);
+  if (bitmap) {
+    try {
+      return prefersLightText(sampleCoverLuminance(media, canvasSampler(bitmap), options));
+    } finally {
+      bitmap.close();
+    }
+  }
+  // Fallback síncrono. Se o fundo já mostra outra mídia, desenha a cópia própria
+  // desta `src` (a do `loadCorsImage` nunca troca de `src`), e o retângulo sai das
+  // dimensões dela no mesmo instante do desenho.
+  const source = stillShows(img, media) ? img : await loadCorsImage(src);
+  return prefersLightText(sampleCoverLuminance(source, canvasSampler(source), options));
 }
 
 /** Test helper. */
 export function resetHoverLuminanceCache(): void {
+  generation += 1;
   cache.clear();
+  pending.clear();
 }

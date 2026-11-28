@@ -88,6 +88,31 @@ export function mediaKindOf(url: string): MediaKind | null {
   return ['mp4', 'webm', 'mov'].includes(ext) ? 'video' : null;
 }
 
+/**
+ * Tipo da mídia de uma entrada de resource, ou `null` quando ela não conta: fora da base de
+ * mídia, não é mídia, ou é um `fetch` que relê uma mídia já contada. A amostra de luminância do
+ * hover (#656) relê com `fetch`, quase sempre do cache e em ~0 ms, a mídia que o `<img>` acabou de
+ * baixar; contar de novo puxaria as médias para baixo. Um `fetch` de URL ainda não vista conta.
+ */
+export function mediaEntryKind(
+  entry: Pick<PerformanceResourceTiming, 'name' | 'initiatorType'>,
+  base: string,
+  seen: Set<string>
+): MediaKind | null {
+  if (!entry.name.startsWith(base)) {
+    return null;
+  }
+  const kind = mediaKindOf(entry.name);
+  if (!kind) {
+    return null;
+  }
+  if (entry.initiatorType === 'fetch' && seen.has(entry.name)) {
+    return null;
+  }
+  seen.add(entry.name);
+  return kind;
+}
+
 const round = (ms: number) => Math.round(ms);
 
 /** Soma uma mídia do R2 no agregado da página. */
@@ -194,11 +219,9 @@ function observe(
 
 function watchMedia(queue: RumQueue) {
   const base = `${getMediaBaseUrl()}/`;
+  const seen = new Set<string>();
   observe('resource', (entry) => {
-    if (!entry.name.startsWith(base)) {
-      return;
-    }
-    const kind = mediaKindOf(entry.name);
+    const kind = mediaEntryKind(entry as PerformanceResourceTiming, base, seen);
     if (kind) {
       // Sem `Timing-Allow-Origin` no R2, o navegador dá 0 em `transferSize`.
       addMedia(

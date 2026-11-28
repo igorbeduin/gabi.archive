@@ -21,6 +21,7 @@ import {
   emptyQueue,
   IDLE_QUIET_MS,
   IDLE_WINDOW_MS,
+  mediaEntryKind,
   mediaKindOf,
   watchIdleHome,
 } from '../../src/lib/rum-client';
@@ -329,6 +330,29 @@ describe('fila do cliente', () => {
     const events = parseBeacon(JSON.parse(drainQueue(queue) ?? 'null'))?.events ?? [];
     expect(events).toHaveLength(RUM_MAX_EVENTS);
     expect(events.slice(0, 5).map((e) => e.t)).toEqual(Array(5).fill('error'));
+  });
+
+  it('não conta de novo o fetch que relê uma mídia já contada (amostra do hover, #656)', () => {
+    const base = 'https://x.r2.dev/';
+    const seen = new Set<string>();
+    const hover = 'https://x.r2.dev/hover/langart.jpg';
+    expect(mediaEntryKind({ name: hover, initiatorType: 'img' }, base, seen)).toBe('image');
+    expect(mediaEntryKind({ name: hover, initiatorType: 'fetch' }, base, seen)).toBeNull();
+    // Um novo `<img>` da mesma mídia ainda conta, como antes.
+    expect(mediaEntryKind({ name: hover, initiatorType: 'img' }, base, seen)).toBe('image');
+    // Um `fetch` de URL ainda não vista conta.
+    const gif = 'https://x.r2.dev/home/flor.gif';
+    expect(mediaEntryKind({ name: gif, initiatorType: 'fetch' }, base, seen)).toBe('gif');
+    expect(
+      mediaEntryKind(
+        { name: 'https://x.r2.dev/catalogs/db.json', initiatorType: 'fetch' },
+        base,
+        seen
+      )
+    ).toBeNull();
+    expect(
+      mediaEntryKind({ name: 'https://outro.test/a.jpg', initiatorType: 'img' }, base, seen)
+    ).toBeNull();
   });
 
   it('tipo de mídia pela extensão e amostragem só com o atributo do HTML', () => {

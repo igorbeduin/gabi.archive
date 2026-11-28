@@ -1,7 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { hoverUntilMediaLoaded } from './fixtures/directory';
 import { armAttributePulse, settleScrollTweens } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 // Os helpers de espera dos E2E (#329), numa página mínima: sem servidor nem banco.
+const PNG = readFileSync(join(import.meta.dirname, 'fixtures/r2-image.png'));
+const HOVER_A = 'https://media.example.r2.dev/hover/card-a.jpg';
+const HOVER_B = 'https://media.example.r2.dev/hover/card-b.jpg';
+
 test.describe('helpers de espera dos E2E', () => {
   // Os helpers não dependem do navegador: um projeto basta.
   test.beforeEach(({ browserName }) => {
@@ -56,5 +63,71 @@ test.describe('helpers de espera dos E2E', () => {
   }) => {
     await page.setContent('<main>sem tilt, rotação nem chaveiro</main>');
     await expect(settleScrollTweens(page)).rejects.toThrow(/nenhum elemento casa/);
+  });
+
+  test('hoverUntilMediaLoaded só volta quando o fundo mostra a mídia do card já baixada (#650)', async ({
+    page,
+  }) => {
+    // A mídia do card B fica presa até o teste soltar: é o r2.dev lento, sem relógio. A do card A
+    // responde na hora.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requestedB = false;
+    await page.route('https://media.example.r2.dev/**', async (route) => {
+      if (new URL(route.request().url()).pathname === new URL(HOVER_B).pathname) {
+        requestedB = true;
+        await held;
+      }
+      await route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    });
+    // Cada card baixa a própria mídia e só então a põe no fundo, que até lá mostra a anterior já
+    // carregada: só a comparação de caminho segura o helper. O B pede a variante `?cors=1`, como o
+    // `GlobalBackgroundMedia` depois de uma falha de CORS.
+    await page.setContent(`
+      <img id="global-bg-video" alt="">
+      <a class="video-hover-trigger" href="#" data-video-src="${HOVER_A}" data-fetch="${HOVER_A}"
+         style="display:block;width:200px;height:60px">A</a>
+      <a class="video-hover-trigger" href="#" data-video-src="${HOVER_B}" data-fetch="${HOVER_B}?cors=1"
+         style="display:block;width:200px;height:60px">B</a>
+      <script>
+        for (const card of document.querySelectorAll('.video-hover-trigger')) {
+          card.addEventListener('mouseenter', () => {
+            const next = new Image();
+            next.onload = () => {
+              document.getElementById('global-bg-video').src = next.src;
+            };
+            next.src = card.dataset.fetch;
+          });
+        }
+      </script>`);
+    const cards = page.locator('.video-hover-trigger');
+    const bgPath = () =>
+      page
+        .locator('#global-bg-video')
+        .evaluate((img: HTMLImageElement) =>
+          img.complete && img.naturalWidth > 0 ? new URL(img.src).pathname : null
+        );
+
+    await hoverUntilMediaLoaded(page, cards.nth(0));
+    expect(await bgPath()).toBe(new URL(HOVER_A).pathname);
+
+    let done = false;
+    const waiting = hoverUntilMediaLoaded(page, cards.nth(1)).then(() => {
+      done = true;
+    });
+    await expect.poll(() => requestedB).toBe(true);
+    // Dois quadros depois do pedido, o hover já terminou e o fundo ainda mostra A, carregada; só a
+    // mídia presa segura o helper.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    expect(await bgPath()).toBe(new URL(HOVER_A).pathname);
+    expect(done).toBe(false);
+
+    release();
+    await waiting;
+    expect(await bgPath()).toBe(new URL(HOVER_B).pathname);
   });
 });

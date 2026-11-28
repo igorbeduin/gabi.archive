@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hoverUntilMediaLoaded } from './fixtures/directory';
 import { expect, type Page, test } from './fixtures/test';
 
 const SILENCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures/silence.mp3'));
@@ -130,8 +131,8 @@ test.describe('Music player (#39)', () => {
     await expect(player(page)).toBeVisible();
     await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
 
-    // Langart: black behind the top-right corner.
-    await page.locator('.video-hover-trigger').first().hover();
+    // Langart: black behind the top-right corner. Mídia do R2 real: espera o download (#650).
+    await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
     await expect(player(page)).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
     await expect(page.locator('#return-button')).toHaveAttribute('data-hover-bg', 'dark');
     await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
@@ -165,7 +166,7 @@ test.describe('Music player (#39)', () => {
     await page.locator('.nav-drawer__link[href="/branding"]').click();
     await expect(page).toHaveURL(/\/branding/);
 
-    await page.locator('.video-hover-trigger').first().hover();
+    await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
     await expect(player(page)).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
     await expect(page.locator('#return-button')).toHaveAttribute('data-hover-bg', 'dark');
     await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');

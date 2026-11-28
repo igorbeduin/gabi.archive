@@ -1,3 +1,4 @@
+import { hoverUntilMediaLoaded } from './fixtures/directory';
 import { expect, type Page, test } from './fixtures/test';
 
 /** 16×16 JPEG so hover decode is deterministic in CI (no R2). */
@@ -636,13 +637,17 @@ test.describe('Directory list on touch (#527)', () => {
 });
 
 test.describe('Return button contrast on directory hover', { tag: '@r2-media' }, () => {
+  // A mídia vem do R2 real, e o download dela não tem prazo (#650: numa CI sob carga, 5 s para um
+  // JPEG de 70 KB). Cada teste espera o fundo mostrar a mídia já baixada; o prazo do
+  // `data-hover-bg` conta daí e cobre a amostra (o `fetch` dela limitado a 1,5 s) e a
+  // decodificação, não o download da mídia do fundo.
   test('should switch voltar to light text on a dark hover (langart)', async ({ page }) => {
     await page.goto('/branding');
 
     const btn = page.locator('#return-button');
     await expect(btn).not.toHaveAttribute('data-hover-bg');
 
-    await page.locator('.video-hover-trigger').first().hover();
+    await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
 
     await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
     await expect(btn).toHaveCSS('color', 'rgb(245, 245, 240)');
@@ -652,7 +657,7 @@ test.describe('Return button contrast on directory hover', { tag: '@r2-media' },
     await page.goto('/branding');
 
     const btn = page.locator('#return-button');
-    await page.locator('.video-hover-trigger').nth(1).hover();
+    await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').nth(1));
 
     await expect(btn).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
     await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
@@ -662,7 +667,7 @@ test.describe('Return button contrast on directory hover', { tag: '@r2-media' },
     await page.goto('/branding');
 
     const btn = page.locator('#return-button');
-    await page.locator('.video-hover-trigger').first().hover();
+    await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
     await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
 
     await page.mouse.move(2, 2);

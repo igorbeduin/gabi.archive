@@ -71,19 +71,25 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-me
     await expect(dialog).toHaveJSProperty('open', true);
 
     const lightboxImg = dialog.locator('[data-archive-lightbox-img]');
-    await expect(lightboxImg).toBeVisible();
-
     const lightboxSrc = await lightboxImg.getAttribute('src');
     expect(lightboxSrc).toContain('.r2.dev/archive/');
 
-    // Verifica que a imagem do modal carregou perfeitamente
-    await expect
-      .poll(async () => {
-        return await lightboxImg.evaluate(
-          (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+    // A imagem vem do R2 real, e o download não tem prazo (#650). A espera é por estado, no prazo do
+    // teste: a imagem do modal carregada, sem quebrar (antes era um `expect.poll`, que dava 5 s à
+    // rede). O `toBeVisible`, com o prazo curto do expect, mede só o lightbox: o `<img>` já tem as
+    // dimensões do banco antes de a imagem chegar.
+    await test.step('espera a imagem do lightbox terminar de baixar do R2', async () => {
+      await page.waitForFunction(() => {
+        const img = document.querySelector('[data-archive-lightbox] [data-archive-lightbox-img]');
+        return (
+          img instanceof HTMLImageElement &&
+          img.currentSrc !== '' &&
+          img.complete &&
+          img.naturalWidth > 0
         );
-      })
-      .toBe(true);
+      });
+    });
+    await expect(lightboxImg).toBeVisible();
 
     // Fecha o modal
     const closeBtn = dialog.locator('[data-archive-lightbox-close]');

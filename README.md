@@ -105,7 +105,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 ├── docs/
 │   ├── agents/                 # tracker, triage labels, domain docs
 │   ├── architecture/          # ADRs 001–018
-│   ├── deploy/                # Access/Google (web pré-lançamento + admin), banco de mídia
+│   ├── deploy/                # Access/Google (beta e versões do web + admin), banco de mídia
 │   ├── history/                # backlog antigo congelado
 │   └── specs/
 ├── package.json               # workspaces apps/* packages/*

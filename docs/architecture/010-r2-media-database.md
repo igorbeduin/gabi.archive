@@ -117,6 +117,8 @@ Fontes, favicons e a arte da Home (`apps/web/public/`) continuam no bundle do Pa
 
 Acesso público (r2.dev até o lançamento, domínio próprio na #97), política CORS e `Cache-Control` por tipo de objeto estão em [`docs/deploy/media-database.md`](../deploy/media-database.md), seção "Configuração do bucket". O upload do admin passou a gravar `immutable`, como o ingest.
 
+Nota de 28/11/2026: o lançamento de 27/11/2026 foi sem o domínio próprio; o r2.dev continua até a #97.
+
 ## Atualização 20/10/2026 — `formats` por still (#41)
 
 "Cada imagem parada são três objetos" deixou de ser regra fixa. Itens do Acervo e mídias do Showcase ganham `formats?: ('avif' | 'webp')[]`, a lista dos derivados que existem ao lado do fallback. `ResponsiveImage` só emite `<source>` para eles. Sem o campo vale `['avif', 'webp']`, o que o ingest sempre gerou, então nada do que já está no bucket muda. O admin, que não consegue codificar AVIF no navegador, sobe fallback + `.webp` e grava `formats: ['webp']` (ou `[]` se o navegador não codificar WebP).

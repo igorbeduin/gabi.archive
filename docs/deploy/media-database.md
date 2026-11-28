@@ -164,7 +164,7 @@ Bucket R2 **`gabi-archive-media`**, conta `370d5c101aea1e534bbffe2ef0c7850c`. Es
 
 As mídias (e os documentos, para o `npm run dev` e os CLIs) saem por **`https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`**. O site em produção lê os documentos pelo binding (ADR 011); as **imagens** continuam vindo do r2.dev, direto do navegador. Os E2E do site não usam o r2.dev desde a #191: o banco vem do mirror do git (`packages/catalog/db/`, em `localhost:4399`) e a mídia de arquivos locais (`apps/web/tests/e2e/fixtures/test.ts`); só as specs `@r2-media` e o smoke `@r2-db` leem o bucket.
 
-O r2.dev é o endereço de desenvolvimento do R2: tem rate limit, não passa por regras de cache da CDN e a Cloudflare não o recomenda para produção. **Decisão (21/10/2026): fica até o lançamento.** O domínio próprio do bucket (e do site) entra no lançamento, com os passos humanos na **#97**. Até lá não há nada a configurar.
+O r2.dev é o endereço de desenvolvimento do R2: tem rate limit, não passa por regras de cache da CDN e a Cloudflare não o recomenda para produção. **Decisão (21/10/2026): fica até o lançamento.** O domínio próprio do bucket (e do site) entra no lançamento, com os passos humanos na **#97**. O lançamento de 27/11/2026 foi sem o domínio próprio, então o r2.dev continua até a #97. Até lá não há nada a configurar.
 
 ### CORS
 

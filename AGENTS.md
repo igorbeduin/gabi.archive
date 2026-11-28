@@ -178,7 +178,7 @@ Invariantes que não se negociam. Mudá-las exige um ADR mergeado por humano. Te
 - Topologia de deploy (beta e produção), gatilhos, segredos e variáveis por projeto → `docs/deploy/README.md`
 - Promoção do beta para a produção → `/promover` (`.claude/commands/promover.md`), com o [ADR 018](./docs/architecture/018-ambiente-beta-e-promocao.md); publicação do lote local no beta → `/publicar-lote` (`.claude/commands/publicar-lote.md`)
 - Deploy Access / Google (admin) → `docs/deploy/cloudflare-access-admin.md`
-- Proteção pré-lançamento do portfólio e do beta (Cloudflare Access) → `docs/deploy/cloudflare-access-web.md`
+- Access do beta e das URLs de versão do portfólio (a produção é pública desde 27/11/2026) → `docs/deploy/cloudflare-access-web.md`
 - Procedência das imagens temporárias → `docs/placeholders-credits.md` (gerado; não editar à mão)
 - Referência de design oficial: arquivo "Portfólio" da Gabi no Figma, com a tabela tela → rota → `docs/agents/referencia-de-design.md` (#53; exige login no Figma com acesso dado pela Gabi)
 - Dossiê funcional original → `~/Projects/gabi.archive/description.md` (wrapper, fora do git; só existe na máquina do dono, não na nuvem)

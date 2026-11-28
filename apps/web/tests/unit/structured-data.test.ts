@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type ContactInfo, localizeDocument, parseSiteConfig } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_SITE_ORIGIN as ORIGIN } from '../../src/lib/site-origin';
 import {
   buildStructuredData,
   personSameAs,
@@ -32,11 +33,11 @@ const base: StructuredDataInput = {
   contact,
   title: 'Home',
   description: 'Descrição da página',
-  url: 'https://gabi.archive/about',
-  homeUrl: 'https://gabi.archive/',
-  aboutUrl: 'https://gabi.archive/about',
+  url: `${ORIGIN}/about`,
+  homeUrl: `${ORIGIN}/`,
+  aboutUrl: `${ORIGIN}/about`,
   image: 'https://media.example/showcase/a-leste/a-leste-01.png',
-  siteImage: 'https://gabi.archive/images/og-default.jpg',
+  siteImage: `${ORIGIN}/images/og-default.jpg`,
   inLanguage: 'pt-BR',
 };
 
@@ -59,10 +60,10 @@ describe('buildStructuredData', () => {
     const data = buildStructuredData(base);
     expect(data['@type']).toBe('WebSite');
     expect(data.name).toBe('gabi.archive');
-    expect(data.url).toBe('https://gabi.archive/');
+    expect(data.url).toBe(`${ORIGIN}/`);
     expect(data.inLanguage).toBe('pt-BR');
     // A imagem do site, não a da página: o WebSite é o mesmo em toda página.
-    expect(data.image).toBe('https://gabi.archive/images/og-default.jpg');
+    expect(data.image).toBe(`${ORIGIN}/images/og-default.jpg`);
   });
 
   it('a autora é a Person do site.json, com e-mail, sameAs e a página /about', () => {
@@ -70,7 +71,7 @@ describe('buildStructuredData', () => {
       '@type': 'Person',
       name: site.author.name,
       jobTitle: site.author.jobTitle,
-      url: 'https://gabi.archive/about',
+      url: `${ORIGIN}/about`,
       email: 'gabi@example.com',
       sameAs: ['https://instagram.com/gabi', 'https://portfolio.example/gabi'],
     });
@@ -87,17 +88,17 @@ describe('buildStructuredData', () => {
       ...base,
       type: 'article',
       title: 'Leticila Piercer',
-      url: 'https://gabi.archive/showcase/leticia-piercer',
+      url: `${ORIGIN}/showcase/leticia-piercer`,
       image: 'https://media.example/showcase/leticia-piercer/leticia-piercer-01.png',
     });
     expect(data).toMatchObject({
       '@type': 'CreativeWork',
       name: 'Leticila Piercer',
       description: 'Descrição da página',
-      url: 'https://gabi.archive/showcase/leticia-piercer',
+      url: `${ORIGIN}/showcase/leticia-piercer`,
       image: 'https://media.example/showcase/leticia-piercer/leticia-piercer-01.png',
       author: { '@type': 'Person', name: site.author.name },
-      isPartOf: { '@type': 'WebSite', name: 'gabi.archive', url: 'https://gabi.archive/' },
+      isPartOf: { '@type': 'WebSite', name: 'gabi.archive', url: `${ORIGIN}/` },
     });
   });
 });

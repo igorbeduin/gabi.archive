@@ -3,7 +3,7 @@ import { buildSitemapXml, requireSite, sitemapPages } from '../lib/sitemap';
 
 /**
  * Sitemap do site (#547), lido do banco a cada requisição (ADR 011): os cases mudam pelo admin,
- * sem build. O host é o de `Astro.site` (hoje o placeholder `https://gabi.archive`, #97).
+ * sem build. O host é o de `Astro.site`, a origem anunciada (`PUBLIC_CANONICAL_ORIGIN`, #653).
  */
 export const GET: APIRoute = async ({ locals, site }) => {
   const host = requireSite(site);

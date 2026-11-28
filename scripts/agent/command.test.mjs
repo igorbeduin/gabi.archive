@@ -1736,7 +1736,7 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
   const never = publish.split(/^## Nunca$/m)[1] ?? '';
   // Sem o token e sem as variáveis de build do shell do dono (#225); o account id fica.
   const noToken =
-    'env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE';
+    'env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE -u PUBLIC_CANONICAL_ORIGIN';
   const has = (text) => assert.ok(actionsDown.includes(text), text);
 
   it('o passo 2.3 só vale com o OK do dono no chat e a detecção estrita do run recusado', () => {

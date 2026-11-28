@@ -9,8 +9,11 @@ export const PRODUCTION_BASE_VARS = [
   'PUBLIC_MEDIA_MANIFEST_BASE',
 ] as const;
 
-/** O `URL` já normaliza IP decimal, hexa e IPv6 por extenso; sobram o ponto final e o mapeado. */
-function isLoopback(hostname: string): boolean {
+/**
+ * O host é a máquina local? O `URL` já normaliza IP decimal, hexa e IPv6 por extenso; sobram o
+ * ponto final e o mapeado. Também usado pela origem anunciada do site (`site-origin.ts`, #653).
+ */
+export function isLoopback(hostname: string): boolean {
   const host = hostname
     .replace(/^\[|\]$/g, '')
     .replace(/\.$/, '')

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import cloudflare from '@astrojs/cloudflare';
 import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
+import { buildSiteOrigin } from './src/lib/build-site-origin.ts';
 import { preloadDependencies } from './src/lib/module-preload.ts';
 import { productionBaseProblems } from './src/lib/production-base.ts';
 
@@ -22,7 +23,10 @@ if (process.env.CLOUDFLARE_ENV === 'production') {
 }
 
 export default defineConfig({
-  site: 'https://gabi.archive',
+  // A origem que o site anuncia (canonical, og, hreflang, JSON-LD, sitemap e robots; #653): o
+  // `DEFAULT_SITE_ORIGIN` de `src/lib/site-origin.ts` (o `workers.dev` de produção até o domínio
+  // próprio, #97), ou a `PUBLIC_CANONICAL_ORIGIN` num build pontual. Valor inválido para a config.
+  site: buildSiteOrigin(__dirname),
   // Todas as páginas são renderizadas por requisição no Worker, lendo o banco
   // do R2 (ADR 011).
   output: 'server',

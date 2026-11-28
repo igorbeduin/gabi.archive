@@ -1,3 +1,4 @@
+import { SITE_ORIGIN as ORIGIN } from './fixtures/site-origin';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -30,15 +31,15 @@ test.describe('rotas em inglês', () => {
       }
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         'href',
-        `https://gabi.archive${enPath(route.path)}`
+        `${ORIGIN}${enPath(route.path)}`
       );
       await expect(page.locator('link[rel="alternate"][hreflang="pt"]')).toHaveAttribute(
         'href',
-        `https://gabi.archive${route.path}`
+        `${ORIGIN}${route.path}`
       );
       await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute(
         'href',
-        `https://gabi.archive${route.path}`
+        `${ORIGIN}${route.path}`
       );
     });
   }
@@ -49,7 +50,7 @@ test.describe('rotas em inglês', () => {
     await expect(page).toHaveTitle('Trabalhos Selecionados | gabi.archive');
     await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute(
       'href',
-      'https://gabi.archive/en/trabalhos'
+      `${ORIGIN}/en/trabalhos`
     );
   });
 

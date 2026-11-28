@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PRODUCTION_WORKER, productionDistProblem } from '../../scripts/production-dist.mjs';
+import { DEFAULT_SITE_ORIGIN } from '../../src/lib/site-origin';
 
 // Só o build de produção chega ao Worker `gabi-archive` (#193).
 
@@ -187,9 +188,12 @@ describe('alvo do deploy', () => {
 
   it('o script sai com 1 num dist que não é de produção e com 0 no de produção', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gabi-deploy-target-'));
-    const run = (config: unknown) => {
+    // O manifesto do Astro no `entry.mjs`, com a origem anunciada (#653).
+    const entryWith = (site: string) => `const manifest = {"site":${JSON.stringify(site)}};\n`;
+    const run = (config: unknown, entry = entryWith(DEFAULT_SITE_ORIGIN)) => {
       const file = join(dir, 'wrangler.json');
       writeFileSync(file, JSON.stringify(config));
+      writeFileSync(join(dir, 'entry.mjs'), entry);
       return spawnSync(
         process.execPath,
         [join(webRoot, 'scripts/assert-production-dist.mjs'), file],
@@ -202,7 +206,42 @@ describe('alvo do deploy', () => {
       const local = run({ name: 'gabi-archive-local' });
       expect(local.status).toBe(1);
       expect(local.stderr).toContain('Deploy recusado (#193)');
-      expect(run({ name: 'gabi-archive', targetEnvironment: 'production' }).status).toBe(0);
+      const production = {
+        name: 'gabi-archive',
+        targetEnvironment: 'production',
+        main: 'entry.mjs',
+      };
+      const ok = run(production);
+      expect(ok.status).toBe(0);
+      expect(ok.stdout).toBe(`Origem anunciada no dist (#653): ${DEFAULT_SITE_ORIGIN}\n`);
+      // Um dist que anuncia o beta, uma URL de versão, o admin ou o host antigo não sai (#653).
+      for (const site of [
+        'https://beta-gabi-archive.beduinigor.workers.dev',
+        'https://0a1b2c3d-gabi-archive.beduinigor.workers.dev',
+        'https://beta.gabi-archive-admin.pages.dev',
+        'https://gabi.archive',
+      ]) {
+        const refused = run(production, entryWith(site));
+        expect(refused.status, site).toBe(1);
+        expect(refused.stderr, site).toContain(
+          'Deploy recusado (#653): a origem anunciada no dist'
+        );
+      }
+      // Uma origem pública diferente do padrão não vale para deploy (#653): só o DEFAULT_SITE_ORIGIN.
+      const other = run(production, entryWith('https://gabi-archive.com.br'));
+      expect(other.status).toBe(1);
+      expect(other.stderr).toContain('não o DEFAULT_SITE_ORIGIN');
+      expect(other.stderr).toContain('troca-se o DEFAULT_SITE_ORIGIN');
+      // O manifesto com espaço em volta dos dois-pontos também é lido.
+      const spaced = run(production, `const manifest = { "site" : "${DEFAULT_SITE_ORIGIN}" };\n`);
+      expect(spaced.status).toBe(0);
+      expect(spaced.stdout).toContain(DEFAULT_SITE_ORIGIN);
+      // Sem a origem no manifesto (ou com duas), falha fechada.
+      expect(run(production, 'export {};\n').stderr).toContain('achei 0 origens');
+      expect(
+        run(production, `${entryWith(DEFAULT_SITE_ORIGIN)}${entryWith('https://outro.com.br')}`)
+          .status
+      ).toBe(1);
       // Por um caminho com espaço e symlink, o CLI continua checando (não sai com 0 calado).
       const linked = join(dir, 'com espaço');
       mkdirSync(linked);

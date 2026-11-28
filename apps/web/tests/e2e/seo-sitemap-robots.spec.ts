@@ -1,3 +1,4 @@
+import { SITE_ORIGIN as ORIGIN } from './fixtures/site-origin';
 import { expect, type Page, test } from './fixtures/test';
 
 /**
@@ -25,14 +26,19 @@ test.describe('sitemap e robots (#547)', () => {
     const xml = await response.text();
     const locs = locsOf(xml);
     for (const path of ['/', '/about', '/archive', '/branding', '/trabalhos', '/contato']) {
-      expect(locs).toContain(new URL(path, 'https://gabi.archive').toString());
+      expect(locs).toContain(new URL(path, ORIGIN).toString());
     }
-    expect(locs).toContain('https://gabi.archive/en');
-    expect(locs).toContain('https://gabi.archive/showcase/leticia-piercer');
-    expect(locs).toContain('https://gabi.archive/en/showcase/a-leste');
+    expect(locs).toContain(`${ORIGIN}/en`);
+    expect(locs).toContain(`${ORIGIN}/showcase/leticia-piercer`);
+    expect(locs).toContain(`${ORIGIN}/en/showcase/a-leste`);
     expect(xml).toContain(
-      '<xhtml:link rel="alternate" hreflang="en" href="https://gabi.archive/en/showcase/a-leste"/>'
+      `<xhtml:link rel="alternate" hreflang="en" href="${ORIGIN}/en/showcase/a-leste"/>`
     );
+    // Toda URL do sitemap (os <loc> e os alternates) na origem anunciada do build (#653).
+    const hrefs = [...xml.matchAll(/<xhtml:link [^>]*href="([^"]+)"/g)].map((match) => match[1]);
+    for (const url of [...locs, ...hrefs]) {
+      expect(url?.startsWith(`${ORIGIN}/`), url).toBe(true);
+    }
     // Sem <lastmod> enquanto o índice dá a mesma data a tudo (#547).
     expect(xml).not.toContain('<lastmod>');
     expect(xml).not.toMatch(/admin|debug|\/404\b|\/api\//);
@@ -54,7 +60,7 @@ test.describe('sitemap e robots (#547)', () => {
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('text/plain');
     expect(await response.text()).toBe(
-      'User-agent: *\nAllow: /\n\nSitemap: https://gabi.archive/sitemap.xml\n'
+      `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
     );
   });
 
@@ -83,11 +89,11 @@ test.describe('JSON-LD (#547)', () => {
     const data = await jsonLdOf(page);
     expect(data['@type']).toBe('WebSite');
     expect(data.name).toBe('gabi.archive');
-    expect(data.url).toBe('https://gabi.archive/');
+    expect(data.url).toBe(`${ORIGIN}/`);
     expect(data.author).toMatchObject({
       '@type': 'Person',
       name: 'Gabi',
-      url: 'https://gabi.archive/about',
+      url: `${ORIGIN}/about`,
       sameAs: ['https://instagram.com/PLACEHOLDER_pessoal', 'https://example.com/PLACEHOLDER_site'],
     });
   });
@@ -97,7 +103,7 @@ test.describe('JSON-LD (#547)', () => {
     const data = await jsonLdOf(page);
     expect(data['@type']).toBe('CreativeWork');
     expect(data.name).toBe('Leticila Piercer');
-    expect(data.url).toBe('https://gabi.archive/en/showcase/leticia-piercer');
+    expect(data.url).toBe(`${ORIGIN}/en/showcase/leticia-piercer`);
     expect(data.image).toContain('leticia-piercer-01.png');
     expect(data.inLanguage).toBe('en');
     expect(data.author).toMatchObject({ '@type': 'Person', name: 'Gabi' });

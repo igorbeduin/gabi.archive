@@ -273,7 +273,7 @@ describe('decide', () => {
     assert.deepEqual(result.errors, []);
     assert.equal(
       formatCommand(result.commands[0]),
-      `env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev npm -w @gabi/admin run pages:deploy -- --commit-hash ${SHA}`
+      `env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE -u PUBLIC_CANONICAL_ORIGIN PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev npm -w @gabi/admin run pages:deploy -- --commit-hash ${SHA}`
     );
     assert.ok(!argvOf(result).some((c) => c.includes('wrangler')));
     // O admin sai do worktree: com --executar, só num worktree limpo no próprio sha.

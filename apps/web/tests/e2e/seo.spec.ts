@@ -1,3 +1,4 @@
+import { SITE_ORIGIN as ORIGIN } from './fixtures/site-origin';
 import { expect, test } from './fixtures/test';
 
 test.describe('SEO Structural', () => {
@@ -7,7 +8,7 @@ test.describe('SEO Structural', () => {
     await expect(page).toHaveTitle('Home | gabi.archive');
 
     const canonical = page.locator('link[rel="canonical"]');
-    await expect(canonical).toHaveAttribute('href', 'https://gabi.archive/');
+    await expect(canonical).toHaveAttribute('href', `${ORIGIN}/`);
 
     const metaDesc = page.locator('meta[name="description"]');
     await expect(metaDesc).toHaveAttribute('content', /Portfólio digital de Gabi/);

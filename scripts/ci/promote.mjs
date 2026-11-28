@@ -41,6 +41,8 @@ const ADMIN_UNSET = [
   'PUBLIC_PERF',
   'PUBLIC_MEDIA_BASE_URL',
   'PUBLIC_MEDIA_MANIFEST_BASE',
+  // Do site, não do admin; sai por coerência com o `/publicar-lote` (#653).
+  'PUBLIC_CANONICAL_ORIGIN',
 ];
 const FLAGS = new Set(['--executar', '--confirmo-triggers', '--confirmo-envio', '--actions']);
 /** Escape do `.githooks/pre-push` para a tag `prod/*` (#518): só o push da promoção o leva. */

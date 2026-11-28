@@ -4,6 +4,7 @@ import { type DirectoryManifest, parseDatabaseIndex, parseDirectoryManifest } fr
 import { describe, expect, it } from 'vitest';
 import { localeRedirect } from '../../src/lib/i18n';
 import { NAV_DRAWER_HREFS } from '../../src/lib/nav-current';
+import { DEFAULT_SITE_ORIGIN } from '../../src/lib/site-origin';
 import {
   buildRobotsTxt,
   buildSitemapXml,
@@ -21,7 +22,8 @@ const readDb = (name: string): unknown => JSON.parse(readFileSync(join(DB_DIR, n
 const index = parseDatabaseIndex(readDb('db.json'));
 const branding = parseDirectoryManifest(readDb('branding.manifest.json'));
 const trabalhos = parseDirectoryManifest(readDb('trabalhos.manifest.json'));
-const SITE = new URL('https://gabi.archive');
+const ORIGIN = DEFAULT_SITE_ORIGIN;
+const SITE = new URL(ORIGIN);
 
 /** A listagem sem um slug: o case sai do ar sem sair do índice. */
 function without(manifest: DirectoryManifest, slug: string): DirectoryManifest {
@@ -88,17 +90,17 @@ describe('buildSitemapXml', () => {
   });
 
   it('cada página aparece em PT e em EN, com o host de Astro.site', () => {
-    expect(locs).toContain('https://gabi.archive/');
-    expect(locs).toContain('https://gabi.archive/en');
-    expect(locs).toContain('https://gabi.archive/showcase/leticia-piercer');
-    expect(locs).toContain('https://gabi.archive/en/showcase/leticia-piercer');
+    expect(locs).toContain(`${ORIGIN}/`);
+    expect(locs).toContain(`${ORIGIN}/en`);
+    expect(locs).toContain(`${ORIGIN}/showcase/leticia-piercer`);
+    expect(locs).toContain(`${ORIGIN}/en/showcase/leticia-piercer`);
     expect(urls).toHaveLength(sitemapPages(index, branding, trabalhos).length * 2);
-    expect(locs.every((loc) => loc?.startsWith('https://gabi.archive/'))).toBe(true);
+    expect(locs.every((loc) => loc?.startsWith(`${ORIGIN}/`))).toBe(true);
   });
 
   it('cada URL traz os alternates pt, en e x-default, iguais aos do <head>', () => {
     const entry = urls.find(
-      (url) => url.getElementsByTagName('loc')[0]?.textContent === 'https://gabi.archive/en/about'
+      (url) => url.getElementsByTagName('loc')[0]?.textContent === `${ORIGIN}/en/about`
     );
     const links = [...(entry?.getElementsByTagNameNS(XHTML, 'link') ?? [])].map((link) => [
       link.getAttribute('rel'),
@@ -106,9 +108,9 @@ describe('buildSitemapXml', () => {
       link.getAttribute('href'),
     ]);
     expect(links).toEqual([
-      ['alternate', 'pt', 'https://gabi.archive/about'],
-      ['alternate', 'en', 'https://gabi.archive/en/about'],
-      ['alternate', 'x-default', 'https://gabi.archive/about'],
+      ['alternate', 'pt', `${ORIGIN}/about`],
+      ['alternate', 'en', `${ORIGIN}/en/about`],
+      ['alternate', 'x-default', `${ORIGIN}/about`],
     ]);
   });
 
@@ -123,7 +125,7 @@ describe('buildSitemapXml', () => {
   it('escapa o que o XML não aceita cru', () => {
     const out = buildSitemapXml([{ path: '/a&b' }], SITE);
     parseXml(out);
-    expect(out).toContain('https://gabi.archive/a&amp;b');
+    expect(out).toContain(`${ORIGIN}/a&amp;b`);
   });
 });
 
@@ -135,7 +137,7 @@ describe('buildRobotsTxt', () => {
 
   it('libera tudo e aponta o sitemap no host de Astro.site', () => {
     expect(buildRobotsTxt(SITE)).toBe(
-      'User-agent: *\nAllow: /\n\nSitemap: https://gabi.archive/sitemap.xml\n'
+      `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
     );
   });
 

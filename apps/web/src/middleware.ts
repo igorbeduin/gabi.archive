@@ -99,7 +99,7 @@ export const onRequest = defineMiddleware((context, next) => {
   };
   // Ponto único dos cabeçalhos de segurança (#554): toda resposta do `handle` passa por aqui. O que
   // escapa não é documento do site: um erro não tratado sobe, e o Astro responde um 500 sem corpo (não
-  // há `500.astro`); o 400, o 403 e o 301 de barras duplicadas que o Astro responde antes daqui não
+  // há `500.astro`); o 400, o 403 e o 301 (308 fora do GET) de barras duplicadas que o Astro responde antes daqui não
   // têm corpo ou saem como texto puro.
   const run = async () => withSecurityHeaders(await handle());
   // O beacon do RUM (#161) já é medido no `gabi_rum`: não vira `outra` nas métricas de back.

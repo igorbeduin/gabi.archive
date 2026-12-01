@@ -228,7 +228,9 @@ test.describe('caminho com barras repetidas não leva a outro site (#558)', () =
     });
   }
 
-  for (const path of ['/en//example.com', '//example.com']) {
+  // Só a forma com o idioma: um caminho que começa com `//` vira host no servidor de teste e chega
+  // ao Worker como `/`. O redirect de `//…` é provado no unitário (`localeRedirect`).
+  for (const path of ['/en//example.com']) {
     test(`${path}: nenhum Location sai da origem`, async ({ request, baseURL }) => {
       const origin = new URL(baseURL ?? '').origin;
       const visits: Record<string, string>[] = [

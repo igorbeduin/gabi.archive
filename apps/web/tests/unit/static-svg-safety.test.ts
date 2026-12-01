@@ -25,7 +25,7 @@ const WEB_PUBLIC = join(ROOT, 'apps/web/public');
 const ADMIN_PUBLIC = join(ROOT, 'apps/admin/public');
 const ADMIN_SYNC = join(ROOT, 'apps/admin/scripts/sync-brand-assets.mjs');
 
-const PREFIX = '(?:[\\w.-]+\\s*:\\s*)?';
+const PREFIX = '(?:[^\\s<>/:]+\\s*:\\s*)?';
 const rule = (pattern: string) => new RegExp(pattern, 'i');
 const spaced = (word: string) => [...word].join('\\s*');
 
@@ -44,6 +44,8 @@ const FORBIDDEN: Record<string, RegExp> = {
   // Elemento de HTML num namespace (`<h:iframe src=…>`).
   'src= ou srcdoc=': rule('(?<![\\w-])src(?:doc)?\\s*='),
   'javascript:': rule(spaced('javascript:')),
+  // XHTML num namespace (`<h:meta http-equiv="refresh">`, `<h:object>`, `formaction`): a classe toda.
+  'namespace do XHTML': rule('1999/xhtml'),
 };
 
 /** Entidades nomeadas que escreveriam a sintaxe acima (as do XML e as do HTML, se for embutido). */
@@ -177,6 +179,16 @@ describe('o que reprova (#563)', () => {
       'attributeName de href ou evento',
     ],
     ['iframe de HTML', svg('<h:iframe src="//x.test"/>'), 'src= ou srcdoc='],
+    [
+      'script com prefixo acentuado',
+      svg('<é:script/>', ' xmlns:é="http://www.w3.org/2000/svg"'),
+      '<script',
+    ],
+    [
+      'meta refresh de XHTML',
+      svg('<h:meta http-equiv="refresh"/>', ' xmlns:h="http://www.w3.org/1999/xhtml"'),
+      'namespace do XHTML',
+    ],
     ['javascript:', svg('<set to="java&#9;script:alert(1)"/>'), 'javascript:'],
   ])('%s', (_label, source, expected) => {
     expect(svgProblems(source)).toContain(expected);

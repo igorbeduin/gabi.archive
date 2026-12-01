@@ -193,3 +193,57 @@ test.describe('navegação no cliente em inglês', () => {
     );
   });
 });
+
+/**
+ * Barras repetidas no caminho (#558): o servidor as junta (Astro), mas o `syncHrefs` do seletor
+ * remonta o link com o `window.location.pathname`, que as mantém. O link do idioma ficava
+ * `//example.com`, outro site.
+ */
+test.describe('caminho com barras repetidas não leva a outro site (#558)', () => {
+  for (const path of ['/en//example.com', '/en///example.com/x']) {
+    test(`${path}: nenhum link sai da origem depois do script da página`, async ({ page }) => {
+      await page.goto(`${path}?sync=1`);
+      // Sem isto o teste não provaria nada: o caminho tem de chegar ao script com as barras.
+      expect(new URL(page.url()).pathname).toBe(path);
+
+      // O `href` do servidor não tem a query; quem a acrescenta é o `syncHrefs`. Com ela no
+      // atributo, o script já rodou.
+      const link = page.locator('[data-locale-switch] [data-locale-option="pt"]');
+      await expect(link).toHaveAttribute('href', /\?sync=1$/);
+      const resolved = new URL(await link.evaluate((el) => (el as HTMLAnchorElement).href));
+      expect(resolved.origin).toBe(new URL(page.url()).origin);
+      expect(resolved.pathname).toBe(path.replace(/^\/en\/+/, '/'));
+
+      // E nenhum outro `href` da página: o canonical e os alternates, o menu, o "voltar".
+      const hrefs = await page.locator('[href]').evaluateAll((els) =>
+        els.map((el) => ({
+          raw: el.getAttribute('href') ?? '',
+          host: new URL(el.getAttribute('href') ?? '', document.baseURI).hostname,
+        }))
+      );
+      expect(hrefs.length).toBeGreaterThan(0);
+      expect(
+        hrefs.filter(({ raw, host }) => raw.startsWith('//') || host === 'example.com')
+      ).toEqual([]);
+    });
+  }
+
+  for (const path of ['/en//example.com', '//example.com']) {
+    test(`${path}: nenhum Location sai da origem`, async ({ request, baseURL }) => {
+      const origin = new URL(baseURL ?? '').origin;
+      const visits: Record<string, string>[] = [
+        { 'accept-language': 'en-US' },
+        { 'accept-language': 'pt-BR' },
+        { 'accept-language': 'pt-BR', cookie: 'gabi-locale=en' },
+        { 'accept-language': 'en-US', cookie: 'gabi-locale=pt' },
+      ];
+      for (const headers of visits) {
+        // URL absoluta: com a base, `//example.com` seria resolvido como outro host.
+        const response = await request.get(`${origin}${path}`, { headers, maxRedirects: 0 });
+        const location = response.headers().location ?? '/';
+        expect(location.startsWith('//'), location).toBe(false);
+        expect(new URL(location, `${origin}${path}`).origin, location).toBe(origin);
+      }
+    });
+  }
+});

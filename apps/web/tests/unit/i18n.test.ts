@@ -36,6 +36,49 @@ describe('locale paths', () => {
     expect(localizePath('/en', 'pt')).toBe('/');
   });
 
+  it('junta as barras repetidas do começo: o caminho nunca vira outro host (#558)', () => {
+    expect(stripLocale('//evil.com')).toBe('/evil.com');
+    expect(stripLocale('/en//evil.com')).toBe('/evil.com');
+    expect(stripLocale('/en////evil.com/x')).toBe('/evil.com/x');
+    expect(stripLocale('/en//')).toBe('/');
+    expect(stripLocale('//')).toBe('/');
+    expect(stripLocale('')).toBe('/');
+    // Só as do começo: o resto do caminho fica como veio.
+    expect(stripLocale('/en/a//b/')).toBe('/a//b/');
+    expect(localizePath('/en//evil.com', 'pt')).toBe('/evil.com');
+    expect(localizePath('/en//evil.com', 'en')).toBe('/en/evil.com');
+    expect(localizePath('//evil.com', 'pt')).toBe('/evil.com');
+    expect(localizePath('//evil.com', 'en')).toBe('/en/evil.com');
+    expect(localizePath('/en//', 'en')).toBe('/en');
+  });
+
+  it('o link de qualquer idioma fica na origem da página (#558)', () => {
+    const origin = 'https://site.test';
+    for (const path of [
+      '//evil.com',
+      '/en//evil.com',
+      '/en///evil.com/x',
+      '//en//evil.com',
+      '//',
+    ]) {
+      for (const locale of ['pt', 'en'] as const) {
+        const href = localizePath(path, locale);
+        expect(new URL(href, `${origin}${path}`).origin, `${path} → ${href}`).toBe(origin);
+      }
+    }
+  });
+
+  it('stripLocale e localizePath são lineares num caminho com milhares de barras (#558)', () => {
+    const slashes = '/'.repeat(16_000);
+    const start = performance.now();
+    for (const path of [`${slashes}a`, `/en${slashes}a`, `/a${slashes}a`]) {
+      stripLocale(path);
+      localizePath(path, 'pt');
+      localizePath(path, 'en');
+    }
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+
   it('knows the Home in both locales', () => {
     expect(isHomePath('/')).toBe(true);
     expect(isHomePath('/en')).toBe(true);
@@ -101,6 +144,16 @@ describe('localeRedirect', () => {
     );
     // Unknown cookie values fall back to the browser.
     expect(localeRedirect({ pathname: '/', cookie: 'fr', acceptLanguage: 'en' })).toBe('/en');
+  });
+
+  it('o `Location` nunca começa com duas barras (#558)', () => {
+    expect(localeRedirect({ pathname: '//evil.com', acceptLanguage: 'en-US' })).toBe(
+      '/en/evil.com'
+    );
+    expect(localeRedirect({ pathname: '///evil.com/x', search: '?a=1', cookie: 'en' })).toBe(
+      '/en/evil.com/x?a=1'
+    );
+    expect(localeRedirect({ pathname: '/en//evil.com', cookie: 'pt' })).toBeNull();
   });
 
   it('never redirects an /en URL or internal paths', () => {

@@ -37,8 +37,7 @@ import {
   removeExtraImage,
   syncDescriptionCount,
 } from '@lib/archive-extras';
-import { guideTask } from '@lib/archive-guide';
-import { type ArchiveGuide, mountArchiveGuide } from '@lib/archive-guide-ui';
+import { ARCHIVE_GUIDE, guideTask } from '@lib/archive-guide';
 import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
@@ -60,6 +59,7 @@ import {
 } from '@lib/board-ui';
 import { countListChanges, dataTableMarkup, pieceCellMarkup, positionLabel } from '@lib/data-table';
 import { documentVersion } from '@lib/document-version';
+import { type Guide, mountGuide } from '@lib/guide-ui';
 import { createMediaJanitor } from '@lib/media-janitor';
 import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
 import { encodeWebp, uploadStill } from '@lib/still-upload';
@@ -235,7 +235,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   let retryPending: RetryPending = 'none';
   const bulkSelected = new Set<string>();
   /** Guias do Acervo (#380); montados no fim, depois do que o `snapshot` lê. */
-  let guide: ArchiveGuide | null = null;
+  let guide: Guide | null = null;
   /** A última carga do catálogo falhou (os Guias dizem isso em vez de "carregando"). */
   let loadFailed = false;
 
@@ -791,7 +791,7 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     }
   }
 
-  guide = mountArchiveGuide(root, {
+  guide = mountGuide(root, ARCHIVE_GUIDE, {
     snapshot: () =>
       manifest && baseline
         ? {

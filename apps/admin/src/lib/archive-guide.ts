@@ -6,6 +6,7 @@ import {
   NEW_PIECE_TITLE,
 } from './archive-table';
 import { storedText } from './board-ui';
+import type { GuideKit } from './guide-ui';
 
 /**
  * Guias do Acervo (#380): uma tarefa sobre uma peça, um passo de cada vez. Lógica pura (sem DOM),
@@ -16,7 +17,7 @@ import { storedText } from './board-ui';
 
 export type GuideTaskId = 'new-piece' | 'date' | 'translate' | 'reorder' | 'remove';
 
-/** Controle que o passo destaca na tela; o `archive-guide-ui.ts` acha o elemento. */
+/** Controle que o passo destaca na tela; o `ARCHIVE_GUIDE.selector` diz onde ele está. */
 export type GuideTarget =
   | 'new'
   | 'file'
@@ -264,16 +265,12 @@ export const GUIDE_TASKS: readonly GuideTask[] = [
   },
 ];
 
-export function guideTask(id: GuideTaskId): GuideTask {
+export function guideTask(id: string): GuideTask {
   const task = GUIDE_TASKS.find((candidate) => candidate.id === id);
   if (!task) {
     throw new Error(`Guia desconhecido: ${id}`);
   }
   return task;
-}
-
-export function isGuideTaskId(value: string | undefined): value is GuideTaskId {
-  return GUIDE_TASKS.some((task) => task.id === value);
 }
 
 export function startGuide(task: GuideTaskId, manifest: ArchiveManifest): GuideRun {
@@ -406,3 +403,37 @@ export function guideSuggestions(manifest: ArchiveManifest): {
   }).length;
   return { total, byTask };
 }
+
+const inDialog = (selector: string) => `[data-dialog-body] ${selector}`;
+
+/** Controles destacados de cada passo (vários, no caso de ↑ ↓). */
+const ARCHIVE_TARGETS: Record<GuideTarget, string> = {
+  new: '[data-action="new"]',
+  file: inDialog('[data-field="file"]'),
+  title: inDialog('[data-field="title"]'),
+  date: inDialog('[data-field="date"]'),
+  'title-en': inDialog('[data-field="title-en"]'),
+  move: `${inDialog('[data-action="move-up"]')}, ${inDialog('[data-action="move-down"]')}`,
+  delete: inDialog('[data-action="delete"]'),
+  save: '[data-action="save"]',
+  close: inDialog('.admin-dialog__done'),
+  list: '[data-list]',
+};
+
+/** Os Guias do Acervo para o cartão do menu (`mountGuide`, em `guide-ui.ts`). */
+export const ARCHIVE_GUIDE: GuideKit<GuideRun, GuideSnapshot> = {
+  tasks: GUIDE_TASKS,
+  start: (task, snap) => startGuide(task as GuideTaskId, snap.manifest),
+  track: trackPiece,
+  completedSteps,
+  reopenOffer,
+  currentTarget,
+  suggestions: (snap) => guideSuggestions(snap.manifest),
+  selector: (target) => ARCHIVE_TARGETS[target as GuideTarget],
+  dialog: '[data-piece-dialog]',
+  text: {
+    loading: 'O Acervo ainda está carregando.',
+    loadFailed: 'Não consegui carregar o Acervo. Recarregue a página.',
+    otherOpen: 'Você abriu outra peça.',
+  },
+};

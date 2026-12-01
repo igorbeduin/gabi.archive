@@ -53,6 +53,7 @@ import {
   pieceCellMarkup,
   positionLabel,
 } from './data-table';
+import { DIRECTORY_GUIDE, isPendingHover, NEW_PROJECT_TITLE } from './directory-guide';
 import {
   type InvalidCase,
   invalidCaseReason,
@@ -62,6 +63,7 @@ import {
   writeDirectoryCases,
 } from './directory-save';
 import { documentVersion, STALE_DOCUMENT_ERROR } from './document-version';
+import { type Guide, mountGuide } from './guide-ui';
 import { createMediaJanitor } from './media-janitor';
 import {
   extFromFile,
@@ -111,11 +113,6 @@ export const DIRECTORY_COLUMNS: readonly DataTableColumn[] = [
 
 /** Id do título do modal (o `labelledby` do `AdminDialog` no `DirectoryBoard.astro`). */
 export const DIRECTORY_DIALOG_TITLE_ID = 'directory-dialog-title';
-
-/** Projeto novo ainda sem fundo de hover: o save recusa até o envio. */
-export function isPendingHover(item: DirectoryItem): boolean {
-  return item.hover.key.endsWith('/pending.jpg');
-}
 
 function hoverMarkup(item: DirectoryItem, emptyLabel: string): string {
   return isPendingHover(item)
@@ -187,7 +184,8 @@ export function directoryDialogMarkup(
     '<p class="edit-form__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>',
     '<label class="edit-form__label">Endereço da página (slug)',
     `<input type="text" data-field="slug" value="${escapeHtml(item.slug)}" /></label>`,
-    `<a class="dialog-form__link" href="${escapeHtml(publicUrl)}" data-public-link>Ver no site</a>`,
+    // Nova aba (#381): o guia "Publicar um trabalho novo" termina aqui e continua no admin.
+    `<a class="dialog-form__link" href="${escapeHtml(publicUrl)}" data-public-link target="_blank" rel="noopener noreferrer">Ver no site<span class="visually-hidden"> (abre em nova aba)</span></a>`,
     '</div></div>',
     projectPageMarkup(showcase.media, title, item.slug),
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
@@ -238,6 +236,10 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
    */
   const pendingCaseDeletes = new Map<string, string | null>();
   const janitor = createMediaJanitor(pruneMedia);
+  /** Guia "Publicar um trabalho novo" (#381); montado no fim, depois do que o `snapshot` lê. */
+  let guide: Guide | null = null;
+  /** A última carga do catálogo falhou (o guia diz isso em vez de "carregando"). */
+  let loadFailed = false;
 
   function mediaState(current: DirectoryManifest) {
     return { directories: { [category]: current }, cases: Object.values(cases) };
@@ -255,6 +257,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       dialogBodyEl.innerHTML = '';
       renderList();
       focusRow(listEl, back);
+      guide?.sync();
     }
   );
   const saveBtn = requireEl<HTMLButtonElement>(root, '[data-action="save"]');
@@ -324,6 +327,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       retryPending,
       savedOnce,
     });
+    guide?.sync();
   }
 
   function publicHref(path: string): string {
@@ -443,6 +447,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       openerId = id;
       dialog.open();
     }
+    guide?.sync();
     if (isPendingHover(item)) {
       return;
     }
@@ -492,7 +497,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     const item: DirectoryItem = {
       id,
       slug: id,
-      title: 'Novo projeto',
+      title: NEW_PROJECT_TITLE,
       category,
       hover: { key: 'hover/pending.jpg' },
     };
@@ -669,6 +674,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       manifestVersion = loadedVersion;
       baseline = snapshot(loaded);
       janitor.reset(mediaState(loaded));
+      loadFailed = false;
       setR2Status(r2StatusEl, true);
       // Com case inválido, o Salvar já abre ligado: salvar é o conserto (#215).
       retryPending = stored.invalid.length > 0 ? 'retry' : 'none';
@@ -678,6 +684,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       manifest = null;
       baseline = null;
       selectedId = null;
+      loadFailed = true;
       setR2Status(r2StatusEl, false);
       renderLoadNotice([]);
       renderLoadError();
@@ -1068,6 +1075,39 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   if (searchInput instanceof HTMLInputElement) {
     searchInput.value = '';
   }
+
+  /** Mídias e textos da página de cada projeto, pelo id (o passo opcional do guia). */
+  function pageItemCounts(current: DirectoryManifest): Record<string, number> {
+    return Object.fromEntries(
+      current.order.map((id) => {
+        const item = current.items[id];
+        return [id, item ? ((cases[item.slug] ?? cases[item.id])?.media.length ?? 0) : 0];
+      })
+    );
+  }
+
+  guide = mountGuide(root, DIRECTORY_GUIDE, {
+    snapshot: () =>
+      manifest && baseline
+        ? {
+            manifest,
+            savedIds: baseline.order,
+            selectedId,
+            changes: changeCount(),
+            // Salvando conta como pendente, como no Acervo: o `baseline` muda antes do índice.
+            savePending: saving || retryPending !== 'none',
+            otherSlugs,
+            pageItems: pageItemCounts(manifest),
+            dialogOpen: dialog.isOpen,
+          }
+        : null,
+    loadFailed: () => loadFailed,
+    // Uma tarefa só, sem filtro: nada a ligar nem "Abrir uma".
+    onStart: () => undefined,
+    openPiece: (id) => void openProject(id),
+    openFirst: () => undefined,
+  });
+
   bindBrokenImageFallback(listEl);
   bindBrokenImageFallback(dialogBodyEl);
 

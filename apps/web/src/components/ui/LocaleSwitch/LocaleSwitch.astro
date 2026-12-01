@@ -152,10 +152,14 @@ const GLOBE_FRAMES = [
         }
     }
 
-    // As duas siglas na mesma célula; a do destino espera embaixo, recortada.
+    // As duas siglas na mesma célula; a do destino espera embaixo, recortada. A largura é fixa
+    // (#689): na fonte de fallback a sigla passa um pouco da caixa, por cima do vão de 12 px, em vez
+    // de empurrar o "voltar" para a área da flor. Por isso o recorte é só na vertical.
     .locale-switch__code {
         display: grid;
-        overflow: hidden;
+        flex: none;
+        width: $corner-locale-code-width;
+        overflow: visible clip;
         font-family: $font-body;
         font-size: $text-sm;
         line-height: 1;

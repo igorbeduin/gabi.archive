@@ -13,7 +13,8 @@ Account ID, hosts do `workers.dev` e do `pages.dev`, team e AUD do Access e o ho
 | `packages/catalog/src/resolve-url.ts` | `DEFAULT_R2_MEDIA_BASE` |
 | `packages/catalog/scripts/lib/r2.ts` | Account ID padrão dos CLIs sem `CLOUDFLARE_ACCOUNT_ID` |
 | `scripts/agent/security.ts` | hosts do projeto no `ALLOWED_HOSTS` |
-| `scripts/ci/promote.mjs` | `SITE_ORIGIN` (produção) |
+| `scripts/ci/promote.mjs` | `SITE_ORIGIN` (produção) e `WORKER` |
+| `apps/web/scripts/production-dist.mjs` | `PRODUCTION_WORKER` (trava do `dist`) |
 | `scripts/ci/upload-summary.mjs` | `BETA_URL` |
 
 ## Onde o valor fica escrito (não dá para importar)
@@ -31,6 +32,8 @@ O `packages/catalog/tests/cloudflare-account.test.ts` compara cada um com o mód
 | `.github/workflows/deploy-admin.yml` | `PUBLIC_SITE_ORIGIN` | `SITE_BETA_ORIGIN` |
 | `.env.example` | `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_MEDIA_BASE_URL`, `PUBLIC_MEDIA_MANIFEST_BASE`, `PUBLIC_SITE_ORIGIN`, `PUBLIC_CANONICAL_ORIGIN` | os mesmos |
 | `apps/admin/.env.example` | `PUBLIC_MEDIA_BASE_URL`, `PUBLIC_MEDIA_MANIFEST_BASE`, `PUBLIC_SITE_ORIGIN` | os mesmos |
+
+Mudar o módulo dá `accountConfig` no `agent:risk` (está no `DEPLOY_FILES` de `scripts/agent/security.ts`): o merge é do dono.
 
 O mesmo teste reprova código que executa (fora de testes) com um desses valores escrito fora de comentário.
 

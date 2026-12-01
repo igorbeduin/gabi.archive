@@ -543,6 +543,9 @@ export const DEPLOY_FILES = [
   '.github/workflows/deploy-web.yml',
   '.github/workflows/deploy-admin.yml',
   '.github/workflows/promote.yml',
+  // Os valores da conta, dos hosts e do login (#680): a origem que a promoção confere, o `site` do
+  // admin, a origem que a trava do `dist` aceita e os hosts do `ALLOWED_HOSTS` vêm daqui.
+  'packages/catalog/src/cloudflare-account.ts',
 ] as const;
 
 /**

@@ -14,10 +14,13 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE_PRODUCTION_ORIGIN } from '../../packages/catalog/src/cloudflare-account.ts';
+import {
+  SITE_PRODUCTION_ORIGIN,
+  SITE_WORKER_NAME,
+} from '../../packages/catalog/src/cloudflare-account.ts';
 import { deploys, e2eOfRun, verifiedByPr } from './plan.mjs';
 
-export const WORKER = 'gabi-archive';
+export const WORKER = SITE_WORKER_NAME;
 export const BETA_ALIAS = 'beta';
 /** Tamanho do sha curto que o `upload:beta` grava em `--tag` (`printf %.7s`). */
 export const TAG_LENGTH = 7;

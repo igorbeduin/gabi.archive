@@ -5,9 +5,10 @@
 // A origem anunciada (#653) também é conferida no `dist`: um `.env` esquecido não publica um site que
 // se anuncia no beta, no admin ou no host antigo. A regra é a mesma do build (`site-origin.ts`).
 
+import { SITE_WORKER_NAME } from '../../../packages/catalog/src/cloudflare-account.ts';
 import { DEFAULT_SITE_ORIGIN, siteOriginProblem } from '../src/lib/site-origin.ts';
 
-export const PRODUCTION_WORKER = 'gabi-archive';
+export const PRODUCTION_WORKER = SITE_WORKER_NAME;
 
 /** O problema do `wrangler.json` gerado pelo build, ou `null` quando é o de produção. */
 export function productionDistProblem(config) {

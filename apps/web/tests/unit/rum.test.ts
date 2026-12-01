@@ -12,6 +12,7 @@ import {
   rumConfig,
   rumPoint,
   rumSampleForPage,
+  trailingTermStart,
 } from '../../src/lib/rum';
 import {
   addError,
@@ -546,6 +547,32 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
     const message = `erro${' '.repeat(pad)}${tail}`;
     expect(message.length).toBeGreaterThan(512);
     expect(normalizeErrorMessage(message)).not.toContain('maria');
+  });
+
+  it('trailingTermStart corta onde a expressão de antes cortava, em todo texto curto (#645)', () => {
+    const before = /[^\s@\uFF20\uFE6B]*(?:\s*[@\uFF20\uFE6B][^\s@\uFF20\uFE6B]*)*\s*$/;
+    // Os outros espaços e o `@` pequeno contam igual.
+    const all = ['b a \u00A0\uFE6B\u3000c', 'b a\n@\t', 'b maria @ x\uFEFF'];
+    let texts = [''];
+    for (let length = 0; length <= 7; length += 1) {
+      all.push(...texts);
+      texts = texts.flatMap((text) => ['a', ' ', '@', '\uFF20'].map((char) => text + char));
+    }
+    const different = all.filter(
+      (text) => text.slice(0, trailingTermStart(text)) !== text.replace(before, '')
+    );
+    expect(different).toEqual([]);
+  });
+
+  it('trailingTermStart é linear (#645)', () => {
+    // Os piores casos da expressão de antes, quadrática: ~1,8 ms em 512 caracteres, e mais de um
+    // segundo em 16 mil.
+    const started = performance.now();
+    for (const unit of ['a@', '@', 'a', 'a @', ' ']) {
+      trailingTermStart(`${unit.repeat(16_000)} b`);
+      trailingTermStart(`b ${unit.repeat(16_000)}`);
+    }
+    expect(performance.now() - started).toBeLessThan(100);
   });
 
   it('o corte da entrada com muitos @ num termo não retrocede em tempo exponencial', () => {

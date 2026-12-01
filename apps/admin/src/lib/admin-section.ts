@@ -3,6 +3,7 @@
  * `data-section` no `<body>`, e o CSS (`dashboard.scss`, mapa `$admin-sections`) define a cor da
  * tela em `--admin-section`. Os valores são os mesmos `data-nav` dos itens do menu.
  */
+import { adminPathOf } from './admin-path';
 
 export type AdminSection =
   | 'archive'
@@ -26,7 +27,7 @@ const SECTION_BY_SEGMENT: Readonly<Record<string, AdminSection>> = {
 
 /** Seção da rota. `/admin` é o Acervo; rota desconhecida fica no neutro (`limpeza`). */
 export function adminSectionOf(pathname: string): AdminSection {
-  const path = pathname.replace(/\/+$/, '') || '/';
+  const path = adminPathOf(pathname);
   if (path === '/admin' || path === '/') {
     return 'archive';
   }

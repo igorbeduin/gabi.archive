@@ -66,16 +66,21 @@ interface DirectoryGuideStep extends GuideStepView {
 const itemOf = (snap: DirectoryGuideSnapshot, id: string | null): DirectoryItem | undefined =>
   id ? snap.manifest.items[id] : undefined;
 
-/** O slug não está vazio nem é de outro projeto, desta listagem ou da outra (#61). */
-function slugIsFree(snap: DirectoryGuideSnapshot, item: DirectoryItem): boolean {
+/**
+ * O slug foi conferido: não é o id gerado pelo "Novo projeto" (`projeto-…`, que fica quando o
+ * título é escrito depois do envio do hover), não está vazio e não é de outro projeto, desta
+ * listagem ou da outra (#61). Como o título padrão, o slug padrão não conta.
+ */
+function slugChecked(snap: DirectoryGuideSnapshot, item: DirectoryItem): boolean {
   const slug = item.slug.trim();
+  if (slug === item.id) {
+    return false;
+  }
   const sameBoard = Object.values(snap.manifest.items).some(
     (other) => other.id !== item.id && other.slug === slug
   );
   return slug !== '' && !sameBoard && !snap.otherSlugs.has(slug);
 }
-
-const SLUG_HINT = 'Depois confira o endereço da página (slug): é o fim do link do projeto no site.';
 
 const STEPS: readonly DirectoryGuideStep[] = [
   {
@@ -96,8 +101,6 @@ const STEPS: readonly DirectoryGuideStep[] = [
   },
   {
     label: 'Escreva o título (PT)',
-    // O slug já vem preenchido e o passo dele conta sozinho: a dica fica aqui.
-    hint: SLUG_HINT,
     target: 'title',
     inDialog: true,
     done: (run, snap) => {
@@ -106,13 +109,13 @@ const STEPS: readonly DirectoryGuideStep[] = [
     },
   },
   {
-    label: 'Confira o endereço da página (slug)',
-    hint: SLUG_HINT,
+    label: 'Escreva o endereço da página (slug)',
+    hint: 'É o fim do link do projeto no site, por exemplo “zine-do-guia”.',
     target: 'slug',
     inDialog: true,
     done: (run, snap) => {
       const item = itemOf(snap, run.pieceId);
-      return Boolean(item && slugIsFree(snap, item));
+      return Boolean(item && slugChecked(snap, item));
     },
   },
   {
@@ -238,8 +241,7 @@ export const DIRECTORY_GUIDE: GuideKit<DirectoryGuideRun, DirectoryGuideSnapshot
   completedSteps: completedProjectSteps,
   reopenOffer: reopenProjectOffer,
   currentTarget: currentProjectTarget,
-  // Sem pendência a contar: o selo do botão fica escondido.
-  suggestions: () => ({ total: 0, byTask: {} }),
+  // Sem `suggestions`: nada a contar, o selo fica escondido.
   selector: (target) => DIRECTORY_TARGETS[target as DirectoryGuideTarget],
   skip: (run) => ({ ...run, skipped: true }),
   clicked: (run, target) => (target === 'view' ? { ...run, viewed: true } : run),

@@ -78,8 +78,8 @@ async function startGuide(page: Page) {
   await expectTarget(page, '[data-action="new"]');
 }
 
-/** Novo projeto → fundo de hover → título: o guia chega ao passo opcional da página. */
-async function newProjectWithHoverAndTitle(page: Page, title: string) {
+/** Novo projeto → fundo de hover → título → slug: o guia chega ao passo opcional da página. */
+async function newProjectWithHoverAndTitle(page: Page, title: string, slug: string) {
   await page.getByRole('button', { name: 'Novo projeto' }).click();
   await expect(dialog(page)).toBeVisible();
   await expect(status(page)).toHaveText('Passo 2 de 7');
@@ -96,12 +96,13 @@ async function newProjectWithHoverAndTitle(page: Page, title: string) {
   });
   await expect(status(page)).toHaveText('Passo 3 de 7');
   await expectTarget(page, '[data-dialog-body] [data-field="title"]');
-  await expect(card(page).locator('.is-current .guide__hint')).toContainText(
-    'confira o endereço da página (slug)'
-  );
 
   await dialog(page).locator('[data-field="title"]').fill(title);
-  // O slug já vem livre: o passo dele conta sozinho, e o guia vai à página do projeto.
+  // Depois do hover, o slug não acompanha o título: o gerado (`projeto-…`) não conta.
+  await expect(status(page)).toHaveText('Passo 4 de 7');
+  await expectTarget(page, '[data-dialog-body] [data-field="slug"]');
+  await expect(dialog(page).locator('[data-field="slug"]')).toHaveValue(/^projeto-/);
+  await dialog(page).locator('[data-field="slug"]').fill(slug);
   await expect(status(page)).toHaveText('Passo 5 de 7');
   await expectTarget(
     page,
@@ -113,7 +114,7 @@ test.describe('Admin guia "Publicar um trabalho novo" (#381)', () => {
   test('Trabalhos: Novo, hover, título, Pular, salvar e Ver no site', async ({ page }) => {
     const saved = await openBoard(page, '/admin/trabalhos');
     await startGuide(page);
-    await newProjectWithHoverAndTitle(page, 'Zine do guia');
+    await newProjectWithHoverAndTitle(page, 'Zine do guia', 'zine-do-guia');
 
     // O "Pular" fica no cartão, que só vale com o modal fechado.
     await dialog(page).getByRole('button', { name: 'Concluir' }).click();
@@ -127,8 +128,8 @@ test.describe('Admin guia "Publicar um trabalho novo" (#381)', () => {
     expect(saved.catalogs).toHaveLength(1);
     const [catalog] = saved.catalogs;
     const item = catalog?.items[catalog.order[0] ?? ''] as { title: string; slug: string };
-    expect(item).toMatchObject({ title: 'Zine do guia' });
-    expect(saved.cases).toContain(item.slug);
+    expect(item).toMatchObject({ title: 'Zine do guia', slug: 'zine-do-guia' });
+    expect(saved.cases).toContain('zine-do-guia');
 
     // "Ver no site" fica na janela do projeto: o cartão oferece reabri-la.
     await expect(page.locator('.is-guide-target')).toHaveCount(0);
@@ -151,7 +152,7 @@ test.describe('Admin guia "Publicar um trabalho novo" (#381)', () => {
   test('Branding: um texto da página conta o passo opcional, sem Pular', async ({ page }) => {
     const saved = await openBoard(page, '/admin/branding');
     await startGuide(page);
-    await newProjectWithHoverAndTitle(page, 'Marca do guia');
+    await newProjectWithHoverAndTitle(page, 'Marca do guia', 'marca-do-guia');
 
     await dialog(page).locator('[data-action="add-text"]').click();
     await dialog(page).locator('[data-field="text-body"]').first().fill('Um parágrafo.');

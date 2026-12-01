@@ -126,8 +126,11 @@ describe('Guia "Publicar um trabalho novo" (#381)', () => {
     expect(board.step()).toBe(2);
     expect(board.target()).toBe('title');
 
-    // O slug já vem livre: o passo dele conta junto com o título, e o guia para no opcional.
+    // Depois do hover, o slug não acompanha o título: o slug gerado (`projeto-…`) não conta.
     board.edit('projeto-abc', { title: 'Zine novo' });
+    expect(board.step()).toBe(3);
+    expect(board.target()).toBe('slug');
+    board.edit('projeto-abc', { slug: 'zine-novo' });
     expect(board.step()).toBe(4);
     expect(board.target()).toBe('page');
 
@@ -161,7 +164,7 @@ describe('Guia "Publicar um trabalho novo" (#381)', () => {
   it('o passo opcional conta com uma mídia ou um texto da página, sem Pular', () => {
     const board = new Board();
     board.addProject();
-    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine' });
+    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine', slug: 'zine-2' });
     expect(board.step()).toBe(4);
     board.pageItems = { 'projeto-abc': 1 };
     expect(board.step()).toBe(5);
@@ -193,7 +196,7 @@ describe('Guia "Publicar um trabalho novo" (#381)', () => {
   it('salvar com o índice falhando (ou ainda salvando) não conta como salvo', () => {
     const board = new Board();
     board.addProject();
-    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine' });
+    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine', slug: 'zine-2' });
     board.run = kit.skip?.(board.run) ?? board.run;
     board.open(null);
     board.save();
@@ -206,7 +209,7 @@ describe('Guia "Publicar um trabalho novo" (#381)', () => {
   it('alteração depois do save volta ao passo de salvar', () => {
     const board = new Board();
     board.addProject();
-    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine' });
+    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine', slug: 'zine-2' });
     board.run = kit.skip?.(board.run) ?? board.run;
     board.save();
     expect(board.step()).toBe(6);
@@ -232,7 +235,7 @@ describe('Guia "Publicar um trabalho novo" (#381)', () => {
   it('o projeto do guia apagado no meio: volta ao passo 1, sem o Pular de antes', () => {
     const board = new Board();
     board.addProject();
-    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine' });
+    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine', slug: 'zine-2' });
     board.run = kit.skip?.(board.run) ?? board.run;
     expect(board.step()).toBe(5);
     const { 'projeto-abc': _removed, ...items } = board.manifest.items;
@@ -241,14 +244,14 @@ describe('Guia "Publicar um trabalho novo" (#381)', () => {
     expect(board.step()).toBe(0);
     expect(board.run.skipped).toBeFalsy();
     board.addProject('projeto-def');
-    board.edit('projeto-def', { hover: { key: 'hover/y.jpg' }, title: 'Outro' });
+    board.edit('projeto-def', { hover: { key: 'hover/y.jpg' }, title: 'Outro', slug: 'outro' });
     expect(board.step()).toBe(4);
   });
 
   it('o "Pronto." é final: mexer depois não desfaz', () => {
     const board = new Board();
     board.addProject();
-    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine' });
+    board.edit('projeto-abc', { hover: { key: 'hover/x.jpg' }, title: 'Zine', slug: 'zine-2' });
     board.run = kit.skip?.(board.run) ?? board.run;
     board.save();
     board.run = kit.clicked?.(board.run, 'view') ?? board.run;
@@ -261,6 +264,6 @@ describe('Guia "Publicar um trabalho novo" (#381)', () => {
     expect(kit.selector('hover')).toBe('[data-dialog-body] [data-field="hover-file"]');
     expect(kit.selector('view')).toBe('[data-dialog-body] [data-public-link]');
     expect(kit.selector('page')).toContain('[data-action="add-text"]');
-    expect(kit.suggestions(new Board().snap())).toEqual({ total: 0, byTask: {} });
+    expect(kit.suggestions).toBeUndefined();
   });
 });

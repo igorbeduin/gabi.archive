@@ -60,7 +60,8 @@ export interface GuideKit<R extends GuideRunBase, S> {
   reopenOffer(run: R, snap: S): { label: string; other: boolean } | null;
   /** Controle que o anel marca agora, ou `null`. */
   currentTarget(run: R, snap: S, dialogOpen: boolean): string | null;
-  suggestions(snap: S): { total: number; byTask: Partial<Record<string, number>> };
+  /** Pendências do selo e da lista; sem ela, o selo fica escondido. */
+  suggestions?(snap: S): { total: number; byTask: Partial<Record<string, number>> };
   /** Seletor (dentro do quadro) dos controles de um alvo. */
   selector(target: string): string;
   /** "Pular" no passo opcional atual. */
@@ -288,6 +289,20 @@ function ringOf(el: Element): Element {
 }
 
 /**
+ * Chama `onHit` no clique (e no clique do meio, que abre outra aba e dispara `auxclick`, não
+ * `click`) dentro de um dos controles que o anel marca agora.
+ */
+function onHighlightClick(board: HTMLElement, marked: () => Element[], onHit: () => void) {
+  const listener = (event: MouseEvent) => {
+    if (marked().some((el) => el.contains(event.target as Node))) {
+      onHit();
+    }
+  };
+  board.addEventListener('click', listener);
+  board.addEventListener('auxclick', (event) => event.button === 1 && listener(event));
+}
+
+/**
  * Liga os Guias de um quadro (`kit`) ao menu lateral; sem o botão ou o cartão (outras telas), não
  * faz nada.
  */
@@ -415,10 +430,22 @@ export function mountGuide<R extends GuideRunBase, S>(
     highlight(found.map(ringOf));
   }
 
+  /**
+   * Com o cartão fechado, o estado só serve ao selo: sem selo, nada a ler (o `snapshot` conta as
+   * alterações do quadro inteiro, e o `sync` roda a cada tecla).
+   */
+  function readSnapshot(): BoardState<S> | null {
+    return open || kit.suggestions ? host.snapshot() : null;
+  }
+
+  function suggestionsOf(snap: BoardState<S> | null) {
+    return snap && kit.suggestions ? kit.suggestions(snap) : { total: 0, byTask: {} };
+  }
+
   function render() {
     frame = 0;
-    const snap = host.snapshot();
-    const suggestions = snap ? kit.suggestions(snap) : { total: 0, byTask: {} };
+    const snap = readSnapshot();
+    const suggestions = suggestionsOf(snap);
     badge.hidden = suggestions.total === 0;
     count.textContent = String(suggestions.total);
     if (open && run && snap) {
@@ -515,15 +542,18 @@ export function mountGuide<R extends GuideRunBase, S>(
   });
 
   // Passo que conta ao clicar (o "Ver no site", #381): só o controle que o anel marca agora.
-  if (kit.clicked) {
-    const clicked = kit.clicked;
-    board.addEventListener('click', (event) => {
-      const hit = highlighted.some((el) => el.contains(event.target as Node));
-      if (run && highlightedTarget && hit) {
-        run = clicked(run, highlightedTarget);
-        sync();
+  const clicked = kit.clicked;
+  if (clicked) {
+    onHighlightClick(
+      board,
+      () => highlighted,
+      () => {
+        if (run && highlightedTarget) {
+          run = clicked(run, highlightedTarget);
+          sync();
+        }
       }
-    });
+    );
   }
 
   card.addEventListener('keydown', (event) => {

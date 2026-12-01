@@ -18,6 +18,7 @@ import {
   withRequestMetrics,
 } from './lib/metrics';
 import { RUM_PATH, rumSampleForPage } from './lib/rum';
+import { withSecurityHeaders } from './lib/security-headers';
 
 /**
  * One database reader per request (ADR 011): the R2 binding in production,
@@ -96,15 +97,20 @@ export const onRequest = defineMiddleware((context, next) => {
       throw err;
     }
   };
+  // Ponto único dos cabeçalhos de segurança (#554): toda resposta do `handle` passa por aqui. O que
+  // escapa não é documento do site: um erro não tratado sobe, e o Astro responde um 500 sem corpo (não
+  // há `500.astro`); o 400, o 403 e o 301 de barras duplicadas que o Astro responde antes daqui não
+  // têm corpo ou saem como texto puro.
+  const run = async () => withSecurityHeaders(await handle());
   // O beacon do RUM (#161) já é medido no `gabi_rum`: não vira `outra` nas métricas de back.
   if (nested || context.url.pathname === RUM_PATH) {
-    return handle();
+    return run();
   }
   return withRequestMetrics(
     { pathname: context.url.pathname, method: context.request.method, host: context.url.hostname },
     env.GABI_BACKEND,
     stats,
-    handle,
+    run,
     { rate: sampleRate(context.url.pathname, env.GABI_METRICS_SAMPLE) }
   );
 });

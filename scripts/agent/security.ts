@@ -5,6 +5,14 @@
 // (`.claude/commands/work-next-issue.md`, passo 4); `scripts/agent/command.test.mjs` confere que
 // batem.
 
+import {
+  ADMIN_BETA_HOST,
+  ADMIN_PRODUCTION_HOST,
+  R2_PUBLIC_HOST,
+  SITE_BETA_HOST,
+  SITE_PRODUCTION_HOST,
+} from '../../packages/catalog/src/cloudflare-account.ts';
+
 export type RiskLevel = 'baixo' | 'médio' | 'alto';
 
 /**
@@ -99,13 +107,14 @@ export const ALLOWED_HOSTS = [
   'www.w3.org',
   // O registro do `npm audit` (o mesmo host do `npm ci`) e os hostnames do próprio projeto.
   'registry.npmjs.org',
-  'gabi-archive.beduinigor.workers.dev',
-  'gabi-archive-admin.pages.dev',
+  // Valores em `packages/catalog/src/cloudflare-account.ts` (#680).
+  SITE_PRODUCTION_HOST,
+  ADMIN_PRODUCTION_HOST,
   // O beta (ADR 018, #518): o alias do Worker e o branch `beta` do Pages, atrás do Access.
-  'beta-gabi-archive.beduinigor.workers.dev',
-  'beta.gabi-archive-admin.pages.dev',
+  SITE_BETA_HOST,
+  ADMIN_BETA_HOST,
   // URL pública do bucket R2 de mídia (ADR 010).
-  'pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev',
+  R2_PUBLIC_HOST,
 ] as const;
 
 /** TLDs e domínios reservados (RFC 2606/6761): não resolvem para fora, servem a testes. */
@@ -534,6 +543,9 @@ export const DEPLOY_FILES = [
   '.github/workflows/deploy-web.yml',
   '.github/workflows/deploy-admin.yml',
   '.github/workflows/promote.yml',
+  // Os valores da conta, dos hosts e do login (#680): a origem que a promoção confere, o `site` do
+  // admin, a origem que a trava do `dist` aceita e os hosts do `ALLOWED_HOSTS` vêm daqui.
+  'packages/catalog/src/cloudflare-account.ts',
 ] as const;
 
 /**

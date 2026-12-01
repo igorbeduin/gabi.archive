@@ -8,10 +8,12 @@
  * - `production`: o host de produção, o domínio próprio futuro (#97) e qualquer outro host
  *   (`localhost`, E2E, preview local).
  */
+import { SITE_PRODUCTION_HOST } from '../../../../packages/catalog/src/cloudflare-account.ts';
+
 export type SiteEnv = 'beta' | 'production';
 
-/** Host de produção do Worker do site. */
-export const SITE_PRODUCTION_HOST = 'gabi-archive.beduinigor.workers.dev';
+/** Host de produção do Worker do site (valor em `packages/catalog/src/cloudflare-account.ts`, #680). */
+export { SITE_PRODUCTION_HOST };
 
 /** Ambiente pelo host (sem porta). Maiúsculas e ponto final não mudam o resultado. */
 export function siteEnvOf(hostname: string): SiteEnv {

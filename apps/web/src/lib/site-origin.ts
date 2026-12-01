@@ -13,21 +13,27 @@
  * a tira do ambiente (`env -u`), e pô-la num caminho de deploy só faria o beta e a produção
  * anunciarem origens diferentes.
  *
- * Sem dependências além do `production-base.ts` e com extensão nos imports: a trava do `dist`
+ * Sem dependências além do `production-base.ts` e do módulo dos valores da conta
+ * (`packages/catalog/src/cloudflare-account.ts`, #680), e com extensão nos imports: a trava do `dist`
  * (`scripts/production-dist.mjs`) roda este arquivo direto no Node.
  */
+import {
+  ADMIN_PRODUCTION_HOST,
+  SITE_PREVIEW_HOST_SUFFIX,
+  SITE_PRODUCTION_ORIGIN,
+} from '../../../../packages/catalog/src/cloudflare-account.ts';
 import { isLoopback } from './production-base.ts';
 
 /** Nome da variável de build. Outro nome que o `PUBLIC_SITE_ORIGIN` do admin, que no beta é o beta. */
 export const SITE_ORIGIN_VAR = 'PUBLIC_CANONICAL_ORIGIN';
 
 /** A origem de produção enquanto não há domínio próprio (#97). Na troca, é este valor que muda. */
-export const DEFAULT_SITE_ORIGIN = 'https://gabi-archive.beduinigor.workers.dev';
+export const DEFAULT_SITE_ORIGIN: string = SITE_PRODUCTION_ORIGIN;
 
 /** Beta (`beta-…`) e URLs de versão (`<id>-…`) do Worker: atrás do Access sempre (invariante 2). */
-const ACCESS_WORKER_SUFFIX = '-gabi-archive.beduinigor.workers.dev';
+const ACCESS_WORKER_SUFFIX = SITE_PREVIEW_HOST_SUFFIX;
 /** O admin (Pages) e os previews dele, como o `beta.`: atrás do Access sempre. */
-const ADMIN_HOST = 'gabi-archive-admin.pages.dev';
+const ADMIN_HOST = ADMIN_PRODUCTION_HOST;
 /** O host antigo do `astro.config.mjs` (e os subdomínios dele), que não resolve (#653). */
 const OLD_HOST = 'gabi.archive';
 

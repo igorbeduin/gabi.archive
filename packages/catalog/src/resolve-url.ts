@@ -1,4 +1,6 @@
-export const DEFAULT_R2_MEDIA_BASE = 'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev';
+import { R2_PUBLIC_ORIGIN } from './cloudflare-account.ts';
+
+export const DEFAULT_R2_MEDIA_BASE: string = R2_PUBLIC_ORIGIN;
 
 /**
  * Gets the active media base URL.

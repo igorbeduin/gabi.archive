@@ -12,8 +12,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SITE_BETA_ORIGIN } from '../../packages/catalog/src/cloudflare-account.ts';
 
-export const BETA_URL = 'https://beta-gabi-archive.beduinigor.workers.dev';
+export const BETA_URL = SITE_BETA_ORIGIN;
 const VERSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
 

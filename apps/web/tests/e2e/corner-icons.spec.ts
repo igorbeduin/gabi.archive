@@ -364,10 +364,37 @@ test.describe('Canto no toque (#539)', () => {
   test('com a fonte de fallback (antes da web font), o alvo do voltar continua fora da flor', async ({
     page,
   }) => {
-    // Sem as web fonts o link do globo muda de largura; o alvo do voltar só com a seta é o mais
-    // perto da área da flor (medido: 1,2 px de folga em 320 px).
+    // O alvo do voltar só com a seta é o mais perto da área da flor (4,4 px em 320 px). Antes da
+    // #689 a sigla na fonte de fallback empurrava a fileira, e a folga dependia da máquina: 1,2 px
+    // com a Noto Sans, 0,3 px com a DejaVu Sans (a do runner do CI).
     await page.route('**/fonts/*.woff2', (route) => route.abort());
     await open(page, '/about', 'paused');
+    await expectTargets(page, 44);
+  });
+
+  test('com uma fonte de fallback larga, a sigla não move o globo nem o voltar', async ({
+    page,
+  }) => {
+    await open(page, '/about', 'paused');
+    const before = { back: (await box(back(page))).x, globe: (await box(locale(page))).x };
+    const code = page.locator('.locale-switch__code');
+    // Com a fonte do site a sigla ocupa a largura reservada: sem sobra e sem passar dela.
+    const textWidth = () =>
+      page.locator('.locale-switch__code-next').evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().width;
+      });
+    expect(Math.abs((await textWidth()) - (await box(code)).width)).toBeLessThanOrEqual(0.5);
+
+    // Letras mais largas que as de qualquer fallback (a DejaVu Sans dá 14,9 px), sem depender das
+    // fontes da máquina.
+    await page.addStyleTag({
+      content: '.locale-switch__code > * { letter-spacing: 0.25em !important; }',
+    });
+    expect(await textWidth()).toBeGreaterThan(17);
+    expect((await box(back(page))).x).toBeCloseTo(before.back, 1);
+    expect((await box(locale(page))).x).toBeCloseTo(before.globe, 1);
     await expectTargets(page, 44);
   });
 });
@@ -376,6 +403,10 @@ test.describe('Canto no toque (#539)', () => {
  * Varre a linha do centro de cada controle com `elementFromPoint` (alvo de verdade, com o
  * pseudo-elemento) e mede quanto dela é do próprio controle, na horizontal e na vertical. Um alvo
  * coberto pelo vizinho perde pontos, então a medida também prova que eles não se sobrepõem.
+ *
+ * O Chromium acerta o alvo transformado até 1 px antes da borda esquerda (medido: 0,98 px, com passo
+ * de 1/64 px), e o passo daqui é de 0,5 px: o `left` sai de 0,5 a 1 px menor que o da caixa. O erro é
+ * para o lado mais rigoroso (#689: 167,63 medido, 168,31 na caixa) e cabe na folga da fileira.
  */
 async function expectTargets(page: Page, min: number) {
   const controls = {

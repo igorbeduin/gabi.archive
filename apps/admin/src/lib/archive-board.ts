@@ -560,6 +560,8 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     item.height = size.height;
     item.ext = ext;
     item.formats = formats;
+    // As cópias menores eram do arquivo anterior (#696): o janitor as apaga no save, com ele.
+    delete item.copies;
     if (item.id === selectedId) {
       requireEl(dialogBodyEl, '[data-preview]').innerHTML = previewMarkup(item, 'Envie o arquivo');
       requireEl(dialogBodyEl, '[data-file-name]').textContent = fileName(item);

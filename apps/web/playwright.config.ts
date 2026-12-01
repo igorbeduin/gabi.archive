@@ -37,11 +37,24 @@ if (!includeWebKit) {
  * do CI também roda as variantes. `--no-deps` pula.
  */
 const CONTATO_VARIANTS = /contato-variants\.spec\.ts$/;
+/**
+ * As cópias menores (#696): a spec troca os manifestos do Acervo e das colagens no mesmo servidor,
+ * então é outro projeto à parte, pela mesma regra. Os dois trocam documentos diferentes, de páginas
+ * diferentes, e podem rodar juntos.
+ */
+const MEDIA_COPIES = /media-copies\.spec\.ts$/;
+const FIXTURE_SWITCHES = ['contato-variants', 'media-copies'];
 
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
     name: 'contato-variants',
     testMatch: CONTATO_VARIANTS,
+    fullyParallel: false,
+    use: { ...devices['Desktop Chrome'] },
+  },
+  {
+    name: 'media-copies',
+    testMatch: MEDIA_COPIES,
     fullyParallel: false,
     use: { ...devices['Desktop Chrome'] },
   },
@@ -73,9 +86,9 @@ if (includeWebKit) {
 }
 
 for (const project of projects) {
-  if (project.name !== 'contato-variants') {
-    project.testIgnore = CONTATO_VARIANTS;
-    project.dependencies = ['contato-variants'];
+  if (!FIXTURE_SWITCHES.includes(project.name ?? '')) {
+    project.testIgnore = [CONTATO_VARIANTS, MEDIA_COPIES];
+    project.dependencies = FIXTURE_SWITCHES;
   }
 }
 

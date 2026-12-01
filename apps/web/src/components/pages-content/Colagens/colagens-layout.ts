@@ -226,6 +226,16 @@ export function colagensLayout(
 }
 
 /**
+ * O `sizes` da imagem da peça na bandeja (#696): a fração do palco que ela ocupa. O palco é 16:9 e
+ * cabe na tela, então a largura dele é a da tela até essa proporção e, acima dela, sai da altura.
+ */
+export function pieceSizes(layout: PieceLayout): string {
+  const ofBoard = (layout.width * layout.crop.width) / 100;
+  const ofHeight = (ofBoard * STAGE_WIDTH) / STAGE_HEIGHT;
+  return `(max-aspect-ratio: ${STAGE_WIDTH}/${STAGE_HEIGHT}) ${round(ofBoard)}vw, ${round(ofHeight)}dvh`;
+}
+
+/**
  * Topo da pilha para o `bringToFront` (`data-colagens-stack-top`): a próxima
  * peça agarrada fica acima de todas.
  */

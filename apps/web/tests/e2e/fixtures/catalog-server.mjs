@@ -3,7 +3,8 @@
 // E2E (`PUBLIC_MEDIA_MANIFEST_BASE`, só no passo `E2E build do site` do `ci.yml`). Assim o SSR não lê o R2 nos
 // testes. Node puro, sem dependência; só GET e HEAD, só arquivos de dentro do mirror. As exceções são
 // o case inválido do `invalid-case.mjs` (#475), que não existe no mirror, e a troca dos contatos do
-// `site.json` do `contact-links.mjs` (#627), que só o projeto `contato-variants` liga e desliga.
+// `site.json` do `contact-links.mjs` (#627), que só o projeto `contato-variants` liga e desliga, e as
+// cópias menores do `media-copies.mjs` (#696), que só o projeto `media-copies` liga e desliga.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize, sep } from 'node:path';
@@ -17,6 +18,7 @@ import {
   MIN_CONTACT_LINKS,
 } from './contact-links.mjs';
 import { INVALID_CASE_PATH, invalidCaseDocument, withInvalidCase } from './invalid-case.mjs';
+import { MEDIA_COPIES_PATH, withMediaCopies } from './media-copies.mjs';
 
 const CATALOG_PORT = 4399;
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..', '..', 'packages', 'catalog', 'db');
@@ -28,6 +30,15 @@ const PREFIX = '/catalogs/';
  */
 let contactLinks = null;
 
+/** Cópias menores nos manifestos do Acervo e das colagens (#696); `false` = o fixture. */
+let mediaCopies = false;
+
+/** As trocas do fixture, pelo caminho que as liga e desliga. */
+const SWITCHES = new Map([
+  [CONTACT_LINKS_PATH, switchContactLinks],
+  [MEDIA_COPIES_PATH, switchMediaCopies],
+]);
+
 createServer(async (req, res) => {
   let path;
   try {
@@ -37,8 +48,8 @@ createServer(async (req, res) => {
     res.writeHead(400).end();
     return;
   }
-  if (req.method === 'GET' && path === CONTACT_LINKS_PATH) {
-    switchContactLinks(new URL(req.url ?? '/', 'http://localhost').searchParams, res);
+  if (req.method === 'GET' && SWITCHES.has(path)) {
+    SWITCHES.get(path)(new URL(req.url ?? '/', 'http://localhost').searchParams, res);
     return;
   }
   if ((req.method !== 'GET' && req.method !== 'HEAD') || !path.startsWith(PREFIX)) {
@@ -68,13 +79,22 @@ createServer(async (req, res) => {
   }
 }).listen(CATALOG_PORT, '127.0.0.1');
 
-/** O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa. */
+/** Os manifestos que ganham cópias menores (#696). */
+const COPIED_MANIFESTS = ['archive.manifest.json', 'colagens.manifest.json'];
+
+/**
+ * O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa e
+ * os manifestos com as cópias menores, se ligadas.
+ */
 function documentBody(documentPath, raw) {
   if (documentPath === 'db.json') {
     return JSON.stringify(withInvalidCase(JSON.parse(raw.toString('utf8'))));
   }
   if (documentPath === 'site.json' && contactLinks !== null) {
     return JSON.stringify(withContacts(JSON.parse(raw.toString('utf8')), contactLinks));
+  }
+  if (mediaCopies && COPIED_MANIFESTS.includes(documentPath)) {
+    return JSON.stringify(withMediaCopies(JSON.parse(raw.toString('utf8'))));
   }
   return raw;
 }
@@ -112,6 +132,12 @@ function switchContactLinks(params, res) {
     return;
   }
   contactLinks = { count, siteLabel, instagrams };
+  res.writeHead(204).end();
+}
+
+/** `?on=1` liga as cópias menores; qualquer outro valor volta ao fixture. */
+function switchMediaCopies(params, res) {
+  mediaCopies = params.get('on') === '1';
   res.writeHead(204).end();
 }
 

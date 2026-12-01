@@ -64,16 +64,24 @@ function sidecarEntry(sidecar: ArchiveSidecar | undefined, file: SourceFile) {
   );
 }
 
-/** The objects `ResponsiveImage` asks for. Prune deletes these, not the stem. */
+/**
+ * The objects `ResponsiveImage` asks for, with the smaller copies (#696). Prune deletes these, not
+ * the stem.
+ */
 function objectKeysForImage(image: ArchiveImage): string[] {
+  const copies = (image.copies ?? []).map((copy) => copy.key);
   if (archiveKeyHasExt(image.key)) {
     // Pre-#41 admin upload: the key is the only object.
-    return [image.key];
+    return [image.key, ...copies];
   }
   const ext = image.ext ?? 'jpg';
   const formats = archiveFormatsOf(image);
   const derivatives = (['webp', 'avif'] as const).filter((format) => formats.includes(format));
-  return [`${image.key}.${ext}`, ...derivatives.map((format) => `${image.key}.${format}`)];
+  return [
+    `${image.key}.${ext}`,
+    ...derivatives.map((format) => `${image.key}.${format}`),
+    ...copies,
+  ];
 }
 
 /** A principal e as auxiliares (#417): uma peça que sai do Acervo leva as duas. */
@@ -189,7 +197,8 @@ export function planArchive(options: ArchivePlanOptions): ArchivePlan {
       ? declaredOver(inherited?.title, entry.title)
       : inherited?.title || named.title || id;
 
-    // Sem `alt`: o alt da imagem é sempre o título (#384).
+    // Sem `alt`: o alt da imagem é sempre o título (#384). Sem `copies` (#696): o arquivo da pasta
+    // regrava a imagem, e as cópias salvas seriam da anterior.
     items[id] = {
       id,
       key: keyBase,

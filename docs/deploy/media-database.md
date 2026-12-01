@@ -152,6 +152,8 @@ A pasta só declara PT: um valor declarado substitui o PT salvo e mantém o EN t
 
 **Título de item novo do Acervo pelo nome do arquivo (#292):** no padrão `<cliente-ou-categoria>-<peça><n>[-<ano>]`, o trecho antes do primeiro `-` é o prefixo. Se ele é conhecido (slug de um case nas listagens, comparado sem hífens: `aleste` casa com `a-leste`; ou `projetopessoal` → "Projeto pessoal", `ilustracoes` → "Ilustrações"), sai do título: `aleste-cartazinbloom2-2026.jpg` → título "Cartazinbloom 2", ano 2026. Prefixo desconhecido fica no título (`xyz-cartaz.jpg` → "Xyz cartaz"). O número colado no fim de uma palavra vira palavra (`flores2` → "Flores 2"), só a primeira letra fica maiúscula e palavras grudadas não são separadas. Vale só para item novo sem título no sidecar: o `id`/`key` continua vindo do nome como antes, e item que já existe não é reescrito.
 
+**Cópias menores (#696):** a pasta não declara `copies`. A peça que a pasta regrava perde o campo (as cópias eram da imagem anterior, e entram no que o `--prune` apaga); as auxiliares e, no `merge`, as peças que só o R2 tem mantêm as delas.
+
 A chave das mídias de um Case é posicional. Renomear o arquivo de origem do Acervo ou das colagens muda o `id`, e o item renomeado não herda nada.
 
 O ingest só escreve o fixture (`packages/catalog/db`, versionado) com `--offline` ou com `GABI_DB_DIR` definido (a pasta do fixture); no modo normal, que lê do R2, ele fica intocado (#91).
@@ -309,7 +311,7 @@ Os navegadores bloqueiam áudio com som antes de uma interação. O player tenta
 | :--- | :--- |
 | Projeto novo não aparece no site | O `db.json` não lista o case (o site só publica slugs do índice): salve a board no admin (o reindex dele lista o bucket). O `db:reindex -- --push` reindexa a cópia do R2, que não tem o case novo (#476). |
 | `/showcase/<slug>` dá 404 | O case não está indexado, ou o slug não está em nenhum manifesto de Directory. |
-| Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão. `npm run db:check -- --remote` aponta as URLs. |
+| Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão, ou uma cópia menor de `copies` (#696) não está no bucket. `npm run db:check -- --remote` aponta as URLs. |
 | Site mostra conteúdo velho | Hoje não há cache: o site lê o R2 a cada requisição (ADR 011; o cache de 60 s da borda só vem com domínio próprio, #49). Recarregue; se continuar, confira se o save terminou com "Salvo no R2". |
 | `db:check` reclama de contagem | `npm run db:reindex`. |
 | Todas as páginas dão 503 "fora do ar por um instante", com o log `db: "site.json" …` (`is missing from the bucket`, ou `inválido: <campo> (<código>)`) | O documento sumiu do bucket ou está inválido (#475; vale também para `db.json` e para os manifestos de catálogo, cada um nas páginas que o leem; um case inválido derruba só a página dele). O site precisa do `site.json` em toda página; restaure pelo admin ou, como dono, pela **Reserva** da linha abaixo (`site.json` corrigido na cópia do R2 e `db:push -- --only=site.json --push`). Nunca a versão do fixture, que o `db:push` recusa (#476). |

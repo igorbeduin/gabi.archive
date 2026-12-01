@@ -1,5 +1,6 @@
 ---
-import { DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
+import { DEFAULT_IMAGE_FORMATS, type ImageFormat, type MediaCopyEntry } from '@gabi/catalog';
+import { copiesSrcset } from '../../../lib/media-copies';
 
 interface Props {
   src: string;
@@ -16,6 +17,10 @@ interface Props {
    * uma fonte que dá 404 quebra a imagem em vez de cair no `<img>`.
    */
   formats?: readonly ImageFormat[];
+  /** Cópias menores em WebP (#696). Só valem com `width` (o do arquivo inteiro) e `sizes`. */
+  copies?: readonly MediaCopyEntry[];
+  /** A largura da imagem na tela, para o navegador escolher a cópia (`sizes` do HTML). */
+  sizes?: string;
 }
 
 const {
@@ -28,12 +33,20 @@ const {
   class: className,
   ext = 'png',
   formats = DEFAULT_IMAGE_FORMATS,
+  copies,
+  sizes,
 } = Astro.props;
+
+// Vem antes do AVIF e do WebP inteiros: o navegador fica com a primeira fonte que lê, então, depois
+// deles, a cópia nunca seria escolhida. Sem WebP gravado, o arquivo inteiro é o fallback.
+const copiesSet = sizes
+  ? copiesSrcset(copies, { src: `${src}.${formats.includes('webp') ? 'webp' : ext}`, width })
+  : undefined;
 ---
 
 <div class:list={['responsive-image-wrapper', className]}>
   <picture>
-    {formats.includes('avif') && <source srcset={`${src}.avif`} type="image/avif" />}
+    {copiesSet && <source srcset={copiesSet} sizes={sizes} type="image/webp" data-copies />}{formats.includes('avif') && <source srcset={`${src}.avif`} type="image/avif" />}
     {formats.includes('webp') && <source srcset={`${src}.webp`} type="image/webp" />}
     <img
       src={`${src}.${ext}`}

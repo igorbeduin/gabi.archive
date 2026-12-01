@@ -251,6 +251,11 @@ const t = ui(Astro.locals.locale);
       height: auto;
     }
 
+    // A cópia da fila, enquanto o original carrega (#696), na mesma caixa dele.
+    &__picture {
+      background: center / contain no-repeat;
+    }
+
     // A principal nunca passa da altura máxima, mesmo com largura e altura do
     // catálogo diferentes do arquivo (ou ausentes): encolhe dentro da caixa.
     &__img {
@@ -432,6 +437,8 @@ const t = ui(Astro.locals.locale);
     titleLine: string;
     description: string;
     images: ImagePayload[];
+    /** A cópia menor que a fila mostra (#696); vazia quando a fila já mostra o original. */
+    preview: string;
   };
 
   const IMAGE_FORMATS = ['avif', 'webp'] as const;
@@ -496,6 +503,9 @@ const t = ui(Astro.locals.locale);
       height: heightRaw ? Number(heightRaw) : undefined,
       description: el.dataset.archiveDescription || '',
       images: parseImages(el.dataset.archiveImages),
+      preview: el.querySelector('source[data-copies]')
+        ? (el.querySelector('img')?.currentSrc ?? '')
+        : '',
     };
   }
 
@@ -527,6 +537,23 @@ const t = ui(Astro.locals.locale);
     return picture;
   }
 
+  /**
+   * O Lightbox abre sempre o original. Quando a fila mostra uma cópia (#696), ele não está no
+   * cache: até carregar, a caixa mostra a cópia, nunca a peça aberta antes.
+   */
+  function showPreview(img: HTMLImageElement, preview: string) {
+    const picture = img.parentElement;
+    if (!picture) return;
+    const set = (src: string) => {
+      picture.style.backgroundImage = src ? `url(${JSON.stringify(src)})` : '';
+      img.style.opacity = src ? '0' : '';
+    };
+    set(preview);
+    const clear = preview ? () => set('') : null;
+    img.onload = clear;
+    img.onerror = clear;
+  }
+
   function fillMain(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
     const img = dialog.querySelector<HTMLImageElement>('[data-archive-lightbox-img]');
     // `<source>` sem srcset é ignorado: só aponta para derivados que existem.
@@ -537,6 +564,7 @@ const t = ui(Astro.locals.locale);
       else source.removeAttribute('srcset');
     }
     if (img) {
+      showPreview(img, payload.preview);
       img.src = `${payload.srcBase}.${payload.ext}`;
       img.alt = payload.alt;
       setSize(img, payload);

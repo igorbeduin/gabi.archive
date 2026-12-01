@@ -44,6 +44,7 @@ export {
   listArchiveEntries,
   listColagensEntries,
   listDirectoryEntries,
+  type MediaCopyEntry,
 } from './entries';
 export {
   DEFAULT_LOCALE,
@@ -106,6 +107,7 @@ export {
   imageFormatsOf,
   isShowcaseMedia,
   isVisibleShowcaseItem,
+  type MediaCopy,
   type MusicManifest,
   MusicManifestSchema,
   type MusicMode,

@@ -21,6 +21,7 @@ export type {
   ArchiveEntry,
   ColagensEntry,
   DirectoryEntry,
+  MediaCopyEntry,
 } from './entries';
 export {
   listArchiveEntries,

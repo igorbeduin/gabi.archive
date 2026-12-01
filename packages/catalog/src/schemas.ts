@@ -28,6 +28,27 @@ export const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
     'key de mídia inválida: prefixo de mídia, sem URL absoluta, travessia, espaço ou vírgula',
 });
 
+/**
+ * Cópias menores de uma imagem (#696): WebP em chaves próprias, cada um com a largura real do
+ * arquivo em px. O site monta o `srcset` com elas; sem o campo (ou com a lista vazia), nada muda. A
+ * cópia é **parte da peça**: mora no prefixo dela, e toda conferência de mídia a conta
+ * (`mediaObjectKeys`). `key` é a chave completa do objeto, com a extensão.
+ */
+const mediaCopiesSchema = (prefix: 'archive/' | 'colagens/') =>
+  z
+    .array(
+      z
+        .object({ width: z.number().int().positive(), key: MediaKeySchema })
+        .refine(({ key }) => key.startsWith(prefix) && key.endsWith('.webp'), {
+          message: `cópia menor: a key precisa estar em ${prefix} e terminar em .webp`,
+          path: ['key'],
+        })
+    )
+    .refine((copies) => new Set(copies.map(({ width }) => width)).size === copies.length, {
+      message: 'cópias menores com a mesma largura',
+    })
+    .optional();
+
 /** Slug do projeto, o mesmo do admin e do ingest (#205): o site monta `showcase/<slug>.json`. */
 export const ProjectSlugSchema = z.string().refine(isProjectSlug, {
   message: 'slug de projeto inválido: minúsculas, dígitos e hífen',
@@ -55,6 +76,7 @@ export const ArchiveImageSchema = z
     height: z.number().positive(),
     ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
     formats: z.array(ImageFormatSchema).optional(),
+    copies: mediaCopiesSchema('archive/'),
   })
   // Sempre sem extensão (o fallback vem de `ext`): só o upload do admin cria auxiliares.
   .refine((image) => !ARCHIVE_KEY_WITH_EXT.test(image.key), {
@@ -74,6 +96,7 @@ export const ArchiveItemSchema = z.object({
   height: z.number().positive(),
   ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
   formats: z.array(ImageFormatSchema).optional(),
+  copies: mediaCopiesSchema('archive/'),
   /** Texto da peça no Lightbox (#417), só texto (nunca HTML). Opcional: peças antigas não têm. */
   description: localized(z.string().max(ARCHIVE_DESCRIPTION_MAX_LENGTH)).optional(),
   /** Imagens auxiliares, na ordem de exibição (#417). A principal continua sendo `key`. */
@@ -159,6 +182,7 @@ export const ColagensItemSchema = z.preprocess(
     ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
     /** Derivados ao lado do fallback (#192), mesma regra do Acervo: `colagensFormatsOf`. */
     formats: z.array(ImageFormatSchema).optional(),
+    copies: mediaCopiesSchema('colagens/'),
   })
 );
 
@@ -171,6 +195,7 @@ export const ColagensBackgroundSchema = z.preprocess(
     height: z.number().positive(),
     ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
     formats: z.array(ImageFormatSchema).optional(),
+    copies: mediaCopiesSchema('colagens/'),
   })
 );
 
@@ -295,6 +320,8 @@ export const SHOWCASE_LOCALIZED_PATHS: LocalizedPaths = [
 ];
 
 export type ArchiveItem = z.infer<typeof ArchiveItemSchema>;
+/** Uma cópia menor de uma imagem (#696): largura em px e chave do objeto. */
+export type MediaCopy = NonNullable<ArchiveItem['copies']>[number];
 export type ArchiveImage = z.infer<typeof ArchiveImageSchema>;
 export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>;
 export type DirectoryItem = z.infer<typeof DirectoryItemSchema>;
@@ -438,6 +465,8 @@ export function migrateColagensBackground(manifest: ColagensManifest): ColagensM
         ...(background.ext ? { ext: background.ext } : {}),
         // Os derivados gravados seguem com a peça (#192): o site e o `db:check` leem os mesmos.
         ...(background.formats ? { formats: background.formats } : {}),
+        // E as cópias menores (#696): sem elas, a limpeza as daria por órfãs.
+        ...(background.copies ? { copies: background.copies } : {}),
       },
     },
   };

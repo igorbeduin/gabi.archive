@@ -1,5 +1,8 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,6 +87,73 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
     colagens.items[first].formats = ['webp'];
     writeFileSync(file, JSON.stringify(colagens));
     expect(count(dir)).toBe(before - 1);
+  });
+
+  it('--remote acusa a cópia menor que falta no bucket, e só ela (#696)', async () => {
+    const dir = copyFixture();
+    const present: string[] = [];
+    const missing: string[] = [];
+    const addCopies = (name: 'archive' | 'colagens') => {
+      const file = path.join(dir, `${name}.manifest.json`);
+      const manifest = JSON.parse(readFileSync(file, 'utf8'));
+      const item = manifest.items[manifest.order[0]];
+      const copiesOf = (id: string) => {
+        present.push(`${name}/copias/${id}-320.webp`);
+        missing.push(`${name}/copias/${id}-640.webp`);
+        return [
+          { width: 320, key: `${name}/copias/${id}-320.webp` },
+          { width: 640, key: `${name}/copias/${id}-640.webp` },
+        ];
+      };
+      item.copies = copiesOf('principal');
+      if (name === 'archive') {
+        item.images = [
+          {
+            key: 'archive/aux',
+            width: 900,
+            height: 600,
+            formats: [],
+            copies: copiesOf('auxiliar'),
+          },
+        ];
+      }
+      writeFileSync(file, JSON.stringify(manifest));
+    };
+    addCopies('archive');
+    addCopies('colagens');
+
+    // Um bucket público de mentira: tudo existe, menos as cópias de `missing`.
+    const asked: string[] = [];
+    const server = createServer((req, res) => {
+      const key = (req.url ?? '').slice(1);
+      asked.push(key);
+      res.writeHead(missing.includes(key) ? 404 : 200).end();
+    }).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const child = spawn(
+        process.execPath,
+        ['--experimental-strip-types', 'scripts/check.ts', '--remote'],
+        {
+          cwd: PACKAGE_DIR,
+          env: { ...process.env, GABI_DB_DIR: dir, PUBLIC_MEDIA_BASE_URL: base },
+        }
+      );
+      let stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+      });
+      const [status] = await once(child, 'close');
+      expect(status).toBe(1);
+      const reported = [...stderr.matchAll(/media inacessível: 404 (\S+)/g)].map((m) => m[1]);
+      expect(reported.sort()).toEqual(missing.map((key) => `${base}/${key}`).sort());
+      for (const key of present) {
+        expect(asked).toContain(key);
+      }
+    } finally {
+      server.close();
+    }
   });
 
   it('confere o mesmo fallback que o site pede numa colagem do admin em WebP (#196)', () => {

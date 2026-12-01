@@ -21,7 +21,6 @@
     "apps/admin/src/lib/halo-title.ts": 3,
     "apps/admin/src/lib/music-board.ts": 4,
     "apps/admin/src/lib/site-board.ts": 1,
-    "apps/web/src/components/pages-content/Colagens/colagens-export.ts": 1,
     "apps/web/src/components/ui/CollageEditable/collage-editable-config.ts": 1,
     "apps/web/src/components/ui/CollageEditable/collage-editable.ts": 5,
     "apps/web/src/components/ui/CollageEditable/collage-home-persist.ts": 1,

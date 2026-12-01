@@ -15,6 +15,7 @@
  */
 import { listColagensEntries } from '@gabi/catalog/fetch';
 import { ui } from '@lib/i18n';
+import { copiesSrcset } from '@lib/media-copies';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 import ResizeComposition from '../../ui/ResizeComposition/ResizeComposition.astro';
@@ -23,6 +24,7 @@ import {
   colagensLayout,
   colagensStackTop,
   type PieceLayout,
+  pieceSizes,
   type Rect,
   SHEET_PCT,
   stagePct,
@@ -42,6 +44,12 @@ const trays = (['left', 'right'] as const).map((side) => ({ side, style: rectSty
 function rectStyle(rect: Rect): string {
   const pct = stagePct(rect);
   return `left:${pct.x}%;top:${pct.y}%;width:${pct.width}%;height:${pct.height}%`;
+}
+
+/** As cópias menores da peça e o arquivo inteiro em WebP (ou o fallback, sem WebP gravado). */
+function pieceCopies(piece: (typeof pieces)[number]): string | undefined {
+  const webp = piece.sources.find((source) => source.type === 'image/webp')?.srcset;
+  return copiesSrcset(piece.copies, { src: webp ?? piece.src, width: piece.width });
 }
 
 const t = ui(Astro.locals.locale).colagens;
@@ -122,6 +130,7 @@ function pieceStyle(layout: PieceLayout): string {
       {
         pieces.map((piece, index) => {
           const layout = layouts.get(piece.id) as PieceLayout;
+          const copies = pieceCopies(piece);
           return (
           <DragComposition
             id={piece.id}
@@ -136,9 +145,10 @@ function pieceStyle(layout: PieceLayout): string {
               class="colagens__crop"
               style={`aspect-ratio:${layout.crop.aspect}`}
             >
-            {/* AVIF e WebP que existem no bucket, com o PNG de reserva (#192). */}
+            {/* AVIF e WebP que existem no bucket, com o PNG de reserva (#192). As cópias menores
+                (#696) vêm antes, até a peça ir para a prancheta (`colagens-original.ts`). */}
             <picture>
-              {piece.sources.map((source) => (
+              {copies && <source srcset={copies} sizes={pieceSizes(layout)} type="image/webp" data-copies />}{piece.sources.map((source) => (
                 <source srcset={source.srcset} type={source.type} />
               ))}
               <img
@@ -168,6 +178,7 @@ function pieceStyle(layout: PieceLayout): string {
     clearCollagePlayPersist,
   } from '../../ui/CollageEditable/collage-play-persist';
   import { loadCorsImage } from '../../../lib/cors-image';
+  import { originalSrc, showOriginal, showsCopy } from './colagens-original';
   import { bindGestureTip } from './colagens-gesture-tip';
   import {
     initColagensCompositions,
@@ -200,10 +211,19 @@ function pieceStyle(layout: PieceLayout): string {
     delete root.dataset.editing;
     const tipEl = root.querySelector<HTMLElement>('[data-colagens-gesture-tip]');
     const tip = tipEl ? bindGestureTip(tipEl) : undefined;
+    const isTouch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY, {
       dropTarget: () => root.querySelector('[data-colagens-sheet]'),
       onEdit: () => {
         root.dataset.editing = 'true';
+      },
+      // A peça agarrada ou solta na folha usa o original (#696). No toque, ele já fica carregado
+      // com CORS, como as outras peças no ócio.
+      onUse: async (piece) => {
+        const src = await showOriginal(piece);
+        if (src && isTouch) {
+          loadCorsImage(src).catch(() => undefined);
+        }
       },
       hold: tip,
     });
@@ -270,12 +290,15 @@ function pieceStyle(layout: PieceLayout): string {
     exportBtn?.addEventListener('pointerenter', preload);
     exportBtn?.addEventListener('focus', preload);
     exportBtn?.addEventListener('touchstart', preload, { passive: true });
-    // Em tela de toque, já deixa todas as peças carregadas com CORS no ócio.
+    // Em tela de toque, já deixa todas as peças carregadas com CORS no ócio. A que ainda mostra a
+    // cópia fica para o `onUse`: a exportação só desenha o original (#696).
     let idleId: number | undefined;
-    if (window.matchMedia?.('(pointer: coarse)').matches) {
+    if (isTouch) {
       const preloadAll = () => {
         for (const img of root.querySelectorAll<HTMLImageElement>('[data-colagens-piece] img')) {
-          loadCorsImage(img.currentSrc || img.src).catch(() => undefined);
+          if (!showsCopy(img)) {
+            loadCorsImage(originalSrc(img)).catch(() => undefined);
+          }
         }
       };
       // requestIdleCallback não existe no Safari: cai para um timeout.

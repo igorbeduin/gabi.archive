@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { CLOUDFLARE_ACCOUNT_ID } from '../../src/cloudflare-account.ts';
 
 /**
  * Minimal R2 writer for the ingest CLIs.
@@ -22,7 +23,7 @@ export type R2Target = {
 
 export function resolveTarget(bucketArg?: string): R2Target {
   const bucket = bucketArg || process.env.R2_BUCKET_NAME || 'gabi-archive-media';
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || '370d5c101aea1e534bbffe2ef0c7850c';
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN?.trim() || null;
   return { bucket, accountId, token };
 }

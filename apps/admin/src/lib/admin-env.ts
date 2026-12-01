@@ -5,8 +5,10 @@
  * build.
  */
 
-/** Host do admin de produção no Pages. */
-export const ADMIN_PRODUCTION_HOST = 'gabi-archive-admin.pages.dev';
+import { ADMIN_PRODUCTION_HOST } from '../../../../packages/catalog/src/cloudflare-account.ts';
+
+/** Host do admin de produção no Pages (valor em `packages/catalog/src/cloudflare-account.ts`, #680). */
+export { ADMIN_PRODUCTION_HOST };
 
 /** Texto do aviso do admin beta. */
 export const BETA_ADMIN_NOTICE = 'Admin beta: as mudanças valem para o site oficial.';

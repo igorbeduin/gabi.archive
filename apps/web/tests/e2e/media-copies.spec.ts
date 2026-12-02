@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { COPY_WIDTHS, copyKey, MEDIA_COPIES_PATH } from './fixtures/media-copies.mjs';
+import { COPY_URL, COPY_WIDTHS, copyKey, MEDIA_COPIES_PATH } from './fixtures/media-copies.mjs';
 import { expect, R2_PUBLIC, test } from './fixtures/test';
 
 /**
@@ -26,7 +26,6 @@ test.afterEach(async () => {
 });
 
 const FIRST_PIECE = 'projetopessoal-camisetacavalo';
-const COPY_URL = /\/copias\//;
 
 /** A primeira peça do Acervo, de 1080 × 1350 no arquivo. */
 const firstImage = (page: Page) => page.locator('.archive-gallery__row--top img').first();
@@ -91,7 +90,7 @@ for (const screen of SCREENS) {
       await open(page, '/archive');
       await expect
         .poll(() => firstImage(page).evaluate((img: HTMLImageElement) => img.currentSrc))
-        .toContain(copyKey('archive', FIRST_PIECE, screen.copy));
+        .toContain(copyKey(`archive/${FIRST_PIECE}`, screen.copy));
       // A peça inteira não é baixada: nem o AVIF, nem o WebP, nem o fallback.
       expect(asked.filter((url) => url.includes(`/archive/${FIRST_PIECE}.`))).toEqual([]);
 
@@ -168,7 +167,7 @@ test('o Lightbox abre o original e mostra a cópia da fila só enquanto ele carr
   const img = page.locator('[data-archive-lightbox-img]');
   const picture = page.locator('[data-archive-lightbox-picture]');
   await expect(img).toHaveCSS('opacity', '0');
-  await expect(picture).toHaveCSS('background-image', /\/copias\//);
+  await expect(picture).toHaveCSS('background-image', /-\d+w-e2e\.webp/);
   await expect(page.locator('[data-archive-lightbox-avif]')).toHaveAttribute(
     'srcset',
     new RegExp(`/archive/${FIRST_PIECE}\\.avif$`)
@@ -188,6 +187,27 @@ test('o Lightbox abre o original e mostra a cópia da fila só enquanto ele carr
   await expect(picture).toHaveCSS('background-image', 'none');
 });
 
+test('se o original do Lightbox falha, a cópia fica e o img quebrado continua escondido', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.route(`**/archive/${FIRST_PIECE}.avif`, (route) => route.abort());
+  await open(page, '/archive');
+  await expect
+    .poll(() => firstImage(page).evaluate((img: HTMLImageElement) => img.currentSrc))
+    .toMatch(COPY_URL);
+  await page.locator('.archive-item').first().click();
+  const img = page.locator('[data-archive-lightbox-img]');
+  await expect
+    .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth === 0))
+    .toBe(true);
+  await expect(img).toHaveCSS('opacity', '0');
+  await expect(page.locator('[data-archive-lightbox-picture]')).toHaveCSS(
+    'background-image',
+    /-\d+w-e2e\.webp/
+  );
+});
+
 test.describe('a prancheta usa o original', () => {
   test.use({ viewport: { width: 1600, height: 900 } });
 
@@ -195,9 +215,9 @@ test.describe('a prancheta usa o original', () => {
   const PIECE_IMG = `[data-colagens-piece="${PIECE}"] img`;
   const ORIGINAL = new RegExp(`/colagens/${PIECE}\\.avif$`);
 
-  async function dragToSheet(page: Page): Promise<void> {
+  async function dragToSheet(page: Page, piece = PIECE): Promise<void> {
     const grab = await page
-      .locator(`[data-colagens-piece="${PIECE}"] [data-colagens-visual]`)
+      .locator(`[data-colagens-piece="${piece}"] [data-colagens-visual]`)
       .boundingBox();
     const sheet = await page.locator('[data-colagens-sheet]').boundingBox();
     if (!grab || !sheet) {
@@ -207,7 +227,7 @@ test.describe('a prancheta usa o original', () => {
     await page.mouse.down();
     await page.mouse.move(sheet.x + sheet.width / 2, sheet.y + sheet.height / 2, { steps: 8 });
     await page.mouse.up();
-    await expect(page.locator(`[data-colagens-piece="${PIECE}"]`)).toHaveAttribute(
+    await expect(page.locator(`[data-colagens-piece="${piece}"]`)).toHaveAttribute(
       'data-loose',
       'true'
     );
@@ -273,15 +293,40 @@ test.describe('a prancheta usa o original', () => {
   }) => {
     // O AVIF nunca chega: a peça segue na cópia, e o PNG inteiro é o que vai para o arquivo.
     await page.route(`**/colagens/${PIECE}.avif`, (route) => route.abort());
+    const fullPng = new RegExp(`/colagens/${PIECE}\\.png(\\?|$)`);
+    const pngAsked: string[] = [];
+    page.on('request', (request) => {
+      if (fullPng.test(request.url())) {
+        pngAsked.push(request.url());
+      }
+    });
     await open(page, '/colagens');
     await dragToSheet(page);
     expect(await currentSrc(page, PIECE_IMG)).toMatch(COPY_URL);
+    // Outra peça na folha, já no original: o preparo da exportação a pede com CORS.
+    await dragToSheet(page, 'colagem9');
+    await expect
+      .poll(() => currentSrc(page, '[data-colagens-piece="colagem9"] img'))
+      .toMatch(/\/colagens\/colagem9\.avif$/);
+    const prepared = page.waitForRequest(/\/colagens\/colagem9\.avif/);
+    await page.getByRole('button', { name: 'salvar imagem' }).hover();
+    await prepared;
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    // O preparo não baixa o PNG inteiro da peça que ainda mostra a cópia (#696).
+    expect(pngAsked).toEqual([]);
+
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'salvar imagem' }).click();
     await download;
-    expect(await drawnUrls(page)).toEqual([
-      expect.stringMatching(new RegExp(`/colagens/${PIECE}\\.png(\\?|$)`)),
-    ]);
+    expect(await drawnUrls(page)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(fullPng),
+        expect.stringMatching(/\/colagens\/colagem9\.avif$/),
+      ])
+    );
+    expect((await drawnUrls(page)).filter((url) => COPY_URL.test(url))).toEqual([]);
   });
 
   /** As peças desenhadas no canvas, sem o alfinete nem `?cors=1`. */
@@ -292,13 +337,14 @@ test.describe('a prancheta usa o original', () => {
 });
 
 test.describe('no toque, o ócio não baixa os originais', () => {
-  test.use({ viewport: { width: 412, height: 823 }, hasTouch: true, isMobile: true });
-  test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
+  // O `hasTouch` basta para o `(pointer: coarse)` no Chromium, sem o `isMobile`.
+  test.use({ viewport: { width: 412, height: 823 }, hasTouch: true });
 
   test('o preparo da exportação só pede o original da peça em uso (#695)', async ({ page }) => {
     const originals: string[] = [];
     page.on('request', (request) => {
-      if (R2_PUBLIC.test(request.url()) && /\/colagens\/[^/]+$/.test(request.url())) {
+      const url = request.url();
+      if (R2_PUBLIC.test(url) && /\/colagens\/[^/]+$/.test(url) && !COPY_URL.test(url)) {
         originals.push(request.url());
       }
     });

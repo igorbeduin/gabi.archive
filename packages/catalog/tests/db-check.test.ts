@@ -97,15 +97,16 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
       const file = path.join(dir, `${name}.manifest.json`);
       const manifest = JSON.parse(readFileSync(file, 'utf8'));
       const item = manifest.items[manifest.order[0]];
-      const copiesOf = (id: string) => {
-        present.push(`${name}/copias/${id}-320.webp`);
-        missing.push(`${name}/copias/${id}-640.webp`);
+      // No nome da imagem (`isCopyKeyOf`): `<key>-<largura>w-<versão>.webp`.
+      const copiesOf = (stem: string) => {
+        present.push(`${stem}-320w-mk1.webp`);
+        missing.push(`${stem}-640w-mk1.webp`);
         return [
-          { width: 320, key: `${name}/copias/${id}-320.webp` },
-          { width: 640, key: `${name}/copias/${id}-640.webp` },
+          { width: 320, key: `${stem}-320w-mk1.webp` },
+          { width: 640, key: `${stem}-640w-mk1.webp` },
         ];
       };
-      item.copies = copiesOf('principal');
+      item.copies = copiesOf(item.key);
       if (name === 'archive') {
         item.images = [
           {
@@ -113,7 +114,7 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
             width: 900,
             height: 600,
             formats: [],
-            copies: copiesOf('auxiliar'),
+            copies: copiesOf('archive/aux'),
           },
         ];
       }

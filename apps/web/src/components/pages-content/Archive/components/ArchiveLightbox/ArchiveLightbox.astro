@@ -537,21 +537,31 @@ const t = ui(Astro.locals.locale);
     return picture;
   }
 
+  /** A peça aberta por último: a decodificação atrasada de outra não mexe na caixa desta. */
+  let previewToken = 0;
+
   /**
    * O Lightbox abre sempre o original. Quando a fila mostra uma cópia (#696), ele não está no
-   * cache: até carregar, a caixa mostra a cópia, nunca a peça aberta antes.
+   * cache: até ele carregar e decodificar, a caixa mostra a cópia, nunca a peça aberta antes. Se o
+   * original falha, a cópia fica, e o `<img>` quebrado continua escondido.
    */
   function showPreview(img: HTMLImageElement, preview: string) {
     const picture = img.parentElement;
     if (!picture) return;
+    const token = ++previewToken;
     const set = (src: string) => {
       picture.style.backgroundImage = src ? `url(${JSON.stringify(src)})` : '';
       img.style.opacity = src ? '0' : '';
     };
     set(preview);
-    const clear = preview ? () => set('') : null;
-    img.onload = clear;
-    img.onerror = clear;
+    img.onload = preview
+      ? () => {
+          img.decode().then(
+            () => token === previewToken && set(''),
+            () => undefined
+          );
+        }
+      : null;
   }
 
   function fillMain(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {

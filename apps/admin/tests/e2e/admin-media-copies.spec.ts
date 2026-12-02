@@ -9,8 +9,9 @@ import { UPLOAD_DONE_TIMEOUT } from './fixtures/upload';
  * grava cópias novas (#697).
  */
 
+/** No nome da imagem (`isCopyKeyOf`): `<key>-<largura>w-<versão>.webp`. */
 const copies = (catalog: string, id: string) =>
-  [320, 640].map((width) => ({ width, key: `${catalog}/copias/${id}-${width}.webp` }));
+  [320, 640].map((width) => ({ width, key: `${catalog}/${id}-${width}w-mk1.webp` }));
 const keysOf = (catalog: string, id: string) => copies(catalog, id).map(({ key }) => key);
 
 const archiveItem = (id: string) => ({

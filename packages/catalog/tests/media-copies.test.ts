@@ -7,17 +7,18 @@ import {
   parseArchiveManifest,
   parseColagensManifest,
 } from '../src/index';
-import { planArchive, planColagens } from '../src/ingest';
+import { planArchive, planColagens, splitDroppedKeys } from '../src/ingest';
+import { isCopyKeyOf } from '../src/schemas';
 
 /** Cópias menores das peças do Acervo e das colagens (#696): campo opcional e aditivo. */
 
 const BASE = 'https://media.test';
 const ARCHIVE_COPIES = [
-  { width: 640, key: 'archive/copias/flor-640.webp' },
-  { width: 320, key: 'archive/copias/flor-320.webp' },
+  { width: 640, key: 'archive/flor-640w-mk1.webp' },
+  { width: 320, key: 'archive/flor-320w-mk1.webp' },
 ];
-const AUX_COPIES = [{ width: 480, key: 'archive/copias/flor-aux-480.webp' }];
-const COLAGENS_COPIES = [{ width: 200, key: 'colagens/copias/ceu-200.webp' }];
+const AUX_COPIES = [{ width: 480, key: 'archive/flor-aux-480w-mk1.webp' }];
+const COLAGENS_COPIES = [{ width: 200, key: 'colagens/ceu-200w-mk1.webp' }];
 
 function archive(copies?: unknown, auxCopies?: unknown) {
   return {
@@ -83,45 +84,120 @@ describe('esquema das cópias menores (#696)', () => {
     expect(parseColagensManifest(colagens())).toEqual(colagens());
   });
 
+  /** As três imagens com cópias: a principal, a auxiliar e a peça de colagem, com a key de cada uma. */
+  const IMAGES = [
+    {
+      label: 'na principal',
+      stem: 'archive/flor',
+      other: 'colagens/ceu',
+      parse: (c: unknown) => parseArchiveManifest(archive(c)),
+    },
+    {
+      label: 'na auxiliar',
+      stem: 'archive/flor-aux',
+      other: 'colagens/ceu',
+      parse: (c: unknown) => parseArchiveManifest(archive(undefined, c)),
+    },
+    {
+      label: 'na colagem',
+      stem: 'colagens/ceu',
+      other: 'archive/flor',
+      parse: (c: unknown) => parseColagensManifest(colagens(c)),
+    },
+  ];
   const copy = (key: unknown, width: unknown = 320) => [{ width, key }];
-  const BAD: [string, (prefix: string, other: string) => unknown][] = [
-    ['o prefixo da outra lista', (_prefix, other) => copy(`${other}/flor-320.webp`)],
-    ['um prefixo que não é de mídia', () => copy('catalogs/flor-320.webp')],
-    ['a URL absoluta', () => copy('https://x.example/archive/flor-320.webp')],
-    ['a URL sem protocolo', () => copy('//x.example/archive/flor-320.webp')],
-    ['a travessia', (prefix) => copy(`${prefix}/../catalogs/flor.webp`)],
-    ['a vírgula (outro candidato do srcset)', (prefix) => copy(`${prefix}/a,b.webp`)],
-    ['o espaço (o separador do srcset)', (prefix) => copy(`${prefix}/a 1w.webp`)],
-    ['outro formato', (prefix) => copy(`${prefix}/flor-320.png`)],
-    ['a key sem extensão', (prefix) => copy(`${prefix}/flor-320`)],
+  const BAD: [string, (stem: string, other: string) => unknown][] = [
+    [
+      'a cópia de outra imagem do mesmo prefixo',
+      (stem) => copy(`${stem.split('/')[0]}/outra-320w-mk1.webp`),
+    ],
+    ['a cópia de uma imagem de outro prefixo', (_stem, other) => copy(`${other}-320w-mk1.webp`)],
+    ['um prefixo que não é de mídia', (stem) => copy(`catalogs/${stem}-320w-mk1.webp`)],
+    ['a URL absoluta', (stem) => copy(`https://x.example/${stem}-320w-mk1.webp`)],
+    ['a URL sem protocolo', (stem) => copy(`//x.example/${stem}-320w-mk1.webp`)],
+    ['a travessia', (stem) => copy(`${stem}-320w-mk1/../../catalogs/x.webp`)],
+    [
+      'a travessia codificada',
+      (stem) => copy(`${stem.split('/')[0]}/%2e%2e/catalogs/x-320w-mk1.webp`),
+    ],
+    ['o `%` no fim', (stem) => copy(`${stem}-320w-%2e.webp`)],
+    ['a interrogação', (stem) => copy(`${stem}-320w-mk1?.webp`)],
+    ['o `#`', (stem) => copy(`${stem}-320w-mk1#.webp`)],
+    ['as aspas', (stem) => copy(`${stem}-320w-mk"1.webp`)],
+    ['o `<` e o `>`', (stem) => copy(`${stem}-320w-<b>.webp`)],
+    ['a vírgula (outro candidato do srcset)', (stem) => copy(`${stem}-320w-a,b.webp`)],
+    ['o espaço (o separador do srcset)', (stem) => copy(`${stem}-320w-a 1w.webp`)],
+    ['outro formato', (stem) => copy(`${stem}-320w-mk1.png`)],
+    ['a key sem extensão', (stem) => copy(`${stem}-320w-mk1`)],
+    ['a key sem versão', (stem) => copy(`${stem}-320w.webp`)],
+    ['a largura do nome diferente da do campo', (stem) => copy(`${stem}-640w-mk1.webp`)],
+    ['a versão com maiúscula ou hífen', (stem) => copy(`${stem}-320w-Mk-1.webp`)],
     ['a key vazia', () => copy('')],
-    ['a largura repetida', (p) => [...copy(`${p}/a.webp`), ...copy(`${p}/b.webp`)]],
-    ['a largura zero', (prefix) => copy(`${prefix}/a.webp`, 0)],
-    ['a largura quebrada', (prefix) => copy(`${prefix}/a.webp`, 320.5)],
-    ['a largura em texto', (prefix) => copy(`${prefix}/a.webp`, '320')],
-    ['a cópia sem largura', (prefix) => [{ key: `${prefix}/a.webp` }]],
+    [
+      'a largura repetida',
+      (stem) => [...copy(`${stem}-320w-a.webp`), ...copy(`${stem}-320w-b.webp`)],
+    ],
+    ['a largura zero', (stem) => copy(`${stem}-0w-mk1.webp`, 0)],
+    ['a largura quebrada', (stem) => copy(`${stem}-320.5w-mk1.webp`, 320.5)],
+    ['a largura em texto', (stem) => copy(`${stem}-320w-mk1.webp`, '320')],
+    ['a cópia sem largura', (stem) => [{ key: `${stem}-320w-mk1.webp` }]],
   ];
   for (const [label, build] of BAD) {
     it(`recusa ${label}, na principal, na auxiliar e na colagem`, () => {
-      const archiveCopies = build('archive', 'colagens');
-      expect(() => parseArchiveManifest(archive(archiveCopies))).toThrow(/copies/);
-      expect(() => parseArchiveManifest(archive(undefined, archiveCopies))).toThrow(/copies/);
-      expect(() => parseColagensManifest(colagens(build('colagens', 'archive')))).toThrow(/copies/);
+      for (const image of IMAGES) {
+        expect(() => image.parse(build(image.stem, image.other)), image.label).toThrow(/copies/);
+      }
     });
   }
+
+  it('aceita a cópia no nome da imagem, inclusive de key antiga com extensão', () => {
+    for (const image of IMAGES) {
+      expect(() => image.parse(copy(`${image.stem}-320w-mk1a2.webp`)), image.label).not.toThrow();
+    }
+    expect(
+      isCopyKeyOf('archive/c-x1.jpeg', { key: 'archive/c-x1-320w-mk1.webp', width: 320 })
+    ).toBe(true);
+    expect(isCopyKeyOf('archive/flor', { key: 'archive/flor-2-320w-mk1.webp', width: 320 })).toBe(
+      false
+    );
+    // A key da peça passa na regra de mídia com `%`, mas a da cópia, não: só letras, dígitos e `/._-`.
+    for (const stem of ['archive/%2e%2e/catalogs/x', 'archive/a"b', 'archive/a<b>']) {
+      expect(isCopyKeyOf(stem, { key: `${stem}-320w-mk1.webp`, width: 320 }), stem).toBe(false);
+    }
+  });
+
+  it('confere também o fundo antigo das colagens', () => {
+    const background = { key: 'colagens/fundo', title: 'Fundo', width: 10, height: 10 };
+    const withCopy = (key: string) =>
+      parseColagensManifest({ ...colagens(), background: { ...background, copies: copy(key, 5) } });
+    expect(() => withCopy('colagens/fundo-5w-mk1.webp')).not.toThrow();
+    expect(() => withCopy('colagens/ceu-5w-mk1.webp')).toThrow(/copies/);
+  });
 });
 
 describe('o site lê as cópias (#696)', () => {
   it('cada peça sai com a URL e a largura de cada cópia; sem o campo, com a lista vazia', () => {
     const [entry] = listArchiveEntries(parseArchiveManifest(archive(ARCHIVE_COPIES)), BASE);
     expect(entry?.copies).toEqual([
-      { src: `${BASE}/archive/copias/flor-640.webp`, width: 640 },
-      { src: `${BASE}/archive/copias/flor-320.webp`, width: 320 },
+      { src: `${BASE}/archive/flor-640w-mk1.webp`, width: 640 },
+      { src: `${BASE}/archive/flor-320w-mk1.webp`, width: 320 },
     ]);
     const [piece] = listColagensEntries(parseColagensManifest(colagens(COLAGENS_COPIES)), BASE);
-    expect(piece?.copies).toEqual([{ src: `${BASE}/colagens/copias/ceu-200.webp`, width: 200 }]);
+    expect(piece?.copies).toEqual([{ src: `${BASE}/colagens/ceu-200w-mk1.webp`, width: 200 }]);
     expect(listArchiveEntries(parseArchiveManifest(archive()), BASE)[0]?.copies).toEqual([]);
     expect(listColagensEntries(parseColagensManifest(colagens()), BASE)[0]?.copies).toEqual([]);
+  });
+
+  it('de novo no site, como as fontes das Colagens: key insegura nunca vira candidato', () => {
+    // Um manifesto que não passou pelo schema (o tipo não impede): a lista sai sem a key insegura.
+    const raw = archive([
+      { width: 320, key: 'archive/flor-320w-mk1.webp' },
+      { width: 480, key: 'https://x.example/archive/flor-480w-mk1.webp' },
+      { width: 640, key: 'archive/flor-640w-a,b.webp' },
+    ]) as unknown as Parameters<typeof listArchiveEntries>[0];
+    expect(listArchiveEntries(raw, BASE)[0]?.copies).toEqual([
+      { src: `${BASE}/archive/flor-320w-mk1.webp`, width: 320 },
+    ]);
   });
 });
 
@@ -132,7 +208,7 @@ describe('conferência de mídia com cópias (#696)', () => {
       title: 'Fundo',
       width: 10,
       height: 10,
-      copies: [{ width: 5, key: 'colagens/copias/fundo-5.webp' }],
+      copies: [{ width: 5, key: 'colagens/fundo-5w-mk1.webp' }],
     };
     const withBackground = parseColagensManifest({ ...colagens(COLAGENS_COPIES), background });
     const keys = mediaObjectKeys({
@@ -147,7 +223,7 @@ describe('conferência de mídia com cópias (#696)', () => {
     ]) {
       expect(keys).toContain(key);
     }
-    expect(keys).not.toContain('archive/copias/orfa-320.webp');
+    expect(keys).not.toContain('archive/orfa-320w-mk1.webp');
     // O fundo antigo vira peça com as cópias dele (#34).
     expect(migrateColagensBackground(withBackground).items.fundo?.copies).toEqual(
       background.copies
@@ -169,7 +245,7 @@ describe('conferência de mídia com cópias (#696)', () => {
       previous: parseColagensManifest(colagens(COLAGENS_COPIES)),
     });
     expect(colagensPlan.manifest.items.ceu?.copies).toBeUndefined();
-    expect(colagensPlan.droppedKeys).toEqual(['colagens/copias/ceu-200.webp']);
+    expect(colagensPlan.droppedKeys).toEqual(['colagens/ceu-200w-mk1.webp']);
   });
 
   it('o ingest em merge mantém as cópias da peça que só o R2 tem', () => {
@@ -202,6 +278,37 @@ describe('conferência de mídia com cópias (#696)', () => {
       files: outra,
       previous: parseColagensManifest(colagens(COLAGENS_COPIES)),
     });
-    expect(colagensPlan.droppedKeys).toContain('colagens/copias/ceu-200.webp');
+    expect(colagensPlan.droppedKeys).toContain('colagens/ceu-200w-mk1.webp');
+  });
+});
+
+describe('o --prune do ingest (#696)', () => {
+  it('nunca apaga uma chave que saiu do Acervo e que outro documento ainda cita', () => {
+    // A cópia de `archive/flor` também é a imagem de compartilhamento do site.
+    const shared = ARCHIVE_COPIES[0]?.key as string;
+    const previous = parseArchiveManifest(archive(ARCHIVE_COPIES));
+    const plan = planArchive({
+      files: [{ relPath: 'flor.png', fileName: 'flor.png', width: 1080, height: 1350 }],
+      previous,
+    });
+    expect(plan.droppedKeys).toContain(shared);
+    const { prune, kept } = splitDroppedKeys(plan.droppedKeys, {
+      archive: plan.manifest,
+      ogImage: shared,
+    });
+    expect(kept).toEqual([shared]);
+    expect(prune.sort()).toEqual(ARCHIVE_COPIES.slice(1).map(({ key }) => key));
+  });
+
+  it('nem uma chave que saiu das colagens e que o Acervo usa', () => {
+    const previous = parseColagensManifest(colagens(COLAGENS_COPIES));
+    const plan = planColagens({ files: [], previous });
+    const inUse = parseArchiveManifest({
+      ...archive(),
+      items: { flor: { ...archive().items.flor, key: 'colagens/ceu', images: [] } },
+    });
+    const { prune, kept } = splitDroppedKeys(plan.droppedKeys, { archive: inUse });
+    expect(kept).toContain('colagens/ceu.png');
+    expect(prune).toContain('colagens/ceu-200w-mk1.webp');
   });
 });

@@ -33,6 +33,7 @@ export {
   planProjects,
 } from './plan-projects.ts';
 export { type PreviousState, readPreviousState } from './previous-state.ts';
+export { splitDroppedKeys } from './prune-guard.ts';
 export {
   type ArchiveSidecar,
   ArchiveSidecarSchema,

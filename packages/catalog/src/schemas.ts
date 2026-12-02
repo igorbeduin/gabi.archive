@@ -32,7 +32,8 @@ export const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
  * Cópias menores de uma imagem (#696): WebP em chaves próprias, cada um com a largura real do
  * arquivo em px. O site monta o `srcset` com elas; sem o campo (ou com a lista vazia), nada muda. A
  * cópia é **parte da peça**: mora no prefixo dela, e toda conferência de mídia a conta
- * (`mediaObjectKeys`). `key` é a chave completa do objeto, com a extensão.
+ * (`mediaObjectKeys`). `key` é a chave completa do objeto, com a extensão, no nome da peça
+ * (`isCopyKeyOf`).
  */
 const mediaCopiesSchema = (prefix: 'archive/' | 'colagens/') =>
   z
@@ -48,6 +49,36 @@ const mediaCopiesSchema = (prefix: 'archive/' | 'colagens/') =>
       message: 'cópias menores com a mesma largura',
     })
     .optional();
+
+/** O que vem depois do `<stem>-<largura>w-` na chave da cópia: a versão, sem outro caractere. */
+const COPY_VERSION = /^[a-z0-9]+\.webp$/;
+/** A chave inteira da cópia: só letras, dígitos, `/`, `.`, `_` e `-` (nada de `%`, `?`, `#`, aspas). */
+const COPY_KEY_CHARS = /^[A-Za-z0-9/._-]+$/;
+
+/**
+ * A chave da cópia é a da imagem dela (#696): `<stem>-<largura>w-<versão>.webp`, em que `<stem>` é a
+ * key da imagem sem extensão, `<largura>` é o `width` da cópia e `<versão>` é `[a-z0-9]+` (o admin e
+ * o script da cópia única usam o carimbo da geração, base 36). Assim a cópia de uma peça nunca
+ * aponta para o objeto de outra, e uma cópia refeita nunca reusa a chave (e o cache) da anterior.
+ */
+export function isCopyKeyOf(imageKey: string, copy: { key: string; width: number }): boolean {
+  const head = `${imageKey.replace(/\.[a-z0-9]{2,5}$/i, '')}-${copy.width}w-`;
+  return (
+    COPY_KEY_CHARS.test(copy.key) &&
+    copy.key.startsWith(head) &&
+    COPY_VERSION.test(copy.key.slice(head.length))
+  );
+}
+
+/** Toda cópia da imagem está no nome dela (`isCopyKeyOf`): a regra de cada imagem com `copies`. */
+const copiesMatchImage = {
+  check: (image: { key: string; copies?: { key: string; width: number }[] }) =>
+    (image.copies ?? []).every((copy) => isCopyKeyOf(image.key, copy)),
+  message: {
+    message: 'cópia menor fora do nome da imagem: use <key sem extensão>-<largura>w-<versão>.webp',
+    path: ['copies'],
+  },
+};
 
 /** Slug do projeto, o mesmo do admin e do ingest (#205): o site monta `showcase/<slug>.json`. */
 export const ProjectSlugSchema = z.string().refine(isProjectSlug, {
@@ -82,26 +113,29 @@ export const ArchiveImageSchema = z
   .refine((image) => !ARCHIVE_KEY_WITH_EXT.test(image.key), {
     message: 'key de imagem auxiliar com extensão: use a key sem extensão e o campo "ext"',
     path: ['key'],
-  });
+  })
+  .refine(copiesMatchImage.check, copiesMatchImage.message);
 
-export const ArchiveItemSchema = z.object({
-  id: z.string().min(1),
-  key: MediaKeySchema,
-  /** Ignorado (#384): o alt de toda imagem é o título. Fica opcional para ler manifestos antigos. */
-  alt: LocalizedTextSchema.optional(),
-  title: LocalizedTextSchema,
-  date: z.string(),
-  client: z.string().optional(),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
-  formats: z.array(ImageFormatSchema).optional(),
-  copies: mediaCopiesSchema('archive/'),
-  /** Texto da peça no Lightbox (#417), só texto (nunca HTML). Opcional: peças antigas não têm. */
-  description: localized(z.string().max(ARCHIVE_DESCRIPTION_MAX_LENGTH)).optional(),
-  /** Imagens auxiliares, na ordem de exibição (#417). A principal continua sendo `key`. */
-  images: z.array(ArchiveImageSchema).optional(),
-});
+export const ArchiveItemSchema = z
+  .object({
+    id: z.string().min(1),
+    key: MediaKeySchema,
+    /** Ignorado (#384): o alt de toda imagem é o título. Fica opcional para ler manifestos antigos. */
+    alt: LocalizedTextSchema.optional(),
+    title: LocalizedTextSchema,
+    date: z.string(),
+    client: z.string().optional(),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+    formats: z.array(ImageFormatSchema).optional(),
+    copies: mediaCopiesSchema('archive/'),
+    /** Texto da peça no Lightbox (#417), só texto (nunca HTML). Opcional: peças antigas não têm. */
+    description: localized(z.string().max(ARCHIVE_DESCRIPTION_MAX_LENGTH)).optional(),
+    /** Imagens auxiliares, na ordem de exibição (#417). A principal continua sendo `key`. */
+    images: z.array(ArchiveImageSchema).optional(),
+  })
+  .refine(copiesMatchImage.check, copiesMatchImage.message);
 
 export function archiveKeyHasExt(key: string): boolean {
   return ARCHIVE_KEY_WITH_EXT.test(key);
@@ -173,30 +207,34 @@ function colagensTitleFromAlt(value: unknown): unknown {
  */
 export const ColagensItemSchema = z.preprocess(
   colagensTitleFromAlt,
-  z.object({
-    id: z.string().min(1),
-    key: MediaKeySchema,
-    title: z.string(),
-    width: z.number().positive(),
-    height: z.number().positive(),
-    ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
-    /** Derivados ao lado do fallback (#192), mesma regra do Acervo: `colagensFormatsOf`. */
-    formats: z.array(ImageFormatSchema).optional(),
-    copies: mediaCopiesSchema('colagens/'),
-  })
+  z
+    .object({
+      id: z.string().min(1),
+      key: MediaKeySchema,
+      title: z.string(),
+      width: z.number().positive(),
+      height: z.number().positive(),
+      ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+      /** Derivados ao lado do fallback (#192), mesma regra do Acervo: `colagensFormatsOf`. */
+      formats: z.array(ImageFormatSchema).optional(),
+      copies: mediaCopiesSchema('colagens/'),
+    })
+    .refine(copiesMatchImage.check, copiesMatchImage.message)
 );
 
 export const ColagensBackgroundSchema = z.preprocess(
   colagensTitleFromAlt,
-  z.object({
-    key: MediaKeySchema,
-    title: z.string(),
-    width: z.number().positive(),
-    height: z.number().positive(),
-    ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
-    formats: z.array(ImageFormatSchema).optional(),
-    copies: mediaCopiesSchema('colagens/'),
-  })
+  z
+    .object({
+      key: MediaKeySchema,
+      title: z.string(),
+      width: z.number().positive(),
+      height: z.number().positive(),
+      ext: z.enum(['jpg', 'png', 'webp', 'avif']).optional(),
+      formats: z.array(ImageFormatSchema).optional(),
+      copies: mediaCopiesSchema('colagens/'),
+    })
+    .refine(copiesMatchImage.check, copiesMatchImage.message)
 );
 
 /**

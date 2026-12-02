@@ -848,11 +848,11 @@ describe('prune protects every kind of reference (#60)', () => {
 
 describe('cópias menores no prune e na limpeza (#696)', () => {
   const COPY_KEYS = [
-    'archive/copias/ph-1-320.webp',
-    'archive/copias/ph-1-aux-320.webp',
-    'colagens/copias/p-120.webp',
+    'archive/ph-1-320w-mk1.webp',
+    'archive/ph-1-aux-320w-mk1.webp',
+    'colagens/p-320w-mk1.webp',
   ];
-  const ORPHAN = 'archive/copias/orfa-320.webp';
+  const ORPHAN = 'archive/orfa-320w-mk1.webp';
 
   /** O banco com cópias na principal, na auxiliar e na colagem, e uma cópia que ninguém cita. */
   function objectsWithCopies() {

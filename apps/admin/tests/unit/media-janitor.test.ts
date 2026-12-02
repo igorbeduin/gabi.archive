@@ -83,7 +83,7 @@ describe('createMediaJanitor (#60)', () => {
       for (const id of copied) {
         const item = manifest.items[id];
         if (item) {
-          item.copies = [{ width: 320, key: `${item.key}-320.webp` }];
+          item.copies = [{ width: 320, key: `${item.key}-320w-mk1.webp` }];
         }
       }
       return manifest;
@@ -97,7 +97,7 @@ describe('createMediaJanitor (#60)', () => {
       archive: withCopies({ a: 'archive/a-2', b: 'archive/b-1' }, ['b']),
     });
     expect(prune).toHaveBeenCalledWith([
-      'archive/a-1-320.webp',
+      'archive/a-1-320w-mk1.webp',
       'archive/a-1.jpg',
       'archive/a-1.webp',
     ]);

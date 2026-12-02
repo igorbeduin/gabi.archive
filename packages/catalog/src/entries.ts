@@ -47,12 +47,17 @@ export type ArchiveEntry = {
   images: ArchiveEntryImage[];
 };
 
-/** As keys passaram pelo `mediaCopiesSchema`: cada URL é um objeto do bucket, no prefixo da peça. */
+/**
+ * As keys passaram pelo `mediaCopiesSchema`: cada URL é um objeto do bucket, no nome da peça. Mesmo
+ * assim, como nos `sources` das Colagens (#192), só uma key segura para o `srcset` vira candidato.
+ */
 function mediaCopyEntries(
   copies: readonly MediaCopy[] | undefined,
   baseUrl?: string
 ): MediaCopyEntry[] {
-  return (copies ?? []).map(({ key, width }) => ({ src: resolveMediaUrl(key, baseUrl), width }));
+  return (copies ?? [])
+    .filter(({ key }) => isSrcsetSafeMediaKey(key))
+    .map(({ key, width }) => ({ src: resolveMediaUrl(key, baseUrl), width }));
 }
 
 /** A key passou pelo `MediaKeySchema`: a URL é sempre um objeto do bucket. */

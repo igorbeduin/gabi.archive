@@ -18,7 +18,9 @@ export function copiesSrcset(
   if (smaller.length === 0) {
     return undefined;
   }
-  return [...smaller.sort((a, b) => a.width - b.width), { src, width }]
+  // O descritor `w` é um inteiro: o schema aceita largura quebrada na peça, e um `1080.5w` invalida
+  // o `srcset` inteiro.
+  return [...smaller.sort((a, b) => a.width - b.width), { src, width: Math.round(width) }]
     .map((candidate) => `${candidate.src} ${candidate.width}w`)
     .join(', ');
 }

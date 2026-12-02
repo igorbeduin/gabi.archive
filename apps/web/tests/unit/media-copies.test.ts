@@ -24,3 +24,11 @@ describe('copiesSrcset', () => {
     ).toBeUndefined();
   });
 });
+
+describe('copiesSrcset com largura quebrada (#696)', () => {
+  it('o descritor do arquivo inteiro é inteiro: `1080.5w` invalidaria o srcset', () => {
+    expect(
+      copiesSrcset([{ src: 'c', width: 320 }], { src: 'https://m.test/a.webp', width: 1080.4 })
+    ).toBe('c 320w, https://m.test/a.webp 1080w');
+  });
+});

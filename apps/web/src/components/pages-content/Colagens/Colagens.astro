@@ -266,9 +266,18 @@ function pieceStyle(layout: PieceLayout): string {
     // Pré-carrega (em cache) as imagens do que está na folha: no celular, o
     // compartilhar precisa rodar logo depois do toque.
     const preload = () => {
+      // A peça que ainda mostra a cópia fica para o `onUse`, que já baixa o original (#696): daqui
+      // sairia o PNG inteiro, um download a mais.
+      const onCopy = new Set(
+        [...root.querySelectorAll<HTMLImageElement>('[data-colagens-piece] img')]
+          .filter(showsCopy)
+          .map(originalSrc)
+      );
       const plan = planFromDom(root);
       for (const layer of plan?.layers ?? []) {
-        loadCorsImage(layer.src).catch(() => undefined);
+        if (!onCopy.has(layer.src)) {
+          loadCorsImage(layer.src).catch(() => undefined);
+        }
       }
     };
     const onExport = async () => {

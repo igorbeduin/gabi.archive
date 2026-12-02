@@ -31,12 +31,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { httpDbReader } from '../src/db-client.ts';
 import { DB_DOCUMENT } from '../src/db-paths.ts';
+import { parseSiteConfig } from '../src/db-schemas.ts';
 import { buildDatabaseIndex } from '../src/ingest/build-index.ts';
 import { mimeOf } from '../src/ingest/media-kind.ts';
 import { planArchive } from '../src/ingest/plan-archive.ts';
 import { planColagens } from '../src/ingest/plan-colagens.ts';
 import { type ProjectSource, planProjects } from '../src/ingest/plan-projects.ts';
 import { type PreviousState, readPreviousState } from '../src/ingest/previous-state.ts';
+import { splitDroppedKeys } from '../src/ingest/prune-guard.ts';
 import type { PlannedAsset } from '../src/ingest/types.ts';
 import { type ProjectMeta, parseArchiveSidecar, parseProjectMeta } from '../src/ingest/types.ts';
 import { getManifestBaseUrl } from '../src/resolve-url.ts';
@@ -54,6 +56,7 @@ import {
   readMirrorColagens,
   readMirrorDirectory,
   readMirrorMusic,
+  readMirrorSiteConfig,
   removeMirrorJson,
   writeMirrorJson,
 } from './lib/mirror.ts';
@@ -311,6 +314,16 @@ async function readMirrorState(): Promise<PreviousState> {
   };
 }
 
+/** O `ogImage` do `site.json` publicado: falha fechada, porque o `--prune` depende dele. */
+async function readOgImage(args: Args): Promise<string | undefined> {
+  const site = args.offline
+    ? await readMirrorSiteConfig()
+    : await httpDbReader()(DB_DOCUMENT.site).then((raw) =>
+        raw == null ? null : parseSiteConfig(raw)
+      );
+  return site?.site.ogImage;
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.offline && args.push) {
@@ -471,6 +484,20 @@ async function main(): Promise<void> {
     `  índice: ${index.projects.length} cases, acervo ${index.catalogs.archive.count}, colagens ${index.catalogs.colagens?.count ?? 0}`
   );
 
+  // O que sai de um catálogo e outro documento ainda cita fica (#696), como no prune do admin. Os
+  // cases fora das listagens não entram: o ingest não lista o bucket (o admin, que lista, os protege).
+  const { prune: toPrune, kept } = splitDroppedKeys(droppedKeys, {
+    archive,
+    colagens,
+    music,
+    directories: next.directories,
+    cases: Object.values(next.cases),
+    ogImage: await readOgImage(args),
+  });
+  if (kept.length > 0) {
+    console.log(`  ficam no bucket, ainda em uso (${kept.length}): ${kept.join(', ')}`);
+  }
+
   if (writesMirror && !args.dryRun) {
     for (const [documentPath, data] of documents) {
       await writeMirrorJson(documentPath, data);
@@ -489,18 +516,18 @@ async function main(): Promise<void> {
     console.log('\nPublicando documentos…');
     await uploadDocuments(documents, args);
 
-    if (args.prune && droppedKeys.length > 0) {
+    if (args.prune && toPrune.length > 0) {
       const target = resolveTarget(args.bucket);
-      console.log(`\nApagando ${droppedKeys.length} objetos órfãos…`);
-      for (const key of droppedKeys) {
+      console.log(`\nApagando ${toPrune.length} objetos órfãos…`);
+      for (const key of toPrune) {
         await deleteObject(target, key);
         console.log(`  removido ${key}`);
       }
     }
   } else if (!args.out) {
     console.log(`\n${assets.length} objetos de mídia planejados (use --push para enviar).`);
-    if (droppedKeys.length > 0) {
-      console.log(`${droppedKeys.length} objetos ficam órfãos (use --push --prune para apagar).`);
+    if (toPrune.length > 0) {
+      console.log(`${toPrune.length} objetos ficam órfãos (use --push --prune para apagar).`);
     }
   }
 

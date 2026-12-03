@@ -81,6 +81,12 @@ const itemStyle = (i: number, label: string) => {
   // um rótulo de 57,5 px: em `em` do rótulo, a largura e a altura dela.
   $star-width: 1.224em;
   $star-height: 1.164em;
+  // Folga da tinta dentro da caixa que corta o rótulo (#712): o −7,5 % do espaçamento também entra
+  // depois da última letra, a caixa termina ~0,075 em antes da tinta dela, e o `overflow` cortava a
+  // ponta. A folga fica dentro do `padding` (que o `overflow` não corta) e sai de volta na margem
+  // negativa, para o link não mudar de tamanho nem de lugar. Também à esquerda, para a primeira
+  // letra que passa da própria caixa (o "A" de "Archive Instagram" passa 1 px).
+  $label-ink-room: 0.15em;
 
   .contato-card {
     display: flex;
@@ -190,8 +196,11 @@ const itemStyle = (i: number, label: string) => {
 
   .contato-card__label {
     // Rótulo do admin: o admin o limita (#630), mas um `site.json` de antes do limite pode ter um
-    // maior. Nunca passa da tela; se passar, reticências.
-    max-width: 70vw;
+    // maior. Nunca passa da tela; se passar, reticências. A folga da tinta soma à largura máxima: o
+    // texto tem o mesmo espaço de antes.
+    max-width: calc(70vw + 2 * #{$label-ink-room});
+    padding-inline: $label-ink-room;
+    margin-inline: calc(-1 * #{$label-ink-room});
     overflow: hidden;
     // Altura da linha que não corta acento nem descendente com o `overflow`.
     line-height: 1.15;
@@ -271,7 +280,9 @@ const itemStyle = (i: number, label: string) => {
     // largura que a regra dá a ele (`--label-max`, px do quadro na letra do PDF). A letra pequena sai
     // até ~7 % mais larga que a proporção: o corte só vem 8 % depois.
     .contato-card__label {
-      max-width: calc(var(--label-max) * 1.08 / 57.5 / var(--label-fit) * 1em);
+      max-width: calc(
+        var(--label-max) * 1.08 / 57.5 / var(--label-fit) * 1em + 2 * #{$label-ink-room}
+      );
       font-size: calc(var(--label-fit) * 1em);
     }
   }

@@ -107,7 +107,10 @@ async function contactGeometry(page: Page): Promise<ContactGeometry> {
       const saved = [link.style.transform, star.style.transform];
       link.style.transform = 'none';
       star.style.transform = 'none';
-      const labelGap = label.getBoundingClientRect().left - star.getBoundingClientRect().right;
+      // Até o começo do texto: a folga da tinta (#712) fica no `padding` do rótulo.
+      const textLeft =
+        label.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(label).paddingLeft);
+      const labelGap = textLeft - star.getBoundingClientRect().right;
       const starHeight = star.getBoundingClientRect().height;
       [link.style.transform, star.style.transform] = saved;
       const hitHeight = Number.parseFloat(getComputedStyle(link, '::after').height);

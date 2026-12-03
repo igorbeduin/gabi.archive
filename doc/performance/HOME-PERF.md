@@ -101,10 +101,11 @@ os caminhos fixos; o admin (`sync-brand-assets.mjs`) copia daqui a
 **Imagens da Home no tamanho exibido.** Os originais ficam em `public/images/`; o site usa
 variantes WebP de 1x e 2x (`<nome>-<largura>.webp`) em `srcset` por largura. O `sizes` das peças
 dentro da escala da Home é o `homeImageSizes(largura de desenho)` (`home-fit.ts`, mesma conta do
-retrato na #390), e o celular, onde a Home encolhe, fica no 1x. Nos rótulos DESIGNER e ARTISTA
-o `TiltOnScroll` em volta ocupa a peça inteira (`width: 100%` no `CollageEditable.styles.scss`):
-com o `fit-content` padrão, a largura intrínseca de uma imagem com `srcset` por largura, que é o
-`sizes`, encolheria o rótulo. A flor do menu fica fora da escala: `sizes="120px"`.
+retrato na #390), e o celular, onde a Home encolhe, fica no 1x. Os rótulos DESIGNER e ARTISTA
+eram imagens até a #706; hoje são texto em Archivo Narrow, e só a estrela de cada um é imagem
+(variantes da `estrela.png`, na largura dela no desenho). O `TiltOnScroll` em volta ocupa a peça
+inteira (`width: 100%` no `CollageEditable.styles.scss`), porque a caixa do desenho não tem largura
+própria. A flor do menu fica fora da escala: `sizes="120px"`.
 A qualidade de cada WebP é a maior que cabe no limite de compressão do `image-delivery-insight`
 do Lighthouse 13 (até 2/12 byte por pixel, com 4 KiB de folga; o teste
 `static-assets-delivery.test.ts` confere).
@@ -114,8 +115,8 @@ do Lighthouse 13 (até 2/12 byte por pixel, com 4 KiB de folga; o teste
 | `gabi-perolas.png` (696 × 431) | 334,07 | `-336`, `-670` | `quality` 78 / `alphaQuality` 80; 90 / 100 |
 | `chaveiro.webp` (1080 × 1080) | 540 | `-540` (o 2x é o original) | 90 / 100 |
 | `estrelinha.png` (1080 × 1080) | 586,15 | `-587`, `-1080` | sem perda |
-| `rotulo-designer.png` (400 × 424) | 200 | `-200`, `-400` | sem perda |
-| `rotulo-artista.png` (410 × 400) | 205 | `-205`, `-410` | sem perda |
+| `estrela.png` (256 × 243), estrela do DESIGNER | 79 | `-80`, `-160` | sem perda |
+| `estrela.png` (256 × 243), estrela do ARTISTA | 73 | `-73`, `-146` | sem perda |
 | `flor-menu.png` (512 × 458) | 120 | `-120`, `-240` | 90 / 100 |
 | `flores-poster.webp` (420 × 525) | 438 | `-420` (mesmo tamanho) | 76 / 100 |
 
@@ -185,8 +186,8 @@ Lighthouse), igual em `/` e `/en`:
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | `estrelinha-587.webp` | 106,1 × 106,1 | 586 × 586 | 660 | 186 | 587 × 587 |
 | `chaveiro-540.webp` | 97,7 × 97,7 | 540 × 540 | 608 | 172 | 540 × 540 |
-| `rotulo-designer-200.webp` | 36,2 × 38,4 | 200 × 212 | 225 × 239 | 64 × 68 | 200 × 212 |
-| `rotulo-artista-205.webp` | 37,1 × 36,2 | 205 × 200 | 231 × 225 | 65 × 64 | 205 × 200 |
+| rótulo DESIGNER (WebP de 200, imagem até a #706) | 36,2 × 38,4 | 200 × 212 | 225 × 239 | 64 × 68 | 200 × 212 |
+| rótulo ARTISTA (WebP de 205, imagem até a #706) | 37,1 × 36,2 | 205 × 200 | 231 × 225 | 65 × 64 | 205 × 200 |
 
 Passar na auditoria com pixels custaria peso sem ganho visível: o 2x que já existe, no celular,
 levaria as quatro de 50,9 KB para 126,8 KB; variantes no mínimo do Lighthouse (660, 608, 225 e
@@ -213,7 +214,8 @@ na produção, o esperado é 100). Performance, LCP e CLS ficaram dentro da vari
 nos dois); no desktop, o LCP da Home oscila entre ~1,2 s e ~2,1 s nos dois builds.
 
 **Quando o `contain` deixaria faixas.** Hoje as quatro imagens têm `height: auto` no
-`CollageEditable.styles.scss` (a estrelinha e o chaveiro) e no `StarredLabel.styles.scss` (o `.starred-label__image` dos rótulos):
+`CollageEditable.styles.scss` (a estrelinha e o chaveiro) e no `StarredLabel.styles.scss` (o
+`.starred-label__star`, a estrela dos rótulos, que até a #706 eram a imagem inteira):
 a largura vem da peça e a altura segue a proporção do arquivo carregado. Por isso, trocar o
 arquivo por um de outra proporção só muda a altura da caixa, como com `fill`, sem faixa nenhuma. A
 faixa só aparece se uma regra prender a altura de uma delas: `height` fixo, `max-height`,

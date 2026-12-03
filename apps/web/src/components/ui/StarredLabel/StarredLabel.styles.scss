@@ -17,14 +17,6 @@
     height: auto;
   }
 
-  // Rótulo desenhado numa imagem só (estrela + letras, como no Figma, #375): ocupa a largura
-  // da peça, e o texto fica só para leitor de tela.
-  &__image {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-
   &__text {
     display: flex;
     flex-direction: column;
@@ -40,6 +32,45 @@
     span {
       display: block;
       line-height: inherit;
+    }
+  }
+}
+
+// Desenho do Figma com texto de verdade (#706): a caixa tem o tamanho do desenho, e a estrela e as
+// linhas ficam onde estavam na imagem que o rótulo era antes (#375). A geometria vem de quem usa,
+// pelas variáveis `--starred-label-*`, medidas em px de desenho. As linhas ficam alinhadas pela
+// direita e não quebram: uma tradução mais longa cresce para a esquerda, sem mexer na estrela.
+.starred-label--lettering {
+  position: relative;
+  display: block;
+  // `--starred-label-extend-left`: a caixa cresce para a esquerda, com a borda direita (e com ela a
+  // estrela e as linhas, presas à direita) no mesmo lugar. Na Home, o ARTISTA em inglês (#706).
+  width: calc(100% + var(--starred-label-extend-left, 0px));
+  margin-left: calc(-1 * var(--starred-label-extend-left, 0px));
+  height: var(--starred-label-height, auto);
+  // As letras do desenho são pretas, como a estrela.
+  color: $color-text-black;
+
+  .starred-label__star {
+    position: absolute;
+    top: var(--starred-label-star-top, 0);
+    right: var(--starred-label-star-right, 0);
+  }
+
+  .starred-label__text {
+    position: absolute;
+    top: var(--starred-label-text-top, 0);
+    right: var(--starred-label-text-right, 0);
+    width: max-content;
+    align-items: flex-end;
+    white-space: nowrap;
+    // Archivo Narrow regular, como as letras do desenho; espaçamento e entrelinha medidos nele.
+    font-weight: 400;
+    line-height: var(--starred-label-line-height, 0.85);
+
+    // O espaçamento vai nas linhas, que têm o texto: o -5% global vale em cada elemento (#456).
+    span {
+      letter-spacing: var(--starred-label-letter-spacing, #{$letter-spacing-body});
     }
   }
 }

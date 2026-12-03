@@ -839,8 +839,14 @@ $collage-hud-z-collapsed: 10000;
   }
 }
 
-// Os dois rótulos são as imagens do Figma (estrela + letras, #375): DESIGNER GRÁFICO em
-// 200 × 212 (camada `image 1`) e ARTISTA MULTIMÍDIA em 205 × 200 (camada `designer/artista`).
+// Os dois rótulos são os desenhos do Figma (estrela + letras, #375), hoje com texto de verdade
+// (#706): DESIGNER GRÁFICO numa caixa de 200 × 212 (camada `image 1`) e ARTISTA MULTIMÍDIA numa de
+// 205 × 200 (camada `designer/artista`), as mesmas das imagens de antes, para o layout salvo da
+// colagem (x/y do canto e giro em torno do centro) continuar valendo. As letras das imagens são
+// Archivo Narrow regular; tamanho, espaçamento, entrelinha e posições abaixo foram medidos contra
+// as imagens antigas renderizando a fonte do site (sobreposição de ~0,9 nas letras, ~0,97 na
+// estrela). Cada rótulo tem o seu: no Figma as duas imagens foram desenhadas em tamanhos
+// diferentes.
 .collage__text--designer.collage-editable,
 .collage__text--artista.collage-editable {
   top: 0;
@@ -849,15 +855,40 @@ $collage-hud-z-collapsed: 10000;
 
 .collage__text--designer.collage-editable {
   width: 200px;
+  --starred-label-height: 212px;
+  --starred-label-star-width: 79px;
+  --starred-label-star-top: 0px;
+  --starred-label-star-right: 0px;
+  --starred-label-text-top: 111px;
+  --starred-label-text-right: 4px;
+  --starred-label-font-size: 53.5px;
+  --starred-label-letter-spacing: -0.0775em;
+  --starred-label-line-height: 0.825;
 }
 
 .collage__text--artista.collage-editable {
   width: 205px;
+  --starred-label-height: 200px;
+  --starred-label-star-width: 73px;
+  --starred-label-star-top: 12px;
+  --starred-label-star-right: 8px;
+  --starred-label-text-top: 106.5px;
+  --starred-label-text-right: 12px;
+  --starred-label-font-size: 49.25px;
+  --starred-label-letter-spacing: -0.075em;
+  --starred-label-line-height: 0.83;
 }
 
-// O rótulo ocupa a peça inteira (#546). O `TiltOnScroll` é `fit-content`, e com `srcset` por
-// largura a largura intrínseca da imagem é o `sizes`: sem isto, o `sizes` na escala da Home
-// encolheria o rótulo.
+// Em inglês, "MULTIMEDIA" é 16 px mais largo que "MULTIMÍDIA" (decisão do dono na #706): a caixa do
+// desenho cresce 16 px para a esquerda (205 → 221), e a borda direita, a estrela e o texto ficam
+// onde estão. A peça em volta continua com 205 px: o layout salvo da colagem guarda o canto
+// esquerdo dela (`x` vira o `left`) e o giro em torno do centro, e os dois valem nos dois idiomas.
+.collage__text--artista.collage-editable:lang(en) {
+  --starred-label-extend-left: 16px;
+}
+
+// O rótulo ocupa a peça inteira (#546): o `TiltOnScroll` é `fit-content`, e a caixa do desenho
+// (posição absoluta por dentro) não tem largura própria.
 .collage__text--designer.collage-editable,
 .collage__text--artista.collage-editable {
   .tilt-on-scroll {
@@ -865,8 +896,9 @@ $collage-hud-z-collapsed: 10000;
   }
 }
 
-// `object-fit: contain` na estrelinha, no chaveiro e nos dois rótulos (#604). A caixa de cada um
-// tem a proporção do arquivo, então `contain` pinta igual a `fill` (prova pixel a pixel na #604).
+// `object-fit: contain` na estrelinha, no chaveiro e nas estrelas dos dois rótulos (#604, #706).
+// A caixa de cada um tem a proporção do arquivo, então `contain` pinta igual a `fill` (prova pixel
+// a pixel na #604).
 // O motivo é o `image-size-responsive` do Lighthouse: ele mede a caixa antes da escala do
 // home-fit (`transform`), pede ~1,1× essa largura em pixels e acusa de baixa resolução imagens que
 // na tela têm ~3× os pixels necessários; imagens sem `fill` ficam fora da auditoria. Se uma regra
@@ -875,7 +907,7 @@ $collage-hud-z-collapsed: 10000;
 // `doc/performance/HOME-PERF.md`).
 .collage__star--right-gif.collage-editable img,
 .collage__chaveiro.collage-editable img[data-home-chaveiro],
-.collage__text--designer.collage-editable .starred-label__image,
-.collage__text--artista.collage-editable .starred-label__image {
+.collage__text--designer.collage-editable .starred-label__star,
+.collage__text--artista.collage-editable .starred-label__star {
   object-fit: contain;
 }

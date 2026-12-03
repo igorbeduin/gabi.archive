@@ -61,6 +61,7 @@ const COMPONENTS = [
   'src/components/pages-content/Home/components/PearlWordmark/PearlWordmark.astro',
   'src/components/pages-content/Home/components/StarKeychain/StarKeychain.astro',
   'src/components/pages-content/Home/components/RightGifStar/RightGifStar.astro',
+  // As estrelas dos rótulos DESIGNER e ARTISTA (#706).
   'src/components/pages-content/Home/components/GraphicDesigner/GraphicDesigner.astro',
   'src/components/pages-content/Home/components/MultimediaArtist/MultimediaArtist.astro',
   'src/components/ui/NavMenu/NavMenu.astro',

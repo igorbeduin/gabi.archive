@@ -1,11 +1,11 @@
 ---
 /**
  * GraphicDesigner — rótulo duas linhas (DESIGNER / GRÁFICO) com estrela.
- * Presentational. Home wraps with CollageEditable id=`text-designer`
- * (`.collage__text--designer`). Desenhado com a imagem da camada `image 1` do Figma
- * (estrela + letras, 754 × 799 → 200 × 212, #375); o texto fica para leitor de tela. Sai em WebP
- * de 200 e 400 px (1x e 2x, #546), com o `sizes` da escala da Home. A largura do rótulo vem da
- * peça (`.collage__text--designer .tilt-on-scroll`, no CollageEditable), não do `sizes`.
+ * Apresentacional: a Home o envolve com o CollageEditable id=`text-designer`
+ * (`.collage__text--designer`), e ele recebe as linhas do i18n (`home.labels`). Desenho da camada
+ * `image 1` do Figma (estrela + letras, 200 × 212, #375), com texto de verdade em Archivo Narrow
+ * para traduzir (#706); a geometria fica no `CollageEditable.styles.scss`. A estrela sai em WebP de
+ * 80 e 160 px (1x e 2x dos 79 px dela no desenho, #546), com o `sizes` da escala da Home.
  *
  * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s) — smaller
  * and centered vs the chaveiro (top pivot, 18°, 0.3s).
@@ -13,17 +13,25 @@
 import StarredLabel from '@ui/StarredLabel/StarredLabel.astro';
 import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
 import { homeImageSizes } from '../HomeSection/home-fit';
+
+interface Props {
+  /** Linhas do rótulo no idioma da página, de cima para baixo. */
+  lines: readonly string[];
+}
+
+const { lines } = Astro.props;
 ---
 
 <TiltOnScroll>
   <StarredLabel
-    lines={['DESIGNER', 'GRÁFICO']}
-    image={{
-      src: '/images/rotulo-designer-200.webp',
-      srcset: '/images/rotulo-designer-200.webp 200w, /images/rotulo-designer-400.webp 400w',
-      sizes: homeImageSizes(200),
-      width: 200,
-      height: 212,
+    lines={lines}
+    lettering
+    star={{
+      src: '/images/estrela-80.webp',
+      srcset: '/images/estrela-80.webp 80w, /images/estrela-160.webp 160w',
+      sizes: homeImageSizes(79),
+      width: 80,
+      height: 76,
     }}
   />
 </TiltOnScroll>

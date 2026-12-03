@@ -1,5 +1,7 @@
 import StarredLabel from './StarredLabel.astro';
 import './StarredLabel.styles.scss';
+// Variáveis do desenho do DESIGNER na Home (story `Lettering`, #706).
+import '../CollageEditable/CollageEditable.styles.scss';
 
 const meta = {
   title: 'Components/StarredLabel',
@@ -34,5 +36,25 @@ export const GraphicDesigner = {};
 export const MultimediaArtist = {
   args: {
     lines: ['ARTISTA', 'MULTIMÍDIA'],
+  },
+};
+
+/**
+ * Desenho do Figma com texto de verdade (#706), como o DESIGNER GRÁFICO da Home: a classe da peça
+ * (`.collage__text--designer.collage-editable`) traz a caixa de 200 × 212 e as variáveis
+ * `--starred-label-*` medidas contra a imagem antiga.
+ */
+export const Lettering = {
+  args: {
+    lines: ['DESIGNER', 'GRÁFICO'],
+    lettering: true,
+    class: 'collage__text--designer collage-editable',
+    star: {
+      src: '/images/estrela-80.webp',
+      srcset: '/images/estrela-80.webp 80w, /images/estrela-160.webp 160w',
+      sizes: '79px',
+      width: 80,
+      height: 76,
+    },
   },
 };

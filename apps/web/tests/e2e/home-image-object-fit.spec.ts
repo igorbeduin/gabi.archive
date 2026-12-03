@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures/test';
 
 /**
- * Estrelinha, chaveiro e rótulos da Home com `object-fit: contain` (#604).
+ * Estrelinha, chaveiro e estrelas dos rótulos da Home com `object-fit: contain` (#604, #706).
  *
  * O `image-size-responsive` do Lighthouse mede a caixa da imagem antes da escala do home-fit
  * (`transform`) e acusava de baixa resolução as quatro, que na tela do celular têm ~3× os pixels
@@ -20,8 +20,9 @@ import { expect, test } from './fixtures/test';
 const PIECES = [
   { name: 'estrelinha', selector: '.collage__star--right-gif img' },
   { name: 'chaveiro', selector: 'img[data-home-chaveiro]' },
-  { name: 'rótulo DESIGNER', selector: '.collage__text--designer .starred-label__image' },
-  { name: 'rótulo ARTISTA', selector: '.collage__text--artista .starred-label__image' },
+  // As estrelas dos rótulos, que eram imagens inteiras até a #706.
+  { name: 'estrela do DESIGNER', selector: '.collage__text--designer .starred-label__star' },
+  { name: 'estrela do ARTISTA', selector: '.collage__text--artista .starred-label__star' },
 ] as const;
 
 const MAX_LETTERBOX_PX = 0.5;

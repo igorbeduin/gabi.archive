@@ -102,17 +102,18 @@ const HOME_IMAGES = [
   { name: 'pérolas', selector: '.collage__g-img img', layout: 334, original: 696 },
   { name: 'chaveiro', selector: 'img[data-home-chaveiro]', layout: 540, original: 1080 },
   { name: 'estrelinha', selector: '.collage__star--right-gif img', layout: 586, original: 1080 },
+  // As estrelas dos rótulos DESIGNER e ARTISTA (#706), com o 2x de cada uma como teto.
   {
-    name: 'designer',
-    selector: '.collage__text--designer .starred-label__image',
-    layout: 200,
-    original: 400,
+    name: 'estrela do DESIGNER',
+    selector: '.collage__text--designer .starred-label__star',
+    layout: 79,
+    original: 160,
   },
   {
-    name: 'artista',
-    selector: '.collage__text--artista .starred-label__image',
-    layout: 205,
-    original: 410,
+    name: 'estrela do ARTISTA',
+    selector: '.collage__text--artista .starred-label__star',
+    layout: 73,
+    original: 146,
   },
   { name: 'flor do menu', selector: '#nav-trigger img', layout: 120, original: 512 },
 ];

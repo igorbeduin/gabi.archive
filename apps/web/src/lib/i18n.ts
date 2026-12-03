@@ -156,7 +156,15 @@ export type UiStrings = {
   localeSwitch: { label: string; names: Record<Locale, string> };
   pageTitles: Record<NavKey, string>;
   notFound: { title: string; heading: string };
-  home: { hint: string; collage: string };
+  home: {
+    hint: string;
+    collage: string;
+    /**
+     * Rótulos da colagem (#706), em linhas de cima para baixo e em caixa alta, como no desenho do
+     * Figma: DESIGNER / GRÁFICO e ARTISTA / MULTIMÍDIA.
+     */
+    labels: { graphicDesigner: readonly string[]; multimediaArtist: readonly string[] };
+  };
   colagens: {
     description: string;
     heading: string;
@@ -234,6 +242,10 @@ export const UI: Record<Locale, UiStrings> = {
     home: {
       hint: '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)',
       collage: 'Colagem da Home',
+      labels: {
+        graphicDesigner: ['DESIGNER', 'GRÁFICO'],
+        multimediaArtist: ['ARTISTA', 'MULTIMÍDIA'],
+      },
     },
     colagens: {
       description: 'Monte uma colagem: arraste, gire e empilhe as peças de Gabi.',
@@ -304,6 +316,10 @@ export const UI: Record<Locale, UiStrings> = {
     home: {
       hint: '(˚｡* Feel free to explore every section ˚｡*)',
       collage: 'Home collage',
+      labels: {
+        graphicDesigner: ['GRAPHIC', 'DESIGNER'],
+        multimediaArtist: ['MULTIMEDIA', 'ARTIST'],
+      },
     },
     colagens: {
       description: "Make a collage: drag, rotate and stack Gabi's pieces.",

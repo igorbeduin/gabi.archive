@@ -60,15 +60,18 @@ const PIECES = [
     component: `${COMPONENTS}/StarKeychain/StarKeychain.astro`,
     selector: '.collage__chaveiro.collage-editable',
   },
+  // A estrela dos rótulos (#706): a largura vem da variável `--starred-label-star-width` da peça.
   {
     id: 'text-designer',
     component: `${COMPONENTS}/GraphicDesigner/GraphicDesigner.astro`,
     selector: '.collage__text--designer.collage-editable',
+    widthVar: '--starred-label-star-width',
   },
   {
     id: 'text-artista',
     component: `${COMPONENTS}/MultimediaArtist/MultimediaArtist.astro`,
     selector: '.collage__text--artista.collage-editable',
+    widthVar: '--starred-label-star-width',
   },
 ] as const;
 
@@ -160,12 +163,22 @@ function scssBlock(scss: string, selector: string): string {
   }
 }
 
-/** Largura da imagem em px de desenho: o `width` da peça, vezes o `calc` do `img` se houver. */
-function scssImageWidth(selector: string): number {
+/**
+ * Largura da imagem em px de desenho: o `width` da peça, vezes o `calc` do `img` se houver; ou,
+ * com `widthVar`, o valor em px dessa variável no bloco da peça (a estrela dos rótulos, #706).
+ */
+function scssImageWidth(selector: string, widthVar?: string): number {
   const scss = read(SCSS_PATH).replace(/\/\/.*$/gm, '');
   const block = scssBlock(scss, selector);
   // Só as declarações do próprio bloco: os blocos aninhados (até dois níveis) somem.
   const own = block.replace(/\{(?:[^{}]|\{[^{}]*\})*\}/g, '{}');
+  if (widthVar) {
+    const custom = new RegExp(`^\\s*${widthVar}:\\s*([\\d.]+)px;`, 'm').exec(own);
+    if (!custom) {
+      throw new Error(`${widthVar} em px da peça ${selector} não encontrado`);
+    }
+    return Number(custom[1]);
+  }
   const piece = /^\s*width:\s*([\d.]+)px;/m.exec(own);
   if (!piece) {
     throw new Error(`width em px da peça ${selector} não encontrado`);
@@ -195,6 +208,10 @@ const frame = {
   width: HOME_SECTION_DEFAULTS.stage.width ?? 0,
   height: Object.values(HOME_SECTION_DEFAULTS).reduce((sum, section) => sum + section.height, 0),
 };
+
+/** A variável da largura da imagem, quando a peça tem uma (as estrelas dos rótulos). */
+const pieceWidthVar = (piece: Piece): string | undefined =>
+  'widthVar' in piece ? piece.widthVar : undefined;
 
 const ownScale = (piece: Piece) => HOME_COLLAGE_DEFAULT_ITEMS[piece.id]?.scale ?? 1;
 
@@ -254,12 +271,15 @@ describe('sizes das imagens da Home (#481)', () => {
   it.each(PIECES)('$id: a largura escrita no componente é a do SCSS', (piece) => {
     const { width } = componentSizes(piece.component);
     expect(width, `${piece.component} deveria usar homeImageSizes`).toBeDefined();
-    expect(width, piece.component).toBeCloseTo(scssImageWidth(piece.selector), 2);
+    expect(width, piece.component).toBeCloseTo(
+      scssImageWidth(piece.selector, pieceWidthVar(piece)),
+      2
+    );
   });
 
   it.each(PIECES)('$id: o sizes nunca fica abaixo da largura CSS, em nenhuma janela', (piece) => {
     const { sizes } = componentSizes(piece.component);
-    const imageWidth = scssImageWidth(piece.selector);
+    const imageWidth = scssImageWidth(piece.selector, pieceWidthVar(piece));
     const scale = ownScale(piece);
     const under = viewports()
       .map(([w, h]) => ({

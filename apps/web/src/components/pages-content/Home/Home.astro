@@ -73,14 +73,14 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
           class="collage__text collage__text--designer"
           config={COLLAGE_IMAGE_CONFIG}
         >
-          <GraphicDesigner />
+          <GraphicDesigner lines={t.home.labels.graphicDesigner} />
         </CollageEditable>
         <CollageEditable
           id="text-artista"
           class="collage__text collage__text--artista"
           config={COLLAGE_IMAGE_CONFIG}
         >
-          <MultimediaArtist />
+          <MultimediaArtist lines={t.home.labels.multimediaArtist} />
         </CollageEditable>
       </div>
     </HomeSection>

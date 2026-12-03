@@ -20,13 +20,13 @@ test.describe('Home collage adjustments (M6-05)', () => {
     expect(layers.text).toBeGreaterThan(layers.chaveiro);
   });
 
-  // Desde a #375 os rótulos são as imagens do Figma (estrela + letras): a estrela vem dentro da
-  // imagem, que não pode encolher abaixo do antigo limite de 40 px.
+  // Os rótulos são os desenhos do Figma (#375), em texto desde a #706: a estrela do desenho não
+  // pode encolher abaixo do antigo limite de 40 px.
   test('labels with the star stay larger than the old 40px cap', async ({ page }) => {
     await page.goto('/');
 
     const width = await page
-      .locator('.collage__text--designer .starred-label__image')
+      .locator('.collage__text--designer .starred-label__star')
       .evaluate((el) => el.getBoundingClientRect().width);
 
     expect(width).toBeGreaterThan(35);

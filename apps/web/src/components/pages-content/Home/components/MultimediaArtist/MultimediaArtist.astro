@@ -1,10 +1,11 @@
 ---
 /**
  * MultimediaArtist — rótulo duas linhas (ARTISTA / MULTIMÍDIA) com estrela.
- * Presentational. Home wraps with CollageEditable id=`text-artista`
- * (`.collage__text--artista`). Desenhado com o recorte da camada `designer/artista` do Figma
- * (estrela + letras, 205 × 200, #375); o texto fica para leitor de tela. Sai em WebP de 205 e
- * 410 px (1x e 2x, #546), com o `sizes` da escala da Home, como o `GraphicDesigner`.
+ * Apresentacional: a Home o envolve com o CollageEditable id=`text-artista`
+ * (`.collage__text--artista`), e ele recebe as linhas do i18n (`home.labels`). Desenho da camada
+ * `designer/artista` do Figma (estrela + letras, 205 × 200, #375), com texto de verdade em Archivo
+ * Narrow para traduzir (#706), como o `GraphicDesigner`. A estrela sai em WebP de 73 e 146 px (1x e
+ * 2x dos 73 px dela no desenho, #546), com o `sizes` da escala da Home.
  *
  * Scroll tilt via `TiltOnScroll` defaults (center pivot, 8°, 0.45s). `invert`
  * flips rotation vs the keychain / GraphicDesigner so the labels counter-tilt.
@@ -12,17 +13,25 @@
 import StarredLabel from '@ui/StarredLabel/StarredLabel.astro';
 import TiltOnScroll from '@ui/TiltOnScroll/TiltOnScroll.astro';
 import { homeImageSizes } from '../HomeSection/home-fit';
+
+interface Props {
+  /** Linhas do rótulo no idioma da página, de cima para baixo. */
+  lines: readonly string[];
+}
+
+const { lines } = Astro.props;
 ---
 
 <TiltOnScroll invert>
   <StarredLabel
-    lines={['ARTISTA', 'MULTIMÍDIA']}
-    image={{
-      src: '/images/rotulo-artista-205.webp',
-      srcset: '/images/rotulo-artista-205.webp 205w, /images/rotulo-artista-410.webp 410w',
-      sizes: homeImageSizes(205),
-      width: 205,
-      height: 200,
+    lines={lines}
+    lettering
+    star={{
+      src: '/images/estrela-73.webp',
+      srcset: '/images/estrela-73.webp 73w, /images/estrela-146.webp 146w',
+      sizes: homeImageSizes(73),
+      width: 73,
+      height: 69,
     }}
   />
 </TiltOnScroll>

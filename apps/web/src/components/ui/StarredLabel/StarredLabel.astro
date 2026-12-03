@@ -5,9 +5,10 @@
  * Default: `/images/estrela.png` + the lines as text (column, right-aligned).
  * `collage__star` / `collage__text-label` stay on internals for e2e hooks.
  *
- * With `image`, the whole label (star + lettering) is that picture, as in the Figma
- * "Portfólio" (#375: the Home labels are images there). The lines stay in the DOM as visually
- * hidden text, so screen readers and text search still find them.
+ * `lettering`: o rótulo como o desenho do Figma ("Portfólio", #375), com texto de verdade (#706):
+ * a estrela e as linhas ficam em posição absoluta numa caixa de tamanho fixo, em Archivo Narrow
+ * regular. Quem usa define a caixa e a geometria pelas variáveis `--starred-label-*` (na Home, em
+ * `CollageEditable.styles.scss`). O texto é visível e traduz pelo i18n; a estrela é decorativa.
  * Home wraps instances with CollageEditable and positioning classes
  * (`.collage__text--designer` / `--artista`).
  *
@@ -19,46 +20,37 @@ import './StarredLabel.styles.scss';
 interface Props {
   /** Stacked lines (e.g. `['DESIGNER', 'GRÁFICO']`). */
   lines: readonly string[];
+  /** Desenho do Figma: estrela e texto em posição absoluta numa caixa fixa (#706). */
+  lettering?: boolean;
   /**
-   * Label drawn as one picture (star + lettering), with its intrinsic size. `src` and `srcset`
-   * must be static paths of the site (`/images/…`), never a value from the database or the URL.
-   * `srcset` + `sizes`: as variantes 1x e 2x da imagem (#546).
+   * Arquivo da estrela, no lugar da `estrela.png` padrão: na Home, as variantes WebP 1x e 2x com o
+   * `sizes` da escala (#546, #706). `src` e `srcset` são caminhos estáticos do site
+   * (`/images/…`), nunca um valor do banco ou da URL.
    */
-  image?: { src: string; width: number; height: number; srcset?: string; sizes?: string };
+  star?: { src: string; width: number; height: number; srcset?: string; sizes?: string };
   class?: string;
 }
 
-const { lines, image, class: className } = Astro.props;
+const { lines, lettering = false, star, class: className } = Astro.props;
+const starImage = star ?? { src: '/images/estrela.png', width: 256, height: 243 };
 
-const rootClass = ['starred-label', image && 'starred-label--image', className]
+const rootClass = ['starred-label', lettering && 'starred-label--lettering', className]
   .filter(Boolean)
   .join(' ');
 ---
 
 <div class={rootClass} data-starred-label>
-  {
-    image ? (
-      <img
-        class="starred-label__image"
-        src={image.src}
-        srcset={image.srcset}
-        sizes={image.sizes}
-        width={image.width}
-        height={image.height}
-        alt=""
-        aria-hidden="true"
-        draggable="false"
-      />
-    ) : (
-      <img
-        class="starred-label__star collage__star"
-        src="/images/estrela.png"
-        alt=""
-        draggable="false"
-      />
-    )
-  }
-  <p class:list={['starred-label__text collage__text-label', image && 'visually-hidden']}>
+  <img
+    class="starred-label__star collage__star"
+    src={starImage.src}
+    srcset={starImage.srcset}
+    sizes={starImage.sizes}
+    width={starImage.width}
+    height={starImage.height}
+    alt=""
+    draggable="false"
+  />
+  <p class="starred-label__text collage__text-label">
     {lines.map((line, i) => (i === 0 ? <span>{line}</span> : <>{' '}<span>{line}</span></>))}
   </p>
 </div>

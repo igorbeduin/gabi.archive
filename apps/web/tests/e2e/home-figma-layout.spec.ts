@@ -133,16 +133,17 @@ test.describe('Home como no Figma (#352, #375)', () => {
       'estrela prateada'
     );
 
-    // Os dois rótulos são as imagens do Figma (estrela + letras, #375): ARTISTA MULTIMÍDIA em
-    // 205 × 200 a partir de (137, 442), DESIGNER GRÁFICO em 200 × 212 a partir de (372, 140). O
-    // texto continua no DOM para leitor de tela.
+    // Os dois rótulos são os desenhos do Figma (estrela + letras, #375), com texto de verdade desde
+    // a #706: ARTISTA MULTIMÍDIA em 205 × 200 a partir de (137, 442), DESIGNER GRÁFICO em
+    // 200 × 212 a partir de (372, 140). Fonte, tradução e comparação com a imagem de antes ficam no
+    // `home-labels-text.spec.ts`.
     expectBox(
-      await boxOf(page, `${item('text-artista')} .starred-label__image`),
+      await boxOf(page, `${item('text-artista')} [data-starred-label]`),
       { x: 137, y: 442, width: 205, height: 200 },
       'ARTISTA MULTIMÍDIA'
     );
     expectBox(
-      await boxOf(page, `${item('text-designer')} .starred-label__image`),
+      await boxOf(page, `${item('text-designer')} [data-starred-label]`),
       { x: 372, y: 140, width: 200, height: 212 },
       'DESIGNER GRÁFICO'
     );
@@ -152,12 +153,7 @@ test.describe('Home como no Figma (#352, #375)', () => {
     ] as const) {
       const label = page.locator(`${item(id)} .starred-label__text`);
       await expect(label).toHaveText(text);
-      await expect(label).toHaveClass(/visually-hidden/);
-      expect((await label.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
-      await expect(page.locator(`${item(id)} .starred-label__image`)).toHaveAttribute(
-        'aria-hidden',
-        'true'
-      );
+      await expect(label).toBeVisible();
     }
 
     // Dica centrada, começando em y 866: Archivo Narrow 28 px com −5% de espaçamento (−1,4 px),

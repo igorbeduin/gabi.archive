@@ -46,6 +46,9 @@ const subtitle =
   </div>
 
   <AdminDialog labelledby={DIRECTORY_DIALOG_TITLE_ID} class="admin-dialog--wide" data-project-dialog>
+    {/* Passo do guia (#381) com o modal aberto: região viva e, quando o cartão não sobe, a faixa
+        visível no topo da área que rola (como no Acervo, #380). */}
+    <p class="guide-live visually-hidden" role="status" data-guide-live-dialog></p>
     <div data-dialog-body></div>
   </AdminDialog>
 

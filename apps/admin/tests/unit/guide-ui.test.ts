@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type GuideHost, mountArchiveGuide } from '../../src/lib/archive-guide-ui';
+import { ARCHIVE_GUIDE } from '../../src/lib/archive-guide';
+import { type GuideHost, mountGuide } from '../../src/lib/guide-ui';
 
 /**
  * #380 — guarda dos Guias: sem alguma peça do cartão no menu (outra tela, markup antigo), os Guias
  * não montam e não derrubam o quadro. O jsdom também não tem a Popover API.
  */
 
-const host: GuideHost = {
+const host: GuideHost<unknown> = {
   snapshot: () => null,
   loadFailed: () => false,
   onStart: vi.fn(),
@@ -55,7 +56,7 @@ describe('Guias do Acervo: guarda do cartão (#380)', () => {
     const board = el('div', []);
     document.body.append(guideMenu(), board);
     expect('showPopover' in HTMLElement.prototype).toBe(false);
-    expect(mountArchiveGuide(board, host)).not.toBeNull();
+    expect(mountGuide(board, ARCHIVE_GUIDE, host)).not.toBeNull();
   });
 
   for (const missing of [
@@ -70,8 +71,8 @@ describe('Guias do Acervo: guarda do cartão (#380)', () => {
     it(`sem ${missing}, não monta e não lança erro`, () => {
       const board = el('div', []);
       document.body.append(guideMenu([missing]), board);
-      expect(() => mountArchiveGuide(board, host)).not.toThrow();
-      expect(mountArchiveGuide(board, host)).toBeNull();
+      expect(() => mountGuide(board, ARCHIVE_GUIDE, host)).not.toThrow();
+      expect(mountGuide(board, ARCHIVE_GUIDE, host)).toBeNull();
     });
   }
 });

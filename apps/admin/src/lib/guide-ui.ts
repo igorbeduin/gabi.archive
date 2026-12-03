@@ -1,21 +1,6 @@
-import {
-  completedSteps,
-  currentTarget,
-  GUIDE_TASKS,
-  type GuideRun,
-  type GuideSnapshot,
-  type GuideTarget,
-  type GuideTaskId,
-  guideSuggestions,
-  guideTask,
-  isGuideTaskId,
-  reopenOffer,
-  startGuide,
-  trackPiece,
-} from './archive-guide';
-
 /**
- * Botão "Guias" e cartão de passos no menu lateral (#380). O cartão ocupa o lugar dos links do
+ * Botão "Guias" e cartão de passos no menu lateral (#380), de qualquer quadro: o Acervo e, desde a #381,
+ * Trabalhos e Branding, cada um com o seu `GuideKit`. O cartão ocupa o lugar dos links do
  * menu; com o modal da peça aberto, ele sobe para a camada de cima (popover) para continuar
  * visível sobre o fundo escurecido. Lá ele fica inerte (o modal prende o foco): os botões dele
  * só valem com o modal fechado, e o texto do passo diz isso quando precisa. O cartão só sobe se
@@ -31,45 +16,100 @@ import {
  * O cartão é montado com nós do DOM e `textContent`, sem HTML cru (invariante 5).
  */
 
-type BoardState = GuideSnapshot & { dialogOpen: boolean };
+/**
+ * Passo como o cartão o mostra. `optional`: o cartão oferece "Pular" (#381).
+ */
+export interface GuideStepView {
+  label: string;
+  hint?: string;
+  optional?: boolean;
+}
 
-export interface GuideHost {
+/** Tarefa como a lista e o cartão a mostram. `filter`: o cartão oferece "Abrir uma". */
+export interface GuideTaskView {
+  id: string;
+  name: string;
+  description: string;
+  /** Frase da faixa "Pronto." */
+  finished: string;
+  filter?: string;
+  /** Rótulo da contagem de pendências na lista de tarefas. */
+  pendingLabel?: string;
+  steps: readonly GuideStepView[];
+}
+
+/** O mínimo de um guia em andamento: a tarefa e a peça (ou o projeto) de que ele trata. */
+export interface GuideRunBase {
+  task: string;
+  pieceId: string | null;
+}
+
+/**
+ * A lógica pura de um quadro (Acervo #380, Trabalhos e Branding #381): as tarefas, a máquina de
+ * passos sobre o estado observado (`S`) e o que o cartão diz e marca. O cartão não sabe de que
+ * quadro é.
+ */
+export interface GuideKit<R extends GuideRunBase, S> {
+  tasks: readonly GuideTaskView[];
+  start(task: string, snap: S): R;
+  /** A peça que o guia acompanha e o "Pronto." final, a partir do estado. */
+  track(run: R, snap: S): R;
+  /** Quantos passos já contam, em sequência: o primeiro que falta é o passo atual. */
+  completedSteps(run: R, snap: S): number;
+  /** O passo atual precisa da peça do guia aberta, e ela não está: o cartão oferece reabri-la. */
+  reopenOffer(run: R, snap: S): { label: string; other: boolean } | null;
+  /** Controle que o anel marca agora, ou `null`. */
+  currentTarget(run: R, snap: S, dialogOpen: boolean): string | null;
+  /** Pendências do selo e da lista; sem ela, o selo fica escondido. */
+  suggestions?(snap: S): { total: number; byTask: Partial<Record<string, number>> };
+  /** Seletor (dentro do quadro) dos controles de um alvo. */
+  selector(target: string): string;
+  /** "Pular" no passo opcional atual. */
+  skip?(run: R): R;
+  /** Clique no controle marcado, para o passo que conta ao clicar (o "Ver no site", #381). */
+  clicked?(run: R, target: string): R;
+  /** Seletor do `<dialog>` do quadro (a geometria do cartão por cima dele). */
+  dialog: string;
+  text: {
+    /** Sem catálogo ainda. */
+    loading: string;
+    /** A carga do catálogo falhou. */
+    loadFailed: string;
+    /** Começo do aviso de outra peça aberta no passo que precisa da do guia. */
+    otherOpen: string;
+  };
+}
+
+type AnyKit = GuideKit<GuideRunBase, unknown>;
+
+/** O que o quadro mostra agora, como o `GuideKit` o lê, mais o modal aberto ou não. */
+type BoardState<S> = S & { selectedId: string | null; dialogOpen: boolean };
+
+export interface GuideHost<S> {
   /** Estado atual do quadro; `null` sem catálogo carregado. */
-  snapshot(): BoardState | null;
+  snapshot(): BoardState<S> | null;
   /** A carga do catálogo falhou (o `snapshot` é `null` por isso, não por estar carregando). */
   loadFailed(): boolean;
   /** Ao começar um guia: liga o filtro da tarefa, se houver. */
-  onStart(task: GuideTaskId): void;
+  onStart(task: string): void;
   openPiece(id: string): void;
   /** Abre a primeira peça visível do filtro da tarefa (o "Abrir uma"). */
-  openFirst(task: GuideTaskId): void;
+  openFirst(task: string): void;
 }
 
-export interface ArchiveGuide {
+export interface Guide {
   /** Redesenha o cartão e o destaque no próximo quadro (várias chamadas viram uma). */
   sync(): void;
 }
 
 const TARGET_CLASS = 'is-guide-target';
 
-/** Controles destacados de cada passo (vários, no caso de ↑ ↓). */
-function targetSelector(target: GuideTarget): string {
-  const inDialog = (selector: string) => `[data-dialog-body] ${selector}`;
-  const selectors: Record<GuideTarget, string> = {
-    new: '[data-action="new"]',
-    // O anel vai no rótulo do campo (`closest('label')` no `highlight`), sem `:has()`, que
-    // lançaria erro no `querySelectorAll` de um navegador sem suporte.
-    file: inDialog('[data-field="file"]'),
-    title: inDialog('[data-field="title"]'),
-    date: inDialog('[data-field="date"]'),
-    'title-en': inDialog('[data-field="title-en"]'),
-    move: `${inDialog('[data-action="move-up"]')}, ${inDialog('[data-action="move-down"]')}`,
-    delete: inDialog('[data-action="delete"]'),
-    save: '[data-action="save"]',
-    close: inDialog('.admin-dialog__done'),
-    list: '[data-list]',
-  };
-  return selectors[target];
+function taskOf(kit: AnyKit, id: string): GuideTaskView {
+  const task = kit.tasks.find((candidate) => candidate.id === id);
+  if (!task) {
+    throw new Error(`Guia desconhecido: ${id}`);
+  }
+  return task;
 }
 
 /** Elemento com classe e filhos (texto vira nó de texto). */
@@ -110,8 +150,8 @@ function heading(text: string): HTMLElement {
   return h;
 }
 
-function taskListNodes(byTask: Partial<Record<GuideTaskId, number>>): Node[] {
-  const items = GUIDE_TASKS.map((task) => {
+function taskListNodes(kit: AnyKit, byTask: Partial<Record<string, number>>): Node[] {
+  const items = kit.tasks.map((task) => {
     const button = node(
       'button',
       'guide__task',
@@ -160,9 +200,9 @@ function stepNode(label: string, index: number, done: number, hint: string): HTM
   return li;
 }
 
-function runNodes(run: GuideRun, snap: BoardState): Node[] {
-  const task = guideTask(run.task);
-  const done = completedSteps(run, snap);
+function runNodes(kit: AnyKit, run: GuideRunBase, snap: BoardState<unknown>): Node[] {
+  const task = taskOf(kit, run.task);
+  const done = kit.completedSteps(run, snap);
   if (done >= task.steps.length) {
     return [
       heading(task.name),
@@ -175,8 +215,8 @@ function runNodes(run: GuideRun, snap: BoardState): Node[] {
       node('div', 'guide__actions', actionButton('end', 'Fechar')),
     ];
   }
-  const offer = reopenOffer(run, snap);
-  const otherOpen = otherOpenText(run, snap);
+  const offer = kit.reopenOffer(run, snap);
+  const otherOpen = otherOpenText(kit, run, snap);
   const steps = task.steps.map((step, i) =>
     stepNode(step.label, i, done, i === done ? otherOpen || step.hint || '' : '')
   );
@@ -187,27 +227,31 @@ function runNodes(run: GuideRun, snap: BoardState): Node[] {
   if (offer) {
     actions.append(actionButton('reopen', offer.label));
   }
+  // Passo opcional (#381): "Pular" conta o passo como feito e não impede o fim.
+  if (task.steps[done]?.optional && kit.skip) {
+    actions.append(actionButton('skip', 'Pular'));
+  }
   actions.append(actionButton('end', 'Encerrar'), actionButton('list', 'Escolher outro guia'));
   return [heading(task.name), list('ol', 'guide__steps', steps), actions];
 }
 
 /** Aviso de quando há outra peça aberta no passo que precisa da peça do guia. */
-function otherOpenText(run: GuideRun, snap: BoardState): string {
-  const offer = reopenOffer(run, snap);
+function otherOpenText(kit: AnyKit, run: GuideRunBase, snap: BoardState<unknown>): string {
+  const offer = kit.reopenOffer(run, snap);
   return offer?.other
-    ? `Você abriu outra peça. Clique em Concluir e depois em “${offer.label}”.`
+    ? `${kit.text.otherOpen} Clique em Concluir e depois em “${offer.label}”.`
     : '';
 }
 
 /** O que as regiões vivas dizem (e a faixa do modal mostra em tela estreita). */
-function announcement(run: GuideRun, snap: BoardState): string {
-  const task = guideTask(run.task);
-  const done = completedSteps(run, snap);
+function announcement(kit: AnyKit, run: GuideRunBase, snap: BoardState<unknown>): string {
+  const task = taskOf(kit, run.task);
+  const done = kit.completedSteps(run, snap);
   const step = task.steps[done];
   if (!step) {
     return `Pronto. ${task.finished}`;
   }
-  return `Passo ${done + 1} de ${task.steps.length}: ${otherOpenText(run, snap) || step.label}`;
+  return `Passo ${done + 1} de ${task.steps.length}: ${otherOpenText(kit, run, snap) || step.label}`;
 }
 
 interface GuideParts {
@@ -236,8 +280,39 @@ function findGuideParts(): GuideParts | null {
   return { button, card, status, body, badge, count, navLive } as GuideParts;
 }
 
-/** Liga os Guias ao menu lateral; sem o botão ou o cartão (outras telas), não faz nada. */
-export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveGuide | null {
+/**
+ * O anel vai no rótulo do campo de arquivo (o `<input type="file">` fica escondido dentro dele),
+ * sem `:has()`, que lançaria erro no `querySelectorAll` de um navegador sem suporte.
+ */
+function ringOf(el: Element): Element {
+  return el instanceof HTMLInputElement && el.type === 'file' ? (el.closest('label') ?? el) : el;
+}
+
+/**
+ * Chama `onHit` no clique (e no clique do meio, que abre outra aba e dispara `auxclick`, não
+ * `click`) dentro de um dos controles que o anel marca agora.
+ */
+function onHighlightClick(board: HTMLElement, marked: () => Element[], onHit: () => void) {
+  const listener = (event: MouseEvent) => {
+    if (marked().some((el) => el.contains(event.target as Node))) {
+      onHit();
+    }
+  };
+  board.addEventListener('click', listener);
+  board.addEventListener('auxclick', (event) => event.button === 1 && listener(event));
+}
+
+/**
+ * Liga os Guias de um quadro (`kit`) ao menu lateral; sem o botão ou o cartão (outras telas), não
+ * faz nada.
+ */
+export function mountGuide<R extends GuideRunBase, S>(
+  board: HTMLElement,
+  kit: GuideKit<R, S>,
+  host: GuideHost<S>
+): Guide | null {
+  // A lista, o cartão e os textos não dependem do tipo do guia nem do estado do quadro.
+  const view = kit as unknown as AnyKit;
   const parts = findGuideParts();
   if (!parts) {
     return null;
@@ -247,12 +322,14 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
   const links = document.querySelector<HTMLElement>('[data-admin-nav] .admin-nav__links');
   // Navegador sem Popover API: o cartão fica no menu, e o passo vai na faixa do modal.
   const canRaise = typeof card.showPopover === 'function';
-  const dialogEl = board.querySelector('[data-piece-dialog]');
+  const dialogEl = board.querySelector(kit.dialog);
 
   let open = false;
-  let run: GuideRun | null = null;
+  let run: R | null = null;
   let frame = 0;
   let highlighted: Element[] = [];
+  /** O alvo que o anel marca agora (o `clicked` do kit recebe o nome dele). */
+  let highlightedTarget: string | null = null;
   let resizeFrame = 0;
 
   function setOpen(next: boolean) {
@@ -339,33 +416,47 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
   }
 
   /** Passo atual: status, regiões vivas, cartão e o anel no controle. */
-  function renderRun(current: GuideRun, snap: BoardState) {
-    run = trackPiece(current, snap);
-    const task = guideTask(run.task);
-    const done = completedSteps(run, snap);
+  function renderRun(current: R, snap: BoardState<S>) {
+    run = kit.track(current, snap);
+    const task = taskOf(view, run.task);
+    const done = kit.completedSteps(run, snap);
     status.textContent =
       done >= task.steps.length ? 'Pronto.' : `Passo ${done + 1} de ${task.steps.length}`;
-    announce(announcement(run, snap), snap.dialogOpen);
-    setBody(runNodes(run, snap));
-    const target = currentTarget(run, snap, snap.dialogOpen);
-    const found = target ? [...board.querySelectorAll(targetSelector(target))] : [];
-    highlight(target === 'file' ? found.map((el) => el.closest('label') ?? el) : found);
+    announce(announcement(view, run, snap), snap.dialogOpen);
+    setBody(runNodes(view, run, snap));
+    const target = kit.currentTarget(run, snap, snap.dialogOpen);
+    const found = target ? [...board.querySelectorAll(kit.selector(target))] : [];
+    highlightedTarget = target;
+    highlight(found.map(ringOf));
+  }
+
+  /**
+   * Com o cartão fechado, o estado só serve ao selo: sem selo, nada a ler (o `snapshot` conta as
+   * alterações do quadro inteiro, e o `sync` roda a cada tecla).
+   */
+  function readSnapshot(): BoardState<S> | null {
+    return open || kit.suggestions ? host.snapshot() : null;
+  }
+
+  function suggestionsOf(snap: BoardState<S> | null) {
+    return snap && kit.suggestions ? kit.suggestions(snap) : { total: 0, byTask: {} };
   }
 
   function render() {
     frame = 0;
-    const snap = host.snapshot();
-    const suggestions = snap ? guideSuggestions(snap.manifest) : { total: 0, byTask: {} };
+    const snap = readSnapshot();
+    const suggestions = suggestionsOf(snap);
     badge.hidden = suggestions.total === 0;
     count.textContent = String(suggestions.total);
     if (open && run && snap) {
       renderRun(run, snap);
     } else {
+      highlightedTarget = null;
       highlight([]);
       announce('', false);
       status.textContent = '';
       if (open) {
-        setBody(taskListNodes(suggestions.byTask));
+        setBody(taskListNodes(view, suggestions.byTask));
       }
     }
     const guiding = Boolean(open && run && snap?.dialogOpen);
@@ -410,18 +501,16 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
 
   function start(task: string | undefined) {
     const snap = host.snapshot();
-    if (!isGuideTaskId(task)) {
+    if (!task || !kit.tasks.some((candidate) => candidate.id === task)) {
       return;
     }
     if (!snap) {
       // Sem catálogo: diz por que nada aconteceu (carregando, ou a carga falhou).
-      status.textContent = host.loadFailed()
-        ? 'Não consegui carregar o Acervo. Recarregue a página.'
-        : 'O Acervo ainda está carregando.';
+      status.textContent = host.loadFailed() ? kit.text.loadFailed : kit.text.loading;
       announce(status.textContent, false);
       return;
     }
-    run = startGuide(task, snap.manifest);
+    run = kit.start(task, snap);
     host.onStart(task);
     render();
     focusHeading();
@@ -433,6 +522,13 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
     start: (target) => start(target.dataset.guideTask),
     'open-one': () => run && host.openFirst(run.task),
     reopen: () => run?.pieceId && host.openPiece(run.pieceId),
+    skip: () => {
+      if (run && kit.skip) {
+        run = kit.skip(run);
+        render();
+        focusHeading();
+      }
+    },
   };
 
   button.addEventListener('click', () => (open ? end() : showList()));
@@ -444,6 +540,21 @@ export function mountArchiveGuide(board: HTMLElement, host: GuideHost): ArchiveG
       actions[action](target);
     }
   });
+
+  // Passo que conta ao clicar (o "Ver no site", #381): só o controle que o anel marca agora.
+  const clicked = kit.clicked;
+  if (clicked) {
+    onHighlightClick(
+      board,
+      () => highlighted,
+      () => {
+        if (run && highlightedTarget) {
+          run = clicked(run, highlightedTarget);
+          sync();
+        }
+      }
+    );
+  }
 
   card.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {

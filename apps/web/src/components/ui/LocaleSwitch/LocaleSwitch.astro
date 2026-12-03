@@ -261,5 +261,9 @@ const GLOBE_FRAMES = [
     });
 
     syncHrefs();
+    // Também no `astro:after-swap` (#704): a URL nova já vale ali, e o `astro:page-load` só sai
+    // depois de os scripts da página nova carregarem. Sem isso, nesse intervalo o seletor apontava
+    // para a página anterior. `syncHrefs` é idempotente: rodar nos dois não muda nada.
+    document.addEventListener('astro:after-swap', syncHrefs);
     document.addEventListener('astro:page-load', syncHrefs);
 </script>

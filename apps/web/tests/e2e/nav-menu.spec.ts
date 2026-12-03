@@ -480,3 +480,57 @@ test.describe('Nav Menu com o GSAP sob demanda (#550)', () => {
     await expect(drawer).not.toHaveClass(/is-open/);
   });
 });
+
+/**
+ * Menu com a página nova trocada e os scripts dela ainda carregando (#704). A Gabi viu, no Safari,
+ * o Archive aberto com "About me" marcado no menu. O `body` novo (com `data-nav-current`) entra no
+ * swap, mas o `astro:page-load` só sai depois de o Astro carregar e rodar os scripts da página nova
+ * (no WebKit do Playwright no Linux, a transição até o swap levou cerca de 150–300 ms, contra 20–60 ms
+ * no Chromium; o Safari real não foi medido). O teste segura os módulos JS novos (os
+ * já carregados não voltam à rede) para o `astro:page-load` não sair: o menu tem de acompanhar a
+ * rota já no swap, com a flor fechada e o item da página nova marcado.
+ */
+test.describe('Nav Menu sincroniza no swap, antes do page-load (#704)', () => {
+  test('com os scripts da página nova atrasados, o item marcado já é o da rota nova', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __pageLoads: number };
+      w.__pageLoads = 0;
+      document.addEventListener('astro:page-load', () => {
+        w.__pageLoads += 1;
+      });
+    });
+    await page.goto('/about');
+    const trigger = page.locator('#nav-trigger');
+    await trigger.click();
+    const drawer = page.locator('#nav-drawer');
+    await expect(drawer).toHaveClass(/is-open/);
+    await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    const loadsBefore = await page.evaluate(
+      () => (window as unknown as { __pageLoads: number }).__pageLoads
+    );
+
+    // Daqui em diante, todo módulo JS novo fica pendurado até o fim do teste.
+    await page.route('**/_astro/**/*.js', () => undefined);
+
+    await page.locator('.nav-drawer__link[href="/archive"]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-nav-current', '/archive');
+
+    await expect(page.locator('#nav-drawer [aria-current="page"]')).toHaveAttribute(
+      'data-nav-href',
+      '/archive'
+    );
+    await expect(page.locator('#nav-drawer [data-nav-href="/about"]')).not.toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    // O cenário vale: o `astro:page-load` da rota nova ainda não saiu.
+    expect(
+      await page.evaluate(() => (window as unknown as { __pageLoads: number }).__pageLoads)
+    ).toBe(loadsBefore);
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+});

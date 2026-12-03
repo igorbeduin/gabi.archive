@@ -7,7 +7,7 @@
  * - `/showcase/:slug` + category `trabalhos` → Trabalhos
  *
  * The drawer is `transition:persist`ed, so callers apply this both at SSR
- * and again on `astro:page-load` from `body[data-nav-current]`.
+ * and again on `astro:after-swap` and `astro:page-load` from `body[data-nav-current]` (#704).
  *
  * Hrefs here are locale-free (`/about`); `/en/about` maps to the same item
  * (#70). Each drawer link carries its real URL in `data-nav-link`.
@@ -73,7 +73,7 @@ export function resolveNavCurrent(pathname: string, section?: string | null): Na
  * `<a href>` (#548). Um `<a>` sem `href` era o defeito `crawlable-anchors` do
  * Lighthouse; o `<span>` mantém o "você está aqui" sem ser link nem parar no Tab.
  * O nó é trocado (filhos movidos, atributos copiados) porque o drawer é
- * persistido: a tag acompanha a rota a cada `astro:page-load`.
+ * persistido: a tag acompanha a rota a cada `astro:after-swap` e `astro:page-load` (#704).
  */
 export function applyDrawerCurrentState(root: ParentNode, currentHref: string): void {
   const items = root.querySelectorAll<HTMLElement>('[data-nav-href]');

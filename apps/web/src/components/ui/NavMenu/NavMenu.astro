@@ -323,14 +323,24 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             }
         });
 
-        document.addEventListener("astro:page-load", () => {
+        function syncWithRoute() {
             if (isOpen) {
                 closeDrawer();
             }
             syncBgColorState();
             syncHomeVisibility();
             syncCurrentNavItem();
-        });
+        }
+
+        // O `body` novo (com `data-nav-current` e `data-bg-color` da rota) já está no lugar no
+        // `astro:after-swap`; o `astro:page-load` só vem depois de o Astro carregar e rodar os
+        // scripts da página nova. Nesse intervalo, e para sempre se um script não chegar, o menu
+        // ficava com o item da página anterior marcado. Hipótese para o relato do Safari (#704: no
+        // Archive, "About me" marcado), não confirmada no Safari real: no WebKit do Playwright no
+        // Linux, a transição até o swap levou cerca de 150–300 ms, contra 20–60 ms no Chromium.
+        // Sincroniza nos dois eventos; `syncWithRoute` é idempotente.
+        document.addEventListener("astro:after-swap", syncWithRoute);
+        document.addEventListener("astro:page-load", syncWithRoute);
     }
 
     initNavMenu();

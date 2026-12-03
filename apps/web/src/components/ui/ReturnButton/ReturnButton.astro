@@ -145,6 +145,9 @@ const rest = label.slice(1);
 
         btn.addEventListener("click", handleClick);
         updateVisibility();
+        // Também no `astro:after-swap` (#704): a URL nova já vale ali, e o `astro:page-load` só sai
+        // depois de os scripts da página nova carregarem. Idempotente: rodar nos dois não muda nada.
+        document.addEventListener("astro:after-swap", updateVisibility);
         document.addEventListener("astro:page-load", updateVisibility);
         // "voltar", o seletor de idioma e o player de música dividem o canto
         // e a mesma cor (#81).

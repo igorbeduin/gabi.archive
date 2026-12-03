@@ -7,8 +7,9 @@ import { expect, test } from './fixtures/test';
  * Listas de Branding e Trabalhos maiores que a tela (#469, decisão do dono de 18/11/2026). No
  * desktop a viewport é travada; quando a lista não cabe no quadro do Figma, só a lista rola,
  * dentro da própria área, e a página e o fundo do hover (a prévia do case, fixa) ficam parados.
- * A letra e o passo das linhas não mudam. Até o número de cases que cabe (Branding 6, Trabalhos
- * 3), nada muda: a lista nem vira área rolável. As linhas a mais são clonadas no DOM, porque a
+ * A letra e o passo das linhas não mudam. Até o número de cases que cabe em qualquer tela do
+ * desktop (7 nas duas listas desde a #719: uma linha a cada 96 do quadro, de baixo até a área da
+ * flor do menu), nada muda: não há o que rolar. As linhas a mais são clonadas no DOM, porque a
  * lista é só CSS.
  */
 
@@ -62,18 +63,19 @@ async function coveredPoints(row: Locator): Promise<string[]> {
 /**
  * Quanto a última linha pode ficar acima do fim da área no fim da rolagem. No Chromium, nada: o
  * `contain: layout` faz o que passa da linha contar como tinta. O Firefox não aplica essa regra, e
- * a área de hover (meio vão abaixo da linha, #527) e a caixa da letra pixelada (~10 do quadro
- * abaixo da linha) ainda esticam a rolagem uns px.
+ * a caixa da letra pixelada ainda pode esticar a rolagem uns px.
  */
-function endTolerance(browserName: string, height: number, step: number): number {
-  return browserName === 'chromium' ? 1 : Math.max((step - height) / 2, (height * 10) / 140) + 1;
+function endTolerance(browserName: string, height: number): number {
+  return browserName === 'chromium' ? 1 : (height * 10) / 96 + 1;
 }
 
+/** Passo das linhas no quadro do Figma (#719): cada linha é a área de hover inteira. */
+const STEP = 96;
+
 const LISTS = [
-  // `fits`: quantos cases cabem em qualquer tela do desktop; `step`: passo das linhas de 140 no
-  // quadro do Figma.
-  { path: '/branding', fits: 6, step: 175, grown: 9 },
-  { path: '/trabalhos', fits: 3, step: 145, grown: 6 },
+  // `fits`: quantos cases cabem em qualquer tela do desktop testada (o menor é o de 1280 × 720).
+  { path: '/branding', fits: 7, grown: 12 },
+  { path: '/trabalhos', fits: 7, grown: 12 },
 ] as const;
 
 test.describe('Listas maiores que a tela: só a lista rola (#469)', () => {
@@ -102,8 +104,8 @@ test.describe('Listas maiores que a tela: só a lista rola (#469)', () => {
           await expect(rows).toHaveCount(count);
           await settlePage(page);
 
-          // A lista não vira área rolável, e todas as linhas estão na tela.
-          await expect(directory).toHaveCSS('overflow-y', 'visible');
+          // Não há o que rolar, e todas as linhas estão na tela.
+          expect(await directory.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
           const before = await rowRects(rows);
           expect(before[0].top).toBeGreaterThanOrEqual(0);
           expect(before[count - 1].bottom).toBeLessThanOrEqual(viewport.height + 0.5);
@@ -144,8 +146,10 @@ test.describe('Listas maiores que a tela: só a lista rola (#469)', () => {
         const height = fixture[0].height;
         const step = fixture[1].top - fixture[0].top;
         const base = fixture[fixture.length - 1].bottom;
-        // O passo é o do Figma (175 no Branding, 145 no Trabalhos), na escala do quadro.
-        expect(Math.abs(step / height - list.step / 140)).toBeLessThanOrEqual(0.01);
+        // O passo é o do Figma (96 do quadro), e a linha é o passo inteiro (#719).
+        const u = Math.min(viewport.width / 1920, viewport.height / 1080);
+        expect(Math.abs(step - STEP * u)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(height - step)).toBeLessThanOrEqual(0.5);
 
         await growList(page, list.grown);
         await expect(rows).toHaveCount(list.grown);
@@ -182,19 +186,18 @@ test.describe('Listas maiores que a tela: só a lista rola (#469)', () => {
         expect(await bgRect(page)).toEqual(bgBefore);
         await expect(page.locator('#global-bg-video')).toHaveCSS('position', 'fixed');
 
-        // No fim da rolagem a última linha termina no fim da área: no Branding, na base da lista
-        // sem rolagem (em 16:9, a borda de baixo da tela), porque a área que rola mantém a base no
-        // lugar; no Trabalhos, na borda de baixo da tela.
+        // No fim da rolagem a última linha termina na base da lista sem rolagem (55 do quadro
+        // acima da borda de baixo, #719), porque a área que rola mantém a base no lugar.
         await page.mouse.wheel(0, 5000);
         await expect
           .poll(() => directory.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
           .toBeLessThanOrEqual(1);
         const end = await rowRects(rows);
         const last = end[end.length - 1];
-        const target = list.path === '/branding' ? base : clientHeight;
+        const target = base;
         expect(last.bottom).toBeLessThanOrEqual(target + 0.5);
         expect(target - last.bottom, 'fim da lista').toBeLessThanOrEqual(
-          endTolerance(browserName, height, step)
+          endTolerance(browserName, height)
         );
         expect(await pageScroll(page)).toEqual([0, 0, 0, 0, 0]);
         expect(await bgRect(page)).toEqual(bgBefore);
@@ -236,35 +239,4 @@ test.describe('Listas maiores que a tela: só a lista rola (#469)', () => {
       });
     }
   }
-
-  // O exemplo da decisão do dono: em 1440 × 900 (16:10) cabem 4 Trabalhos. A 4ª linha liga a área
-  // rolável (`overflow-y: auto`), mas não há o que rolar: as linhas ficam onde estavam e a roda
-  // não move nada.
-  test('/trabalhos com 4 cases em 1440 × 900: cabe, nada se move', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/trabalhos');
-    await settlePage(page);
-    const directory = page.locator('.directory');
-    const rows = directory.locator(':scope > .video-hover-trigger');
-    const fixture = await rowRects(rows);
-    const step = fixture[1].top - fixture[0].top;
-
-    await growList(page, 4);
-    await expect(rows).toHaveCount(4);
-    await settlePage(page);
-    await expect(directory).toHaveCSS('overflow-y', 'auto');
-    const grown = await rowRects(rows);
-    expect(grown.slice(0, 3)).toEqual(fixture);
-    expect(Math.abs(grown[3].top - grown[2].top - step)).toBeLessThanOrEqual(0.5);
-    expect(grown[3].bottom).toBeLessThanOrEqual(900);
-    expect(await directory.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
-
-    const first = grown[0];
-    await page.mouse.move((first.left + first.right) / 2, (first.top + first.bottom) / 2);
-    await page.mouse.wheel(0, 600);
-    await page.waitForTimeout(150); // espera-fixa: o objeto do teste é a roda não rolar nada
-    expect(await rowRects(rows)).toEqual(grown);
-    expect(await directory.evaluate((el) => el.scrollTop)).toBe(0);
-    expect(await pageScroll(page)).toEqual([0, 0, 0, 0, 0]);
-  });
 });

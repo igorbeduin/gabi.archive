@@ -3,11 +3,11 @@ import { settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
- * A lista do Branding cresce para cima a partir da base do quadro do Figma (#354), no canto
- * inferior direito. Antes da #540 a base subia para livrar o botão "contato" (#361); sem o botão,
- * ela volta à base do Figma (y 1084 do quadro; em 16:9, a borda de baixo da tela). A última linha
- * continua na tela e nada a cobre, com 3 cases (o fixture) e com 5 (duas linhas a mais,
- * clonadas no DOM: a lista é só CSS), em 1920 × 1080 e em telas menores, em que o quadro encolhe.
+ * A lista do Branding cresce para cima a partir da base, no canto inferior esquerdo da tela desde
+ * a #719 (antes, no direito, #354). Antes da #540 a base subia para livrar o botão "contato"
+ * (#361); sem o botão, ela fica perto da borda de baixo. A última linha continua na tela e nada a
+ * cobre, com 3 cases (o fixture) e com 5 (duas linhas a mais, clonadas no DOM: a lista é só CSS),
+ * em 1920 × 1080 e em telas menores, em que o quadro encolhe.
  */
 
 const VIEWPORTS = [
@@ -16,7 +16,7 @@ const VIEWPORTS = [
   { width: 1280, height: 720 },
 ];
 
-test.describe('Última linha do Branding na tela e livre no canto inferior direito (#540)', () => {
+test.describe('Última linha do Branding na tela e livre no canto inferior (#540, #719)', () => {
   test.beforeEach(({ isMobile }) => {
     test.skip(isMobile, 'o layout do Figma é o do desktop');
   });
@@ -38,9 +38,9 @@ test.describe('Última linha do Branding na tela e livre no canto inferior direi
         // As linhas clonadas podem pedir mídia e fonte de novo: assenta antes de medir.
         await settlePage(page);
 
-        // A linha (a faixa de 140 do quadro) não passa da borda de baixo; a caixa do texto passa
-        // ~4 px dela, como no Figma (y 1084). Na altura do meio do texto, da esquerda para a
-        // direita, o ponto é da própria linha: nenhum controle fixo por cima.
+        // A linha (a faixa de 96 do quadro, #719) não passa da borda de baixo. Na altura do meio do
+        // texto, da esquerda para a direita, o ponto é da própria linha: nenhum controle fixo por
+        // cima.
         const last = await rows
           .nth(count - 1)
           .locator('.project-card__label')

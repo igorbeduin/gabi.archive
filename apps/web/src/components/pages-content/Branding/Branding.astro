@@ -36,11 +36,10 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+  @use '../../../styles/directory-list' as *;
 
-  // Quadro do Figma (#354): as medidas da issue estão em px num quadro de
-  // 1920 × 1080, em escala pelo `figma-frame` e pelo `figma-u` de `@gabi/styles`
-  // (#362), como no Sobre mim (#353). O quadro fica no topo, centrado na
-  // horizontal.
+  // Celular e tablet: a lista centrada na altura. No desktop, o quadro do Figma
+  // (`figma-frame`/`figma-u`, #362) com o layout da #719, igual nas duas listas.
 
   .directory {
     display: flex;
@@ -58,65 +57,20 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
     height: 100%;
     overflow: hidden auto;
 
-    // Mockup: Branding à direita; títulos + sufixos alinhados pela borda direita.
+    // Celular e tablet: Branding à direita; títulos + sufixos alinhados pela borda
+    // direita. No desktop (#719) a lista vai para o canto esquerdo (mixin abaixo).
     &--right {
       align-items: flex-end;
       text-align: right;
     }
   }
 
-  // Desktop: tela `branding` do Figma (nó `55:306`). Lista alinhada à direita
-  // em x 1850, com a base do bloco em y 1084 e uma linha a cada 175 px. O
-  // Branding tem mais cases que as 3 linhas do Figma: a lista cresce para cima
-  // a partir da mesma base, com a letra do tamanho do Figma. Em 16:9 a base
-  // fica na borda de baixo da tela (o `max` com 0), ~4 px acima da do Figma.
-  // A folga do botão "contato" (#361) saiu com ele (#540).
+  // Desktop (#719): tela `branding` do Figma. A lista fica no canto inferior esquerdo, como a do
+  // Trabalhos; os títulos e os sufixos `.01` se alinham pela direita de uma coluna da largura do
+  // maior título. Medidas e rolagem em `styles/_directory-list.scss`.
   @media (min-width: #{$bp-desktop + 1px}) {
     .directory {
-      @include figma-frame;
-      justify-content: flex-end;
-      --directory-gap: #{figma-u(35)};
-      overflow: visible;
-      padding: 0 calc(50% - #{figma-u(890)}) max(0px, calc(100dvh - #{figma-u(1084)})) 0;
-      // Letra de 129 px com a Archivo Narrow (#351): "Leticila Piercer .02" ocupa os
-      // ~850 px do Figma. O ProjectCard aplica o tamanho ao número e ao título (#362).
-      --project-card-font-size: #{figma-u(129)};
-
-      > :global(.video-hover-trigger) {
-        height: figma-u(140);
-      }
-
-      // Caixa do texto da altura da letra: com a altura de linha `normal` da
-      // Archivo Narrow (~1,35) ela passava ~35 px da linha de 140 (#361).
-      & :global(.project-card__label) {
-        line-height: 1;
-      }
-
-      // Lista maior que a tela (#469, decisão do dono de 18/11/2026): só a lista
-      // rola, dentro da própria área; a página e o fundo do hover (fixo) ficam
-      // parados, e a letra e o passo não mudam. Até 6 cases a lista cabe em
-      // qualquer tela do desktop: o topo da 1ª linha fica em base − (175·n − 35)
-      // do quadro, com a base em 1084 ou na borda de baixo (1080 em 16:9); com 6,
-      // em 69 (65 em 16:9). Até aí nada muda. Com 7 ou mais, a área vira rolável:
-      // `safe` leva o começo da lista para o topo (com `flex-end` puro, o que
-      // passa de cima ficaria fora do alcance da rolagem), e no fim da rolagem a
-      // última linha fica na base. No topo, a mesma folga dos 6 cases (65 do
-      // quadro), e nunca menos que a fileira do canto superior direito (voltar,
-      // idioma, música; #539) com respiro: em telas pequenas o quadro encolhe e
-      // a fileira não, e ela cobriria o fim da 1ª linha. `contain: layout`: o que
-      // passa da linha de 140 (a caixa da letra pixelada, a linha do texto) conta
-      // como tinta e não estica a rolagem além da base. `scroll-margin-block`: o
-      // foco que rola a lista deixa o anel inteiro (2 px a 3 px da linha) à vista.
-      &:has(> :global(.video-hover-trigger:nth-of-type(7))) {
-        justify-content: safe flex-end;
-        overflow: hidden auto;
-        padding-top: max(#{figma-u(65)}, calc(#{$gutter} + #{$touch-target-min}));
-
-        > :global(.video-hover-trigger) {
-          contain: layout;
-          scroll-margin-block: 0.5rem;
-        }
-      }
+      @include directory-list-desktop(end);
     }
   }
 </style>

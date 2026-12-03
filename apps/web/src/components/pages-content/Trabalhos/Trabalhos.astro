@@ -37,11 +37,10 @@ const t = ui(Astro.locals.locale);
 
 <style lang="scss">
   @use '@gabi/styles' as *;
+  @use '../../../styles/directory-list' as *;
 
-  // Quadro do Figma (#354): as medidas da issue estão em px num quadro de
-  // 1920 × 1080, em escala pelo `figma-frame` e pelo `figma-u` de `@gabi/styles`
-  // (#362), como no Sobre mim (#353). O quadro fica no topo, centrado na
-  // horizontal.
+  // Celular e tablet: a lista centrada na altura. No desktop, o quadro do Figma
+  // (`figma-frame`/`figma-u`, #362) com o layout da #719, igual nas duas listas.
 
   .directory {
     display: flex;
@@ -65,47 +64,11 @@ const t = ui(Astro.locals.locale);
     }
   }
 
-  // Desktop: tela `selected works` do Figma (nó `30:81`). Lista alinhada à
-  // esquerda a partir de (73, 594), com linhas de 140 px num bloco de 430 px.
+  // Desktop (#719): tela `selected works` do Figma. Lista no canto inferior esquerdo, com o
+  // mesmo passo do Branding. Medidas e rolagem em `styles/_directory-list.scss`.
   @media (min-width: #{$bp-desktop + 1px}) {
     .directory {
-      @include figma-frame;
-      justify-content: flex-start;
-      --directory-gap: #{figma-u(5)};
-      padding: figma-u(594) 0 0 calc(50% - #{figma-u(887)});
-      overflow: visible;
-      // Letra de 126 px com a Archivo Narrow (#351): "01. Fylhas do Dragão" ocupa os
-      // ~961 px do Figma. O ProjectCard aplica o tamanho ao número e ao título (#362).
-      --project-card-font-size: #{figma-u(126)};
-
-      > :global(.video-hover-trigger) {
-        height: figma-u(140);
-      }
-
-      // Caixa do texto da altura da letra: com a altura de linha `normal` da
-      // Archivo Narrow (~1,35) ela passava ~35 px da linha de 140 (#361).
-      & :global(.project-card__label) {
-        line-height: 1;
-      }
-
-      // Lista maior que a tela (#469, decisão do dono de 18/11/2026): só a lista
-      // rola, dentro da própria área; a página e o fundo do hover (fixo) ficam
-      // parados, e a letra e o passo não mudam. Até 3 cases a lista cabe em
-      // qualquer tela do desktop (termina em y 1024 do quadro), e nada muda. Com
-      // 4 ou mais, a área vira rolável (em 16:9 a 4ª linha já passaria da borda;
-      // em telas mais altas, como 16:10, ela cabe e não há o que rolar).
-      // `contain: layout`: o que passa da linha de 140 (a caixa da letra
-      // pixelada, a linha do texto) conta como tinta e não estica a rolagem.
-      // `scroll-margin-block`: o foco que rola a lista deixa o anel inteiro (2 px
-      // a 3 px da linha) à vista.
-      &:has(> :global(.video-hover-trigger:nth-of-type(4))) {
-        overflow: hidden auto;
-
-        > :global(.video-hover-trigger) {
-          contain: layout;
-          scroll-margin-block: 0.5rem;
-        }
-      }
+      @include directory-list-desktop(start);
     }
   }
 </style>

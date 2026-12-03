@@ -1,0 +1,73 @@
+@use '@gabi/styles' as *;
+// Listas de Branding e Trabalhos no desktop (#719), como nas telas `selected works` e `branding`
+// do Figma "Portfólio" (revisão de 02/12/2026). As medidas estão em px do quadro de 1920 × 1080
+// (`figma-u`), estimadas do print do Figma (1600 × 900, 1 px do print = 1,2 px do quadro):
+//
+// - Lista no canto inferior esquerdo da tela: o texto começa a 55 do quadro da borda esquerda, e
+//   a linha do último case termina a 55 da borda de baixo. O canto é o da tela, não o do quadro:
+//   numa tela mais alta que 16:9 (1512 × 982), a lista continua encostada embaixo.
+// - Uma linha a cada 96 do quadro (o passo das linhas finas entre os cases no Figma), com a base
+//   do texto 21,6 acima do fim da linha. É ali que a linha fina da #721 vai passar.
+// - Letra de 58 do quadro: a altura dos algarismos do Figma (~41) na Archivo Narrow (0,70 em).
+//   O texto do Figma é mais largo que a Archivo Narrow do site (#351), então as linhas ficam ~15%
+//   mais curtas que no print com a mesma altura de letra.
+//
+// A caixa de conteúdo da letra (1,35 em ≈ 78 do quadro, a inicial pixelada inclusa) cabe no passo
+// de 96: nenhuma letra de uma linha passa por cima da outra (#719). O vão entre os títulos é zero:
+// cada linha é a área de hover inteira, e as áreas vizinhas se encostam sem se sobrepor (#527).
+//
+// Lista maior que a tela (#469, decisão do dono de 18/11/2026): só a lista rola, dentro da própria
+// área; a página e o fundo do hover (fixo) ficam parados, e a letra e o passo não mudam. A 1ª
+// linha da grade (`minmax(0, 1fr)`, ocupada pelo `::before`) absorve a sobra e leva a lista para
+// baixo; quando a lista não cabe, ela zera, e a lista começa abaixo da área reservada da flor do
+// menu (#364) e rola, com a última linha na base no fim da rolagem (o `safe` do alinhamento, sem
+// depender do suporte a `safe` em grade). `contain: layout`: o que passa da linha (a caixa da
+// letra pixelada, o halo) conta como tinta e não estica a rolagem. `scroll-margin-block`: o foco
+// que rola a lista deixa o anel inteiro à vista.
+
+// Da base do texto ao fim da caixa do rótulo (`line-height: 1`), em em da letra da lista, medido
+// no Chromium (#719): o rótulo é um `inline-flex` alinhado pela base, e a inicial pixelada, com
+// outras métricas e `top: 0.05em`, desce o fim da caixa abaixo do da Archivo Narrow sozinha.
+// A E2E `directory-figma-layout` confere a base do texto na tela. Medido no Chromium com a Archivo
+// Narrow e a PF Pixel Script: se a fonte da lista mudar (#728), meça de novo.
+$directory-baseline-to-label-bottom: 0.259;
+
+/// `$align`: `start` (Trabalhos, texto à esquerda) ou `end` (Branding: os títulos e os sufixos
+/// `.01` alinhados pela direita de uma coluna da largura do maior título, como no Figma).
+@mixin directory-list-desktop($align) {
+  @include figma-frame;
+  display: grid;
+  grid-template-columns: max-content;
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: figma-u(96);
+  // A coluna no começo da linha e cada case com a altura inteira da sua linha (o celular usa a
+  // lista em flex, centrada).
+  justify-content: start;
+  align-content: stretch;
+  justify-items: $align;
+  align-items: stretch;
+  --directory-gap: 0px;
+  padding: $nav-flower-reserve 0 figma-u(55) figma-u(55);
+  overflow: hidden auto;
+  --project-card-font-size: #{figma-u(58)};
+
+  &::before {
+    content: '';
+  }
+
+  > :global(.video-hover-trigger) {
+    display: flex;
+    align-items: flex-end;
+    padding-bottom: calc(
+      #{figma-u(21.6)} - #{$directory-baseline-to-label-bottom} * var(--project-card-font-size)
+    );
+    contain: layout;
+    scroll-margin-block: 0.5rem;
+  }
+
+  // Caixa do texto da altura da letra: com a altura de linha `normal` da Archivo Narrow (~1,35)
+  // a base do texto ficaria fora do lugar (#361).
+  & :global(.project-card__label) {
+    line-height: 1;
+  }
+}

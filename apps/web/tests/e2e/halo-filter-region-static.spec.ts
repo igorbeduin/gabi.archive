@@ -10,6 +10,15 @@ import { expect, test } from './fixtures/test';
  */
 const INK_EM = 0.25;
 
+/**
+ * Limiar do IoU em 1280 × 720 (#719): medido no Chromium em 03/12/2026, 0,969 no /branding (com o
+ * halo ~0,44 px abaixo) e 0,988 no /trabalhos, menos uma folga. Um deslocamento de até meio pixel é
+ * arredondamento da base da letra pequena, não um canvas fora do lugar; por isso o deslocamento
+ * tolerado nessa tela é 0,75 px (o dy medido, 0,438, ficava colado no teto de 0,5). O teste
+ * continua pegando um canvas deslocado por px inteiros.
+ */
+const IOU_1280 = 0.96;
+
 type Region = {
   attrs: string[];
   margins: number[];
@@ -271,21 +280,32 @@ async function compareSilhouettes(page: Page, title: Locator) {
 test.describe('Conteúdo e redesenho do halo estático (#649)', () => {
   test.skip(({ isMobile }) => isMobile, 'as listas do desktop');
 
-  for (const path of ['/branding', '/trabalhos'] as const) {
-    test(`${path}: a silhueta do canvas é a do filtro ao vivo`, async ({ page }) => {
-      await page.goto(path);
-      await settlePage(page);
-      await expect(page.locator(STATIC_HALO)).toHaveCount(3);
-      // Locator pelo título, não pela marca de pronto, que o teste tira no meio.
-      const title = page.locator('.video-hover-trigger [data-halo-title]').first();
-      const result = await compareSilhouettes(page, title);
-      test.info().annotations.push({ type: 'silhueta', description: JSON.stringify(result) });
-      expect(result.staticArea, 'canvas vazio').toBeGreaterThan(1000);
-      // Só o antialiasing da borda difere: um canvas vazio dá 0, um deslocado de 3 px fica abaixo.
-      expect(result.iou).toBeGreaterThan(0.97);
-      expect(Math.abs(result.dx)).toBeLessThan(0.5);
-      expect(Math.abs(result.dy)).toBeLessThan(0.5);
-    });
+  // A letra da lista é 58 px do quadro (#719): 58 px em 1920 × 1080 e ~39 px em 1280 × 720. A borda
+  // com antialiasing pesa mais no IoU quanto menor a letra, então o limiar acompanha a tela.
+  const SILHOUETTE_VIEWPORTS = [
+    { width: 1920, height: 1080, minIou: 0.97, maxShift: 0.5 },
+    { width: 1280, height: 720, minIou: IOU_1280, maxShift: 0.75 },
+  ];
+  for (const { minIou, maxShift, ...viewport } of SILHOUETTE_VIEWPORTS) {
+    for (const path of ['/branding', '/trabalhos'] as const) {
+      test(`${path} em ${viewport.width} × ${viewport.height}: a silhueta do canvas é a do filtro ao vivo`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        await settlePage(page);
+        await expect(page.locator(STATIC_HALO)).toHaveCount(3);
+        // Locator pelo título, não pela marca de pronto, que o teste tira no meio.
+        const title = page.locator('.video-hover-trigger [data-halo-title]').first();
+        const result = await compareSilhouettes(page, title);
+        test.info().annotations.push({ type: 'silhueta', description: JSON.stringify(result) });
+        expect(result.staticArea, 'canvas vazio').toBeGreaterThan(1000);
+        // Só o antialiasing da borda difere: um canvas vazio dá 0, um deslocado de 3 px fica abaixo.
+        expect(result.iou).toBeGreaterThan(minIou);
+        expect(Math.abs(result.dx)).toBeLessThan(maxShift);
+        expect(Math.abs(result.dy)).toBeLessThan(maxShift);
+      });
+    }
   }
 
   test('/branding: o canvas é redesenhado quando a tela muda de tamanho', async ({ page }) => {

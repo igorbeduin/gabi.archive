@@ -20,21 +20,33 @@ async function mockHoverImages(page: Page) {
   });
 }
 
+/** Acima de `$bp-desktop` (1024 px) as listas usam a grade do Figma (#719). */
+const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) > 1024;
+
 test.describe('Directory alignment (M6-06)', () => {
-  test('Branding should align the project list to the right', async ({ page }) => {
+  test('Branding: coluna alinhada pela direita', async ({ page }) => {
     await page.goto('/branding');
 
     const section = page.locator('.directory--right');
     await expect(section).toBeVisible();
-    await expect(section).toHaveCSS('align-items', 'flex-end');
+    // Desktop (#719): grade com a coluna do maior título, cada título pela direita dela.
+    if (isDesktop(page)) {
+      await expect(section).toHaveCSS('justify-items', 'end');
+    } else {
+      await expect(section).toHaveCSS('align-items', 'flex-end');
+    }
   });
 
-  test('Trabalhos should align the project list to the left', async ({ page }) => {
+  test('Trabalhos: coluna alinhada pela esquerda', async ({ page }) => {
     await page.goto('/trabalhos');
 
     const section = page.locator('.directory--left');
     await expect(section).toBeVisible();
-    await expect(section).toHaveCSS('align-items', 'flex-start');
+    if (isDesktop(page)) {
+      await expect(section).toHaveCSS('justify-items', 'start');
+    } else {
+      await expect(section).toHaveCSS('align-items', 'flex-start');
+    }
   });
 });
 
@@ -210,7 +222,7 @@ type GapScan = {
   /** Pontos do vão entre as caixas que não caem em nenhum título. */
   holes: { x: number; y: number }[];
   total: number;
-  /** Altura do vão entre as caixas dos dois títulos. */
+  /** Altura do vão entre os links dos dois títulos (zero no desktop, #719). */
   gap: number;
   /** `top` resolvido do `::after` do título de baixo (área de hover encostada). */
   afterTop: number;
@@ -221,16 +233,22 @@ type GapScan = {
 };
 
 /**
- * Varre, numa grade de 8 × 0,5 px, o vão vertical entre os títulos `upper` e `lower` (na faixa
- * horizontal comum aos dois) com `elementFromPoint`. O texto dos títulos passa da caixa e cobre
- * parte do vão; o resto só é de algum título por causa da área de hover encostada (#527).
+ * Varre, numa grade de 8 × 0,5 px, o vão vertical entre o texto dos títulos `upper` e `lower` (as
+ * caixas dos rótulos, na faixa horizontal comum aos dois) com `elementFromPoint`. O texto passa
+ * da caixa e cobre parte do vão; o resto é de algum título por causa da área de hover: no desktop
+ * (#719) cada link é a linha inteira e os links se encostam; no celular, a área encostada do
+ * `::after` (#527) cobre o vão entre os links.
  */
 async function scanGap(page: Page, upper: number, lower: number): Promise<GapScan> {
   return page.evaluate(
     ({ i, j }) => {
       const cards = [...document.querySelectorAll<HTMLElement>('.video-hover-trigger')];
-      const a = cards[i].getBoundingClientRect();
-      const b = cards[j].getBoundingClientRect();
+      const label = (card: HTMLElement) =>
+        (card.querySelector('.project-card__label') ?? card).getBoundingClientRect();
+      const a = label(cards[i]);
+      const b = label(cards[j]);
+      const linkGap =
+        cards[j].getBoundingClientRect().top - cards[i].getBoundingClientRect().bottom;
       const left = Math.max(a.left, b.left);
       const right = Math.min(a.right, b.right);
       const holes: { x: number; y: number }[] = [];
@@ -252,7 +270,7 @@ async function scanGap(page: Page, upper: number, lower: number): Promise<GapSca
       return {
         holes,
         total,
-        gap: b.top - a.bottom,
+        gap: linkGap,
         afterTop: Number.parseFloat(getComputedStyle(cards[j], '::after').top),
         bareSpot,
         upperCenterY: a.top + a.height / 2,
@@ -319,8 +337,14 @@ test.describe('Directory sibling dim on hover (#527)', () => {
         expect(scan.holes.slice(0, 5), `pontos fora dos títulos entre ${upper} e ${lower}`).toEqual(
           []
         );
-        // As áreas de hover se encostam sem se sobrepor: cada uma cresce meio vão.
-        expect(Math.abs(scan.afterTop + scan.gap / 2)).toBeLessThan(0.5);
+        if (isDesktop(page)) {
+          // Desktop (#719): cada link é a linha inteira, e os links se encostam sem se sobrepor.
+          expect(scan.gap, `vão entre os links ${upper} e ${lower}`).toBeGreaterThanOrEqual(0);
+          expect(scan.gap, `vão entre os links ${upper} e ${lower}`).toBeLessThanOrEqual(0.5);
+        } else {
+          // As áreas de hover se encostam sem se sobrepor: cada uma cresce meio vão.
+          expect(Math.abs(scan.afterTop + scan.gap / 2)).toBeLessThan(0.5);
+        }
       }
 
       // Com o mouse parado no vão, fora do texto, a lista continua esmaecida.

@@ -114,12 +114,47 @@ export const DirectoryHoverSchema = z.object({
   alt: z.string().optional(),
 });
 
+/**
+ * Ano de um case (#721), mostrado à direita do título nas listas de Branding e Trabalhos. A faixa
+ * só barra erro de digitação (um ano de 2 ou 5 algarismos); o admin e o site leem daqui.
+ */
+export const DIRECTORY_YEAR_MIN = 1900;
+export const DIRECTORY_YEAR_MAX = 2100;
+
+export const DirectoryYearSchema = z
+  .number()
+  .int({ message: 'ano do case: um número inteiro' })
+  .min(DIRECTORY_YEAR_MIN, {
+    message: `ano do case: de ${DIRECTORY_YEAR_MIN} a ${DIRECTORY_YEAR_MAX}`,
+  })
+  .max(DIRECTORY_YEAR_MAX, {
+    message: `ano do case: de ${DIRECTORY_YEAR_MIN} a ${DIRECTORY_YEAR_MAX}`,
+  });
+
+/**
+ * O ano digitado no admin (#721): vazio é "sem ano" (`null`); um ano fora do `DirectoryYearSchema`
+ * (letra, fração, fora da faixa) é `undefined`, e o campo fica marcado como inválido.
+ */
+export function parseDirectoryYearInput(value: string): number | null | undefined {
+  const text = value.trim();
+  if (text === '') {
+    return null;
+  }
+  if (!/^\d+$/.test(text)) {
+    return undefined;
+  }
+  const parsed = DirectoryYearSchema.safeParse(Number(text));
+  return parsed.success ? parsed.data : undefined;
+}
+
 export const DirectoryItemSchema = z.object({
   id: z.string().min(1),
   slug: ProjectSlugSchema,
   title: z.string(),
   category: z.enum(['branding', 'trabalhos']),
   hover: DirectoryHoverSchema,
+  /** Opcional (#721): os manifestos de antes do campo e o case sem ano não têm. */
+  year: DirectoryYearSchema.optional(),
 });
 
 export const DirectoryManifestSchema = z.object({

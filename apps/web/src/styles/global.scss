@@ -288,7 +288,7 @@ video {
 // dois títulos vizinhos se encostam sem se sobrepor, e passar de A para B
 // troca o hover num só evento, sem um instante com a lista inteira acesa.
 @media (hover: hover) and (pointer: fine) {
-    .directory .video-hover-trigger {
+    .directory .video-hover-trigger > * {
         transition: opacity $transition-xfast ease-out;
     }
 
@@ -302,7 +302,9 @@ video {
         }
     }
 
-    .directory--sibling-hover .video-hover-trigger:not(.is-hovered) {
+    // Só os filhos (título e ano), não o link: a linha fina entre os cases (#721) é o `::before`
+    // do link e fica igual em todas as linhas, com ou sem hover.
+    .directory--sibling-hover .video-hover-trigger:not(.is-hovered) > * {
         opacity: 0.2;
     }
 

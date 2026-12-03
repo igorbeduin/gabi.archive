@@ -56,6 +56,8 @@ export type DirectoryEntry = {
   title: string;
   slug: string;
   videoSrc: string;
+  /** Ano do case (#721); sem ano, a lista não mostra nada no lugar. */
+  year?: number;
 };
 
 export type ColagensEntry = {
@@ -128,6 +130,7 @@ export function listDirectoryEntries(
       title: item.title,
       slug: item.slug,
       videoSrc: resolveMediaUrl(item.hover.key, baseUrl),
+      ...(item.year === undefined ? {} : { year: item.year }),
     };
   });
 }

@@ -11,7 +11,8 @@
       "category": "trabalhos",
       "hover": {
         "key": "hover/fylhas-do-dragao.jpg"
-      }
+      },
+      "year": 2026
     },
     "a-leste": {
       "id": "a-leste",
@@ -20,7 +21,8 @@
       "category": "trabalhos",
       "hover": {
         "key": "hover/a-leste.jpg"
-      }
+      },
+      "year": 2026
     },
     "djs-gostosas": {
       "id": "djs-gostosas",
@@ -29,7 +31,8 @@
       "category": "trabalhos",
       "hover": {
         "key": "hover/djs-gostosas.jpg"
-      }
+      },
+      "year": 2026
     }
   }
 }

@@ -62,8 +62,9 @@ async function coveredPoints(row: Locator): Promise<string[]> {
 
 /**
  * Quanto a última linha pode ficar acima do fim da área no fim da rolagem. No Chromium, nada: o
- * `contain: layout` faz o que passa da linha contar como tinta. O Firefox não aplica essa regra, e
- * a caixa da letra pixelada ainda pode esticar a rolagem uns px.
+ * que passa da linha (a caixa da letra pixelada, o halo) não estica a rolagem, mesmo sem o
+ * `contain: layout` que a #721 tirou do link (ele desligava o `subgrid`). No Firefox, a caixa da
+ * letra pixelada ainda pode esticar a rolagem uns px.
  */
 function endTolerance(browserName: string, height: number): number {
   return browserName === 'chromium' ? 1 : (height * 10) / 96 + 1;

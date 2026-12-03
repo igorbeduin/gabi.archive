@@ -7,7 +7,11 @@
 //   a linha do último case termina a 55 da borda de baixo. O canto é o da tela, não o do quadro:
 //   numa tela mais alta que 16:9 (1512 × 982), a lista continua encostada embaixo.
 // - Uma linha a cada 96 do quadro (o passo das linhas finas entre os cases no Figma), com a base
-//   do texto 21,6 acima do fim da linha. É ali que a linha fina da #721 vai passar.
+//   do texto 21,6 acima do fim da linha. É ali que passa a linha fina entre os cases (#721).
+// - Ano do case (#721) à direita, com a base na do título e a borda direita a 55 do quadro da
+//   borda direita da tela (x ≈ 1865 do quadro); linha sólida de 1,8 (1,5 px do print), na cor do
+//   texto, de uma margem à outra (x 55 a ~1862), entre um case e o seguinte (não depois do último).
+//   Algarismos do ano com ~45,6 de altura: letra de 64 na Archivo Narrow (0,71 em).
 // - Letra de 58 do quadro: a altura dos algarismos do Figma (~41) na Archivo Narrow (0,70 em).
 //   O texto do Figma é mais largo que a Archivo Narrow do site (#351), então as linhas ficam ~15%
 //   mais curtas que no print com a mesma altura de letra.
@@ -21,8 +25,9 @@
 // linha da grade (`minmax(0, 1fr)`, ocupada pelo `::before`) absorve a sobra e leva a lista para
 // baixo; quando a lista não cabe, ela zera, e a lista começa abaixo da área reservada da flor do
 // menu (#364) e rola, com a última linha na base no fim da rolagem (o `safe` do alinhamento, sem
-// depender do suporte a `safe` em grade). `contain: layout`: o que passa da linha (a caixa da
-// letra pixelada, o halo) conta como tinta e não estica a rolagem. `scroll-margin-block`: o foco
+// depender do suporte a `safe` em grade). Sem `contain: layout` desde a #721: no link ele tira o
+// `subgrid`, e no título ele zera a base do texto (o ano deixaria de se alinhar por ela). O E2E
+// `directory-list-scroll` confere que o fim da rolagem não mudou. `scroll-margin-block`: o foco
 // que rola a lista deixa o anel inteiro à vista.
 
 // Da base do texto ao fim da caixa do rótulo (`line-height: 1`), em em da letra da lista, medido
@@ -32,36 +37,90 @@
 // Narrow e a PF Pixel Script: se a fonte da lista mudar (#728), meça de novo.
 $directory-baseline-to-label-bottom: 0.259;
 
+/// Linhas da lista em qualquer largura (#721): cada case é uma linha da grade com o título, o ano
+/// à direita e a linha fina embaixo. As colunas são da lista (título da largura do maior título,
+/// sobra, ano), e cada link as herda (`subgrid`): no Branding os títulos se alinham pela direita
+/// da coluna do maior, e os anos ficam todos na mesma borda direita.
+///
+/// O link é a linha inteira (título … ano): a área de clique e de hover vai de uma margem à outra,
+/// e o nome acessível é o título seguido do ano, lido uma vez. A linha fina é desenhada pelo
+/// próprio link (`::before`; o `::after` é a área de hover do #527) no meio do vão entre as
+/// linhas (no desktop, sem vão, no fim da linha).
+///
+/// `$align`: `start` (Trabalhos) ou `end` (Branding).
+@mixin directory-list-rows($align) {
+  display: grid;
+  grid-template-columns: max-content minmax(var(--directory-year-gap, 0.5rem), 1fr) max-content;
+  justify-content: stretch;
+  // Celular e tablet: a lista centrada na altura, abaixo da área da flor do menu (#364); `safe`:
+  // quando não cabe, ela não sobe para dentro dessa área e rola. O `center` antes é o recuo do
+  // navegador sem `safe` em grade (Safari antigo).
+  align-content: center;
+  align-content: safe center;
+  justify-items: stretch;
+  row-gap: var(--directory-gap);
+
+  > :global(.video-hover-trigger) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: last baseline;
+    position: relative;
+
+    &:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      // Centrada no meio do vão, pela posição e não por `translate`: com o meio pixel do
+      // `translate` a linha de 1 px sai borrada em dois px cinza.
+      inset: auto 0
+        calc(var(--directory-gap) / -2 - var(--directory-rule-width, 1px) / 2) 0;
+      // Altura com fundo, não borda: o Chromium arredonda a borda para baixo (1,8 px vira 1).
+      height: var(--directory-rule-width, 1px);
+      background: $color-text-dark;
+      pointer-events: none;
+    }
+  }
+
+  & :global(.project-card__label) {
+    grid-column: 1;
+    justify-self: $align;
+  }
+
+  & :global(.project-card__year) {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+
 /// `$align`: `start` (Trabalhos, texto à esquerda) ou `end` (Branding: os títulos e os sufixos
 /// `.01` alinhados pela direita de uma coluna da largura do maior título, como no Figma).
 @mixin directory-list-desktop($align) {
   @include figma-frame;
-  display: grid;
-  grid-template-columns: max-content;
+  @include directory-list-rows($align);
   grid-template-rows: minmax(0, 1fr);
   grid-auto-rows: figma-u(96);
-  // A coluna no começo da linha e cada case com a altura inteira da sua linha (o celular usa a
-  // lista em flex, centrada).
-  justify-content: start;
+  // Cada case com a altura inteira da sua linha, de uma margem à outra.
   align-content: stretch;
-  justify-items: $align;
   align-items: stretch;
   --directory-gap: 0px;
-  padding: $nav-flower-reserve 0 figma-u(55) figma-u(55);
+  --directory-year-gap: #{figma-u(40)};
+  // 1,8 do quadro, nunca menos de 1 px (abaixo disso a linha some em telas de 1×).
+  --directory-rule-width: max(1px, #{figma-u(1.8)});
+  padding: $nav-flower-reserve figma-u(55) figma-u(55) figma-u(55);
   overflow: hidden auto;
   --project-card-font-size: #{figma-u(58)};
 
   &::before {
     content: '';
+    grid-column: 1 / -1;
   }
 
   > :global(.video-hover-trigger) {
-    display: flex;
-    align-items: flex-end;
+    // A linha de texto (título e ano, pela base) no pé da linha da grade.
+    align-content: end;
     padding-bottom: calc(
       #{figma-u(21.6)} - #{$directory-baseline-to-label-bottom} * var(--project-card-font-size)
     );
-    contain: layout;
     scroll-margin-block: 0.5rem;
   }
 

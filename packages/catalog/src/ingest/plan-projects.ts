@@ -119,6 +119,22 @@ function galleryFor(
   return (rest.length ? rest : cover ? [cover] : []).map((file) => ({ file }));
 }
 
+/** O ano do item de `slug` nas listagens anteriores (#721), se alguma o tem. */
+function savedDirectoryYear(
+  previous: ProjectPlanOptions['previous'],
+  slug: string
+): number | undefined {
+  for (const category of CATEGORIES) {
+    const manifest = previous?.[category];
+    for (const item of Object.values(manifest?.items ?? {})) {
+      if (item.slug === slug && item.year !== undefined) {
+        return item.year;
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
  * Turns the `projetos/` folders into the Branding / Trabalhos listings, one
  * Showcase case per folder, and the objects both need.
@@ -187,6 +203,9 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     }
 
     acceptedSlugs.add(slug);
+    // O ano (#721) só existe no admin: a pasta não o declara, e o do item anterior com o mesmo
+    // slug (em qualquer das listagens: a pasta pode ter trocado de categoria) continua.
+    const savedYear = savedDirectoryYear(previous, slug);
     items[category][slug] = {
       id: slug,
       slug,
@@ -197,6 +216,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
         ...(cover.width ? { width: cover.width } : {}),
         ...(cover.height ? { height: cover.height } : {}),
       },
+      ...(savedYear === undefined ? {} : { year: savedYear }),
     };
     ordered[category].push({
       slug,

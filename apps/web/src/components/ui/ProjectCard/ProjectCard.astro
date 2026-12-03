@@ -17,9 +17,14 @@ interface Props {
    * número do título, como no Figma (#354): "01. Fylhas", "Langart .01".
    */
   numberPosition?: 'prefix' | 'suffix';
+  /**
+   * Ano do case (#721), à direita da linha nas listas de Branding e Trabalhos; sem ano, nada no
+   * lugar. Texto comum dentro do link: o nome acessível é o título seguido do ano.
+   */
+  year?: number;
 }
 
-const { title, slug, videoSrc, index, numberPosition = 'suffix' } = Astro.props;
+const { title, slug, videoSrc, index, numberPosition = 'suffix', year } = Astro.props;
 
 const padded = typeof index === 'number' ? String(index).padStart(2, '0') : undefined;
 const numberLabel =
@@ -49,6 +54,7 @@ const numberLabel =
       <span class="project-card__number" data-text={` ${numberLabel}`} aria-hidden="true">{` ${numberLabel}`}</span>
     )}
   </span>
+  {year !== undefined && <span class="project-card__year">{year}</span>}
 </VideoHoverTrigger>
 
 <style lang="scss">
@@ -95,9 +101,31 @@ const numberLabel =
     }
   }
 
+  // Ano do case (#721): na fonte do número, um pouco maior que o título, como no Figma (letra de
+  // 64 para a de 58 do título: algarismos de ~45,6 do quadro). A posição é da lista.
+  .project-card__year {
+    font-family: $font-display;
+    font-weight: 400;
+    font-size: calc(var(--project-card-font-size, #{$text-hero}) * 64 / 58);
+    line-height: 1;
+    letter-spacing: $letter-spacing-body;
+    white-space: nowrap;
+    color: $color-text-dark;
+  }
+
+  // Fora do desktop (#721), o ano fica com metade da letra do título: com 64/58 dela, "Fylhas do
+  // Dragão" e o ano não cabem lado a lado em 390 px nem entre 769 e ~790 px (a letra `$text-hero`
+  // do tablet), e o ano, que não quebra linha, seria cortado pela lista.
+  @media (max-width: $bp-desktop) {
+    .project-card__year {
+      font-size: calc(var(--project-card-font-size, #{$text-hero}) * 0.5);
+    }
+  }
+
   // Celular (#302): no `$text-hero` os títulos das listagens passavam da borda da tela.
   @media (max-width: $bp-tablet) {
-    .project-card__label {
+    .project-card__label,
+    .project-card__year {
       --project-card-font-size: #{$text-hero-compact};
     }
   }

@@ -27,6 +27,7 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
         title={p.title}
         slug={p.slug}
         videoSrc={p.videoSrc}
+        year={p.year}
         index={i + 1}
         numberPosition="suffix"
       />
@@ -39,30 +40,19 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
   @use '../../../styles/directory-list' as *;
 
   // Celular e tablet: a lista centrada na altura. No desktop, o quadro do Figma
-  // (`figma-frame`/`figma-u`, #362) com o layout da #719, igual nas duas listas.
+  // (`figma-frame`/`figma-u`, #362) com o layout da #719 e da #721, igual nas duas listas.
 
   .directory {
-    display: flex;
-    flex-direction: column;
-    // A lista começa abaixo da área reservada da flor do menu (#364). `safe`:
-    // quando a lista não cabe, ela não sobe para dentro dessa área e rola na
-    // vertical, como no Trabalhos.
-    justify-content: safe center;
+    // Celular e tablet: linhas na largura toda, com o ano à direita e a linha fina entre os cases
+    // (#721), como no desktop; os títulos alinhados pela direita da coluna do maior título.
+    @include directory-list-rows(end);
     // `--directory-gap` também dá a área de hover encostada dos títulos
-    // (global.scss, #527).
+    // (global.scss, #527); a linha fina passa no meio dele.
     --directory-gap: 2rem;
-    gap: var(--directory-gap);
     padding: $nav-flower-reserve $gutter $gutter $gutter;
     width: 100%;
     height: 100%;
     overflow: hidden auto;
-
-    // Celular e tablet: Branding à direita; títulos + sufixos alinhados pela borda
-    // direita. No desktop (#719) a lista vai para o canto esquerdo (mixin abaixo).
-    &--right {
-      align-items: flex-end;
-      text-align: right;
-    }
   }
 
   // Desktop (#719): tela `branding` do Figma. A lista fica no canto inferior esquerdo, como a do

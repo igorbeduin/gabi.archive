@@ -28,6 +28,7 @@ const t = ui(Astro.locals.locale);
         title={p.title}
         slug={p.slug}
         videoSrc={p.videoSrc}
+        year={p.year}
         index={i + 1}
         numberPosition="prefix"
       />
@@ -40,28 +41,20 @@ const t = ui(Astro.locals.locale);
   @use '../../../styles/directory-list' as *;
 
   // Celular e tablet: a lista centrada na altura. No desktop, o quadro do Figma
-  // (`figma-frame`/`figma-u`, #362) com o layout da #719, igual nas duas listas.
+  // (`figma-frame`/`figma-u`, #362) com o layout da #719 e da #721, igual nas duas listas.
 
   .directory {
-    display: flex;
-    flex-direction: column;
-    // A lista começa abaixo da área reservada da flor do menu (#364). `safe`:
-    // quando a lista não cabe (1024 × 576), ela não sobe para dentro dessa
-    // área e rola na vertical, como o painel do About nesta faixa de telas.
-    justify-content: safe center;
+    // Celular e tablet: linhas na largura toda, com o ano à direita e a linha fina entre os cases
+    // (#721), como no desktop; o texto alinhado à esquerda. Quando a lista não cabe (1024 × 576),
+    // ela rola na vertical, como o painel do About nesta faixa de telas.
+    @include directory-list-rows(start);
     // `--directory-gap` também dá a área de hover encostada dos títulos
-    // (global.scss, #527).
+    // (global.scss, #527); a linha fina passa no meio dele.
     --directory-gap: 2rem;
-    gap: var(--directory-gap);
     padding: $nav-flower-reserve $gutter $gutter $gutter;
     width: 100%;
     height: 100%;
     overflow: hidden auto;
-
-    // Mockup: Trabalhos à esquerda, texto alinhado à esquerda, sem diagonal.
-    &--left {
-      align-items: flex-start;
-    }
   }
 
   // Desktop (#719): tela `selected works` do Figma. Lista no canto inferior esquerdo, com o

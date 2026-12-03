@@ -1,10 +1,13 @@
 import {
   crossDirectorySlugConflicts,
   DB_DOCUMENT,
+  DIRECTORY_YEAR_MAX,
+  DIRECTORY_YEAR_MIN,
   type DirectoryItem,
   type DirectoryManifest,
   directorySlugs,
   parseDirectoryManifest,
+  parseDirectoryYearInput,
   parseShowcaseCase,
   type ShowcaseCase,
   type ShowcaseMediaItem,
@@ -182,6 +185,11 @@ export function directoryDialogMarkup(
     '<label class="edit-form__label"><span>Título <span class="edit-form__locale">EN</span></span>',
     `<input type="text" data-field="title-en" value="${escapeHtml(storedText(showcase.title, 'en'))}" placeholder="Usa o título PT" /></label></div>`,
     '<p class="edit-form__hint">O EN vale para a página do projeto; a listagem usa o título PT.</p>',
+    // Ano (#721): texto com teclado numérico, não `type="number"` (que aceita "2e3" e esvazia o
+    // valor inválido sem avisar); o schema confere a faixa ao digitar e ao salvar.
+    '<label class="edit-form__label">Ano',
+    `<input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-field="year" value="${escapeHtml(String(item.year ?? ''))}" placeholder="Sem ano" aria-describedby="directory-year-hint" /></label>`,
+    '<p class="edit-form__hint" id="directory-year-hint">Aparece à direita do título nas listas do site. Vazio: sem ano.</p>',
     '<label class="edit-form__label">Endereço da página (slug)',
     `<input type="text" data-field="slug" value="${escapeHtml(item.slug)}" /></label>`,
     // Nova aba (#381): o guia "Publicar um trabalho novo" termina aqui e continua no admin.
@@ -984,6 +992,24 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
+    if (field.dataset.field === 'year') {
+      const year = parseDirectoryYearInput(field.value);
+      if (year === undefined) {
+        // Mantém o último ano válido, como o slug. Sem aviso enquanto digita ("2", "20"…): o
+        // campo volta para o último ano válido e avisa ao sair (`change`).
+        field.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      field.removeAttribute('aria-invalid');
+      if (year === null) {
+        delete item.year;
+      } else {
+        item.year = year;
+      }
+      refreshOpenRow();
+      return;
+    }
+
     if (field.dataset.field === 'slug') {
       const previous = item.slug;
       const nextSlug = slugify(field.value);
@@ -1052,6 +1078,20 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       if (item && field.hasAttribute('aria-invalid')) {
         field.value = item.slug;
         field.removeAttribute('aria-invalid');
+      }
+      return;
+    }
+
+    if (field.dataset.field === 'year') {
+      // Ano recusado (#721): o campo mostra o que vai ser salvo de fato.
+      const item = selectedId && manifest ? manifest.items[selectedId] : null;
+      if (item && field.hasAttribute('aria-invalid')) {
+        field.value = item.year === undefined ? '' : String(item.year);
+        field.removeAttribute('aria-invalid');
+        toast(
+          `Ano inválido: use 4 algarismos, de ${DIRECTORY_YEAR_MIN} a ${DIRECTORY_YEAR_MAX}. O campo voltou ao último ano válido.`,
+          'error'
+        );
       }
       return;
     }

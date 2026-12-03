@@ -23,17 +23,19 @@ async function mockHoverImages(page: Page) {
 /** Acima de `$bp-desktop` (1024 px) as listas usam a grade do Figma (#719). */
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) > 1024;
 
+/**
+ * Desde a #721, as duas listas são a mesma grade em qualquer largura (título, sobra, ano), e cada
+ * título se alinha na coluna dos títulos: pela direita no Branding, pela esquerda no Trabalhos.
+ */
 test.describe('Directory alignment (M6-06)', () => {
   test('Branding: coluna alinhada pela direita', async ({ page }) => {
     await page.goto('/branding');
 
     const section = page.locator('.directory--right');
     await expect(section).toBeVisible();
-    // Desktop (#719): grade com a coluna do maior título, cada título pela direita dela.
-    if (isDesktop(page)) {
-      await expect(section).toHaveCSS('justify-items', 'end');
-    } else {
-      await expect(section).toHaveCSS('align-items', 'flex-end');
+    await expect(section).toHaveCSS('display', 'grid');
+    for (const label of await section.locator('.project-card__label').all()) {
+      await expect(label).toHaveCSS('justify-self', 'end');
     }
   });
 
@@ -42,10 +44,9 @@ test.describe('Directory alignment (M6-06)', () => {
 
     const section = page.locator('.directory--left');
     await expect(section).toBeVisible();
-    if (isDesktop(page)) {
-      await expect(section).toHaveCSS('justify-items', 'start');
-    } else {
-      await expect(section).toHaveCSS('align-items', 'flex-start');
+    await expect(section).toHaveCSS('display', 'grid');
+    for (const label of await section.locator('.project-card__label').all()) {
+      await expect(label).toHaveCSS('justify-self', 'start');
     }
   });
 });
@@ -134,6 +135,9 @@ type LeaveRecord = {
 async function recordAfterLeave(page: Page, index: number) {
   await page.evaluate((cardIndex) => {
     const cards = [...document.querySelectorAll<HTMLElement>('.video-hover-trigger')];
+    // O que esmaece é o conteúdo do link (título e ano), não o link: a linha fina entre os cases
+    // é o `::before` dele e não esmaece (#721).
+    const dimmed = (el: HTMLElement) => el.querySelector<HTMLElement>('.project-card__label') ?? el;
     const card = cards[cardIndex];
     const directory = card?.closest('.directory');
     const bg = document.getElementById('global-bg-video');
@@ -152,7 +156,7 @@ async function recordAfterLeave(page: Page, index: number) {
         const siblingTransitions = cards
           .filter((el) => el !== card)
           .map((el): SiblingTransition => {
-            const transition = el
+            const transition = dimmed(el)
               .getAnimations()
               .find(
                 (animation) =>
@@ -178,7 +182,9 @@ async function recordAfterLeave(page: Page, index: number) {
           const frame: LeaveFrame = {
             t: performance.now() - leaveAt,
             bgOpacity: Number(getComputedStyle(bg).opacity),
-            minTitleOpacity: Math.min(...cards.map((el) => Number(getComputedStyle(el).opacity))),
+            minTitleOpacity: Math.min(
+              ...cards.map((el) => Number(getComputedStyle(dimmed(el)).opacity))
+            ),
             hiddenTitles: hiddenTitles(),
             hasBg: directory.classList.contains('has-bg'),
           };
@@ -303,11 +309,14 @@ test.describe('Directory sibling dim on hover (#527)', () => {
 
     await cards.nth(0).hover();
 
-    await expect(cards.nth(0)).toHaveCSS('opacity', '1');
+    await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '1');
     for (const index of [1, 2]) {
       await expect(cards.nth(index)).toHaveCSS('visibility', 'visible');
-      await expect(cards.nth(index)).toHaveCSS('opacity', '0.2');
-      await expect(cards.nth(index)).toHaveCSS('transition-duration', '0.12s');
+      await expect(cards.nth(index).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+      await expect(cards.nth(index).locator('.project-card__label')).toHaveCSS(
+        'transition-duration',
+        '0.12s'
+      );
     }
 
     const dimBox = await cards.nth(1).boundingBox();
@@ -322,6 +331,32 @@ test.describe('Directory sibling dim on hover (#527)', () => {
   });
 
   for (const path of ['/branding', '/trabalhos'] as const) {
+    test(`${path}: com hover no case 2, as linhas entre os cases não esmaecem (#721)`, async ({
+      page,
+    }) => {
+      await mockHoverImages(page);
+      await page.goto(path);
+      const cards = page.locator('.video-hover-trigger');
+      await expect(cards).toHaveCount(3);
+
+      await cards.nth(1).hover();
+      // Título e ano dos irmãos esmaecem (#527)…
+      await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+      await expect(cards.nth(0).locator('.project-card__year')).toHaveCSS('opacity', '0.2');
+      // …mas a linha fina de cada case (o `::before` do link) fica com a opacidade de repouso,
+      // igual nas duas: nem o link nem a linha esmaecem.
+      const ruleOpacity = await cards.evaluateAll((els) =>
+        els
+          .slice(0, -1)
+          .map(
+            (el) =>
+              Number(getComputedStyle(el).opacity) *
+              Number(getComputedStyle(el, '::before').opacity)
+          )
+      );
+      expect(ruleOpacity).toEqual([1, 1]);
+    });
+
     test(`${path}: every spot between two titles belongs to one of them`, async ({ page }) => {
       await mockHoverImages(page);
       await page.goto(path);
@@ -405,7 +440,7 @@ test.describe('Directory sibling dim on hover (#527)', () => {
       const cards = page.locator('.video-hover-trigger');
       await expect(cards).toHaveCount(3);
       await cards.nth(0).hover();
-      await expect(cards.nth(1)).toHaveCSS('opacity', '0.2');
+      await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
       await expect.poll(() => bgOpacity(page)).toBeGreaterThan(0.99);
 
       // Halo em todos os títulos enquanto o fundo está visível.
@@ -465,8 +500,8 @@ test.describe('Directory sibling dim on hover (#527)', () => {
 
     await expect(cards.nth(1)).toHaveClass(/\bis-hovered\b/);
     await expect(cards.nth(0)).not.toHaveClass(/\bis-hovered\b/);
-    await expect(cards.nth(0)).toHaveCSS('opacity', '0.2');
-    await expect(cards.nth(2)).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
 
     const nextSrc = await cards.nth(1).evaluate((el) => (el as HTMLElement).dataset.videoSrc ?? '');
     expect(nextSrc).not.toBe('');
@@ -502,9 +537,9 @@ test.describe('Directory sibling dim on hover (#527)', () => {
     await page.mouse.move(2, 2);
     await cards.nth(1).hover();
 
-    await expect(cards.nth(1)).toHaveCSS('opacity', '1');
-    await expect(cards.nth(0)).toHaveCSS('opacity', '0.2');
-    await expect(cards.nth(2)).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '1');
+    await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
     await expect(page.locator('.directory')).toHaveClass(/\bhas-bg\b/);
     await expect.poll(() => bgOpacity(page)).toBeGreaterThan(0.99);
   });
@@ -521,12 +556,12 @@ test.describe('Directory sibling dim on hover (#527)', () => {
     expect(duration).toBeLessThan(0.001);
 
     await cards.nth(0).hover();
-    await expect(cards.nth(1)).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
     await expect.poll(() => bgOpacity(page)).toBe(1);
 
     await page.mouse.move(2, 2);
-    await expect(cards.nth(1)).toHaveCSS('opacity', '1');
-    await expect(cards.nth(2)).toHaveCSS('opacity', '1');
+    await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '1');
+    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '1');
     await expect.poll(() => bgOpacity(page)).toBe(0);
   });
 });
@@ -557,8 +592,8 @@ test.describe('Directory list without mouse hover (#527)', () => {
       .toBeNull();
 
     await page.mouse.move(2, 2);
-    await expect(cards.nth(1)).toHaveCSS('opacity', '1');
-    await expect(cards.nth(2)).toHaveCSS('opacity', '1');
+    await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '1');
+    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '1');
     await expect(page.locator('.directory')).not.toHaveClass(/\bhas-bg\b/);
   });
 
@@ -573,7 +608,7 @@ test.describe('Directory list without mouse hover (#527)', () => {
 
     for (const index of [1, 2]) {
       await expect(cards.nth(index)).toHaveCSS('visibility', 'visible');
-      await expect(cards.nth(index)).toHaveCSS('opacity', '1');
+      await expect(cards.nth(index).locator('.project-card__label')).toHaveCSS('opacity', '1');
     }
 
     const bg = page.locator('#global-bg-video');

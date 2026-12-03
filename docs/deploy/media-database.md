@@ -145,6 +145,7 @@ O **estado anterior** (listagens, cases, Acervo, colagens e música) vem do **R2
 | Descrição do Case | `description` do `projeto.json`, senão o primeiro parágrafo de `descricao.txt` / `descrição.txt` / `description.txt` / `README.md` | descrição do Case | — |
 | Título no Acervo | sidecar (`archive.json`) | item com o mesmo `id` | nome do arquivo, sem o prefixo conhecido (abaixo) |
 | Título nas colagens | — | item com o mesmo `id` | nome do arquivo |
+| Ano do case (#721) | — | item com o mesmo slug, em qualquer das listagens | — |
 
 A pasta só declara PT: um valor declarado substitui o PT salvo e mantém o EN traduzido no admin (como o `setLocalized` do admin, ADR 013).
 

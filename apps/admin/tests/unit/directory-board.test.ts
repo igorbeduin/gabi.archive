@@ -134,6 +134,15 @@ describe('modal do projeto', () => {
     expect(pending).toContain('Enviar fundo de hover');
     expect(pending).toContain('Página do projeto: só o hover');
   });
+
+  it('campo Ano (#721): o ano salvo, ou vazio com "Sem ano" no case sem ano', () => {
+    const withYear = directoryDialogMarkup(project({ year: 2026 }), showcase([]), order, '/x');
+    expect(withYear).toMatch(
+      /<label class="edit-form__label">Ano<input [^>]*data-field="year" value="2026"/
+    );
+    expect(withYear).toContain('inputmode="numeric"');
+    expect(html).toContain('data-field="year" value="" placeholder="Sem ano"');
+  });
 });
 
 describe('itens da página do projeto', () => {

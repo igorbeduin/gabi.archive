@@ -42,8 +42,8 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
     const title = page.locator('h1.visually-hidden');
     await expect(title).toHaveText('Leticila Piercer');
 
-    const mediaSections = page.locator('.showcase-section');
-    await expect(mediaSections).toHaveCount(4);
+    const mediaItems = page.locator('.showcase-item');
+    await expect(mediaItems).toHaveCount(4);
 
     const firstPicture = page.locator('.showcase-media__image picture').first();
     await expect(firstPicture).toBeVisible();

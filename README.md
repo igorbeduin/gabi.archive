@@ -104,7 +104,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 ├── packages/styles/           # _variables.scss, _typography.scss
 ├── docs/
 │   ├── agents/                 # tracker, triage labels, domain docs
-│   ├── architecture/          # ADRs 001–018
+│   ├── architecture/          # ADRs 001–019
 │   ├── deploy/                # Access/Google (beta e versões do web + admin), banco de mídia
 │   ├── history/                # backlog antigo congelado
 │   └── specs/
@@ -127,7 +127,7 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 | Termo | O que é |
 | :--- | :--- |
 | **Case / Project** | Um trabalho de design da Gabi. Componente: `ProjectCard`. |
-| **Showcase** | Detalhe de um Case: cada mídia é uma seção de viewport (Observer); rolagem nativa só com reduced-motion. Rota `/showcase/[slug]`. |
+| **Showcase** | Detalhe de um Case: mídias e textos numa coluna de rolagem nativa e contínua, cada mídia com a largura toda, sem corte (ADR 019). Rota `/showcase/[slug]`. |
 | **Archive (Acervo)** | Galeria de experimentos: duas fileiras, scroll horizontal **finito** (sem loop), moldura/tooltip no hover. Rota `/archive`. |
 | **Branding** e **Trabalhos** | As duas rotas de listagem de Cases. Diferem pelo alinhamento do texto: Branding à direita, Trabalhos à esquerda. |
 | **Directory (Diretório)** | O nome genérico dessas duas rotas de listagem. |
@@ -143,6 +143,6 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 - **[`CONTEXT.md`](./CONTEXT.md)** — domínio e glossário.
 - **GitHub Issues / Project** — o que falta fazer. Ver [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md).
 - **[`docs/history/milestones-archive.md`](./docs/history/milestones-archive.md)** — roadmap antigo congelado.
-- **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–018. Leia antes de mudar arquitetura. Catálogos: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md). Dois apps / Access: [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
+- **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–019. Leia antes de mudar arquitetura. Catálogos: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md). Dois apps / Access: [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
 - **[`docs/specs/`](./docs/specs/)** — as Tech Specs, por milestone (incl. [milestone-9](./docs/specs/milestone-9/)). Cada uma tem (ou terá) um bloco **Estado Final** dizendo o que foi realmente implementado.
 - **[`AGENTS.md`](./AGENTS.md)** — convenções obrigatórias para quem for trabalhar neste repositório (humano ou agente).

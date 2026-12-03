@@ -158,7 +158,7 @@ O `lib/lazy-gsap.ts` guarda o GSAP carregado: depois da primeira vez, menu e fun
 seguem síncronos como antes (ordem dos eventos, ADR 003). Ficam de saída o que pinta a primeira
 dobra ou responde ao primeiro gesto: `HaloTitle` (o raio do halo vem do script; o SSR traz
 `radius="10"`), a Home (`Home.astro`, `home-fit`), `GifPlayback` e `CenterPortraitGif` (flor e
-retrato, #545), `ScrollObserver`, `home-perf` e o `Observer` do Showcase e do Acervo.
+retrato, #545), `ScrollObserver`, `home-perf` e o `Observer` do Acervo (o Showcase não tem script desde o ADR 019).
 
 O HTML não traz `modulepreload`. Na hora do `import()` de um efeito, o ajudante do Vite põe o
 `<link rel="modulepreload">` do módulo e das dependências dele (o GSAP desce junto com o

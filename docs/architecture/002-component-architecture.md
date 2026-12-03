@@ -1,5 +1,7 @@
 # ADR 002: Arquitetura de Componentes
 
+> **Superseded em parte pelo [ADR 019](./019-showcase-rolagem-continua.md) (03/12/2026):** o Showcase não tem mais seções, `Observer` nem script (`goToSection` saiu): o case é um contêiner de rolagem nativa, sem nada a limpar no `astro:before-swap`. Deixam de valer o nó do Showcase no diagrama (`Seções + Observer`, `goToSection / Observer`), a linha do Showcase na tabela de ciclo de vida e o `Showcase.astro` como exemplo de limpeza colocalizada; o padrão de limpeza colocalizada continua valendo para o Acervo.
+
 Este documento mapeia e descreve todos os componentes fundamentais do projeto `gabi.archive`, documentando sua hierarquia, relacionamentos e fluxos de estado, alinhados com a Linguagem Ubíqua atualizada. O modelo arquitetural favorece a Reatividade Nativa por URL do Astro View Transitions e a orquestração via GSAP.
 
 ## Contexto

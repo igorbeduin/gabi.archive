@@ -125,34 +125,22 @@ test.describe('Captura da baseline visual', () => {
     await settlePage(page);
     await shoot(page, '11a-destaque-primeira-dobra');
 
-    // Seções de viewport via Observer — wheel avança a mídia ativa. Só com o Observer ligado
-    // (#190): a 1ª seção já vem ativa do SSR, e um wheel antes disso se perde.
-    await expect(page.locator('.showcase-layout')).toHaveAttribute('data-showcase-bound', 'true');
-    await page.evaluate(() => {
-      window.dispatchEvent(
-        new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
+    // Rolagem nativa contínua (ADR 019, #722): o contêiner rola até o topo da 2ª e da 3ª mídia.
+    const layout = page.locator('.showcase-layout');
+    for (const [index, name] of [
+      [1, '11b-destaque-primeira-midia'],
+      [2, '11c-destaque-midia-intermediaria'],
+    ] as const) {
+      await layout.evaluate((el, i) => {
+        const item = el.querySelectorAll('.showcase-item')[i];
+        el.scrollTop += item.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      }, index);
+      await expect(page.locator('.showcase-item').nth(index).locator('img')).toHaveAttribute(
+        'data-loaded',
+        'true'
       );
-    });
-    // O wheel é processado no quadro seguinte (#202): primeiro a seção nova ativa, depois o fim da
-    // animação (`data-showcase-animating`), para a captura não sair no meio da transição.
-    await expect(page.locator('.showcase-section').nth(1)).toHaveClass(/showcase-section--active/);
-    await expect(page.locator('.showcase-layout')).not.toHaveAttribute(
-      'data-showcase-animating',
-      'true'
-    );
-    await shoot(page, '11b-destaque-primeira-midia');
-
-    await page.evaluate(() => {
-      window.dispatchEvent(
-        new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
-      );
-    });
-    await expect(page.locator('.showcase-section').nth(2)).toHaveClass(/showcase-section--active/);
-    await expect(page.locator('.showcase-layout')).not.toHaveAttribute(
-      'data-showcase-animating',
-      'true'
-    );
-    await shoot(page, '11c-destaque-midia-intermediaria');
+      await shoot(page, name);
+    }
   });
 
   // Páginas 16 e 17 do portfólio (#627): a composição girada em preto puro, no tamanho dos mockups e

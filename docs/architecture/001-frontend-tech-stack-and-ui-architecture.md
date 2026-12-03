@@ -1,5 +1,7 @@
 # ADR 001: Frontend Architecture and Tech Stack
 
+> **Superseded em parte pelo [ADR 019](./019-showcase-rolagem-continua.md) (03/12/2026):** o Showcase deixou de usar o GSAP e o `Observer`: o case é um contêiner de rolagem nativa, sem script. A linha "GSAP + Observer" da tabela de implementação passa a valer só para o Acervo; o resto deste ADR continua.
+
 ## Contexto
 O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requisitos estritos de layout (ex: viewport travado em `100vh`/`100vw` na maioria das telas), animações customizadas complexas vinculadas a eventos de mouse/scroll, e transições pesadas de mídia (ex: pre-fetch de vídeos em hover). O site possui componentes globais flutuantes (como o Menu de Navegação e Botão Voltar) que precisam manter o estado e reagir ao contexto da página em exibição. Havia a necessidade de definir uma stack tecnológica que aliasse altíssima performance, flexibilidade para o motor de animações e manutenção a longo prazo.
 
@@ -46,7 +48,7 @@ O projeto **gabi.archive** é um portfólio digital altamente imersivo, com requ
 | :--- | :--- | :--- |
 | Astro como framework | **Implementada** | `astro.config.mjs`, 7 rotas em `src/pages/`, build estático. |
 | Sass/SCSS sem Tailwind | **Implementada** | `src/styles/`, `<style lang="scss">` em todos os componentes. |
-| GSAP + Observer | **Implementada** | `src/components/pages-content/Showcase/Showcase.astro` (seções de mídia em `/showcase/[slug]`), `src/components/pages-content/Archive/Archive.astro` (scroll horizontal). |
+| GSAP + Observer | **Implementada** | `src/components/pages-content/Archive/Archive.astro` (scroll horizontal). O Showcase usava até o ADR 019; desde ele, rola de forma nativa, sem GSAP. |
 | Estado nível 1 — URL | **Implementada** | `Astro.url.pathname` no `Layout.astro`; `ReturnButton` e `VideoHoverTrigger` decidem comportamento pela rota. |
 | Estado nível 2 — CustomEvent | **Implementada** | Eventos `video-play` / `video-stop` entre `VideoHoverTrigger` e `GlobalBackgroundVideo`. |
 | Estado nível 3 — Nano Stores | **Removido (11/08/2026)** | Pacotes e alias `@stores/*` desinstalados/removidos (item 7.6). Ver [ADR 006](./006-nano-stores-status.md). |

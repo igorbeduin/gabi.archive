@@ -13,7 +13,7 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. O projeto �
 
 ### Mecânicas de Experiência e Interação
 - **Viewport Travada**: `100vw` × `100dvh` (`overflow: hidden`) em quase todas as telas, sem scroll nativo convencional.
-- **GSAP Observer e Showcase**: Captura a intenção de rolagem (wheel, touch, pointer) para avançar seções no **Showcase** e para scroll horizontal finito no **Acervo (Archive)**. O Showcase suporta **blocos de texto intercalados** (`ShowcaseTextItem`, [ADR 017](docs/architecture/017-showcase-text-blocks.md)) com rolagem nativa em textos longos e navegação por teclado; com `prefers-reduced-motion`, a rolagem degrada graciosamente para o comportamento nativo.
+- **GSAP Observer e Showcase**: O `Observer` do GSAP captura a intenção de rolagem (wheel, touch, pointer) para o scroll horizontal finito do **Acervo (Archive)**; com `prefers-reduced-motion`, ele cai em rolagem nativa. O **Showcase** é uma coluna de rolagem vertical nativa e contínua, sem GSAP ([ADR 019](docs/architecture/019-showcase-rolagem-continua.md)), com **blocos de texto intercalados** (`ShowcaseTextItem`, [ADR 017](docs/architecture/017-showcase-text-blocks.md)) entre as mídias.
 - **Acervo e Lightbox**: Galeria horizontal com visualização ampliada em **Lightbox** de duas colunas (`ArchiveLightbox`: imagem principal + imagens auxiliares e caixa de descrição).
 - **Transições SPA**: Navegação fluida com Astro View Transitions (`ClientRouter`), com ciclo de vida rigoroso para destruição de instâncias GSAP e ouvintes de eventos (`astro:before-swap`).
 - **Suporte Bilíngue (i18n)**: Roteamento com suporte nativo a Português (padrão na raiz) e Inglês (`/en/*`, [ADR 014](docs/architecture/014-locale-routing.md)), além de campos traduzíveis no banco ([ADR 013](docs/architecture/013-bilingual-database-fields.md)).
@@ -81,7 +81,7 @@ As etapas fundacionais do repositório foram implementadas, auditadas e validada
 ## 🗺️ Onde ler o que (Mapa de Documentação)
 
 - **Domínio e Glossário**: [`CONTEXT.md`](CONTEXT.md) e [`docs/agents/domain.md`](docs/agents/domain.md)
-- **Decisões de Arquitetura**: [`docs/architecture/`](docs/architecture/) (ADRs 001–018)
+- **Decisões de Arquitetura**: [`docs/architecture/`](docs/architecture/) (ADRs 001–019)
 - **Segurança e Threat Model**: [ADR 016](docs/architecture/016-invariantes-de-seguranca.md), [`docs/security/threat-model.md`](docs/security/threat-model.md) e [`docs/security/audit-exceptions.json`](docs/security/audit-exceptions.json)
 - **Observabilidade, RUM e Performance**: [ADR 015](docs/architecture/015-observabilidade.md), [`observability/README.md`](observability/README.md) e [`docs/performance/lighthouse-baseline.md`](docs/performance/lighthouse-baseline.md)
 - **Banco de Mídia no R2**: [ADR 010](docs/architecture/010-r2-media-database.md) e [`docs/deploy/media-database.md`](docs/deploy/media-database.md)

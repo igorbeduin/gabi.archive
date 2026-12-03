@@ -1,9 +1,14 @@
 ---
 /**
- * Casca do Showcase (case detail). Viewport travada: cada bloco de mídia
- * ocupa a tela; o Observer do GSAP avança entre seções.
- * Com `prefers-reduced-motion`, cai em rolagem nativa vertical. Com ou sem
- * movimento, cada mídia cobre a tela quando o corte é pequeno (#391).
+ * Casca do Showcase (case detail), ADR 019 (#722): a viewport continua travada e o case é um
+ * contêiner de rolagem vertical nativa. As mídias e os blocos de texto ficam numa coluna, na ordem
+ * da lista `media`, de ponta a ponta, com o mesmo vão (`$showcase-media-gap`) só entre itens
+ * consecutivos. Sem script, sem GSAP e sem animação: com ou sem `prefers-reduced-motion`, a página
+ * é a mesma.
+ *
+ * Acessibilidade: a raiz é uma região nomeada pelo título do case e focável (`tabindex="0"`); com o
+ * foco nela, setas, PageUp/PageDown, espaço, Home e End rolam pelo próprio navegador. Nada move o
+ * foco por script.
  */
 import type { ResolvedShowcaseCase } from '@gabi/catalog';
 import ShowcaseMedia from './components/ShowcaseMedia.astro';
@@ -15,7 +20,7 @@ interface Props {
 const { caseData } = Astro.props;
 ---
 
-<div class="showcase-layout" tabindex="0">
+<div class="showcase-layout" tabindex="0" role="region" aria-label={caseData.title}>
   {/*
     O mockup (prancha 11) abre direto no primeiro bloco de mídia — não há
     tela de título tipográfica de 100dvh. O <h1> fica só para hierarquia
@@ -24,7 +29,7 @@ const { caseData } = Astro.props;
   */}
   <h1 class="visually-hidden">{caseData.title}</h1>
 
-  <div class="showcase-layout__sections">
+  <div class="showcase-layout__items">
     <ShowcaseMedia media={caseData.media} title={caseData.title} />
   </div>
 </div>
@@ -33,335 +38,18 @@ const { caseData } = Astro.props;
   @use '@gabi/styles' as *;
 
   .showcase-layout {
-    position: relative;
     width: 100%;
     height: 100%;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
 
-    &__sections {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-
-    :global(.showcase-section) {
-      position: absolute;
-      inset: 0;
+    // Vão só entre itens consecutivos (nunca antes da primeira mídia nem nas laterais): mostra o
+    // fundo da página, como o cinza entre as mídias no Figma da S2 Studio.
+    &__items {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      visibility: hidden;
-      overflow: hidden;
-    }
-
-    :global(.showcase-section--text) {
-      background: $color-showcase-text-bg;
-    }
-
-    :global(.showcase-section--active) {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    // Sem animações: seções empilhadas com rolagem nativa (acessível).
-    @media (prefers-reduced-motion: reduce) {
-      overflow-y: auto;
-      overflow-x: hidden;
-
-      :global(.showcase-section) {
-        position: relative;
-        inset: auto;
-        min-height: 100%;
-        opacity: 1;
-        visibility: visible;
-      }
+      flex-direction: column;
+      gap: $showcase-media-gap;
+      width: 100%;
     }
   }
 </style>
-
-<script>
-  import { gsap } from 'gsap';
-  import { Observer } from 'gsap/Observer';
-  import { stripLocale } from '../../../lib/i18n';
-  import { drawShowcaseBackdrop } from '../../../lib/showcase-backdrop';
-  import { type Size, showcaseMediaFit } from '../../../lib/showcase-fit';
-  import {
-    bindShowcaseTextScroll,
-    canScrollText,
-    GESTURE_DEAD_ZONE_PX,
-  } from '../../../lib/showcase-text-scroll';
-
-  gsap.registerPlugin(Observer);
-
-  /** Teclas da navegação entre seções (#371): +1 avança, -1 volta; `S` = com Shift. */
-  const SHOWCASE_KEYS: Record<string, number> = {
-    ArrowDown: 1,
-    ArrowRight: 1,
-    PageDown: 1,
-    ' ': 1,
-    ArrowUp: -1,
-    ArrowLeft: -1,
-    PageUp: -1,
-    'S ': -1,
-  };
-
-  // Teardown da última init (módulo persiste entre View Transitions).
-  let disposeShowcaseAnimations: (() => void) | undefined;
-
-  function initShowcaseAnimations() {
-    disposeShowcaseAnimations?.();
-
-    const root = document.querySelector('.showcase-layout');
-    if (!(root instanceof HTMLElement)) {
-      return;
-    }
-
-    const sections = root.querySelectorAll('.showcase-section');
-    if (sections.length === 0) {
-      return;
-    }
-
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      sections[0]?.classList.add('showcase-section--active');
-      return;
-    }
-
-    let currentIndex = 0;
-    let isAnimating = false;
-    // Já estreitado: dentro da `function goToSection` o TypeScript não guarda o `instanceof`.
-    const layout = root;
-
-    gsap.set(sections, {
-      autoAlpha: 0,
-      y: 50,
-    });
-    gsap.set(sections[0], { autoAlpha: 1, y: 0 });
-    sections[0].classList.add('showcase-section--active');
-
-    /** Vai à seção vizinha: `step` 1 avança (desce), -1 volta (sobe). */
-    function goToSection(step: number) {
-      const index = currentIndex + step;
-      if (isAnimating || index < 0 || index >= sections.length) {
-        return;
-      }
-      isAnimating = true;
-      // Animação em curso (#202): o wheel é ignorado até o `onComplete`. Sob carga, o lag smoothing
-      // do GSAP estica a timeline além dos ~1,1 s, e só o atributo diz quando ela acabou.
-      layout.dataset.showcaseAnimating = 'true';
-
-      const tl = gsap.timeline({
-        onComplete: () => {
-          isAnimating = false;
-          delete layout.dataset.showcaseAnimating;
-        },
-      });
-
-      const currentSection = sections[currentIndex];
-      const nextSection = sections[index];
-
-      tl.to(currentSection, {
-        autoAlpha: 0,
-        y: -50 * step,
-        duration: 0.7,
-        ease: 'power2.inOut',
-      });
-
-      tl.fromTo(
-        nextSection,
-        { autoAlpha: 0, y: 50 * step },
-        { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power2.inOut' },
-        '-=0.3'
-      );
-
-      currentSection.classList.remove('showcase-section--active');
-      nextSection.classList.add('showcase-section--active');
-
-      currentIndex = index;
-    }
-
-    // Texto longo (#370): o gesto que ainda pode rolar a caixa do texto ativo a rola, e o Observer
-    // ignora o evento; só o gesto seguinte, com o texto no fim (ou no início), troca de seção.
-    const textScroll = bindShowcaseTextScroll(root);
-
-    // Arrastar (touch/pointer) para cima dispara `onUp`; a roda para baixo,
-    // `onDown`. `wheelSpeed: -1` alinha a roda ao arrasto, então `onUp` é
-    // sempre "avançar" (padrão do GSAP para seções em tela cheia).
-    const observer = Observer.create({
-      target: window,
-      type: 'wheel,touch,pointer',
-      wheelSpeed: -1,
-      onUp: () => goToSection(1),
-      onDown: () => goToSection(-1),
-      ignoreCheck: (event) => textScroll.consumes(event),
-      // Mesma zona morta do texto longo (#477): o arrasto só conta depois de 8 px.
-      dragMinimum: GESTURE_DEAD_ZONE_PX,
-      tolerance: 50,
-      preventDefault: true,
-    });
-
-    // Teclado (#371): só com o foco no próprio `.showcase-layout` (um controle dentro dele fica com
-    // as teclas) e sem Alt/Ctrl/Meta; Shift só no Shift+espaço. Como a roda (#370), a tecla rola
-    // antes o texto longo da seção ativa e, com ele no fim (ou no início), troca de seção; a
-    // repetição de uma tecla segurada não troca, como o gesto da roda que chega ao fim do texto. O
-    // foco fica na raiz, que contém a seção nova, a única visível (as outras ficam `hidden`).
-    const onKeyDown = (event: KeyboardEvent) => {
-      const step = SHOWCASE_KEYS[(event.shiftKey ? 'S' : '') + event.key];
-      if (!step || event.target !== root || event.altKey || event.ctrlKey || event.metaKey) {
-        return;
-      }
-      event.preventDefault();
-      // Durante a animação a tecla não faz nada: a repetição de uma tecla segurada rolaria o texto da
-      // seção que ainda está entrando. O `preventDefault` acima segue valendo (a página não rola).
-      if (isAnimating) {
-        return;
-      }
-      const box = sections[currentIndex].querySelector<HTMLElement>('.showcase-text');
-      if (box && canScrollText(box, step)) {
-        // Setas: 40 px; página e espaço: 87,5% da caixa (os passos nativos do Chrome). `key[0] === 'A'`
-        // = uma das `Arrow*`, as únicas teclas do `SHOWCASE_KEYS` que começam com A.
-        box.scrollTop += step * (event.key[0] === 'A' ? 40 : box.clientHeight * 0.875);
-      } else if (!event.repeat) {
-        goToSection(step);
-      }
-    };
-    root.addEventListener('keydown', onKeyDown);
-
-    // Arrastar a mídia com o mouse iniciaria o drag nativo da imagem, que
-    // corta os pointermove do Observer.
-    const preventNativeDrag = (event: DragEvent) => event.preventDefault();
-    root.addEventListener('dragstart', preventNativeDrag);
-    // Observer ligado (#190): a 1ª seção já vem ativa do SSR, então a classe não diz que a
-    // navegação responde. Como o `data-tilt-bound` e o `data-rotate-bound`.
-    root.dataset.showcaseBound = 'true';
-
-    // Cleanup colocalizado: o próprio componente ouve before-swap e se remove.
-    const cleanup = () => {
-      observer.kill();
-      textScroll.dispose();
-      delete root.dataset.showcaseBound;
-      delete root.dataset.showcaseAnimating;
-      root.removeEventListener('dragstart', preventNativeDrag);
-      root.removeEventListener('keydown', onKeyDown);
-      gsap.killTweensOf(sections);
-      document.removeEventListener('astro:before-swap', cleanup);
-      if (disposeShowcaseAnimations === cleanup) {
-        disposeShowcaseAnimations = undefined;
-      }
-    };
-
-    disposeShowcaseAnimations = cleanup;
-    document.addEventListener('astro:before-swap', cleanup);
-  }
-
-  let disposeShowcaseFit: (() => void) | undefined;
-
-  /** Tamanho da mídia: o do catálogo quando há; senão, o do arquivo depois de carregar. */
-  function mediaSize(box: HTMLElement): Size | null {
-    const width = Number(box.dataset.mediaWidth);
-    const height = Number(box.dataset.mediaHeight);
-    if (width > 0 && height > 0) {
-      return { width, height };
-    }
-    const video = box.querySelector('video');
-    if (video) {
-      return { width: video.videoWidth, height: video.videoHeight };
-    }
-    const img = box.querySelector('img');
-    return img ? { width: img.naturalWidth, height: img.naturalHeight } : null;
-  }
-
-  function updateFit(box: HTMLElement) {
-    const media = mediaSize(box);
-    const fit = media
-      ? showcaseMediaFit(media, { width: box.clientWidth, height: box.clientHeight })
-      : 'contain';
-    if (box.dataset.fit !== fit) {
-      box.dataset.fit = fit;
-    }
-  }
-
-  /**
-   * Enquadramento (#391): roda com e sem `prefers-reduced-motion`, fora da init das animações (que
-   * retorna cedo com movimento reduzido). Um `ResizeObserver` recalcula quando a caixa muda
-   * (janela, rotação, `dvh` da barra do celular); `load`/`loadedmetadata` (que não borbulham, daí a
-   * captura na raiz) cobrem a mídia sem tamanho no catálogo.
-   *
-   * O fundo desfocado da mídia contida (#528) nasce aqui também: a miniatura é desenhada uma vez,
-   * no `load` da imagem ou do GIF e, no vídeo, num `timeupdate` depois de ele tocar um pouco.
-   */
-  function initShowcaseFit() {
-    disposeShowcaseFit?.();
-
-    const root = document.querySelector('.showcase-layout');
-    if (!(root instanceof HTMLElement)) {
-      return;
-    }
-    const boxes = root.querySelectorAll<HTMLElement>('.showcase-media');
-    if (boxes.length === 0) {
-      return;
-    }
-
-    // O fundo desfocado (#528) não é redesenhado no resize: o desfoque gravado vale para a caixa do
-    // momento do desenho (`lib/showcase-backdrop.ts`).
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        updateFit(entry.target as HTMLElement);
-      }
-    });
-    for (const box of boxes) {
-      resizeObserver.observe(box);
-    }
-
-    const onMediaReady = (event: Event) => {
-      const box = event.target instanceof Element ? event.target.closest('.showcase-media') : null;
-      if (box instanceof HTMLElement) {
-        updateFit(box);
-        drawShowcaseBackdrop(box);
-      }
-    };
-    // Vídeo: o quadro sai num `timeupdate` (o 1º quadro costuma ser preto); desenhado, o vídeo
-    // deixa de ser ouvido. Nunca um redesenho por quadro.
-    const videos = root.querySelectorAll('.showcase-media video');
-    const onVideoTime = (event: Event) => {
-      const video = event.currentTarget as HTMLVideoElement;
-      const box = video.closest<HTMLElement>('.showcase-media');
-      if (box && drawShowcaseBackdrop(box)) {
-        video.removeEventListener('timeupdate', onVideoTime);
-      }
-    };
-    for (const video of videos) {
-      video.addEventListener('timeupdate', onVideoTime);
-    }
-    root.addEventListener('load', onMediaReady, true);
-    root.addEventListener('loadedmetadata', onMediaReady, true);
-    // Imagem que carregou antes deste script (cache).
-    for (const box of boxes) {
-      drawShowcaseBackdrop(box);
-    }
-
-    const cleanup = () => {
-      resizeObserver.disconnect();
-      root.removeEventListener('load', onMediaReady, true);
-      root.removeEventListener('loadedmetadata', onMediaReady, true);
-      for (const video of videos) {
-        video.removeEventListener('timeupdate', onVideoTime);
-      }
-      document.removeEventListener('astro:before-swap', cleanup);
-      if (disposeShowcaseFit === cleanup) {
-        disposeShowcaseFit = undefined;
-      }
-    };
-
-    disposeShowcaseFit = cleanup;
-    document.addEventListener('astro:before-swap', cleanup);
-  }
-
-  document.addEventListener('astro:page-load', () => {
-    if (stripLocale(window.location.pathname).startsWith('/showcase/')) {
-      initShowcaseFit();
-      initShowcaseAnimations();
-    }
-  });
-</script>

@@ -14,37 +14,33 @@ interface Props {
 
 const { media, title } = Astro.props;
 const items = media.filter(isVisibleShowcaseItem);
+// A primeira mídia da coluna começa no topo da tela e é o LCP do case (ADR 019): sai `eager` com
+// `fetchpriority="high"`; as outras ficam `lazy`.
+const firstMedia = items.find((item) => item.type !== 'text');
 ---
 
 {
-  items.map((item, index) => {
+  items.map((item) => {
     if (item.type === 'text') {
       return (
-        <section
-          class:list={[
-            'showcase-section',
-            'showcase-section--text',
-            { 'showcase-section--active': index === 0 },
-          ]}
-        >
+        <section class="showcase-item showcase-item--text">
           <ShowcaseText title={item.title} text={item.text} />
         </section>
       );
     }
     const resolvedSrc = resolveMediaUrl(item.src);
+    const isFirst = item === firstMedia;
+    // `width`/`height` do catálogo na própria mídia: com `height: auto`, o navegador reserva a
+    // altura pela proporção antes de carregar (sem salto de layout). Sem as medidas, ela vem do
+    // arquivo quando ele carrega.
     return (
-      <section class:list={['showcase-section', { 'showcase-section--active': index === 0 }]}>
-        <div
-          class="showcase-media"
-          data-fit="contain"
-          data-media-width={item.width}
-          data-media-height={item.height}
-        >
-          {/* Fundo da mídia contida (#528): a miniatura desenhada pelo script do `Showcase`. */}
-          <canvas class="showcase-media__backdrop" aria-hidden="true" />
+      <section class="showcase-item">
+        <div class="showcase-media">
           {item.type === 'video' && (
             <video
               src={resolvedSrc}
+              width={item.width}
+              height={item.height}
               autoplay
               muted
               loop
@@ -53,7 +49,16 @@ const items = media.filter(isVisibleShowcaseItem);
             />
           )}
           {item.type === 'gif' && (
-            <img src={resolvedSrc} alt={title} loading="lazy" class="showcase-media__image" />
+            <img
+              src={resolvedSrc}
+              alt={title}
+              width={item.width}
+              height={item.height}
+              loading={isFirst ? 'eager' : 'lazy'}
+              fetchpriority={isFirst ? 'high' : undefined}
+              decoding="async"
+              class="showcase-media__image"
+            />
           )}
           {item.type === 'image' && (
             <ResponsiveImage
@@ -63,6 +68,8 @@ const items = media.filter(isVisibleShowcaseItem);
               height={item.height}
               ext={showcaseFallbackExt(item.src)}
               formats={item.formats}
+              loading={isFirst ? 'eager' : 'lazy'}
+              fetchpriority={isFirst ? 'high' : undefined}
               class="showcase-media__image"
             />
           )}
@@ -75,67 +82,29 @@ const items = media.filter(isVisibleShowcaseItem);
 <style lang="scss">
   @use '@gabi/styles' as *;
 
-  // Enquadramento (#391, decisão do dono de 12/11/2026): a caixa é a tela inteira, sem margem
-  // (#357). A mídia cobre a caixa (`data-fit="cover"`) quando o corte fica dentro do
-  // `SHOWCASE_COVER_MAX_CROP` (`lib/showcase-fit.ts`); senão, e até a medida chegar, fica contida
-  // (`contain`): inteira e centralizada. Quem decide é o script do `Showcase.astro`.
+  // ADR 019 (#722): a largura define o tamanho. Toda mídia ocupa a largura do case e a altura sai
+  // da proporção dela: nada é cortado, em nenhum eixo, e não sobra área em volta. A mídia mais
+  // estreita que a tela é ampliada até a largura toda; a mais alta que a tela é lida rolando.
   .showcase-media {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     width: 100%;
-    // Altura da tela, não da seção: sem animações a seção tem só `min-height` (rolagem nativa).
-    height: $viewport-height;
-    // Recorta a borda do desfoque, que passa da caixa (#528).
-    overflow: hidden;
 
     &__video,
     &__image {
-      // Por cima do fundo desfocado.
-      position: relative;
       display: block;
       width: 100%;
-      height: 100%;
-      object-fit: contain;
+      height: auto;
     }
 
-    // O <img> de dentro do `ResponsiveImage` vem com `object-fit: cover`. O wrapper é de outro
-    // componente (sem o escopo deste), daí o `:global`; a troca fica só dentro do Showcase.
+    // O `ResponsiveImage` traz caixa própria (`inline-flex`, `height: 100%`) e `object-fit: cover`
+    // no `img`. O wrapper é de outro componente (sem o escopo deste), daí o `:global`; a troca fica
+    // só dentro do Showcase, sem mexer no Acervo nem na Home.
+    :global(.responsive-image-wrapper.showcase-media__image),
+    :global(.responsive-image-wrapper.showcase-media__image picture),
     :global(.responsive-image-wrapper.showcase-media__image img) {
-      object-fit: contain;
-    }
-
-    &__backdrop {
-      display: none;
-    }
-
-    // Mídia contida (#528, decisão do dono de 18/11/2026): a área que sobra mostra a própria mídia,
-    // ampliada e desfocada, sobre preto. O canvas é desenhado uma vez, já desfocado e escurecido
-    // (`lib/showcase-backdrop.ts`); até lá, só o preto. Sem `filter` aqui: no canvas, ele seria
-    // refeito a cada quadro (só o Safari, sem `filter` no contexto 2D, recebe um fixo do script).
-    // Passa `$showcase-backdrop-bleed` da caixa de cada lado (o `BACKDROP_BLEED_PX` do TS), para a
-    // borda borrada ficar fora da tela.
-    &[data-fit='contain'] {
-      background: $color-showcase-media-bg;
-
-      .showcase-media__backdrop {
-        display: block;
-        position: absolute;
-        top: -$showcase-backdrop-bleed;
-        left: -$showcase-backdrop-bleed;
-        width: calc(100% + 2 * #{$showcase-backdrop-bleed});
-        height: calc(100% + 2 * #{$showcase-backdrop-bleed});
-        object-fit: cover;
-      }
-    }
-
-    &[data-fit='cover'] {
-      .showcase-media__video,
-      .showcase-media__image,
-      :global(.responsive-image-wrapper.showcase-media__image img) {
-        object-fit: cover;
-      }
+      display: block;
+      width: 100%;
+      height: auto;
+      object-fit: fill;
     }
   }
 </style>

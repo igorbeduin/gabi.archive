@@ -2,6 +2,8 @@
 
 **Status:** aceita pelo dono (12/11/2026, comentário na #348) · Issue: #348 · Relacionadas: ADR 005 (contrato do Showcase), ADR 010 (banco de mídia no R2), ADR 013 (campos traduzíveis), #357 (seções do GSAP), #38 e #344 (os textos reais)
 
+> **Superseded em parte pelo [ADR 019](./019-showcase-rolagem-continua.md) (03/12/2026):** no site, o bloco de texto deixa de ser uma seção própria do Showcase navegada pelo GSAP e vira um item da coluna de rolagem contínua, com a altura do próprio texto, sobre o fundo da página. Deixam de valer, na Decisão, "cada bloco de texto é uma seção própria" e o resto sobre as seções do GSAP (caixa rolável, `justify-content: safe center`, o `Observer` cancelando a roda e o toque, o fundo `#f3f3f3`), e as Atualizações da #370, da #371 e da #477 inteiras (`showcase-text-scroll.ts` foi apagado). O contrato de dados, o admin, o ingest, a #369 e a #385 continuam valendo.
+
 ## Contexto
 
 No Figma, toda página de case tem texto visível entre as mídias: capa → texto → demais mídias na maioria dos cases; A Leste com três blocos intercalados; S2 Studio com um texto e uma ficha técnica com título próprio. O contrato do Showcase (ADR 005, lido do R2 pelo ADR 010) só tinha um `description`, sem posição na página, e ele ia só para o SEO: a página do case não mostrava texto nenhum.

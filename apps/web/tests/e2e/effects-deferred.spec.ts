@@ -65,10 +65,10 @@ test.describe('efeitos depois da primeira pintura (#550)', () => {
       expect(effectsIn(modules)).toEqual([]);
     });
 
-    test('o case só carrega o GSAP da navegação entre seções', async ({ page }) => {
+    test('o case não carrega o GSAP nem módulo de efeito na carga', async ({ page }) => {
       const { modules } = await eagerModules(page, '/showcase/leticia-piercer');
-      // O `Observer` do GSAP é a navegação do Showcase (viewport travada), não um efeito.
-      expect(effectsIn(modules)).toEqual(['gsap']);
+      // Rolagem nativa contínua (ADR 019, #722): o case não tem mais o `Observer` do GSAP.
+      expect(effectsIn(modules)).toEqual([]);
     });
   });
 

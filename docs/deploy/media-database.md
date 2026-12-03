@@ -30,7 +30,7 @@ Ambas ficam na raiz do repositório e **não** são versionadas. Para apontar pa
 projetos/
   01-Langart/
     capa.jpg                 # fundo de hover da listagem
-    01-cartao.png            # seções da página /showcase/langart, em ordem
+    01-cartao.png            # mídias da página /showcase/langart, em ordem
     02-papelaria.png
     projeto.json             # opcional
   02-Leticila Piercer/

@@ -6,7 +6,7 @@ Este arquivo vale para qualquer agente ou pessoa que edite este repositório. `C
 
 Portfólio de uma designer (`apps/web`, Worker SSR que lê o banco do R2 a cada requisição, ADR 011) e um painel de mídia separado (`apps/admin`), no mesmo git. Sem backend de autenticação próprio: o login do painel é **Cloudflare Access + Google** na origem `gabi-archive-admin.pages.dev`, não código Astro. A experiência do site público depende de duas coisas frágeis e fáceis de quebrar sem perceber:
 
-1. **A viewport é travada** (`100vw` × `100dvh`, `overflow: hidden`). A navegação por intenção de scroll usa o `Observer` do GSAP: no **Showcase**, entre seções de mídia; no **Acervo**, para scroll horizontal **finito** (sem loop). Com `prefers-reduced-motion`, Showcase e Acervo caem em rolagem nativa.
+1. **A viewport é travada** (`100vw` × `100dvh`, `overflow: hidden`). A navegação por intenção de scroll usa o `Observer` do GSAP no **Acervo**, para scroll horizontal **finito** (sem loop); com `prefers-reduced-motion`, o Acervo cai em rolagem nativa. O **Showcase** é a exceção dentro da viewport travada: o case é um contêiner de rolagem vertical nativa e contínua, sem GSAP nem script ([ADR 019](./docs/architecture/019-showcase-rolagem-continua.md)).
 2. **A navegação usa View Transitions** (`ClientRouter`). A página não recarrega, então **instâncias de GSAP e listeners sobrevivem à troca de rota se não forem destruídos**.
 
 Antes de mexer em qualquer coisa relacionada a animação, mídia ou navegação, leia o [ADR 002](./docs/architecture/002-component-architecture.md) e o [ADR 003](./docs/architecture/003-gsap-video-hover-race-conditions.md).
@@ -76,7 +76,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 
 ### Ciclo de vida do GSAP
 
-Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa limpar no `astro:before-swap`. O padrão vigente é **listener colocalizado** no próprio componente (`Showcase.astro`, `Archive.astro`):
+Qualquer código **não persistente** que crie um `Observer`, uma timeline ou um tween precisa limpar no `astro:before-swap`. O padrão vigente é **listener colocalizado** no próprio componente (ex.: `Archive.astro`):
 
 ```js
 const cleanup = () => {
@@ -169,7 +169,7 @@ Invariantes que não se negociam. Mudá-las exige um ADR mergeado por humano. Te
 - Domínio e glossário → `CONTEXT.md` e `docs/agents/domain.md`
 - Índice curto do repo (não é backlog) → `PROJECT_HUB.md`
 - Backlog antigo congelado → `docs/history/milestones-archive.md`
-- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 018)
+- Decisões de arquitetura → `docs/architecture/` (ADRs 001 a 019)
 - Invariantes de segurança → seção "Segurança" acima ([ADR 016](./docs/architecture/016-invariantes-de-seguranca.md))
 - Specs históricas → `docs/specs/milestone-{2..6}/`, `milestone-9/`
 - Auditoria visual mockup × browser → `docs/specs/milestone-6/`

@@ -23,14 +23,9 @@ $nav-drawer-current-scale: 1.2;
 // Bandejas do /colagens (#273): o mesmo rosa do "About me" do menu da Home
 // (`apps/web/src/lib/home-nav.ts`, #267).
 $colagens-tray: #f795e6;
-// Bloco de texto do case (#348): fundo cinza claro do Figma (#f3f3f3).
-$color-showcase-text-bg: #f3f3f3;
-// Atrás da mídia contida do case (#528): o preto sob a mídia desfocada, que também aparece antes
-// de a miniatura existir. O cinza da página nunca aparece em volta de mídia.
-$color-showcase-media-bg: #000000;
-// O canvas desfocado passa a caixa da mídia contida nesta medida de cada lado (#528), para a borda
-// borrada ficar fora da tela. É o `BACKDROP_BLEED_PX` de `apps/web/src/lib/showcase-backdrop.ts`.
-$showcase-backdrop-bleed: 80px;
+// Vão entre os itens do case (#722, ADR 019): o da página S2 Studio no Figma. ESTIMATIVA lida do
+// print (~24 px num quadro de 1920 = 1,25% da largura), a trocar pelo valor do Figma.
+$showcase-media-gap: clamp(8px, 1.25vw, 24px);
 
 // --- Espaçamento e Layout ---
 $viewport-width:  100vw;

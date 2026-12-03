@@ -3,13 +3,14 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
+import { ADMIN_PRODUCTION_ORIGIN } from '../../packages/catalog/src/cloudflare-account.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const stylesDir = path.resolve(__dirname, '../../packages/styles');
 const adminStylesDir = path.resolve(__dirname, 'src/styles');
 
 export default defineConfig({
-  site: 'https://gabi-archive-admin.pages.dev',
+  site: ADMIN_PRODUCTION_ORIGIN,
   server: {
     port: 4322,
   },

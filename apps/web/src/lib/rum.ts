@@ -148,12 +148,35 @@ function sliceWhole(text: string, max: number): string {
  */
 const INVISIBLE = /[^\P{C}\s]|[\p{DI}\u2800]/gu;
 
+/** O que o NFKC leva a `@` (`＠`, `﹫`) conta como `@`, porque o corte vem antes do NFKC. */
+const AT_SIGN = /[@\uFF20\uFE6B]/;
+const TERM_CHAR = /[^\s@\uFF20\uFE6B]/;
+
 /**
- * O último termo do corte, com a parte local antes de um `@` espaçado (`maria @`, `maria @ x`).
- * Conta como `@` o que o NFKC leva a ele (`＠`, `﹫`), porque o corte vem antes do NFKC. Cada `@`
- * entra numa só repetição, sem espaço depois dele: sem caminhos ambíguos no retrocesso.
+ * Onde começa o último termo do corte, com a parte local antes de um `@` espaçado (`maria @`,
+ * `maria @ x`). Equivale a tirar, do fim para o começo, espaços, um termo e cada `@` com os
+ * espaços e o termo antes dele.
+ *
+ * Passada única de trás para a frente (#645): a expressão de antes não tinha âncora no início e,
+ * em 512 caracteres, custava ~1,8 ms por mensagem (~80 % da `normalizeErrorMessage`). No Worker a
+ * mensagem tem até 120 caracteres, mas o NFKC a alonga (`ﷺ` vira 15) e um beacon traz até 24.
  */
-const TRAILING_TERM = /[^\s@\uFF20\uFE6B]*(?:\s*[@\uFF20\uFE6B][^\s@\uFF20\uFE6B]*)*\s*$/;
+export function trailingTermStart(text: string): number {
+  let start = text.length;
+  const skipBack = (chars: RegExp) => {
+    while (start > 0 && chars.test(text[start - 1])) {
+      start -= 1;
+    }
+  };
+  skipBack(/\s/);
+  skipBack(TERM_CHAR);
+  while (start > 0 && AT_SIGN.test(text[start - 1])) {
+    start -= 1;
+    skipBack(/\s/);
+    skipBack(TERM_CHAR);
+  }
+  return start;
+}
 
 /**
  * Corta a entrada em `RUM_MESSAGE_INPUT_MAX` sem deixar um termo pela metade no fim: o resto de
@@ -171,7 +194,7 @@ function clipInput(message: string): string {
   const atSign = /\s*[@\uFF20\uFE6B]/y;
   atSign.lastIndex = RUM_MESSAGE_INPUT_MAX;
   const endsTerm = /\s/.test(message[RUM_MESSAGE_INPUT_MAX]) && !atSign.test(message);
-  return endsTerm ? head : head.replace(TRAILING_TERM, '');
+  return endsTerm ? head : head.slice(0, trailingTermStart(head));
 }
 
 /**

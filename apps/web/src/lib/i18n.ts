@@ -36,12 +36,19 @@ export function localeFromPath(pathname: string): Locale {
   return pathname === EN_PREFIX || pathname.startsWith(`${EN_PREFIX}/`) ? 'en' : 'pt';
 }
 
-/** Path without the locale prefix: `/en/about` → `/about`, `/en` → `/`. */
+/** Duas barras ou mais no começo do caminho. Âncora no início: linear em qualquer entrada. */
+const LEADING_SLASHES = /^\/{2,}/;
+
+/**
+ * Caminho sem o prefixo do idioma: `/en/about` → `/about`, `/en` → `/`.
+ *
+ * As barras repetidas do começo viram uma só (#558): `/en//host` daria `//host`, que num `href` ou
+ * num `Location` é outro site. O servidor já recebe o caminho com as barras juntas (Astro); no
+ * navegador, o `window.location.pathname` as mantém.
+ */
 export function stripLocale(pathname: string): string {
-  if (localeFromPath(pathname) === 'pt') {
-    return pathname || '/';
-  }
-  return pathname.slice(EN_PREFIX.length) || '/';
+  const path = localeFromPath(pathname) === 'pt' ? pathname : pathname.slice(EN_PREFIX.length);
+  return path.replace(LEADING_SLASHES, '/') || '/';
 }
 
 /** Same page in `locale`: `localizePath('/about', 'en')` → `/en/about`. */

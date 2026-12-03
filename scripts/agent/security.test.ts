@@ -1114,6 +1114,9 @@ describe('configuração de conta é merge do dono (#297)', () => {
     }
     expect(DEPLOY_FILES).toContain('scripts/ci/promote.mjs');
     expect(DEPLOY_FILES).toContain('.github/workflows/promote.yml');
+    // O módulo dos valores da conta (#680): mudá-lo muda a promoção, o admin e a allowlist.
+    expect(DEPLOY_FILES).toContain('packages/catalog/src/cloudflare-account.ts');
+    expect(inPerimeter('packages/catalog/src/cloudflare-account.ts')).toBe(true);
     // O promote.mjs e o promote.yml são perímetro: review de segurança completo.
     expect(inPerimeter('scripts/ci/promote.mjs')).toBe(true);
     expect(inPerimeter('.github/workflows/promote.yml')).toBe(true);

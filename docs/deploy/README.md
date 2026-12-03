@@ -14,6 +14,8 @@ Estado conferido em 11/11/2026 (`wrangler pages project list`, `wrangler deploym
 | **Admin, beta** | O mesmo projeto Pages, branch `beta` (preview; ADR 018, D2); grava no bucket de produção (D3, com o aviso da #517) | `https://beta.gabi-archive-admin.pages.dev/admin` | o mesmo | GitHub Actions → `deploy-admin.yml` ("Deploy admin (beta)") → `npm run pages:deploy:beta -w @gabi/admin` (`astro build` + `wrangler pages deploy dist --branch=beta`) |
 | **Banco + mídia** | Bucket R2 `gabi-archive-media` | Leitura pública por `https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` | — | Escrito só pelo admin (e pelo `db:ingest --push`). Ver [`media-database.md`](./media-database.md), seção "Configuração do bucket"; domínio próprio na #97 (o lançamento de 27/11/2026 foi sem ele) |
 
+Os valores da conta (Account ID, hosts, team e AUD do Access, `r2.dev`) moram num módulo só; a lista de onde cada um está escrito fica em [`valores-da-conta.md`](./valores-da-conta.md) (#680).
+
 O site de produção é **público** desde o lançamento, em 27/11/2026 (ainda sem o domínio próprio, #97). Ficam atrás do **Cloudflare Access** (Zero Trust, policy `Igor + Gabi`) o admin, sempre ([`cloudflare-access-admin.md`](./cloudflare-access-admin.md)), e o beta e as URLs de versão do site (`*-gabi-archive.beduinigor.workers.dev`), **também depois do lançamento** ([`cloudflare-access-web.md`](./cloudflare-access-web.md); invariante 2).
 
 ## Quando publica

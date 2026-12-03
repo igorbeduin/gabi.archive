@@ -1,4 +1,5 @@
 ---
+import { adminPathOf } from '@lib/admin-path';
 import { publicHref } from '@lib/public-site';
 
 interface Props {
@@ -7,7 +8,7 @@ interface Props {
 }
 
 const { guides = false } = Astro.props;
-const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const path = adminPathOf(Astro.url.pathname);
 const siteHref = publicHref('/');
 
 interface NavItem {

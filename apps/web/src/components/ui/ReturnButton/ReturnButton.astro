@@ -42,9 +42,9 @@ const rest = label.slice(1);
         // Toque: centrado na seta, o alvo de 44 px cobriria o do idioma. Ele
         // avança 10 px no vão de 12 px (o link do globo tem 40 px ou mais, então
         // o alvo dele ocupa no máximo os 2 px que sobram) e cresce o resto para
-        // a esquerda. Medido em 320 px no Chromium: o alvo começa 4,5 px depois
-        // da área reservada da flor com as fontes do site e 1,2 px com a de
-        // fallback.
+        // a esquerda. Medido em 320 px no Chromium: o alvo começa 4,4 px depois
+        // da área reservada da flor, em qualquer fonte (a seta é desenho e a
+        // sigla do idioma tem largura fixa, `$corner-locale-code-width`, #689).
         @media (pointer: coarse) {
             &::after {
                 left: auto;

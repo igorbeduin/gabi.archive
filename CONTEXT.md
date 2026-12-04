@@ -49,6 +49,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Dynamic Title**: primeira letra em fonte pixelada, restante na fonte base. Código: `DynamicTitle`.
 - **Background Player**: camada de mídia em tela cheia no hover das listagens. Código: `GlobalBackgroundMedia` (persistido como `global-video-player`). O meio atual é imagem/GIF em `<img>`. Ver ADR 007.
 - **Hover Area / Trigger**: textos que ativam o Background Player. Código: `VideoHoverTrigger`.
+- **Brilhinhos**: as estrelinhas que saem do cursor (rastro, em todas as rotas) e do scroll da Home (balanço do chaveiro e giro da estrelinha). Desde a #701, todas são estrelas de quatro pontas no rosa do conjunto (`$color-bg-pink`), devagar e em pouca quantidade; com `prefers-reduced-motion`, não aparecem. Código: `PixelTrailLayer` (camada global persistida) e `lib/pixel-trail.ts` (`emitFromElement` para as explosões).
 - **Viewport travado**: `100vw` × `100dvh` com `overflow: hidden`, no `Layout.astro`. Usa `dvh`, não `vh`.
 
 ### Banco de mídia (ADR 010, ADR 011, ADR 013)

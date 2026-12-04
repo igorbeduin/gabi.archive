@@ -1,6 +1,7 @@
 ---
 /**
- * Camada global do rastro de pixels (todas as rotas).
+ * Camada global dos brilhinhos (todas as rotas): o rastro do cursor e as explosões do scroll da
+ * Home, em estrelas de quatro pontas no rosa do conjunto (#701, `lib/pixel-trail.ts`).
  * `transition:persist` — inicializa uma vez; não destrói no swap.
  */
 ---
@@ -14,7 +15,12 @@
 </div>
 
 <style lang="scss">
+  @use '@gabi/styles' as *;
+
   .pixel-trail-layer {
+    // Cor das estrelas, lida pelo canvas na criação (#701): o rosa do conjunto (segue a #702).
+    --pixel-trail-color: #{$color-bg-pink};
+
     position: fixed;
     inset: 0;
     // Acima do conteúdo visual, abaixo do nav (1000); nunca captura input.

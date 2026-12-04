@@ -23,10 +23,10 @@ export const ROTATE_ON_SCROLL_DEFAULTS = {
    */
   pixelTrailEveryDegrees: 6,
   /**
-   * Particles per PixelTrail burst when `pixelTrail` is on.
-   * Keep in sync with `PIXEL_TRAIL_SCROLL_BURST.count` in `lib/pixel-trail`.
+   * Estrelas por explosão da trilha quando `pixelTrail` está ligado. Manter igual a
+   * `PIXEL_TRAIL_SCROLL_BURST.count` em `lib/pixel-trail` (era 16; 6 desde a #701).
    */
-  pixelTrailCount: 16,
+  pixelTrailCount: 6,
 } as const;
 
 /**

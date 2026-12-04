@@ -12,9 +12,10 @@
  * (1080 / 117 × 63,5): sai em WebP de 587 e 1080 px (1x e 2x, o 2x limitado ao
  * original, #546), com o `sizes` da escala da Home.
  *
- * `pixelTrail` — scroll bursts while spinning. Star knobs are sparser than the
- * shared RotateOnScroll defaults (every 6° × count 16): every 30° × count 3
- * → ~(6/30)×(3/16) ≈ 3.75% of baseline particles (~96% fewer).
+ * `pixelTrail` — explosões de brilhinhos enquanto gira. Mais esparsas que o padrão do
+ * RotateOnScroll (a cada 6° × 6 estrelas, #701): a cada 30° × 3 estrelas → (6/30)×(3/6) = 10%
+ * das estrelas do padrão. Os brilhinhos são as estrelas rosa de quatro pontas da trilha global
+ * (#701); a imagem da estrelinha não muda.
  */
 import RotateOnScroll from '@ui/RotateOnScroll/RotateOnScroll.astro';
 import { homeImageSizes } from '../HomeSection/home-fit';

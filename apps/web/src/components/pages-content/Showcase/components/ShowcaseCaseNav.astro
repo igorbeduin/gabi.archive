@@ -1,0 +1,150 @@
+---
+/**
+ * Navegação do fim do case (#724, ADR 019): os nomes dos cases da mesma lista do case aberto
+ * (Branding ou Trabalhos), lado a lado, na ordem da lista, como no fim da página S2 Studio do
+ * Figma ("01. Lang'Art   02. Leticila Piercing   [03. s2 studio]").
+ *
+ * A lista e a ordem vêm do manifesto da Directory do R2, o mesmo que `/branding` e `/trabalhos`
+ * mostram (`listDirectoryEntries`): títulos, slugs e numeração iguais aos da lista. Quem lê o
+ * manifesto é a página do case (`pages/showcase/[slug].astro` e o par em `en/`), no frontmatter,
+ * antes de a resposta começar: um manifesto que falha ou é inválido vira o 503 do middleware
+ * (ADR 011), não uma página 200 cortada no meio do stream. Este componente não lê o banco.
+ *
+ * O case atual, quando está na lista, tem a moldura fina, sem fundo, e não é link
+ * (`aria-current="page"` num `<span>`, como o item atual do menu, #548); os outros não têm borda nem
+ * fundo. Um case que não está na lista da própria categoria mostra a lista sem item atual (todos
+ * links). HTML e CSS só: o case continua sem script próprio (ADR 019).
+ *
+ * O número fica fora do nome acessível (`aria-hidden`), como nas listas (`ProjectCard`): a lista
+ * ordenada já diz a posição ao leitor de tela.
+ */
+import type { DirectoryEntry, ResolvedShowcaseCase } from '@gabi/catalog';
+import { localizePath, ui } from '@lib/i18n';
+
+interface Props {
+  caseData: Pick<ResolvedShowcaseCase, 'slug' | 'category'>;
+  /** Os cases da lista da categoria do case, na ordem do manifesto (lidos pela página). */
+  entries: DirectoryEntry[];
+}
+
+const { caseData, entries } = Astro.props;
+const locale = Astro.locals.locale;
+// Sem outro case para onde ir, a navegação não aparece.
+const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
+---
+
+{
+  hasOtherCase && (
+    <nav class="showcase-case-nav" aria-label={ui(locale).directory[caseData.category]}>
+      <ol class="showcase-case-nav__list" role="list">
+        {entries.map((entry, i) => {
+          const number = `${String(i + 1).padStart(2, '0')}.`;
+          return (
+            <li class="showcase-case-nav__item">
+              {entry.slug === caseData.slug ? (
+                <span class="showcase-case-nav__name showcase-case-nav__name--current" aria-current="page">
+                  <span aria-hidden="true">{`${number} `}</span>
+                  {entry.title}
+                </span>
+              ) : (
+                <a class="showcase-case-nav__name" href={localizePath(`/showcase/${entry.slug}`, locale)}>
+                  <span aria-hidden="true">{`${number} `}</span>
+                  {entry.title}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  )
+}
+
+<style lang="scss">
+  @use '@gabi/styles' as *;
+
+  // Medidas do desktop em px do quadro de 1920 do Figma (`figma-u`), ESTIMADAS do print do fim da
+  // S2 Studio anexado à #724 (1291 px de largura para o quadro inteiro: 1 px do print = 1,49 do
+  // quadro; o mesmo recorte e a mesma escala da #722 e do ADR 019):
+  //
+  // - Letra de 62: algarismos de ~44,6 de altura (30 px do print) na Archivo Narrow (0,71 em; a lista
+  //   tem 41 para a letra de 58 e o ano 45,6 para a de 64, `_directory-list.scss`).
+  // - Os três nomes numa linha, o primeiro na margem esquerda e o último na direita, com a sobra
+  //   dividida entre eles (`space-between`): caixa do primeiro a ~54 da borda esquerda (fica a margem
+  //   de 55 das listas) e a moldura do último a ~65 da direita, como no print.
+  // - Moldura de ~1,5 (1 px do print) na cor do texto, ~100 de altura (67 px do print), com ~15 de
+  //   folga do lado do texto. Todos os nomes têm a mesma caixa (borda transparente nos outros): o
+  //   atual não anda nem muda de tamanho.
+  // - Topo da moldura a ~65 do fim da última mídia (44 px do print; 14,5 px no print da página
+  //   inteira, 430 px para 1920) e outros ~65 da moldura ao fim da página. O vão da coluna
+  //   (`$showcase-media-gap`, ADR 019) entra nesses 65 de cima.
+  //
+  // `--u` aqui é a largura (100vw / 1920), não o `figma-frame` (a menor razão entre largura e
+  // altura): a página do case é um quadro de 1920 de largura e altura livre, e as mídias e o vão
+  // acompanham só a largura.
+
+  .showcase-case-nav {
+    padding: 1.5rem $gutter 2.5rem;
+    color: $color-text-dark;
+    font-family: $font-display;
+    font-weight: 400;
+    font-size: $text-xl;
+    line-height: 1;
+    letter-spacing: $letter-spacing-body;
+  }
+
+  // Os nomes quebram em quantas linhas precisarem, sem passar da tela.
+  .showcase-case-nav__list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .showcase-case-nav__item {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .showcase-case-nav__name {
+    display: block;
+    padding: 0.3em 0.25em;
+    border: 1px solid transparent;
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+
+    &--current {
+      border-color: currentColor;
+    }
+  }
+
+  // Hover mínimo: só o sublinhado, sem caixa nem cor (a caixinha rosa saiu na reunião, #724).
+  a.showcase-case-nav__name:hover {
+    text-decoration: underline;
+    text-decoration-thickness: max(1px, 0.04em);
+    text-underline-offset: 0.12em;
+  }
+
+  @media (min-width: #{$bp-desktop + 1px}) {
+    .showcase-case-nav {
+      --u: calc(100vw / 1920);
+      padding: calc(#{figma-u(65)} - #{$showcase-media-gap}) figma-u(65) figma-u(65) figma-u(55);
+      font-size: figma-u(62);
+    }
+
+    // Lista com muitos cases ou nomes longos: quebra em mais linhas, nunca passa da tela.
+    .showcase-case-nav__list {
+      gap: figma-u(24) figma-u(40);
+    }
+
+    .showcase-case-nav__name {
+      padding: figma-u(18) figma-u(15);
+      border-width: max(1px, #{figma-u(1.5)});
+    }
+  }
+</style>

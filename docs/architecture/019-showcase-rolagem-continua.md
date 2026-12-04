@@ -90,6 +90,8 @@ Mudar o vão = mudar só esta linha. O `clamp` mantém a proporção do Figma en
 
 Hoje não há nada depois do último item. A navegação para os outros cases da mesma lista (#724) entra como o último bloco da coluna, depois do mesmo `$showcase-media-gap`, em HTML comum (links), alcançável por Tab. Este ADR só reserva o lugar; o desenho é da #724.
 
+**Atualização (#724, 03/12/2026):** o desenho entrou em `ShowcaseCaseNav.astro`, como no fim da S2 Studio do Figma: um `<nav>` nomeado pela lista (`ui().directory`, "Cases de Branding" / "Trabalhos selecionados") com uma lista ordenada dos cases da lista do case (`category`), na ordem do manifesto da Directory lido na requisição (`listDirectoryEntries`, o mesmo de `/branding` e `/trabalhos`; uma leitura a mais do R2 por página de case, memorizada na requisição, feita no frontmatter da página do case, antes de a resposta começar, para que uma falha ou um manifesto inválido virem o 503 do middleware e não uma página 200 cortada) e numerados "01."; o atual é um `<span aria-current="page">` com moldura fina na cor do texto e sem fundo, os outros são links sem borda nem fundo (no hover, só o sublinhado). Um case que não está na lista da própria categoria mostra essa lista sem item atual (todos os nomes são links). Sem outro case na lista, a navegação não aparece. Continua sem script.
+
 ### Movimento reduzido
 
 Nada no case anima: com ou sem `prefers-reduced-motion` a página é a mesma. Os vídeos continuam com `autoplay muted loop playsinline` nos dois modos, como hoje (mudar isso é outra decisão).

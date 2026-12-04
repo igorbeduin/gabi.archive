@@ -8,16 +8,20 @@
  *
  * Acessibilidade: a raiz é uma região nomeada pelo título do case e focável (`tabindex="0"`); com o
  * foco nela, setas, PageUp/PageDown, espaço, Home e End rolam pelo próprio navegador. Nada move o
- * foco por script.
+ * foco por script. No fim da coluna, a navegação para os outros cases da mesma lista (#724) entra na
+ * ordem do Tab depois da raiz.
  */
-import type { ResolvedShowcaseCase } from '@gabi/catalog';
+import type { DirectoryEntry, ResolvedShowcaseCase } from '@gabi/catalog';
+import ShowcaseCaseNav from './components/ShowcaseCaseNav.astro';
 import ShowcaseMedia from './components/ShowcaseMedia.astro';
 
 interface Props {
   caseData: ResolvedShowcaseCase;
+  /** Os cases da lista da categoria do case (#724), lidos pela página antes da resposta. */
+  listEntries: DirectoryEntry[];
 }
 
-const { caseData } = Astro.props;
+const { caseData, listEntries } = Astro.props;
 ---
 
 <div class="showcase-layout" tabindex="0" role="region" aria-label={caseData.title}>
@@ -31,6 +35,8 @@ const { caseData } = Astro.props;
 
   <div class="showcase-layout__items">
     <ShowcaseMedia media={caseData.media} title={caseData.title} />
+    {/* Último bloco da coluna, depois do mesmo vão (#724, ADR 019): os outros cases da lista. */}
+    <ShowcaseCaseNav caseData={caseData} entries={listEntries} />
   </div>
 </div>
 

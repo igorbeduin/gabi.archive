@@ -14,12 +14,12 @@ const INK = 'rgb(26, 26, 26)';
 
 /** Halo de cada seção = `haloColor` do menu da Home do site (`apps/web/src/lib/home-nav.ts`). */
 const SECTION_COLOR = {
-  archive: 'rgb(55, 149, 240)', // #3795f0
-  colagens: 'rgb(255, 176, 124)', // #ffb07c
-  branding: 'rgb(248, 230, 138)', // #f8e68a
-  trabalhos: 'rgb(146, 232, 169)', // #92e8a9
-  music: 'rgb(75, 240, 246)', // #4bf0f6 (o `contato` do site)
-  site: 'rgb(247, 149, 230)', // #f795e6 (o `about` do site)
+  archive: 'rgb(213, 211, 229)', // #d5d3e5 lilás (#702)
+  colagens: 'rgb(232, 209, 230)', // #e8d1e6 rosa lavado
+  branding: 'rgb(174, 144, 186)', // #ae90ba roxinho
+  trabalhos: 'rgb(149, 183, 183)', // #95b7b7 verde escuro
+  music: 'rgb(188, 202, 203)', // #bccacb verde clarinho (o `contato` do site)
+  site: 'rgb(255, 198, 247)', // #ffc6f7 rosa (o `about` do site)
   limpeza: 'rgb(201, 201, 196)', // #c9c9c4 (neutro)
 } as const;
 

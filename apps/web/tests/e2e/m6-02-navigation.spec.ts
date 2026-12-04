@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/test';
  * rosa do About. O item atual tem a outra cor e fica 120% maior; no Contato (`black`), halo
  * preto e letra rosa. A 404 (`dark`) não tem item atual.
  */
-const PINK = { hex: '#ffc6f8', rgb: 'rgb(255, 198, 248)' };
+const PINK = { hex: '#ffc6f7', rgb: 'rgb(255, 198, 247)' };
 const SITE_WHITE = { hex: '#f2f2f2', rgb: 'rgb(242, 242, 242)' };
 const BLACK = { hex: '#000000', rgb: 'rgb(0, 0, 0)' };
 /** Tinta dos rótulos (`$color-text-dark`). */

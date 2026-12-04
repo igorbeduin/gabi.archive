@@ -65,7 +65,7 @@ test.describe('Lightbox com auxiliares e descrição (#417)', () => {
       'Cartaz para a exposição In Bloom.\nImpressão em risografia, duas cores.'
     );
     await expect(description).toHaveCSS('white-space', 'pre-line');
-    await expect(caption).toHaveCSS('background-color', 'rgb(255, 198, 248)');
+    await expect(caption).toHaveCSS('background-color', 'rgb(255, 198, 247)');
     // Mede depois da carga: o fixture serve um PNG quadrado, que muda a altura da peça.
     await expect
       .poll(() =>
@@ -89,7 +89,7 @@ test.describe('Lightbox com auxiliares e descrição (#417)', () => {
       color: getComputedStyle(el).scrollbarColor,
     }));
     expect(scrollbar.width).toBe('17px');
-    expect(scrollbar.thumb).toBe('rgb(255, 198, 248)');
+    expect(scrollbar.thumb).toBe('rgb(255, 198, 247)');
     // O `scrollbar-color` não pode valer no Chromium: ele trocaria a barra desenhada.
     expect(scrollbar.color).toBe('auto');
 

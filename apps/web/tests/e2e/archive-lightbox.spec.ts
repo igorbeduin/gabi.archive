@@ -28,8 +28,8 @@ test.describe('Archive lightbox', () => {
     const caption = dialog.locator('[data-archive-lightbox-caption]');
     await expect(caption).toBeVisible();
     const captionBg = await caption.evaluate((el) => getComputedStyle(el).backgroundColor);
-    // $color-bg-pink: #ffc6f8
-    expect(captionBg).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
+    // $color-bg-pink: #ffc6f7
+    expect(captionBg).toMatch(/rgb\(\s*255,\s*198,\s*247\s*\)/);
 
     const title = dialog.locator('[data-archive-lightbox-title]');
     await expect(title).toHaveText(expectedTitle);

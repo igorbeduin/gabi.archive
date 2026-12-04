@@ -117,7 +117,7 @@ do Lighthouse 13 (até 2/12 byte por pixel, com 4 KiB de folga; o teste
 | `estrelinha.png` (1080 × 1080) | 586,15 | `-587`, `-1080` | sem perda |
 | `estrela.png` (256 × 243), estrela do DESIGNER | 79 | `-80`, `-160` | sem perda |
 | `estrela.png` (256 × 243), estrela do ARTISTA | 73 | `-73`, `-146` | sem perda |
-| `flor-menu.png` (512 × 458) | 120 | `-120`, `-240` | 90 / 100 |
+| `flor-menu.png` (512 × 458; rosa `#ffc6f7` desde a #702) | 120 | `-120`, `-240` | 90 / 100 |
 | `flores-poster.webp` (420 × 525) | 438 | `-420` (mesmo tamanho) | 76 / 100 |
 
 Para refazer uma variante (sharp do `node_modules`, sem rede), em `apps/web`:

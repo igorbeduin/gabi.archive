@@ -129,7 +129,7 @@ export const HOME_SECTION_DEFAULTS: Record<HomeSectionId, HomeSectionRecord> = {
     y: 0,
     width: 1920,
     height: 866,
-    background: '#ffc6f8',
+    background: '#ffc6f7',
   },
   hint: {
     id: 'hint',

@@ -98,8 +98,8 @@ test.describe('Acervo como no Figma (#356)', () => {
         radius: Number.parseFloat(cs.borderRadius),
       };
     });
-    // $color-bg-pink (#ffc6f8), texto preto, cantos retos (#700).
-    expect(style.bg).toMatch(/rgb\(\s*255,\s*198,\s*248\s*\)/);
+    // $color-bg-pink (#ffc6f7), texto preto, cantos retos (#700).
+    expect(style.bg).toMatch(/rgb\(\s*255,\s*198,\s*247\s*\)/);
     expect(style.color).toMatch(/rgb\(\s*26,\s*26,\s*26\s*\)/);
     expect(style.radius).toBe(0);
 

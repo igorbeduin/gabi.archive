@@ -17,14 +17,20 @@ export type HomeNavItem = {
   lang?: 'en';
 };
 
-/** Rota + cor de cada item (cores amostradas da prancha — item 7.30). */
+/**
+ * Rota + cor de cada item: a paleta da Gabi (#702), tons lavados para letra preta. Cada cor fica
+ * na família da que o item tinha (rosa, azul → lilás, verde, ciano → verde clarinho); pêssego e
+ * amarelo, sem par na paleta, levam rosa lavado e roxinho. Os mesmos hex são os tokens
+ * `$color-nav-<chave>` de `packages/styles/_variables.scss` (o About é o `$color-bg-pink`), e o
+ * teste `tests/unit/home-nav-palette.test.ts` compara os dois.
+ */
 const HOME_NAV_ROUTES: ReadonlyArray<{ key: NavKey; href: string; haloColor: string }> = [
-  { key: 'about', href: '/about', haloColor: '#f795e6' },
-  { key: 'archive', href: '/archive', haloColor: '#3795f0' },
-  { key: 'colagens', href: '/colagens', haloColor: '#ffb07c' },
-  { key: 'branding', href: '/branding', haloColor: '#f8e68a' },
-  { key: 'trabalhos', href: '/trabalhos', haloColor: '#92e8a9' },
-  { key: 'contato', href: '/contato', haloColor: '#4bf0f6' },
+  { key: 'about', href: '/about', haloColor: '#ffc6f7' }, // rosa
+  { key: 'archive', href: '/archive', haloColor: '#d5d3e5' }, // lilás
+  { key: 'colagens', href: '/colagens', haloColor: '#e8d1e6' }, // rosa lavado
+  { key: 'branding', href: '/branding', haloColor: '#ae90ba' }, // roxinho
+  { key: 'trabalhos', href: '/trabalhos', haloColor: '#95b7b7' }, // verde escuro
+  { key: 'contato', href: '/contato', haloColor: '#bccacb' }, // verde clarinho
 ];
 
 /** Items da Home no idioma da página: rótulos de `lib/i18n.ts`, URLs com `/en` em EN (#70). */

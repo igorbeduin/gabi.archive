@@ -47,8 +47,9 @@
   background: color-mix(in srgb, var(--admin-section) $admin-mix-row-selected, $admin-sheet);
 }
 
-// O cinza secundário não passa de 4,5:1 sobre a linha marcada do azul do Acervo (4,28:1): nela, ele
-// herda o texto (o `admin-contrast.test.ts` mede).
+// Na linha marcada, o cinza secundário herda o texto. Era o azul do Acervo (4,28:1) que pedia isso;
+// com a paleta lavada (#702) o mais justo é o roxinho do Branding (4,53:1), e a regra fica como
+// folga (o `admin-contrast.test.ts` mede).
 .data-table__row:is(.is-selected, .is-bulk-selected) :is(.data-table__id, .data-table__none) {
   color: inherit;
 }

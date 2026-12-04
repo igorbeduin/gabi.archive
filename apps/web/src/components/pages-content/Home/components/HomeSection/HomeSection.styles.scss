@@ -55,7 +55,7 @@
 }
 
 #home-container[data-debug-active='true'] .home-section {
-  background-color: var(--home-section-bg, #ffc6f8);
+  background-color: var(--home-section-bg, #{$color-bg-pink});
   outline: 1px dashed rgba($color-text-dark, 0.35);
 
   .home-section__drag {
@@ -87,7 +87,7 @@
   padding: 0;
   border: 1px solid $color-text-dark;
   border-radius: 0.25rem;
-  background: rgba(255, 198, 248, 0.95);
+  background: rgba($color-bg-pink, 0.95);
   color: $color-text-dark;
   cursor: var(--cursor-gabi-grab), grab;
   pointer-events: auto;

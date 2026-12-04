@@ -67,12 +67,12 @@ export const Default = {};
 export const CustomItems = {
   args: {
     items: [
-      { href: '/about', label: 'About me', haloColor: '#f795e6' },
-      { href: '/archive', label: 'Archive', haloColor: '#3795f0' },
+      { href: '/about', label: 'About me', haloColor: '#ffc6f7' },
+      { href: '/archive', label: 'Archive', haloColor: '#d5d3e5' },
       {
         href: '/trabalhos',
         label: 'Trabalhos',
-        haloColor: '#92e8a9',
+        haloColor: '#95b7b7',
         stackedLabel: 'Selecionados',
       },
     ],

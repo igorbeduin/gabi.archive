@@ -75,7 +75,7 @@ export const FOUR_POINT_STAR_INNER_RATIO = 0.36;
  * Rosa do conjunto se a camada não tiver `--pixel-trail-color` (o valor de `$color-bg-pink`; o
  * teste unitário compara com o token).
  */
-export const PIXEL_TRAIL_FALLBACK_COLOR = '#ffc6f8';
+export const PIXEL_TRAIL_FALLBACK_COLOR = '#ffc6f7';
 
 /**
  * Degrees of accumulated |rotation| between PixelTrail bursts on

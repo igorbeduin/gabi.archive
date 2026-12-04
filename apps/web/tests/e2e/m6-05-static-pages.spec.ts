@@ -112,7 +112,7 @@ test.describe('Contato simplificada: card "Let’s talk!" (#268)', () => {
     const card = page.locator('.contato-card');
     // Apóstrofo tipográfico, como no PDF (#627).
     await expect(card.locator('h1')).toHaveText('Let’s talk!');
-    await expect(card.locator('h1')).toHaveCSS('color', 'rgb(255, 198, 248)');
+    await expect(card.locator('h1')).toHaveCSS('color', 'rgb(255, 198, 247)');
     await expect(card.locator('.contato-card__link').first()).toBeVisible();
   });
 

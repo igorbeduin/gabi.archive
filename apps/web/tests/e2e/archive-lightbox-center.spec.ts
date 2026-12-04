@@ -307,7 +307,7 @@ test.describe('"x" na caixa rosa no desktop (#480)', () => {
     // O "x" escuro sobre o rosa da caixa.
     const glyph = close.locator('.archive-lightbox__close-glyph');
     await expect(glyph).toHaveCSS('color', 'rgb(26, 26, 26)');
-    await expect(caption).toHaveCSS('background-color', 'rgb(255, 198, 248)');
+    await expect(caption).toHaveCSS('background-color', 'rgb(255, 198, 247)');
 
     await testInfo.attach('x-na-caixa-rosa', {
       body: await page.screenshot({

@@ -38,13 +38,19 @@ function declarations(scss: string): Map<string, string> {
 const shared = declarations(read(sharedVariables));
 const adminTokens = declarations(read(path.join(stylesDir, '_admin-tokens.scss')));
 
+/** Valor de um token de `_variables.scss`, seguindo os apelidos (`$a: $b;`, #702). */
+function sharedValue(name: string): string | undefined {
+  const value = shared.get(name);
+  return value?.startsWith('$') ? sharedValue(value.slice(1)) : value;
+}
+
 /** Valor hex de um token do admin, seguindo `base.$x` até `_variables.scss`. */
 function tokenHex(name: string): string {
   const raw = adminTokens.get(name);
   if (raw === undefined) {
     throw new Error(`token $${name} não existe em _admin-tokens.scss`);
   }
-  const value = raw.startsWith('base.$') ? shared.get(raw.slice('base.$'.length)) : raw;
+  const value = raw.startsWith('base.$') ? sharedValue(raw.slice('base.$'.length)) : raw;
   if (!value || !/^#[0-9a-f]{6}$/i.test(value)) {
     throw new Error(`token $${name} não resolve para um hex de 6 dígitos (${raw})`);
   }
@@ -579,20 +585,19 @@ describe('tema claro do admin: contraste (#378)', () => {
       );
     }
     expect(failures).toEqual([]);
-    expect(contrast(text, tokenHex('admin-section-archive'))).toBeCloseTo(5.57, 1);
+    // A cor mais escura da paleta do menu (#702): o roxinho do Branding.
+    expect(contrast(text, tokenHex('admin-section-branding'))).toBeCloseTo(6.21, 1);
   });
 
-  it('na linha marcada, o cinza secundário herda o texto onde não passa de 4,5:1 (#541)', () => {
+  it('na linha marcada, o cinza secundário passa de 4,5:1 e ainda herda o texto (#541, #702)', () => {
     const selected = mixPercent('admin-mix-row-selected');
-    const failing = SECTION_TOKENS.filter(
-      (name) =>
-        contrast(
-          tokenHex('admin-text-muted'),
-          mix(tokenHex(name), selected, tokenHex('admin-sheet'))
-        ) < 4.5
+    const ratios = SECTION_TOKENS.map((name) =>
+      contrast(tokenHex('admin-text-muted'), mix(tokenHex(name), selected, tokenHex('admin-sheet')))
     );
-    // O azul do Acervo (4,28:1): sem a regra abaixo, o id da peça marcada não passaria.
-    expect(failing).toContain('admin-section-archive');
+    // Com a paleta lavada do menu (#702) todas passam; o roxinho do Branding é o mais justo
+    // (4,53:1). Era o azul do Acervo (4,28:1) que pedia a regra abaixo; ela fica como folga para
+    // uma cor de seção mais escura.
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
     const override = sheetRules.find(
       (rule) =>
         rule.selector.includes('.is-selected') &&

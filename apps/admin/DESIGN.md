@@ -34,16 +34,16 @@ Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do 
 
 ### Cor por seção
 
-Cada tela tem a cor do halo da seção correspondente no menu da Home do site (`haloColor` em `apps/web/src/lib/home-nav.ts`). O token tem o sufixo da chave de lá; o `tests/unit/admin-contrast.test.ts` lê os dois arquivos e falha se divergirem.
+Cada tela tem a cor do halo da seção correspondente no menu da Home do site (`haloColor` em `apps/web/src/lib/home-nav.ts`): a paleta lavada da Gabi (#702), lida dos tokens `$color-nav-<chave>` de `packages/styles/_variables.scss`. O token tem o sufixo da chave de lá; o `tests/unit/admin-contrast.test.ts` lê os dois arquivos e falha se divergirem.
 
 | Tela | `data-section` | Token | Cor | Texto `#1a1a1a` sobre ela |
 | :--- | :--- | :--- | :--- | :--- |
-| Acervo (`/admin`) | `archive` | `$admin-section-archive` | `#3795f0` | 5,57:1 |
-| Colagens | `colagens` | `$admin-section-colagens` | `#ffb07c` | 9,74:1 |
-| Branding | `branding` | `$admin-section-branding` | `#f8e68a` | 13,82:1 |
-| Trabalhos e o case (`/admin/showcase…`) | `trabalhos` | `$admin-section-trabalhos` | `#92e8a9` | 11,88:1 |
-| Música (o `contato` do site) | `music` | `$admin-section-contato` | `#4bf0f6` | 12,51:1 |
-| Sobre e contato (o `about` do site) | `site` | `$admin-section-about` | `#f795e6` | 8,62:1 |
+| Acervo (`/admin`) | `archive` | `$admin-section-archive` | `#d5d3e5` (lilás) | 11,83:1 |
+| Colagens | `colagens` | `$admin-section-colagens` | `#e8d1e6` (rosa lavado) | 12,18:1 |
+| Branding | `branding` | `$admin-section-branding` | `#ae90ba` (roxinho) | 6,21:1 |
+| Trabalhos e o case (`/admin/showcase…`) | `trabalhos` | `$admin-section-trabalhos` | `#95b7b7` (verde escuro) | 8,07:1 |
+| Música (o `contato` do site) | `music` | `$admin-section-contato` | `#bccacb` (verde clarinho) | 10,32:1 |
+| Sobre e contato (o `about` do site) | `site` | `$admin-section-about` | `#ffc6f7` (rosa) | 12,16:1 |
 | Limpeza e Métricas (neutro, não vem do site) | `limpeza` | `$admin-section-neutral` | `#c9c9c4` | 10,47:1 |
 
 O `AdminLayout` põe `data-section` no `<body>` a partir da rota (`src/lib/admin-section.ts`), e o `dashboard.scss` define a cor da tela em `--admin-section` (mapa `$admin-sections`). Cada item do menu recebe a cor da sua seção em `--admin-nav-color`, pelo `data-nav` que ele já tem (Métricas usa a da Limpeza). Misturas sobre a folha (`color-mix` em sRGB): linha da tabela em hover 14%, linha aberta ou marcada 38%, barra de seleção em lote 35%; a fita do modal é a cor a 70% de opacidade.
@@ -69,7 +69,7 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 - **Salvar preto**: fundo `$admin-ink`, texto branco, raio de 2px, a estrela rosa antes do texto, como o botão "contato.exe" do site. Desabilitado, a opacidade de sempre.
 - **Item ativo do menu não depende só da cor:** bold, a estrela preta do site (`/images/estrela.png`, 16 × 15px) à esquerda, o rótulo girado -2deg e `aria-current="page"`. O hover levanta o rótulo 2px, sem transição com `prefers-reduced-motion: reduce`; o item ativo não levanta (fica girado e parado, como no protótipo aprovado: ele já é a tela aberta).
 - Botões, busca e filtros: pílula com traço de 1,5px em `$admin-text`, o texto centrado na altura também no `<label>` que faz de botão ("Enviar faixa", `align-content: center`); Apagar com o traço em `$admin-text-pink`. Filtro ativo do Acervo: fundo na cor da seção, e a contagem herda a cor do texto.
-- Nenhum par texto/fundo abaixo de 4,5:1. O teste `tests/unit/admin-contrast.test.ts` mede cada cor de texto das folhas que o admin carrega (achadas pelas importações a partir das páginas, sem lista fixa, com SCSS aninhado resolvido; #403) contra o fundo em que ela pode cair (`background` ou `background-color`), o texto herdado sobre um bloco que só define o fundo, o texto sobre cada cor de seção e sobre as misturas, e reprova cor literal (hex, `rgb`) fora do arquivo de tokens. O cinza secundário não passa sobre a linha marcada do azul do Acervo (4,28:1): nela, o id da peça e o "—" herdam a cor do texto.
+- Nenhum par texto/fundo abaixo de 4,5:1. O teste `tests/unit/admin-contrast.test.ts` mede cada cor de texto das folhas que o admin carrega (achadas pelas importações a partir das páginas, sem lista fixa, com SCSS aninhado resolvido; #403) contra o fundo em que ela pode cair (`background` ou `background-color`), o texto herdado sobre um bloco que só define o fundo, o texto sobre cada cor de seção e sobre as misturas, e reprova cor literal (hex, `rgb`) fora do arquivo de tokens. Na linha marcada, o id da peça e o "—" herdam a cor do texto: o cinza secundário não passava sobre o antigo azul do Acervo (4,28:1); com a paleta lavada (#702) o mais justo é o roxinho do Branding (4,53:1), e a regra fica como folga.
 - **Envio de arquivo pelo teclado** (#466): o `<input type="file">` fica visível dentro do rótulo (os modais) ou, quando o rótulo é o botão ("Enviar faixa"), com `.visually-hidden`, que continua na ordem do Tab; o contorno do foco passa para o rótulo (`label:has(> .visually-hidden:focus-visible)`). Nunca `display: none` nem `hidden` num campo de arquivo: `tests/unit/file-input-keyboard.test.ts` reprova.
 - **Classes dos campos** (#487): os campos que aparecem em qualquer tela (rótulo, dica, grupo de idiomas e idioma, de `localizedInputs`/`localizedTextareas` em `src/lib/board-ui.ts`) usam `edit-form__label`, `__hint`, `__locales` e `__locale`, no modal e em Sobre e contato; `dialog-form__*` fica só para o que existe só no modal (contagem, prévia, áudio, link, alts de mídia e o próprio `.dialog-form`). `tests/unit/legacy-board-layout.test.ts` reprova o prefixo antigo nos campos comuns.
 - **`:has()` sempre em regra própria:** navegador sem `:has()` descarta a lista inteira, e o minificador funde regras vizinhas com as mesmas declarações. `tests/unit/admin-css-has.test.ts` compila e minifica a folha como o build e reprova lista que mistura `:has()` com seletor sem ele.

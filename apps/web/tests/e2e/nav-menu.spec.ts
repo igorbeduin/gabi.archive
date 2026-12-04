@@ -26,7 +26,7 @@ test.describe('Nav Menu background awareness', () => {
       'filter',
       /url\("?#nav-flower-outline-pink"?\)/
     );
-    expect(await flowerOutlineColor(page)).toBe('#ffc6f8');
+    expect(await flowerOutlineColor(page)).toBe('#ffc6f7');
   });
 
   test('keeps the white outline flower on the dark 404', async ({ page }) => {

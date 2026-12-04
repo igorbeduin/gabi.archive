@@ -66,7 +66,7 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             {[
                 { id: 'nav-flower-outline-dark', color: '#1a1a1a' },
                 { id: 'nav-flower-outline-light', color: '#f5f5f0' },
-                { id: 'nav-flower-outline-pink', color: '#ffc6f8' },
+                { id: 'nav-flower-outline-pink', color: '#ffc6f7' },
             ].map(({ id, color }) => (
                 <filter id={id} x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
                     <feMorphology in="SourceAlpha" operator="erode" radius="2.5" result="inner" />

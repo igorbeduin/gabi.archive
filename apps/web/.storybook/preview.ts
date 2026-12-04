@@ -20,7 +20,7 @@ const preview: Preview = {
       default: 'light',
       options: [
         { name: 'light', value: '#f2f2f2' },
-        { name: 'pink', value: '#ffc6f8' },
+        { name: 'pink', value: '#ffc6f7' },
         { name: 'dark', value: '#0a0a0a' },
       ],
     },

@@ -14,7 +14,7 @@ test.describe('Layout background color per route', () => {
 
     await expect(page.locator('body')).toHaveClass(/bg-pink/);
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'pink');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 198, 248)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 198, 247)');
   });
 
   test('Home page should keep the light background', async ({ page }) => {

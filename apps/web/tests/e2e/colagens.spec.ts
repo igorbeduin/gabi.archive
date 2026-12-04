@@ -505,10 +505,10 @@ test.describe('Colagens playground', () => {
       await expect(tray).toBeVisible();
       await expect(tray).toHaveAttribute('aria-hidden', 'true');
       await expect(tray).toHaveCSS('pointer-events', 'none');
-      // O rosa do "About me" da Home no traço; o corpo é um véu translúcido.
-      await expect(tray).toHaveCSS('border-top-color', 'rgb(247, 149, 230)');
+      // O rosa do "About me" da Home (o rosa da paleta, #702) no traço; o corpo é um véu translúcido.
+      await expect(tray).toHaveCSS('border-top-color', 'rgb(255, 198, 247)');
       const body = await tray.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(body).not.toBe('rgb(247, 149, 230)');
+      expect(body).not.toBe('rgb(255, 198, 247)');
       const box = (await tray.boundingBox()) as Box;
       // Fora da folha: a exportação recorta a folha, então a janela não sai no PNG (#36).
       const outside = side === 'left' ? box.x + box.width < sheet.x : box.x > sheet.x + sheet.width;

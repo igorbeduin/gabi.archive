@@ -95,7 +95,7 @@ export const SharpDilate = {
   args: {
     text: 'Archive',
     size: '3xl',
-    haloColor: '#3795f0',
+    haloColor: '#d5d3e5',
     fillColor: '#1a1a1a',
     haloThickness: 0.36,
     haloSoftness: 0,
@@ -108,7 +108,7 @@ export const SoftRounded = {
   args: {
     text: 'Archive',
     size: '3xl',
-    haloColor: '#3795f0',
+    haloColor: '#d5d3e5',
     fillColor: '#1a1a1a',
     haloThickness: 0.36,
     haloSoftness: 0.12,
@@ -119,21 +119,21 @@ export const SoftRounded = {
 export const MenuPink = {
   args: {
     text: 'About me',
-    haloColor: '#f795e6',
+    haloColor: '#ffc6f7',
   },
 };
 
-export const MenuBlue = {
+export const MenuLilac = {
   args: {
     text: 'Archive',
-    haloColor: '#3795f0',
+    haloColor: '#d5d3e5',
   },
 };
 
-export const MenuYellow = {
+export const MenuPurple = {
   args: {
     text: 'Branding',
-    haloColor: '#f8e68a',
+    haloColor: '#ae90ba',
   },
 };
 
@@ -141,7 +141,7 @@ export const ThickHalo = {
   args: {
     text: 'Contato',
     size: '3xl',
-    haloColor: '#4bf0f6',
+    haloColor: '#bccacb',
     haloThickness: 0.4,
     haloSoftness: 0.07,
   },
@@ -152,7 +152,7 @@ export const PreserveCase = {
     text: 'Fylhas do Dragão',
     size: '3xl',
     preserveCase: true,
-    haloColor: '#92e8a9',
+    haloColor: '#95b7b7',
   },
 };
 

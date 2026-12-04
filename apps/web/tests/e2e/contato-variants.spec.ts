@@ -138,7 +138,7 @@ const center = (quad: Quad): Point => [
   quad.reduce((sum, [, y]) => sum + y, 0) / quad.length,
 ];
 
-const PINK = 'rgb(255, 198, 248)';
+const PINK = 'rgb(255, 198, 247)';
 const WHITE = 'rgb(255, 255, 255)';
 
 function expectNear(actual: number, expected: number, tolerance: number, what: string) {

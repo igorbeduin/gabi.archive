@@ -90,8 +90,8 @@ $beta-badge-min: 349px;
 // do "voltar" (a fileira usa o `$corner-gap`; o selo encurta o vão com margem negativa).
 $beta-badge-font-size-compact: 0.625rem;
 $beta-badge-gap-compact: 0.5rem;
-// Acervo (#356): cantos da etiqueta rosa de ano e título, na grade e no
-// Lightbox (Figma, `image 2`, 135 × 69).
+// Cantos do X rosa de fechar (`close-x-button`, #423). Era também o da etiqueta rosa de ano e
+// título do Acervo (#356), que ficou reta na grade (#700) e no Lightbox (#449).
 $archive-label-radius: 8px;
 // Lado do X rosa de fechar (`close-x-button`, #423); o Lightbox reserva este espaço (#483).
 $close-x-size: 2.25rem;

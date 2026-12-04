@@ -5,8 +5,10 @@ import {
   dbObjectKey,
   isCatalogName,
   isSafeR2ObjectKey,
+  normalizeLocalized,
   parseDatabaseIndex,
   parseSiteConfig,
+  SITE_LOCALIZED_PATHS,
 } from '../src/index';
 
 const index = {
@@ -113,6 +115,59 @@ describe('parseSiteConfig', () => {
       ['link com usuário e porta', { instagram: 'https://x@instagram.com:8443/gabi' }],
     ])('recusa link fora do https ou e-mail inválido: %s', (_case, patch) => {
       expect(() => parseSiteConfig({ ...config, contact: { ...contact, ...patch } })).toThrow();
+    });
+
+    describe('rótulos dos Instagrams e do e-mail (#714)', () => {
+      const labels = {
+        instagramLabel: '@s2gabi',
+        archiveInstagramLabel: { pt: '' },
+        studioInstagramLabel: { pt: 'Estúdio', en: 'Studio' },
+        emailLabel: { pt: '', en: 'Mail' },
+      };
+
+      it('lê os rótulos em PT e EN (ADR 013): texto antigo, { pt } e { pt, en }', () => {
+        expect(parseSiteConfig({ ...config, contact: { ...contact, ...labels } }).contact).toEqual({
+          ...contact,
+          ...labels,
+        });
+      });
+
+      it('são opcionais: o contato de antes deles continua válido e igual, sem rótulo', () => {
+        const parsed = parseSiteConfig({ ...config, contact }).contact;
+        expect(parsed).toStrictEqual(contact);
+        for (const key of Object.keys(labels)) {
+          expect(parsed).not.toHaveProperty(key);
+        }
+      });
+
+      it('o limite de caracteres fica no admin, não no schema (um site.json inválido derruba o site, #475)', () => {
+        const long = 'a'.repeat(40);
+        expect(
+          parseSiteConfig({
+            ...config,
+            contact: { ...contact, emailLabel: { pt: long, en: long } },
+          }).contact?.emailLabel
+        ).toEqual({ pt: long, en: long });
+      });
+
+      it.each([
+        ['número', { instagramLabel: 1 }],
+        ['lista', { emailLabel: ['Mail'] }],
+        ['idioma fora de pt/en', { studioInstagramLabel: { pt: 'a', fr: 'b' } }],
+        ['sem pt', { archiveInstagramLabel: { en: 'Archive' } }],
+        ['HTML como objeto', { emailLabel: { pt: { html: '<b>' } } }],
+      ])('recusa rótulo fora do formato: %s', (_case, patch) => {
+        expect(() => parseSiteConfig({ ...config, contact: { ...contact, ...patch } })).toThrow();
+      });
+
+      it('são campos traduzíveis do site.json: a migração os passa para { pt } e ignora os ausentes', () => {
+        const { document, converted } = normalizeLocalized(
+          { contact: { ...contact, instagramLabel: '@s2gabi' } },
+          SITE_LOCALIZED_PATHS
+        );
+        expect(converted).toBe(1);
+        expect(document.contact).toEqual({ ...contact, instagramLabel: { pt: '@s2gabi' } });
+      });
     });
   });
 });

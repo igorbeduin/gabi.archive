@@ -9,7 +9,9 @@
 /**
  * Caminho do servidor do fixture: `?links=N` liga a troca; sem `links`, volta ao fixture. Com
  * `&siteLabel=…`, os N links são sites com esse rótulo e o e-mail (`contactWithSiteLabels`), mais os
- * Instagrams de `&instagrams=instagram,archiveInstagram…`, se houver.
+ * Instagrams de `&instagrams=instagram,archiveInstagram…`, se houver. Com `&labels=1`, os links levam
+ * os rótulos de `CONTACT_LABELS` (#714); com `siteLabel` e `&labels=1`, o e-mail e os Instagrams
+ * levam o próprio `siteLabel` como rótulo.
  */
 export const CONTACT_LINKS_PATH = '/__e2e/contact-links';
 
@@ -22,6 +24,18 @@ export const MAX_CONTACT_LINKS = 10;
  * `site.json` de antes do limite ainda pode tê-lo, e o site não o corta.
  */
 export const LONG_SITE_LABEL = 'Loja online da Gabi — S2 Studio';
+
+/**
+ * Rótulos do admin para os Instagrams e o e-mail (#714), que a troca põe no `contact` com
+ * `&labels=1`: só PT (o EN cai no PT), PT e EN, vazio nos dois idiomas (o padrão) e só EN, com
+ * marcação que a página tem de mostrar como texto.
+ */
+export const CONTACT_LABELS = {
+  instagramLabel: { pt: '@s2gabi' },
+  archiveInstagramLabel: { pt: '', en: '' },
+  studioInstagramLabel: { pt: 'Estúdio', en: 'Studio' },
+  emailLabel: { pt: '', en: '<i>Mail' },
+};
 
 /** Os campos de Instagram do `contact`, na ordem da `/contato` (#540). */
 export const INSTAGRAM_FIELDS = ['instagram', 'archiveInstagram', 'studioInstagram'];
@@ -64,16 +78,24 @@ export function contactWithLinks(contact, count) {
  * Instagrams de `instagrams` (campos de `INSTAGRAM_FIELDS`, com os links do fixture), os sites que
  * faltam para `count` com esse rótulo e o e-mail. Sem Instagram, os sites ocupam todas as posições
  * antes do e-mail, inclusive as que a diagonal encurta, que são o pior caso de um rótulo do admin;
- * com Instagrams, os rótulos fixos deles caem nas primeiras posições.
+ * com Instagrams, os rótulos fixos deles caem nas primeiras posições. Com `labeled` (#714), o
+ * e-mail e cada Instagram preenchido levam o mesmo `label` como rótulo do admin, em vez do padrão:
+ * todas as posições, inclusive a do e-mail (a última), com o rótulo no limite.
  */
-export function contactWithSiteLabels(contact, count, label, instagrams = []) {
+export function contactWithSiteLabels(contact, count, label, instagrams = [], labeled = false) {
   const [site] = contact.sites;
   const filled = Object.fromEntries(
     INSTAGRAM_FIELDS.map((field) => [field, instagrams.includes(field) ? contact[field] : ''])
   );
+  const labels = labeled
+    ? Object.fromEntries(
+        ['email', ...instagrams].map((field) => [`${field}Label`, { pt: label, en: label }])
+      )
+    : {};
   return {
     ...contact,
     ...filled,
+    ...labels,
     sites: Array.from({ length: count - 1 - instagrams.length }, (_, i) => ({
       label,
       url: `${site.url}_${i + 1}`,

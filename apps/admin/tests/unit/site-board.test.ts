@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import {
   ABOUT_CLIENTS_MAX,
   CONTACT_LINKS_MAX,
-  CONTACT_LINKS_MAX_INSTAGRAMS,
   CONTACT_SITE_LABEL_MAX,
   parseSiteConfig,
   type SiteConfig,
@@ -11,11 +10,10 @@ import { describe, expect, it } from 'vitest';
 import {
   applyContactAction,
   CLIENTS_LIMIT_MESSAGE,
-  CONTACTS_INSTAGRAMS_LIMIT_MESSAGE,
   CONTACTS_LIMIT_MESSAGE,
   configToSave,
   contactCount,
-  contactsLimit,
+  contactLabelLimitMessage,
   emptyContact,
   saveErrorMessage,
   sectionCard,
@@ -303,8 +301,8 @@ describe('limites do contato (#630)', () => {
   // Um Instagram e o e-mail: os sites que enchem o limite.
   const filled = CONTACT_LINKS_MAX - 2;
   const two = ['instagram', 'archiveInstagram'];
-  // Dois Instagrams e o e-mail: os sites que enchem o limite menor.
-  const filledTwo = CONTACT_LINKS_MAX_INSTAGRAMS - 3;
+  // Dois Instagrams e o e-mail: os sites que enchem o mesmo limite (#714).
+  const filledTwo = CONTACT_LINKS_MAX - 3;
 
   it('conta os Instagrams e o e-mail preenchidos e cada linha de site', () => {
     expect(contactCount(fixture().contact ?? emptyContact())).toBe(5);
@@ -315,29 +313,11 @@ describe('limites do contato (#630)', () => {
     expect(contactCount(config.contact ?? emptyContact())).toBe(5);
   });
 
-  it('o limite baixa com mais de um Instagram preenchido', () => {
-    expect(CONTACT_LINKS_MAX_INSTAGRAMS).toBeLessThan(CONTACT_LINKS_MAX);
-    for (const instagrams of [[], ['instagram'], ['archiveInstagram'], ['studioInstagram']]) {
-      expect(contactsLimit(withSites(0, 'Site', instagrams).contact ?? emptyContact())).toEqual({
-        max: CONTACT_LINKS_MAX,
-        message: CONTACTS_LIMIT_MESSAGE,
-      });
-    }
-    for (const instagrams of [
-      two,
-      ['instagram', 'studioInstagram'],
-      ['archiveInstagram', 'studioInstagram'],
-      ['instagram', 'archiveInstagram', 'studioInstagram'],
-    ]) {
-      expect(contactsLimit(withSites(0, 'Site', instagrams).contact ?? emptyContact())).toEqual({
-        max: CONTACT_LINKS_MAX_INSTAGRAMS,
-        message: CONTACTS_INSTAGRAMS_LIMIT_MESSAGE,
-      });
-    }
-    // Um Instagram só de espaços não conta.
-    const blank = withSites(0);
-    setContactField(blank, 'studioInstagram', '   ');
-    expect(contactsLimit(blank.contact ?? emptyContact()).max).toBe(CONTACT_LINKS_MAX);
+  it(`no máximo ${CONTACT_LINKS_MAX} contatos (#714): o limite é o mesmo com qualquer quantidade de Instagrams`, () => {
+    expect(CONTACT_LINKS_MAX).toBe(7);
+    expect(CONTACTS_LIMIT_MESSAGE).toBe(
+      'No máximo 7 contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.'
+    );
   });
 
   it('desliga o "Adicionar site" e mostra o aviso só com os contatos no limite', () => {
@@ -357,7 +337,7 @@ describe('limites do contato (#630)', () => {
     expect(siteFormMarkup(freed)).not.toContain('data-contacts-limit');
   });
 
-  it('com dois Instagrams o "Adicionar site" desliga no limite menor, com o aviso dele', () => {
+  it('com dois Instagrams o "Adicionar site" desliga no mesmo limite, com o mesmo aviso (#714)', () => {
     expect(siteFormMarkup(withSites(filledTwo - 1, 'Site', two))).not.toContain(
       'data-contacts-limit'
     );
@@ -365,8 +345,7 @@ describe('limites do contato (#630)', () => {
     expect(full).toContain(
       'data-action="add-site" disabled aria-describedby="site-contacts-limit"'
     );
-    expect(full).toContain(CONTACTS_INSTAGRAMS_LIMIT_MESSAGE);
-    expect(full).not.toContain(CONTACTS_LIMIT_MESSAGE);
+    expect(full).toContain(CONTACTS_LIMIT_MESSAGE);
     const config = withSites(filledTwo, 'Site', two);
     expect(applyContactAction(config, 'add-site', Number.NaN)).toBe(false);
   });
@@ -388,19 +367,15 @@ describe('limites do contato (#630)', () => {
     expect(siteSaveBlocker(blank)).toBeNull();
   });
 
-  it('com mais de um Instagram recusa o save acima do limite menor', () => {
-    expect(CONTACTS_INSTAGRAMS_LIMIT_MESSAGE).toContain(
-      `no máximo ${CONTACT_LINKS_MAX_INSTAGRAMS} contatos`
-    );
+  it('com mais de um Instagram recusa o save acima do mesmo limite (#714)', () => {
     expect(siteSaveBlocker(withSites(filledTwo, 'Site', two))).toBeNull();
-    expect(siteSaveBlocker(withSites(filledTwo + 1, 'Site', two))).toBe(
-      CONTACTS_INSTAGRAMS_LIMIT_MESSAGE
-    );
-    // O mesmo total com um Instagram só passa.
-    expect(siteSaveBlocker(withSites(filledTwo + 2))).toBeNull();
+    expect(siteSaveBlocker(withSites(filledTwo + 1, 'Site', two))).toBe(CONTACTS_LIMIT_MESSAGE);
+    // O mesmo total com um Instagram só também é o limite.
+    expect(siteSaveBlocker(withSites(filledTwo + 1))).toBeNull();
+    expect(siteSaveBlocker(withSites(filledTwo + 2))).toBe(CONTACTS_LIMIT_MESSAGE);
   });
 
-  it('conta e grava o rótulo em NFC: "Portfólio" com acento composto tem 9 caracteres', () => {
+  it('conta e grava o rótulo em NFC: "Portfólio" com acento composto conta 9 caracteres, não 10', () => {
     const nfd = 'Portfo\u0301lio';
     expect([...nfd]).toHaveLength(10);
     expect(siteLabelLength(nfd)).toBe(9);
@@ -545,5 +520,118 @@ describe('Sobre e contato com site.json hostil (#458)', () => {
     expect(card).toContain(`<h2>${HOSTILE_ESCAPED}</h2>`);
     expect(card).toContain(`<p class="edit-form__hint">${HOSTILE_ESCAPED}</p>`);
     expect(card).toContain('<p>corpo</p>');
+  });
+});
+
+describe('rótulos dos Instagrams e do e-mail (#714)', () => {
+  const FIELDS = ['email', 'instagram', 'archiveInstagram', 'studioInstagram'] as const;
+
+  it('mostra embaixo de cada link o rótulo em PT e EN, vazio quando o site.json não o tem', () => {
+    const html = siteFormMarkup(fixture());
+    for (const field of FIELDS) {
+      expect(html).toContain(`data-field="contact.${field}Label" value=""`);
+      expect(html).toContain(`data-field="contact.${field}Label-en" value=""`);
+      // Depois do campo do link e antes do próximo.
+      expect(html.indexOf(`data-field="contact.${field}Label"`)).toBeGreaterThan(
+        html.indexOf(`data-contact-field="${field}"`)
+      );
+    }
+    expect(html).toContain('Instagram do estúdio: rótulo');
+    expect(html).toContain('Rótulo vazio usa o nome padrão da página.');
+  });
+
+  it('mostra o rótulo gravado em cada idioma, sem cair no PT', () => {
+    const config = fixture();
+    if (config.contact) {
+      config.contact.instagramLabel = '@s2gabi';
+      config.contact.emailLabel = { pt: 'Escreva', en: 'Mail' };
+    }
+    const html = siteFormMarkup(config);
+    expect(html).toContain('data-field="contact.instagramLabel" value="@s2gabi"');
+    expect(html).toContain('data-field="contact.instagramLabel-en" value=""');
+    expect(html).toContain('data-field="contact.emailLabel" value="Escreva"');
+    expect(html).toContain('data-field="contact.emailLabel-en" value="Mail"');
+  });
+
+  it('grava PT e EN sem apagar o outro idioma, e o documento salvo passa no schema', () => {
+    const config = fixture();
+    setLocalizedField(config, 'contact.studioInstagramLabel', 'pt', 'Estúdio');
+    setLocalizedField(config, 'contact.studioInstagramLabel', 'en', 'Studio');
+    setLocalizedField(config, 'contact.emailLabel', 'en', 'Mail');
+    const saved = parseSiteConfig(configToSave(config, '2026-12-03'));
+    expect(saved.contact?.studioInstagramLabel).toEqual({ pt: 'Estúdio', en: 'Studio' });
+    expect(saved.contact?.emailLabel).toEqual({ pt: '', en: 'Mail' });
+    expect(saved.contact).not.toHaveProperty('instagramLabel');
+  });
+
+  it('cada rótulo mudado conta uma alteração; o mesmo texto em outro formato, nenhuma', () => {
+    const config = fixture();
+    const before = siteChangeKeys(config);
+    setLocalizedField(config, 'contact.instagramLabel', 'pt', '@s2gabi');
+    setLocalizedField(config, 'contact.emailLabel', 'en', 'Mail');
+    expect(siteChangeCount(before, config)).toBe(2);
+    setLocalizedField(config, 'contact.instagramLabel', 'pt', '');
+    setLocalizedField(config, 'contact.emailLabel', 'en', '');
+    expect(siteChangeCount(before, config)).toBe(0);
+    if (config.contact) {
+      config.contact.archiveInstagramLabel = { pt: '' };
+    }
+    expect(siteChangeCount(before, config)).toBe(0);
+  });
+
+  it(`recusa o save com rótulo acima de ${CONTACT_SITE_LABEL_MAX} caracteres, em PT ou EN`, () => {
+    for (const locale of ['pt', 'en'] as const) {
+      const config = fixture();
+      setLocalizedField(
+        config,
+        'contact.studioInstagramLabel',
+        locale,
+        'a'.repeat(CONTACT_SITE_LABEL_MAX)
+      );
+      expect(siteSaveBlocker(config)).toBeNull();
+      setLocalizedField(
+        config,
+        'contact.studioInstagramLabel',
+        locale,
+        'a'.repeat(CONTACT_SITE_LABEL_MAX + 1)
+      );
+      expect(siteSaveBlocker(config)).toBe(
+        contactLabelLimitMessage('contact.studioInstagramLabel')
+      );
+    }
+    expect(contactLabelLimitMessage('contact.studioInstagramLabel')).toBe(
+      `O rótulo de “Instagram do estúdio” passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`
+    );
+  });
+
+  it('o limite é 12 (#714): "@s2gabriela" passa e 13 caracteres não, em PT, EN e no site', () => {
+    expect(CONTACT_SITE_LABEL_MAX).toBe(12);
+    const config = fixture();
+    setLocalizedField(config, 'contact.instagramLabel', 'pt', '@s2gabriela');
+    setLocalizedField(config, 'contact.instagramLabel', 'en', '@s2gabriela');
+    setContactField(config, 'sites.0.label', 'W'.repeat(12));
+    expect(siteSaveBlocker(config)).toBeNull();
+    setLocalizedField(config, 'contact.instagramLabel', 'en', 'a'.repeat(13));
+    expect(siteSaveBlocker(config)).toBe(contactLabelLimitMessage('contact.instagramLabel'));
+    setLocalizedField(config, 'contact.instagramLabel', 'en', '');
+    setContactField(config, 'sites.0.label', 'a'.repeat(13));
+    expect(siteSaveBlocker(config)).toBe(siteLabelLimitMessage(0));
+  });
+
+  it('conta o rótulo como o site: sem as pontas e com o acento composto como um caractere', () => {
+    const config = fixture();
+    setLocalizedField(config, 'contact.emailLabel', 'pt', `  Portfo\u0301lio  `);
+    expect(siteSaveBlocker(config)).toBeNull();
+  });
+
+  it('escapa o rótulo hostil nos dois idiomas', () => {
+    const config = fixture();
+    if (config.contact) {
+      config.contact.emailLabel = { pt: HOSTILE, en: HOSTILE };
+    }
+    const html = siteFormMarkup(config);
+    expectNoRawHostile(html);
+    expect(html).toContain(`data-field="contact.emailLabel" value="${HOSTILE_ESCAPED}"`);
+    expect(html).toContain(`data-field="contact.emailLabel-en" value="${HOSTILE_ESCAPED}"`);
   });
 });

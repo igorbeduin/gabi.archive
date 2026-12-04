@@ -134,42 +134,51 @@ const InstagramUrlSchema = z.string().refine(isInstagramUrl, {
 });
 
 /**
- * Máximo de contatos da `/contato` (#630, decisão do dono na #627): os Instagrams e o e-mail
- * preenchidos mais os sites, um link cada. Até 9 links, a "diagonal alternada" da página
- * (`MAX_GUARANTEED_LINKS` de `apps/web/src/lib/contact-layout.ts`) garante que nenhum encosta no
- * vizinho em nenhuma tela; acima disso os passos encolhem. O admin desliga o "Adicionar site" e
- * recusa o save acima dele. O schema não o impõe: um `site.json` inválido derruba o site inteiro
- * (#475), e o site continua mostrando o que o banco tiver.
+ * Máximo de contatos da `/contato` (#630; 7 desde a #714, decisão do dono em 04/12/2026): os
+ * Instagrams e o e-mail preenchidos mais os sites, um link cada, com ou sem mais de um Instagram.
+ * Com até 7 links a "diagonal alternada" da página (`contactLinksLayout` de
+ * `apps/web/src/lib/contact-layout.ts`) não encurta o espaço de nenhum rótulo: os padrões fixos mais
+ * longos ("Instagram do archive", "Studio Instagram") e qualquer rótulo do admin de até
+ * `CONTACT_SITE_LABEL_MAX` caracteres ficam com a letra acima do piso de 70 % da do PDF e sem
+ * reticências em todas as telas do E2E (`contato-variants.spec.ts`). A partir de 8 links a diagonal
+ * encurta as posições pares: com 8, os padrões fixos mais longos já ficam abaixo de 70 % (era o
+ * limite de 7 com mais de um Instagram, #630); com 9, um rótulo de 12 caracteres cai para 54,7 % e
+ * 12 letras largas saem cortadas (medido em 04/12/2026). Por isso o máximo de 9 (#630) e o de 7 com
+ * mais de um Instagram viraram um só.
+ *
+ * O admin desliga o "Adicionar site" e recusa o save acima dele. O schema não o impõe: um
+ * `site.json` inválido derruba o site inteiro (#475). Um `site.json` de antes, com 8 ou 9 links,
+ * continua no ar com todos eles: a página os distribui como antes (`MAX_GUARANTEED_LINKS`, 9), e os
+ * rótulos de site dele têm no máximo os 9 caracteres do limite anterior. Só o próximo save pelo
+ * admin exige tirar links.
  */
-export const CONTACT_LINKS_MAX = 9;
+export const CONTACT_LINKS_MAX = 7;
 
 /**
- * Máximo de contatos da `/contato` com mais de um Instagram preenchido (#630, decisão do dono em
- * 25/11/2026). Os rótulos fixos "Instagram do archive" e "Instagram do estúdio" (em inglês,
- * "Archive Instagram" e "Studio Instagram") caem nas primeiras posições. Com 6 e 7 links a letra
- * de todos já diminui, mas fica acima do piso (90 % e 79 % da do PDF); a partir de 8 links a
- * diagonal encurta o rótulo da 2ª posição e a letra dele cai abaixo de 70 %. Medido em
- * 25/11/2026 no E2E da `/contato` (`contato-variants.spec.ts`), em pt e en: o maior total em que os
- * rótulos fixos ficam com a letra em pelo menos 70 % e sem reticências em todas as telas testadas,
- * com qualquer combinação de dois ou três Instagrams. O schema não o impõe, como o de cima.
+ * Máximo de caracteres de todo rótulo de contato, contados como o site os conta (`labelFit` de
+ * `apps/web/src/lib/contact-layout.ts`, por caractere Unicode): o de cada site (#630) e os
+ * editáveis dos Instagrams e do e-mail (#714), em PT e EN. Era 9, o maior que cabia nas posições
+ * que a diagonal encurta com 9 links; o dono o subiu para 12 em 04/12/2026 (#714), para caber
+ * "@s2gabriela", junto com o máximo de 7 links (`CONTACT_LINKS_MAX`). Com 7 links, rótulos reais de
+ * 12 caracteres ("@s2gabriela", "Portfólio de", "MAMÃE ESTUDI") ficam inteiros, sem encostar e sem
+ * redução por rótulo (a letra é a da lista, 78,8 % da do PDF no quadro), em todas as telas do E2E.
+ * O admin avisa e recusa o save acima dele; o schema não o impõe, pelo mesmo motivo do limite acima.
+ *
+ * Limite conhecido: um rótulo só de letras largas (W, M) pode sair cortado com reticências no quadro
+ * ou encostar no link de baixo no celular, mesmo abaixo do limite (9 "W" já encostam em 390 × 844).
+ * O layout estima a largura pela média de 0,31 em por caractere (`labelFit` e `narrowLinkOffsets` de
+ * `apps/web/src/lib/contact-layout.ts`); a correção fica para a #745.
  */
-export const CONTACT_LINKS_MAX_INSTAGRAMS = 7;
-
-/** Máximo de contatos para `instagrams` Instagrams preenchidos (#630). */
-export function contactLinksLimit(instagrams: number): number {
-  return instagrams > 1 ? CONTACT_LINKS_MAX_INSTAGRAMS : CONTACT_LINKS_MAX;
-}
+export const CONTACT_SITE_LABEL_MAX = 12;
 
 /**
- * Máximo de caracteres do rótulo de um site do contato (#630), contados como o site os conta
- * (`labelFit` de `apps/web/src/lib/contact-layout.ts`, por caractere Unicode). Medido em 25/11/2026
- * no E2E da `/contato` (`contato-variants.spec.ts`): o maior rótulo que, com `CONTACT_LINKS_MAX`
- * links, fica com a letra em pelo menos 70 % da do PDF e sem reticências em todas as telas testadas.
- * Com 10 caracteres a letra já cai para 65,7 %. O dono escolheu 9 em 25/11/2026, entre 9, 13 e 16,
- * vendo as capturas. O admin avisa e recusa o save acima dele; o schema não o impõe, pelo mesmo
- * motivo do limite acima.
+ * Rótulo editável de um Instagram ou do e-mail na `/contato` (#714), em PT e EN (ADR 013). Ausente
+ * ou vazio, a página usa o rótulo padrão do idioma (`contactPage` de `apps/web/src/lib/i18n.ts`); EN
+ * vazio cai no PT, como todo campo traduzível. Opcional: o `site.json` de antes dele continua válido,
+ * e o site e o admin anteriores, que não o conhecem, o descartam na leitura em vez de recusar o
+ * documento. O limite de caracteres (`CONTACT_SITE_LABEL_MAX`) fica no admin, como o do site.
  */
-export const CONTACT_SITE_LABEL_MAX = 9;
+const ContactLabelSchema = LocalizedTextSchema.optional();
 
 /**
  * Contatos do site, mostrados na `/contato` (#266, #540). Vazio = o site não mostra o link.
@@ -186,6 +195,11 @@ export const ContactSchema = z.object({
   archiveInstagram: z.union([z.literal(''), InstagramUrlSchema]).default(''),
   /** Outros sites da Gabi, na ordem em que aparecem. O rótulo é um nome: não se traduz. */
   sites: z.array(z.object({ label: z.string().trim().min(1), url: HttpsUrlSchema })),
+  /** Rótulos dos links acima na `/contato` (#714); sem eles, os padrões do site. */
+  instagramLabel: ContactLabelSchema,
+  archiveInstagramLabel: ContactLabelSchema,
+  studioInstagramLabel: ContactLabelSchema,
+  emailLabel: ContactLabelSchema,
 });
 
 export const SiteConfigSchema = z.object({
@@ -222,6 +236,10 @@ export const SITE_LOCALIZED_PATHS: LocalizedPaths = [
   'about.trajectory.*.role',
   'about.footer.location',
   'about.footer.role',
+  'contact.instagramLabel',
+  'contact.archiveInstagramLabel',
+  'contact.studioInstagramLabel',
+  'contact.emailLabel',
 ];
 
 export type DbDocumentRef = z.infer<typeof DbDocumentRefSchema>;

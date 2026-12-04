@@ -1,8 +1,4 @@
-import {
-  CONTACT_LINKS_MAX,
-  CONTACT_LINKS_MAX_INSTAGRAMS,
-  CONTACT_SITE_LABEL_MAX,
-} from '@gabi/catalog';
+import { CONTACT_LINKS_MAX, CONTACT_SITE_LABEL_MAX } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   bandHeight,
@@ -154,10 +150,12 @@ describe('labelFit', () => {
     const nfd = 'Portfo\u0301lio';
     expect(nfd).not.toBe(nfc);
     expect(labelLength(nfd)).toBe(9);
-    // A vaga mais curta com o máximo de contatos: 9 caracteres cabem sem diminuir a letra.
+    // A vaga mais curta com o máximo que a página garante (9 links, um `site.json` salvo antes da
+    // #714): 9 caracteres cabem sem diminuir a letra, e o NFD conta como o NFC.
     const shortest = Math.min(
-      ...contactLinksLayout(CONTACT_LINKS_MAX).links.map((l) => l.labelMax)
+      ...contactLinksLayout(MAX_GUARANTEED_LINKS).links.map((l) => l.labelMax)
     );
+    expect(shortest).toBeLessThan(LABEL_MAX);
     expect(labelFit(nfd, shortest)).toBe(1);
     expect(labelFit(nfd, shortest)).toBe(labelFit(nfc, shortest));
     expect(narrowLinkOffsets(['Instagram', nfd])).toEqual(narrowLinkOffsets(['Instagram', nfc]));
@@ -181,20 +179,28 @@ describe('limites do admin (#630)', () => {
     expect(CONTACT_LINKS_MAX).toBeLessThanOrEqual(MAX_GUARANTEED_LINKS);
   });
 
-  it('com o máximo de contatos, um rótulo de site no limite não tem a letra reduzida', () => {
-    const { scale, links } = contactLinksLayout(CONTACT_LINKS_MAX);
-    // A letra do rótulo é `scale · labelFit`: com o fator 1, fica no piso de 70 % do PDF.
+  it('um site.json salvo antes da #714, com 9 links e rótulos de até 9 caracteres, fica sem redução', () => {
+    const { scale, links } = contactLinksLayout(MAX_GUARANTEED_LINKS);
     expect(scale).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
-    const label = 'x'.repeat(CONTACT_SITE_LABEL_MAX);
-    for (const [i, link] of links.entries()) {
-      expect(labelFit(label, link.labelMax), `link ${i + 1}`).toBe(1);
-    }
-    // Um caractere a mais já reduz a letra de algum link: o limite é o maior que cabe.
-    const longer = 'x'.repeat(CONTACT_SITE_LABEL_MAX + 1);
-    expect(links.some((link) => labelFit(longer, link.labelMax) < 1)).toBe(true);
+    const shortest = Math.min(...links.map((link) => link.labelMax));
+    expect(labelFit('x'.repeat(9), shortest)).toBe(1);
   });
 
-  it('com mais de um Instagram e o máximo menor, os rótulos fixos ficam no piso de 70 %', () => {
+  it('com o máximo de contatos, um rótulo no limite não tem a letra reduzida (#630, #714)', () => {
+    expect([CONTACT_LINKS_MAX, CONTACT_SITE_LABEL_MAX]).toEqual([7, 12]);
+    const { scale, links } = contactLinksLayout(CONTACT_LINKS_MAX);
+    // A letra do rótulo é `scale · labelFit`: com o fator 1, fica na escala da lista, acima do piso.
+    expect(scale).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+    // Com 7 links a diagonal não encurta nenhuma vaga.
+    expect(links.every((link) => link.labelMax === LABEL_MAX)).toBe(true);
+    for (const label of ['x'.repeat(CONTACT_SITE_LABEL_MAX), '@s2gabriela']) {
+      for (const [i, link] of links.entries()) {
+        expect(labelFit(label, link.labelMax), `link ${i + 1}: ${label}`).toBe(1);
+      }
+    }
+  });
+
+  it('com o máximo de contatos e qualquer Instagram, os rótulos fixos ficam no piso de 70 %', () => {
     const fixed = (['pt', 'en'] as const).flatMap((locale) => {
       const t = ui(locale).contactPage;
       return [t.archiveInstagram, t.studioInstagram];
@@ -203,10 +209,10 @@ describe('limites do admin (#630)', () => {
       const { scale, links } = contactLinksLayout(count);
       return links.flatMap((link) => fixed.map((label) => scale * labelFit(label, link.labelMax)));
     };
-    for (const letter of letters(CONTACT_LINKS_MAX_INSTAGRAMS)) {
+    for (const letter of letters(CONTACT_LINKS_MAX)) {
       expect(letter).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
     }
     // Com um link a mais, algum rótulo fixo já fica abaixo do piso: o limite é o maior que cabe.
-    expect(Math.min(...letters(CONTACT_LINKS_MAX_INSTAGRAMS + 1))).toBeLessThan(MIN_LINKS_SCALE);
+    expect(Math.min(...letters(CONTACT_LINKS_MAX + 1))).toBeLessThan(MIN_LINKS_SCALE);
   });
 });

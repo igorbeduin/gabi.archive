@@ -1,3 +1,4 @@
+import { type ContactInfo, localizeDocument } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import { contactLinks } from '../../src/lib/contact';
 import { UI } from '../../src/lib/i18n';
@@ -97,5 +98,63 @@ describe('contactLinks', () => {
         ['Email', 'mailto:gabi@example.com'],
       ]);
     }
+  });
+
+  /**
+   * #714: o rótulo de cada Instagram e do e-mail vem do admin, em PT e EN, lido como a página o lê
+   * (`localizeDocument` no idioma dela). Vazio, ausente ou só espaços: o padrão do idioma.
+   */
+  describe('rótulos do admin (#714)', () => {
+    const labeled: ContactInfo = {
+      ...contact,
+      sites: [],
+      // Só PT: o EN cai no PT (ADR 013), como num @ que não se traduz.
+      instagramLabel: { pt: '@s2gabi' },
+      // PT e EN.
+      studioInstagramLabel: { pt: 'Estúdio', en: 'Studio' },
+      // Vazio nos dois idiomas: o padrão.
+      archiveInstagramLabel: { pt: '', en: '  ' },
+      // Só EN: o PT usa o padrão.
+      emailLabel: { pt: '', en: 'Mail' },
+    };
+    const labels = (doc: ContactInfo, locale: 'pt' | 'en') =>
+      contactLinks(localizeDocument(doc, locale), UI[locale].contactPage).map((link) => [
+        link.key,
+        link.label,
+      ]);
+
+    it('em PT, o rótulo do admin; vazio, o padrão do PT', () => {
+      expect(labels(labeled, 'pt')).toEqual([
+        ['instagram', '@s2gabi'],
+        ['archiveInstagram', 'Instagram do archive'],
+        ['studioInstagram', 'Estúdio'],
+        ['email', 'Email'],
+      ]);
+    });
+
+    it('em EN, o rótulo EN; EN vazio cai no PT do admin e, sem ele, no padrão do EN', () => {
+      expect(labels(labeled, 'en')).toEqual([
+        ['instagram', '@s2gabi'],
+        ['archiveInstagram', 'Archive Instagram'],
+        ['studioInstagram', 'Studio'],
+        ['email', 'Mail'],
+      ]);
+    });
+
+    it('o rótulo antigo, só texto, vale nos dois idiomas; o link continua o do campo', () => {
+      const plain: ContactInfo = { ...empty, email: contact.email, emailLabel: 'Escreva' };
+      for (const locale of ['pt', 'en'] as const) {
+        expect(
+          contactLinks(localizeDocument(plain, locale), UI[locale].contactPage).map((link) => [
+            link.label,
+            link.href,
+          ])
+        ).toEqual([['Escreva', 'mailto:gabi@example.com']]);
+      }
+    });
+
+    it('rótulo sem o link não vira link', () => {
+      expect(labels({ ...empty, instagramLabel: '@s2gabi', emailLabel: 'Mail' }, 'pt')).toEqual([]);
+    });
   });
 });

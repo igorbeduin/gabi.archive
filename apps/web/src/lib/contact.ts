@@ -1,4 +1,4 @@
-import type { ContactInfo } from '@gabi/catalog';
+import type { ContactInfo, Resolved } from '@gabi/catalog';
 import type { UiStrings } from './i18n';
 
 /** De que campo do `contact` veio o link (`data-contact-link` na `/contato`). */
@@ -12,33 +12,56 @@ export type ContactLinkKey =
 /** Um link do card "Let’s talk!" da `/contato` (#268, #540): o rótulo é só o nome. */
 export type ContactLink = { key: ContactLinkKey; label: string; href: string; external: boolean };
 
+/** Os links com rótulo editável no admin (#714): cada um tem o campo `<key>Label` no `contact`. */
+const LABELED_KEYS = ['instagram', 'archiveInstagram', 'studioInstagram', 'email'] as const;
+type LabeledKey = (typeof LABELED_KEYS)[number];
+
+/**
+ * O rótulo do link `key` (#714): o do admin, já no idioma da página (`localizeDocument`, EN vazio
+ * cai no PT), ou, vazio ou ausente, o padrão do idioma em `t`.
+ */
+export function contactLabel(
+  contact: Resolved<ContactInfo>,
+  key: LabeledKey,
+  t: UiStrings['contactPage']
+): string {
+  return contact[`${key}Label`]?.trim() || t[key];
+}
+
 /**
  * Os links da `/contato` (#540), na ordem: Instagram pessoal, do archive, do
  * estúdio, cada site e por último o e-mail. Todo campo preenchido vira link;
  * campo vazio não vira. O `site.json` já garante `https:` e e-mail sem parâmetro.
+ * `contact` vem do `localizeDocument`, com os rótulos do admin já no idioma da página.
  */
 export function contactLinks(
-  contact: ContactInfo | undefined,
+  contact: Resolved<ContactInfo> | undefined,
   t: UiStrings['contactPage']
 ): ContactLink[] {
   if (!contact) {
     return [];
   }
   const links: ContactLink[] = [];
-  for (const [key, url, label] of [
-    ['instagram', contact.instagram, t.instagram],
-    ['archiveInstagram', contact.archiveInstagram, t.archiveInstagram],
-    ['studioInstagram', contact.studioInstagram, t.studioInstagram],
-  ] as const) {
-    if (url) {
-      links.push({ key, label, href: url, external: true });
+  for (const key of ['instagram', 'archiveInstagram', 'studioInstagram'] as const) {
+    if (contact[key]) {
+      links.push({
+        key,
+        label: contactLabel(contact, key, t),
+        href: contact[key],
+        external: true,
+      });
     }
   }
   for (const site of contact.sites) {
     links.push({ key: 'site', label: site.label, href: site.url, external: true });
   }
   if (contact.email) {
-    links.push({ key: 'email', label: t.email, href: `mailto:${contact.email}`, external: false });
+    links.push({
+      key: 'email',
+      label: contactLabel(contact, 'email', t),
+      href: `mailto:${contact.email}`,
+      external: false,
+    });
   }
   return links;
 }

@@ -1,8 +1,4 @@
-import {
-  CONTACT_LINKS_MAX,
-  CONTACT_LINKS_MAX_INSTAGRAMS,
-  CONTACT_SITE_LABEL_MAX,
-} from '@gabi/catalog';
+import { CONTACT_LINKS_MAX, CONTACT_SITE_LABEL_MAX } from '@gabi/catalog';
 import type { Page } from '@playwright/test';
 import { CONTACT_LINKS_PATH, LONG_SITE_LABEL } from './fixtures/contact-links.mjs';
 import { installQuads, type Point, type Quad, quadsOverlap } from './fixtures/quads';
@@ -33,11 +29,15 @@ const CATALOG = 'http://localhost:4399';
 async function setContactLinks(
   count: number | null,
   siteLabel?: string,
-  instagrams: string[] = []
+  instagrams: string[] = [],
+  labels = false
 ): Promise<void> {
   const params = new URLSearchParams();
   if (count !== null) {
     params.set('links', String(count));
+  }
+  if (labels) {
+    params.set('labels', '1');
   }
   if (siteLabel !== undefined) {
     params.set('siteLabel', siteLabel);
@@ -60,9 +60,10 @@ async function gotoContato(
   path: string,
   count: number,
   siteLabel?: string,
-  instagrams?: string[]
+  instagrams?: string[],
+  labels = false
 ): Promise<void> {
-  await setContactLinks(count, siteLabel, instagrams);
+  await setContactLinks(count, siteLabel, instagrams, labels);
   await page.goto(path);
   await settlePage(page);
   await installQuads(page);
@@ -385,10 +386,10 @@ test.describe('/contato cabe na tela travada sem nada encostar (#540, #627)', ()
 
 /**
  * Rótulo de site com `CONTACT_SITE_LABEL_MAX` caracteres, de um texto realista (minúsculas e
- * acento, sem espaço no corte): é o caso que o limite mede. Letras largas (maiúsculas, "m") não
- * cabem no mesmo número sem reticências.
+ * acento, sem espaço no corte: "Portfólio de"). As letras largas no limite têm o teste da #714, no
+ * fim deste arquivo.
  */
-const SITE_LABEL_AT_LIMIT = [...'Ilustrações e design gráfico']
+const SITE_LABEL_AT_LIMIT = [...'Portfólio de ilustração']
   .slice(0, CONTACT_SITE_LABEL_MAX)
   .join('');
 
@@ -426,7 +427,7 @@ function expectReadable(labels: { text: string; letter: number; whole: boolean }
   }
 }
 
-test.describe('/contato com o máximo de contatos do admin e rótulos no limite (#630)', () => {
+test.describe('/contato com o máximo de contatos do admin e rótulos no limite (#630, #714)', () => {
   for (const path of ['/contato', '/en/contato']) {
     for (const viewport of VIEWPORTS) {
       test(`${path} em ${viewport.width} × ${viewport.height}: letra ≥ 70 % e nenhum rótulo cortado`, async ({
@@ -459,7 +460,7 @@ const OTHER_INSTAGRAMS = [
   ['instagram', 'archiveInstagram', 'studioInstagram'],
 ];
 
-test.describe('/contato com mais de um Instagram e o máximo menor do admin (#630)', () => {
+test.describe('/contato com mais de um Instagram e o máximo do admin (#630, #714)', () => {
   for (const path of ['/contato', '/en/contato']) {
     for (const viewport of VIEWPORTS) {
       const combos =
@@ -469,23 +470,123 @@ test.describe('/contato com mais de um Instagram e o máximo menor do admin (#63
       }) => {
         await page.setViewportSize(viewport);
         for (const instagrams of combos) {
-          await gotoContato(
-            page,
-            path,
-            CONTACT_LINKS_MAX_INSTAGRAMS,
-            SITE_LABEL_AT_LIMIT,
-            instagrams
-          );
+          await gotoContato(page, path, CONTACT_LINKS_MAX, SITE_LABEL_AT_LIMIT, instagrams);
           const labels = await labelLetters(page);
-          expect(labels).toHaveLength(CONTACT_LINKS_MAX_INSTAGRAMS);
+          expect(labels).toHaveLength(CONTACT_LINKS_MAX);
           // Os rótulos fixos estão lá (o 2º é sempre um deles, na posição que a diagonal encurta).
           expect(labels[1]?.text).toMatch(/Instagram/);
-          expectReadable(
-            labels,
-            `${CONTACT_LINKS_MAX_INSTAGRAMS} links com ${instagrams.join(' + ')}`
-          );
+          expectReadable(labels, `${CONTACT_LINKS_MAX} links com ${instagrams.join(' + ')}`);
         }
       });
+    }
+  }
+});
+
+/**
+ * #714 — o rótulo de cada Instagram e do e-mail vem do admin, em PT e EN; vazio, a página usa o
+ * padrão do idioma. O mesmo build lê o `site.json` trocado (`CONTACT_LABELS` do fixture) e depois o
+ * fixture sem rótulos: o admin muda os rótulos sem deploy.
+ */
+test.describe('rótulos dos contatos vindos do admin (#714)', () => {
+  test.use({ viewport: { width: 1280, height: 657 } });
+
+  for (const [path, custom, fallback] of [
+    [
+      '/contato',
+      ['@s2gabi', 'Instagram do archive', 'Estúdio', 'Site', 'Email'],
+      ['Instagram', 'Instagram do archive', 'Instagram do estúdio', 'Site', 'Email'],
+    ],
+    [
+      '/en/contato',
+      ['@s2gabi', 'Archive Instagram', 'Studio', 'Site', '<i>Mail'],
+      ['Instagram', 'Archive Instagram', 'Studio Instagram', 'Site', 'Email'],
+    ],
+  ] as const) {
+    test(`${path}: o rótulo do admin no idioma da página e, vazio, o padrão`, async ({ page }) => {
+      const labels = page.locator('.contato-card__label');
+      await setContactLinks(5, undefined, [], true);
+      await page.goto(path);
+      await expect(labels).toHaveText([...custom]);
+      // Os links continuam os dos campos: só o nome muda.
+      await expect(page.locator('[data-contact-link="studioInstagram"]')).toHaveAttribute(
+        'href',
+        'https://instagram.com/PLACEHOLDER_estudio'
+      );
+      await expect(page.locator('[data-contact-link="email"]')).toHaveAttribute(
+        'href',
+        'mailto:gabi@example.com'
+      );
+      // Marcação no rótulo é texto, nunca HTML.
+      await expect(page.locator('.contato-card__label i')).toHaveCount(0);
+      // Cada rótulo inteiro, sem reticências.
+      for (const label of await labels.all()) {
+        expect(
+          await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          `${await label.textContent()} inteiro`
+        ).toBe(true);
+      }
+
+      // O `site.json` sem os rótulos, no mesmo build: os padrões voltam.
+      await setContactLinks(5);
+      await page.reload();
+      await expect(labels).toHaveText([...fallback]);
+    });
+  }
+});
+
+/**
+ * #714 — o limite do rótulo subiu para `CONTACT_SITE_LABEL_MAX` (12), para caber "@s2gabriela", e o
+ * de contatos baixou para `CONTACT_LINKS_MAX` (7). Com o máximo de contatos e rótulos no limite,
+ * de texto real, em todas as posições: nenhum rótulo cortado, nada encosta, tudo dentro da tela e a
+ * letra no piso de 70 % ou acima, nas telas da #712. Registra a letra de cada posição.
+ */
+// Rótulos reais. Um rótulo só de letras largas (W, M) pode sair cortado ou encostar: ver o
+// comentário de `CONTACT_SITE_LABEL_MAX` (#745).
+const LABELS_AT_NEW_LIMIT = ['@s2gabriela', '@s2studio', 'Portfólio de', 'MAMÃE ESTUDI'];
+const CLIP_VIEWPORTS = [
+  { width: 1280, height: 720 },
+  { width: 1512, height: 982 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+];
+
+test.describe('/contato com o máximo de contatos e rótulos de 12 caracteres (#714)', () => {
+  for (const path of ['/contato', '/en/contato']) {
+    for (const viewport of CLIP_VIEWPORTS) {
+      for (const label of LABELS_AT_NEW_LIMIT) {
+        test(`${path} em ${viewport.width} × ${viewport.height}, ${CONTACT_LINKS_MAX} links "${label}": inteiros e sem encostar`, async ({
+          page,
+        }, testInfo) => {
+          await page.setViewportSize(viewport);
+          // Os sites e também o e-mail (a 7ª posição, com o giro de −7,5° e, no celular, a ponta
+          // do zigue-zague) com o rótulo do admin no limite.
+          await gotoContato(page, path, CONTACT_LINKS_MAX, label, [], true);
+          await expect(page.locator('.contato-card__label')).toHaveText(
+            Array(CONTACT_LINKS_MAX).fill(label)
+          );
+          await expect(page.locator('[data-contact-link="email"]')).toHaveCount(1);
+          const letters = await labelLetters(page);
+          const { title, links } = await contactGeometry(page);
+          expect(links).toHaveLength(CONTACT_LINKS_MAX);
+          testInfo.annotations.push({
+            type: 'letra',
+            description: JSON.stringify(letters.map((l) => Math.round(l.letter * 1000) / 1000)),
+          });
+          const shapes = [
+            { name: 'flor do menu', quad: await flowerQuad(page) },
+            { name: 'título', quad: title.quad },
+            ...links.map((link, i) => ({ name: `link ${i + 1}`, quad: link.quad })),
+          ];
+          expectApart(shapes);
+          for (const shape of shapes.slice(1)) {
+            expectInside(shape.quad, viewport, shape.name);
+          }
+          expectReadable(letters, `${CONTACT_LINKS_MAX} links "${label}"`);
+          expectApart(
+            links.map((link, i) => ({ name: `área de clique ${i + 1}`, quad: link.hitQuad }))
+          );
+        });
+      }
     }
   }
 });

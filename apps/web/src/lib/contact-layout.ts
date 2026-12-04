@@ -49,8 +49,9 @@ export const RISING_ROTATION = -7.5;
 export const MIN_LINKS_SCALE = 0.7;
 
 /**
- * Até quantos links a regra garante que nada encosta (com rótulo de até `LABEL_MAX`). O admin não
- * deixa passar disso (`CONTACT_LINKS_MAX` do `@gabi/catalog`, #630).
+ * Até quantos links a regra garante que nada encosta (com rótulo de até `LABEL_MAX`). O admin deixa
+ * salvar no máximo `CONTACT_LINKS_MAX` do `@gabi/catalog` (7 desde a #714); os 9 daqui continuam
+ * valendo para um `site.json` salvo antes, com 8 ou 9 links, que a página mostra inteiro.
  */
 export const MAX_GUARANTEED_LINKS = 9;
 
@@ -273,10 +274,10 @@ export const MIN_LABEL_FIT = 0.4;
 
 /**
  * Fator da letra de um rótulo para caber em `labelMax` (px do quadro na letra do PDF), pela
- * quantidade de caracteres. O admin limita o rótulo de site (`CONTACT_SITE_LABEL_MAX` do
- * `@gabi/catalog`, #630) para a letra não cair abaixo do piso, mas um `site.json` de antes do limite
- * pode ter um maior. O CSS ainda limita a largura e corta com reticências, se a estimativa errar
- * para menos.
+ * quantidade de caracteres. O admin limita todo rótulo de contato (`CONTACT_SITE_LABEL_MAX` do
+ * `@gabi/catalog`, #630, #714) para a letra não cair abaixo do piso com o máximo de links, mas um
+ * `site.json` de antes do limite pode ter um maior. O CSS ainda limita a largura e corta com
+ * reticências, se a estimativa errar para menos.
  */
 export function labelFit(label: string, labelMax: number): number {
   const estimate = labelLength(label) * CHAR_WIDTH_EM * LABEL_FONT_SIZE;

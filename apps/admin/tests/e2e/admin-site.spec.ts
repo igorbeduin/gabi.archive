@@ -1,10 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-  ABOUT_CLIENTS_MAX,
-  CONTACT_LINKS_MAX,
-  CONTACT_LINKS_MAX_INSTAGRAMS,
-  CONTACT_SITE_LABEL_MAX,
-} from '@gabi/catalog';
+import { ABOUT_CLIENTS_MAX, CONTACT_LINKS_MAX, CONTACT_SITE_LABEL_MAX } from '@gabi/catalog';
 import { expect, type Page, test } from '@playwright/test';
 import { documentVersion, STALE_DOCUMENT_ERROR } from '../../src/lib/document-version';
 
@@ -345,7 +340,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     expect(saved?.clients).toHaveLength(ABOUT_CLIENTS_MAX);
   });
 
-  test('no máximo 9 contatos: o "Adicionar site" desliga com o aviso, e rótulo longo é recusado (#630)', async ({
+  test(`no máximo ${CONTACT_LINKS_MAX} contatos: o "Adicionar site" desliga com o aviso, e rótulo longo é recusado (#630, #714)`, async ({
     page,
   }) => {
     const limit = `No máximo ${CONTACT_LINKS_MAX} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
@@ -450,10 +445,10 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     expect(over.puts).toHaveLength(0);
   });
 
-  test('com mais de um Instagram o limite de contatos baixa, com o aviso dele (#630)', async ({
+  test('com mais de um Instagram o limite de contatos é o mesmo, com o mesmo aviso (#714)', async ({
     page,
   }) => {
-    const limit = `Com mais de um Instagram, no máximo ${CONTACT_LINKS_MAX_INSTAGRAMS} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
+    const limit = `No máximo ${CONTACT_LINKS_MAX} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
     // O Instagram pessoal, o do archive se `archive`, o e-mail e `count` sites.
     const withSites = (count: number, archive: boolean) => ({
       ...site,
@@ -474,8 +469,8 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     const toast = page.locator('[data-toast]');
 
     // Um Instagram, o e-mail e 4 sites: 6 contatos, cabe mais. Preencher o 2º Instagram chega aos
-    // 7 do limite menor: o botão desliga com o aviso dele; esvaziá-lo religa.
-    const sites = CONTACT_LINKS_MAX_INSTAGRAMS - 3;
+    // 7 do limite: o botão desliga com o mesmo aviso de sempre; esvaziá-lo religa.
+    const sites = CONTACT_LINKS_MAX - 3;
     await mockSiteApi(page, withSites(sites, false));
     await page.goto('/admin/site');
     await expect(add).toBeEnabled();
@@ -559,6 +554,86 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
       sites: [...site.contact.sites, { label: 'Loja', url: 'https://example.com/loja' }],
     });
     expect(calls.puts[0]?.body.about).toEqual(site.about);
+  });
+
+  test('rótulo de cada Instagram e do e-mail em PT e EN, com o limite de caracteres (#714)', async ({
+    page,
+  }) => {
+    const labeled = {
+      ...site,
+      contact: { ...site.contact, studioInstagramLabel: { pt: 'Estúdio', en: 'Studio' } },
+    };
+    const calls = await mockSiteApi(page, labeled);
+    await page.goto('/admin/site');
+    const contact = page.locator('[data-section="contact"]');
+    const save = page.locator('[data-action="save"]');
+    const toast = page.locator('[data-toast]');
+    const live = page.locator('[data-limit-live="contact"]');
+    const field = (name: string) => contact.locator(`[data-field="contact.${name}"]`);
+
+    // O rótulo gravado aparece em cada idioma; os que o site.json não tem, vazios.
+    await expect(contact).toContainText('Instagram pessoal: rótulo');
+    await expect(contact).toContainText('Rótulo vazio usa o nome padrão da página.');
+    await expect(field('studioInstagramLabel')).toHaveValue('Estúdio');
+    await expect(field('studioInstagramLabel-en')).toHaveValue('Studio');
+    for (const name of ['instagramLabel', 'archiveInstagramLabel', 'emailLabel']) {
+      await expect(field(name)).toHaveValue('');
+      await expect(field(`${name}-en`)).toHaveValue('');
+      await expect(field(`${name}-en`)).toHaveAttribute('placeholder', 'usa o PT');
+    }
+    await expect(save).toBeDisabled();
+
+    // Acima do limite, em qualquer idioma: aviso embaixo do par, campo inválido e save sem PUT.
+    const limit = `O rótulo de “E-mail” passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`;
+    const warning = contact.locator('[data-contact-label-limit="contact.emailLabel"]');
+    const emailEn = field('emailLabel-en');
+    await emailEn.fill('a'.repeat(CONTACT_SITE_LABEL_MAX + 1));
+    await expect(emailEn).toBeFocused();
+    await expect(warning).toHaveText(limit);
+    await expect(emailEn).toHaveAttribute('aria-invalid', 'true');
+    await expect(emailEn).toHaveAttribute('aria-describedby', 'contact.emailLabel-limit');
+    await expect(field('emailLabel')).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(live).toHaveText(limit);
+    // O aviso sobrevive ao redesenho da tela (adicionar e tirar um site).
+    await contact.getByRole('button', { name: 'Adicionar site' }).click();
+    await expect(warning).toHaveText(limit);
+    await expect(emailEn).toHaveAttribute('aria-invalid', 'true');
+    await contact.getByRole('button', { name: 'Tirar site 2' }).click();
+    await save.click();
+    await expect(toast).toHaveText(limit);
+    await expect(toast).toHaveAttribute('data-state', 'error');
+    expect(calls.puts).toHaveLength(0);
+
+    // No limite, o aviso some e o save grava PT e EN de cada rótulo, sem tocar nos outros campos.
+    await emailEn.fill('Mail');
+    await expect(warning).toHaveCount(0);
+    await expect(emailEn).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(live).toHaveText('');
+    await field('instagramLabel').fill('@s2gabi');
+    // EN só de espaços fica vazio: a página EN usa o PT do admin, não o padrão (ADR 013). A
+    // `/en/contato` com `{ pt: '@s2gabi' }` mostrando "@s2gabi" é o E2E #714 do site.
+    await field('instagramLabel-en').fill('   ');
+    await field('studioInstagramLabel-en').fill('');
+    // Sem as pontas e em NFC: o "o" + acento composto vira "ó", e o rótulo fica com 12 caracteres.
+    const nfd = '  Portfo\u0301lio de  ';
+    await field('archiveInstagramLabel').fill(nfd);
+    await expect(contact.locator('[data-contact-label-limit]')).toHaveCount(0);
+    await expect(save).toHaveText(/4/);
+    await save.click();
+    await expect(toast).toContainText('Salvo no R2');
+    expect(calls.puts).toHaveLength(1);
+    expect(calls.puts[0]?.body.contact).toEqual({
+      ...site.contact,
+      instagramLabel: '@s2gabi',
+      archiveInstagramLabel: 'Portfólio de',
+      studioInstagramLabel: { pt: 'Estúdio' },
+      emailLabel: { pt: '', en: 'Mail' },
+    });
+    expect(calls.puts[0]?.body.about).toEqual(site.about);
+    const saved = calls.puts[0]?.body.contact as { archiveInstagramLabel?: string } | undefined;
+    const archiveLabel = saved?.archiveInstagramLabel;
+    expect(archiveLabel).toBe('Portfólio de'.normalize('NFC'));
+    expect([...(archiveLabel ?? '')]).toHaveLength(CONTACT_SITE_LABEL_MAX);
   });
 
   test('refuses a save from a stale tab', async ({ page }) => {

@@ -193,7 +193,8 @@ export type UiStrings = {
   music: { play: string; pause: string; word: string; waiting: string };
   /**
    * Card "Let’s talk!" da `/contato` (#268), o único contato do site (#540). O título vem do
-   * portfólio, em inglês nos dois idiomas; os links mostram só o nome de cada contato.
+   * portfólio, em inglês nos dois idiomas; os links mostram só o nome de cada contato. Os nomes
+   * daqui são os padrões: cada um é trocado pelo rótulo do admin, quando preenchido (#714).
    */
   contactPage: {
     title: string;

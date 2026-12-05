@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 /**
@@ -33,6 +34,33 @@ async function serveLangart16x9(page: Page) {
 async function serveDjsReel16x10(page: Page) {
   await page.route(/\/showcase\/djs-gostosas-reel\.webm$/, (route) =>
     route.fulfill({ status: 200, contentType: 'video/webm', body: WEBM_16x10 })
+  );
+}
+
+/**
+ * Dos controles em `selectors`, devolve os que estão cobertos no próprio centro (ou ausentes, ou
+ * sem tamanho). A medida e o `elementFromPoint` saem do mesmo `evaluate`, sem intervalo entre os
+ * dois, para o deslocamento da fileira do canto não cair entre eles (#738).
+ */
+async function coveredControls(page: Page, selectors: string[]): Promise<string[]> {
+  return page.evaluate(
+    (list) =>
+      list.filter((selector) => {
+        const el = document.querySelector(selector);
+        if (!el) {
+          return true;
+        }
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) {
+          return true;
+        }
+        const hit = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2
+        );
+        return hit === null || !el.contains(hit);
+      }),
+    selectors
   );
 }
 
@@ -159,8 +187,12 @@ test.describe('Showcase Route', () => {
       }
     }
     await expect(page.getByRole('img', { name: 'Leticila Piercer' })).toHaveCount(4);
-    // Nenhum resto do modelo de seções nem do enquadramento (#391, #528).
-    await expect(page.locator('.showcase-section, [data-fit], canvas')).toHaveCount(0);
+    // Nenhum resto do modelo de seções nem do enquadramento (#391, #528). O `canvas` é procurado
+    // só no conteúdo do case: o `pixel-trail-canvas` do rastro do cursor (c88d570) é criado fora
+    // dele, depois da primeira pintura, e não é resto do enquadramento (#738).
+    await expect(
+      page.locator('.showcase-section, [data-fit], .showcase-layout canvas')
+    ).toHaveCount(0);
   });
 
   /** ADR 019: a roda rola o contêiner de forma nativa até a última mídia, sem troca de seção. */
@@ -327,6 +359,7 @@ test.describe('Showcase full-width media, no crop (ADR 019)', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/showcase/a-leste');
+    await settlePage(page);
 
     const measured = await measureItems(page);
     expect(measured.items.map((item) => item.isText)).toEqual([false, true, false, true]);
@@ -351,10 +384,12 @@ test.describe('Showcase full-width media, no crop (ADR 019)', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/showcase/a-leste');
+    await settlePage(page);
     const animated = await measureItems(page);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
+    await settlePage(page);
     const reduced = await measureItems(page);
     // A Leste: imagem, texto, imagem, texto. Sem os itens, as duas medições vazias seriam iguais.
     expect(animated.items).toHaveLength(4);
@@ -389,20 +424,21 @@ test.describe('Showcase full-width media, no crop (ADR 019)', () => {
       '[data-locale-switch]',
       '[data-music-toggle]',
     ];
+    // O locator é estrito: além de visível, garante um elemento único por seletor, o que o
+    // `querySelector` de `coveredControls` não confere.
     for (const selector of controls) {
-      const control = page.locator(selector);
-      await expect(control).toBeVisible();
-      const box = await control.boundingBox();
-      expect(box, selector).toBeTruthy();
-      const onTop = await control.evaluate(
-        (el, point) => {
-          const hit = document.elementFromPoint(point.x, point.y);
-          return hit !== null && el.contains(hit);
-        },
-        { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 }
-      );
-      expect(onTop, selector).toBe(true);
+      await expect(page.locator(selector), selector).toBeVisible();
     }
+    // #738: a fileira do canto (voltar, idioma, música) se desloca quando o botão de música entra
+    // e quando as fontes chegam. O poll repete a medida até o layout assentar; um controle que
+    // fique por baixo da mídia continua na lista dos cobertos, e o poll falha.
+    await settlePage(page);
+    await expect
+      .poll(() => coveredControls(page, controls), {
+        message: 'controles cobertos por outro elemento no centro',
+        timeout: 10_000,
+      })
+      .toEqual([]);
   });
 });
 
@@ -454,6 +490,7 @@ test.describe('Showcase text blocks (#348)', () => {
   test('a long text grows its item instead of scrolling inside a box', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
     await page.goto('/showcase/fylhas-do-dragao');
+    await settlePage(page);
 
     const text = page.locator('.showcase-text');
     await expect(text).toHaveCount(1);

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -153,6 +154,7 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
   test('a navegação é o último bloco da coluna, depois da última mídia', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/showcase/a-leste');
+    await settlePage(page);
 
     const layout = page.locator('.showcase-layout');
     await layout.evaluate((el) => {
@@ -194,6 +196,7 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
   test('no celular (390 × 844), os nomes quebram linha sem passar da tela', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/showcase/fylhas-do-dragao');
+    await settlePage(page);
 
     const layout = page.locator('.showcase-layout');
     await layout.evaluate((el) => {

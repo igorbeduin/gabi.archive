@@ -100,6 +100,8 @@ const rest = label.slice(1);
         // Mesmo tratamento da 1ª letra do `DynamicTitle`.
         &__pixel {
             font-family: $font-pixel;
+            // Peso único da fonte pixel: sem negrito sintético herdado (#710).
+            font-weight: 400;
             position: relative;
             top: 0.05em;
             margin-right: -0.04em;

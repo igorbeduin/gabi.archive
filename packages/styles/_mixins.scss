@@ -21,6 +21,8 @@
 
   > * {
     font-family: $font-pixel;
+    // Peso único da fonte pixel: sem negrito sintético herdado (#710).
+    font-weight: 400;
     font-size: $text-lg;
     line-height: 1;
     transition: opacity $transition-fast ease;

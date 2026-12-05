@@ -82,6 +82,9 @@ export const GUARDS = [
   'observability/README.md',
   'scripts/agent/',
   'scripts/ci/',
+  // A prova de tempo linear dos testes das guardas do npx e do R2 (#746): afrouxá-la enfraquece
+  // esses testes.
+  'scripts/test-support/',
   'apps/web/playwright.config.ts',
   'apps/admin/playwright.config.ts',
   'apps/web/vitest.config.ts',

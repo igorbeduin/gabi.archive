@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { growthRatio, LINEAR_RATIO_MAX } from '../../../../scripts/test-support/linear-time.ts';
 
 // Invariante 2 da #182 (#233): o site é só leitura no R2. Nenhum código em `apps/web/src/` grava
 // ou apaga objeto num binding do bucket; quem escreve é só o admin, atrás do Access (ADR 010).
@@ -251,35 +252,44 @@ describe('nenhuma escrita no R2 no código do site (#233)', () => {
   });
 
   it('termina rápido mesmo com muitos espaços depois de um cast', () => {
-    // A busca linear leva cerca de 1 ms com essas entradas; uma regex quadrática passa de segundos
-    // (a `typed` antiga levava uns 7 s; a `castCall` sem o lookahead do `angleSegment`, uns 48 s
-    // com as linhas de muitos casts, #440) e as versões antigas da `call` não terminam. O teto fica
-    // centenas de vezes acima do linear, para não reprovar com a máquina carregada (#255).
-    const spaces = 20_000;
-    const started = performance.now();
-    r2Writes(`env.R2_BUCKET as${' '.repeat(spaces)}x`);
-    r2Writes(`env.R2_BUCKET${' '.repeat(spaces)}x`);
-    r2Writes(`env.R2_BUCKET!${'\n'.repeat(spaces)}x`);
-    r2Writes(`bucket?${' '.repeat(spaces)}x`);
-    r2Writes(`(x as${' '.repeat(spaces)}x`);
-    r2Writes(`(x as R2Bucket${' '.repeat(spaces)}x`);
-    r2Writes(`const b = x as${' '.repeat(spaces)}x`);
-    r2Writes(`b =${' '.repeat(spaces)}(${' '.repeat(spaces)}x`);
-    r2Writes(`b = (${' '.repeat(spaces)}\n${' '.repeat(spaces)}x`);
-    r2Writes(`(x as R2Bucket |${' '.repeat(spaces)}x`);
-    r2Writes(`(x as R2Bucket${' | y'.repeat(spaces)}x`);
-    r2Writes(`(<R2Bucket>${' '.repeat(spaces)}x`);
-    r2Writes(`(<R2Bucket>(${' '.repeat(spaces)}x`);
-    r2Writes(`(<R2Bucket>${'( )'.repeat(spaces)}x`);
-    r2Writes(`(${'<R2Bucket>'.repeat(spaces)}x`);
-    r2Writes(`(${'<R2Bucket>()'.repeat(spaces)}x`);
-    r2Writes(`(${' <R2Bucket>(a)'.repeat(spaces)}x`);
-    r2Writes(`(<R2Bucket>(${'<R2Bucket>'.repeat(spaces)}x`);
-    r2Writes(`(${'<R2Bucket>(<R2Bucket>)'.repeat(spaces)}x`);
-    r2Writes(`(<R2Bucket>x${') '.repeat(spaces)}x`);
-    r2Writes(`(x as R2Bucket${' )'.repeat(spaces)}x`);
-    r2Writes(`env.R2_BUCKET?.${' '.repeat(spaces)}[${' '.repeat(spaces)}x`);
-    expect(performance.now() - started).toBeLessThan(1000);
+    // A busca linear leva poucos ms com 10 mil espaços; uma regex quadrática passa de segundos com
+    // 20 mil (a `typed` antiga levava uns 7 s; a `castCall` sem o lookahead do `angleSegment`, uns
+    // 48 s com as linhas de muitos casts, #440) e as versões antigas da `call` não terminam. A
+    // prova compara tamanhos, e não um teto em ms, que reprova com a máquina carregada (#255,
+    // #746): dez vezes mais espaços não custam mais que dez entradas menores.
+    const sources = (spaces: number) => [
+      `env.R2_BUCKET as${' '.repeat(spaces)}x`,
+      `env.R2_BUCKET${' '.repeat(spaces)}x`,
+      `env.R2_BUCKET!${'\n'.repeat(spaces)}x`,
+      `bucket?${' '.repeat(spaces)}x`,
+      `(x as${' '.repeat(spaces)}x`,
+      `(x as R2Bucket${' '.repeat(spaces)}x`,
+      `const b = x as${' '.repeat(spaces)}x`,
+      `b =${' '.repeat(spaces)}(${' '.repeat(spaces)}x`,
+      `b = (${' '.repeat(spaces)}\n${' '.repeat(spaces)}x`,
+      `(x as R2Bucket |${' '.repeat(spaces)}x`,
+      `(x as R2Bucket${' | y'.repeat(spaces)}x`,
+      `(<R2Bucket>${' '.repeat(spaces)}x`,
+      `(<R2Bucket>(${' '.repeat(spaces)}x`,
+      `(<R2Bucket>${'( )'.repeat(spaces)}x`,
+      `(${'<R2Bucket>'.repeat(spaces)}x`,
+      `(${'<R2Bucket>()'.repeat(spaces)}x`,
+      `(${' <R2Bucket>(a)'.repeat(spaces)}x`,
+      `(<R2Bucket>(${'<R2Bucket>'.repeat(spaces)}x`,
+      `(${'<R2Bucket>(<R2Bucket>)'.repeat(spaces)}x`,
+      `(<R2Bucket>x${') '.repeat(spaces)}x`,
+      `(x as R2Bucket${' )'.repeat(spaces)}x`,
+      `env.R2_BUCKET?.${' '.repeat(spaces)}[${' '.repeat(spaces)}x`,
+    ];
+    const ratio = growthRatio((spaces) => {
+      const inputs = sources(spaces);
+      return () => {
+        for (const source of inputs) {
+          r2Writes(source);
+        }
+      };
+    }, 1000);
+    expect(ratio).toBeLessThan(LINEAR_RATIO_MAX);
   });
 
   it('nenhum arquivo de apps/web/src/ escreve no R2', () => {

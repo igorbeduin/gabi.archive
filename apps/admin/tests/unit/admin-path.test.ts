@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { growthRatio, LINEAR_RATIO_MAX } from '../../../../scripts/test-support/linear-time.ts';
 import { adminPathOf } from '../../src/lib/admin-path';
 import { adminSectionOf } from '../../src/lib/admin-section';
 
@@ -27,12 +28,17 @@ describe('adminPathOf (#645)', () => {
   it('é linear num caminho com milhares de barras, no menu e na seção', () => {
     // O AdminNav chama `adminPathOf` e o AdminLayout chama `adminSectionOf` a cada página. A
     // expressão de antes levava centenas de ms aqui.
-    const paths = [`${'/'.repeat(16_000)}a`, `/admin${'/'.repeat(16_000)}a`, '/'.repeat(16_000)];
-    const start = performance.now();
+    // Dez vezes mais barras não custam mais que dez caminhos menores (#746: razão, não teto em ms).
+    const paths = [(s: string) => `${s}a`, (s: string) => `/admin${s}a`, (s: string) => s];
     for (const path of paths) {
-      adminPathOf(path);
-      adminSectionOf(path);
+      const ratio = growthRatio((size) => {
+        const input = path('/'.repeat(size));
+        return () => {
+          adminPathOf(input);
+          adminSectionOf(input);
+        };
+      }, 1600);
+      expect(ratio, path('//')).toBeLessThan(LINEAR_RATIO_MAX);
     }
-    expect(performance.now() - start).toBeLessThan(50);
   });
 });

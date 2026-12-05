@@ -187,6 +187,12 @@ function codeRepeats(file: string, text: string): string[] {
     );
 }
 
+/**
+ * Teto do teste que roda o `git ls-files` e lê o repositório inteiro: com a máquina carregada, os
+ * 5 s padrão do Vitest ficam no limite (#746). Mesma convenção do `CLI_TIMEOUT` do pacote.
+ */
+const GIT_TIMEOUT = 30_000;
+
 describe('valores da conta num lugar só (#680)', () => {
   it('os wrangler.*, o workflow do admin e os .env.example batem com o módulo', () => {
     expect(divergences(readRepoFile)).toEqual([]);
@@ -219,7 +225,9 @@ describe('valores da conta num lugar só (#680)', () => {
     expect(found).toEqual(['apps/admin/wrangler.toml: CF_ACCESS_TEAM_DOMAIN ausente']);
   });
 
-  it('nenhum código que executa repete um valor da conta fora do módulo', () => {
+  it('nenhum código que executa repete um valor da conta fora do módulo', {
+    timeout: GIT_TIMEOUT,
+  }, () => {
     const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' })
       .split('\0')
       .filter((file) => file && CODE_FILE.test(file));

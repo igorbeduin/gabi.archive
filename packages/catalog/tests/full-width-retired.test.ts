@@ -23,6 +23,12 @@ describe('fullWidth aposentado (#374)', () => {
 });
 
 /**
+ * Teto do teste que roda o `git grep` no repositório: com a máquina carregada, os 5 s padrão do
+ * Vitest ficam no limite (#746). Mesma convenção do `CLI_TIMEOUT` do pacote.
+ */
+const GIT_TIMEOUT = 30_000;
+
+/**
  * Guarda da #478: código de produção não volta a ler nem a gravar `fullWidth`, e o fixture do banco
  * (`packages/catalog/db/`) não volta a trazê-lo. Só os schemas que aceitam o documento antigo citam
  * o campo; os testes (`*.test.*`) ficam de fora porque exercitam o documento antigo de propósito.
@@ -64,7 +70,9 @@ describe('fullWidth fora do código de produção (#478)', () => {
     }
   }
 
-  it('só os schemas citam o campo, para aceitar e ignorar o documento antigo', () => {
+  it('só os schemas citam o campo, para aceitar e ignorar o documento antigo', {
+    timeout: GIT_TIMEOUT,
+  }, () => {
     const found = citations();
     expect(found.filter((hit) => !ALLOWED.includes(hit))).toEqual([]);
     // A varredura não é vazia por engano: as duas linhas permitidas aparecem nela.

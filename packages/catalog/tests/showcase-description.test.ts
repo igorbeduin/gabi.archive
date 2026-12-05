@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { growthRatio, LINEAR_RATIO_MAX } from '../../../scripts/test-support/linear-time.ts';
 import {
   localizeDocument,
   parseShowcaseCase,
@@ -94,13 +95,15 @@ describe('showcaseSeoDescription (#385)', () => {
 
   it('lê a linha uma vez só, mesmo com milhares de iniciais seguidas (#479)', () => {
     // Antes, cada inicial pulada partia a linha inteira até ela: 10 mil iniciais levavam segundos
-    // (quadrático). Linear, é bem abaixo de 1 ms por mil; o teto de 1 s só pega a volta do quadrático.
-    const initials = 'A. '.repeat(10_000);
-    const started = performance.now();
-    const result = showcaseSeoDescription({ media: [text(`${initials}Fim. Depois.`)] });
-    const elapsed = performance.now() - started;
-    expect(result).toBe(`${'A. '.repeat(52)}A…`);
-    expect(elapsed).toBeLessThan(1000);
+    // (quadrático). A prova compara tamanhos, e não um teto em ms, que reprova com a máquina
+    // carregada (#746): dez vezes mais iniciais não custam mais que dez linhas menores.
+    const line = (initials: number) => ({ media: [text(`${'A. '.repeat(initials)}Fim. Depois.`)] });
+    expect(showcaseSeoDescription(line(10_000))).toBe(`${'A. '.repeat(52)}A…`);
+    const ratio = growthRatio((size) => {
+      const input = line(size);
+      return () => showcaseSeoDescription(input);
+    }, 1000);
+    expect(ratio).toBeLessThan(LINEAR_RATIO_MAX);
   });
 
   it('aceita o fim de frase antes de aspas ou parêntese de fechamento', () => {

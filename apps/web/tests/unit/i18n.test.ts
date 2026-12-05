@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { growthRatio, LINEAR_RATIO_MAX } from '../../../../scripts/test-support/linear-time.ts';
 import { homeNavItems } from '../../src/lib/home-nav';
 import {
   englishLangIn,
@@ -69,14 +70,22 @@ describe('locale paths', () => {
   });
 
   it('stripLocale e localizePath são lineares num caminho com milhares de barras (#558)', () => {
-    const slashes = '/'.repeat(16_000);
-    const start = performance.now();
-    for (const path of [`${slashes}a`, `/en${slashes}a`, `/a${slashes}a`]) {
-      stripLocale(path);
-      localizePath(path, 'pt');
-      localizePath(path, 'en');
+    // Dez vezes mais barras não custam mais que dez caminhos menores (#746: razão, não teto em ms).
+    for (const path of [
+      (s: string) => `${s}a`,
+      (s: string) => `/en${s}a`,
+      (s: string) => `/a${s}a`,
+    ]) {
+      const ratio = growthRatio((size) => {
+        const input = path('/'.repeat(size));
+        return () => {
+          stripLocale(input);
+          localizePath(input, 'pt');
+          localizePath(input, 'en');
+        };
+      }, 1600);
+      expect(ratio, path('//')).toBeLessThan(LINEAR_RATIO_MAX);
     }
-    expect(performance.now() - start).toBeLessThan(50);
   });
 
   it('knows the Home in both locales', () => {
@@ -100,10 +109,17 @@ describe('locale paths', () => {
     // O NavMenu chama isHomePath no SSR de toda página, com o caminho da URL. A regex antiga
     // (`/\/+$/` sem âncora) era quadrática aqui: ~170 ms de CPU por requisição com 16 mil barras.
     const path = `${'/'.repeat(16_000)}a`;
-    const start = performance.now();
     expect(isHomePath(path)).toBe(false);
     expect(isHomePath(`/en${path}`)).toBe(false);
-    expect(performance.now() - start).toBeLessThan(50);
+    // Dez vezes mais barras não custam mais que dez caminhos menores (#746: razão, não teto em ms).
+    const ratio = growthRatio((size) => {
+      const input = `${'/'.repeat(size)}a`;
+      return () => {
+        isHomePath(input);
+        isHomePath(`/en${input}`);
+      };
+    }, 1600);
+    expect(ratio).toBeLessThan(LINEAR_RATIO_MAX);
   });
 });
 

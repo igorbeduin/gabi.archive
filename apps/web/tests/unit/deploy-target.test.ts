@@ -19,6 +19,20 @@ const wrangler = JSON.parse(
     .join('\n')
 );
 
+/**
+ * Teto dos testes que rodam processos de verdade (`git`, `sh` e o `node` do script, uma dúzia de
+ * vezes cada): sozinhos levam 1 a 2 s, mas com a máquina carregada (load average de 10 a 14)
+ * passavam dos 5 s padrão do Vitest (7,3 s na #701, #746). Mesmo teto dos CLIs do catálogo (#113).
+ */
+const CHILD_PROCESS_TIMEOUT = 30_000;
+
+/**
+ * Teto de cada processo: o `timeout` do Vitest não interrompe uma chamada síncrona, então o
+ * `spawnSync` leva o dele (como no `production-base.test.ts`). Um processo morto sai sem o código
+ * esperado e reprova o teste, em vez de travá-lo.
+ */
+const SPAWN_TIMEOUT = 10_000;
+
 describe('alvo do deploy', () => {
   it('a produção é só o env.production; o topo tem outro nome', () => {
     expect(wrangler.name).not.toBe(PRODUCTION_WORKER);
@@ -82,7 +96,9 @@ describe('alvo do deploy', () => {
     );
   });
 
-  it('upload:beta e deploy:emergencia conferem DEPLOY_SHA, worktree e HEAD antes do build (#516)', () => {
+  it('upload:beta e deploy:emergencia conferem DEPLOY_SHA, worktree e HEAD antes do build (#516)', {
+    timeout: CHILD_PROCESS_TIMEOUT,
+  }, () => {
     const web = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
     for (const name of ['upload:beta', 'deploy:emergencia']) {
       expect(web.scripts[name]).toMatch(
@@ -112,7 +128,7 @@ describe('alvo do deploy', () => {
         spawnSync(
           'git',
           ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
-          { cwd: repo, encoding: 'utf8' }
+          { cwd: repo, encoding: 'utf8', timeout: SPAWN_TIMEOUT }
         ).stdout.trim();
       git('init', '-q');
       git('add', '.');
@@ -123,6 +139,7 @@ describe('alvo do deploy', () => {
         const result = spawnSync('sh', ['-c', web.scripts[name]], {
           cwd: repo,
           encoding: 'utf8',
+          timeout: SPAWN_TIMEOUT,
           env: { PATH: `${bin}:${process.env.PATH}`, ...env },
         });
         let calls: string[] = [];
@@ -186,7 +203,9 @@ describe('alvo do deploy', () => {
     expect(productionDistProblem(null)).toMatch(/não é o build de produção/);
   });
 
-  it('o script sai com 1 num dist que não é de produção e com 0 no de produção', () => {
+  it('o script sai com 1 num dist que não é de produção e com 0 no de produção', {
+    timeout: CHILD_PROCESS_TIMEOUT,
+  }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'gabi-deploy-target-'));
     // O manifesto do Astro no `entry.mjs`, com a origem anunciada (#653).
     const entryWith = (site: string) => `const manifest = {"site":${JSON.stringify(site)}};\n`;
@@ -199,6 +218,7 @@ describe('alvo do deploy', () => {
         [join(webRoot, 'scripts/assert-production-dist.mjs'), file],
         {
           encoding: 'utf8',
+          timeout: SPAWN_TIMEOUT,
         }
       );
     };
@@ -250,13 +270,13 @@ describe('alvo do deploy', () => {
       const viaLink = spawnSync(
         process.execPath,
         [join(linked, 'scripts/assert-production-dist.mjs'), join(dir, 'local.json')],
-        { encoding: 'utf8' }
+        { encoding: 'utf8', timeout: SPAWN_TIMEOUT }
       );
       expect(viaLink.status).toBe(1);
       const missing = spawnSync(
         process.execPath,
         [join(webRoot, 'scripts/assert-production-dist.mjs'), join(dir, 'nao-existe.json')],
-        { encoding: 'utf8' }
+        { encoding: 'utf8', timeout: SPAWN_TIMEOUT }
       );
       expect(missing.status).toBe(1);
     } finally {

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { growthRatio, LINEAR_RATIO_MAX } from '../test-support/linear-time.ts';
 
 /**
  * #451: sem o binário no `node_modules`, `npx <nome>` baixa e executa do
@@ -270,19 +271,24 @@ describe('npx nunca baixa do registro (#451)', () => {
     ['`npm exec`/`npm x` e `npm run lint`', []],
   ];
   it('#489: uma linha com milhares de flags sem exec termina rápido (sem backtracking exponencial)', () => {
-    const line = `npm${' --flag-x=1'.repeat(2000)} run lint`;
-    const start = performance.now();
-    assert.deepEqual(unsafeNpx(line), []);
-    const ms = performance.now() - start;
-    assert.ok(ms < 500, `${ms.toFixed(0)} ms`);
+    const line = (flags) => `npm${' --flag-x=1'.repeat(flags)} run lint`;
+    assert.deepEqual(unsafeNpx(line(2000)), []);
+    // Razão entre tamanhos, não teto em ms: o teto reprovava com a máquina carregada (#746).
+    const ratio = growthRatio((flags) => {
+      const input = line(flags);
+      return () => unsafeNpx(input);
+    }, 200);
+    assert.ok(ratio < LINEAR_RATIO_MAX, `razão ${ratio.toFixed(2)}`);
   });
 
   it('#489: milhares de chamadas num texto de ~100 KB terminam rápido (linha lógica linear)', () => {
-    const text = 'npx playwright test --x\n'.repeat(5000);
-    const start = performance.now();
-    assert.deepEqual(unsafeNpx(text), []);
-    const ms = performance.now() - start;
-    assert.ok(ms < 500, `${ms.toFixed(0)} ms`);
+    const text = (calls) => 'npx playwright test --x\n'.repeat(calls);
+    assert.deepEqual(unsafeNpx(text(5000)), []);
+    const ratio = growthRatio((calls) => {
+      const input = text(calls);
+      return () => unsafeNpx(input);
+    }, 1000);
+    assert.ok(ratio < LINEAR_RATIO_MAX, `razão ${ratio.toFixed(2)}`);
   });
 
   // #489: atribuições de npm_config_yes em qualquer ponto dos arquivos varridos, não só na linha

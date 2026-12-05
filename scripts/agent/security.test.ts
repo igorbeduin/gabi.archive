@@ -693,6 +693,17 @@ describe('adaptação ao gabi.archive (#175)', () => {
     expect(inGuards('apps/web/package.json')).toBe(true);
   });
 
+  it('a prova de tempo linear dos testes das guardas é regra e guarda do agente (#746)', () => {
+    // O `npx.test.mjs` e o `no-r2-write.test.ts` medem a linearidade com esse helper: um teto
+    // afrouxado nele enfraquece as duas guardas sem tocar nelas.
+    expect(inGuards('scripts/test-support/linear-time.ts')).toBe(true);
+    expect(risk('scripts/test-support/linear-time.ts')).toMatchObject({
+      level: 'alto',
+      review: 'completo',
+    });
+    expect(inGuards('scripts/test-supportx.ts')).toBe(false);
+  });
+
   it('set:html do Astro, escrita ou exclusão no R2 e token da Cloudflare sobem o risco', () => {
     const code = 'scripts/tools/x.ts';
     for (const line of [

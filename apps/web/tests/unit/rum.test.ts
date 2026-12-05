@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { growthRatio, LINEAR_RATIO_MAX } from '../../../../scripts/test-support/linear-time.ts';
 import type { DataPoint } from '../../src/lib/metrics';
 import {
   handleRum,
@@ -430,11 +431,17 @@ describe('janela parada da home (watchIdleHome)', () => {
 
 describe('normalização de mensagens longas', () => {
   it('uma mensagem enorme sem espaços não custa tempo quadrático e o schema recusa a longa', () => {
-    const started = performance.now();
-    for (const big of ['a'.repeat(8000), 'a@'.repeat(4000), 'x'.repeat(8000)]) {
-      expect(normalizeErrorMessage(big).length).toBeLessThanOrEqual(120);
+    for (const unit of ['a', 'a@', 'x']) {
+      expect(normalizeErrorMessage(unit.repeat(8000 / unit.length)).length).toBeLessThanOrEqual(
+        120
+      );
+      // Dez vezes maior não custa mais que dez mensagens menores (#746: razão, não teto em ms).
+      const ratio = growthRatio((size) => {
+        const message = unit.repeat(size);
+        return () => normalizeErrorMessage(message);
+      }, 800 / unit.length);
+      expect(ratio, unit).toBeLessThan(LINEAR_RATIO_MAX);
     }
-    expect(performance.now() - started).toBeLessThan(50);
     expect(
       parseEvent({ t: 'error', page: 'home', message: 'a'.repeat(121), file: 'a.js', count: 1 })
     ).toBeNull();
@@ -566,19 +573,34 @@ describe('normalização de mensagens: @, surrogates e idempotência (#322)', ()
 
   it('trailingTermStart é linear (#645)', () => {
     // Os piores casos da expressão de antes, quadrática: ~1,8 ms em 512 caracteres, e mais de um
-    // segundo em 16 mil.
-    const started = performance.now();
+    // segundo em 16 mil. A prova compara tamanhos, e não um teto em ms, que reprovava com a máquina
+    // carregada (#746): a quadrática dá uma razão perto de 10.
     for (const unit of ['a@', '@', 'a', 'a @', ' ']) {
-      trailingTermStart(`${unit.repeat(16_000)} b`);
-      trailingTermStart(`b ${unit.repeat(16_000)}`);
+      for (const text of [
+        (n: number) => `${unit.repeat(n)} b`,
+        (n: number) => `b ${unit.repeat(n)}`,
+      ]) {
+        const ratio = growthRatio((size) => {
+          const input = text(size);
+          return () => trailingTermStart(input);
+        }, 100);
+        expect(ratio, text(1)).toBeLessThan(LINEAR_RATIO_MAX);
+      }
     }
-    expect(performance.now() - started).toBeLessThan(100);
   });
 
   it('o corte da entrada com muitos @ num termo não retrocede em tempo exponencial', () => {
-    const started = performance.now();
-    normalizeErrorMessage(`erro ${'a@'.repeat(253)} ${'x'.repeat(20)}`);
-    expect(performance.now() - started).toBeLessThan(200);
+    // A mensagem tem sempre o mesmo tamanho, acima do corte de 512: só a quantidade de `a@` no
+    // termo cortado muda, de 25 para 250. Linear, a razão fica perto de 0,1 (dez mensagens contra
+    // uma); exponencial, explode (#746: razão, não teto em ms).
+    const ratio = growthRatio((pairs) => {
+      const message = `erro ${'w '.repeat(253 - pairs)}${'a@'.repeat(pairs)} ${'x'.repeat(20)}`;
+      return () => normalizeErrorMessage(message);
+    }, 25);
+    // Teto próprio, abaixo do LINEAR_RATIO_MAX: o trabalho total do lado pequeno é dez vezes o do
+    // grande, então a razão normal é ~0,1, e o teto de 1 dá folga de 10×. Com o teto de 3, um custo
+    // quadrático na quantidade de pares, somado ao resto da normalização, ainda podia passar.
+    expect(ratio).toBeLessThan(1);
   });
 
   it('o corte de 512 não parte um par surrogate', () => {

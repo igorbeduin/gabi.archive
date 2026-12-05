@@ -1,65 +1,10 @@
 import { expect, test } from './fixtures/test';
 
-// Variantes da flor (#355, tela `ICONES MENU` do Figma).
-const OUTLINE_DARK = /nav-trigger--outline-dark/;
-const OUTLINE_LIGHT = /nav-trigger--outline-light/;
-const OUTLINE_PINK = /nav-trigger--outline-pink/;
-
-/** Cor que o filtro de contorno da flor pinta (`feFlood` do filtro que o ícone usa). */
-async function flowerOutlineColor(page: import('@playwright/test').Page): Promise<string> {
-  return page.locator('.nav-trigger__icon').evaluate((icon) => {
-    const id = getComputedStyle(icon).filter.match(/#([\w-]+)/)?.[1];
-    const flood = id ? document.getElementById(id)?.querySelector('feFlood') : null;
-    return flood?.getAttribute('flood-color') ?? 'sem filtro';
-  });
-}
 const HIDDEN_WRAPPER = /nav-menu-wrapper--hidden/;
 
+// A cor da flor em cada página e a troca dela na navegação (antes aqui, #355/#627) estão no
+// `nav-flower-fill.spec.ts` (#708).
 test.describe('Nav Menu background awareness', () => {
-  // #627: na `/contato` (preto puro), a flor é só o contorno rosa, como na página 16 do portfólio.
-  test('uses the pink outline flower on the black Contato background', async ({ page }) => {
-    await page.goto('/contato');
-
-    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_PINK);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
-    await expect(page.locator('.nav-trigger__icon')).toHaveCSS(
-      'filter',
-      /url\("?#nav-flower-outline-pink"?\)/
-    );
-    expect(await flowerOutlineColor(page)).toBe('#ffc6f7');
-  });
-
-  test('keeps the white outline flower on the dark 404', async ({ page }) => {
-    await page.goto('/rota-que-nao-existe');
-
-    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_LIGHT);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_PINK);
-    await expect(page.locator('.nav-trigger__icon')).toHaveCSS(
-      'filter',
-      /url\("?#nav-flower-outline-light"?\)/
-    );
-    expect(await flowerOutlineColor(page)).toBe('#f5f5f0');
-  });
-
-  test('uses the black outline flower on the pink About background', async ({ page }) => {
-    await page.goto('/about');
-
-    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_DARK);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
-    await expect(page.locator('.nav-trigger__icon')).toHaveCSS(
-      'filter',
-      /url\("?#nav-flower-outline-dark"?\)/
-    );
-  });
-
-  test('uses the filled pink flower on a light background route', async ({ page }) => {
-    await page.goto('/archive');
-
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_LIGHT);
-    await expect(page.locator('.nav-trigger__icon')).toHaveCSS('filter', 'none');
-  });
-
   test('flower trigger has no halo outline', async ({ page }) => {
     await page.goto('/about');
 
@@ -68,39 +13,6 @@ test.describe('Nav Menu background awareness', () => {
       .locator('.nav-trigger__icon')
       .evaluate((el) => getComputedStyle(el).filter);
     expect(filter).not.toMatch(/drop-shadow/i);
-  });
-
-  /**
-   * O caso que realmente importa. O `NavMenu` é `transition:persist`ado: o
-   * script dele roda uma única vez e não é reexecutado nas trocas de rota, então
-   * a sincronização só acontece se estiver pendurada em `astro:page-load`.
-   * Um teste que só fizesse carga direta passaria mesmo com essa ligação ausente.
-   */
-  test('should keep the persisted trigger in sync across client-side navigation', async ({
-    page,
-  }) => {
-    await page.goto('/about');
-    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_DARK);
-
-    await page.locator('#nav-trigger').click();
-    await page.locator('.nav-drawer__link[href="/contato"]').click();
-
-    await expect(page).toHaveURL(/\/contato/);
-    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_PINK);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
-
-    await page.locator('#nav-trigger').click();
-    await page.locator('.nav-drawer__link[href="/archive"]').click();
-
-    await expect(page).toHaveURL(/\/archive/);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_PINK);
-    await expect(page.locator('#nav-trigger')).not.toHaveClass(OUTLINE_DARK);
-
-    await page.locator('#nav-trigger').click();
-    await page.locator('.nav-drawer__link[href="/about"]').click();
-
-    await expect(page).toHaveURL(/\/about/);
-    await expect(page.locator('#nav-trigger')).toHaveClass(OUTLINE_DARK);
   });
 });
 

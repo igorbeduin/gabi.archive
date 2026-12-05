@@ -118,6 +118,7 @@ do Lighthouse 13 (até 2/12 byte por pixel, com 4 KiB de folga; o teste
 | `estrela.png` (256 × 243), estrela do DESIGNER | 79 | `-80`, `-160` | sem perda |
 | `estrela.png` (256 × 243), estrela do ARTISTA | 73 | `-73`, `-146` | sem perda |
 | `flor-menu.png` (512 × 458; rosa `#ffc6f7` desde a #702) | 120 | `-120`, `-240` | 90 / 100 |
+| `flor-menu.png` recolorida para o branco do site `#f2f2f2` (#708, About) | 120 | `flor-menu-branca-120`, `-240` | 90 / 100 |
 | `flores-poster.webp` (420 × 525) | 438 | `-420` (mesmo tamanho) | 76 / 100 |
 
 Para refazer uma variante (sharp do `node_modules`, sem rede), em `apps/web`:
@@ -127,6 +128,13 @@ node -e "require('sharp')('public/images/gabi-perolas.png').resize({ width: 336,
 ```
 
 (sem perda: `.webp({ lossless: true, effort: 6 })`.)
+
+A flor branca do About (#708) é a rosa com cada canal multiplicado até o branco do site
+(`#ffc6f7` → `#f2f2f2`; o preto das letras fica preto e o alfa não muda):
+
+```bash
+node -e "const sharp = require('sharp'); for (const w of [120, 240]) sharp('public/images/flor-menu.png').recomb([[242 / 255, 0, 0], [0, 242 / 198, 0], [0, 0, 242 / 247]]).png().toBuffer().then((b) => sharp(b).resize({ width: w, kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 100, effort: 6 }).toFile('public/images/flor-menu-branca-' + w + '.webp'))"
+```
 
 **Preconnect.** O `<link rel="preconnect">` à base de mídia do R2 só sai com `preconnectMedia` no
 `Layout`: Acervo, Branding, Trabalhos, Colagens e cases, que pedem mídia do R2 na carga. Home,

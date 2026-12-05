@@ -70,6 +70,12 @@ contorno preto, contorno rosa/claro — exigem arte nova (SVGs ou variantes de
 `fill`/`stroke`), não só o sensor de fundo. Esse trabalho de asset segue
 pendente nesta spec.
 
+**Atualização de 05/12/2026 (#708):** a Gabi não gostou da flor só de contorno, que a #355 e
+a #627 tinham posto no About, na 404 e no Contato. Agora a flor é sempre preenchida, sem borda
+e com a letra preta, na cor do halo do menu da página: branca no About e rosa nas outras páginas,
+inclusive no Contato e na 404. Cada cor é um arquivo WebP com o mesmo desenho
+(`lib/nav-flower.ts`), e as variantes de contorno descritas acima não existem mais.
+
 ### A flor tem tamanho fixo
 
 `.nav-trigger__icon` é `120px × 120px` em qualquer rota. No Showcase o mockup usa

@@ -3,15 +3,11 @@
  * NavMenu — flor-trigger + NavDrawer.
  *
  * Flor de 120 px (ícone; o botão tem 8 px de respiro), no canto de `$gutter`:
- * o tamanho de antes da #355, a pedido do dono (#388). Variantes (tela
- * `ICONES MENU` do Figma, #355):
- * - rosa preenchida (o PNG) no fundo claro: Archive, Branding, Trabalhos, cases;
- * - contorno preto sem preenchimento no rosa do About (`--outline-dark`);
- * - contorno branco no fundo quase-preto da 404 (`--outline-light`);
- * - contorno rosa no preto puro do Contato (`--outline-pink`, página 16 do portfólio, #627).
- * Os contornos saem do mesmo PNG por um filtro SVG (silhueta + letras), sem
- * outro arquivo de imagem. Sem halo no trigger: os halos ficam nos links.
- * O PNG de 512 px sai em WebP de 120 e 240 px, o tamanho do ícone em 1x e 2x (#546).
+ * o tamanho de antes da #355, a pedido do dono (#388). Sempre preenchida, sem borda e com a
+ * letra preta, na cor do menu da página (#708, `lib/nav-flower.ts`): branca no rosa do About,
+ * rosa nas outras. Cada cor é um arquivo (mesmo desenho); as flores só de contorno da #355 e da
+ * #627 saíram. Sem halo no trigger: os halos ficam nos links.
+ * O PNG de 512 px sai em WebP de 120 e 240 px, o tamanho do ícone em 1x e 2x (#546), em cada cor.
  *
  * Fora da Home a flor sai com `fetchpriority="high"` (#602): no celular ela é o LCP de
  * `/colagens`, `/archive` e dos cases no laboratório (e de `/colagens` na produção), e sem a dica
@@ -20,11 +16,11 @@
  * da #599, e uma quarta anularia o efeito.
  */
 import { isHomePath, ui } from '../../../lib/i18n';
-import { flowerVariantClass } from '../../../lib/nav-flower';
+import { FLOWER_IMAGES, flowerFill } from '../../../lib/nav-flower';
 import NavDrawer from '../NavDrawer/NavDrawer.astro';
 
 interface Props {
-  /** Page background; SSR of the white flower on `dark` and `pink`. */
+  /** Page background; picks the flower colour in SSR (white on `pink`, #708). */
   bgColor?: 'light' | 'dark' | 'black' | 'pink';
   /** Drawer href for the current route (SSR). Re-synced from body on persist. */
   currentHref?: string;
@@ -35,19 +31,21 @@ const t = ui(Astro.locals.locale);
 // Só vale na primeira carga: o servidor renderiza a flor de novo a cada rota, mas o
 // `transition:persist` mantém o elemento da primeira carga (e a imagem já está em cache).
 const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
+const fill = flowerFill(bgColor);
 ---
 
 <div class="nav-menu-wrapper">
     <button
-        class:list={['nav-trigger', flowerVariantClass(bgColor)]}
+        class="nav-trigger"
         id="nav-trigger"
         aria-label={t.navMenu.open}
         aria-expanded="false"
         aria-controls="nav-drawer"
     >
         <img
-            src="/images/flor-menu-120.webp"
-            srcset="/images/flor-menu-120.webp 120w, /images/flor-menu-240.webp 240w"
+            src={FLOWER_IMAGES[fill].src}
+            srcset={FLOWER_IMAGES[fill].srcset}
+            data-flower-fill={fill}
             sizes="120px"
             alt=""
             width="120"
@@ -56,41 +54,6 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             class="nav-trigger__icon"
         />
     </button>
-    {/*
-      Contorno da flor (#355): borda da silhueta (alpha − alpha erodido) somada às
-      letras pretas do PNG (alpha = 1 − luminância, cortado em 0,5), pintadas na
-      cor do `feFlood`. O raio está em px do ícone já redimensionado.
-    */}
-    <svg class="nav-trigger__filters" aria-hidden="true" focusable="false" width="0" height="0">
-        <defs>
-            {[
-                { id: 'nav-flower-outline-dark', color: '#1a1a1a' },
-                { id: 'nav-flower-outline-light', color: '#f5f5f0' },
-                { id: 'nav-flower-outline-pink', color: '#ffc6f7' },
-            ].map(({ id, color }) => (
-                <filter id={id} x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
-                    <feMorphology in="SourceAlpha" operator="erode" radius="2.5" result="inner" />
-                    <feComposite in="SourceAlpha" in2="inner" operator="out" result="edge" />
-                    <feColorMatrix
-                        in="SourceGraphic"
-                        type="matrix"
-                        values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.333 -0.333 -0.333 0 1"
-                        result="ink"
-                    />
-                    <feComponentTransfer in="ink" result="inkHard">
-                        <feFuncA type="discrete" tableValues="0 1" />
-                    </feComponentTransfer>
-                    <feComposite in="inkHard" in2="SourceAlpha" operator="in" result="letters" />
-                    <feMerge result="lines">
-                        <feMergeNode in="edge" />
-                        <feMergeNode in="letters" />
-                    </feMerge>
-                    <feFlood flood-color={color} />
-                    <feComposite in2="lines" operator="in" />
-                </filter>
-            ))}
-        </defs>
-    </svg>
     <NavDrawer currentHref={currentHref} />
 </div>
 
@@ -98,7 +61,7 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
     import { isHomePath } from "../../../lib/i18n";
     import { type Gsap, loadedGsap, loadGsap } from "../../../lib/lazy-gsap";
     import { applyDrawerCurrentState } from "../../../lib/nav-current";
-    import { FLOWER_VARIANT_CLASSES, flowerVariantClass } from "../../../lib/nav-flower";
+    import { FLOWER_IMAGES, flowerFill } from "../../../lib/nav-flower";
 
     function initNavMenu() {
         const trigger = document.getElementById("nav-trigger");
@@ -114,6 +77,13 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
         syncBgColorState();
         syncHomeVisibility();
         syncCurrentNavItem();
+        // `initNavMenu` roda uma vez por documento (`transition:persist`; de novo só num reload, como
+        // a troca de idioma, e aí sai do cache), e o pré-carregamento também.
+        if (document.readyState === "complete") {
+            schedulePreloadOtherFlower();
+        } else {
+            window.addEventListener("load", schedulePreloadOtherFlower, { once: true });
+        }
 
         function getFocusables(container: HTMLElement) {
             return Array.from(
@@ -276,10 +246,34 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
         function syncBgColorState() {
             // NavMenu é transition:persist — a prop SSR só vale no 1º paint.
             // Layout espelha o fundo em body[data-bg-color]; relê a cada
-            // astro:page-load e troca a variante da flor (#355).
-            const variant = flowerVariantClass(document.body.dataset.bgColor);
-            for (const cls of FLOWER_VARIANT_CLASSES) {
-                trigger?.classList.toggle(cls, cls === variant);
+            // astro:page-load e troca a flor pela da cor do menu (#708).
+            const icon = trigger?.querySelector<HTMLImageElement>(".nav-trigger__icon");
+            const fill = flowerFill(document.body.dataset.bgColor);
+            if (!icon || icon.dataset.flowerFill === fill) {
+                return;
+            }
+            icon.srcset = FLOWER_IMAGES[fill].srcset;
+            icon.src = FLOWER_IMAGES[fill].src;
+            icon.dataset.flowerFill = fill;
+        }
+
+        function preloadOtherFlower() {
+            // A primeira troca de cor mostrava a flor da página anterior até a outra chegar. A
+            // outra cor (4 a 10 KB) vem uma vez por documento, depois do `load` e com o navegador
+            // ocioso: não disputa a carga nem o LCP. `sizes` antes do `srcset`, como no `<img>`.
+            const icon = trigger?.querySelector<HTMLImageElement>(".nav-trigger__icon");
+            const other = icon?.dataset.flowerFill === "white" ? "pink" : "white";
+            const image = new Image();
+            image.sizes = icon?.sizes || "120px";
+            image.srcset = FLOWER_IMAGES[other].srcset;
+            image.src = FLOWER_IMAGES[other].src;
+        }
+
+        function schedulePreloadOtherFlower() {
+            if ("requestIdleCallback" in window) {
+                window.requestIdleCallback(preloadOtherFlower, { timeout: 5000 });
+            } else {
+                setTimeout(preloadOtherFlower, 2000);
             }
         }
 
@@ -368,13 +362,6 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
         }
     }
 
-    .nav-trigger__filters {
-        position: absolute;
-        width: 0;
-        height: 0;
-        overflow: hidden;
-    }
-
     .nav-trigger {
         background: none;
         border: none;
@@ -394,18 +381,6 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             height: $nav-flower-icon-size;
             object-fit: contain;
             transition: width $transition-default $ease-default, height $transition-default $ease-default;
-        }
-
-        &--outline-dark &__icon {
-            filter: url('#nav-flower-outline-dark');
-        }
-
-        &--outline-light &__icon {
-            filter: url('#nav-flower-outline-light');
-        }
-
-        &--outline-pink &__icon {
-            filter: url('#nav-flower-outline-pink');
         }
     }
 </style>

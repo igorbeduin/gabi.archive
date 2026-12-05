@@ -104,10 +104,8 @@ describe('menu da Home: paleta da Gabi (#702)', () => {
     expect(tokenValue('color-bg-pink')).toBe(PALETTE.about);
     expect(variables.get('colagens-tray')).toBe('$color-nav-about');
     expect(PIXEL_TRAIL_FALLBACK_COLOR).toBe(PALETTE.about);
-    // Contorno rosa da flor do menu (#355) e fundo de depuração do palco da Home (#352).
-    expect(read('apps/web/src/components/ui/NavMenu/NavMenu.astro')).toContain(
-      `{ id: 'nav-flower-outline-pink', color: '${PALETTE.about}' }`
-    );
+    // Fundo de depuração do palco da Home (#352). O contorno rosa da flor do menu (#355) saiu na
+    // #708: a flor rosa é só a imagem, conferida no teste abaixo.
     expect(read('apps/web/src/components/ui/CollageEditable/collage-home-persist.ts')).toContain(
       `background: '${PALETTE.about}'`
     );

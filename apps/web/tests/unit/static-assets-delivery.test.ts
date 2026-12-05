@@ -56,16 +56,23 @@ describe('_headers de public/ (#546)', () => {
   });
 });
 
-/** Componentes com as imagens da lista da #546 (a flor do menu fica fora da escala da Home). */
-const COMPONENTS = [
+/**
+ * Arquivos com os `srcset` das imagens da lista da #546: os componentes da Home e, para a flor do
+ * menu (fora da escala da Home), o `lib/nav-flower.ts`, que o `NavMenu.astro` usa desde a #708.
+ */
+const SRCSET_SOURCES = [
   'src/components/pages-content/Home/components/PearlWordmark/PearlWordmark.astro',
   'src/components/pages-content/Home/components/StarKeychain/StarKeychain.astro',
   'src/components/pages-content/Home/components/RightGifStar/RightGifStar.astro',
   // As estrelas dos rótulos DESIGNER e ARTISTA (#706).
   'src/components/pages-content/Home/components/GraphicDesigner/GraphicDesigner.astro',
   'src/components/pages-content/Home/components/MultimediaArtist/MultimediaArtist.astro',
-  'src/components/ui/NavMenu/NavMenu.astro',
+  // A flor do menu, nas duas cores (#708): os `srcset` ficam em `lib/nav-flower.ts`.
+  'src/lib/nav-flower.ts',
 ];
+
+/** Quantos `srcset` cada arquivo tem: um, menos a flor do menu, com um por cor (#708). */
+const SRCSETS: Record<string, number> = { 'src/lib/nav-flower.ts': 2 };
 
 /** Os candidatos `arquivo largura` dos `srcset` de um componente. */
 function srcsetCandidates(source: string): { file: string; width: number }[] {
@@ -76,7 +83,7 @@ function srcsetCandidates(source: string): { file: string; width: number }[] {
 }
 
 describe('imagens da Home no tamanho exibido (#546)', () => {
-  const sources = COMPONENTS.map((path) => ({
+  const sources = SRCSET_SOURCES.map((path) => ({
     path,
     text: readFileSync(join(webRoot, path), 'utf8'),
   }));
@@ -84,13 +91,18 @@ describe('imagens da Home no tamanho exibido (#546)', () => {
   it('cada imagem da lista tem srcset de 1x e 2x, só em WebP, e nenhum PNG', () => {
     for (const { path, text } of sources) {
       const candidates = srcsetCandidates(text);
-      expect(candidates.length, path).toBe(2);
+      expect(candidates.length, path).toBe(2 * (SRCSETS[path] ?? 1));
       expect(
         candidates.every((c) => c.file.endsWith('.webp')),
         path
       ).toBe(true);
       expect(text, path).not.toMatch(/src(=|: )["']\/images\/[\w-]+\.png/);
     }
+  });
+
+  it('o NavMenu, que recebe os srcset da flor do nav-flower.ts, não aponta para nenhum PNG', () => {
+    const navMenu = readFileSync(join(webRoot, 'src/components/ui/NavMenu/NavMenu.astro'), 'utf8');
+    expect(navMenu).not.toMatch(/\/images\/[\w-]+\.png/);
   });
 
   it('cada candidato existe, é WebP com a largura do descritor e cabe no orçamento do Lighthouse', async () => {

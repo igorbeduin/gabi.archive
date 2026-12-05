@@ -154,12 +154,14 @@ const GLOBE_FRAMES = [
 
     // As duas siglas na mesma célula; a do destino espera embaixo, recortada. A largura é fixa
     // (#689): na fonte de fallback a sigla passa um pouco da caixa, por cima do vão de 12 px, em vez
-    // de empurrar o "voltar" para a área da flor. Por isso o recorte é só na vertical.
+    // de empurrar o "voltar" para a área da flor. Por isso o recorte é só na vertical. É um
+    // `clip-path` (a folga de 1em dos lados não corta nada) e não `overflow: visible clip`: com o
+    // halo do canto (filtro SVG no `.locale-switch`, #703), o WebKit não pintava o link inteiro.
     .locale-switch__code {
         display: grid;
         flex: none;
         width: $corner-locale-code-width;
-        overflow: visible clip;
+        clip-path: inset(0 -1em);
         font-family: $font-body;
         font-size: $text-sm;
         line-height: 1;

@@ -10,8 +10,9 @@ import { expect, type Locator, type Page, test } from './fixtures/test';
  * (#393), com os ícones pixel do #539.
  *
  * A métrica é a da issue: no recorte de cada controle, o glifo (média dos 6% de pixels mais
- * escuros) contra o que está colado nele (média dos 6% mais claros: fundo ou contorno). Sem o
- * contorno "adesivo" (`_chrome-halo.scss`), o texto escuro sobre a mídia escura fica em ~1:1.
+ * escuros) contra o que está colado nele (média dos 6% mais claros: fundo ou halo). Sem o halo
+ * (`_chrome-halo.scss`, o do menu desde o #703), o texto escuro sobre a mídia escura fica em ~1:1.
+ * Quando o halo existe e quando não existe: `corner-halo.spec.ts`.
  */
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -22,11 +23,12 @@ const SILENCE = readFileSync(join(FIXTURES, 'silence.mp3'));
 const MIN_CONTRAST = 4.5;
 const EDGE_FRACTION = 0.06;
 /**
- * Folga do "sem aro visível" no fundo liso. A issue pedia +0,01, mas o Chromium arredonda a
- * composição dos `drop-shadow` encadeados em 8 bits e devolve alguns pixels do aro 1 a 2 níveis
- * acima do fundo (rgb 244 sobre o `#f2f2f2`, +0,017; rgb(255,200,250) sobre o rosa, +0,010),
- * mesmo com o aro exatamente na cor do fundo. Um aro de fato visível passa longe: branco sobre o
- * `#f2f2f2` é +0,11.
+ * Folga do "sem aro visível" no fundo liso. A issue pedia +0,01, mas com a sombra do #393 o
+ * Chromium arredondava a composição dos `drop-shadow` encadeados em 8 bits e devolvia pixels do aro
+ * 1 a 2 níveis acima do fundo (rgb 244 sobre o `#f2f2f2`, +0,017), mesmo com o aro na cor do fundo.
+ * Com o halo do #703 a folga fica: o filtro vale sempre (na cor do fundo, como a sombra) e
+ * a composição do filtro também passa por 8 bits. Um aro de fato visível passa longe: branco sobre
+ * o `#f2f2f2` é +0,11.
  */
 const FLAT_BACKGROUND_TOLERANCE = 0.02;
 

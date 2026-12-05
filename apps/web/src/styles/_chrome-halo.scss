@@ -1,30 +1,43 @@
 @use '@gabi/styles' as *;
-// Contorno "adesivo" dos controles fixos do canto (voltar, globo do idioma e alto-falante da
-// música, #393, #539).
+// Halo dos controles fixos do canto (voltar, globo do idioma e alto-falante da música, #393,
+// #539, #703).
 //
-// O texto continua na cor de sempre e ganha um aro de 1 a 3px na cor do fundo
-// da página (`--chrome-halo`, definido por classe no `body` do `Layout`). Nas
-// páginas lisas o aro tem a cor do próprio fundo e some; sobre mídia escura
-// ou colorida ele separa o glifo do que está atrás. O `filter` cobre também a
-// seta pixel do voltar, o globo, o alto-falante (ondas e ×) e o anel de foco.
+// É o halo dos itens do menu da flor e da Home: um contorno sólido de borda firme na cor do fundo
+// da página (um filtro SVG do `CornerHalo` por cor de fundo, escolhido pelo `data-bg-color` do
+// `body`; dilatação do alpha, como no `HaloTitle`). Substitui a sombra branca do #393
+// (`drop-shadow` com brilho de 3px), que o dono e a Gabi pediram para tirar (#703).
 //
-// Vai em cada controle, e não no wrapper: o `data-hover-bg='dark'` do #81
-// (texto claro sobre mídia de hover escura) troca o aro do próprio controle
-// para escuro.
+// Vale sempre, como valia a sombra: sobre o fundo liso o halo tem a cor do próprio fundo e não
+// aparece (na 404 e no Contato, o escuro); quando algo passa por trás do canto (a mídia do case,
+// o texto do About rolando no celular, um sticker da Home arrastado até o canto, a mídia de hover),
+// ele separa o glifo do que está atrás. Na mídia de hover escura (`data-hover-bg='dark'`, #81) o
+// texto fica claro e o halo vira o quase-preto (`#corner-halo-dark`). O miolo do globo e do
+// alto-falante usa a mesma cor (`--chrome-halo`, por classe no `body`).
 //
-// Descartados na issue: `mix-blend-mode: difference` (some no cinza médio),
-// pílula translúcida (não existe no Figma), amostragem por JS nas páginas de
-// case e `-webkit-text-stroke` (come o glifo e não cobre a seta nem as barras).
+// Vai em cada controle, e não no wrapper: o `data-hover-bg` fica no próprio controle. O filtro
+// cobre a seta pixel do voltar, o globo, o alto-falante (ondas e ×) e o anel de foco.
+//
+// Descartados no #393: `mix-blend-mode: difference` (some no cinza médio), pílula translúcida
+// (não existe no Figma), amostragem por JS nas páginas de case e `-webkit-text-stroke` (come o
+// glifo e não cobre a seta nem as barras).
 @mixin chrome-halo {
+  // Miolo do globo e do alto-falante (a mídia não aparece por dentro).
   --chrome-halo-color: var(--chrome-halo, #{$color-bg-light});
 
-  filter: drop-shadow(1px 0 0 var(--chrome-halo-color))
-    drop-shadow(-1px 0 0 var(--chrome-halo-color))
-    drop-shadow(0 1px 0 var(--chrome-halo-color))
-    drop-shadow(0 -1px 0 var(--chrome-halo-color))
-    drop-shadow(0 0 3px var(--chrome-halo-color));
+  filter: url(#corner-halo-light);
 
-  &[data-hover-bg='dark'] {
+  // Mesmos tons do `bgColor` do `Layout.astro` e dos filtros do `CornerHalo.astro`.
+  @each $tone in pink, dark, black {
+    :global(body[data-bg-color='#{$tone}']) & {
+      filter: url(#corner-halo-#{$tone});
+    }
+  }
+
+  // A 2ª forma só existe para vencer a especificidade das regras do `body` acima.
+  &[data-hover-bg='dark'],
+  :global(body[data-bg-color]) &[data-hover-bg='dark'] {
     --chrome-halo-color: #{$color-bg-dark};
+
+    filter: url(#corner-halo-dark);
   }
 }

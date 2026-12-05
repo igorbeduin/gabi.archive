@@ -3,6 +3,7 @@ import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
 import { getMediaBaseUrl, localizeDocument } from '@gabi/catalog';
 import BetaBadge from '@ui/BetaBadge/BetaBadge.astro';
+import CornerHalo from '@ui/CornerHalo/CornerHalo.astro';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
 import LocaleSwitch from '@ui/LocaleSwitch/LocaleSwitch.astro';
 import MusicPlayer from '@ui/MusicPlayer/MusicPlayer.astro';
@@ -18,6 +19,7 @@ interface Props {
   description?: string;
   image?: string;
   type?: 'website' | 'article';
+  // Cada valor tem um filtro em `CornerHalo.astro` e uma regra em `_chrome-halo.scss`.
   bgColor?: 'light' | 'dark' | 'black' | 'pink';
   /**
    * Directory this page belongs to. Showcase cases pass `branding` or
@@ -127,6 +129,8 @@ const rumSample = Astro.locals.rumSample ?? undefined;
           o nó novo da fileira, que é descartado na troca, e o player sumiria.
         */}
         <div transition:persist="return-button" class="global-return">
+            {/* Filtros do halo dos três controles abaixo (#703); persistem com eles. */}
+            <CornerHalo />
             {/* Só no site beta (#515): o host da requisição decide. */}
             <BetaBadge host={Astro.url.hostname} label={t.betaBadge} />
             <ReturnButton />
@@ -155,7 +159,7 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         overflow: hidden;
         position: relative;
 
-        // `--chrome-halo`: cor do contorno dos controles do canto (_chrome-halo.scss, #393).
+        // `--chrome-halo`: cor do halo dos controles do canto (_chrome-halo.scss, #393, #703).
         &.bg-light {
             --chrome-halo: #{$color-bg-light};
             background-color: $color-bg-light;

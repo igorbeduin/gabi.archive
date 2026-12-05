@@ -148,6 +148,8 @@ export type UiStrings = {
   nav: Record<NavKey, NavLabel>;
   navMenu: { open: string; dialog: string; main: string };
   returnButton: { label: string };
+  /** Nome acessível da casinha do canto, que leva à Home (#707). */
+  homeButton: { label: string };
   skipLink: string;
   /** Selo do site beta (#515). */
   betaBadge: string;
@@ -226,6 +228,7 @@ export const UI: Record<Locale, UiStrings> = {
       main: 'Navegação principal',
     },
     returnButton: { label: 'Voltar' },
+    homeButton: { label: 'Página inicial' },
     skipLink: 'Pular para o conteúdo',
     betaBadge: 'beta',
     newTab: '(abre em nova aba)',
@@ -300,6 +303,7 @@ export const UI: Record<Locale, UiStrings> = {
       main: 'Main navigation',
     },
     returnButton: { label: 'Back' },
+    homeButton: { label: 'Home' },
     skipLink: 'Skip to content',
     betaBadge: 'beta',
     newTab: '(opens in a new tab)',

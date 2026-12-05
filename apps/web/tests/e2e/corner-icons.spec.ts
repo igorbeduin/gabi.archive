@@ -1,72 +1,21 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { flowerReserveEnd, type MusicMode, mockMusic } from './fixtures/corner';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 /**
- * Ícones do canto superior direito (#539): voltar com seta pixel, globo de idioma com a sigla e
- * alto-falante da música, numa linha só. Prova a ordem e o alinhamento da fileira, o canto sem
- * buraco quando a música some, os estados do alto-falante (ondas e ×), a troca da sigla no hover e
- * no foco, o corte da tela estreita (só a seta, fora da área da flor, #364) e os alvos de toque.
+ * Ícones do canto superior direito (#539): voltar com seta pixel, casinha da Home (#707), globo de
+ * idioma com a sigla e alto-falante da música, numa linha só. Prova a ordem e o alinhamento da
+ * fileira, o canto sem buraco quando a música some, os estados do alto-falante (ondas e ×), a troca
+ * da sigla no hover e no foco, o corte da tela estreita (só a seta, fora da área da flor, #364) e os
+ * alvos de toque: 44 px acima de `$corner-row-compact-max` e 24 px até ele (#707, decisão do dono).
  */
 
-const SILENCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures/silence.mp3'));
-
-const MANIFEST = {
-  version: 1,
-  catalog: 'music',
-  mode: 'loop',
-  order: ['lullaby'],
-  items: { lullaby: { id: 'lullaby', key: 'music/lullaby.mp3', title: 'Lullaby', ext: 'mp3' } },
-};
-
-/** Largura medida do corte (`$corner-row-full-min`, `packages/styles/_variables.scss`). */
-const CORNER_ROW_FULL_MIN = 359;
-
-type MusicMode = 'paused' | 'waiting' | 'playing' | 'none';
-
-/**
- * Playlist mockada. `paused`: preferência gravada; `waiting`: autoplay bloqueado; `playing`:
- * `play()` resolve sem tocar de verdade (o estado é o que importa); `none`: sem playlist.
- */
-async function mockMusic(page: Page, mode: MusicMode) {
-  if (mode === 'none') {
-    await page.route('**/catalogs/music.manifest.json', (route) =>
-      route.fulfill({ status: 404, body: 'missing' })
-    );
-    return;
-  }
-  await page.addInitScript((m) => {
-    if (m === 'paused') {
-      try {
-        localStorage.setItem('gabi-music', 'paused');
-      } catch {
-        // sem storage o teste do pausado falha na asserção do estado, não aqui
-      }
-    }
-    if (m === 'waiting') {
-      HTMLMediaElement.prototype.play = () =>
-        Promise.reject(new DOMException('autoplay bloqueado no teste', 'NotAllowedError'));
-    }
-    if (m === 'playing') {
-      HTMLMediaElement.prototype.play = () => Promise.resolve();
-    }
-  }, mode);
-  await page.route('**/catalogs/music.manifest.json', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify(MANIFEST),
-    })
-  );
-  await page.route('**/music/*.mp3*', (route) =>
-    route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE })
-  );
-}
+/** Larguras medidas dos cortes (`packages/styles/_variables.scss`). */
+const CORNER_ROW_FULL_MIN = 389; // `$corner-row-full-min`
+const CORNER_ROW_COMPACT_MAX = 374; // `$corner-row-compact-max` (#707)
 
 const player = (page: Page) => page.locator('[data-music-player]');
 const back = (page: Page) => page.locator('#return-button');
+const home = (page: Page) => page.locator('#home-button');
 const locale = (page: Page) => page.locator('[data-locale-switch] a[data-locale-option]');
 const toggle = (page: Page) => page.locator('[data-music-toggle]');
 
@@ -117,10 +66,6 @@ async function tabTo(page: Page, locator: Locator) {
   throw new Error('o controle não recebeu o foco pelo Tab');
 }
 
-/** Fim da área reservada da flor do menu (#364): o fim do botão da flor mais a folga de 16 px. */
-const flowerReserveEnd = (page: Page) =>
-  page.locator('#nav-trigger').evaluate((el) => el.getBoundingClientRect().right + 16);
-
 test.describe('Canto superior direito em ícones (#539)', () => {
   test.describe('desktop', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
@@ -128,24 +73,38 @@ test.describe('Canto superior direito em ícones (#539)', () => {
       test.skip(isMobile, 'medido no desktop; o celular tem o próprio bloco');
     });
 
-    test('voltar, idioma e música numa linha, nessa ordem, com o vão de 0,75rem', async ({
+    test('voltar, casinha, idioma e música numa linha, nessa ordem, com o vão de 0,75rem', async ({
       page,
     }) => {
       await open(page, '/about', 'paused');
-      const [b, l, m] = [await box(back(page)), await box(locale(page)), await box(toggle(page))];
-      const centers = [b, l, m].map((r) => r.y + r.height / 2);
+      const [b, h, l, m] = [
+        await box(back(page)),
+        await box(home(page)),
+        await box(locale(page)),
+        await box(toggle(page)),
+      ];
+      const centers = [b, h, l, m].map((r) => r.y + r.height / 2);
       for (const c of centers) {
         expect(Math.abs(c - centers[0]), 'mesma linha').toBeLessThanOrEqual(1.5);
       }
-      expect(b.x + b.width).toBeLessThan(l.x);
+      // A casinha (#707) entre o voltar e o idioma: navegação junta, depois as preferências.
+      expect(b.x + b.width).toBeLessThan(h.x);
+      expect(h.x + h.width).toBeLessThan(l.x);
       expect(l.x + l.width).toBeLessThan(m.x);
-      expect(l.x - (b.x + b.width)).toBeCloseTo(12, 0);
+      expect(h.x - (b.x + b.width)).toBeCloseTo(12, 0);
+      expect(l.x - (h.x + h.width)).toBeCloseTo(12, 0);
       expect(m.x - (l.x + l.width)).toBeCloseTo(12, 0);
       // A música fecha o canto, no `$gutter` (2vw = 28,8 px em 1440).
       expect(1440 - (m.x + m.width)).toBeCloseTo(28.8, 0);
       // Desenhos pixel nos tamanhos da issue.
       const globe = await box(page.locator('.locale-switch__globe'));
       expect([globe.width, globe.height]).toEqual([26, 26]);
+      const house = await box(page.locator('.home-button__icon'));
+      expect([house.width, house.height]).toEqual([26, 26]);
+      await expect(page.locator('.home-button__icon')).toHaveAttribute(
+        'shape-rendering',
+        'crispEdges'
+      );
       const speaker = await box(page.locator('.music-player__icon'));
       expect([speaker.width, speaker.height]).toEqual([32, 26]);
       await expect(page.locator('.return-button__arrow')).toHaveAttribute(
@@ -164,26 +123,32 @@ test.describe('Canto superior direito em ícones (#539)', () => {
       await expect(player(page)).toHaveCSS('display', 'none');
     });
 
-    for (const { home, inner, name } of [
-      { home: '/', inner: '/about', name: 'Voltar' },
-      { home: '/en', inner: '/en/about', name: 'Back' },
+    for (const { homePath, inner, name, homeName } of [
+      { homePath: '/', inner: '/about', name: 'Voltar', homeName: 'Página inicial' },
+      { homePath: '/en', inner: '/en/about', name: 'Back', homeName: 'Home' },
     ]) {
-      test(`${home}: o voltar invisível sai do Tab e da árvore, sem mover o globo e a música`, async ({
+      test(`${homePath}: voltar e casinha invisíveis saem do Tab e da árvore, sem mover o globo e a música`, async ({
         page,
       }) => {
         await open(page, inner, 'paused');
         const before = { globe: await box(locale(page)), music: await box(toggle(page)) };
 
-        await page.goto(home);
+        await page.goto(homePath);
         await expect(player(page)).toHaveAttribute('data-state', 'paused');
         await page.evaluate(() => document.fonts.ready);
-        await expect(back(page)).toHaveCSS('visibility', 'hidden');
-        await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
-        await back(page).evaluate((el) => (el as HTMLElement).focus());
-        expect(await back(page).evaluate((el) => el === document.activeElement)).toBe(false);
-        // Tab até o globo: o voltar, logo antes dele, nunca recebe o foco.
+        for (const [control, controlName] of [
+          [back(page), name],
+          [home(page), homeName],
+        ] as const) {
+          await expect(control).toHaveCSS('visibility', 'hidden');
+          await expect(page.getByRole('link', { name: controlName, exact: true })).toHaveCount(0);
+          await control.evaluate((el) => (el as HTMLElement).focus());
+          expect(await control.evaluate((el) => el === document.activeElement)).toBe(false);
+        }
+        // Tab até o globo: o voltar e a casinha, logo antes dele, nunca recebem o foco.
         await tabTo(page, locale(page));
         expect(await back(page).evaluate((el) => el.matches(':focus'))).toBe(false);
+        expect(await home(page).evaluate((el) => el.matches(':focus'))).toBe(false);
 
         // O voltar continua ocupando o lugar: globo e alto-falante no mesmo ponto da rota interna.
         const after = { globe: await box(locale(page)), music: await box(toggle(page)) };
@@ -276,14 +241,29 @@ test.describe('Canto superior direito em ícones (#539)', () => {
       expect(await opacityOf(page, '.music-player__wave--2')).toBe(1);
     });
 
-    for (const { path, name, backName, music } of [
-      { path: '/about', name: 'English', backName: 'Voltar', music: 'tocar música' },
-      { path: '/en/about', name: 'Português', backName: 'Back', music: 'play music' },
+    for (const { path, name, backName, homeName, music } of [
+      {
+        path: '/about',
+        name: 'English',
+        backName: 'Voltar',
+        homeName: 'Página inicial',
+        music: 'tocar música',
+      },
+      {
+        path: '/en/about',
+        name: 'Português',
+        backName: 'Back',
+        homeName: 'Home',
+        music: 'play music',
+      },
     ]) {
-      test(`${path}: nomes acessíveis e foco visível nos três`, async ({ page }) => {
+      test(`${path}: nomes acessíveis e foco visível nos quatro`, async ({ page }) => {
         await open(page, path, 'paused');
         await expect(page.getByRole('link', { name: backName, exact: true })).toHaveId(
           'return-button'
+        );
+        await expect(page.getByRole('link', { name: homeName, exact: true })).toHaveId(
+          'home-button'
         );
         const link = page
           .getByRole('navigation', { name: path === '/about' ? 'Idioma' : 'Language' })
@@ -294,7 +274,7 @@ test.describe('Canto superior direito em ícones (#539)', () => {
         await expect(page.locator('.locale-switch__code')).toHaveAttribute('aria-hidden', 'true');
         await expect(toggle(page)).toHaveAttribute('aria-label', new RegExp(`${music}$`));
 
-        for (const control of [back(page), link, toggle(page)]) {
+        for (const control of [back(page), home(page), link, toggle(page)]) {
           await tabTo(page, control);
           await expect(control).toHaveCSS('outline-style', 'solid');
           await expect(control).toHaveCSS('outline-width', '2px');
@@ -311,7 +291,7 @@ test.describe('Canto superior direito em ícones (#539)', () => {
     });
   });
 
-  for (const width of [320, 375, 1440]) {
+  for (const width of [320, 360, 375, 390, 1440]) {
     test(`${width} px: nenhum controle na área da flor, sem rolagem lateral`, async ({
       page,
       isMobile,
@@ -320,9 +300,13 @@ test.describe('Canto superior direito em ícones (#539)', () => {
       await page.setViewportSize({ width, height: 700 });
       await open(page, '/about', 'paused');
       const reserve = await flowerReserveEnd(page);
-      for (const control of [back(page), locale(page), toggle(page)]) {
+      for (const control of [back(page), home(page), locale(page), toggle(page)]) {
         expect((await box(control)).x).toBeGreaterThanOrEqual(reserve);
       }
+      // Abaixo do corte compacto (#707) o vão da fileira é de 6 px; acima, de 12 px.
+      const gap = (await box(locale(page))).x - (await box(home(page))).x - 26;
+      expect(gap).toBeCloseTo(width <= CORNER_ROW_COMPACT_MAX ? 6 : 12, 0);
+      await expectTargets(page, 24);
       const word = await box(page.locator('.return-button__word'));
       if (width <= CORNER_ROW_FULL_MIN) {
         // Só a seta: a palavra fica para o leitor de tela, e o nome não muda.
@@ -351,25 +335,62 @@ test.describe('Canto superior direito em ícones (#539)', () => {
   });
 });
 
-test.describe('Canto no toque (#539)', () => {
+/**
+ * Toque acima do corte compacto (#539): alvos de 44 px. 375 px (`$corner-row-compact-max` + 1, o
+ * iPhone) é a 1ª largura com eles; 389 px (`$corner-row-full-min`), a última só com a seta do
+ * voltar; 390 px, a 1ª com a palavra; 393 px, outro celular comum (Pixel e iPhone Pro). O `Set` tira
+ * as repetidas se um corte mudar e cair numa das larguras fixas (o Playwright recusa título igual).
+ */
+for (const width of new Set([
+  CORNER_ROW_COMPACT_MAX + 1,
+  CORNER_ROW_FULL_MIN,
+  CORNER_ROW_FULL_MIN + 1,
+  390,
+  393,
+])) {
+  test.describe(`Canto no toque, ${width} px (#539)`, () => {
+    test.use({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true });
+    test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
+
+    test('alvos de 44 px no toque, sem sobreposição e fora da área da flor', async ({ page }) => {
+      await open(page, '/about', 'paused');
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+      await expectTargets(page, 44);
+    });
+
+    test('com a fonte de fallback, os alvos continuam fora da flor', async ({ page }) => {
+      await page.route('**/fonts/*.woff2', (route) => route.abort());
+      await open(page, '/about', 'paused');
+      await expectTargets(page, 44);
+    });
+  });
+}
+
+/**
+ * Toque até o corte compacto (#707, decisão do dono registrada na issue): com a casinha, quatro
+ * alvos de 44 px (176 px) não cabem nos 136 px entre a área da flor e o `$gutter` de 320 px. Até
+ * `$corner-row-compact-max` a fileira fica numa linha, com vão de 6 px, e os alvos de toque caem
+ * para o mínimo AA de 24 px (WCAG 2.5.8; os controles mais largos têm a própria caixa, até 34 px).
+ * A regra dos 44 px da #539 vale só acima do corte (bloco acima).
+ */
+test.describe('Canto no toque, 320 px (#539, #707)', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
   test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
 
-  test('alvos de 44 px no toque, sem sobreposição e fora da área da flor', async ({ page }) => {
+  test('alvos de 24 px no toque, sem sobreposição e fora da área da flor', async ({ page }) => {
     await open(page, '/about', 'paused');
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-    await expectTargets(page, 44);
+    await expectTargets(page, 24);
   });
 
   test('com a fonte de fallback (antes da web font), o alvo do voltar continua fora da flor', async ({
     page,
   }) => {
-    // O alvo do voltar só com a seta é o mais perto da área da flor (4,4 px em 320 px). Antes da
-    // #689 a sigla na fonte de fallback empurrava a fileira, e a folga dependia da máquina: 1,2 px
-    // com a Noto Sans, 0,3 px com a DejaVu Sans (a do runner do CI).
+    // O alvo do voltar só com a seta é o mais perto da área da flor (2,2 px em 320 px, #707). Antes
+    // da #689 a sigla na fonte de fallback empurrava a fileira, e a folga dependia da máquina.
     await page.route('**/fonts/*.woff2', (route) => route.abort());
     await open(page, '/about', 'paused');
-    await expectTargets(page, 44);
+    await expectTargets(page, 24);
   });
 
   test('com uma fonte de fallback larga, a sigla não move o globo nem o voltar', async ({
@@ -395,7 +416,7 @@ test.describe('Canto no toque (#539)', () => {
     expect(await textWidth()).toBeGreaterThan(17);
     expect((await box(back(page))).x).toBeCloseTo(before.back, 1);
     expect((await box(locale(page))).x).toBeCloseTo(before.globe, 1);
-    await expectTargets(page, 44);
+    await expectTargets(page, 24);
   });
 });
 
@@ -411,6 +432,7 @@ test.describe('Canto no toque (#539)', () => {
 async function expectTargets(page: Page, min: number) {
   const controls = {
     voltar: '#return-button',
+    casinha: '#home-button',
     idioma: '[data-locale-switch] a[data-locale-option]',
     música: '[data-music-toggle]',
   };

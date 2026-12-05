@@ -14,6 +14,12 @@
  */
 import { stripLocale } from './i18n';
 
+/**
+ * As seções do site, na ordem do menu. O `/` fica mesmo sem item no menu da flor desde a #707 (a
+ * Home virou a casinha do canto, `HomeButton`): `resolveNavCurrent` devolve `/` na Home, que o
+ * `Layout` espelha em `body[data-nav-current]`, e no drawer nenhum item tem esse href, então nada
+ * fica marcado ali. O `sitemap.test.ts` também confere as páginas fixas do sitemap contra esta lista.
+ */
 export const NAV_DRAWER_HREFS = [
   '/',
   '/about',

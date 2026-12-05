@@ -13,10 +13,35 @@
   @include stacked-nav-label-second-line;
 }
 
+// Até o `$bp-tablet` (o celular em retrato e o celular pequeno deitado, como o de 667 × 375): a
+// coluna usa o `xl` do `HaloTitle`, diminuído pelo `$nav-drawer-scale` (#707), como a letra da linha
+// acima do tablet.
+$nav-drawer-font-size-compact: calc(#{$text-xl} * #{$nav-drawer-scale});
+
+@media (max-width: $bp-tablet) {
+  // A coluna começa abaixo da fileira do canto superior direito (#707): sem o "Home", o 1º item
+  // ("About me") é mais largo e passava por baixo do "voltar" em 390 px. A fileira mora no mesmo
+  // `$gutter` do topo, e o alvo de toque dela (44 px centrado no ícone de 26) termina antes disto.
+  .nav-drawer {
+    padding-top: $touch-target-min;
+  }
+
+  .nav-drawer .nav-drawer__link {
+    .dynamic-title__pixel,
+    .dynamic-title__display {
+      font-size: $nav-drawer-font-size-compact;
+    }
+  }
+
+  .nav-drawer .nav-drawer__link--stacked {
+    --nav-size-token: #{$nav-drawer-font-size-compact};
+  }
+}
+
 // Menu aberto acima do tablet (#355): linha na faixa do Figma, com a letra
-// proporcional à largura da tela (46 px em 1920, acima do `xl`; em telas médias
-// fica abaixo dele). Até `$nav-drawer-row-min` a linha não cabe e a lista vira
-// coluna (#308), com esta mesma letra; o celular em retrato mantém o `xl`.
+// proporcional à largura da tela (36,8 px em 1920 com o `$nav-drawer-scale` da #707).
+// Até `$nav-drawer-row-min` a linha não cabe e a lista vira coluna (#308), com esta
+// mesma letra; o celular em retrato usa o `xl` diminuído (acima).
 @media (min-width: #{$bp-tablet + 1px}) {
   .nav-drawer {
     min-height: $nav-drawer-band-height;

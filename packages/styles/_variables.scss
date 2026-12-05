@@ -56,12 +56,22 @@ $nav-flower-reserve:     calc(#{$gutter} + #{$nav-flower-icon-size} + 2 * #{$nav
 // card mais estreito). Deriva da área: se a flor mudar de tamanho, o Contato acompanha.
 $contato-top-padding: $nav-flower-reserve;
 // Menu aberto (#355): a linha de itens ocupa uma faixa de 136 de altura em 1920
-// (Figma). Com os 7 itens do site (o Figma mostra 5), a letra cresce só até a
-// linha caber na tela.
+// (Figma). A letra cresce só até a linha caber na tela.
 $nav-drawer-band-height: clamp(59px, 7.083vw, 136px);
-$nav-drawer-font-size:   clamp(1.5rem, 2.4vw, 46px);
+// Tamanho do menu aberto (#707): o dono e a Gabi acharam o menu grande demais. Multiplica a letra
+// dos rótulos em todas as larguras (a da linha, abaixo, e a da coluna do celular, o `$text-xl`, no
+// `NavDrawer.styles.scss`) e o vão entre eles na linha. A flor não muda (`$nav-flower-icon-size`).
+// Ajuste o tamanho só aqui.
+$nav-drawer-scale: 0.8;
+$nav-drawer-font-size: clamp(
+  1.5rem * $nav-drawer-scale,
+  2.4vw * $nav-drawer-scale,
+  46px * $nav-drawer-scale
+);
 // Largura mínima da tela para o menu aberto caber numa linha (#308). Medido no
-// Chromium em 13/11/2026 com os rótulos em PT (os mais longos): a linha termina
+// Chromium em 13/11/2026 com os 7 rótulos em PT (os mais longos) e a letra
+// inteira; sem a Home e com o `$nav-drawer-scale` (#707) a linha ficou mais
+// curta, e o corte só ganhou folga: a linha termina
 // em 1034 px numa tela de 1024 e só deixa o respiro do `$gutter` à direita a
 // partir de ~1140 px. O corte fica 40 px acima, de folga para a fonte de
 // fallback antes da web font carregar. Até aqui (inclusive) a lista é coluna:
@@ -72,28 +82,41 @@ $nav-drawer-row-min: 1180px;
 $touch-target-min: 44px;
 // Alvo mínimo de um controle com mouse (WCAG 2.5.8): o canto superior direito usa (#539).
 $target-size-min: 24px;
-// Canto superior direito (#539): voltar, idioma e música numa fileira, com este vão.
+// Canto superior direito (#539, #707): voltar, casinha da Home, idioma e música numa fileira, com
+// este vão.
 $corner-gap: 0.75rem;
+// Fileira compacta (#707, decisão do dono na issue): com a casinha, quatro alvos de toque de 44 px
+// (176 px) não cabem nos 136 px entre a área da flor e o `$gutter` de uma tela de 320 px. Até esta
+// largura (inclusive) a fileira usa o vão de `$corner-gap-compact` e os alvos de 24 px (o mínimo AA,
+// WCAG 2.5.8) também no toque; acima, valem os 44 px da #539. Medido no Chromium em 05/12/2026, com
+// a música visível: com o vão de 12 px, o alvo de 44 px da seta sai da área da flor a partir de
+// 362 px, mas no beta o selo (com a fonte de fallback) só a partir de 373 px; o corte fica em 374
+// (em 375 px, o iPhone, a folga do alvo da seta é de 13,6 px). Em 320 px, com o vão compacto, a
+// folga do alvo da seta é de 2,2 px.
+$corner-row-compact-max: 374px;
+$corner-gap-compact: 6px;
 // Largura reservada para a sigla do idioma na fileira do canto (#689): a de "en" (a mais larga) na
 // Archivo Narrow com o -5% do corpo (medido no Chromium: 10,72 px em 12,96 px = 0,827em). Com ela
 // fixa, a fonte de fallback não empurra o globo e a seta do "voltar" para a área da flor, e eles não andam
 // quando a web font chega (o texto "Voltar", em telas largas, ainda muda com a fonte). Sigla nova ou outra fonte de corpo exige medir de novo.
 $corner-locale-code-width: 0.83em;
 // Até esta largura de tela (inclusive) o "voltar" mostra só a seta (#539): a fileira inteira
-// começaria dentro da área reservada da flor (#364). Medido no Chromium em 19/11/2026, com a
-// música visível (o pior caso) e "Voltar" (PT, o rótulo mais longo): a fileira inteira começa fora
-// da área a partir de 336 px de tela com as fontes do site e de 344 px com a fonte de fallback. O
-// corte fica 15 px acima, e a fileira inteira aparece a partir de 360 px. Rótulo novo, outra fonte
-// ou outro ícone no canto exige medir de novo. Os números da fonte de fallback (aqui e nos cortes do
-// beta) são de antes do `$corner-locale-code-width` (#689), que só aumenta a folga.
-$corner-row-full-min: 359px;
+// começaria dentro da área reservada da flor (#364). Medido de novo com a casinha (#707), no
+// Chromium em 05/12/2026, com a música visível (o pior caso), "Voltar" (PT, o rótulo mais longo) e
+// os alvos de 44 px do toque: a fileira inteira começa fora da área a partir de 379 px de tela com
+// as fontes do site e de 384 px com a fonte de fallback. O corte fica 5 px acima da fallback
+// (decisão do dono, 05/12/2026: iPhones de 390 e 393 px mantêm a palavra), e a fileira inteira
+// aparece a partir de 390 px. Rótulo novo, outra fonte ou outro ícone no canto exige medir
+// de novo.
+$corner-row-full-min: 389px;
 // No site beta o selo "BETA" (#515) entra na fileira, antes do "voltar", e a fileira inteira só cabe
-// fora da área da flor a partir de 378 px (389 px com a fonte de fallback; mesma medição, com a
-// música visível). Até este corte o "voltar" do beta fica só com a seta.
-$corner-row-beta-full-min: 399px;
-// Com o "voltar" só na seta, a fileira com o selo cabe a partir de 332 px (338 px com a fonte de
-// fallback). Até este corte o selo some: o celular de 320 px não tem lugar para ele.
-$beta-badge-min: 349px;
+// fora da área da flor a partir de 416 px (424 px com a fonte de fallback; mesma medição da #707,
+// com a música visível). Até este corte o "voltar" do beta fica só com a seta.
+$corner-row-beta-full-min: 439px;
+// Com o "voltar" só na seta e a fileira compacta, a fileira com o selo cabe a partir de 349 px
+// (353 px com a fonte de fallback; #707). Até este corte o selo some: o celular de 320 px não tem
+// lugar para ele.
+$beta-badge-min: 364px;
 // Selo "BETA" no celular (até `$bp-mobile`, #515, #530): letra fixa abaixo do `$text-xs` (o menor
 // da escala fluida, que não desce de 0,7rem) para o selo caber na fileira perto da flor, e a 0,5rem
 // do "voltar" (a fileira usa o `$corner-gap`; o selo encurta o vão com margem negativa).

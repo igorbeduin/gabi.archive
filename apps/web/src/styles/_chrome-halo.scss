@@ -1,6 +1,6 @@
 @use '@gabi/styles' as *;
-// Halo dos controles fixos do canto (voltar, globo do idioma e alto-falante da música, #393,
-// #539, #703).
+// Halo dos controles fixos do canto (voltar, casinha da Home, globo do idioma e alto-falante da
+// música, #393, #539, #703, #707).
 //
 // É o halo dos itens do menu da flor e da Home: um contorno sólido de borda firme na cor do fundo
 // da página (um filtro SVG do `CornerHalo` por cor de fundo, escolhido pelo `data-bg-color` do
@@ -11,11 +11,11 @@
 // aparece (na 404 e no Contato, o escuro); quando algo passa por trás do canto (a mídia do case,
 // o texto do About rolando no celular, um sticker da Home arrastado até o canto, a mídia de hover),
 // ele separa o glifo do que está atrás. Na mídia de hover escura (`data-hover-bg='dark'`, #81) o
-// texto fica claro e o halo vira o quase-preto (`#corner-halo-dark`). O miolo do globo e do
-// alto-falante usa a mesma cor (`--chrome-halo`, por classe no `body`).
+// texto fica claro e o halo vira o quase-preto (`#corner-halo-dark`). O miolo do globo, da casinha
+// e do alto-falante usa a mesma cor (`--chrome-halo`, por classe no `body`).
 //
 // Vai em cada controle, e não no wrapper: o `data-hover-bg` fica no próprio controle. O filtro
-// cobre a seta pixel do voltar, o globo, o alto-falante (ondas e ×) e o anel de foco.
+// cobre a seta pixel do voltar, a casinha, o globo, o alto-falante (ondas e ×) e o anel de foco.
 //
 // Descartados no #393: `mix-blend-mode: difference` (some no cinza médio), pílula translúcida
 // (não existe no Figma), amostragem por JS nas páginas de case e `-webkit-text-stroke` (come o

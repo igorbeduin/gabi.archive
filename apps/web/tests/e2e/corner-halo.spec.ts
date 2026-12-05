@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { relativeLuminance } from '../../src/lib/hover-luminance';
-import { settlePage } from './fixtures/settle';
+import { settleNavigation, settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 /**
- * Halo dos controles do canto superior direito (#703): o voltar, o globo do idioma e o
- * alto-falante da música trocam a sombra branca do #393 (`drop-shadow` com brilho) pelo halo dos
+ * Halo dos controles do canto superior direito (#703): o voltar, a casinha da Home (#707), o globo
+ * do idioma e o alto-falante da música trocam a sombra branca do #393 (`drop-shadow` com brilho) pelo halo dos
  * itens do menu da flor e da Home (filtro SVG de dilatação, `CornerHalo`). Vale sempre, como a
  * sombra valia, na cor do fundo da página: sobre o fundo liso não aparece; quando algo passa por
  * trás do canto (a mídia escura do case, o texto do About rolando no celular), aparece. Na mídia
@@ -33,6 +33,7 @@ const MANIFEST = {
 /** Os elementos que levam o filtro (o do idioma e o da música são os wrappers dos botões). */
 const FILTERED = {
   VOLTAR: '.return-button',
+  CASINHA: '.home-button',
   IDIOMA: '.locale-switch',
   MÚSICA: '.music-player',
 } as const;
@@ -121,6 +122,7 @@ async function cropLuminances(page: Page, locator: Locator): Promise<number[]> {
 
 const CONTROL_LOCATORS = (page: Page) => ({
   VOLTAR: page.locator('#return-button'),
+  CASINHA: page.locator('#home-button'),
   IDIOMA: page.locator('[data-locale-switch] [data-locale-option]'),
   MÚSICA: page.locator('[data-music-toggle]'),
 });
@@ -149,7 +151,8 @@ async function cropRgb(page: Page, locator: Locator): Promise<number[]> {
 async function haloFootprint(page: Page, locator: Locator, tolerance = 6): Promise<number> {
   const withHalo = await cropRgb(page, locator);
   const style = await page.addStyleTag({
-    content: '.return-button, .locale-switch, .music-player { filter: none !important; }',
+    content:
+      '.return-button, .home-button, .locale-switch, .music-player { filter: none !important; }',
   });
   const without = await cropRgb(page, locator);
   await style.evaluate((el) => (el as Element).remove());
@@ -191,7 +194,7 @@ test.describe('Halo dos controles do canto (#703)', () => {
     await mockMusic(page);
   });
 
-  test('sobre a mídia escura do case, VOLTAR, IDIOMA e MÚSICA têm o halo, sem sombra', async ({
+  test('sobre a mídia escura do case, VOLTAR, CASINHA, IDIOMA e MÚSICA têm o halo, sem sombra', async ({
     page,
   }) => {
     await openDarkCase(page);
@@ -226,7 +229,7 @@ test.describe('Halo dos controles do canto (#703)', () => {
     for (const tone of ['dark', 'light'] as const) {
       await page.evaluate((value) => {
         for (const el of document.querySelectorAll<HTMLElement>(
-          '.return-button, .locale-switch, .music-player'
+          '.return-button, .home-button, .locale-switch, .music-player'
         )) {
           el.dataset.hoverBg = value;
         }
@@ -271,7 +274,9 @@ test.describe('Halo dos controles do canto (#703)', () => {
   test('About no celular: com o texto rolado por trás do canto, o halo aparece', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    // 430 px: acima do `$corner-row-full-min` (389, #707) o "voltar" tem a palavra, e o texto atrás
+    // cruza mais pixels do que só a seta.
+    await page.setViewportSize({ width: 430, height: 932 });
     await openPage(page, '/about');
     // Rola o painel até a primeira linha cujo texto (a tinta, não a caixa do bloco) cruza o
     // "voltar" ficar atrás dele.
@@ -331,9 +336,13 @@ test.describe('Halo dos controles do canto (#703)', () => {
       .toBe('1');
     await page.locator('.nav-drawer__link[href="/branding"]').click();
     await expect(page.locator('body')).toHaveAttribute('data-nav-current', '/branding');
+    // O `data-nav-current` muda na troca, com a view transition ainda rodando: no WebKit o clique
+    // caía na camada da transição (o `elementFromPoint` no centro do link devolve o `<html>`) e, com
+    // a máquina carregada, a página do case não chegava em 5 s. Espera a transição acabar (#707).
+    await settleNavigation(page);
 
     await page.locator('a[href="/showcase/langart"]').first().click();
-    await expect(page).toHaveURL(/\/showcase\/langart$/);
+    await expect(page).toHaveURL(/\/showcase\/langart$/, { timeout: 15_000 });
     await settlePage(page);
     await page.waitForFunction(() =>
       Array.from(document.images).some(

@@ -9,7 +9,7 @@ O site passa a ser PT/EN (#33), com decisões já tomadas: PT sem prefixo, EN em
 Restrições:
 
 1. **Sem piscar.** O redirect por idioma não pode mostrar a página PT antes da EN.
-2. **Componentes persistidos** (`NavMenu`, `ReturnButton`, `MusicPlayer`, com `transition:persist`) são renderizados uma vez e sobrevivem à navegação do `ClientRouter`: os textos deles ficam no idioma do primeiro carregamento.
+2. **Componentes persistidos** (`NavMenu`, `ReturnButton`, a casinha `HomeButton` da #707, `MusicPlayer`, com `transition:persist`) são renderizados uma vez e sobrevivem à navegação do `ClientRouter`: os textos deles ficam no idioma do primeiro carregamento.
 3. Um link compartilhado para `/en/…` deve abrir em inglês para qualquer pessoa.
 
 ## Opções consideradas

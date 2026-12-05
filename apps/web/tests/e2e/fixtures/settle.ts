@@ -98,3 +98,15 @@ export async function armAttributePulse(page: Page, selector: string, name: stri
       options
     );
 }
+
+/**
+ * Espera a navegação do `ClientRouter` terminar: o Astro põe `data-astro-transition` no `<html>` ao
+ * começar e só o tira quando a view transition acaba. No WebKit, durante a transição a página fica
+ * por baixo da camada da transição (o `elementFromPoint` devolve o `<html>`) e a pintura é suspensa;
+ * com a máquina carregada, a volta pelo histórico (busca da página e troca) passou dos 5 s (#707).
+ */
+export async function settleNavigation(page: Page, timeout = 15_000) {
+  await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/, {
+    timeout,
+  });
+}

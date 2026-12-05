@@ -3,8 +3,9 @@
  * NavDrawer.astro
  *
  * Overlay de navegação aberto pelo NavMenu.
- * Links: Home, About Me, Archive, Colagens, Branding, Trabalhos Selecionados, Contato
- * (rótulos e URLs no idioma da página: `lib/i18n.ts`, #70).
+ * Links: About Me, Archive, Colagens, Branding, Trabalhos Selecionados, Contato
+ * (rótulos e URLs no idioma da página: `lib/i18n.ts`, #70). Sem Home (#707): a Home é a
+ * casinha do canto superior direito (`HomeButton`), e o menu fica mais curto.
  * Cada link usa HaloTitle (DynamicTitle + halo).
  *
  * "Trabalhos / Selecionados" reusa o empilhamento da Home
@@ -31,7 +32,6 @@ const { locale } = Astro.locals;
 const t = ui(locale);
 
 const navItems: ReadonlyArray<{ href: NavDrawerHref; key: NavKey }> = [
-  { href: '/', key: 'home' },
   { href: '/about', key: 'about' },
   { href: '/archive', key: 'archive' },
   { href: '/colagens', key: 'colagens' },
@@ -113,7 +113,7 @@ const navLinks = navItems.map(({ href, key }) => ({
       list-style: none;
       display: flex;
       flex-direction: row;
-      gap: 2.5rem; // Aumentado bastante a distância entre opções
+      gap: calc(2.5rem * #{$nav-drawer-scale}); // Vão entre os itens da linha, na escala do menu (#707)
       align-items: center;
     }
 

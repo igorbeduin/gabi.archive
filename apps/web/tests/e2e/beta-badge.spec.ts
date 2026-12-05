@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mockMusic } from './fixtures/corner';
 import { expect, type Page, test } from './fixtures/test';
 
 /** #515: o selo "BETA" só aparece no host do beta; no build do E2E (host local), nunca. */
@@ -42,48 +40,21 @@ async function injectBadge(page: Page) {
 const overlaps = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-const SILENCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures/silence.mp3'));
-
-/** Playlist mockada e pausada (como o `mockMusic(page, 'paused')` do `corner-icons.spec.ts`): a fileira mais larga. */
-async function showMusicPaused(page: Page) {
-  await page.addInitScript(() => {
-    try {
-      localStorage.setItem('gabi-music', 'paused');
-    } catch {
-      // sem storage o player não fica pausado e a espera do estado abaixo falha
-    }
-  });
-  await page.route('**/catalogs/music.manifest.json', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({
-        version: 1,
-        catalog: 'music',
-        mode: 'loop',
-        order: ['lullaby'],
-        items: {
-          lullaby: { id: 'lullaby', key: 'music/lullaby.mp3', title: 'Lullaby', ext: 'mp3' },
-        },
-      }),
-    })
-  );
-  await page.route('**/music/*.mp3*', (route) =>
-    route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE })
-  );
-}
-
 /** `$beta-badge-min` e `$corner-row-beta-full-min` (`packages/styles/_variables.scss`). */
-const BETA_BADGE_MIN = 349;
-const CORNER_ROW_BETA_FULL_MIN = 399;
+const BETA_BADGE_MIN = 364;
+const CORNER_ROW_BETA_FULL_MIN = 439;
+/** `$bp-mobile`: até aqui o selo usa a letra e o vão compactos. */
+const BP_MOBILE = 480;
 
 for (const viewport of [
   { width: 320, height: 640 },
   { width: 360, height: 640 },
+  // Fileira compacta (#707) com o selo: entre o `$beta-badge-min` (364) e o `$corner-row-compact-max` (374).
+  { width: 370, height: 800 },
   { width: 375, height: 667 },
   { width: 390, height: 844 },
   { width: 400, height: 844 },
+  { width: 440, height: 900 },
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
 ]) {
@@ -91,7 +62,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await showMusicPaused(page);
+    await mockMusic(page, 'paused');
     await page.goto('/archive');
     await expect(page.locator('[data-music-player]')).toHaveAttribute('data-state', 'paused');
     await page.evaluate(() => document.fonts.ready);
@@ -109,6 +80,12 @@ for (const viewport of [
     expect(badge.top).toBeGreaterThanOrEqual(back.top - 0.5);
     expect(badge.bottom).toBeLessThanOrEqual(back.bottom + 0.5);
     expect(badge.right).toBeLessThanOrEqual(back.left);
+    // No celular o selo fica a `$beta-badge-gap-compact` (0,5rem) do "voltar", com o vão de 12 px da
+    // fileira ou com o vão compacto de 6 px (#707, `BetaBadge.styles.scss`): sem a regra do modo
+    // compacto, a margem negativa feita para os 12 px deixaria só 2 px.
+    if (viewport.width <= BP_MOBILE) {
+      expect(back.left - badge.right).toBeCloseTo(8, 0);
+    }
     // Até o corte do beta, o "voltar" fica só com a seta.
     if (viewport.width <= CORNER_ROW_BETA_FULL_MIN) {
       expect(word?.width ?? 0).toBeLessThanOrEqual(1);

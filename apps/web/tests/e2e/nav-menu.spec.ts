@@ -57,7 +57,7 @@ for (const { width, height, gutter } of FLOWER_SIZES) {
 
 /**
  * Menu aberto no desktop: uma linha à direita da flor, centrada na altura do
- * botão, com a letra da #355. Os 7 itens do site cabem na tela.
+ * botão, com a letra da #355 diminuída pela #707. Os 6 itens do site (sem Home, #707) cabem na tela.
  */
 test.describe('Nav Menu open row at 1920 × 1080', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
@@ -84,7 +84,7 @@ test.describe('Nav Menu open row at 1920 × 1080', () => {
     const items = await page
       .locator('.nav-drawer__item')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
-    expect(items).toHaveLength(7);
+    expect(items).toHaveLength(6);
     for (const [i, item] of items.entries()) {
       // Uma linha: cada item à direita do anterior, sem sair da tela nem sobrepor a flor.
       expect(item.left).toBeGreaterThanOrEqual(button.x + button.width);
@@ -93,12 +93,13 @@ test.describe('Nav Menu open row at 1920 × 1080', () => {
         expect(item.left).toBeGreaterThan(items[i - 1].right);
       }
     }
-    // Letra maior que o `xl` antigo (32 px), da #355.
+    // A letra da #355 (46 px em 1920) diminuída 20% pelo `$nav-drawer-scale` da #707: 36,8 px,
+    // ainda acima do `xl` antigo (32 px).
     const fontSize = await page
       .locator('.nav-drawer__link[data-nav-href="/archive"] .dynamic-title__display')
       .first()
       .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
-    expect(fontSize).toBeGreaterThan(40);
+    expect(fontSize).toBeCloseTo(46 * 0.8, 0);
   });
 });
 
@@ -190,9 +191,8 @@ test.describe('Nav Menu visibility per route', () => {
   });
 });
 
-/** Os 7 destinos do menu da flor, na ordem do NavDrawer. */
+/** Os 6 destinos do menu da flor, na ordem do NavDrawer: sem a Home, que é a casinha do canto (#707). */
 const DRAWER_HREFS = [
-  '/',
   '/about',
   '/archive',
   '/colagens',
@@ -220,7 +220,7 @@ for (const { name, width, height } of COLUMN_VIEWPORTS) {
   test.describe(`Nav drawer em coluna: ${name}, ${width} × ${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true });
 
-    test('os 7 itens cabem inteiros na tela, são clicáveis e têm 44 px de toque', async ({
+    test('os 6 itens cabem inteiros na tela, são clicáveis e têm 44 px de toque', async ({
       page,
     }) => {
       await page.goto('/about');

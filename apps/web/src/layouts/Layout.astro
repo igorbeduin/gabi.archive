@@ -5,6 +5,7 @@ import { getMediaBaseUrl, localizeDocument } from '@gabi/catalog';
 import BetaBadge from '@ui/BetaBadge/BetaBadge.astro';
 import CornerHalo from '@ui/CornerHalo/CornerHalo.astro';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
+import HomeButton from '@ui/HomeButton/HomeButton.astro';
 import LocaleSwitch from '@ui/LocaleSwitch/LocaleSwitch.astro';
 import MusicPlayer from '@ui/MusicPlayer/MusicPlayer.astro';
 import NavMenu from '@ui/NavMenu/NavMenu.astro';
@@ -123,17 +124,19 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         </nav>
 
         {/*
-          Canto superior direito numa fileira só (#539): voltar, idioma e música. O player mora
+          Canto superior direito numa fileira só (#539): voltar, casinha da Home (#707), idioma e
+          música. O player mora
           aqui dentro e persiste com a fileira (o áudio não reinicia, ADR 002). Um
           `transition:persist` próprio dentro deste não funciona: o Astro move o de dentro para
           o nó novo da fileira, que é descartado na troca, e o player sumiria.
         */}
         <div transition:persist="return-button" class="global-return">
-            {/* Filtros do halo dos três controles abaixo (#703); persistem com eles. */}
+            {/* Filtros do halo dos controles abaixo (#703); persistem com eles. */}
             <CornerHalo />
             {/* Só no site beta (#515): o host da requisição decide. */}
             <BetaBadge host={Astro.url.hostname} label={t.betaBadge} />
             <ReturnButton />
+            <HomeButton />
             <LocaleSwitch />
             <MusicPlayer />
         </div>
@@ -202,13 +205,18 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         left: $gutter;
     }
 
-    // Da direita para a esquerda: música, idioma, voltar (e o selo do beta). A música escondida
-    // não ocupa lugar (#539): o idioma fica no canto.
+    // Da direita para a esquerda: música, idioma, casinha da Home (#707), voltar (e o selo do
+    // beta). A música escondida não ocupa lugar (#539): o idioma fica no canto.
     .global-return {
         right: $gutter;
         display: flex;
         align-items: center;
         gap: $corner-gap;
+
+        // Tela estreita (#707): a fileira com a casinha só cabe fora da área da flor com o vão menor.
+        @media (max-width: $corner-row-compact-max) {
+            gap: $corner-gap-compact;
+        }
     }
 
     // Home: hide flower + return before client JS (avoids ~2s flash).
@@ -222,8 +230,10 @@ const rumSample = Astro.locals.rumSample ?? undefined;
             pointer-events: none;
         }
 
-        // Também fora do Tab e da árvore de acessibilidade, no lugar dele (#539).
-        :global(.return-button) {
+        // Também fora do Tab e da árvore de acessibilidade, no lugar dele (#539). A casinha
+        // (#707) some do mesmo jeito: na Home ela levaria à própria página.
+        :global(.return-button),
+        :global(.home-button) {
             @include return-button-hidden;
         }
     }

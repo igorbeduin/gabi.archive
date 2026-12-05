@@ -29,6 +29,11 @@
     font-size: $beta-badge-font-size-compact;
     letter-spacing: 0.04em;
   }
+
+  // Com o vão compacto da fileira (#707), o selo continua a `$beta-badge-gap-compact` do "voltar".
+  @media (max-width: $corner-row-compact-max) {
+    margin-right: calc(#{$beta-badge-gap-compact} - #{$corner-gap-compact});
+  }
 }
 
 // Tela de celular estreita: nem com o "voltar" só na seta o selo cabe fora da área da flor (#539).

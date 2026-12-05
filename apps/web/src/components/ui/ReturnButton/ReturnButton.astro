@@ -39,17 +39,20 @@ const rest = label.slice(1);
             @include visually-hidden;
         }
 
-        // Toque: centrado na seta, o alvo de 44 px cobriria o do idioma. Ele
-        // avança 10 px no vão de 12 px (o link do globo tem 40 px ou mais, então
-        // o alvo dele ocupa no máximo os 2 px que sobram) e cresce o resto para
-        // a esquerda. Medido em 320 px no Chromium: o alvo começa 4,4 px depois
-        // da área reservada da flor, em qualquer fonte (a seta é desenho e a
-        // sigla do idioma tem largura fixa, `$corner-locale-code-width`, #689).
-        @media (pointer: coarse) {
+        // Centrado na seta, o alvo (24 px no mouse, 44 px no toque) cobriria o da casinha à direita
+        // (#707). Ele avança no máximo 3 px no vão e cresce o resto para a esquerda: no toque, o alvo
+        // de 44 px da casinha (ícone de 26 px) ocupa 9 dos 12 px do vão.
+        &::after {
+            left: auto;
+            right: -3px;
+            transform: translateY(-50%);
+        }
+
+        // Fileira compacta: o alvo da casinha é a própria caixa, e o da seta (24 px) vai até ela,
+        // cobrindo o vão inteiro. Em 320 px é o que o deixa fora da área da flor.
+        @media (max-width: $corner-row-compact-max) {
             &::after {
-                left: auto;
-                right: calc(2px - #{$corner-gap});
-                transform: translateY(-50%);
+                right: calc(-1 * #{$corner-gap-compact});
             }
         }
     }
@@ -119,18 +122,12 @@ const rest = label.slice(1);
 
 <script>
     import { bindHoverContrast } from "../../../lib/hover-contrast";
-    import { isHomePath } from "../../../lib/i18n";
+    import { hideOnHome } from "../../../lib/hide-on-home";
 
     function initReturnButton() {
         const btn = document.getElementById("return-button");
         if (!btn) {
             return;
-        }
-
-        function updateVisibility() {
-            // Visível em qualquer rota que não seja a Home.
-            const isHome = isHomePath(window.location.pathname);
-            btn?.classList.toggle("return-button--hidden", isHome);
         }
 
         function handleClick(e: MouseEvent) {
@@ -144,16 +141,14 @@ const rest = label.slice(1);
         }
 
         btn.addEventListener("click", handleClick);
-        updateVisibility();
-        // Também no `astro:after-swap` (#704): a URL nova já vale ali, e o `astro:page-load` só sai
-        // depois de os scripts da página nova carregarem. Idempotente: rodar nos dois não muda nada.
-        document.addEventListener("astro:after-swap", updateVisibility);
-        document.addEventListener("astro:page-load", updateVisibility);
-        // "voltar", o seletor de idioma e o player de música dividem o canto
-        // e a mesma cor (#81).
+        // Visível em qualquer rota que não seja a Home, como a casinha (#707).
+        hideOnHome(btn, "return-button--hidden");
+        // "voltar", a casinha da Home (#707), o seletor de idioma e o player de
+        // música dividem o canto e a mesma cor (#81).
         bindHoverContrast(() =>
             [
                 btn,
+                document.querySelector("[data-home-button]"),
                 document.querySelector("[data-locale-switch]"),
                 document.querySelector("[data-music-player]"),
             ].filter(

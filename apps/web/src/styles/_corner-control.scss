@@ -1,12 +1,12 @@
 @use '@gabi/styles' as *;
 // Alvo de toque e foco dos controles do canto superior direito (voltar,
-// idioma e música, #539).
+// casinha da Home, idioma e música, #539, #707).
 //
 // O alvo cresce por um pseudo-elemento centrado no controle, sem mudar o
 // desenho nem o lugar de nada: pelo menos `$target-size-min` (WCAG 2.5.8) e,
 // no toque, `$touch-target-min`. Com o vão da fileira (`$corner-gap`), os
-// alvos de 44 px do idioma e da música não se cruzam; o do "voltar" só com a
-// seta, mais estreito, é tratado no próprio componente.
+// alvos de 44 px da casinha, do idioma e da música não se cruzam; o do "voltar"
+// só com a seta, mais estreito, é tratado no próprio componente.
 @mixin corner-control {
   position: relative;
 
@@ -24,6 +24,17 @@
     &::after {
       width: max(100%, #{$touch-target-min});
       height: max(100%, #{$touch-target-min});
+    }
+  }
+
+  // Tela estreita (#707, decisão do dono): com a casinha, quatro alvos de 44 px (176 px) não cabem
+  // nos 136 px entre a área da flor e o `$gutter` de uma tela de 320 px. Abaixo do corte a fileira
+  // fica numa linha, com o vão de `$corner-gap-compact`, e o alvo volta ao mínimo AA de 24 px
+  // (WCAG 2.5.8) também no toque; os controles mais largos que isso têm a própria caixa (até 34 px).
+  @media (max-width: $corner-row-compact-max) {
+    &::after {
+      width: max(100%, #{$target-size-min});
+      height: max(100%, #{$target-size-min});
     }
   }
 

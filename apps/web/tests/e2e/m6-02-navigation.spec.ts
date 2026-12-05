@@ -100,7 +100,7 @@ test.describe('Nav Drawer label overlap', () => {
       els.map((el) => el.getBoundingClientRect().toJSON())
     );
 
-    expect(boxes).toHaveLength(7);
+    expect(boxes).toHaveLength(6);
 
     for (let i = 0; i < boxes.length - 1; i++) {
       // Em linha (tela larga) o próximo item começa depois que o atual termina;
@@ -264,15 +264,18 @@ test.describe('Return Button visual update (M6-02)', () => {
   });
 });
 
-test.describe('Nav Drawer includes Home as first item', () => {
-  test('Home should be the first drawer link and point to /', async ({ page }) => {
-    await page.goto('/about');
+// #707: a Home saiu do menu da flor e virou a casinha do canto superior direito
+// (`home-button.spec.ts`). O primeiro item passa a ser o About me.
+test.describe('Nav Drawer without Home (#707)', () => {
+  test('About me is the first drawer link and no item points to /', async ({ page }) => {
+    await page.goto('/archive');
     await page.locator('#nav-trigger').click();
 
     const firstLink = page.locator('.nav-drawer__link').first();
-    await expect(firstLink).toHaveAttribute('data-nav-href', '/');
-    await expect(firstLink).toHaveAttribute('href', '/');
-    await expect(firstLink).toContainText(/Home/i);
+    await expect(firstLink).toHaveAttribute('data-nav-href', '/about');
+    await expect(firstLink).toHaveAttribute('href', '/about');
+    await expect(page.locator('.nav-drawer__link[data-nav-href="/"]')).toHaveCount(0);
+    await expect(page.locator('.nav-drawer__link[href="/"]')).toHaveCount(0);
   });
 });
 
@@ -377,7 +380,7 @@ async function expectDrawerRoute(page: Page, path: string, current: string | nul
   await settleCurrentScale(page);
 
   const items = await readDrawerItems(page);
-  expect(items).toHaveLength(7);
+  expect(items).toHaveLength(6);
   // Exatamente um item atual (nenhum na 404).
   expect(items.filter((item) => item.current).map((item) => item.href)).toEqual(
     current ? [current] : []
@@ -523,9 +526,9 @@ test.describe('Nav Drawer disables the current-route item', () => {
       const current = page.locator(`.nav-drawer__link[data-nav-href="${path}"]`);
       await expect(current).toHaveClass(/nav-drawer__link--current/);
       await expect(current).not.toHaveAttribute('href');
-      await expect(page.locator('.nav-drawer__link[data-nav-href="/"]')).toHaveAttribute(
+      await expect(page.locator('.nav-drawer__link[data-nav-href="/about"]')).toHaveAttribute(
         'href',
-        '/'
+        '/about'
       );
     }
   });
@@ -625,7 +628,7 @@ test.describe('Menu persistido troca o halo junto com o fundo (#628)', () => {
             .locator('.nav-drawer__link:not(.nav-drawer__link--current)')
             .evaluateAll((els) => els.map((el) => getComputedStyle(el).transform))
         )
-        .toEqual(Array(6).fill('none'));
+        .toEqual(Array(5).fill('none'));
 
       for (const item of await readDrawerItems(page)) {
         expectDrawerItem(item, href, bg);

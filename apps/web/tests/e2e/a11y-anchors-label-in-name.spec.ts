@@ -161,10 +161,11 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
     }
     expect(visitedLocale).toEqual(['en']);
 
-    // Menu aberto: o foco vai ao primeiro item, e o Tab dá a volta na armadilha.
+    // Menu aberto: o foco vai ao primeiro link (sem Home desde a #707, e o About é o atual, sem
+    // link), e o Tab dá a volta na armadilha.
     await page.locator('#nav-trigger').click();
-    await expect(page.locator('#nav-drawer a[data-nav-href="/"]')).toBeFocused();
-    const visitedNav: string[] = ['/'];
+    await expect(page.locator('#nav-drawer a[data-nav-href="/archive"]')).toBeFocused();
+    const visitedNav: string[] = ['/archive'];
     for (let i = 0; i < 8; i += 1) {
       await page.keyboard.press('Tab');
       visitedNav.push(
@@ -175,7 +176,7 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
     }
     expect(visitedNav).not.toContain('/about');
     expect(new Set(visitedNav)).toEqual(
-      new Set(['/', '/archive', '/colagens', '/branding', '/trabalhos', '/contato'])
+      new Set(['/archive', '/colagens', '/branding', '/trabalhos', '/contato'])
     );
   });
 

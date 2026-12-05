@@ -109,6 +109,12 @@ const GLOBE_FRAMES = [
         &:focus-visible {
             opacity: 1;
         }
+
+        // Fileira compacta do canto (#707): a sigla mais perto do globo dá à fileira os 2,4 px que
+        // faltavam para o alvo da seta do "voltar" ficar fora da área da flor em 320 px.
+        @media (max-width: $corner-row-compact-max) {
+            gap: 0.15rem;
+        }
     }
 
     .locale-switch__globe {

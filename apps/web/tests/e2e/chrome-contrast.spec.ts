@@ -6,8 +6,8 @@ import { settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 /**
- * Contraste dos controles fixos do canto (VOLTAR, globo do idioma, MÚSICA) sobre qualquer fundo
- * (#393), com os ícones pixel do #539.
+ * Contraste dos controles fixos do canto (VOLTAR, CASINHA da Home, globo do idioma, MÚSICA) sobre
+ * qualquer fundo (#393), com os ícones pixel do #539 e a casinha da #707.
  *
  * A métrica é a da issue: no recorte de cada controle, o glifo (média dos 6% de pixels mais
  * escuros) contra o que está colado nele (média dos 6% mais claros: fundo ou halo). Sem o halo
@@ -127,6 +127,7 @@ async function measure(
 
 const controls = (page: Page) => ({
   VOLTAR: page.locator('#return-button'),
+  CASINHA: page.locator('#home-button'),
   IDIOMA: page.locator('[data-locale-switch] [data-locale-option]'),
   MÚSICA: page.locator('[data-music-toggle]'),
 });
@@ -157,7 +158,7 @@ test.describe('Contraste dos controles do canto (#393)', () => {
     await mockMusic(page);
   });
 
-  test('VOLTAR, IDIOMA e MÚSICA ficam legíveis sobre a mídia escura', async ({ page }) => {
+  test('VOLTAR, CASINHA, IDIOMA e MÚSICA ficam legíveis sobre a mídia escura', async ({ page }) => {
     await serveDarkLangart(page);
     await openLangart(page);
     await expectReadable(page);
@@ -168,13 +169,16 @@ test.describe('Contraste dos controles do canto (#393)', () => {
     await serveDarkLangart(page);
     await openLangart(page);
     await page.addStyleTag({
-      content: '.return-button, .locale-switch, .music-player { filter: none !important; }',
+      content:
+        '.return-button, .home-button, .locale-switch, .music-player { filter: none !important; }',
     });
     const ratio = await measure(page, controls(page).VOLTAR);
     expect(ratio, `VOLTAR sem contorno: ${ratio.toFixed(2)}:1`).toBeLessThan(MIN_CONTRAST);
   });
 
-  test('VOLTAR, IDIOMA e MÚSICA ficam legíveis sobre a mídia cinza média', async ({ page }) => {
+  test('VOLTAR, CASINHA, IDIOMA e MÚSICA ficam legíveis sobre a mídia cinza média', async ({
+    page,
+  }) => {
     // O PNG padrão do fixture é rgb(128,128,128): derruba o `mix-blend-mode: difference`.
     await openLangart(page);
     await expectReadable(page);
@@ -183,9 +187,9 @@ test.describe('Contraste dos controles do canto (#393)', () => {
   test('foco e hover mantêm o contraste sobre a mídia escura', async ({ page }) => {
     await serveDarkLangart(page);
     await openLangart(page);
-    const { VOLTAR, IDIOMA, MÚSICA } = controls(page);
+    const { VOLTAR, CASINHA, IDIOMA, MÚSICA } = controls(page);
 
-    for (const [name, locator] of Object.entries({ VOLTAR, IDIOMA, MÚSICA })) {
+    for (const [name, locator] of Object.entries({ VOLTAR, CASINHA, IDIOMA, MÚSICA })) {
       await tabTo(page, locator);
       expect(await locator.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
       await expect(locator).toHaveCSS('outline-style', 'solid');
@@ -196,7 +200,7 @@ test.describe('Contraste dos controles do canto (#393)', () => {
 
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
-    for (const [name, locator] of Object.entries({ IDIOMA, MÚSICA })) {
+    for (const [name, locator] of Object.entries({ CASINHA, IDIOMA, MÚSICA })) {
       await locator.hover();
       const ratio = await measure(page, locator);
       expect(ratio, `${name} com hover: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
@@ -250,7 +254,12 @@ test.describe('Contraste dos controles do canto (#393)', () => {
           pageLuminance + FLAT_BACKGROUND_TOLERANCE
         );
       }
-      for (const selector of ['.return-button', '.locale-switch', '.music-player']) {
+      for (const selector of [
+        '.return-button',
+        '.home-button',
+        '.locale-switch',
+        '.music-player',
+      ]) {
         await expect(page.locator(selector)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       }
     });

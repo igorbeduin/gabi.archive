@@ -63,7 +63,7 @@ describe('applyDrawerCurrentState', () => {
   function mountDrawer() {
     const root = document.createElement('div');
     root.innerHTML = `
-      <a class="nav-drawer__link" data-nav-href="/" href="/">Home</a>
+      <a class="nav-drawer__link" data-nav-href="/contato" href="/contato">Contato</a>
       <a class="nav-drawer__link" data-nav-href="/about" href="/about">About</a>
       <a class="nav-drawer__link" data-nav-href="/archive" href="/archive">Archive</a>
     `;
@@ -76,7 +76,7 @@ describe('applyDrawerCurrentState', () => {
     applyDrawerCurrentState(root, '/about');
 
     const about = root.querySelector('[data-nav-href="/about"]') as HTMLElement;
-    const home = root.querySelector('[data-nav-href="/"]') as HTMLElement;
+    const contato = root.querySelector('[data-nav-href="/contato"]') as HTMLElement;
 
     expect(about.localName).toBe('span');
     expect(about.classList.contains(NAV_CURRENT_CLASS)).toBe(true);
@@ -87,10 +87,10 @@ describe('applyDrawerCurrentState', () => {
     expect(about.hasAttribute('tabindex')).toBe(false);
     expect(about.textContent).toBe('About');
 
-    expect(home.localName).toBe('a');
-    expect(home.classList.contains(NAV_CURRENT_CLASS)).toBe(false);
-    expect(home.getAttribute('href')).toBe('/');
-    expect(home.hasAttribute('aria-current')).toBe(false);
+    expect(contato.localName).toBe('a');
+    expect(contato.classList.contains(NAV_CURRENT_CLASS)).toBe(false);
+    expect(contato.getAttribute('href')).toBe('/contato');
+    expect(contato.hasAttribute('aria-current')).toBe(false);
 
     expect(root.querySelectorAll('a:not([href])')).toHaveLength(0);
   });
@@ -115,25 +115,25 @@ describe('applyDrawerCurrentState', () => {
   it('keeps the children, attributes and order when the tag changes', () => {
     const root = document.createElement('ul');
     root.innerHTML = `
-      <li><a class="nav-drawer__link" data-nav-href="/" data-nav-link="/en" lang="en" data-astro-cid-x="" href="/en"><span class="halo-title">Home</span></a></li>
+      <li><a class="nav-drawer__link" data-nav-href="/contato" data-nav-link="/en/contato" lang="en" data-astro-cid-x="" href="/en/contato"><span class="halo-title">Contact</span></a></li>
       <li><a class="nav-drawer__link" data-nav-href="/about" data-nav-link="/en/about" href="/en/about">About</a></li>
     `;
     document.body.appendChild(root);
     const halo = root.querySelector('.halo-title');
 
-    applyDrawerCurrentState(root, '/');
-    const home = root.querySelector('[data-nav-href="/"]') as HTMLElement;
-    expect(home.localName).toBe('span');
-    expect(home.querySelector('.halo-title')).toBe(halo);
-    expect(home.getAttribute('lang')).toBe('en');
-    expect(home.hasAttribute('data-astro-cid-x')).toBe(true);
-    expect(home.dataset.navLink).toBe('/en');
-    expect(root.firstElementChild?.firstElementChild).toBe(home);
+    applyDrawerCurrentState(root, '/contato');
+    const contato = root.querySelector('[data-nav-href="/contato"]') as HTMLElement;
+    expect(contato.localName).toBe('span');
+    expect(contato.querySelector('.halo-title')).toBe(halo);
+    expect(contato.getAttribute('lang')).toBe('en');
+    expect(contato.hasAttribute('data-astro-cid-x')).toBe(true);
+    expect(contato.dataset.navLink).toBe('/en/contato');
+    expect(root.firstElementChild?.firstElementChild).toBe(contato);
 
     applyDrawerCurrentState(root, '/about');
-    const back = root.querySelector('[data-nav-href="/"]') as HTMLElement;
+    const back = root.querySelector('[data-nav-href="/contato"]') as HTMLElement;
     expect(back.localName).toBe('a');
-    expect(back.getAttribute('href')).toBe('/en');
+    expect(back.getAttribute('href')).toBe('/en/contato');
     expect(back.querySelector('.halo-title')).toBe(halo);
   });
 

@@ -6,6 +6,8 @@
  * `fontWeight`, `x`, `y` (+ `id`).
  */
 
+import { HOME_NAV_GAP_REM } from '@lib/home-nav-gap';
+
 export type CollageTitleSize = 'xl' | '2xl' | '3xl' | 'hero';
 export type CollageTextSize = 'xs' | 'sm' | 'base' | 'lg' | 'xl';
 export type CollageFontWeight = 'regular' | 'bold';
@@ -78,10 +80,14 @@ export const COLLAGE_HINT_CONFIG: CollageEditorConfig = {
   fontFamily: { options: ['body', 'display', 'pixel'], default: 'body' },
 };
 
-/** Nav menu: drag + gap + title size (no scale/rotation). */
+/**
+ * Nav menu: drag + gap + title size (no scale/rotation). Hoje não controla a Home: o menu da Home
+ * não é item do editor (fica numa `HomeSection`, e o vão vem do `itemGap` do HomeNav); o preset só
+ * aparece nos testes do editor. O gap padrão é o mesmo do HomeNav (`HOME_NAV_GAP_REM`, #709).
+ */
 export const COLLAGE_NAV_CONFIG: CollageEditorConfig = {
   drag: true,
-  gap: { min: 0, max: 5, step: 0.05, default: 1.5 },
+  gap: { min: 0, max: 5, step: 0.05, default: HOME_NAV_GAP_REM },
   size: { options: COLLAGE_TITLE_SIZES, default: 'xl' },
 };
 

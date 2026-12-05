@@ -25,6 +25,7 @@
  *
  * See `README.md` in this folder for presets and dump field names.
  */
+import { HOME_NAV_GAP_REM } from '@lib/home-nav-gap';
 import type { CollageEditorConfig } from './collage-editable-config';
 import { COLLAGE_IMAGE_CONFIG } from './collage-editable-config';
 import './CollageEditable.styles.scss';
@@ -48,7 +49,7 @@ const drag = config.drag !== false;
 
 const rotationDefault = config.rotation?.default ?? 0;
 const scaleDefault = config.scale?.default ?? 1;
-const gapDefault = config.gap?.default ?? 1.5;
+const gapDefault = config.gap?.default ?? HOME_NAV_GAP_REM;
 const sizeDefault = config.size?.default ?? 'xl';
 const textSizeDefault = config.textSize?.default ?? 'xs';
 const fontWeightDefault = config.fontWeight?.default ?? 'regular';

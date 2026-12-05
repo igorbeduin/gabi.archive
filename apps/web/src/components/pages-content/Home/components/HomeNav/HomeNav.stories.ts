@@ -1,4 +1,4 @@
-import { defaultHomeNavItems } from '@lib/home-nav';
+import { defaultHomeNavItems, HOME_NAV_GAP_REM } from '@lib/home-nav';
 import HomeNav from './HomeNav.astro';
 // O SSR do Storybook devolve o HTML do Astro, mas o CSS importado no
 // frontmatter do .astro não chega ao iframe — carrega aqui no client.
@@ -16,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Barra de menu da Home (`<nav class="collage__nav">`). Na Home a peça é envolvida com `CollageEditable` id=`nav` e `COLLAGE_NAV_CONFIG` (`collage__nav-editor` no wrapper; gap + size tipográfico no debug), irmã de `HomeNavHint` dentro de `.collage__footer`. Cada item leva `href` e `haloColor`. HaloTitles com `popOnHover` (lift + ghost tracejado no hover/focus do link).',
+          'Barra de menu da Home (`<nav class="collage__nav">`). Na Home fica numa `HomeSection` id=`nav` (`collage__nav-editor`, arraste só em Y), depois da `HomeSection` da dica (`HomeNavHint`); não é item do `CollageEditable`. O vão entre os itens vem da prop `itemGap` (`HOME_NAV_GAP_REM`, o vão de Trabalhos Selecionados a Contato, #709). Cada item leva `href` e `haloColor`. HaloTitles com `popOnHover` (lift + ghost tracejado no hover/focus do link).',
       },
     },
   },
@@ -54,7 +54,7 @@ const meta = {
   args: {
     items: [...defaultHomeNavItems],
     itemSize: 'xl',
-    itemGap: 1.5,
+    itemGap: HOME_NAV_GAP_REM,
   },
 };
 

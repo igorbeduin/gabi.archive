@@ -4,8 +4,8 @@
 
 .collage__nav {
   display: flex;
-  // Editor / prop `itemGap` → `--nav-gap` (rem). Fallback = clamp fluido.
-  gap: var(--nav-gap, clamp(1rem, 2vw, 2.5rem));
+  // Prop `itemGap` → `--nav-gap` (rem), sempre escrita pelo HomeNav (#709).
+  gap: var(--nav-gap);
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
@@ -70,6 +70,12 @@
 .collage__nav-trabalhos {
   // Camadas (halos por baixo, tintas por cima) no mixin compartilhado (#264).
   @include stacked-nav-label-layout;
+
+  // A caixa sobra em volta da tinta (no PT, à direita de "Trabalhos"): a margem negativa a
+  // desconta, e o vão até os vizinhos é o `--nav-gap` como nos outros itens (#709). A sobra por
+  // idioma vem de `lib/home-nav.ts`.
+  margin-inline: calc(-1 * var(--nav-size-token) * var(--nav-stack-trim-start, 0))
+    calc(-1 * var(--nav-size-token) * var(--nav-stack-trim-end, 0));
 }
 
 .collage__nav-trabalhos-stacked {

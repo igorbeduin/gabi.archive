@@ -12,6 +12,7 @@
  */
 
 import { syncHaloTitle } from '../../../lib/halo-title';
+import { HOME_NAV_GAP_REM } from '../../../lib/home-nav-gap';
 import { homePerfTimeSync } from '../../../lib/home-perf';
 import type {
   CollageEditorConfig,
@@ -280,7 +281,7 @@ function readConfig(el: HTMLElement): CollageEditorConfig {
         min: 0,
         max: 5,
         step: 0.05,
-        default: 1.5,
+        default: HOME_NAV_GAP_REM,
       });
     }
     if ('size' in parsed) {
@@ -316,13 +317,13 @@ function getState(el: HTMLElement): ItemState {
     const config = readConfig(el);
     const rotation = Number(el.dataset.rotation ?? config.rotation?.default ?? 0);
     const scale = Number(el.dataset.scale ?? config.scale?.default ?? 1);
-    const gap = Number(el.dataset.gap ?? config.gap?.default ?? 1.5);
+    const gap = Number(el.dataset.gap ?? config.gap?.default ?? HOME_NAV_GAP_REM);
     state = {
       x: 0,
       y: 0,
       scale: Number.isFinite(scale) ? scale : 1,
       rotation: Number.isFinite(rotation) ? rotation : 0,
-      gap: Number.isFinite(gap) ? gap : 1.5,
+      gap: Number.isFinite(gap) ? gap : HOME_NAV_GAP_REM,
       size: parseTitleSize(
         el.dataset.size ?? config.size?.default,
         parseTitleSize(config.size?.default, 'xl')

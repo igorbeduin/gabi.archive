@@ -42,6 +42,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 
 ### Interface compartilhada
 
+- **Menu da Home**: a fileira de seis rótulos com halo no rodapé da Home (About me, Archive, Colagens, Branding, Trabalhos / Selecionados, Contato), numa linha só em qualquer largura. O mesmo vão entre todos os itens, medido entre as tintas: o que havia de "Trabalhos Selecionados" a "Contato" (#709). Código: `HomeNav`, itens em `lib/home-nav.ts`, vão em `lib/home-nav-gap.ts`.
 - **Floating Nav / NavMenu**: menu flutuante (ícone de flor, sempre preenchida na cor do menu da página: branca no About, rosa nas outras, #708). Código: `NavMenu`, `NavDrawer`. O `NavDrawer` **não** é uma gaveta: é uma barra horizontal de seis rótulos à direita da flor (About me, Archive, Colagens, Branding, Trabalhos / Selecionados, Contato), em coluna no celular, abaixo da fileira do canto. Sem Home desde a #707: a Home é a **casinha** do canto. O tamanho do menu aberto é um token só (`$nav-drawer-scale`); a flor não muda.
 - **Casinha (Home)**: ícone pixel de casinha no canto superior direito, entre o **voltar** e o idioma, que leva à Home; aparece em todas as páginas fora da Home (#707). Código: `HomeButton`.
 - **Voltar**: controle do canto superior direito (fora da Home): seta pixel e a palavra com a 1ª letra pixel; em tela estreita, só a seta (#539). Código: `ReturnButton`.

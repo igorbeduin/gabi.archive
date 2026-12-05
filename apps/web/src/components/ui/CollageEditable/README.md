@@ -29,7 +29,6 @@ import CollageEditable from '@ui/CollageEditable/CollageEditable.astro';
 import {
   COLLAGE_IMAGE_CONFIG,
   COLLAGE_HINT_CONFIG,
-  COLLAGE_NAV_CONFIG,
   collageConfig,
 } from '@ui/CollageEditable/collage-editable-config';
 
@@ -48,15 +47,9 @@ import {
 <CollageEditable id="hint" class="collage__hint" config={COLLAGE_HINT_CONFIG}>
   <p class="home-nav-hint">…</p>
 </CollageEditable>
-
-<CollageEditable
-  id="nav"
-  class="collage__nav-editor"
-  config={collageConfig(COLLAGE_NAV_CONFIG, { gapDefault: 1.5, sizeDefault: 'xl' })}
->
-  <nav class="collage__nav">…</nav>
-</CollageEditable>
 ```
+
+O menu da Home não é item do `CollageEditable`: fica numa `HomeSection` id=`nav` (arraste só em Y), e o vão entre os itens vem da prop `itemGap` do `HomeNav` (`HOME_NAV_GAP_REM` em `lib/home-nav-gap.ts`, o vão de "Trabalhos Selecionados" a "Contato", #709). O preset `COLLAGE_NAV_CONFIG` (gap + tamanho) usa o mesmo gap padrão e hoje só aparece nos testes do editor.
 
 Client: `initCollageEditable(stage, { mode: 'play' })` on Home.
 Debug chrome (`ensureCollageControls`) mounts only in `mode: 'debug'`.

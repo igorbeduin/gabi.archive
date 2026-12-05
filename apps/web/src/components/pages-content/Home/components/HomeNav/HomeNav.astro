@@ -1,5 +1,5 @@
 ---
-import { type HomeNavItem, homeNavItems } from '@lib/home-nav';
+import { HOME_NAV_GAP_REM, type HomeNavItem, homeNavItems } from '@lib/home-nav';
 import { ui } from '@lib/i18n';
 /**
  * HomeNav — barra de menu da Home: links com HaloTitle.
@@ -40,12 +40,14 @@ interface Props {
    * Offset horizontal unitless da 2ª linha (Selecionados) relativo a
    * Trabalhos (default no mixin). Vira `--nav-trabalhos-stacked-offset`
    * → `translateX(calc(var(--nav-size-token) * factor))` + `padding-left`
-   * compensatório no link (evita colisão com Branding).
+   * compensatório no link (evita colisão com Branding). Com valor, o link não desconta a sobra
+   * de `STACKED_LABEL_TRIM` (medida com os recuos padrão) e o vão do item empilhado varia (#709).
    */
   trabalhosStackedOffset?: number;
   /**
    * Offset horizontal unitless da 1ª linha (Trabalhos), em fator do token
-   * (default no mixin, #510). Vira `--nav-trabalhos-first-offset` → `left`.
+   * (default no mixin, #510). Vira `--nav-trabalhos-first-offset` → `left`. Com valor, como no
+   * offset acima, a sobra de `STACKED_LABEL_TRIM` não é descontada (#709).
    */
   trabalhosFirstOffset?: number;
   /**
@@ -54,8 +56,9 @@ interface Props {
    */
   itemSize?: CollageTitleSize;
   /**
-   * Gap inicial entre itens do menu, em rem (editor collage / CSS `--nav-gap`).
-   * Default `1.5`. Sem override no editor, o CSS cai no clamp fluido.
+   * Vão entre itens do menu, em rem (CSS `--nav-gap`, sempre escrito no `style` do nav).
+   * Default `HOME_NAV_GAP_REM` (`lib/home-nav-gap.ts`): o vão de "Trabalhos Selecionados" a
+   * "Contato", pedido pela Gabi para todos os itens (#709).
    */
   itemGap?: number;
   class?: string;
@@ -67,12 +70,16 @@ const {
   trabalhosStackedOffset,
   trabalhosFirstOffset,
   itemSize = 'xl',
-  itemGap = 1.5,
+  itemGap = HOME_NAV_GAP_REM,
   class: className,
 } = Astro.props;
 
 const size: CollageTitleSize = COLLAGE_TITLE_SIZES.includes(itemSize) ? itemSize : 'xl';
-const gap = Number.isFinite(itemGap) ? itemGap : 1.5;
+const gap = Number.isFinite(itemGap) ? itemGap : HOME_NAV_GAP_REM;
+// A sobra do rótulo empilhado foi medida com os recuos padrão do mixin (#709): com recuo por prop,
+// não vale.
+const defaultStackOffsets =
+  !Number.isFinite(trabalhosStackedOffset) && !Number.isFinite(trabalhosFirstOffset);
 const navClass = ['collage__nav', className].filter(Boolean).join(' ');
 // Só número finito vira variável: o resto cai no default do mixin (#532).
 const stackVars: [string, number | undefined][] = [
@@ -101,7 +108,16 @@ const navStyle = [
   {
     items.map((item) =>
       item.stackedLabel ? (
-        <a href={item.href} class="collage__nav-link collage__nav-trabalhos" lang={item.lang}>
+        <a
+          href={item.href}
+          class="collage__nav-link collage__nav-trabalhos"
+          lang={item.lang}
+          style={
+            item.stackedTrim && defaultStackOffsets
+              ? `--nav-stack-trim-start: ${item.stackedTrim.start}; --nav-stack-trim-end: ${item.stackedTrim.end}`
+              : undefined
+          }
+        >
           <HaloTitle
             text={item.label}
             tag="span"

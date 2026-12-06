@@ -3,9 +3,15 @@ import Layout from '@layouts/Layout.astro';
 import { ui } from '@lib/i18n';
 import Colagens from '@pages-content/Colagens/Colagens.astro';
 
+// Leituras do banco aqui, não em componente (ADR 011, #742).
+const [site, manifest] = await Promise.all([
+  Astro.locals.db.site(),
+  Astro.locals.db.catalog('colagens'),
+]);
+
 const t = ui(Astro.locals.locale);
 ---
 
-<Layout title={t.pageTitles.colagens} description={t.colagens.description} preconnectMedia>
-  <Colagens />
+<Layout site={site} title={t.pageTitles.colagens} description={t.colagens.description} preconnectMedia>
+  <Colagens manifest={manifest} />
 </Layout>

@@ -1,4 +1,5 @@
 ---
+import type { ArchiveManifest } from '@gabi/catalog';
 import { listArchiveEntries } from '@gabi/catalog/fetch';
 import { ui } from '@lib/i18n';
 import ArchiveItem from '../../ui/ArchiveItem/ArchiveItem.astro';
@@ -8,14 +9,17 @@ import ArchiveLightbox from './components/ArchiveLightbox/ArchiveLightbox.astro'
  * Acervo via catálogo async no build (ADR 008 / Milestone 9).
  * Designer edita `packages/catalog/db/archive.manifest.json` (order + items).
  */
-const items = listArchiveEntries(
-  await Astro.locals.db.catalog('archive'),
-  undefined,
-  Astro.locals.locale
-).map((item) => ({
-  ...item,
-  ext: item.ext ?? ('jpg' as const),
-}));
+interface Props {
+  /** `archive.manifest.json`, lido no frontmatter da página (#742, ADR 011). */
+  manifest: ArchiveManifest;
+}
+
+const items = listArchiveEntries(Astro.props.manifest, undefined, Astro.locals.locale).map(
+  (item) => ({
+    ...item,
+    ext: item.ext ?? ('jpg' as const),
+  })
+);
 
 // Duas fileiras explícitas (pares em cima, ímpares embaixo), gap uniforme
 // entre fileiras e entre itens; cada peça mantém a própria proporção.

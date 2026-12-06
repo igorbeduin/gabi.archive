@@ -13,6 +13,7 @@
  * célula); girar e escalar são da folha. Layout persists in localStorage
  * (`COLAGENS_STORAGE_KEY`).
  */
+import type { ColagensManifest } from '@gabi/catalog';
 import { listColagensEntries } from '@gabi/catalog/fetch';
 import { ui } from '@lib/i18n';
 import DragComposition from '../../ui/DragComposition/DragComposition.astro';
@@ -30,8 +31,12 @@ import {
 } from './colagens-layout';
 import './Colagens.styles.scss';
 
-const manifest = await Astro.locals.db.catalog('colagens');
-const pieces = listColagensEntries(manifest);
+interface Props {
+  /** `colagens.manifest.json`, lido no frontmatter da página (#742, ADR 011). */
+  manifest: ColagensManifest;
+}
+
+const pieces = listColagensEntries(Astro.props.manifest);
 const layouts = colagensLayout(pieces);
 const stackTop = colagensStackTop(layouts);
 

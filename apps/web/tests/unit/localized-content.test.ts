@@ -37,30 +37,28 @@ beforeAll(async () => {
   container = await AstroContainer.create();
 });
 
-/** Only what these components read; the rest of `App.Locals` is not touched. */
-function locals(site: unknown, locale: Locale) {
-  return { locale, db: { site: async () => site } } as unknown as App.Locals;
+/** `site.json` by prop, as the page passes it (#742); only the locale comes from `App.Locals`. */
+function render(site: unknown, locale: Locale) {
+  return { props: { site }, locals: { locale } as unknown as App.Locals };
 }
 
 describe('/about reads site.json in the request locale', () => {
   it('renders English where the document has it', async () => {
-    const html = await container.renderToString(About, { locals: locals(bilingual, 'en') });
+    const html = await container.renderToString(About, render(bilingual, 'en'));
     expect(html).toContain('My work is a mix');
     expect(html).toContain('Brasília, Brazil');
     expect(html).not.toContain('Meu trabalho é um mix');
   });
 
   it('renders Portuguese by default', async () => {
-    const html = await container.renderToString(About, { locals: locals(bilingual, 'pt') });
+    const html = await container.renderToString(About, render(bilingual, 'pt'));
     expect(html).toContain('Meu trabalho é um mix');
     expect(html).toContain('Brasília, Brasil');
     expect(html).not.toContain('My work is a mix');
   });
 
   it('still renders a document written before #71', async () => {
-    const html = await container.renderToString(About, {
-      locals: locals(parseSiteConfig(stored), 'en'),
-    });
+    const html = await container.renderToString(About, render(parseSiteConfig(stored), 'en'));
     expect(html).toContain(stored.about.manifesto[0].lines[0]);
   });
 });
@@ -69,8 +67,8 @@ describe('SeoHead gets site.json in the request locale', () => {
   it('uses the English default description', async () => {
     const withSite = await AstroContainer.create({ astroConfig: { site: 'https://gabi.test' } });
     const html = await withSite.renderToString(Layout, {
-      props: { title: 'About' },
-      locals: locals(bilingual, 'en'),
+      props: { title: 'About', site: bilingual },
+      locals: { locale: 'en' } as unknown as App.Locals,
       request: new Request('https://gabi.test/about'),
     });
     expect(html).toContain(`<meta name="description" content="Gabi's digital portfolio"`);

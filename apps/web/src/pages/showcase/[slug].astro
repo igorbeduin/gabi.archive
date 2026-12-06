@@ -15,10 +15,12 @@ if (!stored) {
   return Astro.rewrite('/404');
 }
 const caseData = localizeDocument(stored, Astro.locals.locale);
-// A lista do fim do case (#724) também é lida aqui, antes de a resposta começar: lida num componente,
-// uma falha do R2 ou um manifesto inválido sairiam depois do início do stream, numa página 200
-// cortada, e não no 503 do middleware (ADR 011).
-const listEntries = listDirectoryEntries(await Astro.locals.db.catalog(caseData.category));
+// Leituras do banco aqui, não em componente (ADR 011, #742).
+const [listManifest, site] = await Promise.all([
+  Astro.locals.db.catalog(caseData.category),
+  Astro.locals.db.site(),
+]);
+const listEntries = listDirectoryEntries(listManifest);
 const firstImage = caseData.media
   .filter(isShowcaseMedia)
   .find((m) => m.type === 'image' || m.type === 'gif')?.src;
@@ -26,6 +28,7 @@ const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
 ---
 
 <Layout
+  site={site}
   title={caseData.title}
   description={showcaseSeoDescription(caseData)}
   image={ogImage}

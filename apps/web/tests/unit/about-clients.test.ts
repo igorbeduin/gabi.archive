@@ -23,9 +23,9 @@ function siteWith(count: number) {
   return parseSiteConfig({ ...stored, about: { ...stored.about, clients } });
 }
 
-/** Só o que o About lê; o resto de `App.Locals` não é tocado. */
-function locals(site: unknown, locale: Locale) {
-  return { locale, db: { site: async () => site } } as unknown as App.Locals;
+/** `site.json` por prop, como a página passa (#742); de `App.Locals` só o idioma. */
+function render(site: unknown, locale: Locale) {
+  return { props: { site }, locals: { locale } as unknown as App.Locals };
 }
 
 let container: AstroContainer;
@@ -47,24 +47,24 @@ describe('/about: colunas da lista de Clientes', () => {
   for (const locale of ['pt', 'en'] as const) {
     it(`com o fixture de hoje (23), uma coluna (${locale})`, async () => {
       expect(stored.about.clients).toHaveLength(23);
-      const html = await container.renderToString(About, {
-        locals: locals(parseSiteConfig(stored), locale),
-      });
+      const html = await container.renderToString(About, render(parseSiteConfig(stored), locale));
       expect(html).toContain('about-panel__clients');
       expect(html).not.toContain(TWO_COLUMNS);
     });
 
     it(`com N clientes, uma coluna (${locale})`, async () => {
-      const html = await container.renderToString(About, {
-        locals: locals(siteWith(CLIENTS_ONE_COLUMN_MAX), locale),
-      });
+      const html = await container.renderToString(
+        About,
+        render(siteWith(CLIENTS_ONE_COLUMN_MAX), locale)
+      );
       expect(html).not.toContain(TWO_COLUMNS);
     });
 
     it(`com N+1 clientes, duas colunas (${locale})`, async () => {
-      const html = await container.renderToString(About, {
-        locals: locals(siteWith(CLIENTS_ONE_COLUMN_MAX + 1), locale),
-      });
+      const html = await container.renderToString(
+        About,
+        render(siteWith(CLIENTS_ONE_COLUMN_MAX + 1), locale)
+      );
       expect(html).toContain(TWO_COLUMNS);
       expect(html).toContain(`Cliente ${CLIENTS_ONE_COLUMN_MAX + 1}, Brasil`);
     });

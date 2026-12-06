@@ -14,12 +14,17 @@
  * caixinha aberta não cabe embaixo, sobe a lista (e, no celular, o título) o necessário; se nem assim
  * couber, liga a rolagem do card só nesse estado e leva a caixinha à vista.
  */
-import { localizeDocument } from '@gabi/catalog';
+import { localizeDocument, type SiteConfig } from '@gabi/catalog';
 import { contactLinks } from '@lib/contact';
 import { contactLinksLayout, labelFit, narrowLinkOffsets } from '@lib/contact-layout';
 import { englishLangIn, ui } from '@lib/i18n';
 
-const { contact } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
+interface Props {
+  /** `site.json`, lido no frontmatter da página (#742, ADR 011). */
+  site: SiteConfig;
+}
+
+const { contact } = localizeDocument(Astro.props.site, Astro.locals.locale);
 const strings = ui(Astro.locals.locale);
 const t = strings.contactPage;
 const links = contactLinks(contact, t);

@@ -3,7 +3,8 @@
 // E2E (`PUBLIC_MEDIA_MANIFEST_BASE`, só no passo `E2E build do site` do `ci.yml`). Assim o SSR não lê o R2 nos
 // testes. Node puro, sem dependência; só GET e HEAD, só arquivos de dentro do mirror. As exceções são
 // o case inválido do `invalid-case.mjs` (#475), que não existe no mirror, e a troca dos contatos do
-// `site.json` do `contact-links.mjs` (#627), que só o projeto `contato-variants` liga e desliga.
+// `site.json` do `contact-links.mjs` (#627), que só o projeto `contato-variants` liga e desliga, e o
+// documento inválido do `invalid-document.mjs` (#742), que só o projeto `db-invalid-pages` liga.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize, sep } from 'node:path';
@@ -18,6 +19,11 @@ import {
   MIN_CONTACT_LINKS,
 } from './contact-links.mjs';
 import { INVALID_CASE_PATH, invalidCaseDocument, withInvalidCase } from './invalid-case.mjs';
+import {
+  INVALID_DOCUMENT_FIELDS,
+  INVALID_DOCUMENT_PATH,
+  invalidDocument,
+} from './invalid-document.mjs';
 
 const CATALOG_PORT = 4399;
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..', '..', 'packages', 'catalog', 'db');
@@ -29,6 +35,15 @@ const PREFIX = '/catalogs/';
  */
 let contactLinks = null;
 
+/** Documento servido inválido (#742, `invalid-document.mjs`); `null` = nenhum. */
+let invalidDocumentPath = null;
+
+/** Trocas do fixture que as specs em série ligam e desligam (#627, #742). */
+const FIXTURE_SWITCHES = new Map([
+  [CONTACT_LINKS_PATH, switchContactLinks],
+  [INVALID_DOCUMENT_PATH, switchInvalidDocument],
+]);
+
 createServer(async (req, res) => {
   let path;
   try {
@@ -38,8 +53,9 @@ createServer(async (req, res) => {
     res.writeHead(400).end();
     return;
   }
-  if (req.method === 'GET' && path === CONTACT_LINKS_PATH) {
-    switchContactLinks(new URL(req.url ?? '/', 'http://localhost').searchParams, res);
+  const switchFixture = req.method === 'GET' ? FIXTURE_SWITCHES.get(path) : undefined;
+  if (switchFixture) {
+    switchFixture(new URL(req.url ?? '/', 'http://localhost').searchParams, res);
     return;
   }
   if ((req.method !== 'GET' && req.method !== 'HEAD') || !path.startsWith(PREFIX)) {
@@ -69,8 +85,14 @@ createServer(async (req, res) => {
   }
 }).listen(CATALOG_PORT, '127.0.0.1');
 
-/** O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa. */
+/**
+ * O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa e
+ * o documento inválido da vez (#742) estragado.
+ */
 function documentBody(documentPath, raw) {
+  if (documentPath === invalidDocumentPath) {
+    return JSON.stringify(invalidDocument(documentPath, JSON.parse(raw.toString('utf8'))));
+  }
   if (documentPath === 'db.json') {
     return JSON.stringify(withInvalidCase(JSON.parse(raw.toString('utf8'))));
   }
@@ -119,6 +141,17 @@ function switchContactLinks(params, res) {
     return;
   }
   contactLinks = { count, siteLabel, instagrams, labels: labels === '1' };
+  res.writeHead(204).end();
+}
+
+/** `?document=<um dos INVALID_DOCUMENT_FIELDS>` liga a troca; sem `document`, volta ao fixture. */
+function switchInvalidDocument(params, res) {
+  const documentPath = params.get('document');
+  if (documentPath !== null && !Object.hasOwn(INVALID_DOCUMENT_FIELDS, documentPath)) {
+    res.writeHead(400).end();
+    return;
+  }
+  invalidDocumentPath = documentPath;
   res.writeHead(204).end();
 }
 

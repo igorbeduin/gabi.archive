@@ -29,7 +29,7 @@ Adotar a **casca persistente**: `Layout.astro` é o único ponto de montagem dos
 No disco, a casca e o miolo se separam em duas pastas:
 
 - **`src/components/ui/`** — kit (vários parâmetros): `HaloTitle`, `CollageEditable`, `NavMenu`, `ProjectCard`, etc. Aliases `@ui/*`.
-- **`src/components/pages-content/`** — miolo de cada rota (`Home/Home.astro` + `components/` só daquela página). Alias `@pages-content/*`. Consome `ui`; **`ui` não importa `pages-content`**. `src/pages/` só monta `Layout` + esse miolo.
+- **`src/components/pages-content/`** — miolo de cada rota (`Home/Home.astro` + `components/` só daquela página). Alias `@pages-content/*`. Consome `ui`; **`ui` não importa `pages-content`**. `src/pages/` lê o banco no frontmatter e monta `Layout` + esse miolo, passando os dados por prop (*atualização 06/12/2026, #742*, ADR 011).
 
 ---
 

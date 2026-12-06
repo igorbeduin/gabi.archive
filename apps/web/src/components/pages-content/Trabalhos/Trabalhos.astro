@@ -3,11 +3,17 @@
  * Trabalhos via catálogo async no build (ADR 008 / Milestone 9).
  * Ordem: `packages/catalog/db/trabalhos.manifest.json`.
  */
+import type { DirectoryManifest } from '@gabi/catalog';
 import { listDirectoryEntries } from '@gabi/catalog/fetch';
 import { ui } from '@lib/i18n';
 import ProjectCard from '@ui/ProjectCard/ProjectCard.astro';
 
-const projects = listDirectoryEntries(await Astro.locals.db.catalog('trabalhos'));
+interface Props {
+  /** `trabalhos.manifest.json`, lido no frontmatter da página (#742, ADR 011). */
+  manifest: DirectoryManifest;
+}
+
+const projects = listDirectoryEntries(Astro.props.manifest);
 const t = ui(Astro.locals.locale);
 ---
 

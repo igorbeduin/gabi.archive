@@ -2,8 +2,14 @@
 import Layout from '@layouts/Layout.astro';
 import { ui } from '@lib/i18n';
 import Branding from '@pages-content/Branding/Branding.astro';
+
+// Leituras do banco aqui, não em componente (ADR 011, #742).
+const [site, manifest] = await Promise.all([
+  Astro.locals.db.site(),
+  Astro.locals.db.catalog('branding'),
+]);
 ---
 
-<Layout title={ui(Astro.locals.locale).pageTitles.branding} preconnectMedia>
-  <Branding />
+<Layout site={site} title={ui(Astro.locals.locale).pageTitles.branding} preconnectMedia>
+  <Branding manifest={manifest} />
 </Layout>

@@ -1,6 +1,9 @@
 ---
 // Mesma página em inglês (#70, ADR 014): o idioma vem da URL (`Astro.locals.locale`).
 import Page from '../trabalhos.astro';
+
+// As leituras do banco da página PT, antes dela (ADR 011, #742).
+await Promise.all([Astro.locals.db.site(), Astro.locals.db.catalog('trabalhos')]);
 ---
 
 <Page />

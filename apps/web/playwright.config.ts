@@ -38,11 +38,26 @@ if (!includeWebKit) {
  */
 const CONTATO_VARIANTS = /contato-variants\.spec\.ts$/;
 
+/**
+ * Documento inválido em cada página pública (#742): a spec estraga um documento no servidor do
+ * fixture, como a de cima troca os contatos. Também é um projeto à parte, em série, depois do
+ * `contato-variants` (as duas trocas não podem se cruzar) e antes de todos os outros. Um vermelho
+ * no `db-invalid-pages` (ou no `contato-variants`) pula todos os projetos de navegador.
+ */
+const DB_INVALID_PAGES = /db-invalid-pages\.spec\.ts$/;
+
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
     name: 'contato-variants',
     testMatch: CONTATO_VARIANTS,
     fullyParallel: false,
+    use: { ...devices['Desktop Chrome'] },
+  },
+  {
+    name: 'db-invalid-pages',
+    testMatch: DB_INVALID_PAGES,
+    fullyParallel: false,
+    dependencies: ['contato-variants'],
     use: { ...devices['Desktop Chrome'] },
   },
   {
@@ -73,9 +88,9 @@ if (includeWebKit) {
 }
 
 for (const project of projects) {
-  if (project.name !== 'contato-variants') {
-    project.testIgnore = CONTATO_VARIANTS;
-    project.dependencies = ['contato-variants'];
+  if (project.name !== 'contato-variants' && project.name !== 'db-invalid-pages') {
+    project.testIgnore = [CONTATO_VARIANTS, DB_INVALID_PAGES];
+    project.dependencies = ['contato-variants', 'db-invalid-pages'];
   }
 }
 

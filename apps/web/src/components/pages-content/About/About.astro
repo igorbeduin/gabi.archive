@@ -3,12 +3,17 @@
  * Painel institucional de `/about` (fundo rosa). Conteúdo em `site.json`
  * no banco de mídia (ADR 010) — prancha 03 / M6-05.
  */
-import { localizeDocument } from '@gabi/catalog';
+import { localizeDocument, type SiteConfig } from '@gabi/catalog';
 import { clientColumns } from '@lib/about-clients';
 import { navLangOf, ui } from '@lib/i18n';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
-const { about } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
+interface Props {
+  /** `site.json`, lido no frontmatter da página (#742, ADR 011). */
+  site: SiteConfig;
+}
+
+const { about } = localizeDocument(Astro.props.site, Astro.locals.locale);
 const t = ui(Astro.locals.locale);
 ---
 

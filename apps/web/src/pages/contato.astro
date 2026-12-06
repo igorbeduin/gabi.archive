@@ -2,8 +2,11 @@
 import Layout from '@layouts/Layout.astro';
 import { ui } from '@lib/i18n';
 import Contato from '@pages-content/Contato/Contato.astro';
+
+// Leituras do banco aqui, não em componente (ADR 011, #742).
+const site = await Astro.locals.db.site();
 ---
 
-<Layout title={ui(Astro.locals.locale).pageTitles.contato} bgColor="black">
-  <Contato />
+<Layout site={site} title={ui(Astro.locals.locale).pageTitles.contato} bgColor="black">
+  <Contato site={site} />
 </Layout>

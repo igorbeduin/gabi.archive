@@ -4,9 +4,11 @@ import { ui } from '@lib/i18n';
 
 // `/en/…` inexistente (ou case sem documento) responde em inglês (#70).
 const t = ui(Astro.locals.locale).notFound;
+// Leituras do banco aqui, não em componente (ADR 011, #742).
+const site = await Astro.locals.db.site();
 ---
 
-<Layout title={t.title} bgColor="dark" noindex>
+<Layout site={site} title={t.title} bgColor="dark" noindex>
   <section class="not-found">
     <p class="not-found__code">404</p>
     <h1 class="not-found__title">{t.heading}</h1>

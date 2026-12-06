@@ -2,8 +2,14 @@
 import Layout from '@layouts/Layout.astro';
 import { ui } from '@lib/i18n';
 import Archive from '@pages-content/Archive/Archive.astro';
+
+// Leituras do banco aqui, não em componente (ADR 011, #742).
+const [site, manifest] = await Promise.all([
+  Astro.locals.db.site(),
+  Astro.locals.db.catalog('archive'),
+]);
 ---
 
-<Layout title={ui(Astro.locals.locale).pageTitles.archive} preconnectMedia>
-  <Archive />
+<Layout site={site} title={ui(Astro.locals.locale).pageTitles.archive} preconnectMedia>
+  <Archive manifest={manifest} />
 </Layout>

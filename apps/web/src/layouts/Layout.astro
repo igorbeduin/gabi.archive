@@ -1,7 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
-import { getMediaBaseUrl, localizeDocument } from '@gabi/catalog';
+import { getMediaBaseUrl, localizeDocument, type SiteConfig } from '@gabi/catalog';
 import BetaBadge from '@ui/BetaBadge/BetaBadge.astro';
 import CornerHalo from '@ui/CornerHalo/CornerHalo.astro';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
@@ -17,6 +17,11 @@ import { type NavSection, resolveNavCurrent } from '../lib/nav-current';
 
 interface Props {
   title: string;
+  /**
+   * `site.json` (ADR 010), lido no frontmatter da página (ADR 011, #742): uma leitura num componente
+   * roda depois de a resposta começar, e uma falha sairia num 200 cortado, não no 503.
+   */
+  site: SiteConfig;
   description?: string;
   image?: string;
   type?: 'website' | 'article';
@@ -39,6 +44,7 @@ interface Props {
 
 const {
   title,
+  site: siteDocument,
   description,
   image,
   type,
@@ -51,8 +57,8 @@ const {
 const currentPath = Astro.url.pathname;
 const navCurrent = resolveNavCurrent(currentPath, navSection);
 const mediaBaseUrl = getMediaBaseUrl();
-// Configuração do site vem do banco de mídia (ADR 010), lida na requisição (ADR 011).
-const { site, contact } = localizeDocument(await Astro.locals.db.site(), Astro.locals.locale);
+// Configuração do site vem do banco de mídia (ADR 010), lida na requisição pela página (ADR 011, #742).
+const { site, contact } = localizeDocument(siteDocument, Astro.locals.locale);
 const htmlLang = htmlLangOf(Astro.locals.locale, site.locale);
 const t = ui(Astro.locals.locale);
 // RUM (#161, ADR 015): o Worker só manda a amostragem com `RUM_ENABLED=true`; sem ela, nada coleta.

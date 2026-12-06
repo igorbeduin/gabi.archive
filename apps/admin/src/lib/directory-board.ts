@@ -6,8 +6,10 @@ import {
   type DirectoryItem,
   type DirectoryManifest,
   directorySlugs,
+  isHexColor,
   parseDirectoryManifest,
   parseDirectoryYearInput,
+  parseHexColorInput,
   parseShowcaseCase,
   type ShowcaseCase,
   type ShowcaseMediaItem,
@@ -117,6 +119,19 @@ export const DIRECTORY_COLUMNS: readonly DataTableColumn[] = [
 /** Id do título do modal (o `labelledby` do `AdminDialog` no `DirectoryBoard.astro`). */
 export const DIRECTORY_DIALOG_TITLE_ID = 'directory-dialog-title';
 
+/** O seletor de cor não fica vazio (#720): sem cor, ele mostra a letra escura do site. */
+const TEXT_COLOR_PICKER_EMPTY = '#1a1a1a';
+
+/**
+ * Amostra da cor da fonte (#720): o título na cor do case por cima do fundo de hover, como na lista
+ * do site; sem cor, letra escura com contorno branco, o halo do site. Só um hex validado vira
+ * `style`. Não há conferência de contraste: a cor é lida contra a mídia, que varia.
+ */
+function textColorSampleMarkup(item: DirectoryItem): string {
+  const style = isHexColor(item.textColor) ? ` style="color: ${item.textColor}"` : '';
+  return `<span class="text-sample" data-text-sample aria-hidden="true"${style}>${escapeHtml(item.title || item.slug)}</span>`;
+}
+
 function hoverMarkup(item: DirectoryItem, emptyLabel: string): string {
   return isPendingHover(item)
     ? `<div class="board__media-empty">${escapeHtml(emptyLabel)}</div>`
@@ -175,7 +190,7 @@ export function directoryDialogMarkup(
     dialogHeadMarkup(DIRECTORY_DIALOG_TITLE_ID, title),
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar projeto'),
     '<div class="project-dialog__top"><div class="dialog-form">',
-    `<div class="dialog-form__preview" data-preview>${hoverMarkup(item, 'Envie o fundo de hover')}</div>`,
+    `<div class="dialog-form__preview" data-preview>${hoverMarkup(item, 'Envie o fundo de hover')}${textColorSampleMarkup(item)}</div>`,
     '<p class="edit-form__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
     `<label class="edit-form__label">${isPendingHover(item) ? 'Enviar' : 'Trocar'} fundo de hover`,
     '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" /></label>',
@@ -190,6 +205,11 @@ export function directoryDialogMarkup(
     '<label class="edit-form__label">Ano',
     `<input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-field="year" value="${escapeHtml(String(item.year ?? ''))}" placeholder="Sem ano" aria-describedby="directory-year-hint" /></label>`,
     '<p class="edit-form__hint" id="directory-year-hint">Aparece à direita do título nas listas do site. Vazio: sem ano.</p>',
+    // Cor da fonte (#720): o seletor e o hex mostram a mesma cor; o hex vazio é "sem cor".
+    '<label class="edit-form__label">Cor da fonte no hover<span class="color-field">',
+    `<input type="color" data-field="text-color-picker" value="${escapeHtml(item.textColor ?? TEXT_COLOR_PICKER_EMPTY)}" />`,
+    `<input type="text" maxlength="7" autocomplete="off" spellcheck="false" data-field="text-color" value="${escapeHtml(item.textColor ?? '')}" placeholder="Sem cor" aria-label="Cor da fonte no hover (hex)" aria-describedby="directory-text-color-hint" /></span></label>`,
+    '<p class="edit-form__hint" id="directory-text-color-hint">Cor dos títulos, números, anos e linhas da lista enquanto o fundo deste projeto aparece. Vazio: letra preta com halo branco.</p>',
     '<label class="edit-form__label">Endereço da página (slug)',
     `<input type="text" data-field="slug" value="${escapeHtml(item.slug)}" /></label>`,
     // Nova aba (#381): o guia "Publicar um trabalho novo" termina aqui e continua no admin.
@@ -389,6 +409,25 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   function refresh() {
     renderList();
     syncSaveState();
+  }
+
+  /** O outro campo de cor e a amostra do modal acompanham a cor salva no item (#720). */
+  function syncTextColorFields(item: DirectoryItem, source: HTMLInputElement) {
+    const color = item.textColor;
+    for (const input of dialogBodyEl.querySelectorAll<HTMLInputElement>(
+      '[data-field^="text-color"]'
+    )) {
+      if (input !== source) {
+        input.value = input.type === 'color' ? (color ?? TEXT_COLOR_PICKER_EMPTY) : (color ?? '');
+      }
+    }
+    // A cor do item só chega aqui pelo `parseHexColorInput` (hex validado ou nada).
+    const sample = dialogBodyEl.querySelector<HTMLElement>('[data-text-sample]');
+    if (color) {
+      sample?.style.setProperty('color', color);
+    } else {
+      sample?.removeAttribute('style');
+    }
   }
 
   /**
@@ -1010,6 +1049,24 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
 
+    if (field.dataset.field?.startsWith('text-color')) {
+      const color = parseHexColorInput(field.value);
+      if (color === undefined) {
+        // Como o ano: mantém a última cor válida e avisa ao sair (`change`).
+        field.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      field.removeAttribute('aria-invalid');
+      if (color === null) {
+        delete item.textColor;
+      } else {
+        item.textColor = color;
+      }
+      syncTextColorFields(item, field);
+      refreshOpenRow();
+      return;
+    }
+
     if (field.dataset.field === 'slug') {
       const previous = item.slug;
       const nextSlug = slugify(field.value);
@@ -1090,6 +1147,19 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         field.removeAttribute('aria-invalid');
         toast(
           `Ano inválido: use 4 algarismos, de ${DIRECTORY_YEAR_MIN} a ${DIRECTORY_YEAR_MAX}. O campo voltou ao último ano válido.`,
+          'error'
+        );
+      }
+      return;
+    }
+
+    if (field.dataset.field === 'text-color') {
+      const item = selectedId && manifest ? manifest.items[selectedId] : null;
+      if (item && field.hasAttribute('aria-invalid')) {
+        field.value = item.textColor ?? '';
+        field.removeAttribute('aria-invalid');
+        toast(
+          'Cor inválida: use um hex como #1a2b3c. O campo voltou à última cor válida.',
           'error'
         );
       }

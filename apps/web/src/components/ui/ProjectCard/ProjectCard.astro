@@ -1,4 +1,5 @@
 ---
+import { isHexColor } from '@gabi/catalog';
 import HaloTitle from '../HaloTitle/HaloTitle.astro';
 import VideoHoverTrigger from '../VideoHoverTrigger/VideoHoverTrigger.astro';
 
@@ -22,16 +23,23 @@ interface Props {
    * lugar. Texto comum dentro do link: o nome acessível é o título seguido do ano.
    */
   year?: number;
+  /**
+   * Cor da fonte da lista no hover deste case (#720), do campo `textColor` do catálogo. Só um hex
+   * de 6 algarismos passa (de novo aqui, além do schema): o valor vai para o `data-` do link e, no
+   * hover, para uma variável CSS da lista.
+   */
+  textColor?: string;
 }
 
-const { title, slug, videoSrc, index, numberPosition = 'suffix', year } = Astro.props;
+const { title, slug, videoSrc, index, numberPosition = 'suffix', year, textColor } = Astro.props;
+const safeTextColor = isHexColor(textColor) ? textColor : undefined;
 
 const padded = typeof index === 'number' ? String(index).padStart(2, '0') : undefined;
 const numberLabel =
   padded == null ? undefined : numberPosition === 'prefix' ? `${padded}.` : `.${padded}`;
 ---
 
-<VideoHoverTrigger videoSrc={videoSrc} slug={slug}>
+<VideoHoverTrigger videoSrc={videoSrc} slug={slug} textColor={safeTextColor}>
   <span class:list={['project-card__label', { 'project-card__label--numbered': !!numberLabel }]}>
     {numberLabel && numberPosition === 'prefix' && (
       <span class="project-card__number" data-text={`${numberLabel} `} aria-hidden="true">{`${numberLabel} `}</span>
@@ -39,7 +47,9 @@ const numberLabel =
     {/*
       Halo branco só no hover (global.scss): em repouso a camada de halo
       fica invisível; no hover/focus aparece atrás do título. `staticHalo`: o
-      halo é um canvas desenhado uma vez, não o filtro ao vivo (#649).
+      halo é um canvas desenhado uma vez, não o filtro ao vivo (#649). Com a
+      cor da fonte do case em foco (#720), a lista fica sem halo e só a cor
+      muda (global.scss): o halo branco é só do hover de um case sem cor.
     */}
     <HaloTitle
       text={title}
@@ -62,7 +72,10 @@ const numberLabel =
   // Tamanho da letra da lista (#362): `--project-card-font-size`, declarada pela página que lista
   // os cards (o quadro do Figma no desktop do Branding e do Trabalhos), vale para o número e para
   // o título; sem ela, `$text-hero`. A página não alcança as classes internas do DynamicTitle.
+  // Cor da letra (#720): `--project-card-ink` é a cor da fonte do case em foco, que a lista declara
+  // no hover (global.scss); sem ela, a letra escura de sempre. O título herda daqui (`currentColor`).
   .project-card__label {
+    color: var(--project-card-ink, #{$color-text-dark});
     display: inline-flex;
     align-items: baseline;
     gap: 0.15em;
@@ -82,7 +95,7 @@ const numberLabel =
     letter-spacing: $letter-spacing-body;
     // `pre`: o espaço entre o número e o título aparece (#354).
     white-space: pre;
-    color: $color-text-dark;
+    color: var(--project-card-ink, #{$color-text-dark});
     position: relative;
     z-index: 0;
     --outline-width: 0px;
@@ -110,7 +123,7 @@ const numberLabel =
     line-height: 1;
     letter-spacing: $letter-spacing-body;
     white-space: nowrap;
-    color: $color-text-dark;
+    color: var(--project-card-ink, #{$color-text-dark});
   }
 
   // Fora do desktop (#721), o ano fica com metade da letra do título: com 64/58 dela, "Fylhas do

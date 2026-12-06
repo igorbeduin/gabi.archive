@@ -35,7 +35,8 @@
       "category": "branding",
       "hover": {
         "key": "hover/catarine-camargo.jpg"
-      }
+      },
+      "textColor": "#ffd166"
     }
   }
 }

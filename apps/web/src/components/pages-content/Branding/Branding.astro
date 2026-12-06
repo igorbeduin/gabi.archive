@@ -28,6 +28,7 @@ const projects = listDirectoryEntries(await Astro.locals.db.catalog('branding'))
         slug={p.slug}
         videoSrc={p.videoSrc}
         year={p.year}
+        textColor={p.textColor}
         index={i + 1}
         numberPosition="suffix"
       />

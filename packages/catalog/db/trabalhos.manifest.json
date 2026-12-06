@@ -32,7 +32,8 @@
       "hover": {
         "key": "hover/djs-gostosas.jpg"
       },
-      "year": 2026
+      "year": 2026,
+      "textColor": "#9ad1d4"
     }
   }
 }

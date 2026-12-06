@@ -147,6 +147,34 @@ export function parseDirectoryYearInput(value: string): number | null | undefine
   return parsed.success ? parsed.data : undefined;
 }
 
+/**
+ * Cor hex de 6 algarismos (#720), a única forma aceita: o site a põe numa variável CSS (`style`
+ * inline), e um valor fora dela abriria injeção de CSS. Regex fechada, sem nome de cor, `rgb()`,
+ * alfa nem forma curta.
+ */
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+export function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && HEX_COLOR_PATTERN.test(value);
+}
+
+export const HexColorSchema = z
+  .string()
+  .regex(HEX_COLOR_PATTERN, { message: 'cor: hex de 6 algarismos, como #1a2b3c' });
+
+/**
+ * A cor digitada no admin (#720), em minúsculas: vazio é "sem cor" (`null`); o `#` é opcional; o
+ * que não for hex de 6 algarismos é `undefined`, e o campo fica marcado como inválido.
+ */
+export function parseHexColorInput(value: string): string | null | undefined {
+  const text = value.trim();
+  if (text === '') {
+    return null;
+  }
+  const color = text.startsWith('#') ? text : `#${text}`;
+  return isHexColor(color) ? color.toLowerCase() : undefined;
+}
+
 export const DirectoryItemSchema = z.object({
   id: z.string().min(1),
   slug: ProjectSlugSchema,
@@ -155,6 +183,12 @@ export const DirectoryItemSchema = z.object({
   hover: DirectoryHoverSchema,
   /** Opcional (#721): os manifestos de antes do campo e o case sem ano não têm. */
   year: DirectoryYearSchema.optional(),
+  /**
+   * Cor da fonte da lista no hover deste case (#720): títulos, números, anos e linhas de todos os
+   * cases enquanto o fundo dele aparece. Opcional: os manifestos de antes do campo e o case sem cor
+   * não têm (no hover dele, a lista fica como antes: letra preta e halo branco).
+   */
+  textColor: HexColorSchema.optional(),
 });
 
 export const DirectoryManifestSchema = z.object({

@@ -111,14 +111,10 @@ type LeaveFrame = {
   hasBg: boolean;
 };
 
-/** A transição de opacidade de um título irmão, lida no próprio mouseleave. */
-type SiblingTransition = { found: boolean; delay: number | null; endOpacity: string | null };
-
 type LeaveRecord = {
   atLeave: {
-    dimClass: boolean;
     hiddenTitles: number;
-    siblingTransitions: SiblingTransition[];
+    minTitleOpacity: number;
   } | null;
   frames: LeaveFrame[];
   done: boolean;
@@ -128,16 +124,16 @@ type LeaveRecord = {
  * Grava, a cada quadro depois do `mouseleave` do título `index`, a opacidade do fundo, a
  * menor opacidade entre os títulos, quantos estão com `visibility: hidden` e se a lista
  * tem `has-bg` (halo). O listener entra depois do do componente, então `atLeave` é o
- * estado no mesmo quadro do `mouseleave`. Ali também fica a transição de opacidade de cada
- * irmão: `getAnimations()` recalcula o estilo e cria a `CSSTransition` na mesma tarefa, o que
- * prova, sem relógio, que a volta começa no mouseleave, sem atraso e indo para 1.
+ * estado no mesmo quadro do `mouseleave`.
  */
 async function recordAfterLeave(page: Page, index: number) {
   await page.evaluate((cardIndex) => {
     const cards = [...document.querySelectorAll<HTMLElement>('.video-hover-trigger')];
-    // O que esmaece é o conteúdo do link (título e ano), não o link: a linha fina entre os cases
-    // é o `::before` dele e não esmaece (#721).
-    const dimmed = (el: HTMLElement) => el.querySelector<HTMLElement>('.project-card__label') ?? el;
+    // A opacidade é a do conteúdo do link (título e número), onde o #527 punha o 0,2 (#720).
+    const labelOf = (el: HTMLElement) =>
+      el.querySelector<HTMLElement>('.project-card__label') ?? el;
+    const minTitleOpacity = () =>
+      Math.min(...cards.map((el) => Number(getComputedStyle(labelOf(el)).opacity)));
     const card = cards[cardIndex];
     const directory = card?.closest('.directory');
     const bg = document.getElementById('global-bg-video');
@@ -153,38 +149,12 @@ async function recordAfterLeave(page: Page, index: number) {
       'mouseleave',
       () => {
         const leaveAt = performance.now();
-        const siblingTransitions = cards
-          .filter((el) => el !== card)
-          .map((el): SiblingTransition => {
-            const transition = dimmed(el)
-              .getAnimations()
-              .find(
-                (animation) =>
-                  animation instanceof CSSTransition && animation.transitionProperty === 'opacity'
-              );
-            const effect = transition?.effect as KeyframeEffect | null | undefined;
-            if (!effect) {
-              return { found: false, delay: null, endOpacity: null };
-            }
-            const keyframes = effect.getKeyframes();
-            return {
-              found: true,
-              delay: Number(effect.getTiming().delay ?? 0),
-              endOpacity: String(keyframes.at(-1)?.opacity ?? ''),
-            };
-          });
-        record.atLeave = {
-          dimClass: directory.classList.contains('directory--sibling-hover'),
-          hiddenTitles: hiddenTitles(),
-          siblingTransitions,
-        };
+        record.atLeave = { hiddenTitles: hiddenTitles(), minTitleOpacity: minTitleOpacity() };
         const sample = () => {
           const frame: LeaveFrame = {
             t: performance.now() - leaveAt,
             bgOpacity: Number(getComputedStyle(bg).opacity),
-            minTitleOpacity: Math.min(
-              ...cards.map((el) => Number(getComputedStyle(dimmed(el)).opacity))
-            ),
+            minTitleOpacity: minTitleOpacity(),
             hiddenTitles: hiddenTitles(),
             hasBg: directory.classList.contains('has-bg'),
           };
@@ -232,10 +202,6 @@ type GapScan = {
   gap: number;
   /** `top` resolvido do `::after` do título de baixo (área de hover encostada). */
   afterTop: number;
-  /** Um ponto do vão fora do texto dos títulos (cai no próprio link ou em nada). */
-  bareSpot: { x: number; y: number } | null;
-  upperCenterY: number;
-  lowerCenterY: number;
 };
 
 /**
@@ -259,7 +225,6 @@ async function scanGap(page: Page, upper: number, lower: number): Promise<GapSca
       const right = Math.min(a.right, b.right);
       const holes: { x: number; y: number }[] = [];
       let total = 0;
-      let bareSpot: { x: number; y: number } | null = null;
       for (let x = left + 1; x < right; x += 8) {
         for (let y = a.bottom + 0.25; y < b.top; y += 0.5) {
           total += 1;
@@ -268,9 +233,6 @@ async function scanGap(page: Page, upper: number, lower: number): Promise<GapSca
           if (!card) {
             holes.push({ x, y });
           }
-          if (!bareSpot && (!card || hit === card)) {
-            bareSpot = { x, y };
-          }
         }
       }
       return {
@@ -278,9 +240,6 @@ async function scanGap(page: Page, upper: number, lower: number): Promise<GapSca
         total,
         gap: linkGap,
         afterTop: Number.parseFloat(getComputedStyle(cards[j], '::after').top),
-        bareSpot,
-        upperCenterY: a.top + a.height / 2,
-        lowerCenterY: b.top + b.height / 2,
       };
     },
     { i: upper, j: lower }
@@ -290,14 +249,16 @@ async function scanGap(page: Page, upper: number, lower: number): Promise<GapSca
 const haloOf = (page: Page, index: number) =>
   page.locator('.video-hover-trigger').nth(index).locator('.project-card__title .halo-title__halo');
 
-// #527 (decisão do dono, 18/11/2026): no hover com o mouse os irmãos esmaecem (opacidade 0,2)
-// e continuam visíveis e recebendo o mouse; no `mouseleave` voltam na hora, sem esperar o
-// fundo, que some depois (80 ms de debounce + 0,2 s). O halo fica em todos os títulos enquanto
-// o fundo existe. Só desktop com mouse.
-test.describe('Directory sibling dim on hover (#527)', () => {
+// #527 (decisão do dono, 18/11/2026) e #720 (06/12/2026): no hover com o mouse os irmãos
+// continuam visíveis e recebendo o mouse. Desde a #720 eles não esmaecem mais (o `opacity: 0.2`
+// do #527 saiu): ficam opacos o tempo todo. O fundo some depois do `mouseleave` (80 ms de
+// debounce + 0,2 s). Nestes testes o case em foco não tem cor da fonte (só o terceiro do fixture
+// tem, `directory-text-color.spec.ts`), e o halo branco fica em todos os títulos enquanto o fundo
+// existe. Só desktop com mouse.
+test.describe('Directory siblings on hover (#527, #720)', () => {
   test.skip(({ isMobile }) => isMobile, 'hover de mouse, só no desktop');
 
-  test('/branding: hovering one title dims siblings, keeps them hoverable and the layout', async ({
+  test('/branding: hovering one title keeps siblings opaque, hoverable and the layout', async ({
     page,
   }) => {
     await mockHoverImages(page);
@@ -312,15 +273,12 @@ test.describe('Directory sibling dim on hover (#527)', () => {
     await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '1');
     for (const index of [1, 2]) {
       await expect(cards.nth(index)).toHaveCSS('visibility', 'visible');
-      await expect(cards.nth(index).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
-      await expect(cards.nth(index).locator('.project-card__label')).toHaveCSS(
-        'transition-duration',
-        '0.12s'
-      );
+      // #720: sem a transparência do #527 sobre o fundo.
+      await expect(cards.nth(index).locator('.project-card__label')).toHaveCSS('opacity', '1');
     }
 
-    const dimBox = await cards.nth(1).boundingBox();
-    expect(Math.abs((dimBox?.y ?? 0) - (restBox?.y ?? 0))).toBeLessThan(2);
+    const hoverBox = await cards.nth(1).boundingBox();
+    expect(Math.abs((hoverBox?.y ?? 0) - (restBox?.y ?? 0))).toBeLessThan(2);
 
     const center = await centerOf(page, 1);
     const hit = await page.evaluate(({ x, y }) => {
@@ -331,32 +289,6 @@ test.describe('Directory sibling dim on hover (#527)', () => {
   });
 
   for (const path of ['/branding', '/trabalhos'] as const) {
-    test(`${path}: com hover no case 2, as linhas entre os cases não esmaecem (#721)`, async ({
-      page,
-    }) => {
-      await mockHoverImages(page);
-      await page.goto(path);
-      const cards = page.locator('.video-hover-trigger');
-      await expect(cards).toHaveCount(3);
-
-      await cards.nth(1).hover();
-      // Título e ano dos irmãos esmaecem (#527)…
-      await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
-      await expect(cards.nth(0).locator('.project-card__year')).toHaveCSS('opacity', '0.2');
-      // …mas a linha fina de cada case (o `::before` do link) fica com a opacidade de repouso,
-      // igual nas duas: nem o link nem a linha esmaecem.
-      const ruleOpacity = await cards.evaluateAll((els) =>
-        els
-          .slice(0, -1)
-          .map(
-            (el) =>
-              Number(getComputedStyle(el).opacity) *
-              Number(getComputedStyle(el, '::before').opacity)
-          )
-      );
-      expect(ruleOpacity).toEqual([1, 1]);
-    });
-
     test(`${path}: every spot between two titles belongs to one of them`, async ({ page }) => {
       await mockHoverImages(page);
       await page.goto(path);
@@ -381,57 +313,11 @@ test.describe('Directory sibling dim on hover (#527)', () => {
           expect(Math.abs(scan.afterTop + scan.gap / 2)).toBeLessThan(0.5);
         }
       }
-
-      // Com o mouse parado no vão, fora do texto, a lista continua esmaecida.
-      const scan = await scanGap(page, 0, 1);
-      expect(scan.bareSpot, 'ponto do vão fora do texto').not.toBeNull();
-      const spot = scan.bareSpot ?? { x: 0, y: 0 };
-      await page.mouse.move(spot.x, scan.upperCenterY);
-      await expect(cards.nth(0)).toHaveClass(/\bis-hovered\b/);
-      await page.mouse.move(spot.x, spot.y, { steps: 4 });
-      await expect(page.locator('.directory')).toHaveClass(/\bdirectory--sibling-hover\b/);
     });
   }
 
-  test('crossing slowly from one title to the next never lights the whole list', async ({
-    page,
-  }) => {
-    await mockHoverImages(page);
-    await page.goto('/branding');
-
-    const cards = page.locator('.video-hover-trigger');
-    await expect(cards).toHaveCount(3);
-    const scan = await scanGap(page, 0, 1);
-    expect(scan.bareSpot, 'ponto do vão fora do texto').not.toBeNull();
-    const x = scan.bareSpot?.x ?? 0;
-
-    await page.mouse.move(x, scan.upperCenterY);
-    await expect(cards.nth(0)).toHaveClass(/\bis-hovered\b/);
-    const lit: number[] = [];
-    for (let y = scan.upperCenterY; y <= scan.lowerCenterY; y += 1) {
-      await page.mouse.move(x, y);
-      const dimmed = await page.evaluate(
-        () =>
-          new Promise<boolean>((resolve) => {
-            requestAnimationFrame(() =>
-              resolve(
-                document
-                  .querySelector('.directory')
-                  ?.classList.contains('directory--sibling-hover') ?? false
-              )
-            );
-          })
-      );
-      if (!dimmed) {
-        lit.push(Math.round(y));
-      }
-    }
-    expect(lit, 'posições do mouse em que a lista inteira acendeu').toEqual([]);
-    await expect(cards.nth(1)).toHaveClass(/\bis-hovered\b/);
-  });
-
   for (const path of ['/branding', '/trabalhos', '/en/branding', '/en/trabalhos'] as const) {
-    test(`${path}: titles come back on mouseleave, before the background is gone`, async ({
+    test(`${path}: no title dims or hides around mouseleave, and the halo lasts the background`, async ({
       page,
     }) => {
       await mockHoverImages(page);
@@ -440,7 +326,7 @@ test.describe('Directory sibling dim on hover (#527)', () => {
       const cards = page.locator('.video-hover-trigger');
       await expect(cards).toHaveCount(3);
       await cards.nth(0).hover();
-      await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+      await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '1');
       await expect.poll(() => bgOpacity(page)).toBeGreaterThan(0.99);
 
       // Halo em todos os títulos enquanto o fundo está visível.
@@ -452,30 +338,18 @@ test.describe('Directory sibling dim on hover (#527)', () => {
       await page.mouse.move(2, 2);
       const record = await readLeaveRecord(page);
 
-      // No mesmo quadro do mouseleave: nada esmaecido nem escondido.
-      // E a volta dos irmãos já começou, sem atraso, em direção à opacidade 1.
-      const back: SiblingTransition = { found: true, delay: 0, endOpacity: '1' };
-      expect(record.atLeave).toEqual({
-        dimClass: false,
-        hiddenTitles: 0,
-        siblingTransitions: [back, back],
-      });
+      // No mesmo quadro do mouseleave: nada esmaecido nem escondido (#720: sem o 0,2 do #527).
+      expect(record.atLeave).toEqual({ hiddenTitles: 0, minTitleOpacity: 1 });
       expect(record.frames.filter((frame) => frame.hiddenTitles > 0)).toEqual([]);
+      // Em nenhum quadro da saída um título ficou transparente.
+      expect(record.frames.filter((frame) => frame.minTitleOpacity < 0.99)).toEqual([]);
       // Halo enquanto existe fundo.
       expect(record.frames.filter((frame) => frame.bgOpacity > 0.01 && !frame.hasBg)).toEqual([]);
 
-      // Sem teto de relógio: a prova de que os títulos voltam sem esperar o fundo é o
-      // `atLeave` acima (a classe sai no próprio mouseleave e a CSSTransition de opacidade de
-      // cada irmão já existe ali, sem atraso, indo para 1), mais o `transition-duration` de
-      // 0,12 s do teste de esmaecer. Os tempos de relógio dependem da carga da máquina: com
-      // load average 11-14, a volta dos títulos levou de 205 a 1202 ms depois do primeiro
-      // quadro em que aparecia, e o fundo depende do mesmo requestAnimationFrame (GSAP) e do
-      // setTimeout do debounce. A saída de 0,2 s power2.out do fundo é conferida, sem relógio,
-      // no unitário de hover-background-media (HOVER_BG_FADE_OUT). Aqui fica só que os dois
-      // chegam ao fim.
-      const titlesBack = record.frames.find((frame) => frame.minTitleOpacity > 0.99);
+      // Sem teto de relógio: os tempos dependem da carga da máquina. A saída de 0,2 s power2.out
+      // do fundo é conferida, sem relógio, no unitário de hover-background-media
+      // (HOVER_BG_FADE_OUT). Aqui fica só que ele chega ao fim.
       const bgGone = record.frames.find((frame) => frame.bgOpacity < 0.01);
-      expect(titlesBack, 'os títulos voltaram').toBeDefined();
       expect(bgGone, 'o fundo sumiu').toBeDefined();
 
       await expect(page.locator('.directory')).not.toHaveClass(/\bhas-bg\b/);
@@ -500,8 +374,8 @@ test.describe('Directory sibling dim on hover (#527)', () => {
 
     await expect(cards.nth(1)).toHaveClass(/\bis-hovered\b/);
     await expect(cards.nth(0)).not.toHaveClass(/\bis-hovered\b/);
-    await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
-    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '1');
+    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '1');
 
     const nextSrc = await cards.nth(1).evaluate((el) => (el as HTMLElement).dataset.videoSrc ?? '');
     expect(nextSrc).not.toBe('');
@@ -526,7 +400,7 @@ test.describe('Directory sibling dim on hover (#527)', () => {
     }
   });
 
-  test('re-hover mid-fade dims siblings for the new title and keeps the halo', async ({ page }) => {
+  test('re-hover mid-fade keeps siblings opaque and the halo', async ({ page }) => {
     await mockHoverImages(page);
     await page.goto('/branding');
 
@@ -537,14 +411,16 @@ test.describe('Directory sibling dim on hover (#527)', () => {
     await page.mouse.move(2, 2);
     await cards.nth(1).hover();
 
+    await expect(cards.nth(1)).toHaveClass(/\bis-hovered\b/);
     await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '1');
-    await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
-    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(0).locator('.project-card__label')).toHaveCSS('opacity', '1');
+    await expect(cards.nth(2).locator('.project-card__label')).toHaveCSS('opacity', '1');
     await expect(page.locator('.directory')).toHaveClass(/\bhas-bg\b/);
+    await expect(haloOf(page, 0)).toHaveCSS('opacity', '1');
     await expect.poll(() => bgOpacity(page)).toBeGreaterThan(0.99);
   });
 
-  test('reduced motion dims and restores without transition', async ({ page }) => {
+  test('reduced motion: siblings stay opaque, without transition', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockHoverImages(page);
     await page.goto('/branding');
@@ -556,7 +432,8 @@ test.describe('Directory sibling dim on hover (#527)', () => {
     expect(duration).toBeLessThan(0.001);
 
     await cards.nth(0).hover();
-    await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '0.2');
+    await expect(cards.nth(0)).toHaveClass(/\bis-hovered\b/);
+    await expect(cards.nth(1).locator('.project-card__label')).toHaveCSS('opacity', '1');
     await expect.poll(() => bgOpacity(page)).toBe(1);
 
     await page.mouse.move(2, 2);
@@ -622,76 +499,6 @@ test.describe('Directory list without mouse hover (#527)', () => {
 
     await cards.nth(1).evaluate((el) => (el as HTMLElement).blur());
     await expect.poll(() => bgOpacity(page)).toBe(0);
-  });
-});
-
-// Toque: o CI roda só o projeto chromium, então o celular é emulado aqui (#527). O tap gera
-// o mouseenter de compatibilidade, mas sem `(hover: hover)` nada esmaece.
-test.describe('Directory list on touch (#527)', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 393, height: 851 } });
-  // O Firefox não aceita isMobile: este pulo vem logo depois do isMobile por causa da guarda
-  // do #436 (scripts/ci/e2e-firefox-mobile.test.mjs). O toque é medido no Chromium, o do CI.
-  test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
-  test.skip(({ browserName }) => browserName !== 'chromium', 'isMobile só no Chromium aqui');
-
-  test('a tap on touch does not dim the siblings', async ({ page }) => {
-    await mockHoverImages(page);
-    await page.goto('/branding');
-
-    const cards = page.locator('.video-hover-trigger');
-    // O tap só vale depois que o VideoHoverTrigger ligou os listeners (astro:page-load).
-    await expect(cards.nth(0)).toHaveAttribute('data-hover-bound', 'true');
-    // O toque vira click no link; aqui só importa o estado da lista, não a navegação. O
-    // Chromium emulado manda mouseenter e, logo depois do click, mouseleave: o estado é lido
-    // no próprio mouseenter, num listener que roda depois do do componente. Lá, as transições
-    // de opacidade são contadas e terminadas (`finish`) antes de ler o estilo: sem isso, uma
-    // transição recém-criada ainda mostraria a opacidade de partida, 1.
-    await page.evaluate(() => {
-      window.addEventListener('click', (event) => event.preventDefault(), { capture: true });
-      const all = [...document.querySelectorAll<HTMLElement>('.video-hover-trigger')];
-      const [first, ...siblings] = all;
-      const w = window as unknown as { __onTap?: unknown };
-      first?.addEventListener(
-        'mouseenter',
-        () => {
-          w.__onTap = {
-            dimClass: !!first.closest('.directory--sibling-hover'),
-            siblings: siblings.map((el) => {
-              const transitions = el
-                .getAnimations()
-                .filter(
-                  (animation) =>
-                    animation instanceof CSSTransition && animation.transitionProperty === 'opacity'
-                );
-              for (const animation of el.getAnimations()) {
-                animation.finish();
-              }
-              const style = getComputedStyle(el);
-              return {
-                opacityTransitions: transitions.length,
-                visibility: style.visibility,
-                opacity: style.opacity,
-              };
-            }),
-          };
-        },
-        { once: true }
-      );
-    });
-
-    await cards.nth(0).tap();
-
-    await expect
-      .poll(() => page.evaluate(() => (window as unknown as { __onTap?: unknown }).__onTap ?? null))
-      .toEqual({
-        // Testemunha de que o mouseenter de compatibilidade chegou e o componente marcou a lista...
-        dimClass: true,
-        // ...mas sem `(hover: hover) and (pointer: fine)` nada esmaece, transiciona nem some.
-        siblings: [
-          { opacityTransitions: 0, visibility: 'visible', opacity: '1' },
-          { opacityTransitions: 0, visibility: 'visible', opacity: '1' },
-        ],
-      });
   });
 });
 

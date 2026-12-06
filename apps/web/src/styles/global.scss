@@ -266,7 +266,6 @@ video {
 
     .project-card__number {
         --outline-width: 0px;
-        transition: color $transition-fast $ease-default;
     }
 
     &:hover,
@@ -275,23 +274,13 @@ video {
     }
 }
 
-// Branding / Trabalhos (#527, decisão do dono de 18/11/2026): no hover com o
-// mouse, os irmãos esmaecem (opacidade 0,2) em vez de sumir. Continuam
-// visíveis e recebendo o mouse, então dá para passar direto de um título para
-// outro, e a lista não muda de layout. `directory--sibling-hover` entra no
-// mouseenter e sai no próprio mouseleave (VideoHoverTrigger), sem esperar o
-// fundo; o foco por teclado não esmaece nada. Enquanto o fundo existe, a
-// lista tem `has-bg`, e todos os títulos mostram o halo para ficarem legíveis
-// sobre ele. Com `prefers-reduced-motion`, o bloco abaixo zera a transição.
-// A área de hover de cada título cresce meio `--directory-gap` (declarado em
-// cada listagem, o mesmo valor do `gap`) para cima e para baixo: as áreas de
-// dois títulos vizinhos se encostam sem se sobrepor, e passar de A para B
-// troca o hover num só evento, sem um instante com a lista inteira acesa.
+// Branding / Trabalhos no hover com o mouse (#527, #720). A área de hover de cada título cresce
+// meio `--directory-gap` (declarado em cada listagem, o mesmo valor do `gap`) para cima e para
+// baixo: as áreas de dois títulos vizinhos se encostam sem se sobrepor, e passar de A para B troca
+// o hover num só evento. Enquanto o fundo existe, a lista tem `has-bg`. Os irmãos não esmaecem
+// mais (#720, decisão do dono de 06/12/2026: o `opacity: 0.2` do #527 saiu): ficam opacos, na cor
+// da regra abaixo.
 @media (hover: hover) and (pointer: fine) {
-    .directory .video-hover-trigger > * {
-        transition: opacity $transition-xfast ease-out;
-    }
-
     .directory > .video-hover-trigger {
         position: relative;
 
@@ -302,15 +291,43 @@ video {
         }
     }
 
-    // Só os filhos (título e ano), não o link: a linha fina entre os cases (#721) é o `::before`
-    // do link e fica igual em todas as linhas, com ou sem hover.
-    .directory--sibling-hover .video-hover-trigger:not(.is-hovered) > * {
-        opacity: 0.2;
-    }
-
+    // Case em foco sem cor da fonte: o de antes da #720, halo branco e letra preta em todos.
     .directory.has-bg .video-hover-trigger {
         @include directory-title-halo;
     }
+}
+
+// Cor da fonte do case em foco (#720, decisão do dono de 06/12/2026): títulos, números, anos e
+// linhas de todos os cases usam a cor do case em foco, sem halo nenhum, nem o branco. O
+// `VideoHoverTrigger` põe a cor (já validada) em `--directory-text-color` e a classe
+// `directory--text-color` no `mouseenter`/`focus` de um case com cor, e as tira num case sem cor,
+// que cai no halo branco de cima. Trocar de case só troca a variável: o canvas do halo estático
+// (#649) não é redesenhado, porque aqui ele fica escondido. Nada transiciona a cor.
+@mixin directory-text-color {
+    --project-card-ink: var(--directory-text-color);
+    --directory-rule-color: var(--directory-text-color);
+
+    .video-hover-trigger .project-card__title .halo-title__halo {
+        opacity: 0;
+    }
+
+    .video-hover-trigger .project-card__number {
+        --outline-width: 0px;
+    }
+}
+
+// Mouse: enquanto a lista tem fundo. Só com hover de verdade: no toque, o `mouseenter` de
+// compatibilidade põe `has-bg`, e a lista piscaria na cor antes de navegar.
+@media (hover: hover) and (pointer: fine) {
+    .directory.directory--text-color.has-bg {
+        @include directory-text-color;
+    }
+}
+
+// Teclado: com um case em `:focus-visible`. O foco do mouse (Ctrl+clique, "abrir em nova aba") não
+// conta, senão a lista ficaria colorida em repouso depois que o fundo some.
+.directory.directory--text-color:has(.video-hover-trigger:focus-visible) {
+    @include directory-text-color;
 }
 
 @media (prefers-reduced-motion: reduce) {

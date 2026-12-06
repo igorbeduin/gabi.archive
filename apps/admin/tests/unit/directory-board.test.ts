@@ -143,6 +143,34 @@ describe('modal do projeto', () => {
     expect(withYear).toContain('inputmode="numeric"');
     expect(html).toContain('data-field="year" value="" placeholder="Sem ano"');
   });
+
+  it('cor da fonte (#720): o hex salvo nos dois campos e na amostra; sem cor, vazio', () => {
+    const withColor = directoryDialogMarkup(
+      project({ textColor: '#9ad1d4' }),
+      showcase([]),
+      order,
+      '/x'
+    );
+    expect(withColor).toContain('type="color" data-field="text-color-picker" value="#9ad1d4"');
+    expect(withColor).toContain('data-field="text-color" value="#9ad1d4" placeholder="Sem cor"');
+    expect(withColor).toContain(
+      'data-text-sample aria-hidden="true" style="color: #9ad1d4">A Leste</span>'
+    );
+    expect(html).toContain('data-field="text-color" value="" placeholder="Sem cor"');
+    expect(html).toContain('data-text-sample aria-hidden="true">A Leste</span>');
+  });
+
+  it('cor da fonte (#720): um valor fora do hex nunca vira style da amostra', () => {
+    const hostile = directoryDialogMarkup(
+      project({ textColor: '#fff; background: url(x)' }),
+      showcase([]),
+      order,
+      '/x'
+    );
+    // Só o `value` do campo (escapado) traz o texto; a amostra fica sem `style`.
+    const sampleTag = hostile.match(/<span[^>]*data-text-sample[^>]*>/)?.[0];
+    expect(sampleTag).toBe('<span class="text-sample" data-text-sample aria-hidden="true">');
+  });
 });
 
 describe('itens da página do projeto', () => {

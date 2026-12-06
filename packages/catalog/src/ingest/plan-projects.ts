@@ -119,20 +119,30 @@ function galleryFor(
   return (rest.length ? rest : cover ? [cover] : []).map((file) => ({ file }));
 }
 
-/** O ano do item de `slug` nas listagens anteriores (#721), se alguma o tem. */
-function savedDirectoryYear(
+/**
+ * Os campos que só o admin escreve no item de `slug` nas listagens anteriores: o ano (#721) e a
+ * cor da fonte no hover (#720). Cada um vem do primeiro item com o slug que o tem.
+ */
+function savedDirectoryFields(
   previous: ProjectPlanOptions['previous'],
   slug: string
-): number | undefined {
+): { year?: number; textColor?: string } {
+  const saved: { year?: number; textColor?: string } = {};
   for (const category of CATEGORIES) {
     const manifest = previous?.[category];
     for (const item of Object.values(manifest?.items ?? {})) {
-      if (item.slug === slug && item.year !== undefined) {
-        return item.year;
+      if (item.slug !== slug) {
+        continue;
+      }
+      if (saved.year === undefined && item.year !== undefined) {
+        saved.year = item.year;
+      }
+      if (saved.textColor === undefined && item.textColor !== undefined) {
+        saved.textColor = item.textColor;
       }
     }
   }
-  return undefined;
+  return saved;
 }
 
 /**
@@ -203,9 +213,10 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
     }
 
     acceptedSlugs.add(slug);
-    // O ano (#721) só existe no admin: a pasta não o declara, e o do item anterior com o mesmo
-    // slug (em qualquer das listagens: a pasta pode ter trocado de categoria) continua.
-    const savedYear = savedDirectoryYear(previous, slug);
+    // O ano (#721) e a cor da fonte (#720) só existem no admin: a pasta não os declara, e os do
+    // item anterior com o mesmo slug (em qualquer das listagens: a pasta pode ter trocado de
+    // categoria) continuam.
+    const adminFields = savedDirectoryFields(previous, slug);
     items[category][slug] = {
       id: slug,
       slug,
@@ -216,7 +227,7 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
         ...(cover.width ? { width: cover.width } : {}),
         ...(cover.height ? { height: cover.height } : {}),
       },
-      ...(savedYear === undefined ? {} : { year: savedYear }),
+      ...adminFields,
     };
     ordered[category].push({
       slug,

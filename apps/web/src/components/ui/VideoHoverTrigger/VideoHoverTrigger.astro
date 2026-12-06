@@ -2,22 +2,26 @@
 interface Props {
   videoSrc: string;
   slug: string;
+  /** Cor da fonte da lista no hover deste case (#720), já validada pelo `ProjectCard`. */
+  textColor?: string;
 }
 
 import { localizePath } from '../../../lib/i18n';
 
-const { videoSrc, slug } = Astro.props;
+const { videoSrc, slug, textColor } = Astro.props;
 ---
 
 <a
   href={localizePath(`/showcase/${slug}`, Astro.locals.locale)}
   class="video-hover-trigger"
   data-video-src={videoSrc}
+  data-text-color={textColor}
 >
   <slot />
 </a>
 
 <script>
+  import { isHexColor } from '@gabi/catalog';
   import { stripLocale } from '../../../lib/i18n';
   import { hideVideoHover, showVideoHover } from '../../../lib/video-hover';
 
@@ -25,12 +29,9 @@ const { videoSrc, slug } = Astro.props;
   // ao mover o cursor de um card para o outro, o leave do primeiro não pode
   // derrubar a mídia que o enter do segundo acabou de pedir (ADR 003).
 
-  // #527 (decisão do dono, 18/11/2026): no hover com o mouse os irmãos
-  // esmaecem (`directory--sibling-hover`, CSS em global.scss) e voltam no
-  // próprio `mouseleave`, sem esperar o fundo. Enquanto o fundo existe, a lista
-  // tem `has-bg` (halo em todos os títulos): a classe entra no `mouseenter` e só
-  // sai no fim da saída do fundo (`video-fade-out-complete`). Um fade
-  // interrompido pela troca A→B não dispara o evento (tween morto no GSAP não
+  // Enquanto o fundo existe, a lista tem `has-bg` (#527): a classe entra no `mouseenter` e só
+  // sai no fim da saída do fundo (`video-fade-out-complete`). `is-hovered` marca o título sob o
+  // mouse. Um fade interrompido pela troca A→B não dispara o evento (tween morto no GSAP não
   // chama `onComplete`), e o `mouseenter` de B mantém a classe.
   let fadeOutListenerBound = false;
 
@@ -81,40 +82,72 @@ const { videoSrc, slug } = Astro.props;
         hideVideoHover();
       }
 
-      // O esmaecimento dos irmãos segue o mouseenter/leave, não o foco: no
-      // teclado a lista fica como está e só o fundo aparece.
-      function setSiblingHover(active: boolean) {
+      // #720 (decisão do dono, 06/12/2026): no hover, a lista inteira (títulos, números, anos e
+      // linhas) usa a cor da fonte do case em foco, sem halo, e troca junto com o fundo. O case
+      // sem cor volta a lista ao de antes: letra preta e halo branco (global.scss). A cor fica até
+      // o próximo case entrar em foco, para durar a saída do fundo; o CSS só a usa com `has-bg`
+      // (mouse) ou com um case em `:focus-visible` (teclado). O `data-` passa de novo pela regex
+      // antes de virar variável CSS.
+      function syncTextColor(source: HTMLElement) {
+        const directory = source.closest('.directory');
+        if (!(directory instanceof HTMLElement)) {
+          return;
+        }
+        const color = source.dataset.textColor;
+        if (isHexColor(color)) {
+          directory.style.setProperty('--directory-text-color', color);
+          directory.classList.add('directory--text-color');
+        } else {
+          directory.style.removeProperty('--directory-text-color');
+          directory.classList.remove('directory--text-color');
+        }
+      }
+
+      function setHovered(active: boolean) {
         const directory = el.closest('.directory');
         if (!(directory instanceof HTMLElement)) {
           return;
         }
-        if (active) {
-          directory.querySelectorAll('.video-hover-trigger.is-hovered').forEach((node) => {
-            if (node !== el) {
-              node.classList.remove('is-hovered');
-            }
-          });
-          el.classList.add('is-hovered');
-          directory.classList.add('directory--sibling-hover', 'has-bg');
+        if (!active) {
+          el.classList.remove('is-hovered');
           return;
         }
-        el.classList.remove('is-hovered');
-        directory.classList.remove('directory--sibling-hover');
+        directory.querySelectorAll('.video-hover-trigger.is-hovered').forEach((node) => {
+          if (node !== el) {
+            node.classList.remove('is-hovered');
+          }
+        });
+        el.classList.add('is-hovered');
+        directory.classList.add('has-bg');
       }
 
       el.addEventListener('mouseenter', () => {
-        setSiblingHover(true);
+        syncTextColor(el);
+        setHovered(true);
         showMedia();
       });
       el.addEventListener('mouseleave', () => {
-        setSiblingHover(false);
+        setHovered(false);
+        // Com o foco do teclado num case desta lista, a cor volta a ser a dele. Só o do teclado
+        // (`:focus-visible`, como no CSS): o foco de um Ctrl+clique não pinta a lista.
+        const focused = document.activeElement;
+        if (
+          focused instanceof HTMLElement &&
+          focused.matches('.video-hover-trigger:focus-visible') &&
+          focused.closest('.directory') === el.closest('.directory')
+        ) {
+          syncTextColor(focused);
+        }
         hideMedia();
       });
 
       // Item 7.14: mouseenter/mouseleave não têm equivalente por teclado.
       // focus/blur no próprio link cobrem a navegação por Tab; o CSS de
       // :focus-visible (global.scss) já dá o indicador visual de foco.
-      el.addEventListener('focus', showMedia);
+      el.addEventListener('focus', () => {
+        syncTextColor(el);
+        showMedia();
+      });
       el.addEventListener('blur', hideMedia);
     });
   }

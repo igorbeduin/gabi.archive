@@ -58,6 +58,8 @@ export type DirectoryEntry = {
   videoSrc: string;
   /** Ano do case (#721); sem ano, a lista não mostra nada no lugar. */
   year?: number;
+  /** Cor da fonte da lista no hover deste case (#720), hex validado; sem cor, `undefined`. */
+  textColor?: string;
 };
 
 export type ColagensEntry = {
@@ -131,6 +133,7 @@ export function listDirectoryEntries(
       slug: item.slug,
       videoSrc: resolveMediaUrl(item.hover.key, baseUrl),
       ...(item.year === undefined ? {} : { year: item.year }),
+      ...(item.textColor === undefined ? {} : { textColor: item.textColor }),
     };
   });
 }

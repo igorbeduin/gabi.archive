@@ -76,7 +76,8 @@ $directory-baseline-to-label-bottom: 0.259;
         calc(var(--directory-gap) / -2 - var(--directory-rule-width, 1px) / 2) 0;
       // Altura com fundo, não borda: o Chromium arredonda a borda para baixo (1,8 px vira 1).
       height: var(--directory-rule-width, 1px);
-      background: $color-text-dark;
+      // A cor da fonte do case em foco no hover (#720, global.scss); fora dele, a escura de sempre.
+      background: var(--directory-rule-color, #{$color-text-dark});
       pointer-events: none;
     }
   }

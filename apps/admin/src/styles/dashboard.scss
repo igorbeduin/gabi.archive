@@ -908,6 +908,31 @@ $admin-beta-notice-wrapped-height: calc(
   gap: $admin-space-5;
 }
 
+// Cor da fonte (#720): o título na cor do case sobre o fundo de hover; sem cor, o halo branco. A
+// cor do case vem no `style` (hex validado), que vence a `color` daqui; o contraste dela com a
+// mídia não é conferido, porque a mídia varia.
+.dialog-form__preview {
+  position: relative;
+}
+
+.text-sample {
+  position: absolute;
+  inset: auto auto $admin-space-3 $admin-space-3;
+  font-size: 1.75rem;
+  color: $admin-text;
+  pointer-events: none;
+
+  &:not([style]) {
+    -webkit-text-stroke: 0.25em $admin-sheet;
+    paint-order: stroke fill;
+  }
+}
+
+.color-field {
+  display: flex;
+  gap: $admin-space-2;
+}
+
 .dialog-form__preview video {
   display: block;
   width: 100%;

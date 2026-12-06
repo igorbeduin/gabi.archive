@@ -130,7 +130,7 @@ A fonte de verdade é o prefixo `catalogs/` do bucket `gabi-archive-media`, e o 
 | `db.json` | Índice raiz. O R2 público não lista objetos, então é por aqui que o build descobre quais cases existem. |
 | `site.json` | Configuração: defaults de SEO, conteúdo de `/about` e dados de contato (`/contato`). |
 | `archive.manifest.json` | Acervo — contrato Archive (`order` + `items` com `key`, tooltip, dimensões). |
-| `branding.manifest.json` / `trabalhos.manifest.json` | Listagens — contrato Directory (`slug`, `title`, `hover.key`, `year` opcional, #721). |
+| `branding.manifest.json` / `trabalhos.manifest.json` | Listagens — contrato Directory (`slug`, `title`, `hover.key`, `year` opcional, #721, `textColor` opcional, #720). |
 | `showcase/<slug>.json` | Um documento por projeto — contrato do ADR 005. |
 
 Regras:

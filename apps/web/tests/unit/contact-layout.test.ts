@@ -7,10 +7,13 @@ import {
   FALLING_ROTATION,
   FALLING_STAR_ROTATION,
   FIRST_LINK_ANCHOR,
+  LABEL_FONT_SIZE,
   LABEL_MAX,
+  LABEL_WIDE_MAX,
   LAST_LINK_ANCHOR,
   labelFit,
   labelLength,
+  labelWidth,
   MAX_GUARANTEED_LINKS,
   MIN_LABEL_FIT,
   MIN_LINKS_SCALE,
@@ -214,5 +217,73 @@ describe('limites do admin (#630)', () => {
     }
     // Com um link a mais, algum rótulo fixo já fica abaixo do piso: o limite é o maior que cabe.
     expect(Math.min(...letters(CONTACT_LINKS_MAX + 1))).toBeLessThan(MIN_LINKS_SCALE);
+  });
+});
+
+/**
+ * #745 — a largura do rótulo vem dos glifos da Archivo Narrow, não de uma média por caractere: um
+ * rótulo só de letras largas (W, M) afasta os links e não perde letra.
+ */
+describe('rótulos de letras largas (#745)', () => {
+  const WIDE = ['W', 'M'].map((char) => char.repeat(CONTACT_SITE_LABEL_MAX));
+
+  it('mede pelo glifo: W e M são mais largos que a média, "i" e "l" mais estreitos', () => {
+    // Avanço do W (0,774 em) e do "l" (0,182 em) da fonte, menos o −7,5 % do PDF.
+    expect(labelWidth('W')).toBeCloseTo(0.699, 3);
+    expect(labelWidth('l')).toBeCloseTo(0.107, 3);
+    expect(labelWidth('WWW')).toBeCloseTo(3 * labelWidth('W'), 6);
+    // NFC: "é" composto conta como o glifo pronto.
+    expect(labelWidth('e\u0301')).toBe(labelWidth('é'));
+    for (const label of WIDE) {
+      expect(labelWidth(label) * LABEL_FONT_SIZE).toBeGreaterThan(LABEL_MAX);
+    }
+    expect(LABEL_WIDE_MAX).toBe(Math.ceil(labelWidth(WIDE[0]) * LABEL_FONT_SIZE));
+    // Os acentos soltos têm avanço 0: com o espaçamento negativo, a largura não fica abaixo de zero.
+    expect(labelWidth('`¨´¸')).toBe(0);
+    expect(labelWidth('')).toBe(0);
+    // Emoji: 1,3 em cada (a fonte de emoji é mais larga que a letra); junções e seletores, 0.
+    expect(labelWidth('🌸')).toBeCloseTo(1.3 - 0.075, 6);
+    expect(labelWidth('👩‍🎨')).toBeGreaterThan(2 * 1.3 - 4 * 0.075 - 1e-6);
+    // 12 emoji passam da largura de 12 "W": diminuem a própria letra, não somem com reticências.
+    const emoji = '🌸'.repeat(CONTACT_SITE_LABEL_MAX);
+    expect(labelWidth(emoji)).toBeGreaterThan(labelWidth(WIDE[0]));
+    const fit = labelFit(emoji, LABEL_WIDE_MAX);
+    expect(fit).toBeLessThan(1);
+    expect(labelWidth(emoji) * LABEL_FONT_SIZE * fit).toBeLessThanOrEqual(LABEL_WIDE_MAX);
+  });
+
+  it('sem rótulo largo, a composição é a mesma de só a quantidade', () => {
+    const real = ['@s2gabriela', 'Portfólio de', 'MAMÃE ESTUDI', 'Instagram do archive'];
+    for (let count = 1; count <= MAX_GUARANTEED_LINKS; count++) {
+      const labels = Array.from({ length: count }, (_, i) => real[i % real.length]);
+      expect(contactLinksLayout(count, labels)).toEqual(contactLinksLayout(count));
+    }
+  });
+
+  for (const label of WIDE) {
+    it(`com ${CONTACT_LINKS_MAX} links "${label}": letra ≥ 70 %, sem redução e nada encosta`, () => {
+      const layout = contactLinksLayout(CONTACT_LINKS_MAX, Array(CONTACT_LINKS_MAX).fill(label));
+      expect(layout.scale).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+      for (const [i, link] of layout.links.entries()) {
+        expect(labelFit(label, link.labelMax), `link ${i + 1}`).toBe(1);
+        // A vaga cabe o rótulo medido (até a tolerância de 3 % do `labelFit`): com a média antiga,
+        // a vaga era a de `LABEL_MAX` (370 px) e o rótulo, de ~480 px, saía cortado.
+        expect(link.labelMax * 1.03, `vaga do link ${i + 1}`).toBeGreaterThanOrEqual(
+          labelWidth(label) * LABEL_FONT_SIZE
+        );
+      }
+      // 0,3 px de folga: as posições saem arredondadas a 0,1 px.
+      for (const distance of closestDistances(layout)) {
+        expect(distance).toBeGreaterThanOrEqual(bandHeight(layout.scale) - 0.3);
+      }
+    });
+  }
+
+  it('no celular, o rótulo largo desce o link de baixo mais que um de letras médias', () => {
+    const wide = narrowLinkOffsets(Array(CONTACT_LINKS_MAX).fill(WIDE[0]));
+    const plain = narrowLinkOffsets(
+      Array(CONTACT_LINKS_MAX).fill('x'.repeat(CONTACT_SITE_LABEL_MAX))
+    );
+    expect(Math.max(...wide)).toBeGreaterThan(Math.max(...plain));
   });
 });

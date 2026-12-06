@@ -164,10 +164,9 @@ export const CONTACT_LINKS_MAX = 7;
  * redução por rótulo (a letra é a da lista, 78,8 % da do PDF no quadro), em todas as telas do E2E.
  * O admin avisa e recusa o save acima dele; o schema não o impõe, pelo mesmo motivo do limite acima.
  *
- * Limite conhecido: um rótulo só de letras largas (W, M) pode sair cortado com reticências no quadro
- * ou encostar no link de baixo no celular, mesmo abaixo do limite (9 "W" já encostam em 390 × 844).
- * O layout estima a largura pela média de 0,31 em por caractere (`labelFit` e `narrowLinkOffsets` de
- * `apps/web/src/lib/contact-layout.ts`); a correção fica para a #745.
+ * Letras largas (#745): o layout mede cada rótulo pelos glifos da Archivo Narrow (`labelWidth` de
+ * `apps/web/src/lib/contact-layout.ts`), e 12 "W" ou 12 "M" com 7 links também ficam inteiros, sem
+ * encostar e com a letra no piso de 70 % ou acima.
  */
 export const CONTACT_SITE_LABEL_MAX = 12;
 

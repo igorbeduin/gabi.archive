@@ -538,9 +538,10 @@ test.describe('rótulos dos contatos vindos do admin (#714)', () => {
  * de texto real, em todas as posições: nenhum rótulo cortado, nada encosta, tudo dentro da tela e a
  * letra no piso de 70 % ou acima, nas telas da #712. Registra a letra de cada posição.
  */
-// Rótulos reais. Um rótulo só de letras largas (W, M) pode sair cortado ou encostar: ver o
-// comentário de `CONTACT_SITE_LABEL_MAX` (#745).
+// Rótulos reais, e os 12 caracteres só de letras largas (#745): a largura vem do glifo da Archivo
+// Narrow, não de uma média por caractere.
 const LABELS_AT_NEW_LIMIT = ['@s2gabriela', '@s2studio', 'Portfólio de', 'MAMÃE ESTUDI'];
+const WIDE_LABELS = ['W'.repeat(12), 'M'.repeat(12)];
 const CLIP_VIEWPORTS = [
   { width: 1280, height: 720 },
   { width: 1512, height: 982 },
@@ -551,7 +552,7 @@ const CLIP_VIEWPORTS = [
 test.describe('/contato com o máximo de contatos e rótulos de 12 caracteres (#714)', () => {
   for (const path of ['/contato', '/en/contato']) {
     for (const viewport of CLIP_VIEWPORTS) {
-      for (const label of LABELS_AT_NEW_LIMIT) {
+      for (const label of [...LABELS_AT_NEW_LIMIT, ...WIDE_LABELS]) {
         test(`${path} em ${viewport.width} × ${viewport.height}, ${CONTACT_LINKS_MAX} links "${label}": inteiros e sem encostar`, async ({
           page,
         }, testInfo) => {
@@ -758,6 +759,40 @@ test.describe('/contato com 7 links sem espaço: o card rola até a caixinha (#7
           top: 0,
           pageTop: 0,
         });
+      });
+    }
+  }
+});
+
+/**
+ * #745 com a #713 — rótulos largos (12 "W", 7 links) descem a diagonal e diminuem a escala da lista;
+ * a caixinha do e-mail aberta continua inteira na tela, com a subida da lista ou a rolagem do card.
+ */
+test.describe('/contato com 7 rótulos largos: a caixinha do e-mail inteira (#713, #745)', () => {
+  for (const path of ['/contato', '/en/contato']) {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`${path} em ${viewport.width} × ${viewport.height}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await gotoContato(page, path, CONTACT_LINKS_MAX, WIDE_LABELS[0], [], true);
+        await expect(page.locator('.contato-card__label')).toHaveText(
+          Array(CONTACT_LINKS_MAX).fill(WIDE_LABELS[0])
+        );
+        await page.locator('[data-contact-link="email"]').click();
+        const box = page.locator('[data-contact-email-box]');
+        await expect(box).toBeVisible();
+        await nextFrames(page);
+        const rect = await box.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+        expect(rect.top, 'topo').toBeGreaterThanOrEqual(-0.5);
+        expect(rect.left, 'esquerda').toBeGreaterThanOrEqual(-0.5);
+        expect(rect.bottom, 'fundo').toBeLessThanOrEqual(viewport.height + 0.5);
+        expect(rect.right, 'direita').toBeLessThanOrEqual(viewport.width + 0.5);
+        // Os rótulos largos continuam inteiros com a caixinha aberta.
+        for (const letter of await labelLetters(page)) {
+          expect(letter.whole, `${letter.text} inteiro`).toBe(true);
+        }
       });
     }
   }

@@ -5,8 +5,9 @@
  * uma estrela e o nome, girando para um lado e para o outro. No hover e no foco o link fica branco
  * (página 17). Um link para cada contato preenchido nos campos `contact` do `site.json` (#540),
  * lido a cada pedido: os Instagrams, os sites e o e-mail; campo vazio não vira link. Onde cada link
- * fica e quanto gira vem só da quantidade (`contactLinksLayout`, a "diagonal alternada"). É o único
- * contato do site: o botão flutuante saiu (#540).
+ * fica e quanto gira vem da quantidade e, quando um rótulo é largo, da largura dele medida pelos
+ * glifos (`contactLinksLayout`, a "diagonal alternada", #745). É o único contato do site: o botão
+ * flutuante saiu (#540).
  *
  * O e-mail não é `mailto:` (#713): é um `<details>`, e o "Email" (o `<summary>`) abre logo abaixo
  * dele, na página, a caixinha rosa com o endereço selecionável e o botão de copiar. Sem JavaScript o
@@ -28,8 +29,14 @@ const { contact } = localizeDocument(Astro.props.site, Astro.locals.locale);
 const strings = ui(Astro.locals.locale);
 const t = strings.contactPage;
 const links = contactLinks(contact, t);
-const layout = contactLinksLayout(links.length);
+const layout = contactLinksLayout(
+  links.length,
+  links.map((link) => link.label)
+);
 const narrowOffsets = narrowLinkOffsets(links.map((link) => link.label));
+// Quanto os rótulos largos descem a lista no celular, em linhas de `em` (#745): entra na conta da
+// letra, para a lista continuar cabendo.
+const narrowOffsetsTotal = narrowOffsets.reduce((total, offset) => total + offset, 0);
 // Posição, giro, largura do rótulo e área de clique de cada link (no quadro) e o recuo dele no
 // celular, como variáveis do CSS.
 const itemStyle = (i: number, label: string) => {
@@ -55,7 +62,7 @@ const itemStyle = (i: number, label: string) => {
     links.length > 0 && (
       <ul
         class="contato-card__links"
-        style={`--links-count: ${links.length}; --links-scale: ${layout.scale};`}
+        style={`--links-count: ${links.length}; --links-scale: ${layout.scale}; --narrow-offsets: ${narrowOffsetsTotal};`}
       >
         {links.map((link, i) => {
           // Estrela de 5 pontas do PDF (raio interno 0,382 do externo), em vetor e sem nome, e o
@@ -178,10 +185,15 @@ const itemStyle = (i: number, label: string) => {
     gap: var(--links-gap);
     margin: 0;
     padding: 0;
-    // A letra dos links (≥ 20 px) diminui com a quantidade até a lista caber abaixo do título.
+    // A letra dos links (≥ 20 px) diminui com a quantidade (e com o quanto os rótulos largos descem
+    // os links, `--narrow-offsets`) até a lista caber abaixo do título.
     font-size: clamp(
       1.25rem,
-      min(6vw, (100dvh - var(--reserve) - #{$gutter} - 45vw - 1.5rem) / (var(--links-count) * 1.8 + 1.5)),
+      min(
+        6vw,
+        (100dvh - var(--reserve) - #{$gutter} - 45vw - 1.5rem) /
+          (var(--links-count) * 1.8 + 1.5 + var(--narrow-offsets, 0))
+      ),
       2.25rem
     );
     list-style: none;
@@ -383,7 +395,7 @@ const itemStyle = (i: number, label: string) => {
     .contato-card__links {
       font-size: clamp(
         1rem,
-        min(3vw, (100dvh - 6rem) / (var(--links-count) * 1.8 + 1.5)),
+        min(3vw, (100dvh - 6rem) / (var(--links-count) * 1.8 + 1.5 + var(--narrow-offsets, 0))),
         1.75rem
       );
     }
@@ -457,7 +469,7 @@ const itemStyle = (i: number, label: string) => {
       margin-left: 0.75em;
     }
 
-    // Rótulo longo: a letra diminui (`--label-fit`, pela quantidade de caracteres) até caber na
+    // Rótulo longo: a letra diminui (`--label-fit`, pela largura medida pelos glifos) até caber na
     // largura que a regra dá a ele (`--label-max`, px do quadro na letra do PDF). A letra pequena sai
     // até ~7 % mais larga que a proporção: o corte só vem 8 % depois.
     .contato-card__label {

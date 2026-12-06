@@ -1,9 +1,10 @@
 /**
  * Composição dos links da `/contato` (#627) no quadro de 1920 × 1080 das páginas 16 e 17 do
- * portfólio: a "diagonal alternada" aprovada pelo dono em 22/11/2026. Recebe só a quantidade de
- * links (vinda do `site.json`, editado no admin) e devolve onde fica a estrela de cada um, quanto
- * ele gira, até onde o rótulo pode ir e a altura da área de clique; nada aqui depende de qual
- * contato é.
+ * portfólio: a "diagonal alternada" aprovada pelo dono em 22/11/2026. Recebe a quantidade de
+ * links (vinda do `site.json`, editado no admin) e, opcionalmente, os rótulos, e devolve onde fica
+ * a estrela de cada um, quanto ele gira, até onde o rótulo pode ir e a altura da área de clique;
+ * nada aqui depende de qual contato é. Os rótulos só pesam quando um é mais largo que
+ * `LABEL_MAX` (letras largas, #745), pela largura dos glifos da Archivo Narrow.
  *
  * - O 1º link fica na âncora do "Instagram" do PDF e o último na do "Email"; os do meio ficam na
  *   mesma diagonal, entre os dois.
@@ -14,6 +15,9 @@
  *   letra só desse rótulo). Até `MAX_GUARANTEED_LINKS` nada encosta em nada; acima disso os passos
  *   encolhem por igual e links vizinhos podem encostar.
  */
+
+import { CONTACT_SITE_LABEL_MAX } from '@gabi/catalog';
+import { glyphWidth } from './archivo-narrow-widths';
 
 /** Um ponto no quadro de 1920 × 1080, em px do quadro. */
 export type FramePoint = { x: number; y: number };
@@ -67,7 +71,10 @@ const STAR_HALF_WIDTH = 35;
  * componente diminui a letra do rótulo que passar disso.
  */
 export const LABEL_MAX = 370;
-/** Menor rótulo que a regra aceita encurtar: o "Email" (97 px). */
+/**
+ * Menor rótulo que a regra aceita encurtar: o "Email", 99 px pelos glifos (`labelWidth`). O valor
+ * continua o de antes da medida por glifo, e o `labelFit` tolera os 2 px (`LABEL_FIT_TOLERANCE`).
+ */
 const LABEL_MIN = 97;
 /** Folga mínima entre dois links, em px do quadro. */
 const LINK_CLEARANCE = 12;
@@ -148,8 +155,19 @@ const isShortened = (rotations: number[], i: number) =>
 
 type Plan = { scale: number; labels: number[]; steps: number[] };
 
-function planFor(rotations: number[], scale: number, shortLabel: number): Plan {
-  const labels = rotations.map((_, i) => (isShortened(rotations, i) ? shortLabel : LABEL_MAX));
+/**
+ * Os passos na escala `scale`, com a largura de cada rótulo (`widths`); `shortLabel` limita os que a
+ * regra encurta (`Infinity`: nenhum).
+ */
+function planFor(
+  rotations: number[],
+  widths: number[],
+  scale: number,
+  shortLabel = Number.POSITIVE_INFINITY
+): Plan {
+  const labels = rotations.map((_, i) =>
+    isShortened(rotations, i) ? Math.min(shortLabel, widths[i]) : widths[i]
+  );
   const steps = rotations
     .slice(1)
     .map((lower, i) =>
@@ -179,9 +197,9 @@ function largest(low: number, high: number, ok: (value: number) => boolean): num
 }
 
 /** Os passos e as larguras de rótulo, na ordem da regra: descer, diminuir a letra, encurtar. */
-function plan(rotations: number[]): Plan {
+function plan(rotations: number[], widths: number[]): Plan {
   const pdfSpan = LAST_LINK_ANCHOR.y - FIRST_LINK_ANCHOR.y;
-  const full = planFor(rotations, 1, LABEL_MAX);
+  const full = planFor(rotations, widths, 1);
   const span = sum(full.steps);
   if (span <= pdfSpan) {
     // Cabe entre as âncoras: o último fica na do "Email", e a sobra se divide na proporção do mínimo.
@@ -190,34 +208,44 @@ function plan(rotations: number[]): Plan {
   if (fits(full)) {
     return full;
   }
-  const floor = planFor(rotations, MIN_LINKS_SCALE, LABEL_MAX);
+  const floor = planFor(rotations, widths, MIN_LINKS_SCALE);
   if (fits(floor)) {
-    const scale = largest(MIN_LINKS_SCALE, 1, (s) => fits(planFor(rotations, s, LABEL_MAX)));
-    return planFor(rotations, scale, LABEL_MAX);
+    const scale = largest(MIN_LINKS_SCALE, 1, (s) => fits(planFor(rotations, widths, s)));
+    return planFor(rotations, widths, scale);
   }
-  if (fits(planFor(rotations, MIN_LINKS_SCALE, LABEL_MIN))) {
+  if (fits(planFor(rotations, widths, MIN_LINKS_SCALE, LABEL_MIN))) {
     const label = largest(LABEL_MIN, LABEL_MAX, (l) =>
-      fits(planFor(rotations, MIN_LINKS_SCALE, l))
+      fits(planFor(rotations, widths, MIN_LINKS_SCALE, l))
     );
-    return planFor(rotations, MIN_LINKS_SCALE, label);
+    return planFor(rotations, widths, MIN_LINKS_SCALE, label);
   }
   // Acima de `MAX_GUARANTEED_LINKS`: os passos encolhem por igual até o fundo do quadro, e links
   // vizinhos podem encostar.
-  const tight = planFor(rotations, MIN_LINKS_SCALE, LABEL_MIN);
+  const tight = planFor(rotations, widths, MIN_LINKS_SCALE, LABEL_MIN);
   const limit = maximumSpan(MIN_LINKS_SCALE);
   const total = sum(tight.steps);
   return { ...tight, steps: tight.steps.map((step) => (step * limit) / total) };
 }
 
-/** A composição dos `count` links da `/contato` no quadro (regra no topo do arquivo). */
-export function contactLinksLayout(count: number): ContactLinksLayout {
+/**
+ * A composição dos `count` links da `/contato` no quadro (regra no topo do arquivo). Com os
+ * rótulos (`labels`, na ordem), um rótulo mais largo que `LABEL_MAX` (letras largas, #745) conta com
+ * a própria largura, até `LABEL_WIDE_MAX`; os outros contam como `LABEL_MAX`, como sem eles.
+ */
+export function contactLinksLayout(count: number, labels: string[] = []): ContactLinksLayout {
   const total = Math.max(0, Math.floor(count));
   if (total === 0) {
     return { scale: 1, links: [] };
   }
   const rotations = Array.from({ length: total }, (_, i) => linkRotation(i, total));
-  const { scale, labels, steps } =
-    total === 1 ? { scale: 1, labels: [LABEL_MAX], steps: [] } : plan(rotations);
+  const widths = rotations.map((_, i) =>
+    Math.min(LABEL_WIDE_MAX, Math.max(LABEL_MAX, labelWidth(labels[i] ?? '') * LABEL_FONT_SIZE))
+  );
+  const {
+    scale,
+    labels: reach,
+    steps,
+  } = total === 1 ? { scale: 1, labels: widths, steps: [] } : plan(rotations, widths);
   // Um link só é o primeiro e o último: fica na âncora do último.
   const start = total === 1 ? LAST_LINK_ANCHOR : FIRST_LINK_ANCHOR;
 
@@ -233,8 +261,8 @@ export function contactLinksLayout(count: number): ContactLinksLayout {
       {
         upper: rotations[i],
         lower: rotations[i + 1],
-        upperLabel: labels[i],
-        lowerLabel: labels[i + 1],
+        upperLabel: reach[i],
+        lowerLabel: reach[i + 1],
       },
       step,
       scale
@@ -254,7 +282,7 @@ export function contactLinksLayout(count: number): ContactLinksLayout {
       y: round(ys[i]),
       rotate,
       starRotate: rotate === FALLING_ROTATION ? FALLING_STAR_ROTATION : rotate,
-      labelMax: Math.floor(Math.min(labels[i], toEdge)),
+      labelMax: Math.floor(Math.min(reach[i], toEdge)),
       hit: Number.isFinite(room) ? Math.floor(room * COS_TILT - 2) : 1000,
     };
   });
@@ -267,22 +295,55 @@ export function contactLinksLayout(count: number): ContactLinksLayout {
  */
 export const labelLength = (label: string) => [...label.normalize('NFC')].length;
 
-/** Largura média de um caractere da Archivo Narrow com o −7,5 % do PDF, em `em` (medida). */
-const CHAR_WIDTH_EM = 0.31;
+/** O −7,5 % do PDF entre as letras do rótulo, em `em`, depois de cada uma (como o CSS). */
+const LABEL_LETTER_SPACING = -0.075;
+
+/**
+ * Largura de um rótulo em `em` da letra dele (#745): o avanço de cada glifo da Archivo Narrow
+ * (`glyphWidth`) com o espaçamento do PDF, em vez da média por caractere, que errava para menos
+ * nas letras largas (W, M). Nunca negativa: os acentos soltos (`, ¨, ´, ¸) têm avanço 0, e o
+ * espaçamento negativo os deixaria abaixo de zero.
+ */
+export const labelWidth = (label: string) =>
+  Math.max(
+    0,
+    [...label.normalize('NFC')].reduce(
+      (width, char) => width + glyphWidth(char) + LABEL_LETTER_SPACING,
+      0
+    )
+  );
+
+/**
+ * Maior largura de rótulo com que a composição conta, em px do quadro na letra do PDF: a de
+ * `CONTACT_SITE_LABEL_MAX` (#714) letras "W", a mais larga das letras comuns. Símbolos e pontuação
+ * podem ser mais largos ("@", "—", "…", "Æ"): 12 "@" medem 522 px, e o `labelFit` reduz a letra
+ * desse rótulo para 0,878; um rótulo de antes do limite, maior, também diminui só a própria letra.
+ */
+export const LABEL_WIDE_MAX = Math.ceil(
+  labelWidth('W'.repeat(CONTACT_SITE_LABEL_MAX)) * LABEL_FONT_SIZE
+);
+/**
+ * Quanto a largura medida pode passar do `labelMax` sem a letra diminuir (ver `labelFit`). Até
+ * `LABEL_WIDE_MAX` (483 px), 3 % são até 14,5 px a mais de rótulo; com os giros de +5,9° e −7,5°, a
+ * distância vertical até o vizinho muda no máximo 14,5 · (tan 7,5° + tan 5,9°) ≈ 3,4 px, abaixo dos
+ * 12 px de `LINK_CLEARANCE`. O CSS só corta com reticências 8 % depois do `labelMax`.
+ */
+const LABEL_FIT_TOLERANCE = 1.03;
 /** Menor fator da letra de um rótulo longo; além disso, o rótulo é cortado com reticências. */
 export const MIN_LABEL_FIT = 0.4;
 
 /**
  * Fator da letra de um rótulo para caber em `labelMax` (px do quadro na letra do PDF), pela
- * quantidade de caracteres. O admin limita todo rótulo de contato (`CONTACT_SITE_LABEL_MAX` do
- * `@gabi/catalog`, #630, #714) para a letra não cair abaixo do piso com o máximo de links, mas um
+ * largura medida pelos glifos (`labelWidth`, #745). O admin limita todo rótulo de contato
+ * (`CONTACT_SITE_LABEL_MAX` do `@gabi/catalog`, #630, #714) para a letra não cair abaixo do piso com o máximo de links, mas um
  * `site.json` de antes do limite pode ter um maior. O CSS ainda limita a largura e corta com
- * reticências, se a estimativa errar para menos.
+ * reticências, se a medida errar para menos (um caractere fora da tabela de glifos).
  */
 export function labelFit(label: string, labelMax: number): number {
-  const estimate = labelLength(label) * CHAR_WIDTH_EM * LABEL_FONT_SIZE;
-  // Quando diminui, 5 % de folga: a média por caractere erra para menos em letras largas.
-  const fit = estimate <= labelMax ? 1 : (0.95 * labelMax) / estimate;
+  const estimate = labelWidth(label) * LABEL_FONT_SIZE;
+  // Até 3 % além do `labelMax` a letra fica (`LABEL_FIT_TOLERANCE`; o "Email" mede 99 px para os 97
+  // de `LABEL_MIN`). Quando diminui, 5 % de folga, como antes da medida por glifo.
+  const fit = estimate <= labelMax * LABEL_FIT_TOLERANCE ? 1 : (0.95 * labelMax) / estimate;
   return Math.round(Math.max(MIN_LABEL_FIT, fit) * 1000) / 1000;
 }
 
@@ -314,7 +375,7 @@ const NARROW_HEIGHT = 1.164; // altura do link (a estrela)
 const NARROW_CLEARANCE = 0.25; // folga mínima entre dois links
 const NARROW_ROW_GAP = 0.3; // menor vão entre as linhas da lista
 const NARROW_LABEL_MAX = 11.6; // o `max-width: 70vw` do rótulo, na letra de 6vw
-const NARROW_CHAR_WIDTH = 0.33; // média por caractere com folga
+const NARROW_LABEL_ROOM = 1.05; // folga sobre a largura do rótulo (`labelWidth`)
 
 /**
  * No celular os links ficam um por linha, os de posição par alinhados à direita, com os mesmos giros
@@ -326,7 +387,7 @@ export function narrowLinkOffsets(labels: string[]): number[] {
   const count = labels.length;
   const widths = labels.map(
     (label) =>
-      NARROW_STAR + NARROW_GAP + Math.min(NARROW_LABEL_MAX, labelLength(label) * NARROW_CHAR_WIDTH)
+      NARROW_STAR + NARROW_GAP + Math.min(NARROW_LABEL_MAX, labelWidth(label) * NARROW_LABEL_ROOM)
   );
   // Centro da estrela de cada link: à esquerda (posição ímpar) ou alinhado à direita (par).
   const left = widths.map((width, i) => (i % 2 === 1 ? NARROW_WIDTH - width : 0));

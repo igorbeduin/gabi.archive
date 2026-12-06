@@ -159,6 +159,8 @@ export type UiStrings = {
   pageTitles: Record<NavKey, string>;
   notFound: { title: string; heading: string };
   home: {
+    /** Título oculto da Home (`<h1 class="visually-hidden">`), lido por leitor de tela e buscadores (#736). */
+    heading: string;
     hint: string;
     collage: string;
     /**
@@ -248,6 +250,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     notFound: { title: 'Não encontrado', heading: 'Esta página não existe.' },
     home: {
+      heading: 'Gabi — Designer gráfico e artista multimídia',
       hint: '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)',
       collage: 'Colagem da Home',
       labels: {
@@ -326,6 +329,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     notFound: { title: 'Not found', heading: 'This page does not exist.' },
     home: {
+      heading: 'Gabi — Graphic Designer and Multimedia Artist',
       hint: '(˚｡* Feel free to explore every section ˚｡*)',
       collage: 'Home collage',
       labels: {

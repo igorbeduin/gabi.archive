@@ -35,7 +35,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
   data-public-debug={publicDebug ? 'true' : 'false'}
   data-debug-active={publicDebug ? 'true' : 'false'}
 >
-  <h1 id="home-heading" class="visually-hidden">Gabi — Designer gráfico e artista multimídia</h1>
+  <h1 id="home-heading" class="visually-hidden">{t.home.heading}</h1>
 
   <HomeScrollDebug publicDebug={publicDebug} />
   <HomeDebugChrome publicDebug={publicDebug} visible={debugToolsVisible} />

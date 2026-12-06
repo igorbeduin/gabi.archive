@@ -54,6 +54,18 @@ test.describe('rotas em inglês', () => {
     );
   });
 
+  test('título oculto da Home em inglês em /en e igual em / (#736)', async ({ page }) => {
+    await page.goto('/en');
+    await expect(page.locator('#home-heading')).toHaveText(
+      'Gabi — Graphic Designer and Multimedia Artist'
+    );
+
+    await page.goto('/');
+    await expect(page.locator('#home-heading')).toHaveText(
+      'Gabi — Designer gráfico e artista multimídia'
+    );
+  });
+
   test('menu da Home em inglês, sem traduzir Archive e Branding', async ({ page }) => {
     await page.goto('/en');
     const nav = page.locator('.collage__nav');

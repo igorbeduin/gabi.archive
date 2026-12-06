@@ -243,11 +243,14 @@ const t = ui(Astro.locals.locale);
       }
     }
 
+    // Fundo da Home e da /archive atrás de toda imagem (#718): peça transparente (PNG/SVG) não
+    // fica sobre o fundo borrado. Nunca branco, que some com o branco das peças.
     &__images :global(img) {
       display: block;
       width: var(--lightbox-image-width);
       max-width: none;
       height: auto;
+      background-color: $color-bg-light;
     }
 
     // A principal nunca passa da altura máxima, mesmo com largura e altura do

@@ -193,6 +193,13 @@ const imagesPayload = images.length
         object-fit: contain;
         display: block;
       }
+
+      // Peça transparente (PNG/SVG) sobre o cinza do site (#718), também quando cresce no hover
+      // por cima das vizinhas. Na `<img>`: ela fica invisível até carregar (`ResponsiveImage`),
+      // então o borrão de carregamento não muda, e numa peça opaca o fundo não aparece.
+      :global(img) {
+        background-color: $color-bg-light;
+      }
     }
 
     // Etiqueta rosa (Figma, `image 2`): sobre o canto inferior direito da

@@ -45,6 +45,9 @@ export const PERIMETER = [
   'packages/catalog/src/',
   'packages/catalog/tests/',
   'packages/styles/',
+  // Gerador da tabela de larguras da Archivo Narrow (#745): grava
+  // `apps/web/src/lib/archivo-narrow-widths.ts`, que vai para o site.
+  'scripts/fonts/',
   'scripts/agent/security.test.ts',
   // A promoção do beta para a produção (ADR 018, #518): o script e o workflow que a executam, e o
   // plano do CI, de onde o script tira a prova do CI e o que cada diff publica.

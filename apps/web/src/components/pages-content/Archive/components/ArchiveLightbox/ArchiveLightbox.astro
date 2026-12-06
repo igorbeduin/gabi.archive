@@ -4,8 +4,8 @@
  *
  * - **Coluna das imagens**, no centro da tela e menor que ela (decisão do dono na #449, contra a
  *   peça de ~1018 px do Figma): a principal cabe inteira em até ~960 × ~820 px e, abaixo, vêm as
- *   auxiliares, na ordem do catálogo. Rola na vertical, com a barra rosa "anos 2000" ao lado da
- *   peça.
+ *   auxiliares, na ordem do catálogo, coladas umas nas outras, sem espaço (#717). Rola na
+ *   vertical, com a barra rosa "anos 2000" ao lado da peça.
  * - **Caixa rosa** de cantos retos, colada à direita da coluna e alinhada em cima: data, título e
  *   descrição (só texto). O conjunto coluna + caixa fica centralizado na tela. Abaixo de
  *   `$bp-desktop`, a caixa vai para baixo das imagens.
@@ -90,7 +90,6 @@ const t = ui(Astro.locals.locale);
     calc(100vw - 2 * (#{$archive-scrollbar-size} + 0.5rem))
   );
   $lightbox-gap: 1rem;
-  $images-gap: calc(#{$gutter} / 2);
   // Caixa rosa (#480): o "x" (`$close-x-size`, do `close-x-button`) fica no canto dela, por
   // cima do padding; a data e o título reservam à direita o que ele entra no texto, mais um respiro.
   $caption-padding-block: 0.75rem;
@@ -177,8 +176,8 @@ const t = ui(Astro.locals.locale);
         scrollbar-gutter: stable;
       }
 
+      // Sem `gap`: a principal e as auxiliares ficam coladas (#717).
       flex-direction: column;
-      gap: $images-gap;
 
       &:focus-visible {
         outline: 2px solid $color-text-dark;
@@ -235,9 +234,9 @@ const t = ui(Astro.locals.locale);
     }
 
     &__extra {
+      // Sem `gap`: as auxiliares ficam coladas umas nas outras (#717).
       display: flex;
       flex-direction: column;
-      gap: $images-gap;
 
       &:empty {
         display: none;

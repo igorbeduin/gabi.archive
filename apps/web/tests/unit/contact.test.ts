@@ -1,7 +1,10 @@
 import { type ContactInfo, localizeDocument } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
-import { contactLinks } from '../../src/lib/contact';
+import { type ContactLink, contactLinks } from '../../src/lib/contact';
 import { UI } from '../../src/lib/i18n';
+
+/** O destino do link: o endereço, no e-mail (sem `mailto:`, #713), ou o `href`. */
+const destination = (link: ContactLink) => (link.key === 'email' ? link.address : link.href);
 
 /** #540: os links da `/contato` a partir dos campos `contact` do `site.json`. */
 describe('contactLinks', () => {
@@ -23,23 +26,21 @@ describe('contactLinks', () => {
         key: 'instagram',
         label: 'Instagram',
         href: 'https://instagram.com/PLACEHOLDER_pessoal',
-        external: true,
       },
       {
         key: 'archiveInstagram',
         label: 'Instagram do archive',
         href: 'https://www.instagram.com/PLACEHOLDER_archive/',
-        external: true,
       },
       {
         key: 'studioInstagram',
         label: 'Instagram do estúdio',
         href: 'https://www.instagram.com/PLACEHOLDER_estudio/',
-        external: true,
       },
-      { key: 'site', label: 'Site', href: 'https://example.com/PLACEHOLDER_site', external: true },
-      { key: 'site', label: 'Loja', href: 'https://example.com/PLACEHOLDER_loja', external: true },
-      { key: 'email', label: 'Email', href: 'mailto:gabi@example.com', external: false },
+      { key: 'site', label: 'Site', href: 'https://example.com/PLACEHOLDER_site' },
+      { key: 'site', label: 'Loja', href: 'https://example.com/PLACEHOLDER_loja' },
+      // O e-mail abre a caixinha com o endereço, sem `mailto:` (#713).
+      { key: 'email', label: 'Email', address: 'gabi@example.com' },
     ]);
   });
 
@@ -56,21 +57,23 @@ describe('contactLinks', () => {
 
   // Cada campo sozinho: preenchido vira exatamente um link, com o endereço dele; o resto, vazio,
   // não vira nenhum.
-  for (const [field, key, href] of [
+  for (const [field, key, expected] of [
     ['instagram', 'instagram', contact.instagram],
     ['archiveInstagram', 'archiveInstagram', contact.archiveInstagram],
     ['studioInstagram', 'studioInstagram', contact.studioInstagram],
-    ['email', 'email', 'mailto:gabi@example.com'],
+    ['email', 'email', 'gabi@example.com'],
   ] as const) {
     it(`só \`${field}\` preenchido vira um link só`, () => {
       const links = contactLinks({ ...empty, [field]: contact[field] }, UI.pt.contactPage);
-      expect(links.map((link) => ({ key: link.key, href: link.href }))).toEqual([{ key, href }]);
+      expect(links.map((link) => ({ key: link.key, destination: destination(link) }))).toEqual([
+        { key, destination: expected },
+      ]);
     });
   }
 
   it('cada site de `sites` vira um link', () => {
     const links = contactLinks({ ...empty, sites: contact.sites }, UI.pt.contactPage);
-    expect(links.map((link) => link.href)).toEqual(contact.sites.map((site) => site.url));
+    expect(links.map(destination)).toEqual(contact.sites.map((site) => site.url));
   });
 
   it('sem nenhum campo preenchido, ou sem o bloco (`site.json` antigo), não há link', () => {
@@ -91,11 +94,11 @@ describe('contactLinks', () => {
       ['en', 'Studio Instagram'],
     ] as const) {
       expect(
-        contactLinks(current, UI[locale].contactPage).map((link) => [link.label, link.href])
+        contactLinks(current, UI[locale].contactPage).map((link) => [link.label, destination(link)])
       ).toEqual([
         ['Instagram', 'https://www.instagram.com/PLACEHOLDER_pessoal/'],
         [studio, 'https://www.instagram.com/PLACEHOLDER_estudio/'],
-        ['Email', 'mailto:gabi@example.com'],
+        ['Email', 'gabi@example.com'],
       ]);
     }
   });
@@ -147,9 +150,9 @@ describe('contactLinks', () => {
         expect(
           contactLinks(localizeDocument(plain, locale), UI[locale].contactPage).map((link) => [
             link.label,
-            link.href,
+            destination(link),
           ])
-        ).toEqual([['Escreva', 'mailto:gabi@example.com']]);
+        ).toEqual([['Escreva', 'gabi@example.com']]);
       }
     });
 

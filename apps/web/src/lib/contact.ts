@@ -9,8 +9,13 @@ export type ContactLinkKey =
   | 'site'
   | 'email';
 
-/** Um link do card "Let’s talk!" da `/contato` (#268, #540): o rótulo é só o nome. */
-export type ContactLink = { key: ContactLinkKey; label: string; href: string; external: boolean };
+/**
+ * Um link do card "Let’s talk!" da `/contato` (#268, #540): o rótulo é só o nome. O e-mail não é
+ * `mailto:` (#713): abre na página a caixinha com o endereço (`address`), sem `href`.
+ */
+export type ContactLink =
+  | { key: Exclude<ContactLinkKey, 'email'>; label: string; href: string }
+  | { key: 'email'; label: string; address: string };
 
 /** Os links com rótulo editável no admin (#714): cada um tem o campo `<key>Label` no `contact`. */
 const LABELED_KEYS = ['instagram', 'archiveInstagram', 'studioInstagram', 'email'] as const;
@@ -31,7 +36,8 @@ export function contactLabel(
 /**
  * Os links da `/contato` (#540), na ordem: Instagram pessoal, do archive, do
  * estúdio, cada site e por último o e-mail. Todo campo preenchido vira link;
- * campo vazio não vira. O `site.json` já garante `https:` e e-mail sem parâmetro.
+ * campo vazio não vira. O `site.json` já garante `https:` e e-mail sem parâmetro. O e-mail vem
+ * com o endereço, não com um `mailto:` (#713).
  * `contact` vem do `localizeDocument`, com os rótulos do admin já no idioma da página.
  */
 export function contactLinks(
@@ -48,19 +54,17 @@ export function contactLinks(
         key,
         label: contactLabel(contact, key, t),
         href: contact[key],
-        external: true,
       });
     }
   }
   for (const site of contact.sites) {
-    links.push({ key: 'site', label: site.label, href: site.url, external: true });
+    links.push({ key: 'site', label: site.label, href: site.url });
   }
   if (contact.email) {
     links.push({
       key: 'email',
       label: contactLabel(contact, 'email', t),
-      href: `mailto:${contact.email}`,
-      external: false,
+      address: contact.email,
     });
   }
   return links;

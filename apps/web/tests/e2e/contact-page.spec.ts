@@ -64,14 +64,14 @@ const LINKS = {
     ['archiveInstagram', 'Instagram do archive', 'https://instagram.com/PLACEHOLDER_archive'],
     ['studioInstagram', 'Instagram do estúdio', 'https://instagram.com/PLACEHOLDER_estudio'],
     ['site', 'Site', 'https://example.com/PLACEHOLDER_site'],
-    ['email', 'Email', 'mailto:gabi@example.com'],
+    ['email', 'Email', null],
   ],
   en: [
     ['instagram', 'Instagram', 'https://instagram.com/PLACEHOLDER_pessoal'],
     ['archiveInstagram', 'Archive Instagram', 'https://instagram.com/PLACEHOLDER_archive'],
     ['studioInstagram', 'Studio Instagram', 'https://instagram.com/PLACEHOLDER_estudio'],
     ['site', 'Site', 'https://example.com/PLACEHOLDER_site'],
-    ['email', 'Email', 'mailto:gabi@example.com'],
+    ['email', 'Email', null],
   ],
 } as const;
 const NEW_TAB = { pt: ' (abre em nova aba)', en: ' (opens in a new tab)' } as const;
@@ -88,11 +88,14 @@ test.describe('/contato com todos os contatos preenchidos (#540)', () => {
       for (const [i, [key, label, href]] of LINKS[locale].entries()) {
         const link = links.nth(i);
         await expect(link).toHaveAttribute('data-contact-link', key);
-        await expect(link).toHaveAttribute('href', href);
-        if (key === 'email') {
+        if (href === null) {
+          // O e-mail não é `mailto:` (#713): é o `<summary>` que abre a caixinha com o endereço
+          // (`contato-email-box.spec.ts`).
+          expect(await link.evaluate((el) => el.tagName)).toBe('SUMMARY');
+          await expect(link).not.toHaveAttribute('href');
           await expect(link).toHaveText(label);
-          await expect(link).not.toHaveAttribute('target');
         } else {
+          await expect(link).toHaveAttribute('href', href);
           // O aviso de nova aba (#279) é texto oculto dentro do link.
           await expect(link).toHaveText(`${label}${NEW_TAB[locale]}`);
           await expect(link).toHaveAttribute('target', '_blank');

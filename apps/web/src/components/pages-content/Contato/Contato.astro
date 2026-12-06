@@ -7,6 +7,12 @@
  * lido a cada pedido: os Instagrams, os sites e o e-mail; campo vazio não vira link. Onde cada link
  * fica e quanto gira vem só da quantidade (`contactLinksLayout`, a "diagonal alternada"). É o único
  * contato do site: o botão flutuante saiu (#540).
+ *
+ * O e-mail não é `mailto:` (#713): é um `<details>`, e o "Email" (o `<summary>`) abre logo abaixo
+ * dele, na página, a caixinha rosa com o endereço selecionável e o botão de copiar. Sem JavaScript o
+ * `<details>` abre e fecha sozinho e o endereço aparece. O script liga o Esc e o copiar e, quando a
+ * caixinha aberta não cabe embaixo, sobe a lista (e, no celular, o título) o necessário; se nem assim
+ * couber, liga a rolagem do card só nesse estado e leva a caixinha à vista.
  */
 import { localizeDocument } from '@gabi/catalog';
 import { contactLinks } from '@lib/contact';
@@ -46,16 +52,11 @@ const itemStyle = (i: number, label: string) => {
         class="contato-card__links"
         style={`--links-count: ${links.length}; --links-scale: ${layout.scale};`}
       >
-        {links.map((link, i) => (
-          <li class="contato-card__item" style={itemStyle(i, link.label)}>
-            <a
-              class="contato-card__link"
-              href={link.href}
-              data-contact-link={link.key}
-              target={link.external ? '_blank' : undefined}
-              rel={link.external ? 'noopener noreferrer' : undefined}
-            >
-              {/* Estrela de 5 pontas do PDF (raio interno 0,382 do externo), em vetor e sem nome. */}
+        {links.map((link, i) => {
+          // Estrela de 5 pontas do PDF (raio interno 0,382 do externo), em vetor e sem nome, e o
+          // nome: o miolo de todo link.
+          const inner = (
+            <Fragment>
               <svg
                 class="contato-card__star"
                 viewBox="-35.19 -33.5 70.38 66.93"
@@ -65,10 +66,52 @@ const itemStyle = (i: number, label: string) => {
                 <path d="M0 -37L8.31 -11.43L35.19 -11.43L13.44 4.37L21.75 29.93L0 14.13L-21.75 29.93L-13.44 4.37L-35.19 -11.43L-8.31 -11.43Z" />
               </svg>
               <span class="contato-card__label">{link.label}</span>
-              {link.external && <span class="visually-hidden"> {strings.newTab}</span>}
-            </a>
-          </li>
-        ))}
+            </Fragment>
+          );
+          return (
+            <li class="contato-card__item" style={itemStyle(i, link.label)}>
+              {link.key === 'email' ? (
+                <details class="contato-card__email" data-contact-email>
+                  <summary class="contato-card__link" data-contact-link={link.key}>
+                    {inner}
+                  </summary>
+                  <div class="contato-card__email-box" data-contact-email-box>
+                    <span class="contato-card__email-address" data-contact-email-address>
+                      {link.address}
+                    </span>
+                    {/* Sem JavaScript não copia: o script tira o `hidden`. */}
+                    <button
+                      type="button"
+                      class="contato-card__email-copy"
+                      data-contact-email-copy
+                      data-copied={t.emailCopied}
+                      data-selected={t.emailSelected}
+                      hidden
+                    >
+                      {t.copyEmail}
+                    </button>
+                    <span
+                      class="contato-card__email-status"
+                      role="status"
+                      data-contact-email-status
+                    />
+                  </div>
+                </details>
+              ) : (
+                <a
+                  class="contato-card__link"
+                  href={link.href}
+                  data-contact-link={link.key}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {inner}
+                  <span class="visually-hidden"> {strings.newTab}</span>
+                </a>
+              )}
+            </li>
+          );
+        })}
       </ul>
     )
   }
@@ -140,7 +183,9 @@ const itemStyle = (i: number, label: string) => {
   }
 
   // Desce o link quando o rótulo longo do de cima passaria por cima dele (`narrowLinkOffsets`).
+  // A caixinha do e-mail (#713) se posiciona pelo item.
   .contato-card__item {
+    position: relative;
     margin-top: calc(var(--narrow-offset, 0) * 1em);
   }
 
@@ -194,6 +239,108 @@ const itemStyle = (i: number, label: string) => {
     transform: rotate(calc(var(--star-rotate) - var(--rotate)));
   }
 
+  // O e-mail (#713): o `<summary>` é o link, sem o triângulo do `<details>` (o `display` do link já
+  // o tira no Chrome e no Firefox; o Safari usa o pseudo-elemento).
+  .contato-card__email > .contato-card__link {
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  // A caixinha abre logo abaixo do "Email", por cima da página, sem mover os outros links: rosa da
+  // página, cantos retos e letra preta, como a Gabi pediu. Reta (sem o giro do link), para o
+  // endereço ler e selecionar bem. Sem animação, nada muda com o movimento reduzido. Fora do quadro,
+  // em duas linhas (endereço; botão e aviso) e no máximo da largura da lista.
+  // Sem espaço embaixo para a caixinha aberta, a lista inteira sobe o que o script mediu
+  // (`--email-shift`) e, no celular, o título também (`--email-title-shift`), sem animação; tudo
+  // volta ao fechar. Com `translate`, que soma ao giro do `transform`, e nos itens, não na lista:
+  // no quadro, um `transform` na lista viraria o bloco de referência dos itens.
+  .contato-card[data-email-shift] .contato-card__item {
+    translate: 0 calc(-1 * var(--email-shift, 0px));
+  }
+
+  .contato-card[data-email-shift] .contato-card__title {
+    translate: 0 calc(-1 * var(--email-title-shift, 0px));
+  }
+
+  // Nem subindo a lista a caixinha cabe (7 links num celular pequeno ou deitado): só então o card
+  // rola, e o script leva a caixinha à vista (decisão do dono). Sem barra, para a composição não
+  // mudar de largura; fechar volta ao topo e trava de novo.
+  .contato-card[data-email-scroll] {
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  // Fechada, a caixinha não tem caixa: o `<details>` fechado só esconde o conteúdo do desenho, e o
+  // botão de copiar ainda seria medido (fora da tela, no fundo do celular).
+  .contato-card__email:not([open]) .contato-card__email-box {
+    display: none;
+  }
+
+  .contato-card__email-box {
+    position: absolute;
+    top: calc(100% + 0.3em);
+    left: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25em 0;
+    width: max-content;
+    max-width: min(28rem, calc(100vw - 2 * clamp(1.5rem, 8vw, 9rem)));
+    padding: 0.5em 0.75em;
+    font-size: 1rem;
+    line-height: 1.3;
+    letter-spacing: normal;
+    white-space: normal;
+    color: $color-text-black;
+    background-color: $color-bg-pink;
+    border-radius: 0;
+  }
+
+  // Zigue-zague do celular: o "Email" à direita abre a caixinha alinhada pela direita.
+  .contato-card__item:nth-child(even) .contato-card__email-box {
+    right: 0;
+    left: auto;
+  }
+
+  .contato-card__email-address {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .contato-card__email-copy {
+    // Alvo de toque de 44 px, como o resto do card.
+    min-height: 44px;
+    padding: 0 0.6em;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 1px solid currentColor;
+    border-radius: 0;
+
+    &:hover {
+      color: $color-bg-pink;
+      background-color: $color-text-black;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-text-black;
+      outline-offset: 2px;
+    }
+  }
+
+  .contato-card__email-status:not(:empty) {
+    margin-left: 0.5em;
+  }
+
   .contato-card__label {
     // Rótulo do admin: o admin o limita (#630), mas um `site.json` de antes do limite pode ter um
     // maior. Nunca passa da tela; se passar, reticências. A folga da tinta soma à largura máxima: o
@@ -229,7 +376,15 @@ const itemStyle = (i: number, label: string) => {
     }
 
     .contato-card__links {
-      font-size: clamp(1rem, min(3vw, (100dvh - 6rem) / (var(--links-count) * 1.8 + 1.5)), 1.75rem);
+      font-size: clamp(
+        1rem,
+        min(3vw, (100dvh - 6rem) / (var(--links-count) * 1.8 + 1.5)),
+        1.75rem
+      );
+    }
+
+    .contato-card__email-box {
+      max-width: calc(50vw - #{$gutter} - 1rem);
     }
   }
 
@@ -276,6 +431,27 @@ const itemStyle = (i: number, label: string) => {
       }
     }
 
+    // A caixinha do e-mail sai do centro da estrela (o ponto do item): começa na ponta esquerda da
+    // estrela e logo abaixo do link, que desce um pouco à esquerda com o giro, na letra de 30 px do
+    // quadro e até a margem direita dele.
+    .contato-card__item .contato-card__email-box,
+    .contato-card__item:nth-child(even) .contato-card__email-box {
+      top: calc((0.7 * 57.5 * var(--links-scale) + 10) * var(--u));
+      right: auto;
+      left: calc(-0.612 * 57.5 * var(--u) * var(--links-scale));
+      max-width: calc((1896 - var(--x) + 0.612 * 57.5 * var(--links-scale)) * var(--u));
+      font-size: calc(30 * var(--u));
+    }
+
+    .contato-card__email-address {
+      flex-basis: auto;
+    }
+
+    .contato-card__email-copy {
+      min-height: 2em;
+      margin-left: 0.75em;
+    }
+
     // Rótulo longo: a letra diminui (`--label-fit`, pela quantidade de caracteres) até caber na
     // largura que a regra dá a ele (`--label-max`, px do quadro na letra do PDF). A letra pequena sai
     // até ~7 % mais larga que a proporção: o corte só vem 8 % depois.
@@ -287,3 +463,142 @@ const itemStyle = (i: number, label: string) => {
     }
   }
 </style>
+
+<script>
+  // Caixinha do e-mail (#713): o `<details>` abre e fecha sozinho (clique, toque, Enter e Espaço no
+  // `<summary>`); aqui o Esc, que fecha e devolve o foco ao "Email", o botão de copiar e a subida da
+  // lista quando a caixinha aberta não cabe embaixo. A página não é persistida: os listeners do
+  // `<details>` saem com ele na troca de rota, e a marca `data-bound` evita ligar duas vezes se o
+  // `astro:page-load` repetir na mesma rota (ADR 002). O que fica fora dele (o Esc no `document`, o
+  // `resize` da janela e o `ResizeObserver`) sai no `astro:before-swap`.
+  //
+  // O Esc fica no `document` (no Safari, o clique não dá foco ao `<summary>`) e só age com a
+  // caixinha aberta. Não dá para ligá-lo no `toggle`: o evento sai depois, e um Esc logo após o
+  // Enter passaria.
+  const cleanups: (() => void)[] = [];
+  /** Folga da caixinha até o fundo da tela e dos links até o que fica em cima, em px. */
+  const EDGE = 8;
+  /**
+   * Fim da fileira do canto (voltar, casinha, idioma), que o quadro não guarda no `padding`: ela fica
+   * a `$gutter` do topo (até 32 px, `packages/styles/_variables.scss`) e o alvo dos controles tem
+   * `$touch-target-min` (44 px, mesmo arquivo; `styles/_corner-control.scss`). Sem token da altura
+   * da fileira, o valor repete os dois.
+   */
+  const CORNER = 32 + 44;
+
+  function bindContactEmail(): void {
+    for (const details of document.querySelectorAll<HTMLDetailsElement>(
+      '[data-contact-email]:not([data-bound])'
+    )) {
+      details.dataset.bound = '';
+      const summary = details.querySelector('summary') as HTMLElement;
+      const box = details.querySelector('[data-contact-email-box]') as HTMLElement;
+      const address = details.querySelector('[data-contact-email-address]') as HTMLElement;
+      const copy = details.querySelector('[data-contact-email-copy]') as HTMLButtonElement;
+      const status = details.querySelector('[data-contact-email-status]') as HTMLElement;
+      const list = details.closest('.contato-card__links') as HTMLElement;
+      const card = details.closest('.contato-card') as HTMLElement;
+      copy.hidden = false;
+
+      // A composição fechada não muda (nada reservado embaixo, #627/#714): aberta e sem espaço, a
+      // lista inteira sobe só o que falta para a caixinha caber (opção B do dono). Nenhum link passa
+      // do topo (o `padding` do card, que guarda a flor e o canto) nem encosta no título; no
+      // celular, com o título em cima da lista, o título sobe junto até a flor do menu. Se nem assim
+      // couber, o card rola só nesse estado (ver o CSS de `data-email-scroll`).
+      const fit = () => {
+        delete card.dataset.emailScroll;
+        card.scrollTop = 0;
+        delete card.dataset.emailShift;
+        card.style.removeProperty('--email-shift');
+        card.style.removeProperty('--email-title-shift');
+        if (!details.open) {
+          return;
+        }
+        const overflow =
+          box.getBoundingClientRect().bottom -
+          (Math.min(window.innerHeight, card.getBoundingClientRect().bottom) - EDGE);
+        if (overflow <= 0) {
+          return;
+        }
+        const linkTop = Math.min(
+          ...[...list.querySelectorAll('.contato-card__link')].map(
+            (link) => link.getBoundingClientRect().top
+          )
+        );
+        const title = (card.querySelector('.contato-card__title') as HTMLElement).getBoundingClientRect();
+        let shift: number;
+        let titleShift = 0;
+        if (title.bottom <= linkTop + 1) {
+          const flower = document.getElementById('nav-trigger')?.getBoundingClientRect().bottom ?? 0;
+          const gap = Math.max(0, linkTop - title.bottom - EDGE);
+          const titleRoom = Math.max(0, title.top - flower - EDGE);
+          titleShift = Math.min(Math.max(0, overflow - gap), titleRoom);
+          shift = Math.min(overflow, gap + titleShift);
+        } else {
+          const top = Math.max(Number.parseFloat(getComputedStyle(card).paddingTop), CORNER);
+          shift = Math.min(overflow, Math.max(0, linkTop - top - EDGE));
+        }
+        card.style.setProperty('--email-shift', `${shift}px`);
+        card.style.setProperty('--email-title-shift', `${titleShift}px`);
+        card.dataset.emailShift = '';
+        if (overflow - shift > 0.5) {
+          // O que falta vira rolagem do card, e a caixinha vem à vista, sem animação.
+          card.dataset.emailScroll = '';
+          box.scrollIntoView({ block: 'nearest' });
+        }
+      };
+
+      const onKeydown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && details.open) {
+          event.preventDefault();
+          details.open = false;
+          summary.focus();
+        }
+      };
+      document.addEventListener('keydown', onKeydown);
+      // A caixinha muda de tamanho com o aviso e com a tela: mede de novo.
+      const observer = new ResizeObserver(fit);
+      observer.observe(box);
+      cleanups.push(() => {
+        document.removeEventListener('keydown', onKeydown);
+        window.removeEventListener('resize', fit);
+        observer.disconnect();
+      });
+
+      const sync = () => {
+        fit();
+        if (details.open) {
+          window.addEventListener('resize', fit);
+        } else {
+          window.removeEventListener('resize', fit);
+          status.textContent = '';
+        }
+      };
+      details.addEventListener('toggle', sync);
+      // Aberta antes deste script rodar (logo depois da troca de rota).
+      sync();
+      // A letra da caixinha e dos links muda as medidas quando a fonte chega.
+      document.fonts.ready.then(fit);
+
+      copy.addEventListener('click', async () => {
+        status.textContent = '';
+        try {
+          await navigator.clipboard.writeText(address.textContent?.trim() ?? '');
+          status.textContent = copy.dataset.copied ?? '';
+        } catch {
+          // Sem a API (ou sem permissão): o endereço fica selecionado.
+          window.getSelection()?.selectAllChildren(address);
+          status.textContent = copy.dataset.selected ?? '';
+        }
+      });
+    }
+  }
+
+  document.addEventListener('astro:before-swap', () => {
+    for (const cleanup of cleanups.splice(0)) {
+      cleanup();
+    }
+  });
+  document.addEventListener('astro:page-load', bindContactEmail);
+  bindContactEmail();
+</script>

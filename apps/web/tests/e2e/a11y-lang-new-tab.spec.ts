@@ -85,9 +85,10 @@ test.describe('aviso de nova aba nos links externos (#279)', () => {
     await expect(
       page.getByRole('link', { name: 'Instagram (abre em nova aba)', exact: true })
     ).toHaveAttribute('target', '_blank');
-    // O e-mail não abre aba nova e não leva o aviso.
-    await expect(page.getByRole('link', { name: 'Email', exact: true })).not.toHaveAttribute(
-      'target'
-    );
+    // O e-mail não é link (#713): abre a caixinha na página, sem aba nova e sem o aviso.
+    const email = page.locator('[data-contact-link="email"]');
+    await expect(email).toHaveText('Email');
+    await expect(email).not.toHaveAttribute('target');
+    await expect(email).not.toHaveAttribute('href');
   });
 });

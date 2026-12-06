@@ -204,6 +204,10 @@ export type UiStrings = {
     archiveInstagram: string;
     studioInstagram: string;
     email: string;
+    /** Botão de copiar o endereço na caixinha do e-mail (#713) e os avisos dele. */
+    copyEmail: string;
+    emailCopied: string;
+    emailSelected: string;
   };
 };
 
@@ -285,6 +289,9 @@ export const UI: Record<Locale, UiStrings> = {
       archiveInstagram: 'Instagram do archive',
       studioInstagram: 'Instagram do estúdio',
       email: 'Email',
+      copyEmail: 'Copiar',
+      emailCopied: 'Copiado!',
+      emailSelected: 'Endereço selecionado.',
     },
   },
   en: {
@@ -360,6 +367,9 @@ export const UI: Record<Locale, UiStrings> = {
       archiveInstagram: 'Archive Instagram',
       studioInstagram: 'Studio Instagram',
       email: 'Email',
+      copyEmail: 'Copy',
+      emailCopied: 'Copied!',
+      emailSelected: 'Address selected.',
     },
   },
 };

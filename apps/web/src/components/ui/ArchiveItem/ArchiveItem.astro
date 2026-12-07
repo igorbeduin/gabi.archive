@@ -1,7 +1,7 @@
 ---
 import { type ArchiveEntryImage, DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
 import { archiveDateLine, archiveTitleLine } from '../../../lib/archive-label';
-import { ui } from '../../../lib/i18n';
+import { fallbackLang, ui } from '../../../lib/i18n';
 import ResponsiveImage from '../ResponsiveImage/ResponsiveImage.astro';
 
 interface Props {
@@ -23,6 +23,9 @@ interface Props {
   description?: string;
   /** Imagens auxiliares (#417): só o Lightbox as mostra, abaixo da principal. */
   images?: readonly ArchiveEntryImage[];
+  /** O título / a descrição caiu no português na página EN (#758): sai com `lang="pt-BR"`. */
+  titleFallback?: boolean;
+  descriptionFallback?: boolean;
 }
 
 const {
@@ -39,7 +42,11 @@ const {
   fetchpriority,
   description = '',
   images = [],
+  titleFallback = false,
+  descriptionFallback = false,
 } = Astro.props;
+const titleLang = fallbackLang(titleFallback);
+const descriptionLang = fallbackLang(descriptionFallback);
 
 // Figma (#356): cada peça numa caixa 4:5 (~302 × 378 em 1920 × 1080), com a
 // imagem centrada dentro dela. A moldura interna (`__piece`) tem a proporção
@@ -85,9 +92,11 @@ const imagesPayload = images.length
   data-archive-alt={interactive ? alt : undefined}
   data-archive-date={interactive ? dateLine : undefined}
   data-archive-title={interactive ? titleLine : undefined}
+  data-archive-title-lang={interactive ? titleLang : undefined}
   data-archive-width={interactive && width ? String(width) : undefined}
   data-archive-height={interactive && height ? String(height) : undefined}
   data-archive-description={interactive && description ? description : undefined}
+  data-archive-description-lang={interactive && description ? descriptionLang : undefined}
   data-archive-images={interactive ? imagesPayload : undefined}
   style={`--piece-width: ${pieceWidthPct.toFixed(3)}%; --piece-height: ${pieceHeightPct.toFixed(3)}%;`}
 >
@@ -111,7 +120,7 @@ const imagesPayload = images.length
       aria-hidden={interactive ? undefined : 'true'}
     >
       {dateLine && <span class="archive-item__date">{dateLine}</span>}
-      <span class="archive-item__title">{titleLine}</span>
+      <span class="archive-item__title" lang={titleLang}>{titleLine}</span>
     </figcaption>
   </figure>
 </div>

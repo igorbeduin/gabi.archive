@@ -402,3 +402,12 @@ export function navLangOf(key: NavKey, locale: Locale | undefined): 'en' | undef
 export function ui(locale: Locale | undefined): UiStrings {
   return UI[locale ?? DEFAULT_LOCALE] ?? UI[DEFAULT_LOCALE];
 }
+
+/**
+ * `lang` de um texto do banco que caiu no português numa página em outro idioma (#758,
+ * `isLocaleFallback` / `localeFallbacks` do catálogo): `'pt-BR'`, para a hifenização e o leitor de
+ * tela seguirem o português (WCAG 3.1.2). Um texto no idioma da página fica sem `lang` próprio.
+ */
+export function fallbackLang(fallback: boolean): 'pt-BR' | undefined {
+  return fallback ? 'pt-BR' : undefined;
+}

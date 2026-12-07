@@ -4,7 +4,9 @@
  * texto justificado numa caixa de 1400 px numa tela de 1920 (margem esquerda de
  * ~253 px), sobre o fundo da página (#723). A última linha de cada parágrafo, e cada
  * linha da ficha técnica que termina em quebra, fica à esquerda. A hifenização segue o
- * `<html lang>` (pt-BR ou en) e evita os rios de espaço do justificado no celular;
+ * idioma do texto (o `<html lang>`, pt-BR ou en; o `lang="pt-BR"` do título ou dos
+ * parágrafos que caíram no português na página EN, #758) e evita os rios de espaço do
+ * justificado no celular;
  * só os parágrafos hifenizam (o título, em caixa alta, não), e o Safari 16 recebe o
  * `-webkit-hyphens` (#704, ver o `@supports` abaixo). O `text-wrap: pretty` é
  * progressivo: equilibra as últimas linhas onde o navegador o aceita, e os outros o
@@ -16,9 +18,12 @@
 interface Props {
   title?: string;
   text: string;
+  /** `lang="pt-BR"` quando o título / o texto caiu no português na página EN (#758). */
+  titleLang?: 'pt-BR';
+  textLang?: 'pt-BR';
 }
 
-const { title, text } = Astro.props;
+const { title, text, titleLang, textLang } = Astro.props;
 const paragraphs = text
   .split(/\n\s*\n/)
   .map((paragraph) => paragraph.trim())
@@ -26,8 +31,8 @@ const paragraphs = text
 ---
 
 <div class="showcase-text">
-  {title && <h2 class="showcase-text__title">{title}</h2>}
-  {paragraphs.map((paragraph) => <p class="showcase-text__paragraph">{paragraph}</p>)}
+  {title && <h2 class="showcase-text__title" lang={titleLang}>{title}</h2>}
+  {paragraphs.map((paragraph) => <p class="showcase-text__paragraph" lang={textLang}>{paragraph}</p>)}
 </div>
 
 <style lang="scss">

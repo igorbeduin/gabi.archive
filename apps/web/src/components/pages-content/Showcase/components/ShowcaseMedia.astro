@@ -7,6 +7,7 @@ import {
   showcasePairGrow,
   showcaseRows,
 } from '@gabi/catalog';
+import { fallbackLang } from '@lib/i18n';
 import ResponsiveImage from '@ui/ResponsiveImage/ResponsiveImage.astro';
 import ShowcaseText from './ShowcaseText.astro';
 
@@ -16,9 +17,14 @@ interface Props {
   media: ShowcaseItem[];
   /** Título do projeto, no idioma da página: é o alt de toda mídia (#384). */
   title: string;
+  /** Campos que caíram no português na página EN (#758), por caminho em `media` (`media.3.text`). */
+  fallbacks?: ReadonlySet<string>;
 }
 
-const { media, title } = Astro.props;
+const { media, title, fallbacks = new Set<string>() } = Astro.props;
+/** `lang` do campo `field` do item (#758): pelo índice na lista `media` inteira, como no banco. */
+const langOf = (item: ShowcaseItem, field: 'title' | 'text') =>
+  fallbackLang(fallbacks.has(`media.${media.indexOf(item)}.${field}`));
 const items = media.filter(isVisibleShowcaseItem);
 // A primeira mídia da coluna começa no topo da tela e é o LCP do case (ADR 019): sai `eager` com
 // `fetchpriority="high"`; as outras ficam `lazy`.
@@ -31,7 +37,12 @@ const firstMedia = items.find((item) => item.type !== 'text');
     if (head.type === 'text') {
       return (
         <section class="showcase-item showcase-item--text">
-          <ShowcaseText title={head.title} text={head.text} />
+          <ShowcaseText
+            title={head.title}
+            text={head.text}
+            titleLang={langOf(head, 'title')}
+            textLang={langOf(head, 'text')}
+          />
         </section>
       );
     }

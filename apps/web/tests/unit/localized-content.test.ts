@@ -63,6 +63,27 @@ describe('/about reads site.json in the request locale', () => {
   });
 });
 
+describe('/about marks the text that falls back to Portuguese (#758)', () => {
+  it('gives lang="pt-BR" only to what has no English', async () => {
+    const html = await container.renderToString(About, render(bilingual, 'en'));
+    // Manifesto e local traduzidos: sem `lang` próprio; o papel do rodapé (só PT) e os clientes
+    // antigos (string) caem no PT.
+    expect(html).toMatch(
+      /<p class="about-panel__block"[^>]*>\s*<span class="about-panel__line"[^>]*>My work/
+    );
+    expect(html).not.toMatch(/<p class="about-panel__block"[^>]*lang=/);
+    expect(html).toMatch(/<span[^>]*>Brasília, Brazil<\/span>/);
+    expect(html).not.toMatch(/<span[^>]*lang="pt-BR"[^>]*>Brasília, Brazil/);
+    expect(html).toMatch(/<span[^>]*lang="pt-BR"[^>]*>Designer<\/span>/);
+    expect(html).toMatch(new RegExp(`<li[^>]*lang="pt-BR"[^>]*>${stored.about.clients[0]}</li>`));
+  });
+
+  it('adds no lang in Portuguese', async () => {
+    const html = await container.renderToString(About, render(bilingual, 'pt'));
+    expect(html).not.toContain('lang="pt-BR"');
+  });
+});
+
 describe('SeoHead gets site.json in the request locale', () => {
   it('uses the English default description', async () => {
     const withSite = await AstroContainer.create({ astroConfig: { site: 'https://gabi.test' } });

@@ -3,9 +3,14 @@
  * Painel institucional de `/about` (fundo rosa). Conteúdo em `site.json`
  * no banco de mídia (ADR 010) — prancha 03 / M6-05.
  */
-import { localizeDocument, type SiteConfig } from '@gabi/catalog';
+import {
+  localeFallbacks,
+  localizeDocument,
+  SITE_LOCALIZED_PATHS,
+  type SiteConfig,
+} from '@gabi/catalog';
 import { clientColumns } from '@lib/about-clients';
-import { navLangOf, ui } from '@lib/i18n';
+import { fallbackLang, navLangOf, ui } from '@lib/i18n';
 import DynamicTitle from '../../ui/DynamicTitle/DynamicTitle.astro';
 
 interface Props {
@@ -14,6 +19,9 @@ interface Props {
 }
 
 const { about } = localizeDocument(Astro.props.site, Astro.locals.locale);
+// O que caiu no português na página EN (#758) sai com `lang="pt-BR"`, pelo caminho no `site.json`.
+const fallbacks = localeFallbacks(Astro.props.site, Astro.locals.locale, SITE_LOCALIZED_PATHS);
+const langAt = (path: string) => fallbackLang(fallbacks.has(path));
 const t = ui(Astro.locals.locale);
 ---
 
@@ -21,15 +29,18 @@ const t = ui(Astro.locals.locale);
   <h1 class="visually-hidden" lang={navLangOf('about', Astro.locals.locale)}>{t.nav.about.label}</h1>
 
   <div class="about-panel__manifesto">
-    {about.manifesto.map((block) =>
+    {about.manifesto.map((block, index) =>
       block.kind === 'staggered' ? (
-        <p class="about-panel__block about-panel__block--staggered">
+        <p
+          class="about-panel__block about-panel__block--staggered"
+          lang={langAt(`about.manifesto.${index}.lines`)}
+        >
           {block.lines.map((line) => (
             <span class="about-panel__stagger-line">{line}</span>
           ))}
         </p>
       ) : (
-        <p class="about-panel__block">
+        <p class="about-panel__block" lang={langAt(`about.manifesto.${index}.lines`)}>
           {block.lines.map((line) => (
             <span class="about-panel__line">{line}</span>
           ))}
@@ -46,8 +57,8 @@ const t = ui(Astro.locals.locale);
   >
     <DynamicTitle text={t.about.clients} tag="h2" size="2xl" class="about-panel__heading" />
     <ul class="about-panel__list">
-      {about.clients.map((client) => (
-        <li>{client}</li>
+      {about.clients.map((client, index) => (
+        <li lang={langAt(`about.clients.${index}`)}>{client}</li>
       ))}
     </ul>
   </div>
@@ -56,8 +67,8 @@ const t = ui(Astro.locals.locale);
     <div class="about-panel__branding">
       <DynamicTitle text="Branding" tag="h2" size="2xl" class="about-panel__heading" />
       <ul class="about-panel__list">
-        {about.branding.map((entry) => (
-          <li>{entry}</li>
+        {about.branding.map((entry, index) => (
+          <li lang={langAt(`about.branding.${index}`)}>{entry}</li>
         ))}
       </ul>
     </div>
@@ -71,11 +82,11 @@ const t = ui(Astro.locals.locale);
         class="about-panel__heading about-panel__heading--stacked"
       />
       <ul class="about-panel__jobs">
-        {about.trajectory.map((job) => (
+        {about.trajectory.map((job, index) => (
           <li class="about-panel__job">
-            <span class="about-panel__job-title">{job.title}</span>
-            <span class="about-panel__job-meta">{job.period}</span>
-            {job.role && <span class="about-panel__job-meta">{job.role}</span>}
+            <span class="about-panel__job-title" lang={langAt(`about.trajectory.${index}.title`)}>{job.title}</span>
+            <span class="about-panel__job-meta" lang={langAt(`about.trajectory.${index}.period`)}>{job.period}</span>
+            {job.role && <span class="about-panel__job-meta" lang={langAt(`about.trajectory.${index}.role`)}>{job.role}</span>}
           </li>
         ))}
       </ul>
@@ -83,8 +94,8 @@ const t = ui(Astro.locals.locale);
   </div>
 
   <footer class="about-panel__footer">
-    <span>{about.footer.location}</span>
-    <span>{about.footer.role}</span>
+    <span lang={langAt('about.footer.location')}>{about.footer.location}</span>
+    <span lang={langAt('about.footer.role')}>{about.footer.role}</span>
   </footer>
 </section>
 

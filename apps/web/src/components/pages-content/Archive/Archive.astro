@@ -49,6 +49,8 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
             width={item.width}
             height={item.height}
             description={item.description}
+            titleFallback={item.titleFallback}
+            descriptionFallback={item.descriptionFallback}
             images={item.images}
             loading={index < 2 ? 'eager' : 'lazy'}
             fetchpriority={index < 2 ? 'high' : undefined}
@@ -68,6 +70,8 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
             width={item.width}
             height={item.height}
             description={item.description}
+            titleFallback={item.titleFallback}
+            descriptionFallback={item.descriptionFallback}
             images={item.images}
             loading={index < 2 ? 'eager' : 'lazy'}
             fetchpriority={index < 2 ? 'high' : undefined}

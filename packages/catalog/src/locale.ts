@@ -66,6 +66,26 @@ export function localize<T>(value: Localized<T>, locale: Locale): T {
 }
 
 /**
+ * Whether `localize(value, locale)` shows Portuguese on a page in another locale (#758): `en`
+ * absent or empty, or a plain value, which ADR 013 reads as Portuguese only. The content does not
+ * change; the page only marks that text with `lang="pt-BR"`, so hyphenation and screen readers
+ * follow Portuguese (WCAG 3.1.2). An empty value shows nothing and is never a fallback.
+ */
+export function isLocaleFallback(
+  value: Localized<unknown> | null | undefined,
+  locale: Locale
+): boolean {
+  if (locale === DEFAULT_LOCALE || isBlank(value)) {
+    return false;
+  }
+  if (isLocalizedObject(value as Localized<unknown>)) {
+    const { pt, en } = value as LocalizedObject<unknown>;
+    return isBlank(en) && !isBlank(pt);
+  }
+  return typeof value === 'string' || Array.isArray(value);
+}
+
+/**
  * Writes one locale and keeps the other. A plain value stays plain while only
  * `pt` is edited, so documents nobody translated keep their current shape.
  */
@@ -103,6 +123,59 @@ export type Resolved<T> =
  */
 export function localizeDocument<T>(document: T, locale: Locale): Resolved<T> {
   return mapLocalized(document, (value) => localize(value, locale)) as Resolved<T>;
+}
+
+/**
+ * The fields of `document` that `localizeDocument(document, locale)` shows in Portuguese on a page
+ * in another locale (#758), as dotted paths with the real index or key in place of each `*` of
+ * `paths` (`media.3.text`, `about.clients.0`). Empty in `pt`. A plain value cannot be told apart
+ * from any other string by its shape, so this needs the map of the translatable fields.
+ */
+export function localeFallbacks(
+  document: unknown,
+  locale: Locale,
+  paths: LocalizedPaths
+): ReadonlySet<string> {
+  const found = new Set<string>();
+  if (locale === DEFAULT_LOCALE) {
+    return found;
+  }
+  const visit = (node: unknown, segments: string[], at: string[]) => {
+    if (node == null) {
+      return;
+    }
+    const [head, ...rest] = segments;
+    if (head === undefined) {
+      if (isLocaleFallback(node as Localized<unknown>, locale)) {
+        found.add(at.join('.'));
+      }
+      return;
+    }
+    for (const [key, child] of pathChildren(node, head)) {
+      visit(child, rest, [...at, key]);
+    }
+  };
+  for (const path of paths) {
+    visit(document, path.split('.'), []);
+  }
+  return found;
+}
+
+/**
+ * The children of `node` that the path segment `head` walks, as `[key, child]`: every element or
+ * value for `*`, the one at `head` otherwise (none on a leaf or when it is absent).
+ */
+function pathChildren(node: unknown, head: string): [string, unknown][] {
+  if (typeof node !== 'object' || node === null) {
+    return [];
+  }
+  if (head === '*') {
+    return Object.entries(node);
+  }
+  if (Array.isArray(node) || !(head in node)) {
+    return [];
+  }
+  return [[head, (node as Record<string, unknown>)[head]]];
 }
 
 /**

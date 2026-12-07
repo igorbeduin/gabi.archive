@@ -1,5 +1,5 @@
 import { isSrcsetSafeMediaKey } from './db-paths';
-import { DEFAULT_LOCALE, type Locale, localize } from './locale.ts';
+import { DEFAULT_LOCALE, isLocaleFallback, type Locale, localize } from './locale.ts';
 import { resolveMediaUrl } from './resolve-url';
 import type {
   ArchiveImage,
@@ -37,6 +37,12 @@ export type ArchiveEntry = {
   formats: readonly ImageFormat[];
   /** Descrição da peça no idioma pedido (#417); vazia quando a peça não tem. */
   description: string;
+  /**
+   * O título e a descrição caíram no português numa página em outro idioma (#758,
+   * `isLocaleFallback`): a página os marca com `lang="pt-BR"`.
+   */
+  titleFallback: boolean;
+  descriptionFallback: boolean;
   /** Imagens auxiliares, na ordem do catálogo (#417). O alt delas é o título. */
   images: ArchiveEntryImage[];
 };
@@ -94,6 +100,8 @@ export function listArchiveEntries(
       ext: item.ext,
       formats: archiveFormatsOf(item),
       description: item.description ? localize(item.description, locale) : '',
+      titleFallback: isLocaleFallback(item.title, locale),
+      descriptionFallback: isLocaleFallback(item.description, locale),
       images: (item.images ?? []).map((image) => archiveEntryImage(image, baseUrl)),
     };
   });

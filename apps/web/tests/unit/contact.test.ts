@@ -1,4 +1,9 @@
-import { type ContactInfo, localizeDocument } from '@gabi/catalog';
+import {
+  type ContactInfo,
+  localeFallbacks,
+  localizeDocument,
+  SITE_LOCALIZED_PATHS,
+} from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import { type ContactLink, contactLinks } from '../../src/lib/contact';
 import { UI } from '../../src/lib/i18n';
@@ -154,6 +159,23 @@ describe('contactLinks', () => {
           ])
         ).toEqual([['Escreva', 'gabi@example.com']]);
       }
+    });
+
+    it('o rótulo do admin que caiu no PT na página EN sai com lang="pt-BR" (#758)', () => {
+      const withLang = (locale: 'pt' | 'en') =>
+        contactLinks(
+          localizeDocument(labeled, locale),
+          UI[locale].contactPage,
+          localeFallbacks({ contact: labeled }, locale, SITE_LOCALIZED_PATHS)
+        ).map((link) => [link.key, link.lang]);
+      // Só o @ (só PT) cai no PT; o traduzido e os padrões do EN ficam sem `lang` próprio.
+      expect(withLang('en')).toEqual([
+        ['instagram', 'pt-BR'],
+        ['archiveInstagram', undefined],
+        ['studioInstagram', undefined],
+        ['email', undefined],
+      ]);
+      expect(withLang('pt').every(([, lang]) => lang === undefined)).toBe(true);
     });
 
     it('rótulo sem o link não vira link', () => {

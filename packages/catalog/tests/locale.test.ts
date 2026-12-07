@@ -3,15 +3,18 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  isLocaleFallback,
   LocalizedLinesSchema,
   LocalizedTextSchema,
   listArchiveEntries,
+  localeFallbacks,
   localize,
   localizeDocument,
   normalizeLocalized,
   parseArchiveManifest,
   parseShowcaseCase,
   parseSiteConfig,
+  SHOWCASE_LOCALIZED_PATHS,
   SITE_LOCALIZED_PATHS,
   setLocalized,
   toLocale,
@@ -208,5 +211,104 @@ describe('locale migration', () => {
       generatedAt: '2026-10-21T00:00:00Z',
     });
     expect(index.projects[0].title).toBe('Langart PT');
+  });
+});
+
+/** #758 — na página EN, o texto que cai no PT é marcado com `lang="pt-BR"`; o conteúdo não muda. */
+describe('isLocaleFallback', () => {
+  it('is true when en is absent or empty, or the value is the legacy plain one', () => {
+    expect(isLocaleFallback({ pt: 'Flor' }, 'en')).toBe(true);
+    expect(isLocaleFallback({ pt: 'Flor', en: '' }, 'en')).toBe(true);
+    expect(isLocaleFallback({ pt: ['a'], en: [] }, 'en')).toBe(true);
+    expect(isLocaleFallback('Flor', 'en')).toBe(true);
+    expect(isLocaleFallback(['a', 'b'], 'en')).toBe(true);
+  });
+
+  it('is false for a translated value, in pt, and for an empty value', () => {
+    expect(isLocaleFallback({ pt: 'Flor', en: 'Flower' }, 'en')).toBe(false);
+    expect(isLocaleFallback({ pt: 'Flor' }, 'pt')).toBe(false);
+    expect(isLocaleFallback('Flor', 'pt')).toBe(false);
+    expect(isLocaleFallback('', 'en')).toBe(false);
+    expect(isLocaleFallback({ pt: '', en: '' }, 'en')).toBe(false);
+    expect(isLocaleFallback(undefined, 'en')).toBe(false);
+    expect(isLocaleFallback(null, 'en')).toBe(false);
+  });
+});
+
+describe('localeFallbacks', () => {
+  const showcase = parseShowcaseCase({
+    title: 'Langart',
+    slug: 'langart',
+    category: 'branding',
+    description: { pt: 'Descrição', en: 'Description' },
+    media: [
+      { type: 'image', src: 'showcase/langart-01.jpg' },
+      { type: 'text', text: { pt: 'Texto', en: 'Text' } },
+      { type: 'text', title: { pt: 'FICHA TÉCNICA', en: 'CREDITS' }, text: { pt: 'Direção' } },
+      { type: 'text', text: 'Texto antigo' },
+    ],
+  });
+
+  it('lists the fields shown in Portuguese, with the real index of each list item', () => {
+    expect([...localeFallbacks(showcase, 'en', SHOWCASE_LOCALIZED_PATHS)].sort()).toEqual([
+      'media.2.text',
+      'media.3.text',
+      'title',
+    ]);
+  });
+
+  it('is empty in pt and does not change the content localizeDocument shows', () => {
+    expect(localeFallbacks(showcase, 'pt', SHOWCASE_LOCALIZED_PATHS).size).toBe(0);
+    const before = JSON.stringify(localizeDocument(showcase, 'en'));
+    localeFallbacks(showcase, 'en', SHOWCASE_LOCALIZED_PATHS);
+    expect(JSON.stringify(localizeDocument(showcase, 'en'))).toBe(before);
+  });
+
+  it('walks lists, records and optional fields of site.json', () => {
+    const site = parseSiteConfig(fixture('site.json'));
+    const fallbacks = localeFallbacks(
+      {
+        ...site,
+        about: {
+          ...site.about,
+          manifesto: [{ kind: 'paragraph', lines: { pt: ['Linha'], en: ['Line'] } }],
+          clients: [{ pt: 'Cliente', en: 'Client' }, 'Outro cliente'],
+          trajectory: [{ title: 'FSB', period: { pt: '2021-agora', en: '2021-now' }, role: null }],
+        },
+      },
+      'en',
+      SITE_LOCALIZED_PATHS
+    );
+    expect(fallbacks.has('about.manifesto.0.lines')).toBe(false);
+    expect(fallbacks.has('about.clients.0')).toBe(false);
+    expect(fallbacks.has('about.clients.1')).toBe(true);
+    expect(fallbacks.has('about.trajectory.0.title')).toBe(true);
+    expect(fallbacks.has('about.trajectory.0.period')).toBe(false);
+    expect(fallbacks.has('about.trajectory.0.role')).toBe(false);
+  });
+
+  it('marks the archive entries whose title or description falls back', () => {
+    const archive = parseArchiveManifest({
+      version: 1,
+      catalog: 'archive',
+      order: ['a', 'b'],
+      items: {
+        a: { id: 'a', key: 'archive/a', title: 'Cartaz', date: '2026', width: 1, height: 1 },
+        b: {
+          id: 'b',
+          key: 'archive/b',
+          title: { pt: 'Flor', en: 'Flower' },
+          description: { pt: 'Uma flor.' },
+          date: '2026',
+          width: 1,
+          height: 1,
+        },
+      },
+    });
+    const [a, b] = listArchiveEntries(archive, 'https://m.test', 'en');
+    expect([a.titleFallback, a.descriptionFallback]).toEqual([true, false]);
+    expect([b.titleFallback, b.descriptionFallback]).toEqual([false, true]);
+    const pt = listArchiveEntries(archive, 'https://m.test', 'pt');
+    expect(pt.every((entry) => !entry.titleFallback && !entry.descriptionFallback)).toBe(true);
   });
 });

@@ -12,16 +12,22 @@
  * ordem do Tab depois da raiz.
  */
 import type { DirectoryEntry, ResolvedShowcaseCase } from '@gabi/catalog';
+import { fallbackLang } from '@lib/i18n';
 import ShowcaseCaseNav from './components/ShowcaseCaseNav.astro';
 import ShowcaseMedia from './components/ShowcaseMedia.astro';
 
 interface Props {
   caseData: ResolvedShowcaseCase;
+  /**
+   * Os campos do case que caíram no português na página EN (#758), como o `localeFallbacks` os
+   * devolve (`title`, `media.3.text`): cada um sai com `lang="pt-BR"`.
+   */
+  fallbacks?: ReadonlySet<string>;
   /** Os cases da lista da categoria do case (#724), lidos pela página antes da resposta. */
   listEntries: DirectoryEntry[];
 }
 
-const { caseData, listEntries } = Astro.props;
+const { caseData, fallbacks = new Set<string>(), listEntries } = Astro.props;
 ---
 
 <div class="showcase-layout" tabindex="0" role="region" aria-label={caseData.title}>
@@ -31,10 +37,10 @@ const { caseData, listEntries } = Astro.props;
     de headings / leitores de tela (item 7.15); a decisão de um título
     discreto sobre a primeira mídia continua com a Gabi.
   */}
-  <h1 class="visually-hidden">{caseData.title}</h1>
+  <h1 class="visually-hidden" lang={fallbackLang(fallbacks.has('title'))}>{caseData.title}</h1>
 
   <div class="showcase-layout__items">
-    <ShowcaseMedia media={caseData.media} title={caseData.title} />
+    <ShowcaseMedia media={caseData.media} title={caseData.title} fallbacks={fallbacks} />
     {/* Último bloco da coluna, depois do mesmo vão (#724, ADR 019): os outros cases da lista. */}
     <ShowcaseCaseNav caseData={caseData} entries={listEntries} />
   </div>

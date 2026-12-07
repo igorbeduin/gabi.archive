@@ -53,6 +53,7 @@ export {
 export {
   DEFAULT_LOCALE,
   isLocale,
+  isLocaleFallback,
   isLocalizedObject,
   LOCALES,
   type Locale,
@@ -63,6 +64,7 @@ export {
   type LocalizedPaths,
   type LocalizedText,
   LocalizedTextSchema,
+  localeFallbacks,
   localize,
   localizeDocument,
   localized,

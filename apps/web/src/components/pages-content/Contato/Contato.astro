@@ -15,7 +15,12 @@
  * caixinha aberta não cabe embaixo, sobe a lista (e, no celular, o título) o necessário; se nem assim
  * couber, liga a rolagem do card só nesse estado e leva a caixinha à vista.
  */
-import { localizeDocument, type SiteConfig } from '@gabi/catalog';
+import {
+  localeFallbacks,
+  localizeDocument,
+  SITE_LOCALIZED_PATHS,
+  type SiteConfig,
+} from '@gabi/catalog';
 import { contactLinks } from '@lib/contact';
 import { contactLinksLayout, labelFit, narrowLinkOffsets } from '@lib/contact-layout';
 import { englishLangIn, ui } from '@lib/i18n';
@@ -28,7 +33,12 @@ interface Props {
 const { contact } = localizeDocument(Astro.props.site, Astro.locals.locale);
 const strings = ui(Astro.locals.locale);
 const t = strings.contactPage;
-const links = contactLinks(contact, t);
+// Rótulos do admin que caíram no português na página EN saem com `lang="pt-BR"` (#758).
+const links = contactLinks(
+  contact,
+  t,
+  localeFallbacks(Astro.props.site, Astro.locals.locale, SITE_LOCALIZED_PATHS)
+);
 const layout = contactLinksLayout(
   links.length,
   links.map((link) => link.label)
@@ -77,7 +87,7 @@ const itemStyle = (i: number, label: string) => {
               >
                 <path d="M0 -37L8.31 -11.43L35.19 -11.43L13.44 4.37L21.75 29.93L0 14.13L-21.75 29.93L-13.44 4.37L-35.19 -11.43L-8.31 -11.43Z" />
               </svg>
-              <span class="contato-card__label">{link.label}</span>
+              <span class="contato-card__label" lang={link.lang}>{link.label}</span>
             </Fragment>
           );
           return (

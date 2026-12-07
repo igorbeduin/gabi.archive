@@ -450,7 +450,10 @@ const t = ui(Astro.locals.locale);
     alt: string;
     dateLine: string;
     titleLine: string;
+    /** `lang` do título / da descrição que caiu no português na página EN (#758); vazio = nenhum. */
+    titleLang: string;
     description: string;
+    descriptionLang: string;
     images: ImagePayload[];
   };
 
@@ -512,9 +515,11 @@ const t = ui(Astro.locals.locale);
       alt: el.dataset.archiveAlt || '',
       dateLine: el.dataset.archiveDate || '',
       titleLine: el.dataset.archiveTitle || '',
+      titleLang: el.dataset.archiveTitleLang || '',
       width: widthRaw ? Number(widthRaw) : undefined,
       height: heightRaw ? Number(heightRaw) : undefined,
       description: el.dataset.archiveDescription || '',
+      descriptionLang: el.dataset.archiveDescriptionLang || '',
       images: parseImages(el.dataset.archiveImages),
     };
   }
@@ -571,6 +576,15 @@ const t = ui(Astro.locals.locale);
     }
   }
 
+  /**
+   * O `lang` da peça anterior não fica (#758): sem fallback, o texto segue o `<html lang>`. Só o
+   * `pt-BR` do fallback vale; qualquer outro valor no atributo de dados tira o `lang`.
+   */
+  function setLang(el: HTMLElement, lang: string) {
+    if (lang === 'pt-BR') el.lang = lang;
+    else el.removeAttribute('lang');
+  }
+
   function fillCaption(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
     const dateEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-date]');
     const titleEl = dialog.querySelector<HTMLElement>('[data-archive-lightbox-title]');
@@ -580,11 +594,15 @@ const t = ui(Astro.locals.locale);
       dateEl.textContent = payload.dateLine;
       dateEl.hidden = payload.dateLine === '';
     }
-    if (titleEl) titleEl.textContent = payload.titleLine;
+    if (titleEl) {
+      titleEl.textContent = payload.titleLine;
+      setLang(titleEl, payload.titleLang);
+    }
     if (descriptionEl) {
       // Só texto (ADR 016): a descrição do banco nunca vira HTML.
       descriptionEl.textContent = payload.description;
       descriptionEl.hidden = payload.description === '';
+      setLang(descriptionEl, payload.descriptionLang);
     }
   }
 

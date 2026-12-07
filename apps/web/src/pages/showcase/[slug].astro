@@ -1,8 +1,10 @@
 ---
 import {
   isShowcaseMedia,
+  localeFallbacks,
   localizeDocument,
   resolveMediaUrl,
+  SHOWCASE_LOCALIZED_PATHS,
   showcaseSeoDescription,
 } from '@gabi/catalog';
 import { listDirectoryEntries } from '@gabi/catalog/fetch';
@@ -15,6 +17,8 @@ if (!stored) {
   return Astro.rewrite('/404');
 }
 const caseData = localizeDocument(stored, Astro.locals.locale);
+// Os textos que caíram no português na página EN (#758): o Showcase os marca com `lang`.
+const fallbacks = localeFallbacks(stored, Astro.locals.locale, SHOWCASE_LOCALIZED_PATHS);
 // Leituras do banco aqui, não em componente (ADR 011, #742).
 const [listManifest, site] = await Promise.all([
   Astro.locals.db.catalog(caseData.category),
@@ -36,5 +40,5 @@ const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
   navSection={caseData.category}
   preconnectMedia
 >
-  <Showcase caseData={caseData} listEntries={listEntries} />
+  <Showcase caseData={caseData} fallbacks={fallbacks} listEntries={listEntries} />
 </Layout>

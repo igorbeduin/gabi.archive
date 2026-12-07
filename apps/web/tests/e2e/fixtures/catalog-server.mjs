@@ -4,7 +4,8 @@
 // testes. Node puro, sem dependência; só GET e HEAD, só arquivos de dentro do mirror. As exceções são
 // o case inválido do `invalid-case.mjs` (#475), que não existe no mirror, e a troca dos contatos do
 // `site.json` do `contact-links.mjs` (#627), que só o projeto `contato-variants` liga e desliga, e o
-// documento inválido do `invalid-document.mjs` (#742), que só o projeto `db-invalid-pages` liga.
+// documento inválido do `invalid-document.mjs` (#742), que só o projeto `db-invalid-pages` liga, e
+// as cores do `site-colors.mjs` (#748), que só o projeto `site-colors` liga.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize, sep } from 'node:path';
@@ -24,6 +25,7 @@ import {
   INVALID_DOCUMENT_PATH,
   invalidDocument,
 } from './invalid-document.mjs';
+import { SITE_COLORS_PATH, withSiteColors } from './site-colors.mjs';
 
 const CATALOG_PORT = 4399;
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..', '..', 'packages', 'catalog', 'db');
@@ -38,10 +40,14 @@ let contactLinks = null;
 /** Documento servido inválido (#742, `invalid-document.mjs`); `null` = nenhum. */
 let invalidDocumentPath = null;
 
+/** Cores do teste no `site.json` (#748, `site-colors.mjs`). */
+let siteColors = false;
+
 /** Trocas do fixture que as specs em série ligam e desligam (#627, #742). */
 const FIXTURE_SWITCHES = new Map([
   [CONTACT_LINKS_PATH, switchContactLinks],
   [INVALID_DOCUMENT_PATH, switchInvalidDocument],
+  [SITE_COLORS_PATH, switchSiteColors],
 ]);
 
 createServer(async (req, res) => {
@@ -96,8 +102,12 @@ function documentBody(documentPath, raw) {
   if (documentPath === 'db.json') {
     return JSON.stringify(withInvalidCase(JSON.parse(raw.toString('utf8'))));
   }
-  if (documentPath === 'site.json' && contactLinks !== null) {
-    return JSON.stringify(withContacts(JSON.parse(raw.toString('utf8')), contactLinks));
+  if (documentPath === 'site.json' && (contactLinks !== null || siteColors)) {
+    let site = JSON.parse(raw.toString('utf8'));
+    if (contactLinks !== null) {
+      site = withContacts(site, contactLinks);
+    }
+    return JSON.stringify(siteColors ? withSiteColors(site) : site);
   }
   return raw;
 }
@@ -152,6 +162,17 @@ function switchInvalidDocument(params, res) {
     return;
   }
   invalidDocumentPath = documentPath;
+  res.writeHead(204).end();
+}
+
+/** `?on=1` liga as cores do teste no `site.json`; sem `on`, volta ao fixture. */
+function switchSiteColors(params, res) {
+  const on = params.get('on');
+  if (on !== null && on !== '1') {
+    res.writeHead(400).end();
+    return;
+  }
+  siteColors = on === '1';
   res.writeHead(204).end();
 }
 

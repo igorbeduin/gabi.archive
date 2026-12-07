@@ -52,8 +52,9 @@ const groups: { id: string; label: string; items: NavItem[] }[] = [
 const isActive = (item: NavItem): boolean =>
   path === item.href || (item.alsoActiveOn ?? []).includes(path);
 
-// Rótulo "adesivo" (#541): a inicial vai num `<span>` próprio para sair na PF Pixel Script
-// (`::first-letter` não vale dentro do flex do link). O nome acessível continua o rótulo inteiro.
+// Rótulo do menu (#541; preto e sem halo desde a #748): a inicial vai num `<span>` próprio para sair
+// na PF Pixel Script (`::first-letter` não vale dentro do flex do link). O nome acessível continua
+// o rótulo inteiro.
 const initialOf = (label: string): [string, string] => [label.slice(0, 1), label.slice(1)];
 ---
 

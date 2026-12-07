@@ -106,7 +106,7 @@ if (defaults.width != null) {
       <input
         type="color"
         data-home-section-bg
-        value={defaults.background}
+        value={defaults.background.startsWith('#') ? defaults.background : undefined}
         aria-label={`Contraste da seção ${labels[id]}`}
       />
     </label>

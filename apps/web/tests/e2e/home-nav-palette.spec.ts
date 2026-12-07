@@ -90,4 +90,42 @@ test.describe('menu da Home: paleta da Gabi (#702)', () => {
     await page.goto('/colagens');
     await expect(page.locator('[data-colagens-tray]').first()).toHaveCSS('border-top-color', PINK);
   });
+
+  test('a barra do Lightbox deriva os tons do rosa e, no padrão, dá os hex de antes (#748)', async ({
+    page,
+  }) => {
+    await page.goto('/archive');
+    // Cada `--sb-*` é `oklch(from var(--nav-about) …)`: o canvas converte para sRGB.
+    const tones = await page.locator('.archive-lightbox__images').evaluate((el) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      const style = getComputedStyle(el);
+      return ['--sb-track', '--sb-dark', '--sb-inner', '--sb-ff'].map((name) => {
+        const probe = document.createElement('span');
+        probe.style.color = style.getPropertyValue(name).trim();
+        el.appendChild(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        context?.clearRect(0, 0, 1, 1);
+        if (context) {
+          context.fillStyle = color;
+          context.fillRect(0, 0, 1, 1);
+        }
+        return [...(context?.getImageData(0, 0, 1, 1).data ?? [])].slice(0, 3);
+      });
+    });
+    const before = [
+      [255, 233, 251], // #ffe9fb trilho
+      [176, 79, 151], // #b04f97 bisel escuro
+      [224, 138, 203], // #e08acb sombra do polegar
+      [255, 143, 224], // #ff8fe0 polegar do Firefox
+    ];
+    tones.forEach((rgb, i) => {
+      rgb.forEach((channel, c) => {
+        expect(Math.abs(channel - before[i][c]), `tom ${i}: ${rgb}`).toBeLessThanOrEqual(4);
+      });
+    });
+  });
 });

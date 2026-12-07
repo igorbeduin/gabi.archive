@@ -1,7 +1,7 @@
 @use 'variables' as *;
 @use 'typography' as *;
 
-// X rosa de fechar (#423): o quadrado `$color-bg-pink` da Lightbox do Acervo
+// X rosa de fechar (#423): o quadrado `$color-pink` da Lightbox do Acervo
 // (Figma), com o "x" em fonte pixelada. É o único filho do botão (um `<span
 // aria-hidden="true">x</span>`), que esmaece no hover para mostrar que é um
 // botão (#272), só onde há hover de verdade (sem hover preso no toque).
@@ -13,7 +13,7 @@
   padding: 0;
   border: none;
   border-radius: $archive-label-radius;
-  background: $color-bg-pink;
+  background: $color-pink;
   color: $color-text-dark;
   cursor: pointer;
   display: grid;

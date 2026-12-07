@@ -4,10 +4,7 @@
 // Só o admin usa estes tokens. Onde o site já tem a cor, ela vem de
 // `packages/styles/_variables.scss`, que aqui é só lido: nada nele muda.
 // Regras de uso em `apps/admin/DESIGN.md`. O teste
-// `tests/unit/admin-contrast.test.ts` mede o contraste dos pares de texto e confere as cores de
-// seção contra o menu da Home do site.
-@use 'sass:math';
-@use 'sass:string';
+// `tests/unit/admin-contrast.test.ts` mede o contraste dos pares de texto.
 @use '../../../../packages/styles/variables' as base;
 
 // --- Superfícies ---
@@ -18,32 +15,15 @@ $admin-backdrop:   rgba(26, 26, 26, 0.45); // fundo atrás do modal (#379)
 // Preto do "contato.exe" do site: fundo do Salvar e do toast (#541).
 $admin-ink:        base.$color-bg-dark;    // #0a0a0a
 
-// --- Cor por seção (#541) ---
-// O halo de cada item do menu da Home do site (`haloColor` em `apps/web/src/lib/home-nav.ts`), lido
-// dos tokens `$color-nav-<chave>` da paleta (#702); o sufixo é a chave do item lá. A Música não tem
-// item no site e usa o `contato`. O neutro (Limpeza, Métricas) não vem do site: é o cinza do
-// protótipo aprovado.
-$admin-section-about:     base.$color-nav-about;     // Sobre e contato (rosa)
-$admin-section-archive:   base.$color-nav-archive;   // Acervo (lilás)
-$admin-section-colagens:  base.$color-nav-colagens;  // Colagens (rosa lavado)
-$admin-section-branding:  base.$color-nav-branding;  // Branding (roxinho)
-$admin-section-trabalhos: base.$color-nav-trabalhos; // Trabalhos e o case (verde escuro)
-$admin-section-contato:   base.$color-nav-contato;   // Música (verde clarinho)
-$admin-section-neutral:   #c9c9c4;         // Limpeza e Métricas
+// --- Seções sem cor (#748) ---
+// Dentro do painel, as seções (os rótulos do menu, o título da tela e as abas) ficam pretas e sem
+// halo (decisão do dono, 06/12/2026): saem a cor por seção da #541, que seguia o menu da Home do
+// site, e o halo dos rótulos. As cores do menu do site agora se editam no `/admin/site` e não
+// tingem o painel. O hover e a seleção das linhas, a barra de seleção em lote e a fita do modal
+// levam este cinza neutro (o que era o da Limpeza).
+$admin-tint: #c9c9c4;
 
-// Tela (`data-section` do `<body>`, vindo da rota em `src/lib/admin-section.ts`) ou item do menu
-// (`data-nav`) → cor. O item Métricas (`metrics`) leva a cor da Limpeza (`dashboard.scss`).
-$admin-sections: (
-  archive: $admin-section-archive,
-  colagens: $admin-section-colagens,
-  branding: $admin-section-branding,
-  trabalhos: $admin-section-trabalhos,
-  music: $admin-section-contato,
-  site: $admin-section-about,
-  limpeza: $admin-section-neutral,
-);
-
-// Quanto da cor da seção entra na mistura (`color-mix`).
+// Quanto do cinza neutro entra na mistura (`color-mix`).
 $admin-mix-row-hover:    14%;              // linha da tabela em hover, sobre a folha
 $admin-mix-row-selected: 38%;              // linha aberta no modal ou marcada, sobre a folha
 $admin-mix-bulk:         35%;              // barra de seleção em lote, sobre a folha
@@ -75,32 +55,6 @@ $admin-shadow-sheet: 0 2px 4px rgba(0, 0, 0, 0.15), 8px 12px 0 rgba(0, 0, 0, 0.1
 $admin-shadow-photo: 0 0 0 2px #ffffff, 1px 2px 3px rgba(0, 0, 0, 0.25);            // miniatura colada
 $admin-tape-width:  120px;
 $admin-tape-height: 28px;
-
-// --- Adesivo (#541) ---
-// O efeito do `HaloTitle` do site em CSS: um anel de 16 sombras sem desfoque em volta do glifo e
-// um desfoque curto por cima. As sombras saem sem cor, e valem a `color` do elemento: o adesivo põe
-// a cor da seção em `color` e pinta o glifo com `-webkit-text-fill-color: $admin-text` (mixin
-// `admin-sticker` do `dashboard.scss`). Assim a cor não se repete 17 vezes em cada adesivo, e a
-// lista sai sem espaços e com uma casa decimal (o minificador não mexe nela): orçamento de CSS.
-$admin-halo-nav:   5px;
-$admin-halo-title: 7px;
-
-@function admin-halo($r) {
-  $shadows: '';
-  @for $i from 0 to 16 {
-    $angle: $i * 22.5deg;
-    $shadows: '#{$shadows}#{admin-halo-offset(math.cos($angle) * $r)} #{admin-halo-offset(math.sin($angle) * $r)} 0,';
-  }
-  @return string.unquote('#{$shadows}0 0 #{$r * 0.8}');
-}
-
-@function admin-halo-offset($value) {
-  $tenths: math.round(math.div($value, 1px) * 10);
-  @if $tenths == 0 {
-    @return 0;
-  }
-  @return math.div($tenths, 10) * 1px;
-}
 
 // --- Menu ---
 $admin-brand-width:         132px;         // logo "Gabi" de pérolas

@@ -17,7 +17,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const adminSrc = path.resolve(here, '../../src');
 const stylesDir = path.join(adminSrc, 'styles');
 const sharedVariables = path.resolve(here, '../../../../packages/styles/_variables.scss');
-const homeNav = path.resolve(here, '../../../web/src/lib/home-nav.ts');
 
 const read = (file: string): string => readFileSync(file, 'utf8');
 
@@ -190,11 +189,6 @@ function rules(scss: string): Rule[] {
 
 const FORCED_COLORS = '@media (forced-colors: active)';
 
-/** O glifo do adesivo devolvido à `color` (a do sistema) em cores forçadas (#541). */
-const isForcedGlyphReset = (rule: Rule): boolean =>
-  rule.atRule === FORCED_COLORS &&
-  rule.props.get('-webkit-text-fill-color')?.toLowerCase() === 'currentcolor';
-
 /** O arquivo de tokens: o único lugar com cor literal; fica fora das folhas medidas. */
 const TOKENS_FILE = 'styles/_admin-tokens.scss';
 
@@ -346,9 +340,6 @@ function mixPercent(name: string): number {
   return Number.parseInt(raw, 10);
 }
 
-/** Cores de seção do admin: `$admin-section-<chave do home-nav.ts>`. */
-const SECTION_TOKENS = [...adminTokens.keys()].filter((name) => name.startsWith('admin-section-'));
-
 describe('tema claro do admin: contraste (#378)', () => {
   it('a fórmula bate com os valores conhecidos', () => {
     expect(contrast('#ffffff', '#e8528a')).toBeCloseTo(3.5, 1);
@@ -399,12 +390,11 @@ describe('tema claro do admin: contraste (#378)', () => {
   });
 
   it('todo texto do admin fica com >= 4,5:1 contra o fundo em que cai', () => {
-    // `inherit` não traz cor nova. A `currentColor` só fica de fora na regra dos adesivos em
-    // `forced-colors: active`, onde a `color` é a do sistema (guarda no teste seguinte); em
-    // qualquer outro bloco ela não é token e reprova.
+    // `inherit` não traz cor nova. A `currentColor` não é token e reprova (a regra dos adesivos em
+    // `forced-colors: active`, que a usava, saiu com eles na #748).
     const textRules = sheetRules.filter((rule) => {
       const color = textColorOf(rule);
-      return color !== undefined && color !== 'inherit' && !isForcedGlyphReset(rule);
+      return color !== undefined && color !== 'inherit';
     });
     const notTokens = textRules
       .filter((rule) => !tokenOf(textColorOf(rule)))
@@ -499,23 +489,11 @@ describe('tema claro do admin: contraste (#378)', () => {
     ]);
   });
 
-  it('só os adesivos, em cores forçadas, pintam o glifo com `currentColor` (#541)', () => {
+  it('nenhuma regra pinta o glifo com `currentColor`: os adesivos saíram (#541, #748)', () => {
     const resets = sheetRules.filter(
       (rule) => rule.props.get('-webkit-text-fill-color')?.toLowerCase() === 'currentcolor'
     );
-    expect(
-      resets.map((rule) => ({
-        file: rule.file,
-        atRule: rule.atRule,
-        selectors: rule.selector.split(',').map((part) => part.trim()),
-      }))
-    ).toEqual([
-      {
-        file: 'styles/dashboard.scss',
-        atRule: FORCED_COLORS,
-        selectors: ['.admin-nav__label', '.board__heading h1'],
-      },
-    ]);
+    expect(resets.map((rule) => `${rule.file} ${rule.selector}`)).toEqual([]);
   });
 
   it('o rosa da marca só é cor de texto na estrela do Salvar, sobre o preto (#541)', () => {
@@ -534,32 +512,33 @@ describe('tema claro do admin: contraste (#378)', () => {
     }
   });
 
-  it('as cores de seção são os `haloColor` do menu da Home do site (#541)', () => {
-    const site = new Map(
-      [...read(homeNav).matchAll(/key:\s*'([\w-]+)'[^}]*?haloColor:\s*'(#[0-9a-f]{6})'/gi)].map(
-        (match) => [match[1], match[2].toLowerCase()]
-      )
+  it('as seções do painel são pretas e sem halo: sem cor de seção nem adesivo (#748)', () => {
+    // Decisão do dono (06/12/2026): saem os `$admin-section-*` da #541 e o halo dos rótulos.
+    expect([...adminTokens.keys()].filter((name) => name.startsWith('admin-section'))).toEqual([]);
+    expect(adminTokens.has('admin-halo-nav') || adminTokens.has('admin-halo-title')).toBe(false);
+    const leftovers = sheetRules.filter(
+      (rule) =>
+        rule.props.has('text-shadow') ||
+        rule.props.has('-webkit-text-fill-color') ||
+        [...rule.props.values()].some((value) => /--admin-(section|nav-color)/.test(value))
     );
-    expect([...site.keys()].sort()).toEqual([
-      'about',
-      'archive',
-      'branding',
-      'colagens',
-      'contato',
-      'trabalhos',
-    ]);
-    for (const [key, color] of site) {
-      expect(tokenHex(`admin-section-${key}`), key).toBe(color);
-    }
-    // Fora do site, só o neutro (Limpeza e Métricas).
-    const extra = SECTION_TOKENS.filter((name) => !site.has(name.slice('admin-section-'.length)));
-    expect(extra).toEqual(['admin-section-neutral']);
+    expect(leftovers.map((rule) => `${rule.file} ${rule.selector}`)).toEqual([]);
+    // O menu, o título da tela e o filtro ativo (a aba) ficam no preto do texto ou no preto cheio.
+    const heading = sheetRules.find((rule) => rule.selector === '.board__heading h1');
+    expect(heading?.props.has('color')).toBe(false);
+    const navLabels = sheetRules.filter((rule) => rule.selector.includes('.admin-nav__label'));
+    expect(navLabels.length).toBeGreaterThan(0);
+    expect(navLabels.filter((rule) => rule.props.has('color'))).toEqual([]);
+    const filter = sheetRules.find(
+      (rule) => rule.selector === ".archive__filter[aria-pressed='true']"
+    );
+    expect(filter?.props.get('background')).toBe('$admin-ink');
+    expect(filter?.props.get('color')).toBe('$admin-on-ink');
   });
 
-  it('o texto fica com >= 4,5:1 sobre cada cor de seção e sobre as misturas dela (#541)', () => {
-    expect(SECTION_TOKENS.length).toBe(7);
+  it('o texto fica com >= 4,5:1 sobre as misturas do cinza neutro (#541, #748)', () => {
+    const tint = tokenHex('admin-tint');
     const sheet = tokenHex('admin-sheet');
-    const text = tokenHex('admin-text');
     const failures: string[] = [];
     const check = (fg: string, label: string, bg: string) => {
       const ratio = contrast(tokenHex(fg), bg);
@@ -567,37 +546,30 @@ describe('tema claro do admin: contraste (#378)', () => {
         failures.push(`$${fg} sobre ${label} (${bg}) = ${ratio.toFixed(2)}:1`);
       }
     };
-    for (const name of SECTION_TOKENS) {
-      const color = tokenHex(name);
-      // O adesivo (halo), o filtro ativo e o fundo cheio.
-      check('admin-text', name, color);
-      for (const mixName of ['admin-mix-row-hover', 'admin-mix-row-selected', 'admin-mix-bulk']) {
-        const bg = mix(color, mixPercent(mixName), sheet);
-        check('admin-text', `${name} ${mixName}`, bg);
-        // "Sem data" e afins na linha da tabela.
-        check('admin-text-pink', `${name} ${mixName}`, bg);
-      }
-      // O cinza secundário (id da peça, "—") na linha em hover.
-      check(
-        'admin-text-muted',
-        `${name} admin-mix-row-hover`,
-        mix(color, mixPercent('admin-mix-row-hover'), sheet)
-      );
+    for (const mixName of ['admin-mix-row-hover', 'admin-mix-row-selected', 'admin-mix-bulk']) {
+      const bg = mix(tint, mixPercent(mixName), sheet);
+      check('admin-text', mixName, bg);
+      // "Sem data" e afins na linha da tabela; o cinza secundário (id da peça, "—").
+      check('admin-text-pink', mixName, bg);
+      check('admin-text-muted', mixName, bg);
     }
     expect(failures).toEqual([]);
-    // A cor mais escura da paleta do menu (#702): o roxinho do Branding.
-    expect(contrast(text, tokenHex('admin-section-branding'))).toBeCloseTo(6.21, 1);
+    // As misturas usam o token, e não a cor da seção de antes.
+    const tinted = sheetRules.filter((rule) =>
+      [...rule.props.values()].some((value) => value.includes('color-mix(in srgb, $admin-tint'))
+    );
+    expect(tinted.length).toBeGreaterThanOrEqual(5);
   });
 
-  it('na linha marcada, o cinza secundário passa de 4,5:1 e ainda herda o texto (#541, #702)', () => {
-    const selected = mixPercent('admin-mix-row-selected');
-    const ratios = SECTION_TOKENS.map((name) =>
-      contrast(tokenHex('admin-text-muted'), mix(tokenHex(name), selected, tokenHex('admin-sheet')))
+  it('na linha marcada, o cinza secundário passa de 4,5:1 e ainda herda o texto (#541, #748)', () => {
+    const selected = mix(
+      tokenHex('admin-tint'),
+      mixPercent('admin-mix-row-selected'),
+      tokenHex('admin-sheet')
     );
-    // Com a paleta lavada do menu (#702) todas passam; o roxinho do Branding é o mais justo
-    // (4,53:1). Era o azul do Acervo (4,28:1) que pedia a regra abaixo; ela fica como folga para
-    // uma cor de seção mais escura.
-    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+    // Era o azul do Acervo (4,28:1) que pedia a regra abaixo; com o cinza neutro passa, e ela
+    // fica como folga.
+    expect(contrast(tokenHex('admin-text-muted'), selected)).toBeGreaterThanOrEqual(4.5);
     const override = sheetRules.find(
       (rule) =>
         rule.selector.includes('.is-selected') &&

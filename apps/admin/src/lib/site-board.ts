@@ -3,12 +3,23 @@ import {
   CONTACT_LINKS_MAX,
   CONTACT_SITE_LABEL_MAX,
   type ContactInfo,
+  DEFAULT_SITE_COLORS,
+  hexContrast,
+  isHexColor,
   isLocalizedObject,
   type Locale,
   type LocalizedLines,
   type LocalizedText,
+  lowContrastSiteColor,
+  parseHexColorInput,
+  SITE_COLOR_INK,
+  SITE_COLOR_KEYS,
+  SITE_COLOR_LABELS,
+  SITE_COLOR_MIN_CONTRAST,
+  type SiteColorKey,
   type SiteConfig,
   setLocalized,
+  siteColorContrast,
 } from '@gabi/catalog';
 import { AdminApiError, type BaseVersion, fetchSiteConfigFromR2, putSiteConfig } from './admin-api';
 import {
@@ -161,6 +172,10 @@ export function siteSaveBlocker(config: SiteConfig): string | null {
   if (withoutBlankItems(config.about.clients).length > ABOUT_CLIENTS_MAX) {
     return CLIENTS_LIMIT_MESSAGE;
   }
+  const color = siteColorBlocker(config);
+  if (color) {
+    return color;
+  }
   if (!config.contact) {
     return null;
   }
@@ -188,8 +203,14 @@ export function siteSaveBlocker(config: SiteConfig): string | null {
 
 /** O documento que vai ao R2: sem as linhas deixadas vazias nas listas e nos sites. */
 export function configToSave(config: SiteConfig, updatedAt: string): SiteConfig {
+  const { colors, ...rest } = config;
+  // Cores (#748): só as definidas; sem nenhuma, o campo sai (o site usa a paleta da #702).
+  const definedColors = Object.fromEntries(
+    Object.entries(colors ?? {}).filter(([, value]) => value !== undefined)
+  );
   return structuredClone({
-    ...config,
+    ...rest,
+    ...(Object.keys(definedColors).length > 0 ? { colors: definedColors } : {}),
     updatedAt,
     about: {
       ...config.about,
@@ -314,6 +335,7 @@ export function siteChangeKeys(config: SiteConfig): SiteChangeKeys {
       ...[site.titleTemplate, site.description, site.author.jobTitle].map(localizedKey),
       ...CONTACT_FIELDS.map((field) => contact[field]),
       ...CONTACT_FIELDS.map((field) => localizedKey(contact[`${field}Label`])),
+      ...COLOR_FIELDS.map((field) => config.colors?.[field] ?? ''),
     ],
     lists: [
       about.clients.map(localizedKey),
@@ -536,6 +558,244 @@ function listFields(config: SiteConfig): string {
     .join('');
 }
 
+/** Campos de cor do `site.json` (#748): os itens do menu da Home e as bandejas do /colagens. */
+const COLOR_FIELDS = [...SITE_COLOR_KEYS, 'colagensTray'] as const;
+type ColorField = (typeof COLOR_FIELDS)[number];
+
+function isColorField(value: string | undefined): value is ColorField {
+  return (COLOR_FIELDS as readonly (string | undefined)[]).includes(value);
+}
+
+/** Nome de cada cor na tela: o rótulo do item no menu da Home do site. */
+const COLOR_LABELS: Readonly<Record<ColorField, string>> = {
+  ...SITE_COLOR_LABELS,
+  colagensTray: 'Bandejas do /colagens',
+};
+
+/** O branco do site (`$color-bg-light`): a flor e o halo do menu da flor no fundo do About. */
+const SITE_WHITE = '#f2f2f2';
+
+/**
+ * Abaixo disto contra o branco do site, a flor branca e o halo branco do menu da flor quase somem
+ * no fundo do About (#748). Só aviso: não impede o save. O rosa padrão (#ffc6f7) dá 1,27:1.
+ */
+export const ABOUT_WHITE_MIN_CONTRAST = 1.2;
+
+/** Aviso do About claro demais (#748), na explicação da cor; vazio quando não se aplica. */
+export function aboutWhiteWarning(color: string): string {
+  const ratio = hexContrast(color, SITE_WHITE);
+  return ratio < ABOUT_WHITE_MIN_CONTRAST
+    ? ` Aviso: com ${formatRatio(ratio)}:1 contra o branco do site, a flor branca e o halo branco do menu da flor quase somem na página Sobre.`
+    : '';
+}
+
+/** Razão de contraste com duas casas, para baixo: 4,496 aparece como 4,49 e não passa por 4,5. */
+function formatRatio(ratio: number): string {
+  return (Math.floor(ratio * 100) / 100).toFixed(2).replace('.', ',').replace(/,?0+$/, '');
+}
+
+/**
+ * A cor em vigor no site: a do documento, se for hex válido, ou a padrão (a paleta da #702; a
+ * bandeja sem cor segue a do About, como no site).
+ */
+export function siteColorOf(config: SiteConfig, field: ColorField): string {
+  const value = config.colors?.[field];
+  if (isHexColor(value)) {
+    return value.toLowerCase();
+  }
+  return field === 'colagensTray' ? siteColorOf(config, 'about') : DEFAULT_SITE_COLORS[field];
+}
+
+/**
+ * Grava a cor digitada ou escolhida (#748): vazio volta ao padrão (o campo sai do documento), hex
+ * válido vai em minúsculas, e o resto fica como foi digitado, para o save ser recusado com o aviso
+ * (`siteColorBlocker`) em vez de gravar a cor anterior em silêncio.
+ */
+export function setSiteColor(config: SiteConfig, field: ColorField, value: string): void {
+  const color = parseHexColorInput(value);
+  config.colors ??= {};
+  if (color === null) {
+    delete config.colors[field];
+  } else {
+    config.colors[field] = color ?? value.trim();
+  }
+}
+
+/** Aviso do hex fora do formato, no campo e no save recusado. */
+export function colorFormatMessage(field: ColorField): string {
+  return `A cor de “${COLOR_LABELS[field]}” precisa ser um hex de 6 algarismos, como #1a2b3c.`;
+}
+
+/** Aviso do contraste baixo (#748), no campo e no save recusado. */
+export function colorContrastMessage(field: SiteColorKey, color: string): string {
+  return `A cor de “${COLOR_LABELS[field]}” (${color}) tem contraste de ${formatRatio(siteColorContrast(color))}:1 com a letra preta; o mínimo é ${formatRatio(SITE_COLOR_MIN_CONTRAST)}:1. Escolha uma cor mais clara.`;
+}
+
+/**
+ * O que impede o save nas cores (#748): hex fora do formato ou, num item do menu, contraste abaixo
+ * de 4,5:1 com a letra `#1a1a1a` (a mesma conta da Function, `lowContrastSiteColor`). A bandeja não
+ * leva letra: só o formato.
+ */
+export function siteColorBlocker(config: SiteConfig): string | null {
+  const field = COLOR_FIELDS.find((key) => {
+    const value = config.colors?.[key];
+    return value !== undefined && !isHexColor(value);
+  });
+  if (field) {
+    return colorFormatMessage(field);
+  }
+  const low = lowContrastSiteColor(config.colors);
+  return low ? colorContrastMessage(low, config.colors?.[low] ?? '') : null;
+}
+
+/** A linha de explicação de uma cor: formato, contraste ou o padrão. `invalid` marca o campo. */
+function colorHint(config: SiteConfig, field: ColorField): { text: string; invalid: boolean } {
+  const value = config.colors?.[field];
+  if (value !== undefined && !isHexColor(value)) {
+    return { text: colorFormatMessage(field), invalid: true };
+  }
+  const color = siteColorOf(config, field);
+  if (field === 'colagensTray') {
+    return {
+      text: `${value === undefined ? 'Padrão: a cor do About me. ' : ''}A bandeja não leva letra: qualquer cor serve. Escolher a cor de um item grava uma cópia fixa: se o item mudar depois, a bandeja não acompanha.`,
+      invalid: false,
+    };
+  }
+  const ratio = siteColorContrast(color);
+  if (ratio < SITE_COLOR_MIN_CONTRAST) {
+    return { text: colorContrastMessage(field, color), invalid: true };
+  }
+  const base = `Contraste de ${formatRatio(ratio)}:1 com a letra preta.${field === 'about' ? aboutWhiteWarning(color) : ''}`;
+  return {
+    text: value === undefined ? `Padrão da paleta: ${color}. ${base}` : base,
+    invalid: false,
+  };
+}
+
+/** Os botões da bandeja: a cor em vigor de cada item do menu, para usar a mesma (#748). */
+function trayPalette(config: SiteConfig): string {
+  const tray = siteColorOf(config, 'colagensTray');
+  const buttons = SITE_COLOR_KEYS.map((key) => {
+    const color = siteColorOf(config, key);
+    return `<button type="button" class="site-colors__swatch" data-action="tray-from" data-color="${key}" style="background-color: ${color}" aria-pressed="${tray === color}" aria-label="Usar a cor de “${escapeHtml(COLOR_LABELS[key])}” (${color})"></button>`;
+  }).join('');
+  return `<div class="site-colors__palette" role="group" aria-label="Cores dos itens do menu">${buttons}</div>`;
+}
+
+/**
+ * Uma cor (#748): a amostra (o rótulo em preto sobre a cor; na bandeja, só a cor), o seletor, o
+ * hex, a explicação com o contraste e "Usar o padrão". Toda cor que entra em `style` é hex validado
+ * (`siteColorOf`); o texto digitado vai escapado.
+ */
+function colorItem(config: SiteConfig, field: ColorField): string {
+  const label = escapeHtml(COLOR_LABELS[field]);
+  const color = siteColorOf(config, field);
+  const stored = config.colors?.[field];
+  const hint = colorHint(config, field);
+  const hintId = `site-color-${field}-hint`;
+  const invalid = hint.invalid ? ' aria-invalid="true"' : '';
+  const tray = field === 'colagensTray';
+  return `<div class="site-colors__item" data-site-color-item="${field}">
+        <span class="site-colors__sample${tray ? ' site-colors__sample--tray' : ''}" data-site-color-sample="${field}" style="background-color: ${color}; color: ${SITE_COLOR_INK}">${tray ? '' : label}</span>
+        <label class="edit-form__label site-colors__picker"><span>Cor de “${label}”</span>
+          <input type="color" data-site-color="${field}" value="${color}" />
+        </label>
+        <label class="edit-form__label"><span>Hex de “${label}”</span>
+          <input type="text" data-site-color="${field}" value="${escapeHtml(stored ?? '')}" placeholder="${color}" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="${hintId}"${invalid} />
+        </label>
+        <button type="button" class="board__btn" data-action="color-default" data-color="${field}"${stored === undefined ? ' disabled' : ''}>Usar o padrão</button>
+        <p class="edit-form__hint site-colors__hint" id="${hintId}" data-site-color-hint="${field}">${escapeHtml(hint.text)}</p>
+        ${tray ? trayPalette(config) : ''}
+      </div>`;
+}
+
+/** Cartão "Cores do menu" (#748): os seis itens e as bandejas. */
+function colorFields(config: SiteConfig): string {
+  return `<div class="site-colors">${COLOR_FIELDS.map((field) => colorItem(config, field)).join('')}</div>`;
+}
+
+/** O seletor e o hex de uma cor; `source`, o campo editado, não é reescrito (o cursor não pula). */
+function syncColorInputs(
+  item: Element,
+  config: SiteConfig,
+  key: ColorField,
+  source: HTMLInputElement | null
+): void {
+  const color = siteColorOf(config, key);
+  const picker = item.querySelector<HTMLInputElement>('input[type="color"]');
+  const text = item.querySelector<HTMLInputElement>('input[type="text"]');
+  if (picker && picker !== source) {
+    picker.value = color;
+  }
+  if (text && text !== source && source !== null) {
+    text.value = config.colors?.[key] ?? '';
+  }
+  if (text) {
+    text.placeholder = color;
+    if (colorHint(config, key).invalid) {
+      text.setAttribute('aria-invalid', 'true');
+    } else {
+      text.removeAttribute('aria-invalid');
+    }
+  }
+}
+
+/** Os botões da bandeja na cor em vigor de cada item, com o da cor que a bandeja usa marcado. */
+function syncTraySwatches(item: Element, config: SiteConfig): void {
+  const tray = siteColorOf(config, 'colagensTray');
+  for (const swatch of item.querySelectorAll<HTMLButtonElement>('[data-action="tray-from"]')) {
+    const key = swatch.dataset.color as SiteColorKey;
+    const color = siteColorOf(config, key);
+    swatch.style.setProperty('background-color', color);
+    swatch.setAttribute('aria-pressed', String(color === tray));
+    swatch.setAttribute('aria-label', `Usar a cor de “${COLOR_LABELS[key]}” (${color})`);
+  }
+}
+
+/** Uma cor na tela: amostra, campos, explicação, "Usar o padrão" e, na bandeja, os botões. */
+function syncColorItem(
+  formEl: HTMLElement,
+  config: SiteConfig,
+  key: ColorField,
+  source: HTMLInputElement | null
+): void {
+  const item = formEl.querySelector(`[data-site-color-item="${key}"]`);
+  if (!item) {
+    return;
+  }
+  item
+    .querySelector<HTMLElement>('[data-site-color-sample]')
+    ?.style.setProperty('background-color', siteColorOf(config, key));
+  syncColorInputs(item, config, key, source);
+  const hint = item.querySelector('[data-site-color-hint]');
+  if (hint) {
+    hint.textContent = colorHint(config, key).text;
+  }
+  const reset = item.querySelector<HTMLButtonElement>('[data-action="color-default"]');
+  if (reset) {
+    reset.disabled = config.colors?.[key] === undefined;
+  }
+  syncTraySwatches(item, config);
+}
+
+/**
+ * Depois de uma cor mudar sem redesenhar a tela (o foco fica no campo): a cor editada e a bandeja,
+ * que mostra as cores dos itens e, sem cor própria, segue a do About. Só hex validado
+ * (`siteColorOf`) chega ao `style`. `source`, o campo editado, não é reescrito; a bandeja, que não
+ * foi editada, também não tem o hex reescrito (`null`).
+ */
+function syncColorField(
+  formEl: HTMLElement,
+  config: SiteConfig,
+  field: ColorField,
+  source: HTMLInputElement
+): void {
+  syncColorItem(formEl, config, field, source);
+  if (field !== 'colagensTray') {
+    syncColorItem(formEl, config, 'colagensTray', null);
+  }
+}
+
 /** A tela inteira (#414): uma coluna de cartões, um por seção, com PT e EN lado a lado. */
 export function siteFormMarkup(config: SiteConfig): string {
   const { about, site } = config;
@@ -578,6 +838,12 @@ export function siteFormMarkup(config: SiteConfig): string {
       contactFields(config.contact ?? emptyContact())
     ),
     sectionCard(
+      'colors',
+      'Cores do menu',
+      `A cor de cada item do menu da Home, com a letra preta. A do About também é o fundo da página Sobre, a flor e o menu da flor, os brilhinhos e os detalhes rosa do site. Campo vazio usa a paleta padrão. O contraste com a letra precisa ser de pelo menos ${formatRatio(SITE_COLOR_MIN_CONTRAST)}:1.`,
+      colorFields(config)
+    ),
+    sectionCard(
       'seo',
       'SEO',
       'Aparece no Google e quando o link é compartilhado.',
@@ -588,8 +854,12 @@ export function siteFormMarkup(config: SiteConfig): string {
   ].join('');
 }
 
-/** Campo editado → `config`: contato, texto ou bloco de linhas, PT ou EN. `false`: não é campo. */
+/** Campo editado → `config`: contato, cor, texto ou bloco de linhas, PT ou EN. `false`: não é campo. */
 function applyInput(config: SiteConfig, field: EventTarget | null): boolean {
+  if (field instanceof HTMLInputElement && isColorField(field.dataset.siteColor)) {
+    setSiteColor(config, field.dataset.siteColor, field.value);
+    return true;
+  }
   if (field instanceof HTMLInputElement && field.dataset.contactField) {
     setContactField(config, field.dataset.contactField, field.value);
     return true;
@@ -868,6 +1138,26 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
         }
       },
     ],
+    [
+      'color-default',
+      (doc, button) => {
+        const field = button.dataset.color;
+        if (isColorField(field)) {
+          setSiteColor(doc, field, '');
+          rerender(`[data-site-color="${field}"][type="text"]`);
+        }
+      },
+    ],
+    [
+      'tray-from',
+      (doc, button) => {
+        const key = button.dataset.color;
+        if (isColorField(key) && key !== 'colagensTray') {
+          setSiteColor(doc, 'colagensTray', siteColorOf(doc, key));
+          rerender(`[data-action="tray-from"][data-color="${key}"]`);
+        }
+      },
+    ],
   ]);
 
   root.addEventListener('click', (event) => {
@@ -902,7 +1192,10 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
   root.addEventListener('input', (event) => {
     if (config && applyInput(config, event.target)) {
       const label = /^contact\.\w+Label/.exec((event.target as HTMLElement).dataset.field ?? '');
-      if (event.target instanceof HTMLInputElement && event.target.dataset.contactField) {
+      const colorField = (event.target as HTMLElement).dataset.siteColor;
+      if (isColorField(colorField)) {
+        syncColorField(formEl, config, colorField, event.target as HTMLInputElement);
+      } else if (event.target instanceof HTMLInputElement && event.target.dataset.contactField) {
         syncContactLimits(formEl, config, event.target);
         announceLimits();
       } else if (label) {

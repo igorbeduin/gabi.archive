@@ -67,12 +67,15 @@ const SRCSET_SOURCES = [
   // As estrelas dos rótulos DESIGNER e ARTISTA (#706).
   'src/components/pages-content/Home/components/GraphicDesigner/GraphicDesigner.astro',
   'src/components/pages-content/Home/components/MultimediaArtist/MultimediaArtist.astro',
-  // A flor do menu, nas duas cores (#708): os `srcset` ficam em `lib/nav-flower.ts`.
+  // A flor do menu (#708): o `srcset` fica em `lib/nav-flower.ts`; desde a #748 é uma imagem só.
   'src/lib/nav-flower.ts',
 ];
 
-/** Quantos `srcset` cada arquivo tem: um, menos a flor do menu, com um por cor (#708). */
-const SRCSETS: Record<string, number> = { 'src/lib/nav-flower.ts': 2 };
+/**
+ * Quantos `srcset` cada arquivo tem: um em todos. A flor do menu teve um por cor (#708) até a #748,
+ * que a trocou por uma flor branca tingida pelo CSS.
+ */
+const SRCSETS: Record<string, number> = {};
 
 /** Os candidatos `arquivo largura` dos `srcset` de um componente. */
 function srcsetCandidates(source: string): { file: string; width: number }[] {

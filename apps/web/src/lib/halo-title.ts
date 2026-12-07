@@ -4,6 +4,7 @@
  *  SVG filter (`ctx.filter = url(#…)`), then tracing the outer contour.
  */
 
+import { DEFAULT_SITE_COLORS } from '@gabi/catalog';
 import { homePerfRecord, homePerfTimeSync, isHomePerfEnabled } from './home-perf';
 
 function cssNumber(root: HTMLElement, prop: string, fallback: number): number {
@@ -872,10 +873,9 @@ export function syncHaloTitle(root: HTMLElement): void {
   syncFilterRegion(root, fontSize, radius, std);
 
   if (flood instanceof SVGFEFloodElement) {
+    // O valor computado: o `--halo-color` pode ser `var(--nav-<chave>)` (#748), que só ele resolve.
     const color =
-      root.style.getPropertyValue('--halo-color').trim() ||
-      getComputedStyle(root).getPropertyValue('--halo-color').trim() ||
-      '#FDC5F6';
+      getComputedStyle(root).getPropertyValue('--halo-color').trim() || DEFAULT_SITE_COLORS.about;
     flood.setAttribute('flood-color', color);
   }
 

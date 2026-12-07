@@ -3,8 +3,8 @@ import { devices, expect, test } from './fixtures/test';
 
 /**
  * LCP da flor do menu fora da Home (#602). No celular, com a mídia do R2 bloqueada no
- * laboratório, o LCP de `/colagens`, `/archive` e dos cases é a flor (`flor-menu-240.webp`). Dois
- * ajustes, cada um com a prova determinística aqui:
+ * laboratório, o LCP de `/colagens`, `/archive` e dos cases é a flor (`flor-menu-tinta-240.webp`,
+ * #748). Dois ajustes, cada um com a prova determinística aqui:
  *
  * 1. A flor sai com `fetchpriority="high"` fora da Home: sem a dica, o navegador a pedia depois de
  *    todos os scripts do `<head>` (`lcp-discovery-insight` reprovava). Na Home ela fica escondida e

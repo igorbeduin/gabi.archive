@@ -37,19 +37,19 @@
   cursor: pointer;
 }
 
-// Linha em hover e linha aberta ou marcada: a cor da seção misturada à folha (#541).
+// Linha em hover e linha aberta ou marcada: o cinza neutro misturado à folha (#541, #748).
 .data-table__row:hover {
-  background: color-mix(in srgb, var(--admin-section) $admin-mix-row-hover, $admin-sheet);
+  background: color-mix(in srgb, $admin-tint $admin-mix-row-hover, $admin-sheet);
 }
 
 .data-table__row.is-selected,
 .data-table__row.is-bulk-selected {
-  background: color-mix(in srgb, var(--admin-section) $admin-mix-row-selected, $admin-sheet);
+  background: color-mix(in srgb, $admin-tint $admin-mix-row-selected, $admin-sheet);
 }
 
 // Na linha marcada, o cinza secundário herda o texto. Era o azul do Acervo (4,28:1) que pedia isso;
-// com a paleta lavada (#702) o mais justo é o roxinho do Branding (4,53:1), e a regra fica como
-// folga (o `admin-contrast.test.ts` mede).
+// sem cor de seção (#748) o fundo é o cinza neutro, que passa, e a regra fica como folga (o
+// `admin-contrast.test.ts` mede).
 .data-table__row:is(.is-selected, .is-bulk-selected) :is(.data-table__id, .data-table__none) {
   color: inherit;
 }

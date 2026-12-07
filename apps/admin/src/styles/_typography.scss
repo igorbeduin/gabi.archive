@@ -1,5 +1,5 @@
 // Tipografia do admin (#541, tema "Colagem"): a mesma do site, Archivo Narrow (#351) no corpo e nos
-// títulos e PF Pixel Script na inicial dos adesivos. Os `@font-face` (com o `unicode-range` dos dois
+// títulos e PF Pixel Script na inicial dos títulos e dos itens do menu. Os `@font-face` (com o `unicode-range` dos dois
 // subconjuntos), as famílias e a escala vêm do módulo compartilhado; os `.woff2` são os do site,
 // copiados de `apps/web/public/fonts/` para `public/fonts/` pelo `scripts/sync-brand-assets.mjs`.
 @forward '../../../../packages/styles/typography';

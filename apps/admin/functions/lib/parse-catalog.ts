@@ -3,6 +3,7 @@ export {
   dbObjectKey,
   directorySlugs,
   isProjectSlug,
+  lowContrastSiteColor,
   mediaObjectKeys,
   parseArchiveManifest,
   parseColagensManifest,
@@ -11,5 +12,6 @@ export {
   parseMusicManifest,
   parseShowcaseCase,
   parseSiteConfig,
+  SITE_COLOR_LABELS,
 } from '@gabi/catalog';
 export { buildDatabaseIndex } from '@gabi/catalog/ingest';

@@ -4,7 +4,7 @@ A estrutura é a da base "Mesa de luz", escolhida pelo dono em 12/11/2026 (dire�
 
 ## Modo
 
-**Contido na estrutura, expressivo na pele.** É um painel de trabalho: as mesmas telas, tabela + modal, a mesma densidade, alvos de 44px e foco visível, e nenhuma animação além do toast e do leve levantar do item do menu no hover. O que muda é a pele: cada tela tem a cor da sua seção no site, os títulos e os itens do menu são adesivos, e as superfícies que se editam são folhas de papel. O site público (`apps/web`) continua dono da própria linguagem; o admin só lê os tokens e os arquivos dele.
+**Contido na estrutura, expressivo na pele.** É um painel de trabalho: as mesmas telas, tabela + modal, a mesma densidade, alvos de 44px e foco visível, e nenhuma animação além do toast e do leve levantar do item do menu no hover. O que muda é a pele: os títulos e os itens do menu, em preto, levam a inicial pixelada do site, e as superfícies que se editam são folhas de papel (a cor por seção e os adesivos com halo da #541 saíram na #748). O site público (`apps/web`) continua dono da própria linguagem; o admin só lê os tokens e os arquivos dele.
 
 ## Tokens
 
@@ -32,29 +32,17 @@ Ficam em `src/styles/_admin-tokens.scss`. Onde o site já tem a cor, o token do 
 | `$admin-focus` | `#1a1a1a` | Contorno de 2px do `:focus-visible` |
 | `$admin-target` | `44px` | Altura mínima de botões, campos e itens do menu |
 
-### Cor por seção
+### Seções pretas, sem cor nem halo (#748)
 
-Cada tela tem a cor do halo da seção correspondente no menu da Home do site (`haloColor` em `apps/web/src/lib/home-nav.ts`): a paleta lavada da Gabi (#702), lida dos tokens `$color-nav-<chave>` de `packages/styles/_variables.scss`. O token tem o sufixo da chave de lá; o `tests/unit/admin-contrast.test.ts` lê os dois arquivos e falha se divergirem.
+Decisão do dono (06/12/2026): dentro do painel, as seções (os itens do menu, o título da tela e as abas, como o filtro ativo do Acervo) ficam **pretas e sem halo**. Saem a cor por seção da #541, que seguia o menu da Home do site, e os adesivos com halo. As cores do menu do site passaram a ser conteúdo, editadas no cartão "Cores do menu" do `/admin/site`, e não tingem o painel.
 
-| Tela | `data-section` | Token | Cor | Texto `#1a1a1a` sobre ela |
-| :--- | :--- | :--- | :--- | :--- |
-| Acervo (`/admin`) | `archive` | `$admin-section-archive` | `#d5d3e5` (lilás) | 11,83:1 |
-| Colagens | `colagens` | `$admin-section-colagens` | `#e8d1e6` (rosa lavado) | 12,18:1 |
-| Branding | `branding` | `$admin-section-branding` | `#ae90ba` (roxinho) | 6,21:1 |
-| Trabalhos e o case (`/admin/showcase…`) | `trabalhos` | `$admin-section-trabalhos` | `#95b7b7` (verde escuro) | 8,07:1 |
-| Música (o `contato` do site) | `music` | `$admin-section-contato` | `#bccacb` (verde clarinho) | 10,32:1 |
-| Sobre e contato (o `about` do site) | `site` | `$admin-section-about` | `#ffc6f7` (rosa) | 12,16:1 |
-| Limpeza e Métricas (neutro, não vem do site) | `limpeza` | `$admin-section-neutral` | `#c9c9c4` | 10,47:1 |
+O `AdminLayout` continua pondo `data-section` no `<body>` a partir da rota (`src/lib/admin-section.ts`), só como nome da tela. O hover e a seleção das linhas, a barra de seleção em lote e a fita do modal levam um cinza neutro, `$admin-tint` (`#c9c9c4`, o que era o da Limpeza), misturado à folha (`color-mix` em sRGB): linha em hover 14%, linha aberta ou marcada 38%, barra de seleção em lote 35%; a fita do modal é o cinza a 70% de opacidade. O filtro ativo do Acervo é a aba preta (`$admin-ink`) com o texto branco, como o Salvar.
 
-O `AdminLayout` põe `data-section` no `<body>` a partir da rota (`src/lib/admin-section.ts`), e o `dashboard.scss` define a cor da tela em `--admin-section` (mapa `$admin-sections`). Cada item do menu recebe a cor da sua seção em `--admin-nav-color`, pelo `data-nav` que ele já tem (Métricas usa a da Limpeza). Misturas sobre a folha (`color-mix` em sRGB): linha da tabela em hover 14%, linha aberta ou marcada 38%, barra de seleção em lote 35%; a fita do modal é a cor a 70% de opacidade.
-
-### Adesivo
-
-O efeito do `HaloTitle` do site, em CSS: um anel de 16 sombras sem desfoque em volta do glifo e um desfoque curto por cima (`admin-halo($r)` em `_admin-tokens.scss`). O mixin `admin-sticker` (`dashboard.scss`) põe a cor da seção em `color`, que as sombras sem cor usam, e pinta o glifo com `-webkit-text-fill-color: $admin-text`; assim a cor não se repete 17 vezes em cada adesivo (orçamento de CSS). Halo de 5px nos itens do menu e de 7px no título da tela. Em `forced-colors: active` o halo some e a `color` vira a do sistema; Chromium e Firefox já pintam o glifo nessa cor, e uma regra só, depois do último adesivo do `dashboard.scss`, põe o `-webkit-text-fill-color` em `currentColor` para os navegadores que não o forçarem (no mixin ela sairia uma vez por adesivo e estouraria o orçamento). Quem passar a usar o `admin-sticker` entra na lista dela. A inicial é a PF Pixel Script, peso 400, a 1,1em.
+A inicial dos itens do menu, do título da tela, do título do modal e do `h2` dos cartões continua na PF Pixel Script, peso 400, a 1,1em.
 
 ## Tipografia
 
-**Archivo Narrow** (a fonte do site, #351), pesos 400 a 700, em tudo, com os mesmos `@font-face` e `unicode-range` do site: o `src/styles/_typography.scss` do admin só repassa `packages/styles/_typography.scss`. **PF Pixel Script** na inicial dos adesivos. Os `.woff2` (e a licença OFL da Archivo Narrow) são os de `apps/web/public/fonts/`, copiados para `public/fonts/` pelo `scripts/sync-brand-assets.mjs`; nenhuma fonte vem de fora. O `AdminLayout` pré-carrega a Archivo Narrow latin e a PF Pixel Script (`font-display: swap`). Títulos e adesivos com espaçamento de -0,04em a -0,05em (o -5% do site); o corpo, a tabela e os campos ficam sem espaçamento negativo.
+**Archivo Narrow** (a fonte do site, #351), pesos 400 a 700, em tudo, com os mesmos `@font-face` e `unicode-range` do site: o `src/styles/_typography.scss` do admin só repassa `packages/styles/_typography.scss`. **PF Pixel Script** na inicial dos títulos e dos itens do menu. Os `.woff2` (e a licença OFL da Archivo Narrow) são os de `apps/web/public/fonts/`, copiados para `public/fonts/` pelo `scripts/sync-brand-assets.mjs`; nenhuma fonte vem de fora. O `AdminLayout` pré-carrega a Archivo Narrow latin e a PF Pixel Script (`font-display: swap`). Títulos e itens do menu com espaçamento de -0,04em a -0,05em (o -5% do site); o corpo, a tabela e os campos ficam sem espaçamento negativo.
 
 Tamanhos: título da tela 3rem, peso 500 (2,3rem em tela estreita); itens do menu 1,35rem (1,15rem em tela estreita); título do modal 1,6rem; tabela, botões, filtros e rótulos de campo 0,95rem; linha de explicação do quadro 1rem.
 
@@ -68,8 +56,8 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 - **Texto rosa sobre fundo claro é sempre `#a3134d`** (`$admin-text-pink`, >= 7:1 sobre o branco).
 - **Salvar preto**: fundo `$admin-ink`, texto branco, raio de 2px, a estrela rosa antes do texto, como o botão "contato.exe" do site. Desabilitado, a opacidade de sempre.
 - **Item ativo do menu não depende só da cor:** bold, a estrela preta do site (`/images/estrela.png`, 16 × 15px) à esquerda, o rótulo girado -2deg e `aria-current="page"`. O hover levanta o rótulo 2px, sem transição com `prefers-reduced-motion: reduce`; o item ativo não levanta (fica girado e parado, como no protótipo aprovado: ele já é a tela aberta).
-- Botões, busca e filtros: pílula com traço de 1,5px em `$admin-text`, o texto centrado na altura também no `<label>` que faz de botão ("Enviar faixa", `align-content: center`); Apagar com o traço em `$admin-text-pink`. Filtro ativo do Acervo: fundo na cor da seção, e a contagem herda a cor do texto.
-- Nenhum par texto/fundo abaixo de 4,5:1. O teste `tests/unit/admin-contrast.test.ts` mede cada cor de texto das folhas que o admin carrega (achadas pelas importações a partir das páginas, sem lista fixa, com SCSS aninhado resolvido; #403) contra o fundo em que ela pode cair (`background` ou `background-color`), o texto herdado sobre um bloco que só define o fundo, o texto sobre cada cor de seção e sobre as misturas, e reprova cor literal (hex, `rgb`) fora do arquivo de tokens. Na linha marcada, o id da peça e o "—" herdam a cor do texto: o cinza secundário não passava sobre o antigo azul do Acervo (4,28:1); com a paleta lavada (#702) o mais justo é o roxinho do Branding (4,53:1), e a regra fica como folga.
+- Botões, busca e filtros: pílula com traço de 1,5px em `$admin-text`, o texto centrado na altura também no `<label>` que faz de botão ("Enviar faixa", `align-content: center`); Apagar com o traço em `$admin-text-pink`. Filtro ativo do Acervo: a aba preta com o texto branco (#748), e a contagem herda a cor do texto.
+- Nenhum par texto/fundo abaixo de 4,5:1. O teste `tests/unit/admin-contrast.test.ts` mede cada cor de texto das folhas que o admin carrega (achadas pelas importações a partir das páginas, sem lista fixa, com SCSS aninhado resolvido; #403) contra o fundo em que ela pode cair (`background` ou `background-color`), o texto herdado sobre um bloco que só define o fundo, o texto sobre o cinza neutro e sobre as misturas, e reprova cor literal (hex, `rgb`) fora do arquivo de tokens. Na linha marcada, o id da peça e o "—" herdam a cor do texto: o cinza secundário não passava sobre o antigo azul do Acervo (4,28:1); sem cor de seção (#748) o fundo é o cinza neutro, que passa, e a regra fica como folga.
 - **Envio de arquivo pelo teclado** (#466): o `<input type="file">` fica visível dentro do rótulo (os modais) ou, quando o rótulo é o botão ("Enviar faixa"), com `.visually-hidden`, que continua na ordem do Tab; o contorno do foco passa para o rótulo (`label:has(> .visually-hidden:focus-visible)`). Nunca `display: none` nem `hidden` num campo de arquivo: `tests/unit/file-input-keyboard.test.ts` reprova.
 - **Classes dos campos** (#487): os campos que aparecem em qualquer tela (rótulo, dica, grupo de idiomas e idioma, de `localizedInputs`/`localizedTextareas` em `src/lib/board-ui.ts`) usam `edit-form__label`, `__hint`, `__locales` e `__locale`, no modal e em Sobre e contato; `dialog-form__*` fica só para o que existe só no modal (contagem, prévia, áudio, link, alts de mídia e o próprio `.dialog-form`). `tests/unit/legacy-board-layout.test.ts` reprova o prefixo antigo nos campos comuns.
 - **`:has()` sempre em regra própria:** navegador sem `:has()` descarta a lista inteira, e o minificador funde regras vizinhas com as mesmas declarações. `tests/unit/admin-css-has.test.ts` compila e minifica a folha como o build e reprova lista que mistura `:has()` com seletor sem ele.
@@ -82,9 +70,9 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 - Caixa da tabela e cartões de Sobre e contato: sem borda, raio de 2px e a sombra de papel (`$admin-shadow-paper`).
 - Cabeçalho da tabela (`th`): caixa alta, 0,72rem, `letter-spacing: 0.04em`, linha de baixo de 1,5px em `$admin-text`. Barra do pé com a linha de cima igual.
 - Miniaturas como fotos coladas: sem raio, borda branca de 2px e sombra curta, giradas -3deg nas linhas ímpares e 2deg nas pares.
-- Modal: sem borda, raio de 2px, sombra de folha (`$admin-shadow-sheet`) e a **fita adesiva** (120 × 28px, cor da seção a 70%, centrada no topo, 8px acima da borda, girada -3deg, `pointer-events: none`). A rolagem fica no `admin-dialog__body`, e o `<dialog>` tem `overflow: visible`, para a fita não ser cortada. O título do modal e o `h2` dos cartões levam a inicial pixelada.
+- Modal: sem borda, raio de 2px, sombra de folha (`$admin-shadow-sheet`) e a **fita adesiva** (120 × 28px, cinza neutro a 70%, centrada no topo, 8px acima da borda, girada -3deg, `pointer-events: none`). A rolagem fica no `admin-dialog__body`, e o `<dialog>` tem `overflow: visible`, para a fita não ser cortada. O título do modal e o `h2` dos cartões levam a inicial pixelada.
 - Toast: fundo `$admin-ink`, texto branco, raio de 2px, sem borda. A cor é a mesma no sucesso e no erro; o `showToast` recebe o estado (`success` | `error`, #403) e o põe só em `data-state`. A região viva é `role="status" aria-live="polite"` desde o carregamento e não muda por mensagem: o VoiceOver e o JAWS guardam a politeness de quando registraram a região.
-- Cabeçalho do quadro sem a linha de baixo; o `<h1>` é o adesivo grande.
+- Cabeçalho do quadro sem a linha de baixo; o `<h1>` é o título grande, preto e sem halo (#748).
 
 ## Aviso do admin beta (#517)
 
@@ -92,7 +80,7 @@ No admin beta (preview do Pages, `*.gabi-archive-admin.pages.dev` fora do host d
 
 ## Menu
 
-No alto, o logo "Gabi" de pérolas do site (`/images/gabi-perolas-336.webp`, o derivado de 336px do `gabi-perolas.png`, copiado pelo sync) com 132px de largura (96px em tela estreita); o link continua com o nome acessível "gabi.archive" (texto visualmente escondido, imagem com `alt=""`). Todos os itens são adesivos na cor da sua seção, com a inicial num `<span>` próprio (`::first-letter` não vale dentro do flex do link), a 6px um do outro (o espaço do protótipo aprovado, fora da escala de 4px). Em tela estreita (<= 768px), os itens de cada grupo ficam em linha, com quebra. As listas levam `role="list"`: o Safari tira o papel de lista do `ul` com `list-style: none` (#403).
+No alto, o logo "Gabi" de pérolas do site (`/images/gabi-perolas-336.webp`, o derivado de 336px do `gabi-perolas.png`, copiado pelo sync) com 132px de largura (96px em tela estreita); o link continua com o nome acessível "gabi.archive" (texto visualmente escondido, imagem com `alt=""`). Todos os itens são pretos e sem halo (#748), com a inicial num `<span>` próprio (`::first-letter` não vale dentro do flex do link), a 6px um do outro (o espaço do protótipo aprovado, fora da escala de 4px). Em tela estreita (<= 768px), os itens de cada grupo ficam em linha, com quebra. As listas levam `role="list"`: o Safari tira o papel de lista do `ul` com `list-style: none` (#403).
 
 Três grupos, com rótulo em caixa alta, 11px, `letter-spacing: 0.06em`, em `$admin-text-muted`:
 

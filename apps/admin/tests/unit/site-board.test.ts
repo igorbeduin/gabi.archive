@@ -3,11 +3,13 @@ import {
   ABOUT_CLIENTS_MAX,
   CONTACT_LINKS_MAX,
   CONTACT_SITE_LABEL_MAX,
+  DEFAULT_SITE_COLORS,
   parseSiteConfig,
   type SiteConfig,
 } from '@gabi/catalog';
 import { describe, expect, it } from 'vitest';
 import {
+  aboutWhiteWarning,
   applyContactAction,
   CLIENTS_LIMIT_MESSAGE,
   CONTACTS_LIMIT_MESSAGE,
@@ -19,8 +21,11 @@ import {
   sectionCard,
   setContactField,
   setLocalizedField,
+  setSiteColor,
   siteChangeCount,
   siteChangeKeys,
+  siteColorBlocker,
+  siteColorOf,
   siteFormMarkup,
   siteLabelLength,
   siteLabelLimitMessage,
@@ -201,6 +206,7 @@ describe('cartões por seção (#414)', () => {
       ['lists', 'Clientes e branding'],
       ['footer', 'Rodapé'],
       ['contact', 'Contato'],
+      ['colors', 'Cores do menu'],
       ['seo', 'SEO'],
     ]);
     expect(html).toContain('Cada linha do campo vira uma linha na página Sobre.');
@@ -477,7 +483,11 @@ function hostileConfig(): SiteConfig {
     }
     return value;
   };
-  return swap(fixture()) as SiteConfig;
+  // Com cores (#748), para o texto hostil chegar também ao cartão "Cores do menu".
+  return swap({
+    ...fixture(),
+    colors: { about: '#a8d8ea', colagensTray: '#4a7fd0' },
+  }) as SiteConfig;
 }
 
 describe('Sobre e contato com site.json hostil (#458)', () => {
@@ -495,6 +505,7 @@ describe('Sobre e contato com site.json hostil (#458)', () => {
       'lists',
       'footer',
       'contact',
+      'colors',
       'seo',
     ]);
     for (const section of sections) {
@@ -633,5 +644,118 @@ describe('rótulos dos Instagrams e do e-mail (#714)', () => {
     expectNoRawHostile(html);
     expect(html).toContain(`data-field="contact.emailLabel" value="${HOSTILE_ESCAPED}"`);
     expect(html).toContain(`data-field="contact.emailLabel-en" value="${HOSTILE_ESCAPED}"`);
+  });
+});
+
+describe('cores do menu (#748)', () => {
+  it('sem cores no documento, cada item mostra a paleta da #702 e a bandeja a cor do About', () => {
+    const config = fixture();
+    for (const [key, color] of Object.entries(DEFAULT_SITE_COLORS)) {
+      expect(siteColorOf(config, key as keyof typeof DEFAULT_SITE_COLORS)).toBe(color);
+    }
+    expect(siteColorOf(config, 'colagensTray')).toBe(DEFAULT_SITE_COLORS.about);
+    const html = siteFormMarkup(config);
+    // A amostra: o rótulo em preto sobre a cor, e o seletor já na cor em vigor.
+    expect(html).toContain(
+      'data-site-color-sample="branding" style="background-color: #ae90ba; color: #1a1a1a">Branding</span>'
+    );
+    expect(html).toContain('<input type="color" data-site-color="branding" value="#ae90ba" />');
+    expect(html).toContain('Padrão da paleta: #ae90ba. Contraste de 6,21:1 com a letra preta.');
+    // "Usar o padrão" desligado: não há cor no documento.
+    expect(html).toMatch(/data-action="color-default" data-color="branding" disabled/);
+  });
+
+  it('grava a cor em minúsculas, volta ao padrão com o campo vazio e guarda o hex inválido', () => {
+    const config = fixture();
+    setSiteColor(config, 'about', 'A8D8EA');
+    expect(config.colors).toEqual({ about: '#a8d8ea' });
+    setSiteColor(config, 'colagensTray', '#4A7FD0');
+    expect(siteColorOf(config, 'colagensTray')).toBe('#4a7fd0');
+    setSiteColor(config, 'about', '  ');
+    expect(config.colors).toEqual({ colagensTray: '#4a7fd0' });
+    // O hex inválido fica como foi digitado, para o save ser recusado com o aviso.
+    setSiteColor(config, 'archive', '#12');
+    expect(config.colors?.archive).toBe('#12');
+    expect(siteColorOf(config, 'archive')).toBe(DEFAULT_SITE_COLORS.archive);
+  });
+
+  it('o save salva e lê de volta as cores; sem nenhuma, o campo sai do documento', () => {
+    const config = fixture();
+    setSiteColor(config, 'about', '#a8d8ea');
+    setSiteColor(config, 'colagensTray', '#4a7fd0');
+    const saved = configToSave(config, '2026-12-06');
+    expect(parseSiteConfig(JSON.parse(JSON.stringify(saved))).colors).toEqual({
+      about: '#a8d8ea',
+      colagensTray: '#4a7fd0',
+    });
+    setSiteColor(config, 'about', '');
+    setSiteColor(config, 'colagensTray', '');
+    expect(configToSave(config, '2026-12-06')).not.toHaveProperty('colors');
+  });
+
+  it('conta cada cor mudada como uma alteração', () => {
+    const saved = fixture();
+    const current = structuredClone(saved);
+    setSiteColor(current, 'about', '#a8d8ea');
+    setSiteColor(current, 'colagensTray', '#4a7fd0');
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(2);
+    // A cor padrão escrita à mão também conta: o documento passa a fixá-la.
+    setSiteColor(current, 'about', '');
+    setSiteColor(current, 'colagensTray', '');
+    expect(siteChangeCount(siteChangeKeys(saved), current)).toBe(0);
+  });
+
+  it('recusa o save com contraste abaixo de 4,5:1 num item, mas não na bandeja', () => {
+    const config = fixture();
+    setSiteColor(config, 'branding', '#6e6e6e');
+    const message =
+      'A cor de “Branding” (#6e6e6e) tem contraste de 3,41:1 com a letra preta; o mínimo é 4,5:1. Escolha uma cor mais clara.';
+    expect(siteColorBlocker(config)).toBe(message);
+    expect(siteSaveBlocker(config)).toBe(message);
+    expect(siteFormMarkup(config)).toContain(message);
+    setSiteColor(config, 'branding', '#ae90ba');
+    setSiteColor(config, 'colagensTray', '#1a1a1a');
+    expect(siteSaveBlocker(config)).toBeNull();
+  });
+
+  it('avisa, sem impedir o save, quando o About fica claro demais para a flor branca', () => {
+    // O rosa padrão (1,27:1 contra o #f2f2f2) não avisa; um quase branco (1,07:1) avisa.
+    expect(aboutWhiteWarning('#ffc6f7')).toBe('');
+    const config = fixture();
+    setSiteColor(config, 'about', '#fafafa');
+    expect(siteFormMarkup(config)).toContain(
+      'Aviso: com 1,07:1 contra o branco do site, a flor branca e o halo branco do menu da flor quase somem na página Sobre.'
+    );
+    expect(siteSaveBlocker(config)).toBeNull();
+  });
+
+  it('recusa o save com hex fora do formato, inclusive na bandeja', () => {
+    const config = fixture();
+    setSiteColor(config, 'colagensTray', 'azul');
+    expect(siteSaveBlocker(config)).toBe(
+      'A cor de “Bandejas do /colagens” precisa ser um hex de 6 algarismos, como #1a2b3c.'
+    );
+  });
+
+  it('a bandeja oferece a cor em vigor de cada item do menu, e marca a que ela usa', () => {
+    const config = fixture();
+    setSiteColor(config, 'archive', '#f5e6a8');
+    const html = siteFormMarkup(config);
+    const palette = html.slice(html.indexOf('site-colors__palette'));
+    for (const [key, color] of Object.entries({ ...DEFAULT_SITE_COLORS, archive: '#f5e6a8' })) {
+      expect(palette).toContain(
+        `data-action="tray-from" data-color="${key}" style="background-color: ${color}" aria-pressed="${key === 'about'}"`
+      );
+    }
+  });
+
+  it('só hex validado entra no `style`; o texto do documento sai escapado no campo', () => {
+    const config = fixture();
+    config.colors = { about: '#ffc6f7;background:url(x)' };
+    const html = siteFormMarkup(config);
+    expect(html).not.toContain('style="background-color: #ffc6f7;background');
+    expect(html).toContain('style="background-color: #ffc6f7; color: #1a1a1a"');
+    expect(html).toContain('value="#ffc6f7;background:url(x)"');
+    expect(html).toContain('aria-invalid="true"');
   });
 });

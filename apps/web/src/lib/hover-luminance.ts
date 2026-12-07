@@ -24,7 +24,14 @@
  * `drawImage(<img>)` de antes amostrava o quadro atual.
  */
 
-import { getMediaBaseUrl } from '@gabi/catalog';
+import {
+  contrastRatio,
+  getMediaBaseUrl,
+  hexLuminance,
+  relativeLuminance,
+  SITE_COLOR_INK,
+  srgbToLinear,
+} from '@gabi/catalog';
 import { loadCorsImage } from './cors-image';
 import { matchesHoverImageSrc } from './hover-background-media';
 
@@ -43,24 +50,11 @@ const pending = new Map<string, Promise<boolean>>();
 /** Sobe a cada reset: uma amostra em voo de antes do reset não grava no cache. */
 let generation = 0;
 
-/** sRGB 8-bit channel → linear light (WCAG 2). */
-export function srgbToLinear(channel: number): number {
-  const c = channel / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
-export function relativeLuminance(r: number, g: number, b: number): number {
-  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
-}
-
-export function contrastRatio(l1: number, l2: number): number {
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-  return (lighter + 0.05) / (darker + 0.05);
-}
+// A conta do WCAG mora no `@gabi/catalog` (#748): o admin a usa nas cores do menu.
+export { contrastRatio, relativeLuminance, srgbToLinear };
 
 /** `$color-text-dark` / `$color-text-light` in `_variables.scss`. */
-export const DARK_TEXT_LUMINANCE = relativeLuminance(0x1a, 0x1a, 0x1a);
+export const DARK_TEXT_LUMINANCE = hexLuminance(SITE_COLOR_INK);
 export const LIGHT_TEXT_LUMINANCE = relativeLuminance(0xf5, 0xf5, 0xf0);
 
 export function prefersLightText(backgroundLuminance: number): boolean {

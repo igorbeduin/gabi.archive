@@ -11,8 +11,8 @@
 # duas exceções: o `og-default.jpg`, trocado no mesmo caminho na #546 (antes saía com `max-age=0`, e
 # o `site.json` do R2 aponta para ele), e a flor do menu (`flor-menu*.png`/`.webp`), recolorida no
 # mesmo caminho na #702 (o rosa mudou poucas unidades, e a cópia antiga some quando o `/images/*`
-# revalida, em um dia). A flor branca da #708 (`flor-menu-branca-*.webp`) tem nome novo e segue a
-# regra geral.
+# revalida, em um dia). A flor branca tingida por CSS da #748 (`flor-menu-tinta-*.webp`), que
+# substituiu as WebP rosa e a branca da #708, tem nome novo e segue a regra geral.
 /images/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 

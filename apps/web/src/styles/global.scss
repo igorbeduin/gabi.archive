@@ -19,6 +19,15 @@ html {
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
 
+    // Cores do menu da Home e das bandejas (#748): a paleta da #702 como padrão. O `Layout` põe no
+    // `style` do `<html>` as cores que o `site.json` define, e elas ganham destas. A bandeja sem
+    // cor segue a do About.
+    @each $key, $color in $nav-colors {
+        --nav-#{$key}: #{$color};
+    }
+    --colagens-tray: var(--nav-about);
+    --pink-veil: color-mix(in srgb, var(--nav-about) 95%, transparent);
+
     // Viewport travado
     overflow: hidden;
     height: $viewport-height;

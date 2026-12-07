@@ -19,7 +19,7 @@ const { title, description = 'Painel de mídia — gabi.archive', guides = false
 
 const mediaBaseUrl = getMediaBaseUrl();
 const publicSiteOrigin = (import.meta.env.PUBLIC_SITE_ORIGIN || '').replace(/\/+$/, '');
-// Cor da tela (#541): o CSS lê `data-section` e define `--admin-section`.
+// Seção da tela (#541) em `data-section`. Desde a #748 ela não dá mais cor: o painel é preto.
 const section = adminSectionOf(Astro.url.pathname);
 ---
 

@@ -72,7 +72,9 @@ export function applyHomeSection(el: HTMLElement, record: HomeSectionRecord): vo
   if (widthInput && record.width != null) {
     widthInput.value = String(round(record.width));
   }
-  if (bgInput) {
+  // O palco usa a cor do About em tempo de execução (`var(--nav-about)`, #748), que o seletor de
+  // cor não aceita: ele só recebe hex.
+  if (bgInput && record.background.startsWith('#')) {
     bgInput.value = record.background;
   }
 }

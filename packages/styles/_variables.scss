@@ -14,25 +14,47 @@ $color-accent:     #e8528a;    // Rosa — sotaque da marca (flor, highlights)
 $color-sheet:      #ffffff;    // Prancheta do /colagens (#35): folha branca da prancha 15
 // Link da /contato em destaque, no hover e no foco (página 17 do portfólio, #627).
 $color-contato-link-active: #ffffff;
-// Halo dos rótulos do menu da flor pela cor da página (#628, substitui a regra da #30 e da #387,
-// como no PDF do portfólio): rosa no fundo claro e nos pretos (Contato e 404), o branco do fundo
-// do site no rosa do About. O item atual tem a outra cor e fica 120% maior; no Contato, halo preto
-// ($color-bg-black) e letra rosa ($color-bg-pink). Regras em `NavDrawer.styles.scss`.
-$nav-drawer-halo-pink:     $color-bg-pink;
-$nav-drawer-halo-white:    $color-bg-light;
-$nav-drawer-current-scale: 1.2;
 // Paleta do menu da Home (#702): seis tons lavados da Gabi, para letra preta. Um token por item,
-// com a chave do item em `apps/web/src/lib/home-nav.ts` (`haloColor`, que repete estes hex; o
-// teste `tests/unit/home-nav-palette.test.ts` do site compara os dois). O About usa o rosa do fundo
-// da página, para não haver dois rosas. O admin lê estes tokens como cor de cada seção (#541).
+// com a chave do item em `apps/web/src/lib/home-nav.ts`. São o PADRÃO: desde a #748 o `site.json`
+// pode trocar cada cor (campo `colors`, editado no admin), e o site lê a cor em tempo de execução
+// pelas variáveis `--nav-<chave>` (abaixo). Os mesmos hex são o `DEFAULT_SITE_COLORS` do
+// `@gabi/catalog`; o teste `tests/unit/home-nav-palette.test.ts` do site compara os dois. O About
+// usa o rosa do fundo da página, para não haver dois rosas.
 $color-nav-about:     $color-bg-pink; // rosa      #ffc6f7
 $color-nav-archive:   #d5d3e5;        // lilás
 $color-nav-colagens:  #e8d1e6;        // rosa lavado
 $color-nav-branding:  #ae90ba;        // roxinho
 $color-nav-trabalhos: #95b7b7;        // verde escuro
 $color-nav-contato:   #bccacb;        // verde clarinho
-// Bandejas do /colagens (#273): o mesmo rosa do "About me" do menu da Home (#267, #702).
-$colagens-tray: $color-nav-about;
+// Item → cor padrão: o `:root` de `apps/web/src/styles/global.scss` declara `--nav-<chave>` com
+// estes valores, e o `Layout` sobrepõe no `<html>` as cores que o `site.json` define (#748).
+$nav-colors: (
+  about: $color-nav-about,
+  archive: $color-nav-archive,
+  colagens: $color-nav-colagens,
+  branding: $color-nav-branding,
+  trabalhos: $color-nav-trabalhos,
+  contato: $color-nav-contato,
+);
+// O "rosa do conjunto" em tempo de execução (#748): a cor do About (`--nav-about`), a mesma do
+// fundo do About, da flor e do halo do menu da flor, dos brilhinhos, das caixinhas e dos botões
+// rosa. Use este token, e não o `$color-bg-pink` (o padrão), em todo lugar que mostra o rosa:
+// assim a cor do admin chega a todos eles. Não serve às funções de cor do Sass (`rgba`,
+// `lighten`): para transparência, `color-mix(in srgb, $color-pink N%, transparent)`.
+$color-pink: var(--nav-about);
+// O mesmo rosa a 95% (controles de depuração da colagem da Home), declarado uma vez no `<html>`
+// (`global.scss`) para o CSS não repetir o `color-mix` em cada controle.
+$color-pink-veil: var(--pink-veil);
+// Halo dos rótulos do menu da flor pela cor da página (#628, substitui a regra da #30 e da #387,
+// como no PDF do portfólio): rosa no fundo claro e nos pretos (Contato e 404), o branco do fundo
+// do site no rosa do About. O item atual tem a outra cor e fica 120% maior; no Contato, halo preto
+// ($color-bg-black) e letra rosa ($color-pink). Regras em `NavDrawer.styles.scss`.
+$nav-drawer-halo-pink:     $color-pink;
+$nav-drawer-halo-white:    $color-bg-light;
+$nav-drawer-current-scale: 1.2;
+// Bandejas do /colagens (#273): padrão no rosa do "About me" do menu da Home (#267, #702); o
+// `site.json` pode dar outra cor (`--colagens-tray`, #748).
+$colagens-tray: var(--colagens-tray);
 // Vão entre os itens do case (#722, ADR 019): o da página S2 Studio no Figma. ESTIMATIVA lida do
 // print (~24 px num quadro de 1920 = 1,25% da largura), a trocar pelo valor do Figma.
 $showcase-media-gap: clamp(8px, 1.25vw, 24px);
@@ -128,13 +150,17 @@ $archive-label-radius: 8px;
 // Lado do X rosa de fechar (`close-x-button`, #423); o Lightbox reserva este espaço (#483).
 $close-x-size: 2.25rem;
 // Lightbox do Acervo (#417): barra de rolagem rosa "Windows 98" da coluna das
-// imagens (polegar em `$color-bg-pink`, bisel claro/escuro, trilho xadrez).
+// imagens (polegar em `$color-pink`, bisel claro/escuro, trilho xadrez). Os tons derivados saem
+// da cor do About em tempo de execução (#748): as variáveis `--sb-*` ficam na coluna do Lightbox
+// (`ArchiveLightbox.astro`), em `oklch(from …)` com a distância que os hex de antes tinham do rosa
+// padrão (trilho `#ffe9fb`, bisel escuro `#b04f97`, sombra `#e08acb`, polegar do Firefox `#ff8fe0`),
+// e esses hex como reserva para o navegador sem a sintaxe.
 $archive-scrollbar-size:         17px;
-$color-archive-scrollbar-track:  #ffe9fb;
+$color-archive-scrollbar-track:  var(--sb-track);
 $color-archive-scrollbar-light:  #ffffff;
-$color-archive-scrollbar-dark:   #b04f97;
-$color-archive-scrollbar-inner:  #e08acb;
-$color-archive-scrollbar-thumb-firefox: #ff8fe0;
+$color-archive-scrollbar-dark:   var(--sb-dark);
+$color-archive-scrollbar-inner:  var(--sb-inner);
+$color-archive-scrollbar-thumb-firefox: var(--sb-ff);
 // Bloco de texto do case (#348): no Figma, em 1920 de largura, a caixa tem 1400
 // e começa a ~253 da esquerda.
 $showcase-text-width: 72.917%;

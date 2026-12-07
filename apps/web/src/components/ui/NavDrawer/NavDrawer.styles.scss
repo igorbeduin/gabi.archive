@@ -98,5 +98,5 @@ body[data-bg-color='pink'] .nav-drawer__link--current .halo-title {
 // Só no Contato (`black`, #627): o atual tem o halo preto do próprio fundo e a letra rosa.
 body[data-bg-color='black'] .nav-drawer__link--current .halo-title {
   --halo-color: #{$color-bg-black};
-  --fill-color: #{$color-bg-pink};
+  --fill-color: #{$color-pink};
 }

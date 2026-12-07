@@ -46,6 +46,16 @@ const CONTATO_VARIANTS = /contato-variants\.spec\.ts$/;
  */
 const DB_INVALID_PAGES = /db-invalid-pages\.spec\.ts$/;
 
+/**
+ * Cores do menu e das bandejas do `site.json` (#748): a spec liga as cores do teste no servidor do
+ * fixture, como as de cima trocam os contatos e estragam um documento. Projeto à parte, em série,
+ * depois do `db-invalid-pages` (as trocas não podem se cruzar) e antes de todos os outros.
+ */
+const SITE_COLORS = /site-colors\.spec\.ts$/;
+
+/** Os projetos em série que trocam o fixture, na ordem; todos os outros dependem deles. */
+const FIXTURE_SWITCH_PROJECTS = ['contato-variants', 'db-invalid-pages', 'site-colors'];
+
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
     name: 'contato-variants',
@@ -59,6 +69,13 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
     fullyParallel: false,
     dependencies: ['contato-variants'],
     use: { ...devices['Desktop Chrome'] },
+  },
+  {
+    name: 'site-colors',
+    testMatch: SITE_COLORS,
+    fullyParallel: false,
+    dependencies: ['db-invalid-pages'],
+    use: { ...devices['Desktop Chrome'], contextOptions: { reducedMotion: 'reduce' } },
   },
   {
     name: 'chromium',
@@ -88,9 +105,9 @@ if (includeWebKit) {
 }
 
 for (const project of projects) {
-  if (project.name !== 'contato-variants' && project.name !== 'db-invalid-pages') {
-    project.testIgnore = [CONTATO_VARIANTS, DB_INVALID_PAGES];
-    project.dependencies = ['contato-variants', 'db-invalid-pages'];
+  if (!FIXTURE_SWITCH_PROJECTS.includes(project.name ?? '')) {
+    project.testIgnore = [CONTATO_VARIANTS, DB_INVALID_PAGES, SITE_COLORS];
+    project.dependencies = FIXTURE_SWITCH_PROJECTS;
   }
 }
 

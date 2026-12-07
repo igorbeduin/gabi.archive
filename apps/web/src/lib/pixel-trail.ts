@@ -1,8 +1,8 @@
 /**
  * Brilhinhos do site: o rastro do cursor (camada global) e as explosões pontuais do scroll da Home
  * (chaveiro e estrelinha). Desde a #701, todo brilhinho é uma estrela de quatro pontas no rosa do
- * conjunto (`$color-bg-pink`, lido da camada em `--pixel-trail-color`), mais devagar e em menor
- * quantidade que o rastro de pixels coloridos de antes.
+ * conjunto (a cor do About, `$color-pink`, #748, lida da camada em `--pixel-trail-color`), mais
+ * devagar e em menor quantidade que o rastro de pixels coloridos de antes.
  * Retorna handle com `dispose` e `emitFromElement`.
  */
 
@@ -72,8 +72,8 @@ export const PIXEL_TRAIL_MOTION = {
 export const FOUR_POINT_STAR_INNER_RATIO = 0.36;
 
 /**
- * Rosa do conjunto se a camada não tiver `--pixel-trail-color` (o valor de `$color-bg-pink`; o
- * teste unitário compara com o token).
+ * Rosa do conjunto se a camada não tiver `--pixel-trail-color` (o padrão do token de rosa; o
+ * teste unitário compara com o token). Com a camada, vale a cor do About do `site.json` (#748).
  */
 export const PIXEL_TRAIL_FALLBACK_COLOR = '#ffc6f7';
 

@@ -4,26 +4,17 @@ import { getOnly } from './fixtures/read-route';
 
 /**
  * Tema "Colagem" do admin (#541), sobre a estrutura da "Mesa de luz" (#378): toda tela abre com o
- * menu em três grupos, a cor da seção dela (`data-section` no `<body>`, o halo do título) e o item
- * da tela atual marcado (bold, estrela e `aria-current="page"`). Cada item do menu é um adesivo na
- * cor da sua seção. O Salvar é preto com texto branco, e as fontes são as do site, servidas pelo
- * próprio admin (Archivo Narrow e PF Pixel Script; nada de Aptos).
+ * menu em três grupos e o item da tela atual marcado (bold, estrela e `aria-current="page"`). O
+ * Salvar é preto com texto branco, e as fontes são as do site, servidas pelo próprio admin (Archivo
+ * Narrow e PF Pixel Script; nada de Aptos).
+ *
+ * #748 — decisão do dono (06/12/2026): as seções do painel (os itens do menu, o título da tela e as
+ * abas) ficam pretas e sem halo. Saíram a cor por seção da #541 e os adesivos.
  */
 
 const INK = 'rgb(26, 26, 26)';
 
-/** Halo de cada seção = `haloColor` do menu da Home do site (`apps/web/src/lib/home-nav.ts`). */
-const SECTION_COLOR = {
-  archive: 'rgb(213, 211, 229)', // #d5d3e5 lilás (#702)
-  colagens: 'rgb(232, 209, 230)', // #e8d1e6 rosa lavado
-  branding: 'rgb(174, 144, 186)', // #ae90ba roxinho
-  trabalhos: 'rgb(149, 183, 183)', // #95b7b7 verde escuro
-  music: 'rgb(188, 202, 203)', // #bccacb verde clarinho (o `contato` do site)
-  site: 'rgb(255, 198, 247)', // #ffc6f7 rosa (o `about` do site)
-  limpeza: 'rgb(201, 201, 196)', // #c9c9c4 (neutro)
-} as const;
-
-const SCREENS: { path: string; nav: keyof typeof SECTION_COLOR }[] = [
+const SCREENS: { path: string; nav: string }[] = [
   { path: '/admin', nav: 'archive' },
   { path: '/admin/colagens', nav: 'colagens' },
   { path: '/admin/branding', nav: 'branding' },
@@ -75,17 +66,15 @@ const pixelsIn = (page: Page, png: Buffer, rgb: string) =>
     { base64: png.toString('base64'), rgb }
   );
 
-/** Adesivo: o halo pega a `color` (a cor da seção) e o glifo é pintado em `#1a1a1a`. */
-async function expectSticker(locator: Locator, color: string) {
-  await expect(locator).toHaveCSS('color', color);
+/** Preto e sem halo (#748): a letra no preto do texto, sem sombra nem preenchimento à parte. */
+async function expectPlainBlack(locator: Locator) {
+  await expect(locator).toHaveCSS('color', INK);
   await expect(locator).toHaveCSS('-webkit-text-fill-color', INK);
-  const shadow = await locator.evaluate((el) => getComputedStyle(el).textShadow);
-  // 16 sombras do anel + o desfoque, todas na cor da seção.
-  expect(shadow.split(color).length - 1).toBe(17);
+  await expect(locator).toHaveCSS('text-shadow', 'none');
 }
 
 for (const screen of SCREENS) {
-  test(`${screen.path}: cor da seção, título adesivo e menu em grupos`, async ({ page }) => {
+  test(`${screen.path}: título preto sem halo e menu em grupos (#748)`, async ({ page }) => {
     await page.goto(screen.path);
 
     const body = page.locator('body');
@@ -93,7 +82,7 @@ for (const screen of SCREENS) {
     await expect(body).toHaveCSS('color', INK);
     await expect(body).toHaveAttribute('data-section', screen.nav);
 
-    await expectSticker(page.locator('.board__heading h1'), SECTION_COLOR[screen.nav]);
+    await expectPlainBlack(page.locator('.board__heading h1'));
     await expect(page.locator('.board__toolbar')).toHaveCSS('border-bottom-style', 'none');
 
     const nav = page.getByRole('navigation', { name: 'Painel' });
@@ -116,18 +105,16 @@ for (const screen of SCREENS) {
   });
 }
 
-test('cada item do menu é um adesivo na cor da sua seção (#541)', async ({ page }) => {
+test('cada item do menu é preto e sem halo, com a inicial pixelada (#541, #748)', async ({
+  page,
+}) => {
   await page.goto('/admin/limpeza');
-  for (const [nav, color] of Object.entries(SECTION_COLOR)) {
+  for (const nav of ['archive', 'colagens', 'branding', 'trabalhos', 'music', 'site', 'limpeza']) {
     const label = page.locator(`[data-admin-nav] [data-nav="${nav}"] .admin-nav__label`);
-    await expectSticker(label, color);
+    await expectPlainBlack(label);
     await expect(label.locator('.admin-nav__initial')).toHaveCSS('font-family', /PF Pixel Script/);
   }
-  // Métricas (escondido sem URL) usa o neutro da Limpeza.
-  await expect(page.locator('[data-nav="metrics"] .admin-nav__label')).toHaveCSS(
-    'color',
-    SECTION_COLOR.limpeza
-  );
+  await expectPlainBlack(page.locator('[data-nav="metrics"] .admin-nav__label'));
 });
 
 test('o hover levanta o adesivo do menu 2px, menos o do item ativo (#541)', async ({ page }) => {
@@ -141,24 +128,30 @@ test('o hover levanta o adesivo do menu 2px, menos o do item ativo (#541)', asyn
   await expect(label('colagens')).toHaveCSS('transform', tilted);
 });
 
-test('em cores forçadas o glifo do adesivo segue a cor do sistema (#541)', async ({ page }) => {
+test('em cores forçadas o menu e o título seguem a cor do sistema (#541, #748)', async ({
+  page,
+}) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/admin/colagens');
-  // Fora das cores forçadas o glifo é pintado em `INK`; nelas, a regra o devolve à `currentColor`.
-  // O Chromium resolve a `currentColor` do `-webkit-text-fill-color` computado pela `color`
-  // declarada (a da seção), e não pela forçada, mas pinta o glifo com a forçada (medido em
-  // 19/11/2026). Por isso o teste confere as duas coisas: a regra vale (o preenchimento é a cor
-  // declarada, não `INK`) e os pixels do glifo saem na `color` computada, a do sistema.
-  for (const [sticker, declared] of [
-    [page.locator('[data-nav="archive"] .admin-nav__label'), SECTION_COLOR.archive],
-    [page.locator('h1'), SECTION_COLOR.colagens],
-  ] as const) {
-    await expect(sticker).toHaveCSS('text-shadow', 'none');
-    await expect(sticker).toHaveCSS('-webkit-text-fill-color', declared);
-    const color = await sticker.evaluate((el) => getComputedStyle(el).color);
-    expect(color).not.toBe(declared);
-    expect(await pixelsIn(page, await sticker.screenshot(), color)).toBeGreaterThan(20);
+  // Sem o adesivo, nada pinta o glifo à parte: os pixels do glifo saem na `color` forçada. (O
+  // `-webkit-text-fill-color` computado o Chromium resolve pela `color` declarada, não a forçada,
+  // como medido na #541; por isso o teste olha os pixels.)
+  for (const title of [
+    page.locator('[data-nav="archive"] .admin-nav__label'),
+    page.locator('h1'),
+  ]) {
+    const color = await title.evaluate((el) => getComputedStyle(el).color);
+    expect(color).not.toBe(INK);
+    expect(await pixelsIn(page, await title.screenshot(), color)).toBeGreaterThan(20);
   }
+});
+
+test('o filtro ativo do Acervo é a aba preta com o texto branco (#748)', async ({ page }) => {
+  await page.goto('/admin');
+  const active = page.locator(".archive__filter[aria-pressed='true']");
+  await expect(active).toHaveCount(1);
+  await expect(active).toHaveCSS('background-color', 'rgb(10, 10, 10)');
+  await expect(active).toHaveCSS('color', 'rgb(255, 255, 255)');
 });
 
 test('o texto do "Enviar faixa" (um <label>) fica no meio da pílula (#541)', async ({ page }) => {
@@ -243,16 +236,17 @@ async function openFirstPiece(page: Page) {
   return dialog;
 }
 
-test('o modal é uma folha com a fita adesiva na cor da seção (#541)', async ({ page }) => {
+test('o modal é uma folha com a fita adesiva no cinza neutro (#541, #748)', async ({ page }) => {
   const dialog = await openFirstPiece(page);
   await expect(dialog).toHaveCSS('overflow', 'visible');
   await expect(dialog.locator('.admin-dialog__body')).toHaveCSS('overflow-y', 'auto');
   expect(await beforeStyle(dialog, 'pointer-events')).toBe('none');
   expect(await beforeStyle(dialog, 'width')).toBe('120px');
-  // 70% do azul do Acervo sobre transparente.
+  // 70% do cinza neutro (`$admin-tint`, #c9c9c4) sobre transparente, sem cor de seção.
   const tape = await beforeStyle(dialog, 'background-color');
   expect(tape).toMatch(/0\.7\)$/);
-  // A linha aberta: a cor da seção misturada à folha, não o branco.
+  expect(tape).toContain('0.788235 0.788235 0.768627');
+  // A linha aberta: o cinza misturado à folha, não o branco.
   const selected = page.locator('[data-list] tr.is-selected');
   await expect(selected).toHaveCount(1);
   await expect(selected).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');

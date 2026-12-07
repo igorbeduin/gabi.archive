@@ -1,7 +1,8 @@
 /**
  * Seção de cada tela do admin (#541, tema "Colagem"): o `AdminLayout` põe o valor em
- * `data-section` no `<body>`, e o CSS (`dashboard.scss`, mapa `$admin-sections`) define a cor da
- * tela em `--admin-section`. Os valores são os mesmos `data-nav` dos itens do menu.
+ * `data-section` no `<body>`. Até a #748 o CSS dava a cor da seção por ele; agora as seções do
+ * painel são pretas e sem halo, e o atributo só nomeia a tela. Os valores são os mesmos `data-nav`
+ * dos itens do menu.
  */
 import { adminPathOf } from './admin-path';
 

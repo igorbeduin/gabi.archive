@@ -1053,6 +1053,43 @@ describe('save from a stale tab (#93)', () => {
     assert.deepEqual(JSON.parse(store.get(siteKey) ?? ''), site);
   });
 
+  it('PUT site.json checks the menu colors (#748): hex by the schema, 4.5:1 contrast', async () => {
+    const siteKey = 'catalogs/site.json';
+    const site = JSON.parse(
+      readFileSync(new URL('../../../../packages/catalog/db/site.json', import.meta.url), 'utf8')
+    );
+    const cases: [Record<string, string>, number][] = [
+      // Cor clara no item e bandeja escura (a bandeja não leva letra): grava.
+      [{ about: '#a8d8ea', colagensTray: '#1a1a1a' }, 200],
+      // Fora do hex de 6 algarismos: o schema recusa, inclusive a tentativa de injeção de CSS.
+      [{ about: 'pink' }, 400],
+      [{ archive: '#ffc6f7;background:url(x)' }, 400],
+      [{ colagensTray: '#fff' }, 400],
+      // Contraste de 3,41:1 com a letra #1a1a1a: abaixo de 4,5:1.
+      [{ branding: '#6e6e6e' }, 400],
+    ];
+    for (const [colors, status] of cases) {
+      const store: Store = new Map();
+      const res = await onSitePut({
+        request: new Request('https://admin.test/api/config/site', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...site, colors }),
+        }),
+        env: { R2_BUCKET: memoryBucket(store) },
+      });
+      assert.equal(res.status, status, JSON.stringify(colors));
+      assert.equal(store.has(siteKey), status === 200, JSON.stringify(colors));
+      if (colors.branding) {
+        // A mensagem usa o rótulo do item, não a chave do documento.
+        assert.equal(
+          (await readJson(res)).error,
+          'A cor de “Branding” tem contraste abaixo de 4,5:1 com a letra preta.'
+        );
+      }
+    }
+  });
+
   it('PUT site.json without the R2 binding returns 503, never storedInR2:false', async () => {
     const res = await onSitePut({
       request: new Request('https://admin.test/api/config/site', {

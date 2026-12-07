@@ -114,7 +114,7 @@ const uid = Math.random().toString(36).slice(2, 11);
 const filterId = `halo-dilate-${uid}`;
 
 // Só inline cores quando a prop veio do consumidor — defaults ficam no SCSS
-// (`--halo-color: #fdc5f6`) para o contexto poder sobrescrever (ex.: o halo
+// (`--halo-color: var(--nav-about)`, #748) para o contexto poder sobrescrever (ex.: o halo
 // branco/rosa do NavDrawer, `NavDrawer.styles.scss`).
 const layerVars = [
   haloColor != null && haloColor !== '' ? `--halo-color: ${haloColor}` : '',

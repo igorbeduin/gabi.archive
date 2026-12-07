@@ -62,31 +62,6 @@ $admin-beta-notice-wrapped-height: calc(
   }
 }
 
-// Adesivo (#541): o halo pega a `color` (a cor da seção) e o glifo é pintado no texto.
-@mixin admin-sticker($r, $color) {
-  color: $color;
-  -webkit-text-fill-color: $admin-text;
-  text-shadow: admin-halo($r);
-}
-
-// --- Cor por seção (#541) ---
-// A tela (`data-section` do `<body>`, pela rota) e cada item do menu (`data-nav`) levam a cor do
-// halo da seção correspondente no menu da Home do site. O seletor fica preso ao `<body>`: os
-// cartões de Sobre e contato também têm um `data-section` (o nome da seção do formulário).
-@each $key, $color in $admin-sections {
-  body[data-section='#{$key}'] {
-    --admin-section: #{$color};
-  }
-
-  [data-nav='#{$key}'] {
-    --admin-nav-color: #{$color};
-  }
-}
-
-[data-nav='metrics'] {
-  @extend [data-nav='limpeza'];
-}
-
 .admin-app {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
@@ -162,11 +137,7 @@ $admin-beta-notice-wrapped-height: calc(
   text-decoration: underline;
 }
 
-// Todo item é um adesivo (#541): halo na cor da seção e a inicial em PF Pixel Script.
-.admin-nav__label {
-  @include admin-sticker($admin-halo-nav, var(--admin-nav-color));
-}
-
+// Rótulo preto e sem halo (#748, decisão do dono); a inicial em PF Pixel Script (#541).
 .admin-nav__initial {
   font-family: $font-pixel;
   font-weight: 400;
@@ -319,7 +290,7 @@ $admin-beta-notice-wrapped-height: calc(
 }
 
 .guide__task:hover {
-  background: color-mix(in srgb, var(--admin-section) $admin-mix-row-hover, $admin-sheet);
+  background: color-mix(in srgb, $admin-tint $admin-mix-row-hover, $admin-sheet);
 }
 
 .guide__task-name {
@@ -439,26 +410,13 @@ $admin-beta-notice-wrapped-height: calc(
   display: none;
 }
 
-// Título da tela como adesivo grande (#541): halo na cor da seção e a inicial pixelada.
+// Título da tela preto e sem halo (#748, decisão do dono), com a inicial pixelada (#541).
 // A família é a do corpo, herdada: `$font-display` e `$font-body` são a Archivo Narrow.
 .board__heading h1 {
   font-size: 3rem;
   font-weight: 500;
   line-height: 1;
   letter-spacing: $letter-spacing-body;
-  @include admin-sticker($admin-halo-title, var(--admin-section));
-}
-
-// Em cores forçadas o halo some e a `color` vira a do sistema. Chromium e Firefox já pintam o glifo
-// nessa cor (medido em 19/11/2026); a regra garante o mesmo onde o `-webkit-text-fill-color` não
-// for forçado, para o glifo não ficar escuro sobre fundo escuro. Uma regra só para os adesivos (no
-// mixin ela sairia uma vez por adesivo e estouraria o orçamento de CSS), depois do último que usa o
-// `admin-sticker`, para ganhar dele na ordem; quem usar o mixin entra na lista.
-@media (forced-colors: active) {
-  .admin-nav__label,
-  .board__heading h1 {
-    -webkit-text-fill-color: currentColor;
-  }
 }
 
 .board__heading h1::first-letter,
@@ -790,9 +748,11 @@ $admin-beta-notice-wrapped-height: calc(
   padding: 0 $admin-space-3;
 }
 
-// Filtro ativo (#541): fundo na cor da seção; a contagem herda o texto (o cinza não passa no azul).
+// Filtro ativo: a aba preta com o texto branco, como o Salvar (#748; era a cor da seção, #541); a
+// contagem herda o texto (o cinza não passa no preto).
 .archive__filter[aria-pressed='true'] {
-  background: var(--admin-section);
+  background: $admin-ink;
+  color: $admin-on-ink;
   font-weight: 700;
 }
 
@@ -808,7 +768,7 @@ $admin-beta-notice-wrapped-height: calc(
 .archive__bulk {
   padding: $admin-space-2 $admin-space-3;
   border-radius: $admin-paper-radius;
-  background: color-mix(in srgb, var(--admin-section) $admin-mix-bulk, $admin-sheet);
+  background: color-mix(in srgb, $admin-tint $admin-mix-bulk, $admin-sheet);
   color: $admin-text;
   font-weight: 700;
 }
@@ -1024,7 +984,7 @@ $admin-beta-notice-wrapped-height: calc(
     margin-left: auto;
   }
 
-  // Os adesivos de cada grupo em linha, com quebra (#541).
+  // Os itens de cada grupo em linha, com quebra (#541).
   .admin-nav__brand-img {
     width: $admin-brand-width-compact;
   }
@@ -1190,6 +1150,67 @@ $admin-beta-notice-wrapped-height: calc(
 .site-form__section > .board__btn,
 .site-form__group > .board__btn {
   align-self: flex-start;
+}
+
+// Cores do menu (#748): uma linha por cor, com a amostra do rótulo em preto sobre a cor, o
+// seletor, o hex e "Usar o padrão"; a explicação (o contraste) e os botões da bandeja embaixo. A
+// cor da amostra e dos botões vem do `style` (hex validado em `site-board.ts`).
+.site-colors {
+  display: grid;
+  gap: $admin-space-5;
+}
+
+.site-colors__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $admin-space-2 $admin-space-3;
+}
+
+.site-colors__sample {
+  flex: 1 1 10rem;
+  display: grid;
+  place-items: center;
+  min-height: $admin-target;
+  padding: 0 $admin-space-3;
+  border: 1px solid $admin-divider;
+  border-radius: $admin-paper-radius;
+  font-size: 1.15rem;
+  letter-spacing: -0.04em;
+}
+
+.site-colors__item > .edit-form__label:not(.site-colors__picker) {
+  flex: 1 1 7rem;
+}
+
+.site-colors__picker input {
+  width: 4rem;
+  padding: $admin-space-1;
+  cursor: pointer;
+}
+
+.site-colors__hint,
+.site-colors__palette {
+  flex-basis: 100%;
+}
+
+.site-colors__palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $admin-space-2;
+}
+
+.site-colors__swatch {
+  width: $admin-target;
+  height: $admin-target;
+  border: $admin-line-ink solid $admin-text;
+  border-radius: $admin-paper-radius;
+  cursor: pointer;
+}
+
+// A cor que a bandeja já usa: um aro em volta, além do `aria-pressed`.
+.site-colors__swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px $admin-sheet, 0 0 0 4px $admin-text;
 }
 
 // Estilos dos componentes de tabela e modal (#379, #411), carregados aqui e não no `.astro` de

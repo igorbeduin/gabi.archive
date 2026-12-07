@@ -14,6 +14,7 @@ import ReturnButton from '@ui/ReturnButton/ReturnButton.astro';
 import SeoHead from '@ui/SeoHead/SeoHead.astro';
 import { htmlLangOf, ui } from '../lib/i18n';
 import { type NavSection, resolveNavCurrent } from '../lib/nav-current';
+import { siteColorStyle } from '../lib/site-colors';
 
 interface Props {
   title: string;
@@ -63,9 +64,12 @@ const htmlLang = htmlLangOf(Astro.locals.locale, site.locale);
 const t = ui(Astro.locals.locale);
 // RUM (#161, ADR 015): o Worker só manda a amostragem com `RUM_ENABLED=true`; sem ela, nada coleta.
 const rumSample = Astro.locals.rumSample ?? undefined;
+// Cores do menu e das bandejas editadas no admin (#748): variáveis CSS no `<html>`, validadas de
+// novo em `siteColorStyle`; sem elas, a paleta da #702 do `:root`.
+const colorStyle = siteColorStyle(siteDocument.colors);
 ---
 
-<html lang={htmlLang} data-rum-sample={rumSample}>
+<html lang={htmlLang} data-rum-sample={rumSample} style={colorStyle}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -126,7 +130,7 @@ const rumSample = Astro.locals.rumSample ?? undefined;
         <a href="#main-content" class="skip-link">{t.skipLink}</a>
         
         <nav transition:persist="nav-menu" class="global-nav">
-            <NavMenu bgColor={bgColor} currentHref={navCurrent} />
+            <NavMenu currentHref={navCurrent} />
         </nav>
 
         {/*
@@ -187,8 +191,8 @@ const rumSample = Astro.locals.rumSample ?? undefined;
             color: $color-text-light;
         }
         &.bg-pink {
-            --chrome-halo: #{$color-bg-pink};
-            background-color: $color-bg-pink;
+            --chrome-halo: #{$color-pink};
+            background-color: $color-pink;
             color: $color-text-dark;
         }
     }

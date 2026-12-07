@@ -8,6 +8,7 @@ import {
   type Resolved,
 } from './locale.ts';
 import { ProjectSlugSchema } from './schemas.ts';
+import { SiteColorsSchema } from './site-colors.ts';
 
 /**
  * Schemas dos dois documentos que o ADR 010 trouxe: o índice do banco
@@ -220,6 +221,8 @@ export const SiteConfigSchema = z.object({
   }),
   about: AboutContentSchema,
   contact: ContactSchema.optional(),
+  /** Cores do menu da Home e das bandejas do /colagens (#748); sem elas, a paleta da #702. */
+  colors: SiteColorsSchema.optional(),
 });
 
 /** Campos traduzíveis do `site.json` (ADR 013), para o `normalizeLocalized` e a migração. */

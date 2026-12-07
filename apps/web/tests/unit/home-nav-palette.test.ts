@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_SITE_COLORS, SITE_COLOR_KEYS } from '@gabi/catalog';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { defaultHomeNavItems, homeNavItems } from '../../src/lib/home-nav';
@@ -11,6 +12,11 @@ import { PIXEL_TRAIL_FALLBACK_COLOR } from '../../src/lib/pixel-trail';
  * (`$color-bg-pink`), para não haver dois rosas, inclusive no rosa embutido na imagem da flor do
  * menu; letra preta legível sobre cada cor; e nenhuma cor antiga do menu nem o rosa antigo do About
  * sobra no código.
+ *
+ * #748 — a paleta virou o PADRÃO: o `site.json` pode trocar cada cor (campo `colors`), e o site lê a
+ * cor em tempo de execução pela variável `--nav-<chave>`. Os itens do menu pintam o halo com a
+ * variável, o `:root` (`styles/global.scss`) a declara com o token, e o `DEFAULT_SITE_COLORS` do
+ * `@gabi/catalog` (o padrão do admin) tem os mesmos hex dos tokens.
  */
 
 const repo = join(import.meta.dirname, '../../../..');
@@ -79,18 +85,21 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('menu da Home: paleta da Gabi (#702)', () => {
-  it('cada item tem a sua cor da paleta, nas duas línguas', () => {
+  it('cada item pinta o halo com a variável da sua cor, nas duas línguas (#748)', () => {
+    const vars = Object.keys(PALETTE).map((key) => `var(--nav-${key})`);
     for (const locale of ['pt', 'en'] as const) {
-      const colors = homeNavItems(locale).map((item) => item.haloColor);
-      expect(colors).toEqual(Object.values(PALETTE));
+      expect(homeNavItems(locale).map((item) => item.haloColor)).toEqual(vars);
     }
-    expect(
-      Object.fromEntries(defaultHomeNavItems.map((item) => [item.href.slice(1), item.haloColor]))
-    ).toEqual(PALETTE);
+    expect(defaultHomeNavItems.map((item) => item.href.slice(1))).toEqual(Object.keys(PALETTE));
+  });
+
+  it('as chaves do menu são as das cores do site.json, e o padrão do catálogo é a paleta', () => {
+    expect([...SITE_COLOR_KEYS]).toEqual(Object.keys(PALETTE));
+    expect(DEFAULT_SITE_COLORS).toEqual(PALETTE);
   });
 
   it('as seis cores são distintas', () => {
-    expect(new Set(defaultHomeNavItems.map((item) => item.haloColor)).size).toBe(6);
+    expect(new Set(Object.values(PALETTE)).size).toBe(6);
   });
 
   it('a cor de cada item é o token `$color-nav-<chave>` do conjunto', () => {
@@ -99,22 +108,43 @@ describe('menu da Home: paleta da Gabi (#702)', () => {
     }
   });
 
+  it('o `<html>` declara cada `--nav-<chave>` com o token, e a bandeja segue o About (#748)', () => {
+    const global = read('apps/web/src/styles/global.scss').replace(/\/\/.*$/gm, '');
+    expect(global).toMatch(
+      /@each \$key, \$color in \$nav-colors \{\s*--nav-#\{\$key\}: #\{\$color\};\s*\}/
+    );
+    expect(global).toContain('--colagens-tray: var(--nav-about);');
+    const map = variables.get('nav-colors') ?? '';
+    for (const key of Object.keys(PALETTE)) {
+      expect(map, key).toContain(`${key}: $color-nav-${key}`);
+    }
+  });
+
   it('um rosa só: About, fundo do About, bandejas do /colagens, brilhinhos e flor', () => {
     expect(variables.get('color-nav-about')).toBe('$color-bg-pink');
     expect(tokenValue('color-bg-pink')).toBe(PALETTE.about);
-    expect(variables.get('colagens-tray')).toBe('$color-nav-about');
+    // Em tempo de execução, o rosa do conjunto é a cor do About (#748).
+    expect(variables.get('color-pink')).toBe('var(--nav-about)');
+    expect(variables.get('nav-drawer-halo-pink')).toBe('$color-pink');
+    expect(variables.get('colagens-tray')).toBe('var(--colagens-tray)');
     expect(PIXEL_TRAIL_FALLBACK_COLOR).toBe(PALETTE.about);
-    // Fundo de depuração do palco da Home (#352). O contorno rosa da flor do menu (#355) saiu na
-    // #708: a flor rosa é só a imagem, conferida no teste abaixo.
+    // Fundo de depuração do palco da Home (#352): a cor do About em tempo de execução (#748). O
+    // contorno rosa da flor do menu (#355) saiu na #708.
     expect(read('apps/web/src/components/ui/CollageEditable/collage-home-persist.ts')).toContain(
-      `background: '${PALETTE.about}'`
+      "background: 'var(--nav-about)'"
+    );
+    // O halo padrão do `HaloTitle` e a reserva do script também (#748).
+    expect(read('apps/web/src/components/ui/HaloTitle/HaloTitle.styles.scss')).toContain(
+      '--halo-color: var(--nav-about);'
     );
   });
 
-  it('a flor do menu (original e variantes WebP) é pintada no mesmo rosa, ±2 por canal', async () => {
+  // A flor do site é a branca tingida pela cor do About desde a #748 (`nav-flower.test.ts`); as
+  // WebP rosa saíram, e o PNG rosa continua a fonte da flor branca.
+  it('a flor do menu (o PNG de origem) é pintada no mesmo rosa, ±2 por canal', async () => {
     const target = [1, 3, 5].map((i) => Number.parseInt(PALETTE.about.slice(i, i + 2), 16));
     const near = (rgb: number[]) => rgb.every((c, i) => Math.abs(c - target[i]) <= 2);
-    for (const file of ['flor-menu.png', 'flor-menu-120.webp', 'flor-menu-240.webp']) {
+    for (const file of ['flor-menu.png']) {
       const { data, info } = await sharp(join(repo, 'apps/web/public/images', file))
         .ensureAlpha()
         .raw()
@@ -135,8 +165,7 @@ describe('menu da Home: paleta da Gabi (#702)', () => {
       }
       const [mode] = [...counts].sort((x, y) => y[1] - x[1])[0];
       expect(near(mode.split(',').map(Number)), `${file}: rosa mais frequente ${mode}`).toBe(true);
-      // E a maior parte do miolo também: a compressão com perda espalha alguns tons, mais na
-      // variante menor; na flor antiga (`#ffc2f9`) quase nenhum pixel fica a ±2.
+      // E a maior parte do miolo também; na flor antiga (`#ffc2f9`) quase nenhum pixel fica a ±2.
       const share = pinks.filter(near).length / pinks.length;
       expect(share, `${file}: fração do rosa em ${PALETTE.about} ±2`).toBeGreaterThanOrEqual(0.6);
     }
@@ -179,6 +208,14 @@ describe('menu da Home: paleta da Gabi (#702)', () => {
           ({ hex }) => `${file}: ${hex}`
         );
       });
+    expect(offenders).toEqual([]);
+  });
+
+  it('o site não usa o rosa fixo: todo rosa é a cor do About em tempo de execução (#748)', () => {
+    // `$color-bg-pink` é só o padrão, para os tokens; no site vale `$color-pink` (`--nav-about`).
+    const offenders = sourceFiles('apps/web/src').filter((file) =>
+      read(file).includes('$color-bg-pink')
+    );
     expect(offenders).toEqual([]);
   });
 

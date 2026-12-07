@@ -183,12 +183,13 @@ describe('estrela rosa de quatro pontas (#701)', () => {
     expect(token).toBe(PIXEL_TRAIL_FALLBACK_COLOR);
   });
 
-  it('a camada passa o token para o canvas em --pixel-trail-color', () => {
+  it('a camada passa a cor do About para o canvas em --pixel-trail-color (#748)', () => {
     const astro = readFileSync(
       join(import.meta.dirname, '../../src/components/ui/PixelTrailLayer/PixelTrailLayer.astro'),
       'utf8'
     );
-    expect(astro).toContain('--pixel-trail-color: #{$color-bg-pink};');
+    // O rosa do conjunto em tempo de execução: a cor do About do `site.json` (#748).
+    expect(astro).toContain('--pixel-trail-color: #{$color-pink};');
   });
 
   it('cada estrela sai em um único fill da cor de --pixel-trail-color, sem fillRect', () => {

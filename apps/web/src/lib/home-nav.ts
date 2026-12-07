@@ -1,3 +1,4 @@
+import type { SiteColorKey } from '@gabi/catalog';
 import { type Locale, localizePath, type NavKey, navLangOf, ui } from './i18n';
 
 /** Item tipado do menu da Home. */
@@ -6,7 +7,7 @@ export type HomeNavItem = {
   href: string;
   /** Rótulo principal (primeira linha do HaloTitle). */
   label: string;
-  /** Cor do outline/halo → prop `haloColor` do HaloTitle. */
+  /** Cor do outline/halo → prop `haloColor` do HaloTitle (hex ou `var(--nav-<chave>)`, #748). */
   haloColor: string;
   /**
    * Segunda linha empilhada (mesmo `href` + `haloColor`).
@@ -43,30 +44,35 @@ const STACKED_LABEL_TRIM: Record<Locale, StackedLabelTrim> = {
 };
 
 /**
- * Rota + cor de cada item: a paleta da Gabi (#702), tons lavados para letra preta. Cada cor fica
- * na família da que o item tinha (rosa, azul → lilás, verde, ciano → verde clarinho); pêssego e
- * amarelo, sem par na paleta, levam rosa lavado e roxinho. Os mesmos hex são os tokens
- * `$color-nav-<chave>` de `packages/styles/_variables.scss` (o About é o `$color-bg-pink`), e o
- * teste `tests/unit/home-nav-palette.test.ts` compara os dois.
+ * Rota de cada item, na ordem do menu. A cor do halo é a variável CSS do item (`--nav-<chave>`,
+ * #748): a paleta da Gabi (#702) como padrão no `:root` (`styles/global.scss`, tokens
+ * `$color-nav-*`), trocada pelo `Layout` quando o `site.json` define outra (campo `colors`, editado
+ * no admin). As chaves são as `SITE_COLOR_KEYS` do `@gabi/catalog`; o teste
+ * `tests/unit/home-nav-palette.test.ts` compara as duas listas.
  */
-const HOME_NAV_ROUTES: ReadonlyArray<{ key: NavKey; href: string; haloColor: string }> = [
-  { key: 'about', href: '/about', haloColor: '#ffc6f7' }, // rosa
-  { key: 'archive', href: '/archive', haloColor: '#d5d3e5' }, // lilás
-  { key: 'colagens', href: '/colagens', haloColor: '#e8d1e6' }, // rosa lavado
-  { key: 'branding', href: '/branding', haloColor: '#ae90ba' }, // roxinho
-  { key: 'trabalhos', href: '/trabalhos', haloColor: '#95b7b7' }, // verde escuro
-  { key: 'contato', href: '/contato', haloColor: '#bccacb' }, // verde clarinho
+const HOME_NAV_ROUTES: ReadonlyArray<{ key: NavKey & SiteColorKey; href: string }> = [
+  { key: 'about', href: '/about' },
+  { key: 'archive', href: '/archive' },
+  { key: 'colagens', href: '/colagens' },
+  { key: 'branding', href: '/branding' },
+  { key: 'trabalhos', href: '/trabalhos' },
+  { key: 'contato', href: '/contato' },
 ];
+
+/** A cor do item em tempo de execução: a variável do `<html>` (#748). */
+export function navColorVar(key: SiteColorKey): string {
+  return `var(--nav-${key})`;
+}
 
 /** Items da Home no idioma da página: rótulos de `lib/i18n.ts`, URLs com `/en` em EN (#70). */
 export function homeNavItems(locale: Locale): HomeNavItem[] {
   const { nav } = ui(locale);
-  return HOME_NAV_ROUTES.map(({ key, href, haloColor }) => {
+  return HOME_NAV_ROUTES.map(({ key, href }) => {
     const lang = navLangOf(key, locale);
     return {
       href: localizePath(href, locale),
       label: nav[key].label,
-      haloColor,
+      haloColor: navColorVar(key),
       ...(nav[key].stacked
         ? { stackedLabel: nav[key].stacked, stackedTrim: STACKED_LABEL_TRIM[locale] }
         : {}),

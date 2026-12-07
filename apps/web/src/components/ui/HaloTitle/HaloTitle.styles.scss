@@ -26,7 +26,7 @@
   overflow: visible;
   // Defaults — sobrescritos por style inline só quando a prop é passada,
   // ou por regras de contexto (ex.: menu no fundo rosa do About).
-  --halo-color: #fdc5f6;
+  --halo-color: var(--nav-about);
   --fill-color: currentColor;
   --pop-offset: 0.15em;
   --pop-offset-em: 0.15em;
@@ -44,7 +44,7 @@
 
     // Cor do flood do filtro — acompanha --halo-color da instância.
     feFlood {
-      flood-color: var(--halo-color, #fdc5f6);
+      flood-color: var(--halo-color);
     }
   }
 
@@ -95,7 +95,7 @@
     position: absolute;
     inset: 0;
     z-index: 0;
-    color: var(--halo-color, #fdc5f6);
+    color: var(--halo-color);
     pointer-events: none;
     user-select: none;
     width: 100%;
@@ -105,8 +105,8 @@
     .dynamic-title,
     .dynamic-title__pixel,
     .dynamic-title__display {
-      color: var(--halo-color, #fdc5f6);
-      -webkit-text-fill-color: var(--halo-color, #fdc5f6);
+      color: var(--halo-color);
+      -webkit-text-fill-color: var(--halo-color);
       font-weight: 400;
       // Sem stroke: a espessura do sticker vem do feMorphology (script).
       -webkit-text-stroke: 0;

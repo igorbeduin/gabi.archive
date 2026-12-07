@@ -5,9 +5,11 @@
  * Flor de 120 px (ícone; o botão tem 8 px de respiro), no canto de `$gutter`:
  * o tamanho de antes da #355, a pedido do dono (#388). Sempre preenchida, sem borda e com a
  * letra preta, na cor do menu da página (#708, `lib/nav-flower.ts`): branca no rosa do About,
- * rosa nas outras. Cada cor é um arquivo (mesmo desenho); as flores só de contorno da #355 e da
- * #627 saíram. Sem halo no trigger: os halos ficam nos links.
- * O PNG de 512 px sai em WebP de 120 e 240 px, o tamanho do ícone em 1x e 2x (#546), em cada cor.
+ * a cor do About nas outras. A imagem é uma só, branca (#748): um filtro SVG a multiplica pela
+ * cor do halo do menu da página (`$nav-drawer-halo-*`), e a do About segue o `site.json` sem
+ * deploy. A troca de rota escolhe o filtro só com CSS. As flores só de contorno da #355 e da #627
+ * saíram. Sem halo no trigger: os halos ficam nos links.
+ * O PNG de 512 px sai em WebP de 120 e 240 px, o tamanho do ícone em 1x e 2x (#546).
  *
  * Fora da Home a flor sai com `fetchpriority="high"` (#602): no celular ela é o LCP de
  * `/colagens`, `/archive` e dos cases no laboratório (e de `/colagens` na produção), e sem a dica
@@ -16,22 +18,19 @@
  * da #599, e uma quarta anularia o efeito.
  */
 import { isHomePath, ui } from '../../../lib/i18n';
-import { FLOWER_IMAGES, flowerFill } from '../../../lib/nav-flower';
+import { FLOWER_IMAGE } from '../../../lib/nav-flower';
 import NavDrawer from '../NavDrawer/NavDrawer.astro';
 
 interface Props {
-  /** Page background; picks the flower colour in SSR (white on `pink`, #708). */
-  bgColor?: 'light' | 'dark' | 'black' | 'pink';
   /** Drawer href for the current route (SSR). Re-synced from body on persist. */
   currentHref?: string;
 }
 
-const { bgColor = 'light', currentHref } = Astro.props;
+const { currentHref } = Astro.props;
 const t = ui(Astro.locals.locale);
 // Só vale na primeira carga: o servidor renderiza a flor de novo a cada rota, mas o
 // `transition:persist` mantém o elemento da primeira carga (e a imagem já está em cache).
 const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
-const fill = flowerFill(bgColor);
 ---
 
 <div class="nav-menu-wrapper">
@@ -43,9 +42,8 @@ const fill = flowerFill(bgColor);
         aria-controls="nav-drawer"
     >
         <img
-            src={FLOWER_IMAGES[fill].src}
-            srcset={FLOWER_IMAGES[fill].srcset}
-            data-flower-fill={fill}
+            src={FLOWER_IMAGE.src}
+            srcset={FLOWER_IMAGE.srcset}
             sizes="120px"
             alt=""
             width="120"
@@ -55,13 +53,30 @@ const fill = flowerFill(bgColor);
         />
     </button>
     <NavDrawer currentHref={currentHref} />
+    {/*
+      Cor da flor (#748): a flor branca vezes a cor do filtro (multiplicação canal a canal: o branco
+      vira a cor, o preto das letras fica preto, o alfa não muda). Um filtro por cor, como no
+      `CornerHalo`: o WebKit não refaz um filtro quando a variável herdada muda na troca de página,
+      e trocar o `url(#…)` ele refaz. A cor do About vem do CSS (`flood-color`) e segue o
+      `site.json` (`--nav-about`); a do fundo do About é fixa, o branco do site
+      (`$nav-drawer-halo-white`), em atributo (orçamento de CSS).
+    */}
+    <svg class="nav-trigger__tint" aria-hidden="true" focusable="false" width="0" height="0">
+        <filter id="nav-flower-tint-pink" color-interpolation-filters="sRGB">
+            <feFlood class="nav-trigger__tint-pink" result="fill"></feFlood>
+            <feComposite in="SourceGraphic" in2="fill" operator="arithmetic" k1="1"></feComposite>
+        </filter>
+        <filter id="nav-flower-tint-white" color-interpolation-filters="sRGB">
+            <feFlood flood-color="#f2f2f2" result="fill"></feFlood>
+            <feComposite in="SourceGraphic" in2="fill" operator="arithmetic" k1="1"></feComposite>
+        </filter>
+    </svg>
 </div>
 
 <script>
     import { isHomePath } from "../../../lib/i18n";
     import { type Gsap, loadedGsap, loadGsap } from "../../../lib/lazy-gsap";
     import { applyDrawerCurrentState } from "../../../lib/nav-current";
-    import { FLOWER_IMAGES, flowerFill } from "../../../lib/nav-flower";
 
     function initNavMenu() {
         const trigger = document.getElementById("nav-trigger");
@@ -74,16 +89,8 @@ const fill = flowerFill(bgColor);
 
         let isOpen = false;
 
-        syncBgColorState();
         syncHomeVisibility();
         syncCurrentNavItem();
-        // `initNavMenu` roda uma vez por documento (`transition:persist`; de novo só num reload, como
-        // a troca de idioma, e aí sai do cache), e o pré-carregamento também.
-        if (document.readyState === "complete") {
-            schedulePreloadOtherFlower();
-        } else {
-            window.addEventListener("load", schedulePreloadOtherFlower, { once: true });
-        }
 
         function getFocusables(container: HTMLElement) {
             return Array.from(
@@ -243,40 +250,6 @@ const fill = flowerFill(bgColor);
             );
         }
 
-        function syncBgColorState() {
-            // NavMenu é transition:persist — a prop SSR só vale no 1º paint.
-            // Layout espelha o fundo em body[data-bg-color]; relê a cada
-            // astro:page-load e troca a flor pela da cor do menu (#708).
-            const icon = trigger?.querySelector<HTMLImageElement>(".nav-trigger__icon");
-            const fill = flowerFill(document.body.dataset.bgColor);
-            if (!icon || icon.dataset.flowerFill === fill) {
-                return;
-            }
-            icon.srcset = FLOWER_IMAGES[fill].srcset;
-            icon.src = FLOWER_IMAGES[fill].src;
-            icon.dataset.flowerFill = fill;
-        }
-
-        function preloadOtherFlower() {
-            // A primeira troca de cor mostrava a flor da página anterior até a outra chegar. A
-            // outra cor (4 a 10 KB) vem uma vez por documento, depois do `load` e com o navegador
-            // ocioso: não disputa a carga nem o LCP. `sizes` antes do `srcset`, como no `<img>`.
-            const icon = trigger?.querySelector<HTMLImageElement>(".nav-trigger__icon");
-            const other = icon?.dataset.flowerFill === "white" ? "pink" : "white";
-            const image = new Image();
-            image.sizes = icon?.sizes || "120px";
-            image.srcset = FLOWER_IMAGES[other].srcset;
-            image.src = FLOWER_IMAGES[other].src;
-        }
-
-        function schedulePreloadOtherFlower() {
-            if ("requestIdleCallback" in window) {
-                window.requestIdleCallback(preloadOtherFlower, { timeout: 5000 });
-            } else {
-                setTimeout(preloadOtherFlower, 2000);
-            }
-        }
-
         function syncHomeVisibility() {
             // O mockup não mostra a flor na Home: a navegação ali é feita
             // pelos rótulos coloridos do rodapé (ver M6-05).
@@ -321,7 +294,6 @@ const fill = flowerFill(bgColor);
             if (isOpen) {
                 closeDrawer();
             }
-            syncBgColorState();
             syncHomeVisibility();
             syncCurrentNavItem();
         }
@@ -381,6 +353,22 @@ const fill = flowerFill(bgColor);
             height: $nav-flower-icon-size;
             object-fit: contain;
             transition: width $transition-default $ease-default, height $transition-default $ease-default;
+            // Na cor do halo do menu da página (#628): a do About, e o branco no fundo do About.
+            filter: url('#nav-flower-tint-pink');
+
+            :global(body[data-bg-color='pink']) & {
+                filter: url('#nav-flower-tint-white');
+            }
         }
     }
+
+    // O `<svg>` já tem 0 × 0 nos atributos: só sai do fluxo.
+    .nav-trigger__tint {
+        position: absolute;
+    }
+
+    .nav-trigger__tint-pink {
+        flood-color: $nav-drawer-halo-pink;
+    }
+
 </style>

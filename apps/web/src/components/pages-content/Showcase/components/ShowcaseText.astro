@@ -1,10 +1,17 @@
 ---
 /**
  * Bloco de texto entre as mídias do case (#348, ADR 017, ADR 019). Como no Figma:
- * texto corrido alinhado à esquerda, caixa de 1400 px numa tela de 1920 (margem
- * esquerda de ~253 px), sobre o fundo da página. É um item da coluna do case, com
- * a altura do próprio texto: não rola por dentro (ADR 019). Linha em branco separa
- * parágrafos; o texto vem do banco e só é escapado pelo Astro (nunca HTML).
+ * texto justificado numa caixa de 1400 px numa tela de 1920 (margem esquerda de
+ * ~253 px), sobre o fundo da página (#723). A última linha de cada parágrafo, e cada
+ * linha da ficha técnica que termina em quebra, fica à esquerda. A hifenização segue o
+ * `<html lang>` (pt-BR ou en) e evita os rios de espaço do justificado no celular;
+ * só os parágrafos hifenizam (o título, em caixa alta, não), e o Safari 16 recebe o
+ * `-webkit-hyphens` (#704, ver o `@supports` abaixo). O `text-wrap: pretty` é
+ * progressivo: equilibra as últimas linhas onde o navegador o aceita, e os outros o
+ * ignoram.
+ * É um item da coluna do case, com a altura do próprio texto: não rola por dentro
+ * (ADR 019). Linha em branco separa parágrafos; o texto vem do banco e só é
+ * escapado pelo Astro (nunca HTML).
  */
 interface Props {
   title?: string;
@@ -37,7 +44,8 @@ const paragraphs = text
     color: $color-text-dark;
     font-size: clamp(1rem, 1.25vw, 1.5rem);
     line-height: 1.5;
-    text-align: left;
+    text-align: justify;
+    text-wrap: pretty;
 
     @media (max-width: $bp-tablet) {
       width: auto;
@@ -54,8 +62,15 @@ const paragraphs = text
 
     &__paragraph {
       margin: 0;
+      hyphens: auto;
       // Quebra de linha simples dentro do parágrafo (ex.: ficha técnica) continua quebra.
       white-space: pre-line;
+
+      // Safari 16 só hifeniza com o prefixo (#704). Ao lado do `hyphens`, o minificador do build
+      // (alvo Safari 17+) apagaria o `-webkit-hyphens`; dentro do `@supports`, ele fica.
+      @supports not (hyphens: auto) {
+        -webkit-hyphens: auto;
+      }
     }
   }
 </style>

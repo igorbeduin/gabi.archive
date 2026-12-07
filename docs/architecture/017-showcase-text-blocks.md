@@ -60,3 +60,7 @@ Refinamentos do gesto no texto longo da #370 (`apps/web/src/lib/showcase-text-sc
 - **Zona morta:** o dono do gesto (a caixa ou o `Observer`) só se decide depois de 8 px somados (`GESTURE_DEAD_ZONE_PX`, também o `dragMinimum` do `Observer`); um tremor de 1 px na direção contrária no início ou no fim do texto não troca mais de seção.
 - **Ponteiro preso:** `pointermove` sem o botão principal (`buttons & 1`) encerra o arrasto em vez de rolar.
 - **Listeners na janela:** continuam em captura na janela, porque o `Observer` ouve o arrasto no documento em captura e um listener na raiz rodaria depois dele; só os de movimento (`wheel`, `touchmove`, `pointermove`) são não passivos. O Lighthouse do case no celular (laboratório) não mudou: TBT ~0 ms antes e depois.
+
+## Atualização (07/12/2026, #723)
+
+Pedido da Gabi (Figma, S2 Studio): o texto do bloco e da ficha técnica é justificado na mesma caixa, com hifenização pelo `<html lang>` (`pt-BR` ou `en`) para não abrir rios de espaço no celular, e a última linha de cada parágrafo (e cada linha da ficha que termina em quebra) fica à esquerda. O título, em caixa alta, não hifeniza (`ShowcaseText.astro`).

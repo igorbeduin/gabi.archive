@@ -24,6 +24,7 @@
     "test:dev-all": "node --test scripts/dev-all.test.mjs",
     "test:e2e": "npm run test:e2e -w @gabi/web --",
     "test:e2e:admin": "npm run test:e2e -w @gabi/admin --",
+    "test:e2e:mobile": "npm run test:e2e:mobile -w @gabi/web --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

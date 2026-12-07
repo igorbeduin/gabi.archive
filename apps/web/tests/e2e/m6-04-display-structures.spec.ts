@@ -65,7 +65,7 @@ test.describe('Archive item proportions (M6-04)', () => {
 });
 
 test.describe('Archive tooltip (M6-04)', () => {
-  test('long tooltip title truncates with ellipsis', async ({ page }) => {
+  test('long tooltip title truncates with ellipsis', async ({ page, isMobile }) => {
     await page.goto('/archive');
 
     const longestTitle = await page
@@ -90,14 +90,37 @@ test.describe('Archive tooltip (M6-04)', () => {
       )
       .toBe('1');
 
-    const truncated = await longItem.evaluate((el) => {
+    // No celular o título mais longo do fixture cabe inteiro: desde a Archivo Narrow (#351,
+    // 2534ee1), com o `$text-sm` fluido (~13 px no Pixel 5), ele mede ~144 px, e a etiqueta tem
+    // até 90% da peça. Não há o que cortar, e o celular mostra o título todo (#760). Lá o corte se
+    // prova com um título mais longo que a etiqueta: o mesmo CSS e a mesma condição.
+    const truncated = await longItem.evaluate((el, forceOverflow) => {
       const title = el.querySelector('.archive-item__title');
       if (!(title instanceof HTMLElement)) {
         return false;
       }
-      return title.scrollWidth > title.clientWidth + 1;
-    });
+      if (forceOverflow) {
+        title.textContent = `${title.textContent} ${title.textContent} ${title.textContent}`;
+      }
+      // Cortado e com reticências: o corte sem `ellipsis` some com o fim do título em silêncio.
+      return (
+        title.scrollWidth > title.clientWidth + 1 &&
+        getComputedStyle(title).textOverflow === 'ellipsis'
+      );
+    }, isMobile);
     expect(truncated).toBe(true);
+
+    // A etiqueta não passa dos 90% da peça, com corte ou sem. `offsetWidth`: sem o scale(1.1)
+    // que o hover aplica na peça.
+    const widths = await longItem.evaluate((el) => {
+      const tip = el.querySelector('.archive-item__tooltip');
+      const piece = el.querySelector('.archive-item__piece');
+      if (!(tip instanceof HTMLElement) || !(piece instanceof HTMLElement)) {
+        throw new Error('etiqueta ou peça ausente');
+      }
+      return { tip: tip.offsetWidth, piece: piece.offsetWidth };
+    });
+    expect(widths.tip).toBeLessThanOrEqual(widths.piece * 0.9 + 1);
   });
 
   test('bottom-row tooltip is not clipped by gallery overflow', async ({ page }) => {

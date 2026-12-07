@@ -22,14 +22,33 @@ test.describe('Home collage adjustments (M6-05)', () => {
 
   // Os rótulos são os desenhos do Figma (#375), em texto desde a #706: a estrela do desenho não
   // pode encolher abaixo do antigo limite de 40 px.
-  test('labels with the star stay larger than the old 40px cap', async ({ page }) => {
+  test('labels with the star stay larger than the old 40px cap', async ({ page, isMobile }) => {
     await page.goto('/');
 
-    const width = await page
-      .locator('.collage__text--designer .starred-label__star')
-      .evaluate((el) => el.getBoundingClientRect().width);
+    const { width, scale } = await page.evaluate(() => {
+      const star = document.querySelector('.collage__text--designer .starred-label__star');
+      const shell = document.querySelector<HTMLElement>('.home-shell');
+      if (!(star instanceof HTMLElement) || !shell) {
+        throw new Error('estrela do DESIGNER ou .home-shell ausente');
+      }
+      return {
+        width: star.getBoundingClientRect().width,
+        scale: Number(shell.dataset.homeScale ?? '1'),
+      };
+    });
 
-    expect(width).toBeGreaterThan(35);
+    // Em px de desenho (largura na tela ÷ escala da composição), a estrela tem os 79 px nominais
+    // (`--starred-label-star-width`) em qualquer tela: uma regra que a encolha, ou que volte a
+    // travá-la perto do antigo limite de 40 px, cai abaixo de 70. O giro só aumenta a caixa.
+    expect(width / scale).toBeGreaterThan(70);
+
+    // Na tela, o limite antigo vale no desktop. No celular a Home é a mesma composição, encolhida
+    // por inteiro até caber na tela (#312, `home-fit.ts`): no Pixel 5 a escala é ~0,17, e a
+    // estrela aparece com ~14 px. A #760 achou esta falha no celular desde a #312 (418e73a),
+    // quando a medida era 34,6 px; lá vale só a conta em px de desenho de cima.
+    if (!isMobile) {
+      expect(width).toBeGreaterThan(35);
+    }
   });
 
   test('footer labels should be real links (item 7.11)', async ({ page }) => {

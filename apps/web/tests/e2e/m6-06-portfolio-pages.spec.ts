@@ -581,6 +581,9 @@ test.describe('Return button contrast on directory hover', { tag: '@r2-media' },
       await expect(btn).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
       await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
       await expect(page.locator('#home-button')).toHaveAttribute('data-hover-bg', 'dark');
+      // A cor da casinha tem transição (`$transition-fast`): medida logo depois do atributo, ela
+      // ainda saía escura e dava ~1,5:1 numa a cada três rodadas (#760). Espera a cor final.
+      await expect(page.locator('#home-button')).toHaveCSS('color', 'rgb(245, 245, 240)');
       // A casinha no preto ficava a 1,2:1 com a amostra da fileira inteira.
       expect(await backdropContrast(page, '#home-button')).toBeGreaterThanOrEqual(AA);
     } else {

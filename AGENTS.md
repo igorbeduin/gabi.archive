@@ -39,6 +39,7 @@ npm run typecheck
 npm test            # Vitest em todos os workspaces
 npm run test:e2e        # Playwright do portfólio
 npm run test:e2e:admin  # Playwright do painel
+npm run test:e2e:mobile # Playwright do portfólio só no Mobile Chrome (Pixel 5), ~8 min (#760)
 npm run hooks:install   # core.hooksPath=.githooks (bloqueia push direto na main)
 npm run promote:web -- <sha>  # só o dono: promove o beta para a produção, site e admin (ADR 018); o agente só sem --executar, no /promover
 ```
@@ -65,6 +66,8 @@ Antes de dar qualquer trabalho por concluído:
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build:web && npm run build:admin && npm run test:e2e
 ```
+
+O CI do GitHub roda o E2E do site só com `--project=chromium`; a CI local roda também o `npm run test:e2e:mobile` (#760), porque o que só quebra no celular passava sem ninguém ver (#757). Levar o Mobile Chrome ao `ci.yml` é a proposta da #762. O relatório HTML dele fica em `apps/web/playwright-report-mobile/`, sem sobrescrever o do chromium. Quem mexe em layout, CSS ou tamanho de tela roda os dois.
 
 **Lint e formatação são só Biome** (`biome.json`). O projeto **não** usa Prettier nem ESLint: não rode nenhum dos dois nem leve em conta o que eles dizem. Formatação errada se corrige com `npm run lint:fix`.
 

@@ -47,6 +47,7 @@ packages/catalog/.r2-copy/
 /playwright/.auth/
 apps/*/test-results/
 apps/*/playwright-report/
+apps/*/playwright-report-mobile/
 # Config local dos E2E na nuvem do Claude Code (docs/agents/cloud-e2e.md)
 apps/*/playwright.cloud.config.ts
 

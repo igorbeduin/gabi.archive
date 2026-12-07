@@ -1122,6 +1122,12 @@ describe('/work-next-issue-local e /publicar-lote (#166, formato da trama)', () 
     assert.match(local, /só sai com 0 se \*\*todos\*\* saírem com 0/);
     assert.match(local, /fora dessa lista, \*\*pergunte ao dono\*\*/);
     assert.match(local, /Rode \*\*os dois E2E sempre\*\*/);
+    // O Mobile Chrome fica vigiado na CI local, fora da lista do ci.yml (#760).
+    assert.match(local, /entra o passo `npm run test:e2e:mobile`: o projeto \*\*Mobile Chrome\*\*/);
+    assert.match(
+      read('apps/web/package.json'),
+      /"test:e2e:mobile": "PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-mobile playwright test --project=\\"Mobile Chrome\\""/
+    );
     // A lista do roteiro é a dos jobs quality e e2e, na ordem; o que o e2e repete (npm ci, build:web) fica uma vez.
     const line = local.split('\n').find((l) => l.startsWith('3. **CI local = ')) ?? '';
     const listed = (line.split(' e **só** estes: ')[1] ?? '').split('. ')[0];

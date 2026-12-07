@@ -1,3 +1,4 @@
+import { armPageLoad } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 test.describe('Archive item proportions (M6-04)', () => {
@@ -202,9 +203,12 @@ test.describe('Archive finite track (M6-04)', () => {
     await page.goto('/archive');
     await expect(page.locator('#archive-gallery')).toBeVisible();
 
+    // O `astro:page-load` do About fecha o menu: o clique na flor vem depois dele (#750).
+    const pageLoad = await armPageLoad(page);
     await page.locator('#nav-trigger').click();
     await page.locator('.nav-drawer__link[href="/about"]').click();
     await expect(page).toHaveURL(/\/about/);
+    await pageLoad();
 
     await page.locator('#nav-trigger').click();
     await page.locator('.nav-drawer__link[href="/archive"]').click();

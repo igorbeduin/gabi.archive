@@ -1,4 +1,5 @@
 import { flowerImage, flowerShare } from './fixtures/flower';
+import { armPageLoad } from './fixtures/settle';
 import { expect, type Page, test } from './fixtures/test';
 
 /**
@@ -68,9 +69,12 @@ test.describe('flor do menu preenchida na cor do menu da página (#708, #748)', 
       ['/archive', PINK],
       ['/about', WHITE],
     ] as const) {
+      // O `astro:page-load` da rota nova fecha o menu: a volta seguinte clica depois dele (#750).
+      const pageLoad = await armPageLoad(page);
       await page.locator('#nav-trigger').click();
       await page.locator(`.nav-drawer__link[href="${href}"]`).click();
       await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await pageLoad();
       await expectFlower(page, flower, `${href} (navegação)`);
       expect((await flowerImage(page)).src).toBe(first);
     }

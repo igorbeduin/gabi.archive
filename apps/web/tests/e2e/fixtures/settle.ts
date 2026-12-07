@@ -110,3 +110,32 @@ export async function settleNavigation(page: Page, timeout = 15_000) {
     timeout,
   });
 }
+
+/**
+ * Arma, antes do clique que navega pelo `ClientRouter`, a espera do `astro:page-load` da rota nova.
+ * A URL e o `body` mudam no swap, mas o `astro:page-load` só sai depois de o Astro rodar os scripts
+ * da página nova, e o `syncWithRoute` do menu da flor fecha o menu nele. Um clique na flor entre o
+ * swap e o `astro:page-load` abre um menu que o evento fecha logo depois; com a máquina carregada,
+ * esse intervalo cresce (#750). Devolve a função que espera o evento.
+ */
+export async function armPageLoad(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __armedPageLoad?: boolean };
+    w.__armedPageLoad = false;
+    document.addEventListener(
+      'astro:page-load',
+      () => {
+        w.__armedPageLoad = true;
+      },
+      { once: true }
+    );
+  });
+  // 15 s, como o `settleNavigation`: se a navegação virar um reload completo, o evento armado não
+  // chega e o erro sai aqui, não no timeout genérico do teste.
+  return () =>
+    page.waitForFunction(
+      () => (window as unknown as { __armedPageLoad?: boolean }).__armedPageLoad === true,
+      undefined,
+      { timeout: 15_000 }
+    );
+}

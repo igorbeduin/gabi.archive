@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { expectMusicState, MUSIC_SHOWN } from './fixtures/corner';
 import { hoverUntilMediaLoaded } from './fixtures/directory';
 import { expect, type Page, test } from './fixtures/test';
 
@@ -74,6 +75,8 @@ test.describe('Music player (#39)', () => {
     await mockMusic(page, MANIFEST);
     await page.goto('/about');
 
+    await expectMusicState(page, MUSIC_SHOWN);
+
     await expect(player(page)).toBeVisible();
     // Autoplay may be allowed (playing) or blocked until a gesture (waiting).
     await expect(player(page)).toHaveAttribute('data-state', /^(waiting|playing)$/);
@@ -105,6 +108,7 @@ test.describe('Music player (#39)', () => {
   test('remembers a pause across visits', async ({ page }) => {
     await mockMusic(page, MANIFEST);
     await page.goto('/about');
+    await expectMusicState(page, MUSIC_SHOWN);
     await expect(player(page)).toBeVisible();
     if ((await player(page).getAttribute('data-state')) !== 'playing') {
       await toggle(page).click();
@@ -117,7 +121,7 @@ test.describe('Music player (#39)', () => {
     await expect(toggle(page)).toHaveAttribute('aria-label', 'Música off, tocar música');
 
     await page.reload();
-    await expect(player(page)).toHaveAttribute('data-state', 'paused');
+    await expectMusicState(page, 'paused');
     expect(await page.evaluate(() => localStorage.getItem('gabi-music'))).toBe('paused');
   });
 
@@ -128,6 +132,7 @@ test.describe('Music player (#39)', () => {
     test.skip(isMobile, 'directory hover is desktop-only');
     await mockMusic(page, MANIFEST);
     await page.goto('/branding');
+    await expectMusicState(page, MUSIC_SHOWN);
     await expect(player(page)).toBeVisible();
     await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
 
@@ -146,6 +151,7 @@ test.describe('Music player (#39)', () => {
     test.skip(isMobile, 'directory hover is desktop-only');
     await mockMusic(page, MANIFEST);
     await page.goto('/branding');
+    await expectMusicState(page, MUSIC_SHOWN);
     await expect(player(page)).toBeVisible();
 
     await page.locator('.video-hover-trigger').nth(1).hover();
@@ -160,6 +166,7 @@ test.describe('Music player (#39)', () => {
     test.skip(isMobile, 'drawer navigation and hover are desktop-only here');
     await mockMusic(page, MANIFEST);
     await page.goto('/trabalhos');
+    await expectMusicState(page, MUSIC_SHOWN);
     await expect(player(page)).toBeVisible();
 
     await page.locator('#nav-trigger').click();
@@ -180,6 +187,7 @@ test.describe('Music player (#39)', () => {
   test('uses light text on /contato', async ({ page }) => {
     await mockMusic(page, MANIFEST);
     await page.goto('/contato');
+    await expectMusicState(page, MUSIC_SHOWN);
     await expect(player(page)).toBeVisible();
     await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
   });

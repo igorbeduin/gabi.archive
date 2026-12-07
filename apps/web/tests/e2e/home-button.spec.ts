@@ -1,4 +1,4 @@
-import { flowerReserveEnd, mockMusic } from './fixtures/corner';
+import { expectMusicState, flowerReserveEnd, mockMusic } from './fixtures/corner';
 import { settleNavigation } from './fixtures/settle';
 import { expect, type Page, test } from './fixtures/test';
 
@@ -14,7 +14,7 @@ import { expect, type Page, test } from './fixtures/test';
 async function openWithMusic(page: Page, path: string) {
   await mockMusic(page, 'paused');
   await page.goto(path);
-  await expect(page.locator('[data-music-player]')).toHaveAttribute('data-state', 'paused');
+  await expectMusicState(page, 'paused');
   await page.evaluate(() => document.fonts.ready);
 }
 

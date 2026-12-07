@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { expect } from './test';
 
 /**
  * Ajudantes dos E2E do canto superior direito (#539, #707): a playlist mockada que faz o
@@ -58,6 +59,26 @@ export async function mockMusic(page: Page, mode: MusicMode) {
   await page.route('**/music/*.mp3*', (route) =>
     route.fulfill({ status: 200, contentType: 'audio/mpeg', body: SILENCE })
   );
+}
+
+/**
+ * Teto da espera do player de música sair de `hidden` depois de abrir a página (#750). Entre o
+ * `load` e o estado há uma cadeia de esperas, de propósito fora do caminho crítico (#550): um quadro
+ * e um `requestIdleCallback` de até 2 s (`scheduleEffect`), o módulo do player baixado sob demanda,
+ * mais um `requestIdleCallback` (sem teto) no `mountMusicPlayer` e a busca da playlist. Com a
+ * máquina carregada (load 12 a 23), a cadeia passou dos 5 s do `expect` (#750, #738). 20 s cobre
+ * a carga sem esconder defeito: um player que nunca sai de `hidden` continua reprovando.
+ */
+export const MUSIC_READY_TIMEOUT = 20_000;
+
+/** Estados em que o player aparece (o `hidden` some). */
+export const MUSIC_SHOWN = /^(waiting|playing|paused)$/;
+
+/** Espera o player de música chegar a `state`, com o teto de `MUSIC_READY_TIMEOUT` (#750). */
+export async function expectMusicState(page: Page, state: string | RegExp) {
+  await expect(page.locator('[data-music-player]')).toHaveAttribute('data-state', state, {
+    timeout: MUSIC_READY_TIMEOUT,
+  });
 }
 
 /** Fim da área reservada da flor do menu (#364): o fim do botão da flor mais a folga de 16 px. */

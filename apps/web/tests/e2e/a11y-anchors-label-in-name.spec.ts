@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { expectMusicState } from './fixtures/corner';
 import { expect, type Page, test } from './fixtures/test';
 
 /**
@@ -100,7 +101,7 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
         await showMusicPaused(page);
         await page.goto(path, { waitUntil: 'load' });
         await page.evaluate(() => document.fonts.ready);
-        await expect(page.locator('[data-music-player]')).toHaveAttribute('data-state', 'paused');
+        await expectMusicState(page, 'paused');
         await expect(page.locator('[data-music-toggle]')).toBeVisible();
 
         expect(await anchorsWithoutHref(page)).toEqual([]);
@@ -116,7 +117,7 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
       await showMusicPaused(page);
       await page.goto(path, { waitUntil: 'load' });
       const player = page.locator('[data-music-player]');
-      await expect(player).toHaveAttribute('data-state', 'paused');
+      await expectMusicState(page, 'paused');
 
       await page.locator('[data-music-toggle]').click();
       await expect(player).toHaveAttribute('data-state', /^(playing|waiting)$/);

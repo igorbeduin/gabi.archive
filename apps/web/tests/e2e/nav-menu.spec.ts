@@ -1,3 +1,4 @@
+import { armPageLoad } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 const HIDDEN_WRAPPER = /nav-menu-wrapper--hidden/;
@@ -176,8 +177,11 @@ test.describe('Nav Menu visibility per route', () => {
     await page.goto('/');
     await expect(page.locator('.collage__nav')).toBeVisible();
 
+    // O `astro:page-load` do About fecha o menu: o clique na flor vem depois dele (#750).
+    const pageLoad = await armPageLoad(page);
     await page.locator('.collage__nav a[href="/about"]').click();
     await expect(page).toHaveURL(/\/about\/?$/);
+    await pageLoad();
     await expect(page.locator('.nav-menu-wrapper')).not.toHaveClass(HIDDEN_WRAPPER);
 
     await page.locator('#nav-trigger').click();

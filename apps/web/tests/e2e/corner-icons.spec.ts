@@ -1,4 +1,4 @@
-import { flowerReserveEnd, type MusicMode, mockMusic } from './fixtures/corner';
+import { expectMusicState, flowerReserveEnd, type MusicMode, mockMusic } from './fixtures/corner';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 /**
@@ -29,7 +29,7 @@ async function open(page: Page, path: string, mode: MusicMode) {
     await expect(player(page)).toBeHidden();
   } else {
     await page.goto(path);
-    await expect(player(page)).toHaveAttribute('data-state', mode);
+    await expectMusicState(page, mode);
   }
   await page.evaluate(() => document.fonts.ready);
 }
@@ -134,7 +134,7 @@ test.describe('Canto superior direito em ícones (#539)', () => {
         const before = { globe: await box(locale(page)), music: await box(toggle(page)) };
 
         await page.goto(homePath);
-        await expect(player(page)).toHaveAttribute('data-state', 'paused');
+        await expectMusicState(page, 'paused');
         await page.evaluate(() => document.fonts.ready);
         for (const [control, controlName] of [
           [back(page), name],

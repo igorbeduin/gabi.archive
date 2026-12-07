@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { relativeLuminance } from '../../src/lib/hover-luminance';
+import { expectMusicState } from './fixtures/corner';
 import { settleNavigation, settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
@@ -63,7 +64,7 @@ async function mockMusic(page: Page) {
 async function openPage(page: Page, path: string) {
   await page.goto(path);
   await settlePage(page);
-  await expect(page.locator('[data-music-player]')).toHaveAttribute('data-state', 'waiting');
+  await expectMusicState(page, 'waiting');
 }
 
 /** O case da Langart com a primeira mídia (de ponta a ponta, atrás do canto) escura. */

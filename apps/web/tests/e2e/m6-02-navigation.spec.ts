@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { armPageLoad } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -64,22 +65,10 @@ async function openDrawer(page: Page) {
  * reabertura logo depois é atropelada pelo fechamento.
  */
 async function navigateViaDrawer(page: Page, href: string) {
-  await page.evaluate(() => {
-    const w = window as unknown as { __pageLoad628?: boolean };
-    w.__pageLoad628 = false;
-    document.addEventListener(
-      'astro:page-load',
-      () => {
-        w.__pageLoad628 = true;
-      },
-      { once: true }
-    );
-  });
+  const pageLoad = await armPageLoad(page);
   await page.locator(`.nav-drawer__link[data-nav-href="${href}"]`).click();
   await expect(page).toHaveURL(new RegExp(`${href}$`));
-  await page.waitForFunction(
-    () => (window as unknown as { __pageLoad628?: boolean }).__pageLoad628 === true
-  );
+  await pageLoad();
   await expect(page.locator('#nav-drawer')).toHaveCSS('opacity', '0');
 }
 

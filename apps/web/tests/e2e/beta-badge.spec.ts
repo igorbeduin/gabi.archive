@@ -1,4 +1,4 @@
-import { mockMusic } from './fixtures/corner';
+import { expectMusicState, mockMusic } from './fixtures/corner';
 import { expect, type Page, test } from './fixtures/test';
 
 /** #515: o selo "BETA" só aparece no host do beta; no build do E2E (host local), nunca. */
@@ -64,7 +64,7 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await mockMusic(page, 'paused');
     await page.goto('/archive');
-    await expect(page.locator('[data-music-player]')).toHaveAttribute('data-state', 'paused');
+    await expectMusicState(page, 'paused');
     await page.evaluate(() => document.fonts.ready);
     const { badge, trigger, back } = await injectBadge(page);
     const word = await page.locator('.return-button__word').boundingBox();

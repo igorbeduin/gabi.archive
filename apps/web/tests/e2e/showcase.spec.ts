@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { expectMusicState, MUSIC_SHOWN } from './fixtures/corner';
 import { settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
@@ -424,6 +425,8 @@ test.describe('Showcase full-width media, no crop (ADR 019)', () => {
       '[data-locale-switch]',
       '[data-music-toggle]',
     ];
+    // O botão de música só aparece depois da cadeia de esperas do player (#750).
+    await expectMusicState(page, MUSIC_SHOWN);
     // O locator é estrito: além de visível, garante um elemento único por seletor, o que o
     // `querySelector` de `coveredControls` não confere.
     for (const selector of controls) {

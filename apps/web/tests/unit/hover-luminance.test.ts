@@ -64,6 +64,14 @@ describe('hover-luminance', () => {
     expect(rect.sy + rect.sh).toBeLessThanOrEqual(800 + 1e-6);
   });
 
+  it('keeps the 1 px minimum inside a tiny image at the right edge (#757)', () => {
+    // PNG 8×8 dos E2E em 1280×720: o alto-falante (x 1214 a 1262 com a folga) cai na última coluna.
+    const rect = coverSourceRect(8, 8, 1280, 720, 1214, 18, 48, 42);
+    expect(rect.sw).toBe(1);
+    expect(rect.sx + rect.sw).toBeLessThanOrEqual(8);
+    expect(rect.sy + rect.sh).toBeLessThanOrEqual(8);
+  });
+
   it('falls back to a top-right viewport patch when the control rect is missing', () => {
     const region = resolveSampleRegion(1920, 1080, null);
     expect(region.x).toBeGreaterThan(1920 * 0.8);

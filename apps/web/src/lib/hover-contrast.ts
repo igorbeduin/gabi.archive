@@ -1,10 +1,16 @@
 /**
- * Contraste dos controles do canto superior direito ("voltar", idioma e
- * música) sobre a mídia de hover das listagens (#81).
+ * Contraste dos controles do canto superior direito ("voltar", casinha,
+ * idioma e música) sobre a mídia de hover das listagens (#81).
  *
- * Os controles ficam na mesma fileira do canto (#539), então compartilham uma
- * única amostra: a união dos retângulos visíveis. Cada controle recebe o
- * mesmo `data-hover-bg` (`dark` | `light`) e o CSS de cada um decide a cor.
+ * Cada controle tem a sua amostra, o retângulo dele (#757), e recebe o seu
+ * `data-hover-bg` (`dark` | `light`); o CSS de cada um decide a cor. Até a
+ * #757 a fileira inteira (#539) dividia uma amostra só, a união dos
+ * retângulos: no desktop ela cobre 160 px de 1280 e cai num fundo só, mas no
+ * celular cobre 145 px de 393 e passa por cima de fundos diferentes. Na
+ * Langart o "voltar" fica no creme e a casinha e o globo no preto, e nenhuma
+ * cor única serve aos três; na Leticia a média da fileira dava "clara" com o
+ * "voltar" no vinho (texto escuro a 2,3:1, sem contar o halo). As amostras
+ * saem de uma decodificação só da mídia (`areHoverRegionsDark`).
  *
  * A amostra da mídia (`hover-luminance`, com o leitor de imagem CORS) só é baixada no primeiro
  * hover (#550): o "voltar" persiste em toda página e não a puxa mais na carga.
@@ -67,20 +73,22 @@ export function bindHoverContrast(getTargets: () => HTMLElement[]): void {
     if (current !== token) {
       return;
     }
-    const { isHoverBackgroundDark } = luminance;
-    const dark = await isHoverBackgroundDark(src, {
+    const { areHoverRegionsDark } = luminance;
+    const rects = targets.map((el) => el.getBoundingClientRect());
+    // O player escondido (0×0) fica com a amostra da fileira visível: se a
+    // playlist carregar no meio do hover, ele já aparece na cor certa.
+    const row = unionRect(rects);
+    const darks = await areHoverRegionsDark(src, {
       viewWidth: window.innerWidth,
       viewHeight: window.innerHeight,
-      region: unionRect(targets.map((el) => el.getBoundingClientRect())),
+      regions: rects.map((rect) => (rect.width > 0 && rect.height > 0 ? rect : row)),
     });
     if (current !== token) {
       return;
     }
-    // O player escondido fica fora da amostra (0×0), mas recebe o atributo:
-    // se a playlist carregar no meio do hover, ele já aparece na cor certa.
-    for (const el of targets) {
-      el.dataset.hoverBg = dark ? 'dark' : 'light';
-    }
+    targets.forEach((el, index) => {
+      el.dataset.hoverBg = darks[index] ? 'dark' : 'light';
+    });
   }
 
   window.addEventListener('video-play', handlePlay);

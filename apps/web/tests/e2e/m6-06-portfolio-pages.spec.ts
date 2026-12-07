@@ -502,12 +502,73 @@ test.describe('Directory list without mouse hover (#527)', () => {
   });
 });
 
+/** WCAG AA para texto normal. */
+const AA = 4.5;
+
+/**
+ * Contraste WCAG da cor do controle do canto (`selector`) contra a média do fundo atrás dele: o
+ * recorte do controle com a fileira do canto escondida (sem o glifo e sem o halo). É a mesma base
+ * da heurística (`hover-luminance`, a média da região), medida na tela; o halo
+ * (`_chrome-halo.scss`) não entra na conta.
+ */
+async function backdropContrast(page: Page, selector: string): Promise<number> {
+  const btn = page.locator(selector);
+  const box = await btn.boundingBox();
+  if (!box) {
+    throw new Error(`${selector} não tem caixa`);
+  }
+  const color = await btn.evaluate((el) => getComputedStyle(el).color);
+  const hide = await page.addStyleTag({
+    content: '.global-return, .global-return * { visibility: hidden !important; }',
+  });
+  const png = await page.screenshot({ clip: box, animations: 'disabled' });
+  await hide.evaluate((el) => (el as Element).remove());
+  return page.evaluate(
+    async ({ base64, color }) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) {
+        throw new Error('sem contexto 2d');
+      }
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      const linear = (v: number) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      const luminance = (r: number, g: number, b: number) =>
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += luminance(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
+      }
+      const back = sum / (data.length / 4);
+      const [r, g, b] = (color.match(/\d+/g) ?? []).map(Number);
+      const text = luminance(r ?? 0, g ?? 0, b ?? 0);
+      return (Math.max(back, text) + 0.05) / (Math.min(back, text) + 0.05);
+    },
+    { base64: png.toString('base64'), color }
+  );
+}
+
 test.describe('Return button contrast on directory hover', { tag: '@r2-media' }, () => {
   // A mídia vem do R2 real, e o download dela não tem prazo (#650: numa CI sob carga, 5 s para um
   // JPEG de 70 KB). Cada teste espera o fundo mostrar a mídia já baixada; o prazo do
   // `data-hover-bg` conta daí e cobre a amostra (o `fetch` dela limitado a 1,5 s) e a
   // decodificação, não o download da mídia do fundo.
-  test('should switch voltar to light text on a dark hover (langart)', async ({ page }) => {
+  //
+  // Expectativa por viewport (#757). A mídia cobre a tela com `object-fit: cover`, e o que fica
+  // atrás do canto depende da proporção da tela. No desktop (1280×720) o canto cai no preto da
+  // Langart e no claro da Leticia. No celular (Pixel 5, 393×727) a tela em pé corta o meio da
+  // mídia deitada: na Langart o "voltar" fica no cartão creme e a casinha e o globo no preto; na
+  // Leticia o "voltar" fica no vinho. Por isso cada controle tem a sua amostra, e o "voltar" no
+  // celular é o oposto do desktop. Em qualquer viewport, o texto dele tem contraste AA com o fundo.
+  test('voltar follows the backdrop on the langart hover (per viewport)', async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto('/branding');
 
     const btn = page.locator('#return-button');
@@ -515,30 +576,57 @@ test.describe('Return button contrast on directory hover', { tag: '@r2-media' },
 
     await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
 
-    await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
-    await expect(btn).toHaveCSS('color', 'rgb(245, 245, 240)');
+    if (isMobile) {
+      // Celular: o "voltar" no creme, a casinha no preto.
+      await expect(btn).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
+      await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
+      await expect(page.locator('#home-button')).toHaveAttribute('data-hover-bg', 'dark');
+      // A casinha no preto ficava a 1,2:1 com a amostra da fileira inteira.
+      expect(await backdropContrast(page, '#home-button')).toBeGreaterThanOrEqual(AA);
+    } else {
+      await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
+      await expect(btn).toHaveCSS('color', 'rgb(245, 245, 240)');
+    }
+    expect(await backdropContrast(page, '#return-button')).toBeGreaterThanOrEqual(AA);
   });
 
-  test('should keep voltar dark on a light hover (leticia)', async ({ page }) => {
+  test('voltar follows the backdrop on the leticia hover (per viewport)', async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto('/branding');
 
     const btn = page.locator('#return-button');
     await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').nth(1));
 
-    await expect(btn).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
-    await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
+    if (isMobile) {
+      // Celular: o "voltar" no vinho; com a amostra da fileira inteira ele ficava escuro (2,3:1).
+      await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
+      await expect(btn).toHaveCSS('color', 'rgb(245, 245, 240)');
+    } else {
+      await expect(btn).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
+      await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
+    }
+    expect(await backdropContrast(page, '#return-button')).toBeGreaterThanOrEqual(AA);
   });
 
-  test('should restore voltar after leaving hover', async ({ page }) => {
+  test('should restore voltar after leaving hover', async ({ page, isMobile }) => {
     await page.goto('/branding');
 
     const btn = page.locator('#return-button');
     await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
-    await expect(btn).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
+    const home = page.locator('#home-button');
+    await expect(btn).toHaveAttribute('data-hover-bg', isMobile ? 'light' : 'dark', {
+      timeout: 4000,
+    });
+    // No celular quem fica claro é a casinha (no preto da Langart), e é ela que tem de voltar.
+    await expect(home).toHaveAttribute('data-hover-bg', 'dark');
 
     await page.mouse.move(2, 2);
     await expect(btn).not.toHaveAttribute('data-hover-bg', { timeout: 2000 });
+    await expect(home).not.toHaveAttribute('data-hover-bg');
     await expect(btn).toHaveCSS('color', 'rgb(26, 26, 26)');
+    await expect(home).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 });
 

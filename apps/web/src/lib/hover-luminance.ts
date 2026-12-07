@@ -1,10 +1,12 @@
 /**
- * Classify whether directory hover media is dark *behind the voltar control*.
+ * Classify whether directory hover media is dark *behind each corner control*
+ * (voltar, casinha, idioma, música; one region per control since #757).
  *
  * Whole-image average is the wrong signal: Langart is black in the top-right
- * (where voltar sits) but brighter elsewhere. We map the control's viewport
- * rect through `object-fit: cover` (same as `.global-bg-video`) and compare
- * WCAG contrast of dark vs light text against that sample.
+ * (where the controls sit on desktop) but brighter elsewhere. We map each
+ * control's viewport rect through `object-fit: cover` (same as
+ * `.global-bg-video`) and compare WCAG contrast of dark vs light text against
+ * that sample.
  *
  * Desempenho (#656): `drawImage` de um `<img>` obriga o navegador a decodificar
  * a imagem inteira no thread principal (`Decode LazyPixelRef`, até 933 ms na
@@ -46,7 +48,7 @@ export const SAMPLE_FETCH_TIMEOUT_MS = 1500;
 
 const cache = new Map<string, boolean>();
 /** Amostras em andamento: hovers rápidos na mesma mídia não decodificam duas vezes. */
-const pending = new Map<string, Promise<boolean>>();
+const pending = new Map<string, Promise<boolean[]>>();
 /** Sobe a cada reset: uma amostra em voo de antes do reset não grava no cache. */
 let generation = 0;
 
@@ -130,11 +132,16 @@ export function coverSourceRect(
     sh = imageHeight - sy;
   }
 
+  // Mínimo de 1 px de origem, sem sair da imagem (#757): numa mídia pequena (o PNG 8×8 dos E2E), a
+  // região de um controle encostado na borda vira menos de 1 px de origem, e o mínimo de 1 px a
+  // empurrava para fora; o `drawImage` desenhava transparente (luminância 0, "escuro").
+  const w = Math.min(imageWidth, Math.max(1, sw));
+  const h = Math.min(imageHeight, Math.max(1, sh));
   return {
-    sx: Math.max(0, sx),
-    sy: Math.max(0, sy),
-    sw: Math.max(1, sw),
-    sh: Math.max(1, sh),
+    sx: Math.min(Math.max(0, sx), imageWidth - w),
+    sy: Math.min(Math.max(0, sy), imageHeight - h),
+    sw: w,
+    sh: h,
   };
 }
 
@@ -319,20 +326,27 @@ async function decodeMediaBitmap(media: MediaSnapshot): Promise<ImageBitmap | nu
   }
 }
 
-/** Desenha a área amostrada de `source` (a mídia inteira) num canvas 16×16. */
+/**
+ * Desenha a área amostrada de `source` (a mídia inteira) num canvas 16×16. Um canvas por sampler,
+ * limpo a cada região: as regiões dos controles (#757) não criam um canvas cada.
+ */
 function canvasSampler(source: CanvasImageSource): {
   draw: (sx: number, sy: number, sw: number, sh: number) => Uint8ClampedArray | null;
 } {
+  let ctx: CanvasRenderingContext2D | null | undefined;
   return {
     draw(sx, sy, sw, sh) {
-      const canvas = document.createElement('canvas');
-      canvas.width = SAMPLE_SIZE;
-      canvas.height = SAMPLE_SIZE;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (ctx === undefined) {
+        const canvas = document.createElement('canvas');
+        canvas.width = SAMPLE_SIZE;
+        canvas.height = SAMPLE_SIZE;
+        ctx = canvas.getContext('2d', { willReadFrequently: true });
+      }
       if (!ctx) {
         return null;
       }
       try {
+        ctx.clearRect(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
         ctx.drawImage(source, sx, sy, sw, sh, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
         return ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data;
       } catch {
@@ -344,46 +358,79 @@ function canvasSampler(source: CanvasImageSource): {
 }
 
 /**
- * True when voltar should switch to light text (`data-hover-bg="dark"`).
+ * Atalho de uma região só para `areHoverRegionsDark`: true quando o controle
+ * daquela região deve trocar para o texto claro (`data-hover-bg="dark"`).
  */
 export async function isHoverBackgroundDark(
   src: string,
   options: HoverLuminanceOptions
 ): Promise<boolean> {
-  const key = cacheKey(src, options);
-  const cached = cache.get(key);
-  if (cached !== undefined) {
+  const { viewWidth, viewHeight, region } = options;
+  const [dark] = await areHoverRegionsDark(src, {
+    viewWidth,
+    viewHeight,
+    regions: [region ?? null],
+  });
+  return dark ?? false;
+}
+
+export type HoverRegionsOptions = {
+  viewWidth: number;
+  viewHeight: number;
+  regions: readonly HoverLuminanceOptions['region'][];
+};
+
+/**
+ * Uma resposta por região, com uma decodificação só da mídia (#757): cada controle do canto tem a
+ * sua amostra, porque no celular a fileira cobre um terço da largura e passa por cima de fundos
+ * diferentes (o creme e o preto da Langart).
+ */
+export async function areHoverRegionsDark(
+  src: string,
+  options: HoverRegionsOptions
+): Promise<boolean[]> {
+  const { viewWidth, viewHeight } = options;
+  const each = options.regions.map((region) => ({ viewWidth, viewHeight, region }));
+  const keys = each.map((o) => cacheKey(src, o));
+  const cached = keys.map((key) => cache.get(key));
+  if (cached.every((dark): dark is boolean => dark !== undefined)) {
     return cached;
   }
-  const inFlight = pending.get(key);
+  const pendingKey = keys.join('|');
+  const inFlight = pending.get(pendingKey);
   if (inFlight) {
     return inFlight;
   }
 
   // Nunca rejeita: quem pega a amostra em andamento também recebe `false` na falha.
   const startedAt = generation;
-  const sample: Promise<boolean> = sampleHoverBackground(src, options)
-    .then((dark) => {
+  const sample: Promise<boolean[]> = sampleHoverBackground(src, each)
+    .then((darks) => {
       if (startedAt === generation) {
-        cache.set(key, dark);
+        darks.forEach((dark, index) => {
+          const key = keys[index];
+          if (key !== undefined) {
+            cache.set(key, dark);
+          }
+        });
       }
-      return dark;
+      return darks;
     })
-    .catch(() => false)
+    .catch(() => each.map(() => false))
     .finally(() => {
       // Depois de um reset, a chave pode ter uma amostra mais nova: não é esta que sai.
-      if (pending.get(key) === sample) {
-        pending.delete(key);
+      if (pending.get(pendingKey) === sample) {
+        pending.delete(pendingKey);
       }
     });
-  pending.set(key, sample);
+  pending.set(pendingKey, sample);
   return sample;
 }
 
 async function sampleHoverBackground(
   src: string,
-  options: HoverLuminanceOptions
-): Promise<boolean> {
+  each: readonly HoverLuminanceOptions[]
+): Promise<boolean[]> {
   const img = existingHoverImage(src) ?? (await loadCorsImage(src));
   // Retrato antes do `await`: o retângulo sai das dimensões dele, mesmo que o
   // fundo troque de mídia durante o `fetch` e a decodificação.
@@ -391,7 +438,8 @@ async function sampleHoverBackground(
   const bitmap = await decodeMediaBitmap(media);
   if (bitmap) {
     try {
-      return prefersLightText(sampleCoverLuminance(media, canvasSampler(bitmap), options));
+      const sampler = canvasSampler(bitmap);
+      return each.map((o) => prefersLightText(sampleCoverLuminance(media, sampler, o)));
     } finally {
       bitmap.close();
     }
@@ -400,7 +448,8 @@ async function sampleHoverBackground(
   // desta `src` (a do `loadCorsImage` nunca troca de `src`), e o retângulo sai das
   // dimensões dela no mesmo instante do desenho.
   const source = stillShows(img, media) ? img : await loadCorsImage(src);
-  return prefersLightText(sampleCoverLuminance(source, canvasSampler(source), options));
+  const sampler = canvasSampler(source);
+  return each.map((o) => prefersLightText(sampleCoverLuminance(source, sampler, o)));
 }
 
 /** Test helper. */

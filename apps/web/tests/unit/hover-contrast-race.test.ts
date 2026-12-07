@@ -11,9 +11,9 @@ import { bindHoverContrast } from '../../src/lib/hover-contrast';
 const answers = new Map<string, (dark: boolean) => void>();
 
 vi.mock('../../src/lib/hover-luminance', () => ({
-  isHoverBackgroundDark: (src: string) =>
-    new Promise<boolean>((resolve) => {
-      answers.set(src, resolve);
+  areHoverRegionsDark: (src: string, options: { regions: readonly unknown[] }) =>
+    new Promise<boolean[]>((resolve) => {
+      answers.set(src, (dark) => resolve(options.regions.map(() => dark)));
     }),
 }));
 

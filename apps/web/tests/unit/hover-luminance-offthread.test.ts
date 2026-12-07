@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  areHoverRegionsDark,
   isHoverBackgroundDark,
   resetHoverLuminanceCache,
   SAMPLE_FETCH_TIMEOUT_MS,
@@ -100,6 +101,7 @@ describe('hover-luminance fora do thread principal (#656)', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => {
       let last: unknown;
       return {
+        clearRect: () => {},
         drawImage: (source: unknown, ...args: number[]) => {
           last = source;
           draws.push({ source, args });
@@ -452,5 +454,56 @@ describe('hover-luminance fora do thread principal (#656)', () => {
     // E o cache guarda a amostra nova, não a de antes do reset.
     await expect(isHoverBackgroundDark(SRC, OPTIONS)).resolves.toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('uma decodificação só responde cada controle pela sua região (#757)', async () => {
+    // Fileira do canto no celular (393×727) sobre a Langart: o "voltar" no creme, a casinha e o
+    // globo no preto. A cor de cada região vem do retângulo de origem desenhado (`sx`).
+    const view = { viewWidth: 393, viewHeight: 727 };
+    const voltar = { x: 232, y: 19, width: 54, height: 20 };
+    const casinha = { x: 297, y: 16, width: 26, height: 26 };
+    const globo = { x: 335, y: 16, width: 42, height: 26 };
+    const creme = sampleSourceRect(
+      { naturalWidth: 1920, naturalHeight: 1080 },
+      {
+        ...view,
+        region: voltar,
+      }
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => {
+      let sx = Number.NaN;
+      return {
+        clearRect: () => {},
+        drawImage: (source: unknown, ...args: number[]) => {
+          sx = args[0] ?? Number.NaN;
+          draws.push({ source, args });
+        },
+        getImageData: (_x: number, _y: number, w: number, h: number) => {
+          const color = sx === creme.sx ? LIGHT : BLACK;
+          const data = new Uint8ClampedArray(w * h * 4);
+          for (let i = 0; i < data.length; i += 4) {
+            data.set([...color, 255], i);
+          }
+          return { data };
+        },
+      };
+    }) as unknown as HTMLCanvasElement['getContext']);
+    const fetchMock = okFetch();
+    const createImageBitmapMock = vi.fn(async () => bitmapOf());
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('createImageBitmap', createImageBitmapMock);
+
+    await expect(
+      areHoverRegionsDark(SRC, { ...view, regions: [voltar, casinha, globo] })
+    ).resolves.toEqual([false, true, true]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(createImageBitmapMock).toHaveBeenCalledTimes(1);
+    expect(draws).toHaveLength(3);
+    // Um canvas só para as três regiões.
+    expect(HTMLCanvasElement.prototype.getContext).toHaveBeenCalledTimes(1);
+
+    // Cada região fica no cache: a do "voltar" sozinha não decodifica de novo.
+    await expect(isHoverBackgroundDark(SRC, { ...view, region: voltar })).resolves.toBe(false);
+    expect(createImageBitmapMock).toHaveBeenCalledTimes(1);
   });
 });

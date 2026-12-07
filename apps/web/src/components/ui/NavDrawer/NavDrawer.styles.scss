@@ -91,6 +91,17 @@ body[data-bg-color='pink'] .nav-drawer__link .halo-title {
   transform: scale($nav-drawer-current-scale);
 }
 
+// Menu em linha (#711): o 1º item, quando é o atual (o "About me" no About), fica mais longe da flor
+// para o halo dele, a 120%, não cobrir a pétala direita. A margem empurra os itens seguintes para a
+// direita, sem mudar a cor, o tamanho nem a ordem de empilhamento deles. Na coluna (até
+// `$nav-drawer-row-min`) o "About me" fica no topo, à direita da flor, a uns 47 px dela, e a regra não
+// vale ali.
+@media (min-width: #{$nav-drawer-row-min + 1px}) {
+  .nav-drawer__item:first-child > .nav-drawer__link--current {
+    margin-left: $nav-drawer-current-first-offset;
+  }
+}
+
 body[data-bg-color='pink'] .nav-drawer__link--current .halo-title {
   --halo-color: #{$nav-drawer-halo-pink};
 }

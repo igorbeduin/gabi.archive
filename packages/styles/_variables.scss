@@ -52,6 +52,15 @@ $color-pink-veil: var(--pink-veil);
 $nav-drawer-halo-pink:     $color-pink;
 $nav-drawer-halo-white:    $color-bg-light;
 $nav-drawer-current-scale: 1.2;
+// Afastamento extra do 1º item do menu em linha quando ele é o atual (#711): o "About me" a 120%
+// (scale do centro) com o halo rosa do fundo do About cobria a pétala direita da flor. Medido em
+// pixels no Chromium em 07/12/2026 (contorno da flor com o `object-fit: contain` da WebP 120 × 107),
+// PT e EN iguais. Com a flor no hover (scale 1.1, o ponteiro fica nela depois do clique), o halo
+// entrava 0,6 px na flor em 1181 px, 1,6 px em 1280, 3,8 px em 1440, 6 px em 1680 e 11 px de 1920 para
+// cima (a letra do menu para de crescer em 1917 px); sem o hover, 0 px em 1680 e 5 px em 1920. Os 16 px
+// deixam 5 px de folga no pior caso. Em px, como o `$nav-flower-clearance`: é distância da flor, que
+// não muda com a letra.
+$nav-drawer-current-first-offset: 16px;
 // Bandejas do /colagens (#273): padrão no rosa do "About me" do menu da Home (#267, #702); o
 // `site.json` pode dar outra cor (`--colagens-tray`, #748).
 $colagens-tray: var(--colagens-tray);

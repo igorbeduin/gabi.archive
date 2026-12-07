@@ -39,9 +39,11 @@ A ordem entre elas vem do grafo nativo do GitHub (decisão de 21/10/2026, ADR 01
 
 | Relação no GitHub | Significado | Efeito na fila |
 | :--- | :--- | :--- |
-| **"Blocked by"** (dependência) | Precedência obrigatória | Só fica pronta quando todas as que a bloqueiam estão fechadas |
+| **"Blocked by"** (dependência) | Precedência obrigatória | Só fica pronta quando todas as que a bloqueiam estão fechadas (no modo `local`, também a **entregue no lote atual** com `Closes #N`: abaixo) |
 | **Sub-issue** | Decomposição do trabalho | O pai **nunca** é escolhido enquanto tiver filhas abertas |
 | "Relacionada a #N" (texto) | Contexto | Nenhum |
+
+**Bloqueadora entregue no lote (#751):** no modo `local`, uma bloqueadora aberta conta como resolvida quando está entregue no lote atual, pelo critério do passo 1.0 do roteiro local (`.claude/commands/work-next-issue-local.md`), mais `Closes #N` na mensagem do commit; `Refs #N` continua bloqueando. Duas diferenças: só `agent-delivered` conta (o `agent-wip` dos lotes anteriores à #173, não), e vale a última marca `agent-local-ci` do `OWNER` depois do claim, que precisa ser `ok`. O motivo diz "bloqueadora entregue no lote: #N". No modo `remote`, ou na dúvida (modo ou git ilegíveis, checkout fora da branch de lote), só a bloqueadora fechada libera.
 
 Entre as prontas, a ordem é calculada por script (`npm run agent:next-issue`, ver [`next-issue.md`](./next-issue.md)), não por julgamento: prioridade efetiva (a maior entre a issue e tudo o que depende dela, transitivamente) → quantas issues ela destrava → prioridade própria → número da issue.
 

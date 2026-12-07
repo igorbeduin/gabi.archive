@@ -44,6 +44,7 @@ Uma issue por vez, com trava (`agent-wip`) e limite de 3 execuções sem avanço
 
 - Seleção: `scripts/agent/select.mjs` (núcleo puro) e `scripts/agent/collect.mjs` (coleta REST de issues, sub-issues, dependências e PRs abertos), via `npm run agent:next-issue` (#102, #124). Trava por PR aberto desde a #136.
 - Execução: rotina `/work-next-issue` (#103). No passo 1 ela também retoma uma issue `locked` só por PR quando o PR é do agente (marcas `agent-run`/`agent-review`); PR sem marca é de um humano e não é tocado (#136).
+- Modo local (#751): uma bloqueadora entregue no lote atual (`agent-delivered`, `agent-local-ci: ok` do dono depois do último claim, sha na branch de lote e `Closes #N` no commit) conta como resolvida; com `Refs #N`, ou no modo `remote`, continua valendo a regra de cima. Critério em `docs/agents/triage-labels.md`.
 
 ## Consequências
 

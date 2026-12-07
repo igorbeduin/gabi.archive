@@ -11,6 +11,10 @@
  * não entra no grafo local (o número dela não é uma issue daqui). Uma bloqueadora
  * `inaccessible` (número 0, aberta) é a que o token não enxerga (#178): também
  * bloqueia e não entra no grafo local.
+ *
+ * No modo `local` (#751), uma bloqueadora **entregue no lote atual** conta como resolvida: a issue
+ * dela traz `lote: { branch, sha }`, posto pela coleta só depois de `loteDelivery` conferir o
+ * critério do passo de retomada do roteiro local. Ver `selectNextIssue(issues, context)`.
  */
 
 /** P0 > P1 > P2 > P3; sem label `P*` = P2. */
@@ -25,6 +29,94 @@ export const LOCK_LABEL = 'agent-wip';
 
 /** Entregue, aguardando publicação (#173, irmã da trama#137): também sai da fila. */
 export const DELIVERED_LABEL = 'agent-delivered';
+
+/** Mesma regra do roteiro `/work-next-issue` e da trama: `(?i)\b(closes|fixes|resolves) #N\b`. */
+const CLOSING = /\b(?:closes|fixes|resolves) #(\d+)\b/gi;
+
+/** Números das issues que um texto fecha (corpo de PR, #136; mensagem do commit do lote, #751). */
+export function closedIssues(body) {
+  return [...new Set([...String(body ?? '').matchAll(CLOSING)].map((m) => Number(m[1])))];
+}
+
+/** Branch de lote do roteiro local: `lote/AAAA-MM-DD`. Outro nome não é lote (falha fechada). */
+export const LOTE_BRANCH = /^lote\/\d{4}-\d{2}-\d{2}$/;
+
+// Cópia da regra do passo 0 do roteiro remoto (`.claude/commands/work-next-issue.md`, o `--jq` do
+// comando do modo) e da trama: o `command.test.mjs` confere que a regex e o ranking batem.
+export const MODE_LINE = /^<!-- agent-mode: (remote|local|paused)( [a-z]+=[!-~]+)* -->$/;
+export const MODE_RANK = { paused: 0, local: 1, remote: 2 };
+
+/**
+ * O modo do agente pelas issues `agent-mode` abertas (#166, #188, #195): a mesma regra do comando
+ * do passo 0 do roteiro remoto. Só conta a issue do `OWNER` com a primeira linha válida; entre
+ * elas vence a mais restritiva (`paused` > `local` > `remote`, empate: menor número). Sem
+ * nenhuma válida, `null` (vale `remote`). 100 ou mais issues: erro (leitura talvez incompleta).
+ */
+export function chooseMode(modeIssues) {
+  if (!Array.isArray(modeIssues)) {
+    throw new Error('resposta inesperada ao ler as issues de modo');
+  }
+  if (modeIssues.length >= 100) {
+    throw new Error('100 ou mais issues com a label agent-mode: a leitura pode estar incompleta');
+  }
+  const valid = modeIssues
+    .filter((issue) => !issue.pull_request && issue.author_association === 'OWNER')
+    .map((issue) => {
+      const line = String(issue.body ?? '')
+        .replace(/\r\n?/g, '\n')
+        .split('\n')[0];
+      return { number: issue.number, mode: MODE_LINE.exec(line)?.[1] };
+    })
+    .filter((issue) => issue.mode)
+    .sort((a, b) => MODE_RANK[a.mode] - MODE_RANK[b.mode] || a.number - b.number);
+  return valid[0]?.mode ?? null;
+}
+
+const CLAIM_MARK = /^<!-- agent-claim: /;
+const LOCAL_CI_MARK = /^<!-- agent-local-ci: (\S+) sha=([0-9a-f]{7,40}) -->/;
+
+/**
+ * Entregue no lote (#751)? O critério do passo de retomada do roteiro local
+ * (`.claude/commands/work-next-issue-local.md`, passo 1.0), mais o `Closes`:
+ * - a issue tem `agent-delivered` (o `agent-wip` dos lotes de antes da #173 não conta);
+ * - depois do último `<!-- agent-claim:` do `OWNER` (claim de outro autor não conta), a última
+ *   marca `<!-- agent-local-ci: … sha=… -->` do `OWNER` é `ok` (uma posterior que não é `ok`
+ *   invalida a anterior);
+ * - o commit desse sha está na branch de lote (`git.inBranch`);
+ * - a mensagem dele fecha a issue (`Closes #N`; com `Refs #N` a entrega é parcial).
+ * `comments` na ordem da REST (criação); `git` é `{ inBranch(sha), message(sha) }`, que devolvem
+ * `false`/`null` na dúvida. Devolve `{ branch, sha }` ou `null` (continua bloqueando).
+ */
+export function loteDelivery({ number, labels = [] }, comments, branch, git) {
+  if (!LOTE_BRANCH.test(String(branch)) || !labels.includes(DELIVERED_LABEL)) {
+    return null;
+  }
+  const list = Array.isArray(comments) ? comments : [];
+  const firstLine = (comment) => String(comment?.body ?? '').split(/\r?\n/)[0];
+  const lastClaim = list.findLastIndex(
+    (comment) => comment?.author_association === 'OWNER' && CLAIM_MARK.test(firstLine(comment))
+  );
+  if (lastClaim < 0) {
+    return null; // sem claim não é trabalho do agente
+  }
+  const mark = list
+    .slice(lastClaim + 1)
+    .filter((comment) => comment?.author_association === 'OWNER')
+    .map((comment) => LOCAL_CI_MARK.exec(firstLine(comment)))
+    .findLast(Boolean);
+  if (mark?.[1] !== 'ok') {
+    return null;
+  }
+  const sha = mark[2];
+  if (!git.inBranch(sha)) {
+    return null;
+  }
+  const message = git.message(sha);
+  if (typeof message !== 'string' || !closedIssues(message).includes(number)) {
+    return null;
+  }
+  return { branch, sha };
+}
 
 const ref = (node) => (node.foreign ? `${node.foreign}#${node.number}` : `#${node.number}`);
 
@@ -42,6 +134,16 @@ export function blockerRefs(blockers) {
     refs.push(`${inaccessible} bloqueadoras inacessíveis`);
   }
   return refs;
+}
+
+/** "bloqueadora entregue no lote: #N" (#751), ou nada quando nenhuma foi aceita assim. */
+function deliveredNote(numbers, separator) {
+  if (numbers.length === 0) {
+    return '';
+  }
+  const label =
+    numbers.length === 1 ? 'bloqueadora entregue no lote' : 'bloqueadoras entregues no lote';
+  return `${separator}${label}: ${numbers.map((n) => `#${n}`).join(', ')}`;
 }
 
 export function priorityRank(labels) {
@@ -113,24 +215,47 @@ function transitiveDependents(start, dependents) {
 }
 
 /**
+ * `context` (#751): `{ mode, loteBranch }`. Só com `mode` `local` e uma `loteBranch` de lote,
+ * uma bloqueadora aberta deste repositório com `agent-delivered` e `lote.branch` igual à
+ * `loteBranch` conta como resolvida; o motivo cita "entregue no lote" e o item ganha
+ * `deliveredBlockers`. Sem `context`, ou em outro modo, só a bloqueadora fechada libera.
+ *
  * @returns {{
  *   next: number | null,
- *   order: { number: number, effectivePriority: string, ownPriority: string, unblocks: number, reason: string }[],
- *   skipped: { number: number, reason: string }[],
+ *   order: { number: number, effectivePriority: string, ownPriority: string, unblocks: number, reason: string, deliveredBlockers?: number[] }[],
+ *   skipped: { number: number, reason: string, deliveredBlockers?: number[] }[],
  *   locked: number[],
  *   cycles: number[][],
  * }}
  */
-export function selectNextIssue(issues) {
+export function selectNextIssue(issues, context = {}) {
   const byNumber = new Map(issues.map((issue) => [issue.number, issue]));
   const numbers = [...byNumber.keys()].sort((a, b) => a - b);
 
-  // X depende de Y (Y bloqueia X), só entre abertas.
+  const loteOn = context.mode === 'local' && LOTE_BRANCH.test(String(context.loteBranch));
+  /**
+   * Bloqueadora aberta, mas entregue no lote atual (#751): conta como resolvida. A coleta só põe
+   * `lote` depois de conferir tudo; esta segunda checagem (modo, label, branch) existe para os
+   * snapshots do `--input`, que chegam sem passar pela coleta.
+   */
+  const inLote = (node) => {
+    if (!loteOn || !isOpen(node) || node.foreign || node.inaccessible) {
+      return false;
+    }
+    const blocker = byNumber.get(node.number);
+    return (
+      (blocker?.labels ?? []).includes(DELIVERED_LABEL) &&
+      blocker?.lote?.branch === context.loteBranch
+    );
+  };
+  const pending = (node) => isOpen(node) && !inLote(node);
+
+  // X depende de Y (Y bloqueia X), só entre abertas que ainda não estão no lote.
   const dependsOn = new Map();
   const dependents = new Map();
   for (const issue of issues) {
     const open = (issue.blockedBy ?? [])
-      .filter((node) => isOpen(node) && !node.foreign && byNumber.has(node.number))
+      .filter((node) => pending(node) && !node.foreign && byNumber.has(node.number))
       .map((node) => node.number);
     dependsOn.set(issue.number, open);
     for (const blocker of open) {
@@ -147,7 +272,7 @@ export function selectNextIssue(issues) {
   for (const number of numbers) {
     const issue = byNumber.get(number);
     const labels = issue.labels ?? [];
-    const skip = (reason) => skipped.push({ number, reason });
+    const skip = (reason, extra = {}) => skipped.push({ number, reason, ...extra });
 
     if (!labels.includes('ready-for-agent')) {
       continue; // fora da fila do agente: nem aparece
@@ -176,9 +301,13 @@ export function selectNextIssue(issues) {
       skip(`sub-issues abertas: ${openChildren.map((n) => `#${n}`).join(', ')}`);
       continue;
     }
-    const openBlockers = blockerRefs((issue.blockedBy ?? []).filter(isOpen));
+    const delivered = (issue.blockedBy ?? []).filter(inLote).map((node) => node.number);
+    const openBlockers = blockerRefs((issue.blockedBy ?? []).filter(pending));
     if (openBlockers.length > 0) {
-      skip(`bloqueada por ${openBlockers.join(', ')}`);
+      skip(
+        `bloqueada por ${openBlockers.join(', ')}${deliveredNote(delivered, '; ')}`,
+        delivered.length > 0 ? { deliveredBlockers: delivered } : {}
+      );
       continue;
     }
 
@@ -186,7 +315,7 @@ export function selectNextIssue(issues) {
     const downstream = transitiveDependents(number, dependents);
     const inherited = [...downstream].map((n) => priorityRank(byNumber.get(n)?.labels ?? []));
     const effective = Math.min(own, ...inherited);
-    ranked.push({ number, own, effective, unblocks: downstream.size, downstream });
+    ranked.push({ number, own, effective, unblocks: downstream.size, downstream, delivered });
   }
 
   ranked.sort(
@@ -211,7 +340,8 @@ export function selectNextIssue(issues) {
       effectivePriority: PRIORITIES[item.effective],
       ownPriority: PRIORITIES[item.own],
       unblocks: item.unblocks,
-      reason: `${position + 1}º: ${parts.join(', ')}`,
+      reason: `${position + 1}º: ${parts.join(', ')}${deliveredNote(item.delivered, '; ')}`,
+      ...(item.delivered.length > 0 ? { deliveredBlockers: item.delivered } : {}),
     };
   });
 

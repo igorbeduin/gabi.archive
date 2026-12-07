@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { priorityRank, selectNextIssue } from './select.mjs';
+import { chooseMode, loteDelivery, priorityRank, selectNextIssue } from './select.mjs';
 
 const OPEN = 'OPEN';
 const CLOSED = 'CLOSED';
@@ -209,5 +209,142 @@ describe('selectNextIssue (#102)', () => {
     const result = selectNextIssue([issue(1, { labels: ['agent-delivered', 'P0'] }), issue(2)]);
     assert.deepEqual(result.locked, [1]);
     assert.equal(result.next, 2);
+  });
+});
+
+describe('bloqueadora entregue no lote, no modo local (#751)', () => {
+  const BRANCH = 'lote/2026-12-03';
+  const LOCAL = { mode: 'local', loteBranch: BRANCH };
+  const claim = { author_association: 'OWNER', body: '<!-- agent-claim: 2026-12-03T05:15:03Z -->' };
+  const ci = (sha, author = 'OWNER', status = 'ok') => ({
+    author_association: author,
+    body: `<!-- agent-local-ci: ${status} sha=${sha} -->\n\nnpm ci: 0`,
+  });
+  /** Git simulado: commits na branch de lote com a mensagem de cada um. */
+  const fakeGit = (commits) => ({
+    inBranch: (sha) => sha in commits,
+    message: (sha) => commits[sha] ?? null,
+  });
+  const GIT = fakeGit({
+    '329fff6': 'feat(web): rolagem contínua\n\nCloses #722\n',
+    e0b567a: 'fix(nav): parte do caso\n\nRefs #704\n',
+  });
+
+  /** A fila real de 05/12: #723 e #725 dependem da #722 (Closes), #730 da #704 (Refs). */
+  function queue({ comments722 = [claim, ci('329fff6')], git = GIT } = {}) {
+    const issues = [
+      issue(722, { labels: ['P1', 'agent-delivered'] }),
+      issue(704, { labels: ['P1', 'agent-delivered'] }),
+      issue(723, { blockedBy: [[722]] }),
+      issue(725, { blockedBy: [[722]] }),
+      issue(730, { blockedBy: [[704]] }),
+    ];
+    const comments = { 722: comments722, 704: [claim, ci('e0b567a')] };
+    for (const item of issues) {
+      const lote = loteDelivery(item, comments[item.number] ?? [], BRANCH, git);
+      if (lote) {
+        item.lote = lote;
+      }
+    }
+    return issues;
+  }
+
+  it('libera a bloqueadora entregue no lote com Closes, e o motivo diz por quê', () => {
+    const result = selectNextIssue(queue(), LOCAL);
+    assert.deepEqual(order(result), [723, 725]);
+    assert.equal(
+      result.order[0].reason,
+      '1º: prioridade efetiva P2, destrava 0, própria P2; bloqueadora entregue no lote: #722'
+    );
+    assert.deepEqual(result.order[1].deliveredBlockers, [722]);
+    assert.deepEqual(result.locked, [704, 722]);
+  });
+
+  it('com Refs (entrega parcial) a bloqueadora continua bloqueando', () => {
+    const result = selectNextIssue(queue(), LOCAL);
+    assert.deepEqual(result.skipped, [{ number: 730, reason: 'bloqueada por #704' }]);
+  });
+
+  it('cita a bloqueadora aceita no lote quando outra ainda bloqueia', () => {
+    const issues = [...queue(), issue(731, { blockedBy: [[722], [704]] })];
+    const skipped = selectNextIssue(issues, LOCAL).skipped.find((s) => s.number === 731);
+    assert.deepEqual(skipped, {
+      number: 731,
+      reason: 'bloqueada por #704; bloqueadora entregue no lote: #722',
+      deliveredBlockers: [722],
+    });
+  });
+
+  it('marca agent-local-ci de outro autor não libera', () => {
+    const result = selectNextIssue(
+      queue({ comments722: [claim, ci('329fff6', 'CONTRIBUTOR')] }),
+      LOCAL
+    );
+    assert.deepEqual(order(result), []);
+    assert.equal(result.skipped[0].reason, 'bloqueada por #722');
+  });
+
+  it('claim de outro autor depois da marca ok não conta: continua liberando', () => {
+    const foreignClaim = { ...claim, author_association: 'CONTRIBUTOR' };
+    const result = selectNextIssue(
+      queue({ comments722: [claim, ci('329fff6'), foreignClaim] }),
+      LOCAL
+    );
+    assert.deepEqual(order(result), [723, 725]);
+  });
+
+  it('marca anterior ao último claim não libera', () => {
+    const result = selectNextIssue(queue({ comments722: [claim, ci('329fff6'), claim] }), LOCAL);
+    assert.deepEqual(order(result), []);
+  });
+
+  it('marca sem claim, ou com CI local que não é ok, não libera', () => {
+    assert.deepEqual(order(selectNextIssue(queue({ comments722: [ci('329fff6')] }), LOCAL)), []);
+    const failed = [claim, ci('329fff6'), ci('329fff6', 'OWNER', 'fail')];
+    assert.deepEqual(order(selectNextIssue(queue({ comments722: failed }), LOCAL)), []);
+  });
+
+  it('sha fora da branch de lote não libera', () => {
+    const git = fakeGit({ e0b567a: 'Refs #704' }); // o 329fff6 não está na branch
+    assert.deepEqual(order(selectNextIssue(queue({ git }), LOCAL)), []);
+  });
+
+  it('modo remote (ou sem modo, ou branch que não é de lote) não libera', () => {
+    for (const context of [
+      { mode: 'remote', loteBranch: BRANCH },
+      { mode: 'paused', loteBranch: BRANCH },
+      {},
+      { mode: 'local', loteBranch: 'main' },
+      { mode: 'local', loteBranch: 'lote/2026-12-04' }, // outro lote
+    ]) {
+      const result = selectNextIssue(queue(), context);
+      assert.deepEqual(order(result), [], JSON.stringify(context));
+      assert.deepEqual(result.skipped, [
+        { number: 723, reason: 'bloqueada por #722' },
+        { number: 725, reason: 'bloqueada por #722' },
+        { number: 730, reason: 'bloqueada por #704' },
+      ]);
+    }
+  });
+
+  it('sem agent-delivered (só o agent-wip de antes da #173), a bloqueadora continua bloqueando', () => {
+    const issues = queue();
+    issues[0].labels = [
+      ...issues[0].labels.filter((label) => label !== 'agent-delivered'),
+      'agent-wip',
+    ];
+    assert.equal(loteDelivery(issues[0], [claim, ci('329fff6')], BRANCH, GIT), null);
+    assert.deepEqual(order(selectNextIssue(issues, LOCAL)), []);
+  });
+
+  it('lê o modo pela mesma regra do passo 0 do roteiro (#166, #188, #195)', () => {
+    const mode = (number, body, author = 'OWNER') => ({ number, body, author_association: author });
+    const mark = (m) => `<!-- agent-mode: ${m} since=2026-12-03 by=igorbeduin -->`;
+    assert.equal(chooseMode([]), null);
+    assert.equal(chooseMode([mode(218, mark('local'))]), 'local');
+    assert.equal(chooseMode([mode(1, mark('local'), 'CONTRIBUTOR')]), null);
+    assert.equal(chooseMode([mode(1, 'local'), mode(2, mark('remote'))]), 'remote');
+    assert.equal(chooseMode([mode(1, mark('remote')), mode(2, mark('paused'))]), 'paused');
+    assert.throws(() => chooseMode(Array.from({ length: 100 }, (_, i) => mode(i, mark('local')))));
   });
 });

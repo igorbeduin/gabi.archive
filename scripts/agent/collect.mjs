@@ -7,6 +7,8 @@
  * JSON já lido; em produção é `gh api`, nos testes uma tabela de respostas.
  */
 
+import { chooseMode, closedIssues, DELIVERED_LABEL, LOTE_BRANCH, loteDelivery } from './select.mjs';
+
 const PER_PAGE = 100;
 
 /** `owner/repo` a partir da URL do remote (ssh, https ou proxy `…/git/owner/repo`). */
@@ -107,14 +109,6 @@ function blockedByTotal(issue) {
   return Number.isInteger(raw) && raw >= 0 ? raw : Number.NaN;
 }
 
-/** Mesma regra do roteiro `/work-next-issue` e da trama: `(?i)\b(closes|fixes|resolves) #N\b`. */
-const CLOSING = /\b(?:closes|fixes|resolves) #(\d+)\b/gi;
-
-/** Números das issues que o corpo de um PR fecha. */
-export function closedIssues(body) {
-  return [...new Set([...String(body ?? '').matchAll(CLOSING)].map((m) => Number(m[1])))];
-}
-
 /** Issue → PRs abertos que a fecham (`#136`): issue com PR aberto sai da fila. */
 function openPullRequestsByIssue(slug, api) {
   const byIssue = new Map();
@@ -155,4 +149,86 @@ export function fetchOpenIssues(slug, api) {
         pullRequests: (pullRequests.get(issue.number) ?? []).sort((a, b) => a - b),
       };
     });
+}
+
+/**
+ * O modo do agente (#751), pelo mesmo caminho e regra do passo 0 do roteiro remoto: uma página só
+ * (100 ou mais issues é erro). `null` quando não há issue de modo válida do dono (vale `remote`).
+ */
+export function fetchMode(slug, api) {
+  return chooseMode(
+    api(
+      `repos/${slug}/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=${PER_PAGE}`
+    )
+  );
+}
+
+/**
+ * Marca as issues `agent-delivered` que bloqueiam outra aberta e estão entregues no lote `branch`
+ * (#751): `issue.lote = { branch, sha }`, pelo critério de `loteDelivery`. Só lê os comentários
+ * dessas; com uma branch que não é de lote, não lê nada.
+ */
+export function annotateLoteDeliveries(slug, api, issues, branch, git) {
+  if (!LOTE_BRANCH.test(String(branch))) {
+    return issues;
+  }
+  const blockers = new Set(
+    issues.flatMap((issue) =>
+      (issue.blockedBy ?? []).filter((node) => !node.foreign).map((node) => node.number)
+    )
+  );
+  for (const issue of issues) {
+    if (!blockers.has(issue.number) || !(issue.labels ?? []).includes(DELIVERED_LABEL)) {
+      continue;
+    }
+    let comments;
+    try {
+      comments = paginate(api, `repos/${slug}/issues/${issue.number}/comments`);
+    } catch {
+      continue; // sem os comentários, a bloqueadora continua bloqueando
+    }
+    const lote = loteDelivery(issue, comments, branch, git);
+    if (lote) {
+      issue.lote = lote;
+    }
+  }
+  return issues;
+}
+
+const SHA = /^[0-9a-f]{7,40}$/;
+
+/**
+ * O que a coleta precisa saber do git para conferir a entrega no lote (#751). `run(args)` roda o
+ * `git` sem shell e devolve a saída, ou `null` quando ele falha (falha fechada). Cada sha é
+ * resolvido uma vez. O commit resolvido precisa **começar pelo sha da marca**: uma tag ou branch
+ * com o nome do sha curto (o `rev-parse` prefere o ref) não passa por ele.
+ */
+export function loteGit(branch, run) {
+  const commits = new Map();
+  const commitOf = (sha) => {
+    if (!SHA.test(String(sha))) {
+      return null;
+    }
+    if (!commits.has(sha)) {
+      const commit =
+        run(['rev-parse', '--verify', '--quiet', '--end-of-options', `${sha}^{commit}`])?.trim() ??
+        '';
+      commits.set(sha, commit.startsWith(sha) ? commit : null);
+    }
+    return commits.get(sha);
+  };
+  return {
+    inBranch: (sha) => {
+      const commit = commitOf(sha);
+      return (
+        commit !== null &&
+        LOTE_BRANCH.test(String(branch)) &&
+        run(['merge-base', '--is-ancestor', commit, `refs/heads/${branch}`]) !== null
+      );
+    },
+    message: (sha) => {
+      const commit = commitOf(sha);
+      return commit === null ? null : run(['log', '-1', '--format=%B', commit]);
+    },
+  };
 }

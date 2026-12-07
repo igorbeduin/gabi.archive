@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { closedIssues, fetchOpenIssues, slugFromRemote } from './collect.mjs';
-import { selectNextIssue } from './select.mjs';
+import {
+  annotateLoteDeliveries,
+  fetchMode,
+  fetchOpenIssues,
+  loteGit,
+  slugFromRemote,
+} from './collect.mjs';
+import { closedIssues, selectNextIssue } from './select.mjs';
 
 const SLUG = 'igorbeduin/gabi.archive';
 const REPO_URL = `https://api.github.com/repos/${SLUG}`;
@@ -264,5 +272,132 @@ describe('coleta REST (#124)', () => {
       .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     assert.doesNotMatch(source, /graphql/i);
     assert.doesNotMatch(source, /'repo',\s*'view'|repo view/);
+  });
+});
+
+describe('entrega no lote (#751)', () => {
+  const BRANCH = 'lote/2026-12-03';
+  const git = { inBranch: (sha) => sha === '329fff6', message: () => 'Closes #722' };
+  const comments = [
+    { author_association: 'OWNER', body: '<!-- agent-claim: 2026-12-03T05:15:03Z -->' },
+    { author_association: 'OWNER', body: '<!-- agent-local-ci: ok sha=329fff6 -->' },
+  ];
+  const queue = () => [
+    { number: 722, labels: ['ready-for-agent', 'agent-delivered'], blockedBy: [] },
+    { number: 723, labels: ['ready-for-agent'], blockedBy: [{ number: 722, state: 'OPEN' }] },
+    { number: 724, labels: ['ready-for-agent', 'agent-delivered'], blockedBy: [] },
+  ];
+
+  it('lê os comentários só das bloqueadoras entregues e marca a do lote', () => {
+    const { api, calls } = fakeApi({ [`repos/${SLUG}/issues/722/comments`]: comments });
+    const issues = annotateLoteDeliveries(SLUG, api, queue(), BRANCH, git);
+    assert.deepEqual(issues[0].lote, { branch: BRANCH, sha: '329fff6' });
+    assert.equal(issues[2].lote, undefined, 'a #724 não bloqueia ninguém: nem é lida');
+    assert.deepEqual(calls, [`repos/${SLUG}/issues/722/comments?per_page=100&page=1`]);
+    const result = selectNextIssue(issues, { mode: 'local', loteBranch: BRANCH });
+    assert.deepEqual(
+      result.order.map((item) => item.number),
+      [723]
+    );
+  });
+
+  it('falha fechada: branch que não é de lote não lê nada, e erro na leitura mantém o bloqueio', () => {
+    const { api, calls } = fakeApi({});
+    assert.equal(annotateLoteDeliveries(SLUG, api, queue(), 'main', git)[0].lote, undefined);
+    assert.deepEqual(calls, []);
+    const failing = () => {
+      throw new Error('gh api falhou');
+    };
+    assert.equal(annotateLoteDeliveries(SLUG, failing, queue(), BRANCH, git)[0].lote, undefined);
+  });
+
+  it('lê o modo numa página só, pelo caminho do passo 0 do roteiro', () => {
+    const paths = [];
+    const api = (path) => {
+      paths.push(path);
+      return [
+        {
+          number: 218,
+          author_association: 'OWNER',
+          body: '<!-- agent-mode: local since=2026-12-03 by=igorbeduin -->',
+        },
+      ];
+    };
+    assert.equal(fetchMode(SLUG, api), 'local');
+    assert.deepEqual(paths, [
+      `repos/${SLUG}/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=100`,
+    ]);
+  });
+});
+
+describe('git da entrega no lote (#751)', () => {
+  /** Repositório temporário: dois commits na branch de lote e um ref com o nome do sha curto. */
+  function repo() {
+    const dir = mkdtempSync(join(tmpdir(), 'lote-git-'));
+    const run = (args) => {
+      try {
+        return execFileSync('git', ['-C', dir, ...args], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+      } catch {
+        return null;
+      }
+    };
+    const commit = (message) =>
+      run([
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        message,
+      ]);
+    run(['init', '-q', '-b', 'lote/2026-12-03']);
+    commit('feat: outra issue\n\nCloses #1');
+    commit('feat: a entregue\n\nCloses #722');
+    const head = run(['rev-parse', 'HEAD']).trim();
+    const first = run(['rev-parse', 'HEAD~1']).trim();
+    return { dir, run, head, first };
+  }
+
+  it('resolve o sha da marca, confere a branch e lê a mensagem (uma vez por sha)', () => {
+    const { dir, run, head } = repo();
+    try {
+      const calls = [];
+      const git = loteGit('lote/2026-12-03', (args) => {
+        calls.push(args[0]);
+        return run(args);
+      });
+      const short = head.slice(0, 7);
+      assert.equal(git.inBranch(short), true);
+      assert.match(git.message(short), /Closes #722/);
+      assert.equal(calls.filter((c) => c === 'rev-parse').length, 1, 'cache por sha');
+      assert.equal(git.inBranch('0000000'), false);
+      assert.equal(git.message('--help'), null, 'sha fora do formato nem chega ao git');
+      assert.equal(loteGit('main', run).inBranch(short), false, 'branch que não é de lote');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('tag ou branch com o nome do sha curto não engana: o commit tem de começar pelo sha', () => {
+    for (const kind of ['tag', 'branch']) {
+      const { dir, run, head, first } = repo();
+      try {
+        const short = head.slice(0, 7);
+        // O ref `<sha curto da HEAD>` aponta para o outro commit, que não fecha a #722.
+        run([kind, short, first]);
+        assert.equal(run(['rev-parse', '--verify', '--quiet', `${short}^{commit}`]).trim(), first);
+        const git = loteGit('lote/2026-12-03', run);
+        assert.equal(git.inBranch(short), false, kind);
+        assert.equal(git.message(short), null, kind);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
   });
 });

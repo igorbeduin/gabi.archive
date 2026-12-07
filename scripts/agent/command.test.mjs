@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { citedTestCheck } from './diff-source.ts';
 import { securitySection } from './security.ts';
-import { EXCLUDING_LABELS, LOCK_LABEL, PRIORITIES } from './select.mjs';
+import { EXCLUDING_LABELS, LOCK_LABEL, MODE_LINE, MODE_RANK, PRIORITIES } from './select.mjs';
 
 /**
  * A rotina `/work-next-issue` (#103) é texto que um agente sem supervisão
@@ -929,6 +929,22 @@ describe('origem e modo do agente nos roteiros (#166, formato da trama)', () => 
   // #195: o comando inteiro, idêntico ao da trama (`MODE_COMMAND` do `test/command.test.ts` de lá),
   // só com o slug trocado.
   const MODE_COMMAND = `gh api "repos/igorbeduin/gabi.archive/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=100" --jq 'if type != "array" then error("resposta inesperada ao ler as issues de modo") elif length >= 100 then error("100 ou mais issues com a label agent-mode: a leitura pode estar incompleta") else . end | [.[] | select(.pull_request == null) | {number, author: .author_association, mode: (((.body // "") | gsub("\\r\\n?"; "\\n") | split("\\n")[0]) as $l | if ($l | test("^<!-- agent-mode: (remote|local|paused)( [a-z]+=[!-~]+)* -->$")) then ($l | capture("^<!-- agent-mode: (?<m>[a-z]+)").m) else "inválida" end)}] | {chosen: ([.[] | select(.author == "OWNER" and .mode != "inválida")] | sort_by([{"paused": 0, "local": 1, "remote": 2}[.mode], .number]) | .[0] // null), discarded: [.[] | select(.author != "OWNER" or .mode == "inválida") | {number, reason: (if .author != "OWNER" then "author" else "mark" end)}]}'`;
+
+  it('modo (#751): o chooseMode do select.mjs usa a regex e o ranking do comando do passo 0', () => {
+    const zero = step(0);
+    const regex = /test\("(\^<!-- agent-mode: [^"]+)"\)/.exec(zero)?.[1];
+    assert.ok(regex, 'regex da linha agent-mode no passo 0');
+    assert.equal(MODE_LINE.source, regex.replace(/\//g, '\\/'));
+    const rank = /sort_by\(\[(\{[^}]+\})\[\.mode\]/.exec(zero)?.[1];
+    assert.ok(rank, 'ranking do passo 0');
+    assert.deepEqual(MODE_RANK, JSON.parse(rank));
+    // E o caminho da leitura é o mesmo do comando.
+    assert.ok(
+      zero.includes(
+        'gh api "repos/igorbeduin/gabi.archive/issues?labels=agent-mode&state=open&sort=created&direction=asc&per_page=100"'
+      )
+    );
+  });
 
   it('modo: passo 0 antes do passo 1, o comando inteiro da trama, nunca mexe na issue de modo', () => {
     const zero = step(0);

@@ -579,7 +579,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     toast('Projeto removido da lista. Salve para gravar.', 'success');
   }
 
-  /** ↑ ↓, Remover e "Adicionar texto" da "Página do projeto". */
+  /** ↑ ↓, Remover, "Lado a lado" (#725) e "Adicionar texto" da "Página do projeto". */
   function editPage(action: string, index: number) {
     const item = manifest && selectedId ? manifest.items[selectedId] : null;
     const edit = item ? editPageItems(caseFor(item).media, action, index) : null;

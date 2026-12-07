@@ -313,7 +313,73 @@ export const ShowcaseMediaItemSchema = z.object({
   width: z.number().positive().optional(),
   height: z.number().positive().optional(),
   formats: z.array(ImageFormatSchema).optional(),
+  /**
+   * #725: esta mídia e a seguinte formam uma linha de duas, lado a lado no computador (no celular,
+   * uma embaixo da outra). Opcional: documento sem o campo continua igual, uma mídia por linha.
+   */
+  pairWithNext: z.boolean().optional(),
 });
+
+type PairableItem = { type: string; pairWithNext?: boolean };
+
+/**
+ * O item `index` abre uma linha de duas mídias (#725): é mídia, tem `pairWithNext` e a seguinte
+ * existe e também é mídia. É a regra única do par: o schema, o site, o admin e o ingest a usam.
+ */
+export function pairsWithNext(items: readonly PairableItem[], index: number): boolean {
+  const item = items[index];
+  const next = items[index + 1];
+  return Boolean(item && item.type !== 'text' && item.pairWithNext && next && next.type !== 'text');
+}
+
+/**
+ * Onde a lista `media` não fecha as linhas de duas mídias (#725), ou `null` quando fecha: quem tem
+ * `pairWithNext` precisa de uma mídia logo depois e não pode ser a segunda de outro par (nunca três
+ * numa linha). O `ShowcaseCaseSchema` a usa, e por ele o `parseShowcaseCase` do site e do admin
+ * (antes de salvar); o índice vira o `path` do erro, para o log apontar o item.
+ */
+export function showcasePairError(
+  media: readonly PairableItem[]
+): { index: number; message: string } | null {
+  for (const [index, item] of media.entries()) {
+    if (item.type === 'text' || !item.pairWithNext) {
+      continue;
+    }
+    if (!pairsWithNext(media, index)) {
+      return { index, message: 'pairWithNext precisa de uma mídia logo depois' };
+    }
+    if (pairsWithNext(media, index - 1)) {
+      return { index, message: 'no máximo duas mídias por linha' };
+    }
+  }
+  return null;
+}
+
+/**
+ * Agrupa os itens do case em linhas (#725): um par vira uma linha de duas mídias; o resto, uma
+ * linha de um item só. Espera uma lista já validada por `showcasePairError`.
+ */
+export function showcaseRows<T extends PairableItem>(items: readonly T[]): T[][] {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index++) {
+    if (pairsWithNext(items, index)) {
+      rows.push([items[index], items[index + 1]]);
+      index++;
+    } else {
+      rows.push([items[index]]);
+    }
+  }
+  return rows;
+}
+
+/**
+ * A parte da linha que cada mídia do par ocupa (#725): a proporção dela (largura ÷ altura), para as
+ * duas ficarem com a mesma altura sem corte. Sem as medidas no catálogo, 1: as duas dividem a linha
+ * ao meio.
+ */
+export function showcasePairGrow(media: { width?: number; height?: number }): number {
+  return media.width && media.height ? media.width / media.height : 1;
+}
 
 /**
  * Limites de caracteres de um bloco de texto do case (#369, decisão do dono de 12/11/2026), em
@@ -350,7 +416,12 @@ export const ShowcaseCaseSchema = z.object({
    * `media`, e a descrição de SEO sai do primeiro deles (`showcaseSeoDescription`).
    */
   description: LocalizedTextSchema.optional(),
-  media: z.array(ShowcaseItemSchema),
+  media: z.array(ShowcaseItemSchema).superRefine((media, ctx) => {
+    const error = showcasePairError(media);
+    if (error) {
+      ctx.addIssue({ code: 'custom', message: error.message, path: [error.index] });
+    }
+  }),
   videoPreview: MediaKeySchema.optional(),
 });
 

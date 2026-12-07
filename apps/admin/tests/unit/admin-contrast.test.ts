@@ -529,8 +529,12 @@ describe('tema claro do admin: contraste (#378)', () => {
     const navLabels = sheetRules.filter((rule) => rule.selector.includes('.admin-nav__label'));
     expect(navLabels.length).toBeGreaterThan(0);
     expect(navLabels.filter((rule) => rule.props.has('color'))).toEqual([]);
-    const filter = sheetRules.find(
-      (rule) => rule.selector === ".archive__filter[aria-pressed='true']"
+    // O "Lado a lado" ligado (#725) divide a regra com o filtro ativo.
+    const filter = sheetRules.find((rule) =>
+      rule.selector
+        .split(',')
+        .map((part) => part.trim())
+        .includes(".archive__filter[aria-pressed='true']")
     );
     expect(filter?.props.get('background')).toBe('$admin-ink');
     expect(filter?.props.get('color')).toBe('$admin-on-ink');

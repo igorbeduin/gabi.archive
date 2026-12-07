@@ -1,6 +1,12 @@
 ---
 import type { ResolvedShowcaseCase } from '@gabi/catalog';
-import { isVisibleShowcaseItem, resolveMediaUrl, showcaseFallbackExt } from '@gabi/catalog';
+import {
+  isVisibleShowcaseItem,
+  resolveMediaUrl,
+  showcaseFallbackExt,
+  showcasePairGrow,
+  showcaseRows,
+} from '@gabi/catalog';
 import ResponsiveImage from '@ui/ResponsiveImage/ResponsiveImage.astro';
 import ShowcaseText from './ShowcaseText.astro';
 
@@ -20,60 +26,71 @@ const firstMedia = items.find((item) => item.type !== 'text');
 ---
 
 {
-  items.map((item) => {
-    if (item.type === 'text') {
+  showcaseRows(items).map((row) => {
+    const [head] = row;
+    if (head.type === 'text') {
       return (
         <section class="showcase-item showcase-item--text">
-          <ShowcaseText title={item.title} text={item.text} />
+          <ShowcaseText title={head.title} text={head.text} />
         </section>
       );
     }
-    const resolvedSrc = resolveMediaUrl(item.src);
-    const isFirst = item === firstMedia;
-    // `width`/`height` do catálogo na própria mídia: com `height: auto`, o navegador reserva a
-    // altura pela proporção antes de carregar (sem salto de layout). Sem as medidas, ela vem do
-    // arquivo quando ele carrega.
+    const pair = row.length === 2;
     return (
-      <section class="showcase-item">
-        <div class="showcase-media">
-          {item.type === 'video' && (
-            <video
-              src={resolvedSrc}
-              width={item.width}
-              height={item.height}
-              autoplay
-              muted
-              loop
-              playsinline
-              class="showcase-media__video"
-            />
-          )}
-          {item.type === 'gif' && (
-            <img
-              src={resolvedSrc}
-              alt={title}
-              width={item.width}
-              height={item.height}
-              loading={isFirst ? 'eager' : 'lazy'}
-              fetchpriority={isFirst ? 'high' : undefined}
-              decoding="async"
-              class="showcase-media__image"
-            />
-          )}
-          {item.type === 'image' && (
-            <ResponsiveImage
-              src={resolvedSrc.replace(/\.[^/.]+$/, '')}
-              alt={title}
-              width={item.width}
-              height={item.height}
-              ext={showcaseFallbackExt(item.src)}
-              formats={item.formats}
-              loading={isFirst ? 'eager' : 'lazy'}
-              fetchpriority={isFirst ? 'high' : undefined}
-              class="showcase-media__image"
-            />
-          )}
-        </div>
+      <section class:list={['showcase-item', { 'showcase-item--pair': pair }]}>
+        {row.map((item) => {
+          if (item.type === 'text') {
+            return null;
+          }
+          const resolvedSrc = resolveMediaUrl(item.src);
+          const isFirst = item === firstMedia;
+          // No par (#725), cada mídia cresce na própria proporção (`showcasePairGrow`): as duas
+          // ficam com a mesma altura, sem corte; sem medidas, metade e metade.
+          // `width`/`height` do catálogo na própria mídia: com `height: auto`, o navegador reserva a
+          // altura pela proporção antes de carregar (sem salto de layout). Sem as medidas, ela vem do
+          // arquivo quando ele carrega.
+          return (
+            <div class="showcase-media" style={pair ? `flex-grow:${showcasePairGrow(item).toFixed(4)}` : undefined}>
+              {item.type === 'video' && (
+                <video
+                  src={resolvedSrc}
+                  width={item.width}
+                  height={item.height}
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  class="showcase-media__video"
+                />
+              )}
+              {item.type === 'gif' && (
+                <img
+                  src={resolvedSrc}
+                  alt={title}
+                  width={item.width}
+                  height={item.height}
+                  loading={isFirst ? 'eager' : 'lazy'}
+                  fetchpriority={isFirst ? 'high' : undefined}
+                  decoding="async"
+                  class="showcase-media__image"
+                />
+              )}
+              {item.type === 'image' && (
+                <ResponsiveImage
+                  src={resolvedSrc.replace(/\.[^/.]+$/, '')}
+                  alt={title}
+                  width={item.width}
+                  height={item.height}
+                  ext={showcaseFallbackExt(item.src)}
+                  formats={item.formats}
+                  loading={isFirst ? 'eager' : 'lazy'}
+                  fetchpriority={isFirst ? 'high' : undefined}
+                  class="showcase-media__image"
+                />
+              )}
+            </div>
+          );
+        })}
       </section>
     );
   })
@@ -105,6 +122,25 @@ const firstMedia = items.find((item) => item.type !== 'text');
       width: 100%;
       height: auto;
       object-fit: fill;
+    }
+  }
+
+  // Par de mídias (#725, Figma da S2 Studio), mobile-first: no celular, uma embaixo da outra, de
+  // ponta a ponta, com o vão do case; acima de `$bp-mobile`, lado a lado, com o vão entre as duas e
+  // a margem lateral `$showcase-pair-inset`. O `flex-grow` de cada uma vem da página.
+  .showcase-item--pair {
+    display: flex;
+    flex-direction: column;
+    gap: $showcase-media-gap;
+
+    @media (min-width: $bp-mobile + 1px) {
+      flex-direction: row;
+      padding-inline: $showcase-pair-inset;
+
+      > .showcase-media {
+        flex-basis: 0;
+        min-width: 0;
+      }
     }
   }
 </style>

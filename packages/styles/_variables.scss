@@ -67,6 +67,9 @@ $colagens-tray: var(--colagens-tray);
 // Vão entre os itens do case (#722, ADR 019): o da página S2 Studio no Figma. ESTIMATIVA lida do
 // print (~24 px num quadro de 1920 = 1,25% da largura), a trocar pelo valor do Figma.
 $showcase-media-gap: clamp(8px, 1.25vw, 24px);
+// Margem lateral do par de mídias lado a lado (#725): ~36 px num quadro de 1920 no print da S2 Studio
+// (~24 de 1291 px), 1,5 vão. ESTIMATIVA lida do print, a trocar pelo valor do Figma.
+$showcase-pair-inset: calc(#{$showcase-media-gap} * 1.5);
 
 // --- Espaçamento e Layout ---
 $viewport-width:  100vw;

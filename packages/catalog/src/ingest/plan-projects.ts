@@ -5,6 +5,7 @@ import {
   type DirectoryItem,
   type DirectoryManifest,
   isShowcaseMedia,
+  pairsWithNext,
   type ShowcaseCase,
   type ShowcaseItem,
   type ShowcaseMediaItem,
@@ -278,7 +279,11 @@ export function planProjects(options: ProjectPlanOptions): ProjectPlan {
       slug,
       category,
       ...(description ? { description } : {}),
-      media: withSavedTexts(caseMedia, saved?.media),
+      media: withSavedPairs(withSavedTexts(caseMedia, saved?.media), saved?.media, (pair) =>
+        warnings.push(
+          `${label}: par lado a lado ${pair} desfeito: as mídias não estão mais vizinhas`
+        )
+      ),
       videoPreview: coverKey,
     });
   }
@@ -431,6 +436,42 @@ export function withSavedTexts(
   }
   for (const texts of after.values()) {
     result.push(...texts);
+  }
+  return result;
+}
+
+/**
+ * Os pares lado a lado vêm do admin, não das pastas (#725): como os textos (`withSavedTexts`), o
+ * ingest os devolve pela chave (`src`). O par salvo continua quando as duas mídias seguem vizinhas,
+ * na mesma ordem, na lista nova; senão sai, e `onDropped` recebe "a + b" para o aviso. Nunca forma
+ * três numa linha: o resultado passa no `ShowcaseCaseSchema`.
+ */
+export function withSavedPairs(
+  media: ShowcaseItem[],
+  saved: ShowcaseItem[] | undefined,
+  onDropped: (pair: string) => void
+): ShowcaseItem[] {
+  const result = [...media];
+  for (const [index, item] of (saved ?? []).entries()) {
+    if (!pairsWithNext(saved ?? [], index) || item.type === 'text') {
+      continue;
+    }
+    const partner = (saved ?? [])[index + 1] as ShowcaseMediaItem;
+    const at = result.findIndex((entry) => entry.type !== 'text' && entry.src === item.src);
+    const head = result[at];
+    const next = result[at + 1];
+    const kept =
+      at >= 0 &&
+      head.type !== 'text' &&
+      next?.type !== 'text' &&
+      next?.src === partner.src &&
+      !pairsWithNext(result, at - 1) &&
+      !pairsWithNext(result, at + 1);
+    if (kept) {
+      result[at] = { ...head, pairWithNext: true };
+    } else {
+      onDropped(`"${item.src}" + "${partner.src}"`);
+    }
   }
   return result;
 }

@@ -749,8 +749,9 @@ $admin-beta-notice-wrapped-height: calc(
 }
 
 // Filtro ativo: a aba preta com o texto branco, como o Salvar (#748; era a cor da seção, #541); a
-// contagem herda o texto (o cinza não passa no preto).
-.archive__filter[aria-pressed='true'] {
+// contagem herda o texto (o cinza não passa no preto). "Lado a lado" ligado (#725) é a mesma aba.
+.archive__filter[aria-pressed='true'],
+.board__btn[data-action='pair-media'][aria-pressed='true'] {
   background: $admin-ink;
   color: $admin-on-ink;
   font-weight: 700;
@@ -952,6 +953,25 @@ $admin-beta-notice-wrapped-height: calc(
   object-fit: cover;
   border-radius: 4px;
   background: $admin-divider-soft;
+}
+
+// Lado a lado (#725): as duas linhas do par ganham a faixa rosa à esquerda e viram um cartão só
+// (sem o vão da lista entre elas e sem os cantos do meio), para dois pares seguidos não parecerem
+// quatro linhas iguais.
+.project-page__item[data-pair] {
+  box-shadow: inset $admin-space-1 0 $admin-accent;
+}
+
+.project-page__item[data-pair='first'] {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.project-page__item[data-pair='second'] {
+  margin-top: -$admin-space-2;
+  border-top: 1px solid $admin-divider-soft;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .project-page__add {

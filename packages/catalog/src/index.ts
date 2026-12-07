@@ -124,6 +124,7 @@ export {
   type MusicTrack,
   MusicTrackSchema,
   migrateColagensBackground,
+  pairsWithNext,
   parseArchiveManifest,
   parseColagensManifest,
   parseDirectoryManifest,
@@ -144,6 +145,9 @@ export {
   ShowcaseMediaItemSchema,
   type ShowcaseTextItem,
   ShowcaseTextItemSchema,
+  showcasePairError,
+  showcasePairGrow,
+  showcaseRows,
 } from './schemas';
 export {
   SHOWCASE_SEO_DESCRIPTION_MAX_CODE_UNITS,

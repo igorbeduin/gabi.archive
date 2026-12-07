@@ -667,6 +667,48 @@ describe('planProjects', () => {
     });
   });
 
+  it('keeps a side-by-side pair from the admin while both media stay neighbours (#725)', () => {
+    const files = [
+      file('capa.jpg'),
+      file('IMG_0001.jpg'),
+      file('IMG_0002.jpg'),
+      file('IMG_0003.jpg'),
+    ];
+    const langart = (list = files) => project({ dirName: 'Langart', files: list });
+    const before = planProjects({ projects: [langart()] });
+    const saved = parseShowcaseCase(before.cases[0]);
+    const media = mediaOf(saved);
+    const last = media.length - 1;
+    saved.media = media.map((item, index) =>
+      index === last - 1 ? { ...item, pairWithNext: true } : item
+    );
+
+    const kept = planProjects({
+      projects: [langart()],
+      previous: before.manifests,
+      previousCases: { langart: saved },
+      mode: 'merge',
+    });
+    expect(
+      kept.cases[0].media.map((item) => item.type !== 'text' && item.pairWithNext === true)
+    ).toEqual(media.map((_, index) => index === last - 1));
+    expect(kept.warnings.join('\n')).not.toContain('lado a lado');
+    expect(() => parseShowcaseCase(kept.cases[0])).not.toThrow();
+
+    // Um arquivo sai da pasta: a última mídia do par some, o par sai com aviso e o case é válido.
+    const dropped = planProjects({
+      projects: [langart(files.slice(0, -1))],
+      previous: before.manifests,
+      previousCases: { langart: saved },
+      mode: 'merge',
+    });
+    expect(dropped.cases[0].media.some((item) => item.type !== 'text' && item.pairWithNext)).toBe(
+      false
+    );
+    expect(dropped.warnings.join('\n')).toMatch(/par lado a lado .* desfeito/);
+    expect(() => parseShowcaseCase(dropped.cases[0])).not.toThrow();
+  });
+
   it('lets projeto.json and descricao.txt override what the admin saved (#91)', () => {
     const before = planProjects({
       projects: [project({ dirName: 'Langart', files: [file('capa.jpg'), file('IMG_0001.jpg')] })],

@@ -10,6 +10,19 @@
       "alt": "Prévia placeholder — Catarine Camargo",
       "width": 843,
       "height": 843
+    },
+    {
+      "type": "image",
+      "src": "showcase/catarine-camargo-01.jpg",
+      "width": 1080,
+      "height": 1920,
+      "pairWithNext": true
+    },
+    {
+      "type": "image",
+      "src": "showcase/catarine-camargo-02.jpg",
+      "width": 1080,
+      "height": 1080
     }
   ],
   "videoPreview": "hover/catarine-camargo.jpg"

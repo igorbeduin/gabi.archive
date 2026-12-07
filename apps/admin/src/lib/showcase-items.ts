@@ -1,4 +1,5 @@
 import {
+  pairsWithNext,
   resolveMediaImageUrl,
   SHOWCASE_TEXT_MAX_LENGTH,
   SHOWCASE_TEXT_TITLE_MAX_LENGTH,
@@ -117,6 +118,82 @@ export function mediaThumbMarkup(key: string, projectTitle: string): string {
     : `<img src="${url}" alt="${label}" loading="lazy" />`;
 }
 
+/**
+ * Lado a lado (#725): o item `index` pode formar uma linha com o seguinte? `on` quando já forma,
+ * `off` quando pode formar e `null` quando não pode (texto, o último da lista, o vizinho é texto ou
+ * a linha ficaria com três mídias).
+ */
+export function pairState(items: readonly ShowcaseItem[], index: number): 'on' | 'off' | null {
+  const item = items[index];
+  const next = items[index + 1];
+  if (!item || item.type === 'text' || !next || next.type === 'text') {
+    return null;
+  }
+  if (pairsWithNext(items, index)) {
+    return 'on';
+  }
+  // Ligar formaria três numa linha: o item já é a segunda de um par, ou o seguinte abre outro.
+  return pairsWithNext(items, index - 1) || pairsWithNext(items, index + 1) ? null : 'off';
+}
+
+function withoutPair(item: ShowcaseItem): ShowcaseItem {
+  if (item.type === 'text' || !item.pairWithNext) {
+    return item;
+  }
+  const { pairWithNext: _, ...rest } = item;
+  return rest;
+}
+
+/**
+ * Desfaz as linhas de duas que tocam os itens `touched` (a do próprio item e a do anterior que o
+ * tem como par): subir, descer ou remover uma mídia a tira da linha, e o par nunca troca de
+ * parceiro sozinho.
+ */
+function unpairTouched(items: ShowcaseItem[], touched: number[]): ShowcaseItem[] {
+  const cut = new Set(touched.flatMap((i) => [i, i - 1]));
+  return items.map((item, i) => (cut.has(i) ? withoutPair(item) : item));
+}
+
+/** Liga ou desliga "Lado a lado" do item `index` com o seguinte; `null` quando não pode. */
+export function togglePair(items: ShowcaseItem[], index: number): ShowcaseItem[] | null {
+  const state = pairState(items, index);
+  if (state === null) {
+    return null;
+  }
+  return items.map((item, i) =>
+    i !== index || item.type === 'text'
+      ? item
+      : state === 'on'
+        ? withoutPair(item)
+        : { ...item, pairWithNext: true }
+  );
+}
+
+function pairButton(items: readonly ShowcaseItem[], index: number): string {
+  const state = pairState(items, index);
+  if (state === null) {
+    return '';
+  }
+  const n = index + 1;
+  return `<button type="button" class="board__btn" data-action="pair-media" data-index="${index}" aria-pressed="${state === 'on'}" aria-label="Item ${n} lado a lado com o item ${n + 1}">Lado a lado</button>`;
+}
+
+/**
+ * A linha de duas na lista (#725): a primeira tem `pairWithNext`, a segunda é a seguinte e diz ao
+ * leitor de tela com quem está, já que o botão fica só na primeira.
+ */
+function pairMarkup(items: readonly ShowcaseItem[], index: number) {
+  if (pairsWithNext(items, index)) {
+    return { attr: ' data-pair="first"', note: '' };
+  }
+  return pairsWithNext(items, index - 1)
+    ? {
+        attr: ' data-pair="second"',
+        note: `<span class="visually-hidden">(lado a lado com o item ${index})</span>`,
+      }
+    : { attr: '', note: '' };
+}
+
 function mediaRow(media: ShowcaseMediaItem, projectTitle: string): string {
   const fileName = media.src.split('/').pop() || media.src;
   return `<span class="project-page__thumb">${mediaThumbMarkup(media.src, projectTitle)}</span><span class="edit-form__hint">${escapeHtml(fileName)}</span>`;
@@ -132,10 +209,12 @@ export function showcaseItemRows(items: ShowcaseItem[], projectTitle: string): s
     .map((item, index) => {
       const isText = item.type === 'text';
       const n = index + 1;
+      const pair = pairMarkup(items, index);
       return [
-        `<li class="project-page__item" data-media-index="${index}"${isText ? ' data-media-text' : ''}>`,
-        `<span class="project-page__num">${n}</span>`,
+        `<li class="project-page__item" data-media-index="${index}"${isText ? ' data-media-text' : ''}${pair.attr}>`,
+        `<span class="project-page__num">${n}</span>${pair.note}`,
         isText ? textRow(item, index) : mediaRow(item, projectTitle),
+        pairButton(items, index),
         `<button type="button" class="board__btn" data-action="move-media-up" data-index="${index}" aria-label="Subir o item ${n}"${index === 0 ? ' disabled' : ''}>↑</button>`,
         `<button type="button" class="board__btn" data-action="move-media-down" data-index="${index}" aria-label="Descer o item ${n}"${index === last ? ' disabled' : ''}>↓</button>`,
         `<button type="button" class="board__btn board__btn--danger" data-action="remove-media" data-index="${index}" aria-label="Remover o item ${n}">Remover</button></li>`,
@@ -177,9 +256,10 @@ export function projectPageMarkup(items: ShowcaseItem[], projectTitle: string, s
 }
 
 /**
- * ↑ ↓ (`move-media-up`, `move-media-down`), Remover (`remove-media`) e "Adicionar texto"
- * (`add-text`) da "Página do projeto": a lista nova e o índice do item que fica com o foco.
- * `null` quando nada muda (↑ no primeiro, ↓ no último).
+ * ↑ ↓ (`move-media-up`, `move-media-down`), Remover (`remove-media`), "Lado a lado"
+ * (`pair-media`, #725) e "Adicionar texto" (`add-text`) da "Página do projeto": a lista nova e o
+ * índice do item que fica com o foco. `null` quando nada muda (↑ no primeiro, ↓ no último, "Lado a
+ * lado" onde não cabe). Subir, descer ou remover desfaz a linha de duas do item e do vizinho.
  */
 export function editPageItems(
   items: ShowcaseItem[],
@@ -189,11 +269,27 @@ export function editPageItems(
   if (action === 'add-text') {
     return { items: [...items, { type: 'text', text: '' }], focus: items.length };
   }
+  if (action === 'pair-media') {
+    const next = togglePair(items, index);
+    return next ? { items: next, focus: index } : null;
+  }
   if (action === 'remove-media') {
-    const next = items.filter((_, i) => i !== index);
+    const next = unpairTouched(items, [index]).filter((_, i) => i !== index);
     return { items: next, focus: Math.min(index, next.length - 1) };
   }
   const dir = action === 'move-media-up' ? -1 : 1;
-  const next = moveItem(items, index, dir);
-  return next === items ? null : { items: next, focus: index + dir };
+  const to = index + dir;
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= items.length ||
+    to < 0 ||
+    to >= items.length
+  ) {
+    return null;
+  }
+  return {
+    items: moveItem(unpairTouched(items, [index, to]), index, dir),
+    focus: to,
+  };
 }

@@ -69,7 +69,7 @@ projetos/
 }
 ```
 
-`media` dita quais arquivos entram na página e em que ordem. Toda mídia do case ocupa a largura inteira, de ponta a ponta (#357): não há opção de largura. O campo `fullWidth` é obsoleto (#374); num `projeto.json` ou num `showcase/<slug>.json` antigo ele é aceito e ignorado, e nem o ingest nem o admin o gravam mais. `hidden: true` mantém a pasta e deixa o projeto fora do ar.
+`media` dita quais arquivos entram na página e em que ordem. Toda mídia do case ocupa a largura inteira, de ponta a ponta (#357): não há opção de largura. A exceção é o par (#725): `pairWithNext: true` numa mídia a põe lado a lado com a mídia seguinte, numa linha de duas (nunca três); o campo é opcional, só o admin o grava ("Lado a lado"). O ingest mantém o par salvo enquanto as duas mídias (pela chave) continuam vizinhas e na mesma ordem na lista nova; senão, o par sai e o ingest avisa ("par lado a lado … desfeito"). O campo `fullWidth` é obsoleto (#374); num `projeto.json` ou num `showcase/<slug>.json` antigo ele é aceito e ignorado, e nem o ingest nem o admin o gravam mais. `hidden: true` mantém a pasta e deixa o projeto fora do ar.
 
 ### `archive/` — o Acervo inteiro
 

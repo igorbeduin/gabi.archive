@@ -65,6 +65,8 @@ Mudar o vão = mudar só esta linha. O `clamp` mantém a proporção do Figma en
 - O `ResponsiveImage` (`apps/web/src/components/ui/ResponsiveImage/ResponsiveImage.astro`) traz `object-fit: cover` e caixa própria no `img`/`picture`: o `ShowcaseMedia` continua sobrescrevendo só dentro do Showcase (`:global(.responsive-image-wrapper.showcase-media__image ...)`), agora para `height: auto`, sem mexer no Acervo nem na Home.
 - **Colagens e mídias lado a lado:** o modelo de dados de hoje não tem nada disso. Cada item de `media` é uma única imagem, GIF ou vídeo (`packages/catalog/src/schemas.ts`); o `fullWidth` é obsoleto e ignorado (#374). Duas mídias lado a lado são a #725, que muda o schema e o admin e herda este ADR: dentro do par, o vão horizontal é o mesmo `$showcase-media-gap` (no print, o vão do par mede ~22 px de 1920, na faixa do vertical); as margens laterais do par (~36 px de 1920 no print) ficam com a #725.
 
+  **Atualização (#725, 07/12/2026):** o par entrou como o campo opcional `pairWithNext: true` na primeira das duas mídias (`ShowcaseMediaItemSchema`; o schema recusa três numa linha e o par sem mídia logo depois). No site, a linha é `.showcase-item--pair`: as duas lado a lado, cada uma crescendo na própria proporção (`flex-grow` = largura ÷ altura do catálogo), o que deixa as duas com a mesma altura e sem corte; vão `$showcase-media-gap` entre elas e margem lateral `$showcase-pair-inset` (1,5 vão, ~36 px em 1920). Até `$bp-mobile`, uma embaixo da outra, de ponta a ponta. No admin, o botão "Lado a lado" da "Página do projeto". O `db:ingest` mantém o par enquanto as duas mídias seguem vizinhas; senão, o desfaz com aviso. A regra do par é uma só, `pairsWithNext` (`packages/catalog/src/schemas.ts`).
+
 ### O que sai
 
 | Sai | Onde | Por quê |

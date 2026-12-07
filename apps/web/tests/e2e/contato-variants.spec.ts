@@ -171,12 +171,13 @@ test.describe('/contato como a página 16 do portfólio, em 1920 × 1080 (#627)'
     const [first, last] = links;
     expectNear(first.angle, 5.9, 0.5, 'giro do 1º rótulo');
     expectNear(first.star.angle, 10.5, 1, 'giro da 1ª estrela');
+    // As âncoras do PDF, espalhadas (#715): o 1º 32 px acima, o último 15 % mais longe na diagonal.
     expectNear(first.star.center[0], 1464, 15, 'x da 1ª estrela');
-    expectNear(first.star.center[1], 424, 15, 'y da 1ª estrela');
+    expectNear(first.star.center[1], 392, 15, 'y da 1ª estrela');
     expectNear(last.angle, -7.5, 0.5, 'giro do último rótulo');
     expectNear(last.star.angle, -7.5, 0.5, 'giro da última estrela');
-    expectNear(last.star.center[0], 1250, 15, 'x da última estrela');
-    expectNear(last.star.center[1], 676, 15, 'y da última estrela');
+    expectNear(last.star.center[0], 1218, 15, 'x da última estrela');
+    expectNear(last.star.center[1], 682, 15, 'y da última estrela');
     for (const [i, link] of links.entries()) {
       // A ponta direita da estrela fica 17–19 px antes do rótulo (± 5).
       expect(link.labelGap, `vão estrela–rótulo do link ${i + 1}`).toBeGreaterThanOrEqual(12);
@@ -255,10 +256,11 @@ test.describe('/contato como a página 16 do portfólio, em 1920 × 1080 (#627)'
     const { links } = await contactGeometry(page);
     expect(links.map((link) => Math.round(link.angle * 10) / 10)).toEqual([5.9, -7.5, -7.5]);
     const [first, middle, last] = links.map((link) => link.star.center);
+    // As âncoras espalhadas (#715).
     expectNear(first[0], 1464, 15, 'x da 1ª estrela');
-    expectNear(first[1], 424, 15, 'y da 1ª estrela');
-    expectNear(last[0], 1250, 15, 'x da última estrela');
-    expectNear(last[1], 676, 15, 'y da última estrela');
+    expectNear(first[1], 392, 15, 'y da 1ª estrela');
+    expectNear(last[0], 1218, 15, 'x da última estrela');
+    expectNear(last[1], 682, 15, 'y da última estrela');
     // Na reta entre as duas, e entre elas.
     const expectedX =
       first[0] + ((middle[1] - first[1]) * (last[0] - first[0])) / (last[1] - first[1]);
@@ -276,6 +278,26 @@ test.describe('/contato como a página 16 do portfólio, em 1920 × 1080 (#627)'
     expect(three.links).toHaveLength(3);
     // O 2º link era o último (na âncora do "Email"); com 3, ele sobe para o meio da diagonal.
     expect(three.links[1].star.center[1]).toBeLessThan(two.links[1].star.center[1] - 30);
+  });
+
+  test('5 links (o fixture): o 1º 32 px mais alto e os links 15 % mais separados (#715)', async ({
+    page,
+  }) => {
+    await gotoContato(page, '/contato', 5);
+    const { title, links } = await contactGeometry(page);
+    const stars = links.map((link) => link.star.center);
+    // Antes (HEAD 3dc49df): 1º em y = 424 e 503 px do 1º ao último.
+    expectNear(stars[0][0], 1464, 8, 'x da 1ª estrela');
+    expectNear(stars[0][1], 392, 8, 'y da 1ª estrela');
+    expectNear(stars[4][1] - stars[0][1], 503 * 1.15, 8, 'do 1º ao último');
+    // Nada encosta, nada sai da tela.
+    expectApart([
+      { name: 'título', quad: title.quad },
+      ...links.map((link, i) => ({ name: `link ${i + 1}`, quad: link.quad })),
+    ]);
+    for (const [i, link] of links.entries()) {
+      expectInside(link.quad, { width: 1920, height: 1080 }, `link ${i + 1}`);
+    }
   });
 
   test('1 link: na âncora do "Email", subindo', async ({ page }) => {

@@ -11,6 +11,8 @@ import {
   LABEL_MAX,
   LABEL_WIDE_MAX,
   LAST_LINK_ANCHOR,
+  LINKS_SPREAD,
+  LINKS_START,
   labelFit,
   labelLength,
   labelWidth,
@@ -27,13 +29,23 @@ import { ui } from '../../src/lib/i18n';
  * quantidade de links decide onde cada um fica e quanto gira, no quadro de 1920 × 1080 da página 16.
  */
 
-/** O ponto está na reta das duas âncoras do PDF (a diagonal), com folga de arredondamento. */
+const dx = LAST_LINK_ANCHOR.x - FIRST_LINK_ANCHOR.x;
+const dy = LAST_LINK_ANCHOR.y - FIRST_LINK_ANCHOR.y;
+
+/**
+ * O ponto está na diagonal: a direção das duas âncoras do PDF, a partir de onde ela começa
+ * (`LINKS_START`, a âncora do "Instagram" um pouco acima, #715), com folga de arredondamento.
+ */
 function onDiagonal({ x, y }: { x: number; y: number }): boolean {
-  const dx = LAST_LINK_ANCHOR.x - FIRST_LINK_ANCHOR.x;
-  const dy = LAST_LINK_ANCHOR.y - FIRST_LINK_ANCHOR.y;
-  const expectedX = FIRST_LINK_ANCHOR.x + ((y - FIRST_LINK_ANCHOR.y) * dx) / dy;
+  const expectedX = LINKS_START.x + ((y - LINKS_START.y) * dx) / dy;
   return Math.abs(x - expectedX) < 0.2;
 }
+
+/** A âncora do "Email" espalhada (#715): na diagonal, `LINKS_SPREAD` vezes a distância do PDF. */
+const SPREAD_LAST = {
+  x: LINKS_START.x + dx * LINKS_SPREAD,
+  y: LINKS_START.y + dy * LINKS_SPREAD,
+};
 
 describe('contactLinksLayout', () => {
   it('sem links, sem posições (a lista nem aparece)', () => {
@@ -47,17 +59,17 @@ describe('contactLinksLayout', () => {
     });
   });
 
-  it('com 2 links reproduz a página 16: "Instagram" e "Email"', () => {
-    expect(contactLinksLayout(2)).toMatchObject({
-      scale: 1,
-      links: [
-        { x: 1464, y: 424, rotate: 5.9, starRotate: 10.5, labelMax: LABEL_MAX },
-        { x: 1250, y: 676, rotate: -7.5, starRotate: -7.5, labelMax: LABEL_MAX },
-      ],
-    });
+  it('com 2 links reproduz a página 16, um pouco mais espalhada (#715): "Instagram" e "Email"', () => {
+    const { scale, links } = contactLinksLayout(2);
+    expect(scale).toBe(1);
+    expect(links[0]).toMatchObject({ x: 1464, y: 392, rotate: 5.9, starRotate: 10.5 });
+    expect(links[0].labelMax).toBe(LABEL_MAX);
+    expect(links[1]).toMatchObject({ rotate: -7.5, starRotate: -7.5, labelMax: LABEL_MAX });
+    expect(links[1].x).toBeCloseTo(SPREAD_LAST.x, 0);
+    expect(links[1].y).toBeCloseTo(SPREAD_LAST.y, 0);
   });
 
-  it('com 3 links (a produção): o 1º e o último nas âncoras, o do meio na diagonal', () => {
+  it('com 3 links (a produção): o 1º e o último nas âncoras espalhadas, o do meio na diagonal', () => {
     const { scale, links } = contactLinksLayout(3);
     expect(scale).toBe(1);
     expect(links.map((link) => link.rotate)).toEqual([
@@ -65,10 +77,10 @@ describe('contactLinksLayout', () => {
       RISING_ROTATION,
       RISING_ROTATION,
     ]);
-    expect(links[0]).toMatchObject(FIRST_LINK_ANCHOR);
+    expect(links[0]).toMatchObject(LINKS_START);
     // A tolerância da aceitação: ± 15 px do quadro.
-    expect(Math.abs(links[2].x - LAST_LINK_ANCHOR.x)).toBeLessThanOrEqual(15);
-    expect(Math.abs(links[2].y - LAST_LINK_ANCHOR.y)).toBeLessThanOrEqual(15);
+    expect(Math.abs(links[2].x - SPREAD_LAST.x)).toBeLessThanOrEqual(15);
+    expect(Math.abs(links[2].y - SPREAD_LAST.y)).toBeLessThanOrEqual(15);
     expect(onDiagonal(links[1])).toBe(true);
     expect(links[1].y).toBeGreaterThan(links[0].y);
     expect(links[1].y).toBeLessThan(links[2].y);
@@ -89,7 +101,7 @@ describe('contactLinksLayout', () => {
           expect(link.y, `link ${i + 1} abaixo do anterior`).toBeGreaterThan(links[i - 1].y);
         }
       });
-      expect(links[0]).toMatchObject(FIRST_LINK_ANCHOR);
+      expect(links[0]).toMatchObject(LINKS_START);
     });
   }
 
@@ -285,5 +297,43 @@ describe('rótulos de letras largas (#745)', () => {
       Array(CONTACT_LINKS_MAX).fill('x'.repeat(CONTACT_SITE_LABEL_MAX))
     );
     expect(Math.max(...wide)).toBeGreaterThan(Math.max(...plain));
+  });
+});
+
+/**
+ * #715 — a Gabi pediu o "Instagram" um pouquinho mais alto e os links um pouquinho mais separados.
+ * A diagonal e os giros não mudam: ela começa `FIRST_LINK_RAISE` px do quadro acima da âncora do
+ * PDF e os passos crescem `LINKS_SPREAD` quando há espaço; com a diagonal até o fundo, ganha a letra.
+ * Medidas de antes (HEAD 3dc49df), em px do quadro: 1º link em y = 424; do 1º ao último, 256 com 3
+ * links, 503 com 5 e escala 0,788 com 7.
+ */
+describe('links mais espalhados (#715)', () => {
+  it('a diagonal começa 32 px acima da âncora do "Instagram", no mesmo x', () => {
+    expect(LINKS_START).toEqual({ x: FIRST_LINK_ANCHOR.x, y: FIRST_LINK_ANCHOR.y - 32 });
+    for (let count = 2; count <= MAX_GUARANTEED_LINKS; count++) {
+      expect(contactLinksLayout(count).links[0], `${count} links`).toMatchObject({
+        x: 1464,
+        y: 392,
+      });
+    }
+  });
+
+  const span = (count: number) => {
+    const { links } = contactLinksLayout(count);
+    return (links.at(-1)?.y ?? 0) - links[0].y;
+  };
+
+  it('com 2 e 3 links, 15 % da distância das âncoras do PDF entre o 1º e o último', () => {
+    expect(span(2)).toBeCloseTo(252 * 1.15, 0);
+    expect(span(3)).toBeCloseTo(252 * 1.15, 0);
+  });
+
+  it('com 5 links (o fixture), os passos 15 % maiores que o mínimo de antes', () => {
+    expect(contactLinksLayout(5).scale).toBe(1);
+    expect(span(5)).toBeCloseTo(503 * 1.15, 0);
+  });
+
+  it('com 7 links, a subida do 1º dá letra maior que antes, ainda até o fundo do quadro', () => {
+    expect(contactLinksLayout(CONTACT_LINKS_MAX).scale).toBeGreaterThan(0.788);
   });
 });

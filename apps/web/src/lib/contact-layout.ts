@@ -6,8 +6,8 @@
  * nada aqui depende de qual contato é. Os rótulos só pesam quando um é mais largo que
  * `LABEL_MAX` (letras largas, #745), pela largura dos glifos da Archivo Narrow.
  *
- * - O 1º link fica na âncora do "Instagram" do PDF e o último na do "Email"; os do meio ficam na
- *   mesma diagonal, entre os dois.
+ * - O 1º link fica na âncora do "Instagram" do PDF, 32 px acima (#715), e o último na mesma direção
+ *   da diagonal do PDF, 15 % mais longe; os do meio ficam na mesma diagonal, entre os dois.
  * - Giro alternado pela posição: 1º +5,9°, 2º −7,5°, 3º +5,9°…; o último é sempre −7,5°.
  * - Se não couber sem encostar, a diagonal desce (mesma direção) até o limite de baixo do quadro; só
  *   depois disso a letra diminui, até 70 % do tamanho do PDF. Se nem assim couber (8 ou 9 links), o
@@ -43,6 +43,25 @@ export type ContactLinksLayout = {
 /** Centro da estrela do "Instagram" (1º link) e do "Email" (último) na página 16. */
 export const FIRST_LINK_ANCHOR: FramePoint = { x: 1464, y: 424 };
 export const LAST_LINK_ANCHOR: FramePoint = { x: 1250, y: 676 };
+
+/**
+ * Ajuste fino da #715 (pedido da Gabi na revisão de 02/12/2026: "subir um pouquinho mais o
+ * Instagram" e "deixar eles um pouquinho mais separados pela tela"). A diagonal, os giros e a ordem
+ * da #627 não mudam; mudam só onde ela começa e o espaçamento:
+ * - `FIRST_LINK_RAISE`: a diagonal inteira começa 32 px do quadro acima da âncora do PDF (24 px numa
+ *   tela de 1440 × 900), sem mudar o x: a borda direita do 1º rótulo fica onde estava.
+ * - `LINKS_SPREAD`: os passos entre os links crescem 15 % quando há espaço embaixo (até 5 links no
+ *   quadro); com 6 ou 7 links a diagonal já vai até o fundo, e quem ganha é a letra, com o espaço
+ *   que a subida do 1º libera.
+ * Valores moderados, a aprovar no beta pelo dono.
+ */
+export const FIRST_LINK_RAISE = 32;
+export const LINKS_SPREAD = 1.15;
+/** Onde a diagonal começa: a estrela do 1º link (mais de um link). */
+export const LINKS_START: FramePoint = {
+  x: FIRST_LINK_ANCHOR.x,
+  y: FIRST_LINK_ANCHOR.y - FIRST_LINK_RAISE,
+};
 
 /** Giros da página 16: o "Instagram" desce para a direita, o "Email" sobe. */
 export const FALLING_ROTATION = 5.9;
@@ -146,7 +165,7 @@ function minimumStep(
 
 /** Maior descida da diagonal na escala `scale`: o último link não passa do fundo do quadro. */
 function maximumSpan(scale: number): number {
-  return FRAME_HEIGHT - FRAME_MARGIN - (LINK_HEIGHT / 2) * scale - FIRST_LINK_ANCHOR.y;
+  return FRAME_HEIGHT - FRAME_MARGIN - (LINK_HEIGHT / 2) * scale - LINKS_START.y;
 }
 
 /** Link que sobe logo abaixo de um que desce: o único cujo rótulo pesa no passo (ver o topo). */
@@ -198,15 +217,18 @@ function largest(low: number, high: number, ok: (value: number) => boolean): num
 
 /** Os passos e as larguras de rótulo, na ordem da regra: descer, diminuir a letra, encurtar. */
 function plan(rotations: number[], widths: number[]): Plan {
-  const pdfSpan = LAST_LINK_ANCHOR.y - FIRST_LINK_ANCHOR.y;
+  // A distância das âncoras do PDF, espalhada (#715).
+  const pdfSpan = (LAST_LINK_ANCHOR.y - FIRST_LINK_ANCHOR.y) * LINKS_SPREAD;
   const full = planFor(rotations, widths, 1);
   const span = sum(full.steps);
   if (span <= pdfSpan) {
-    // Cabe entre as âncoras: o último fica na do "Email", e a sobra se divide na proporção do mínimo.
+    // Cabe na distância das âncoras: a sobra se divide na proporção do mínimo.
     return { ...full, steps: full.steps.map((step) => (step * pdfSpan) / span) };
   }
   if (fits(full)) {
-    return full;
+    // Passos 15 % maiores (#715), até o fundo do quadro.
+    const stretch = Math.min(LINKS_SPREAD, maximumSpan(1) / span);
+    return { ...full, steps: full.steps.map((step) => step * stretch) };
   }
   const floor = planFor(rotations, widths, MIN_LINKS_SCALE);
   if (fits(floor)) {
@@ -247,7 +269,7 @@ export function contactLinksLayout(count: number, labels: string[] = []): Contac
     steps,
   } = total === 1 ? { scale: 1, labels: widths, steps: [] } : plan(rotations, widths);
   // Um link só é o primeiro e o último: fica na âncora do último.
-  const start = total === 1 ? LAST_LINK_ANCHOR : FIRST_LINK_ANCHOR;
+  const start = total === 1 ? LAST_LINK_ANCHOR : LINKS_START;
 
   let y = start.y;
   const ys = rotations.map((_, i) => {

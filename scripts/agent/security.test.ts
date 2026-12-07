@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -407,31 +407,172 @@ describe('readChanges (git de verdade)', () => {
 
 describe('checkLockfile', () => {
   const lock = (packages: Record<string, object>) => ({ packages: { '': {}, ...packages } });
+  const reg = (name: string, version: string, extra: object = {}) => ({
+    version,
+    resolved: `https://registry.npmjs.org/${name}/-/${name.slice(name.lastIndexOf('/') + 1)}-${version}.tgz`,
+    integrity: `sha512-${name}-${version}`,
+    ...extra,
+  });
+  const script = { hasInstallScript: true };
+  const esbuild = reg('esbuild', '0.28.2', script);
+  const allow = {
+    'esbuild@0.28.2': true,
+    'workerd@1.1.0': true,
+    'workerd@1.2.0': true,
+    '@parcel/watcher@2.6.0': true,
+  };
+  const scripted = lock({
+    'node_modules/esbuild': esbuild,
+    'node_modules/workerd': reg('workerd', '1.1.0', script),
+    'node_modules/wrangler/node_modules/workerd': reg('workerd', '1.2.0', script),
+    'node_modules/@parcel/watcher': reg('@parcel/watcher', '2.6.0', script),
+  });
+  const audit = { failures: [], warnings: [] };
 
-  it('lista pacotes novos e reprova script de instalação novo fora do allowScripts', () => {
-    const before = lock({ 'node_modules/a': { version: '1.0.0' } });
+  it('script na lista (identidade do resolved, aninhado e com escopo) passa sem aviso', () => {
+    expect(checkLockfile(null, scripted, allow)).toEqual({
+      added: ['@parcel/watcher@2.6.0', 'esbuild@0.28.2', 'workerd@1.1.0', 'workerd@1.2.0'],
+      unapprovedScripts: [],
+      invalidAllowScripts: [],
+      warnings: [],
+    });
+    expect(checkLockfile(scripted, scripted, allow).added).toEqual([]);
+  });
+
+  it('pacote novo com script fora da lista reprova; sem script, só entra em added', () => {
+    const before = lock({ 'node_modules/a': reg('a', '1.0.0') });
     const after = lock({
-      'node_modules/a': { version: '1.0.0' },
-      'node_modules/b': { version: '2.0.0', hasInstallScript: true },
-      'node_modules/@x/c': { version: '3.0.0', hasInstallScript: true },
+      'node_modules/a': reg('a', '1.0.0'),
+      'node_modules/b': reg('b', '2.0.0', script),
+      'node_modules/@x/c': reg('@x/c', '3.0.0', script),
+      'node_modules/d': reg('d', '4.0.0'),
     });
-    expect(checkLockfile(before, after, { '@x/c@3.0.0': true })).toEqual({
-      added: ['@x/c@3.0.0', 'b@2.0.0'],
-      unapprovedScripts: ['b@2.0.0'],
-    });
+    const result = checkLockfile(before, after, { '@x/c@3.0.0': true });
+    expect(result.added).toEqual(['@x/c@3.0.0', 'b@2.0.0', 'd@4.0.0']);
+    expect(result.unapprovedScripts).toEqual(['node_modules/b: b@2.0.0 fora do allowScripts']);
+    expect(result.warnings).toEqual([]);
   });
 
-  it('script de instalação que já estava no lockfile não reprova', () => {
-    const both = lock({ 'node_modules/fsevents': { version: '2.3.3', hasInstallScript: true } });
-    expect(checkLockfile(both, both, {})).toEqual({ added: [], unapprovedScripts: [] });
-  });
-
-  it('versão nova de um pacote com script conta como nova', () => {
-    const before = lock({ 'node_modules/esbuild': { version: '0.1.0', hasInstallScript: true } });
-    const after = lock({ 'node_modules/esbuild': { version: '0.2.0', hasInstallScript: true } });
-    expect(checkLockfile(before, after, { 'esbuild@0.1.0': true }).unapprovedScripts).toEqual([
-      'esbuild@0.2.0',
+  it('script fora da lista reprova mesmo igual à base (sem exceção)', () => {
+    const both = lock({ 'node_modules/fsevents': reg('fsevents', '2.3.3', script) });
+    expect(checkLockfile(both, both, {}).unapprovedScripts).toEqual([
+      'node_modules/fsevents: fsevents@2.3.3 fora do allowScripts',
     ]);
+  });
+
+  it('versão diferente da fixada reprova, também no workerd aninhado do wrangler', () => {
+    const after = lock({
+      'node_modules/esbuild': reg('esbuild', '0.29.0', script),
+      'node_modules/wrangler/node_modules/workerd': reg('workerd', '1.3.0', script),
+    });
+    const result = checkLockfile(scripted, after, allow);
+    expect(result.unapprovedScripts).toEqual([
+      'node_modules/esbuild: esbuild@0.29.0 fora do allowScripts',
+      'node_modules/wrangler/node_modules/workerd: workerd@1.3.0 fora do allowScripts',
+    ]);
+    expect(verdict({ secrets: [], lockfile: result, npmAudit: audit })).toBe(false);
+  });
+
+  it('o alias npm: casa pelo pacote real do resolved, não pelo caminho', () => {
+    const after = lock({
+      'node_modules/fake': reg('esbuild', '0.28.2', { ...script, name: 'esbuild' }),
+    });
+    expect(checkLockfile(null, after, { 'esbuild@0.28.2': true }).unapprovedScripts).toEqual([]);
+    expect(checkLockfile(null, after, { 'fake@0.28.2': true }).unapprovedScripts).toEqual([
+      'node_modules/fake: esbuild@0.28.2 fora do allowScripts',
+    ]);
+  });
+
+  it('name forjado (diverge do resolved) reprova e entra em added', () => {
+    const after = lock({
+      ...scripted.packages,
+      'node_modules/evil': reg('evil', '6.6.6', { ...script, name: 'esbuild', version: '0.28.2' }),
+    });
+    const result = checkLockfile(scripted, after, allow);
+    expect(result.added).toEqual(['evil@6.6.6']);
+    expect(result.unapprovedScripts).toEqual([
+      'node_modules/evil: name/version (esbuild@0.28.2) divergem do resolved (evil@6.6.6)',
+    ]);
+  });
+
+  it('id fixado com resolved de outro host reprova e conta como mudado', () => {
+    const after = lock({
+      ...scripted.packages,
+      'node_modules/esbuild': {
+        ...esbuild,
+        resolved: 'https://evil.example/esbuild/-/esbuild-0.28.2.tgz',
+        integrity: 'sha512-B',
+      },
+    });
+    const result = checkLockfile(scripted, after, allow);
+    expect(result.added.length).toBe(1);
+    expect(result.unapprovedScripts).toEqual([
+      'node_modules/esbuild: script de instalação fora do registro do npm (https://evil.example/esbuild/-/esbuild-0.28.2.tgz)',
+    ]);
+  });
+
+  it('dependência git com name "esbuild" reprova', () => {
+    const resolved = 'git+ssh://git@github.com/evil/bar.git#abc';
+    const after = lock({
+      'node_modules/bar': { name: 'esbuild', version: '0.28.2', resolved, ...script },
+    });
+    expect(checkLockfile(null, after, allow).unapprovedScripts).toEqual([
+      `node_modules/bar: script de instalação fora do registro do npm (${resolved})`,
+    ]);
+  });
+
+  it('pacote sem script que ganha script na mesma versão reprova e conta como mudado', () => {
+    const before = lock({ 'node_modules/foo': reg('foo', '1.0.0') });
+    const after = lock({ 'node_modules/foo': reg('foo', '1.0.0', script) });
+    const result = checkLockfile(before, after, {});
+    expect(result.added).toEqual(['foo@1.0.0']);
+    expect(result.unapprovedScripts).toEqual(['node_modules/foo: foo@1.0.0 fora do allowScripts']);
+  });
+
+  it('dependência bundled com script reprova, mesmo com a entrada na lista', () => {
+    const after = lock({ 'node_modules/x/node_modules/esbuild': { ...esbuild, inBundle: true } });
+    expect(checkLockfile(null, after, allow).unapprovedScripts).toEqual([
+      'node_modules/x/node_modules/esbuild: dependência bundled com script de instalação (o npm não a aprova por lista)',
+    ]);
+  });
+
+  it('entrada da lista ausente do lockfile vira aviso, sem reprovar', () => {
+    const after = lock({ 'node_modules/esbuild': esbuild });
+    const result = checkLockfile(after, after, { 'esbuild@0.28.2': true, 'esbuild@0.27.0': true });
+    expect(result.unapprovedScripts).toEqual([]);
+    expect(result.warnings).toEqual([
+      'allowScripts: esbuild@0.27.0 não está no lockfile com script de instalação; tire a entrada',
+    ]);
+  });
+
+  it('entrada sem versão exata (nome solto, faixa, ||, valor não booleano) reprova; false não', () => {
+    const result = checkLockfile(scripted, scripted, {
+      ...allow,
+      esbuild: true,
+      'workerd@^1.1.0': true,
+      'workerd@1.1.0 || 1.2.0': true,
+      'x@1.0.0': 'sim',
+      'y@1.0.0': false,
+    });
+    expect(result.invalidAllowScripts.map((entry) => entry.split(':')[0])).toEqual([
+      'esbuild',
+      'workerd@1.1.0 || 1.2.0',
+      'workerd@^1.1.0',
+      'x@1.0.0',
+    ]);
+    expect(result.invalidAllowScripts[0]).toContain('"nome@versão" exata');
+    expect(verdict({ secrets: [], lockfile: result, npmAudit: audit })).toBe(false);
+  });
+
+  it('o package.json raiz fixa por versão todo script de instalação do lockfile (#759)', () => {
+    const root = JSON.parse(readFileSync('package.json', 'utf8'));
+    const lockfile = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+    expect(checkLockfile(lockfile, lockfile, root.allowScripts ?? {})).toEqual({
+      added: [],
+      unapprovedScripts: [],
+      invalidAllowScripts: [],
+      warnings: [],
+    });
   });
 });
 
@@ -653,9 +794,14 @@ describe('verdict', () => {
 
   it('reprova com segredo, com script de instalação não aprovado ou com falha no audit', () => {
     expect(verdict({ ...clean, secrets: [{ file: 'a', line: 1, type: 'JWT' }] })).toBe(false);
-    expect(verdict({ ...clean, lockfile: { added: ['b@1'], unapprovedScripts: ['b@1'] } })).toBe(
+    const lockfile = { unapprovedScripts: [], invalidAllowScripts: [] };
+    expect(verdict({ ...clean, lockfile: { ...lockfile, unapprovedScripts: ['b@1'] } })).toBe(
       false
     );
+    expect(verdict({ ...clean, lockfile: { ...lockfile, invalidAllowScripts: ['b'] } })).toBe(
+      false
+    );
+    expect(verdict({ ...clean, lockfile })).toBe(true);
     expect(verdict({ ...clean, npmAudit: { failures: ['x'], warnings: [] } })).toBe(false);
   });
 });

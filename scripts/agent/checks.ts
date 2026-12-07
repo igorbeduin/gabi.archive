@@ -1,5 +1,6 @@
 // Checagens de segurança de toda execução (#175, irmã da trama#139), locais e sem serviço externo:
-// segredos no diff, lockfile (pacote novo; script de instalação fora do `allowScripts`) e
+// segredos no diff, lockfile (pacote novo; script de instalação fora do `allowScripts` do
+// `package.json` raiz, a allowlist fixada por versão que é a fonte da verdade, #759) e
 // `npm audit --audit-level=high` contra o registro do npm (o mesmo host do `npm ci`).
 //
 //   npm run -s agent:checks                 # desde que a branch saiu da main (condição de merge)
@@ -63,7 +64,7 @@ try {
   if ([...changed].some(isManifest)) {
     const before = readAtBase(base, 'package-lock.json');
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
-      allowScripts?: Record<string, boolean>;
+      allowScripts?: Record<string, unknown>;
     };
     lockfile = checkLockfile(
       before ? JSON.parse(before) : null,
@@ -92,6 +93,13 @@ try {
     auditExceptions: exceptions,
   };
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  if (lockfile && lockfile.unapprovedScripts.length + lockfile.invalidAllowScripts.length > 0) {
+    process.stderr.write(
+      'agent:checks: script de instalação fora do allowScripts do package.json raiz ' +
+        '(nome@versão exata; aprovar ou subir versão é decisão do dono com review de segurança, ' +
+        'ADR 016): veja lockfile.unapprovedScripts e lockfile.invalidAllowScripts\n'
+    );
+  }
   process.exit(result.ok ? 0 : 1);
 } catch (error) {
   process.stderr.write(`agent:checks: ${error instanceof Error ? error.message : String(error)}\n`);

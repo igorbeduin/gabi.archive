@@ -710,8 +710,12 @@ export function classifyRisk(files: readonly ChangedFile[], inputs: InvariantInp
 // --- Lockfile ---------------------------------------------------------------------------------
 
 interface LockPackage {
+  name?: string;
   version?: string;
+  resolved?: string;
+  integrity?: string;
   hasInstallScript?: boolean;
+  inBundle?: boolean;
   dev?: boolean;
 }
 
@@ -719,43 +723,144 @@ interface Lockfile {
   packages?: Record<string, LockPackage>;
 }
 
+export interface LockfileCheck {
+  added: string[];
+  unapprovedScripts: string[];
+  invalidAllowScripts: string[];
+  warnings: string[];
+}
+
 function lockName(key: string): string {
   const at = key.lastIndexOf('node_modules/');
   return at < 0 ? key : key.slice(at + 'node_modules/'.length);
 }
 
+const REGISTRY_TARBALL = /^https:\/\/registry\.npmjs\.org\/((?:@[^/]+\/)?[^/@]+)\/-\/([^/]+)\.tgz$/;
+
 /**
- * Pacotes novos no lockfile e, entre eles, os com script de instalação fora do `allowScripts` do
- * `package.json` (`nome@versão`). Script não aprovado falha a checagem; pacote novo pede
- * justificativa no relatório (dependência nova é decisão humana, roteiro "Autoridade").
+ * `nome@versão` confiável de uma entrada do lockfile: só da URL `resolved` do registro do npm
+ * (`https://registry.npmjs.org/<nome>/-/<base>-<versão>.tgz`), como o `getTrustedRegistryIdentity`
+ * do npm (`@npmcli/arborist/lib/script-allowed.js`). O `name` e a `version` da entrada vêm do
+ * tarball e podem ser forjados; o caminho também não serve (alias `npm:`). Por isso
+ * `node_modules/wrangler/node_modules/workerd` é `workerd@<versão>`. Fora do registro (git,
+ * tarball, `file:`, link, outro host): `null`.
+ */
+export function registryIdentity(pkg: LockPackage): string | null {
+  const match = REGISTRY_TARBALL.exec(pkg.resolved ?? '');
+  if (!match) {
+    return null;
+  }
+  const [, name, file] = match;
+  const base = `${name.slice(name.lastIndexOf('/') + 1)}-`;
+  const version = file.startsWith(base) ? file.slice(base.length) : '';
+  // Versão ancorada nas duas pontas: `?x=.tgz`, `#.tgz` ou `%2f` no fim não viram parte do id.
+  return /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) ? `${name}@${version}` : null;
+}
+
+/** Rótulo da entrada no relatório: a identidade do registro ou, fora dele, caminho e `resolved`. */
+function entryId(key: string, pkg: LockPackage): string {
+  return (
+    registryIdentity(pkg) ??
+    `${lockName(key)}@${pkg.version ?? '?'} (${pkg.resolved ?? 'sem resolved'})`
+  );
+}
+
+/** "Igual à base" é mesma chave com o mesmo `resolved`, `integrity` e `hasInstallScript`. */
+function signature(pkg: LockPackage): string {
+  return JSON.stringify([pkg.resolved ?? null, pkg.integrity ?? null, !!pkg.hasInstallScript]);
+}
+
+/**
+ * Só `nome@versão` exata (com escopo opcional). De propósito mais estrita que o npm, que também
+ * aceita nome solto (qualquer versão) e versões exatas juntas com `||`: cada versão aprovada é
+ * uma entrada própria, revista no PR que a traz (#759, ADR 016).
+ */
+const PINNED_SCRIPT = /^(@[a-z0-9._~-]+\/)?[a-z0-9._~-]+@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+
+/** Entradas `true` fixadas por versão e as que fogem do formato (nome solto, faixa, `||`). */
+function allowList(allowScripts: Record<string, unknown>): {
+  pinned: Set<string>;
+  invalid: string[];
+} {
+  const pinned = new Set<string>();
+  const invalid: string[] = [];
+  for (const [key, value] of Object.entries(allowScripts)) {
+    if (value === true && PINNED_SCRIPT.test(key)) {
+      pinned.add(key);
+    } else if (value !== false) {
+      invalid.push(`${key}: use "nome@versão" exata com true (ex.: "esbuild@0.28.2": true)`);
+    }
+  }
+  return { pinned, invalid };
+}
+
+/** Por que um script de instalação não está aprovado, ou `null` se a lista o cobre. */
+function scriptProblem(key: string, pkg: LockPackage, pinned: Set<string>): string | null {
+  if (pkg.inBundle) {
+    return `${key}: dependência bundled com script de instalação (o npm não a aprova por lista)`;
+  }
+  const id = registryIdentity(pkg);
+  if (!id) {
+    return `${key}: script de instalação fora do registro do npm (${pkg.resolved ?? 'sem resolved'})`;
+  }
+  const [name, version] = [id.slice(0, id.lastIndexOf('@')), id.slice(id.lastIndexOf('@') + 1)];
+  if ((pkg.name !== undefined && pkg.name !== name) || pkg.version !== version) {
+    return `${key}: name/version (${pkg.name ?? lockName(key)}@${pkg.version}) divergem do resolved (${id})`;
+  }
+  return pinned.has(id) ? null : `${key}: ${id} fora do allowScripts`;
+}
+
+/**
+ * Confere o lockfile contra o `allowScripts` do `package.json` raiz, a fonte da verdade dos
+ * scripts de instalação (#759, ADR 016). Reprova, sem exceção:
+ * - todo script de instalação do lockfile cuja identidade do registro não está na lista, com
+ *   `name`/`version` divergentes do `resolved`, fora do registro do npm ou bundled;
+ * - entrada da lista fora do formato `nome@versão` exata com `true` (`false`, a negação do npm,
+ *   é aceito e nunca aprova).
+ * Avisa (não reprova) a entrada da lista que não está mais no lockfile, para ela não apodrecer.
+ * Pacote novo ou mudado (chave, `resolved`, `integrity` ou script diferente da base) entra em
+ * `added`: dependência nova é decisão humana (roteiro "Autoridade").
  */
 export function checkLockfile(
   before: Lockfile | null,
   after: Lockfile,
-  allowScripts: Record<string, boolean>
-): { added: string[]; unapprovedScripts: string[] } {
-  const old = new Set(
-    Object.entries(before?.packages ?? {}).map(([key, pkg]) => `${lockName(key)}@${pkg.version}`)
+  allowScripts: Record<string, unknown>
+): LockfileCheck {
+  const old = new Map(
+    Object.entries(before?.packages ?? {}).map(([key, pkg]) => [key, signature(pkg)])
   );
-  const added: string[] = [];
-  const unapprovedScripts: string[] = [];
+  const { pinned, invalid } = allowList(allowScripts);
+  const added = new Set<string>();
+  const unapproved = new Set<string>();
+  const used = new Set<string>();
   for (const [key, pkg] of Object.entries(after.packages ?? {})) {
     if (key === '') {
       continue;
     }
-    const id = `${lockName(key)}@${pkg.version}`;
-    if (old.has(id)) {
+    if (old.get(key) !== signature(pkg)) {
+      added.add(entryId(key, pkg));
+    }
+    if (!pkg.hasInstallScript) {
       continue;
     }
-    added.push(id);
-    // Só pacote novo: os que já estavam no lockfile passaram pela decisão de quando entraram.
-    if (pkg.hasInstallScript && allowScripts[id] !== true) {
-      unapprovedScripts.push(id);
+    const problem = scriptProblem(key, pkg, pinned);
+    if (problem) {
+      unapproved.add(problem);
+    } else {
+      used.add(registryIdentity(pkg) as string);
     }
   }
+  const warnings = [...pinned]
+    .filter((entry) => !used.has(entry))
+    .sort()
+    .map(
+      (id) => `allowScripts: ${id} não está no lockfile com script de instalação; tire a entrada`
+    );
   return {
-    added: [...new Set(added)].sort(),
-    unapprovedScripts: [...new Set(unapprovedScripts)].sort(),
+    added: [...added].sort(),
+    unapprovedScripts: [...unapproved].sort(),
+    invalidAllowScripts: invalid.sort(),
+    warnings,
   };
 }
 
@@ -1068,15 +1173,19 @@ export function auditExceptions(raw: unknown, today: string): AuditExceptionsRes
 
 export interface ChecksResult {
   secrets: SecretFinding[];
-  lockfile: { added: string[]; unapprovedScripts: string[] } | null;
+  lockfile: Pick<LockfileCheck, 'unapprovedScripts' | 'invalidAllowScripts'> | null;
   npmAudit: { failures: string[]; warnings: string[] };
 }
 
-/** `agent:checks` passa só sem segredo, sem script de instalação não aprovado e sem falha no audit. */
+/**
+ * `agent:checks` passa só sem segredo, sem script de instalação fora do `allowScripts`, sem entrada
+ * da lista fora do formato fixado e sem falha no audit. Os avisos do lockfile não reprovam.
+ */
 export function verdict({ secrets, lockfile, npmAudit }: ChecksResult): boolean {
   return (
     secrets.length === 0 &&
-    (lockfile === null || lockfile.unapprovedScripts.length === 0) &&
+    (lockfile === null ||
+      (lockfile.unapprovedScripts.length === 0 && lockfile.invalidAllowScripts.length === 0)) &&
     npmAudit.failures.length === 0
   );
 }

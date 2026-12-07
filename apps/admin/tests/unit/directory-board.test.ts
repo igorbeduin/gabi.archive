@@ -160,6 +160,42 @@ describe('modal do projeto', () => {
     expect(html).toContain('data-text-sample aria-hidden="true">A Leste</span>');
   });
 
+  it('seletor de cor (#764): prévia com a mídia de hover, contraste em região viva e conta-gotas', () => {
+    expect(html).toMatch(
+      /<div class="color-picker__stage" data-color-stage data-media-url="https:\/\/[^"]+\/hover\/a-leste\.jpg" data-media-kind="image">/
+    );
+    expect(html).toContain('<p class="color-picker__contrast" data-contrast></p>');
+    expect(html).toContain(
+      '<p class="visually-hidden" data-contrast-live role="status" aria-live="polite" aria-atomic="true"></p>'
+    );
+    expect(html).toContain(
+      'class="board__btn color-picker__dropper" data-action="eyedropper" hidden>Conta-gotas</button>'
+    );
+    const video = directoryDialogMarkup(
+      project({ hover: { key: 'hover/a-leste.mp4' } }),
+      showcase([]),
+      order,
+      '/x'
+    );
+    expect(video).toContain('data-media-kind="video"');
+    const pending = directoryDialogMarkup(
+      project({ hover: { key: 'hover/a-leste/pending.jpg' } }),
+      showcase([]),
+      order,
+      '/x'
+    );
+    // Sem miniatura no topo: o envio do fundo fica embaixo da prévia grande.
+    expect(html).not.toContain('data-preview');
+    expect(html).toContain('</div><p class="visually-hidden" data-stage-state></p>');
+    expect(html.indexOf('data-color-stage')).toBeLessThan(html.indexOf('data-field="hover-file"'));
+    expect(html.indexOf('data-field="hover-file"')).toBeLessThan(
+      html.indexOf('data-field="text-color-picker"')
+    );
+    expect(pending).toContain('data-media-url=""');
+    expect(pending).toContain('Enviar fundo de hover');
+    expect(pending).toContain('Envie o fundo de hover para ver a prévia');
+  });
+
   it('cor da fonte (#720): um valor fora do hex nunca vira style da amostra', () => {
     const hostile = directoryDialogMarkup(
       project({ textColor: '#fff; background: url(x)' }),
@@ -236,7 +272,8 @@ describe('modal do projeto com texto hostil (#458)', () => {
       expect(html).toContain(`data-field="${field}" value="${HOSTILE_ESCAPED}"`);
     }
     expect(html).toContain(`href="/showcase/${HOSTILE_ESCAPED}" data-public-link`);
-    expect(html).toContain(`hover/${HOSTILE_ESCAPED}.jpg" alt="${HOSTILE_ESCAPED}"`);
+    // Sem miniatura no topo (#764): a URL do hover só aparece, escapada, na prévia do seletor.
+    expect(html).toContain(`hover/${HOSTILE_ESCAPED}.jpg" data-media-kind="image"`);
     expect(html).toContain(`showcase/${HOSTILE_ESCAPED}.jpg" alt="${HOSTILE_ESCAPED}"`);
     expect(html).toContain(`O que aparece em /showcase/${HOSTILE_ESCAPED}, nesta ordem.`);
     expect(html).toContain(`"text-title-1-count" value="${HOSTILE_ESCAPED}" />`);

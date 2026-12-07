@@ -869,17 +869,76 @@ $admin-beta-notice-wrapped-height: calc(
   gap: $admin-space-5;
 }
 
-// Cor da fonte (#720): o título na cor do case sobre o fundo de hover; sem cor, o halo branco. A
-// cor do case vem no `style` (hex validado), que vence a `color` daqui; o contraste dela com a
-// mídia não é conferido, porque a mídia varia.
-.dialog-form__preview {
+// Cor da fonte (#720) e o seletor dela (#764): a prévia grande com a mídia de hover (cover, como o
+// fundo do site) e o título na cor do case por cima; sem cor, o halo branco. A cor do case vem no
+// `style` (hex validado), que vence a `color` daqui. Ao lado, os campos, o contraste e o
+// conta-gotas; em tela estreita, um embaixo do outro.
+.color-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $admin-space-4;
+  align-items: start;
+}
+
+@media (min-width: 48rem) {
+  .color-picker {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.color-picker__stage {
   position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: $admin-paper-radius;
+  background: $admin-bg;
+  box-shadow: $admin-shadow-paper;
+}
+
+.color-picker__stage.is-pickable {
+  cursor: crosshair;
+}
+
+.color-picker__stage .board__media-empty {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+
+.color-picker__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.color-picker__dropper {
+  align-self: flex-start;
+}
+
+.color-picker__contrast {
+  margin: 0;
+  font-weight: 600;
+  color: $admin-text;
+
+  &.is-low {
+    color: $admin-text-pink;
+  }
+
+  &:empty {
+    display: none;
+  }
 }
 
 .text-sample {
   position: absolute;
+  // Só a largura do texto (o contraste mede o retângulo dela, #764); o título longo quebra dentro
+  // da prévia, em vez de ser cortado (320 px).
   inset: auto auto $admin-space-3 $admin-space-3;
+  max-width: calc(100% - #{$admin-space-3 * 2});
   font-size: 1.75rem;
+  line-height: 1.1;
   color: $admin-text;
   pointer-events: none;
 

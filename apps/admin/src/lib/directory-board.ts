@@ -11,6 +11,7 @@ import {
   parseDirectoryYearInput,
   parseHexColorInput,
   parseShowcaseCase,
+  resolveMediaImageUrl,
   type ShowcaseCase,
   type ShowcaseMediaItem,
   setLocalized,
@@ -101,6 +102,7 @@ import {
   stepInDialog,
   syncSaveControls,
 } from './table-board';
+import { bindTextColorPicker, unbindTextColorPicker } from './text-color-picker';
 
 /**
  * Quadro de Branding e Trabalhos (#412): tabela na largura toda e edição do projeto num modal, no
@@ -125,11 +127,55 @@ const TEXT_COLOR_PICKER_EMPTY = '#1a1a1a';
 /**
  * Amostra da cor da fonte (#720): o título na cor do case por cima do fundo de hover, como na lista
  * do site; sem cor, letra escura com contorno branco, o halo do site. Só um hex validado vira
- * `style`. Não há conferência de contraste: a cor é lida contra a mídia, que varia.
+ * `style`. O contraste é medido pelo seletor (#764), só como aviso: não bloqueia o salvamento.
  */
 function textColorSampleMarkup(item: DirectoryItem): string {
   const style = isHexColor(item.textColor) ? ` style="color: ${item.textColor}"` : '';
   return `<span class="text-sample" data-text-sample aria-hidden="true"${style}>${escapeHtml(item.title || item.slug)}</span>`;
+}
+
+/**
+ * Seletor de cor da fonte (#764), na largura toda do modal: à esquerda a prévia grande (a mídia de
+ * hover, posta pelo `bindTextColorPicker` com CORS, e o título na cor do case por cima) e, embaixo
+ * dela, o envio do fundo de hover; à direita o seletor e o hex de #720, o contraste medido e o
+ * conta-gotas. Só a URL da mídia, escapada, vai no markup.
+ */
+function textColorPickerMarkup(item: DirectoryItem): string {
+  const pending = isPendingHover(item);
+  let url = '';
+  if (!pending) {
+    try {
+      url = resolveMediaImageUrl(item.hover.key);
+    } catch {
+      // Chave fora do padrão: a prévia fica sem mídia e o contraste, indisponível.
+    }
+  }
+  const kind = /\.(mp4|webm)$/i.test(item.hover.key) ? 'video' : 'image';
+  return [
+    '<div class="color-picker" data-color-picker>',
+    '<div class="dialog-form">',
+    `<div class="color-picker__stage" data-color-stage data-media-url="${escapeHtml(url)}" data-media-kind="${kind}">`,
+    pending ? '<div class="board__media-empty">Envie o fundo de hover para ver a prévia</div>' : '',
+    `${textColorSampleMarkup(item)}</div>`,
+    // O que a prévia mostra, para o leitor de tela (a mídia e a amostra são `aria-hidden`).
+    '<p class="visually-hidden" data-stage-state></p>',
+    // O envio do fundo fica embaixo da prévia grande, que é a única imagem dele no modal (#764).
+    '<p class="edit-form__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
+    `<label class="edit-form__label">${pending ? 'Enviar' : 'Trocar'} fundo de hover`,
+    '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" /></label>',
+    '</div><div class="dialog-form">',
+    // Cor da fonte (#720): o seletor e o hex mostram a mesma cor; o hex vazio é "sem cor".
+    '<label class="edit-form__label">Cor da fonte no hover<span class="color-field">',
+    `<input type="color" data-field="text-color-picker" value="${escapeHtml(item.textColor ?? TEXT_COLOR_PICKER_EMPTY)}" />`,
+    `<input type="text" maxlength="7" autocomplete="off" spellcheck="false" data-field="text-color" value="${escapeHtml(item.textColor ?? '')}" placeholder="Sem cor" aria-label="Cor da fonte no hover (hex)" aria-describedby="directory-text-color-hint" /></span></label>`,
+    '<p class="edit-form__hint" id="directory-text-color-hint">Cor dos títulos, números, anos e linhas da lista enquanto o fundo deste projeto aparece. Vazio: letra preta com halo branco.</p>',
+    // O texto visível muda na hora; o anúncio vai para a região viva escondida, com espera (#764).
+    '<p class="color-picker__contrast" data-contrast></p>',
+    '<p class="visually-hidden" data-contrast-live role="status" aria-live="polite" aria-atomic="true"></p>',
+    '<button type="button" class="board__btn color-picker__dropper" data-action="eyedropper" hidden>Conta-gotas</button>',
+    '<p class="edit-form__hint" data-pick-hint hidden></p>',
+    '</div></div>',
+  ].join('');
 }
 
 function hoverMarkup(item: DirectoryItem, emptyLabel: string): string {
@@ -175,8 +221,9 @@ export function directoryRowMarkup(
 }
 
 /**
- * Modal do projeto: posição, ↑ ↓ e Apagar; à esquerda o fundo de hover, à direita os
- * títulos PT/EN e o slug; embaixo, na largura toda, a "Página do projeto".
+ * Modal do projeto: posição, ↑ ↓ e Apagar; os títulos PT/EN, o ano e o slug; o seletor de cor da
+ * fonte com a prévia grande e o envio do fundo de hover (#764); embaixo, na largura toda, a
+ * "Página do projeto".
  */
 export function directoryDialogMarkup(
   item: DirectoryItem,
@@ -189,12 +236,8 @@ export function directoryDialogMarkup(
     '<form class="dialog-form" data-dialog-form>',
     dialogHeadMarkup(DIRECTORY_DIALOG_TITLE_ID, title),
     dialogOrderMarkup(positionLabel(order, item.id), 'Apagar projeto'),
-    '<div class="project-dialog__top"><div class="dialog-form">',
-    `<div class="dialog-form__preview" data-preview>${hoverMarkup(item, 'Envie o fundo de hover')}${textColorSampleMarkup(item)}</div>`,
-    '<p class="edit-form__hint">Fundo de hover: o visual que aparece ao passar o mouse na listagem.</p>',
-    `<label class="edit-form__label">${isPendingHover(item) ? 'Enviar' : 'Trocar'} fundo de hover`,
-    '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" data-field="hover-file" /></label>',
-    '</div><div class="dialog-form"><div class="edit-form__locales">',
+    // Sem miniatura no topo (#764): o fundo de hover aparece só na prévia grande do seletor de cor.
+    '<div class="project-dialog__top"><div class="dialog-form"><div class="edit-form__locales">',
     '<label class="edit-form__label"><span>Título <span class="edit-form__locale">PT</span></span>',
     `<input type="text" data-field="title" value="${escapeHtml(item.title)}" /></label>`,
     '<label class="edit-form__label"><span>Título <span class="edit-form__locale">EN</span></span>',
@@ -205,16 +248,12 @@ export function directoryDialogMarkup(
     '<label class="edit-form__label">Ano',
     `<input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-field="year" value="${escapeHtml(String(item.year ?? ''))}" placeholder="Sem ano" aria-describedby="directory-year-hint" /></label>`,
     '<p class="edit-form__hint" id="directory-year-hint">Aparece à direita do título nas listas do site. Vazio: sem ano.</p>',
-    // Cor da fonte (#720): o seletor e o hex mostram a mesma cor; o hex vazio é "sem cor".
-    '<label class="edit-form__label">Cor da fonte no hover<span class="color-field">',
-    `<input type="color" data-field="text-color-picker" value="${escapeHtml(item.textColor ?? TEXT_COLOR_PICKER_EMPTY)}" />`,
-    `<input type="text" maxlength="7" autocomplete="off" spellcheck="false" data-field="text-color" value="${escapeHtml(item.textColor ?? '')}" placeholder="Sem cor" aria-label="Cor da fonte no hover (hex)" aria-describedby="directory-text-color-hint" /></span></label>`,
-    '<p class="edit-form__hint" id="directory-text-color-hint">Cor dos títulos, números, anos e linhas da lista enquanto o fundo deste projeto aparece. Vazio: letra preta com halo branco.</p>',
     '<label class="edit-form__label">Endereço da página (slug)',
     `<input type="text" data-field="slug" value="${escapeHtml(item.slug)}" /></label>`,
     // Nova aba (#381): o guia "Publicar um trabalho novo" termina aqui e continua no admin.
     `<a class="dialog-form__link" href="${escapeHtml(publicUrl)}" data-public-link target="_blank" rel="noopener noreferrer">Ver no site<span class="visually-hidden"> (abre em nova aba)</span></a>`,
     '</div></div>',
+    textColorPickerMarkup(item),
     projectPageMarkup(showcase.media, title, item.slug),
     dialogNavMarkup(DIALOG_STEP_BUTTONS),
     '</form>',
@@ -283,6 +322,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       selectedId = null;
       openerId = null;
       dialogBodyEl.innerHTML = '';
+      // Solta a mídia da prévia e desliga o observador do modal fechado (#764).
+      unbindTextColorPicker(dialogBodyEl);
       renderList();
       focusRow(listEl, back);
       guide?.sync();
@@ -469,6 +510,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           )
         : '';
     lockFileInputs(dialogBodyEl, saving);
+    bindTextColorPicker(dialogBodyEl);
     for (const selector of focus) {
       const target = dialogBodyEl.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
       if (target) {

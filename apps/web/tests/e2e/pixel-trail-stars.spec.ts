@@ -1,14 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from './fixtures/test';
+import {
+  readDraws,
+  recordTrailDraws,
+  resetDraws,
+  samplePixels,
+  sweepPointer,
+  type TrailDraws,
+  uniqueStarRadii,
+} from './fixtures/trail-draws';
 
 /**
  * Brilhinhos do site (#701): o rastro do cursor e as explosões do scroll da Home (chaveiro e
  * estrelinha) desenham só a estrela de quatro pontas no rosa do conjunto (`$color-bg-pink`).
+ * Sem configuração no `site.json`, o rosa misturado (#770): a cada 4 estrelas, a 4ª sai 2,5× maior
+ * (pequenas de 3 a 6 px, grandes de 7,5 a 15 px), no rastro e nas explosões.
  *
- * Um script de início grava cada desenho do canvas da trilha: quantas vezes preencheu retângulo
- * (o pixel quadrado e a cruzinha de antes) e, a cada `fill()`, quantos vértices o contorno teve e
- * em que cor. Os pixels do canvas confirmam a cor do que ficou na tela.
+ * Um script de início grava cada desenho do canvas da trilha (`fixtures/trail-draws.ts`): quantas
+ * vezes preencheu retângulo (o pixel quadrado e a cruzinha de antes) e, a cada `fill()`, quantos
+ * vértices o contorno teve, em que cor e com que raio. Os pixels do canvas confirmam a cor do que
+ * ficou na tela. A configuração trocada no `site.json` é a `site-sparkles.spec.ts`.
  */
 
 /** O rosa do conjunto, lido do token (segue a paleta nova da #702 quando ela trocar o valor). */
@@ -24,101 +36,6 @@ const PINK = (() => {
   return match[1].toLowerCase();
 })();
 
-type TrailFill = { vertices: number; color: string; x: number; y: number };
-type TrailDraws = { fillRect: number; fills: TrailFill[] };
-
-async function recordTrailDraws(page: Page) {
-  await page.addInitScript(() => {
-    const draws = {
-      fillRect: 0,
-      fills: [] as { vertices: number; color: string; x: number; y: number }[],
-    };
-    let vertices = 0;
-    // Primeiro vértice do contorno (a ponta de cima da estrela), em px CSS da tela.
-    let firstX = 0;
-    let firstY = 0;
-    (window as unknown as { __trailDraws: typeof draws }).__trailDraws = draws;
-    const proto = CanvasRenderingContext2D.prototype;
-    const isTrail = (ctx: CanvasRenderingContext2D) =>
-      ctx.canvas.classList.contains('pixel-trail-canvas');
-    const wrap = <K extends 'fillRect' | 'beginPath' | 'moveTo' | 'lineTo' | 'fill'>(
-      name: K,
-      before: (ctx: CanvasRenderingContext2D, args: unknown[]) => void
-    ) => {
-      const original = proto[name] as (...args: unknown[]) => unknown;
-      (proto as unknown as Record<string, unknown>)[name] = function (
-        this: CanvasRenderingContext2D,
-        ...args: unknown[]
-      ) {
-        if (isTrail(this)) {
-          before(this, args);
-        }
-        return original.apply(this, args);
-      };
-    };
-    wrap('fillRect', () => {
-      draws.fillRect += 1;
-    });
-    wrap('beginPath', () => {
-      vertices = 0;
-    });
-    wrap('moveTo', (_ctx, args) => {
-      vertices += 1;
-      firstX = Number(args[0]);
-      firstY = Number(args[1]);
-    });
-    wrap('lineTo', () => {
-      vertices += 1;
-    });
-    wrap('fill', (ctx) => {
-      draws.fills.push({
-        vertices,
-        color: String(ctx.fillStyle).toLowerCase(),
-        x: firstX,
-        y: firstY,
-      });
-    });
-  });
-}
-
-const readDraws = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __trailDraws: TrailDraws }).__trailDraws);
-
-const resetDraws = (page: Page) =>
-  page.evaluate(() => {
-    const draws = (window as unknown as { __trailDraws: TrailDraws }).__trailDraws;
-    draws.fillRect = 0;
-    draws.fills.length = 0;
-  });
-
-/** Pixels visíveis do canvas da trilha (alfa ≥ 64) e quantos fogem do rosa. */
-const samplePixels = (page: Page, pink: string) =>
-  page.evaluate((hex) => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.pixel-trail-canvas');
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) {
-      return { visible: 0, offColor: 0 };
-    }
-    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    let visible = 0;
-    let offColor = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] < 64) {
-        continue;
-      }
-      visible += 1;
-      const far =
-        Math.abs(data[i] - r) > 16 ||
-        Math.abs(data[i + 1] - g) > 16 ||
-        Math.abs(data[i + 2] - b) > 16;
-      if (far) {
-        offColor += 1;
-      }
-    }
-    return { visible, offColor };
-  }, pink);
-
 /** Raio (px) em volta do ponto de saída em que uma estrela conta como daquela fonte. */
 const NEAR_PX = 60;
 
@@ -132,6 +49,26 @@ async function emitOrigin(page: Page, selector: string) {
 /** Alguma estrela desenhada perto do ponto de saída (a ponta de cima fica a até 6 px do centro). */
 const starsNear = (draws: TrailDraws, origin: { x: number; y: number }) =>
   draws.fills.some((fill) => Math.hypot(fill.x - origin.x, fill.y - origin.y) < NEAR_PX);
+
+/**
+ * O rosa misturado (#770): toda estrela pequena (3 a 6 px) ou grande (7,5 a 15 px), e uma grande a
+ * cada 4. A conta é pelas estrelas desenhadas (cada uma conta uma vez pelo raio): uma estrela que
+ * nasceu e ainda não foi desenhada, ou duas com o mesmo raio, mudam a conta em no máximo 1.
+ */
+function expectMixedSizes(draws: TrailDraws, minStars: number) {
+  const radii = uniqueStarRadii(draws);
+  expect(radii.length).toBeGreaterThanOrEqual(minStars);
+  const small = radii.filter((r) => r >= 3 && r <= 6);
+  const big = radii.filter((r) => r >= 7.5 && r <= 15);
+  expect(small.length + big.length, `raios fora das faixas: ${radii.join(', ')}`).toBe(
+    radii.length
+  );
+  expect(
+    Math.abs(big.length - radii.length / 4),
+    `${big.length} grandes de ${radii.length}`
+  ).toBeLessThanOrEqual(1);
+  expect(big.length).toBeGreaterThan(0);
+}
 
 function expectPinkStars(draws: TrailDraws) {
   // Nada de pixel quadrado nem cruzinha: só contornos preenchidos.
@@ -149,20 +86,21 @@ test.describe('brilhinhos em estrela rosa de quatro pontas (#701)', () => {
     await recordTrailDraws(page);
   });
 
-  test('o rastro do cursor desenha estrelas rosa de quatro pontas', async ({ page }) => {
+  test('o rastro do cursor desenha estrelas rosa de quatro pontas, misturadas (#770)', async ({
+    page,
+  }) => {
     await page.goto('/');
-    await page.mouse.move(300, 300);
-    await expect(page.locator('#pixel-trail-layer .pixel-trail-canvas')).toHaveCount(1);
-
-    for (let i = 1; i <= 12; i++) {
-      await page.mouse.move(300 + i * 30, 300 + i * 12);
-    }
+    // Sem configuração no fixture: a camada não leva `data-sparkles`.
+    await expect(page.locator('#pixel-trail-layer')).not.toHaveAttribute('data-sparkles');
+    await sweepPointer(page, 16);
     // Espera um quadro com estrelas na tela antes de conferir a cor.
     await expect.poll(async () => (await samplePixels(page, PINK)).visible).toBeGreaterThan(0);
     const pixels = await samplePixels(page, PINK);
     expect(pixels.offColor).toBe(0);
 
-    expectPinkStars(await readDraws(page));
+    const draws = await readDraws(page);
+    expectPinkStars(draws);
+    expectMixedSizes(draws, 8);
   });
 
   test('o scroll da Home solta estrelas rosa de quatro pontas do chaveiro e da estrelinha', async ({
@@ -202,7 +140,10 @@ test.describe('brilhinhos em estrela rosa de quatro pontas (#701)', () => {
         };
       })
       .toEqual({ keychain: true, star: true });
-    expectPinkStars(await readDraws(page));
+    const draws = await readDraws(page);
+    expectPinkStars(draws);
+    // As explosões também misturam: cada uma solta 6, e a contagem segue entre elas.
+    expectMixedSizes(draws, 4);
   });
 
   test('com movimento reduzido, nenhum brilhinho é desenhado', async ({ page }) => {

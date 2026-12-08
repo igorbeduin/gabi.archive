@@ -1090,6 +1090,96 @@ describe('save from a stale tab (#93)', () => {
     }
   });
 
+  it('PUT site.json checks the sparkles (#770): limits and hex, refused before the parse', async () => {
+    const siteKey = 'catalogs/site.json';
+    const site = JSON.parse(
+      readFileSync(new URL('../../../../packages/catalog/db/site.json', import.meta.url), 'utf8')
+    );
+    const ok = { gradient: false, radius: 3, mix: true, mixEvery: 4, mixScale: 2.5 };
+    const cases: [unknown, number, string?][] = [
+      [ok, 200],
+      [{ ...ok, colors: ['#F7F9FB', '#b9c0c9', '#6e7681'], gradient: true }, 200],
+      [
+        { ...ok, radius: 1 },
+        400,
+        'Brilhinhos: o tamanho das pequenas precisa ficar entre 2 e 10 px.',
+      ],
+      [{ ...ok, radius: 11 }, 400],
+      [{ ...ok, mixEvery: 1 }, 400],
+      [{ ...ok, mixEvery: 2.5 }, 400],
+      [
+        { ...ok, mixScale: 5 },
+        400,
+        'Brilhinhos: "Quantas vezes maior" precisa ficar entre 1,5 e 4.',
+      ],
+      // Mistura desligada: a frequência e o fator não valem, e o que estiver fora volta ao padrão.
+      [{ ...ok, mix: false, mixEvery: 1, mixScale: 9 }, 200],
+      [{ ...ok, colors: [] }, 400],
+      [{ ...ok, colors: Array(7).fill('#ffffff') }, 400],
+      [
+        { ...ok, colors: ['#ffc6f7;background:url(x)'] },
+        400,
+        'Brilhinhos: a cor 1 precisa ser um hex de 6 algarismos, como #1a2b3c.',
+      ],
+      [{ ...ok, mix: 'sim' }, 400],
+      ['rosa', 400],
+    ];
+    for (const [sparkles, status, message] of cases) {
+      const store: Store = new Map();
+      const res = await onSitePut({
+        request: new Request('https://admin.test/api/config/site', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...site, sparkles }),
+        }),
+        env: { R2_BUCKET: memoryBucket(store) },
+      });
+      assert.equal(res.status, status, JSON.stringify(sparkles));
+      // Nada gravado quando recusa (o parse descartaria o campo e gravaria o resto em silêncio).
+      assert.equal(store.has(siteKey), status === 200, JSON.stringify(sparkles));
+      if (message) {
+        assert.equal((await readJson(res)).error, message);
+      }
+      if (status === 200) {
+        // Hex em minúsculas, como o site lê.
+        const stored = JSON.parse(store.get(siteKey) ?? '');
+        assert.deepEqual(
+          stored.sparkles.colors,
+          (sparkles as { colors?: string[] }).colors?.map((c) => c.toLowerCase())
+        );
+        if ((sparkles as { mix?: boolean }).mix === false) {
+          assert.equal(stored.sparkles.mixEvery, 4);
+          assert.equal(stored.sparkles.mixScale, 2.5);
+        }
+      }
+    }
+  });
+
+  it('PUT site.json with low contrast and bad sparkles shows both problems (#748, #770)', async () => {
+    const site = JSON.parse(
+      readFileSync(new URL('../../../../packages/catalog/db/site.json', import.meta.url), 'utf8')
+    );
+    const store: Store = new Map();
+    const res = await onSitePut({
+      request: new Request('https://admin.test/api/config/site', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...site,
+          colors: { branding: '#6e6e6e' },
+          sparkles: { gradient: false, radius: 50, mix: true, mixEvery: 4, mixScale: 2.5 },
+        }),
+      }),
+      env: { R2_BUCKET: memoryBucket(store) },
+    });
+    assert.equal(res.status, 400);
+    assert.equal(store.size, 0);
+    assert.equal(
+      (await readJson(res)).error,
+      'A cor de “Branding” tem contraste abaixo de 4,5:1 com a letra preta. Brilhinhos: o tamanho das pequenas precisa ficar entre 2 e 10 px.'
+    );
+  });
+
   it('PUT site.json without the R2 binding returns 503, never storedInR2:false', async () => {
     const res = await onSitePut({
       request: new Request('https://admin.test/api/config/site', {

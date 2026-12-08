@@ -26,10 +26,24 @@ import {
   escapeHtml,
   localizedInputs,
   localizedTextareas,
+  removeButton,
   SAVED_TOAST,
   showToast,
   storedText,
+  syncColorPair,
 } from './board-ui';
+import {
+  applySparklesAction,
+  applySparklesInput,
+  previewSparkles,
+  SPARKLES_HINT,
+  sparklesBlocker,
+  sparklesChangeKey,
+  sparklesMarkup,
+  syncSparklesControls,
+  syncSparklesFallback,
+} from './sparkles-editor';
+import { mountSparklesPreview, type SparklesPreview } from './sparkles-preview';
 import { requireEl, setR2Status, syncSaveControls } from './table-board';
 
 /**
@@ -172,7 +186,7 @@ export function siteSaveBlocker(config: SiteConfig): string | null {
   if (withoutBlankItems(config.about.clients).length > ABOUT_CLIENTS_MAX) {
     return CLIENTS_LIMIT_MESSAGE;
   }
-  const color = siteColorBlocker(config);
+  const color = siteColorBlocker(config) ?? sparklesBlocker(config);
   if (color) {
     return color;
   }
@@ -336,6 +350,8 @@ export function siteChangeKeys(config: SiteConfig): SiteChangeKeys {
       ...CONTACT_FIELDS.map((field) => contact[field]),
       ...CONTACT_FIELDS.map((field) => localizedKey(contact[`${field}Label`])),
       ...COLOR_FIELDS.map((field) => config.colors?.[field] ?? ''),
+      // Brilhinhos (#770): a seção inteira conta como um campo.
+      sparklesChangeKey(config),
     ],
     lists: [
       about.clients.map(localizedKey),
@@ -390,14 +406,6 @@ export function siteChangeCount(before: SiteChangeKeys, current: SiteConfig): nu
     (count, list, i) => count + listChangeCount(before.lists[i] ?? [], list),
     fields
   );
-}
-
-/**
- * Botão "Tirar" de uma linha: o X, com o que sai no `aria-label` (escapado). `attrs` é markup
- * confiável, montado aqui com constantes e índices, nunca texto do banco.
- */
-function removeButton(attrs: string, label: string): string {
-  return `<button type="button" class="board__btn board__btn--icon" ${attrs} aria-label="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></button>`;
 }
 
 /**
@@ -714,32 +722,6 @@ function colorFields(config: SiteConfig): string {
   return `<div class="site-colors">${COLOR_FIELDS.map((field) => colorItem(config, field)).join('')}</div>`;
 }
 
-/** O seletor e o hex de uma cor; `source`, o campo editado, não é reescrito (o cursor não pula). */
-function syncColorInputs(
-  item: Element,
-  config: SiteConfig,
-  key: ColorField,
-  source: HTMLInputElement | null
-): void {
-  const color = siteColorOf(config, key);
-  const picker = item.querySelector<HTMLInputElement>('input[type="color"]');
-  const text = item.querySelector<HTMLInputElement>('input[type="text"]');
-  if (picker && picker !== source) {
-    picker.value = color;
-  }
-  if (text && text !== source && source !== null) {
-    text.value = config.colors?.[key] ?? '';
-  }
-  if (text) {
-    text.placeholder = color;
-    if (colorHint(config, key).invalid) {
-      text.setAttribute('aria-invalid', 'true');
-    } else {
-      text.removeAttribute('aria-invalid');
-    }
-  }
-}
-
 /** Os botões da bandeja na cor em vigor de cada item, com o da cor que a bandeja usa marcado. */
 function syncTraySwatches(item: Element, config: SiteConfig): void {
   const tray = siteColorOf(config, 'colagensTray');
@@ -766,10 +748,12 @@ function syncColorItem(
   item
     .querySelector<HTMLElement>('[data-site-color-sample]')
     ?.style.setProperty('background-color', siteColorOf(config, key));
-  syncColorInputs(item, config, key, source);
+  const { text, invalid } = colorHint(config, key);
+  // O seletor e o hex; `source`, o campo editado, não é reescrito (o cursor não pula).
+  syncColorPair(item, siteColorOf(config, key), config.colors?.[key] ?? '', invalid, source);
   const hint = item.querySelector('[data-site-color-hint]');
   if (hint) {
-    hint.textContent = colorHint(config, key).text;
+    hint.textContent = text;
   }
   const reset = item.querySelector<HTMLButtonElement>('[data-action="color-default"]');
   if (reset) {
@@ -842,6 +826,12 @@ export function siteFormMarkup(config: SiteConfig): string {
       'Cores do menu',
       `A cor de cada item do menu da Home, com a letra preta. A do About também é o fundo da página Sobre, a flor e o menu da flor, os brilhinhos e os detalhes rosa do site. Campo vazio usa a paleta padrão. O contraste com a letra precisa ser de pelo menos ${formatRatio(SITE_COLOR_MIN_CONTRAST)}:1.`,
       colorFields(config)
+    ),
+    sectionCard(
+      'sparkles',
+      'Brilhinhos',
+      SPARKLES_HINT,
+      sparklesMarkup(config, siteColorOf(config, 'about'))
     ),
     sectionCard(
       'seo',
@@ -981,6 +971,19 @@ function syncContactLimits(formEl: HTMLElement, config: SiteConfig, field: HTMLI
   }
 }
 
+/** Onde fica o foco depois de um botão dos brilhinhos redesenhar os controles (#770). */
+function sparklesFocusAfter(button: HTMLElement, colors: number): string {
+  switch (button.dataset.action) {
+    case 'sparkles-preset':
+      return `[data-action="sparkles-preset"][data-preset="${button.dataset.preset}"]`;
+    case 'sparkles-add-color':
+      return `[data-sparkles-color="${colors - 1}"][type="text"]`;
+    default:
+      // Tirar uma cor ou "Usar o padrão" (que se desliga): o foco vai para "Adicionar cor".
+      return '[data-action="sparkles-add-color"]';
+  }
+}
+
 export async function mountSiteBoard(root: HTMLElement): Promise<void> {
   let config: SiteConfig | null = null;
   /** O `site.json` como está no R2 (carregado ou salvo por esta aba): base da contagem do Salvar. */
@@ -1017,6 +1020,30 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
     }
   }
 
+  /** Prévia dos brilhinhos (#770), montada de novo a cada desenho da tela. */
+  let preview: SparklesPreview | null = null;
+  const aboutColor = () => (config ? siteColorOf(config, 'about') : '');
+
+  function mountPreview() {
+    preview?.dispose();
+    const box = formEl.querySelector<HTMLElement>('[data-sparkles-preview]');
+    preview = box
+      ? mountSparklesPreview(box, () => ({
+          sparkles: config ? previewSparkles(config) : null,
+          fallback: aboutColor(),
+        }))
+      : null;
+  }
+
+  /**
+   * Um botão ou interruptor dos brilhinhos mudou o que a seção mostra: redesenha a tela (como as
+   * listas), com o foco em `focus`, e a prévia nova solta uma explosão com a configuração nova.
+   */
+  function rerenderSparkles(focus?: string) {
+    rerender(focus);
+    preview?.refresh();
+  }
+
   function sync() {
     syncSaveControls(saveBtn, saveStatus, {
       changes: config && saved ? siteChangeCount(saved, config) : 0,
@@ -1033,6 +1060,7 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
       formEl.innerHTML = siteFormMarkup(config);
       syncContactLabels(formEl);
       announceLimits();
+      mountPreview();
     }
     sync();
     if (focus) {
@@ -1160,6 +1188,28 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
     ],
   ]);
 
+  // Brilhinhos (#770): botões e campos da seção, antes dos ouvintes gerais (que os ignoram).
+  root.addEventListener('click', (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action^="sparkles-"]');
+    if (config && target && applySparklesAction(config, target, aboutColor())) {
+      rerenderSparkles(sparklesFocusAfter(target, config.sparkles?.colors?.length ?? 1));
+    }
+  });
+  root.addEventListener('input', (event) => {
+    const change = config ? applySparklesInput(config, event.target, aboutColor()) : false;
+    if (!config || !change) {
+      return;
+    }
+    const input = event.target as HTMLInputElement;
+    if (change === 'structure') {
+      rerenderSparkles(`[data-sparkles-field="${input.dataset.sparklesField}"]`);
+      return;
+    }
+    syncSparklesControls(formEl, config, aboutColor(), input);
+    preview?.refresh();
+    sync();
+  });
+
   root.addEventListener('click', (event) => {
     const target = (event.target as HTMLElement).closest('[data-action]');
     if (!(target instanceof HTMLElement)) {
@@ -1203,6 +1253,15 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
         announceLimits();
       }
       sync();
+    }
+  });
+
+  // Depois do ouvinte acima, que já gravou a cor: os brilhinhos sem lista de cores seguem a cor do
+  // About (#770).
+  root.addEventListener('input', (event) => {
+    if (config && (event.target as HTMLElement).dataset.siteColor === 'about') {
+      syncSparklesFallback(formEl, config, aboutColor());
+      preview?.refresh();
     }
   });
 

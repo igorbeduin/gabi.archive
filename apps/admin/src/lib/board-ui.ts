@@ -33,6 +33,45 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch);
 }
 
+/**
+ * Botão "Tirar" de uma linha: o X, com o que sai no `aria-label` (escapado). `attrs` é markup
+ * confiável, montado aqui com constantes e índices, nunca texto do banco.
+ */
+export function removeButton(attrs: string, label: string): string {
+  return `<button type="button" class="board__btn board__btn--icon" ${attrs} aria-label="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></button>`;
+}
+
+/**
+ * O seletor (`type="color"`) e o hex (`type="text"`) de uma cor dentro de `row`: o seletor e o
+ * exemplo do hex mostram `shown`, o hex recebe `typed` e o `aria-invalid`. `source`, o campo editado,
+ * não é reescrito (o cursor não pula); sem `source` (a mudança veio de fora), o hex não é reescrito.
+ */
+export function syncColorPair(
+  row: Element | null | undefined,
+  shown: string,
+  typed: string,
+  invalid: boolean,
+  source: HTMLInputElement | null
+): void {
+  for (const input of row?.querySelectorAll('input') ?? []) {
+    if (input.type === 'color' && input !== source) {
+      input.value = shown;
+    }
+    if (input.type !== 'text') {
+      continue;
+    }
+    if (input !== source && source !== null) {
+      input.value = typed;
+    }
+    input.placeholder = shown;
+    if (invalid) {
+      input.setAttribute('aria-invalid', 'true');
+    } else {
+      input.removeAttribute('aria-invalid');
+    }
+  }
+}
+
 /** Placeholder do campo EN vazio: o site mostra o português (ADR 013). */
 export const EN_FALLBACK_HINT = 'usa o PT';
 

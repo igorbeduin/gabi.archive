@@ -51,6 +51,17 @@ const NOT_MEDIA = new Map<string, string>([
   ['site.contact.sites[].url', 'link externo da `/contato` (#266, #540), só https: (`isHttpsUrl`)'],
 ]);
 
+/**
+ * Campos validados por uma regra escrita à mão (`z.custom`), que o walker não consegue abrir, cada
+ * um com o motivo de não guardar mídia. Um `z.custom` em outro caminho continua reprovando.
+ */
+const CUSTOM_NOT_MEDIA = new Map<string, string>([
+  [
+    'site.sparkles',
+    'brilhinhos (#770, `sparklesError`): só hex de 6 algarismos, números e interruptores',
+  ],
+]);
+
 type Field = { path: string; name: string; media: boolean };
 
 /** Os campos de texto de um schema zod 4, com o nome e se usam uma regra de mídia. */
@@ -96,6 +107,11 @@ function stringFields(schema: unknown, path: string, name = ''): Field[] {
     case 'boolean':
     case 'transform':
       return [];
+    case 'custom':
+      if (CUSTOM_NOT_MEDIA.has(path)) {
+        return [];
+      }
+      throw new Error(`media-fields: z.custom sem motivo em CUSTOM_NOT_MEDIA: ${path}`);
     default:
       // Um tipo que o walker não conhece podia esconder um campo de mídia: falha alto.
       throw new Error(`media-fields: tipo de schema não tratado em ${path}: ${String(def.type)}`);

@@ -207,6 +207,7 @@ describe('cartões por seção (#414)', () => {
       ['footer', 'Rodapé'],
       ['contact', 'Contato'],
       ['colors', 'Cores do menu'],
+      ['sparkles', 'Brilhinhos'],
       ['seo', 'SEO'],
     ]);
     expect(html).toContain('Cada linha do campo vira uma linha na página Sobre.');
@@ -483,10 +484,19 @@ function hostileConfig(): SiteConfig {
     }
     return value;
   };
-  // Com cores (#748), para o texto hostil chegar também ao cartão "Cores do menu".
+  // Com cores (#748) e brilhinhos (#770), para o texto hostil chegar também aos cartões "Cores do
+  // menu" e "Brilhinhos" (o hex digitado que a tela mostra de volta).
   return swap({
     ...fixture(),
     colors: { about: '#a8d8ea', colagensTray: '#4a7fd0' },
+    sparkles: {
+      colors: ['#ffc6f7'],
+      gradient: false,
+      radius: 3,
+      mix: true,
+      mixEvery: 4,
+      mixScale: 2.5,
+    },
   }) as SiteConfig;
 }
 
@@ -506,6 +516,7 @@ describe('Sobre e contato com site.json hostil (#458)', () => {
       'footer',
       'contact',
       'colors',
+      'sparkles',
       'seo',
     ]);
     for (const section of sections) {

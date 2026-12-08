@@ -168,3 +168,32 @@ export {
   SiteColorsSchema,
   siteColorContrast,
 } from './site-colors';
+export {
+  FOUR_POINT_STAR_INNER_RATIO,
+  initialTrailVelocity,
+  PIXEL_TRAIL_MOTION,
+  paintSparkle,
+  type SparkleContext,
+  type StarPathContext,
+  spawnTrailParticle,
+  stepTrailParticle,
+  type TrailEmitMode,
+  type TrailParticle,
+  traceFourPointStar,
+  trailParticleAlpha,
+} from './sparkle-motion';
+export {
+  DEFAULT_SPARKLES,
+  decimalComma,
+  parseSparkles,
+  resolveSparkles,
+  SILVER_SPARKLE_COLORS,
+  SPARKLE_GLINT_COLOR,
+  SPARKLES_LIMITS,
+  type Sparkles,
+  sparkleColor,
+  sparkleFill,
+  sparkleRadius,
+  sparklesError,
+  sparklesFromAttribute,
+} from './sparkles';

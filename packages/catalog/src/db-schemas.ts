@@ -9,6 +9,7 @@ import {
 } from './locale.ts';
 import { ProjectSlugSchema } from './schemas.ts';
 import { SiteColorsSchema } from './site-colors.ts';
+import { parseSparkles, type Sparkles, sparklesError } from './sparkles.ts';
 
 /**
  * Schemas dos dois documentos que o ADR 010 trouxe: o índice do banco
@@ -202,6 +203,11 @@ export const ContactSchema = z.object({
   emailLabel: ContactLabelSchema,
 });
 
+/** Brilhinhos (#770): a regra escrita à mão de `sparkles.ts`, normalizada (hex em minúsculas). */
+const SparklesSchema = z
+  .custom<Sparkles>((value) => sparklesError(value) === null)
+  .transform((value) => parseSparkles(value) as Sparkles);
+
 export const SiteConfigSchema = z.object({
   version: z.literal(1),
   kind: z.literal('site-config'),
@@ -223,6 +229,17 @@ export const SiteConfigSchema = z.object({
   contact: ContactSchema.optional(),
   /** Cores do menu da Home e das bandejas do /colagens (#748); sem elas, a paleta da #702. */
   colors: SiteColorsSchema.optional(),
+  /**
+   * Brilhinhos (#770): cores e tamanhos do rastro e das explosões; sem eles, o rosa misturado. Um
+   * valor fora da regra (`sparklesError`) vira `undefined` na leitura, em vez de derrubar o site
+   * inteiro (#475): o site cai no padrão. A Function do admin recusa o PUT antes do parse
+   * (`apps/admin/functions/api/config/site.ts`), então um valor inválido nunca é gravado.
+   * Opcional: o `site.json` de antes dele continua válido, e o site e o admin anteriores, que não o
+   * conhecem, o descartam na leitura. Por isso um save pelo admin antigo apaga o campo em silêncio:
+   * promova o admin antes de a Gabi editar os brilhinhos (expandir primeiro, em
+   * `docs/deploy/media-database.md`).
+   */
+  sparkles: SparklesSchema.optional().catch(undefined),
 });
 
 /** Campos traduzíveis do `site.json` (ADR 013), para o `normalizeLocalized` e a migração. */

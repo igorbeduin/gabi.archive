@@ -1,9 +1,20 @@
 ---
 /**
  * Camada global dos brilhinhos (todas as rotas): o rastro do cursor e as explosões do scroll da
- * Home, em estrelas de quatro pontas no rosa do conjunto (#701, `lib/pixel-trail.ts`).
- * `transition:persist` — inicializa uma vez; não destrói no swap.
+ * Home, em estrelas de quatro pontas (#701, `lib/pixel-trail.ts`). Cores e tamanhos do `site.json`
+ * (#770) vão no `data-sparkles`, em JSON, e a trilha os valida de novo antes de desenhar
+ * (`sparklesFromAttribute` em `createPixelTrail`, ADR 016); sem eles, o rosa misturado.
+ * `transition:persist` — inicializa uma vez; não destrói no swap (a configuração vale da primeira
+ * página carregada até o próximo recarregamento).
  */
+import type { Sparkles } from '@gabi/catalog';
+
+interface Props {
+  /** O `sparkles` do `site.json`, já validado pelo schema; sem ele, o padrão. */
+  sparkles?: Sparkles;
+}
+
+const { sparkles } = Astro.props;
 ---
 
 <div
@@ -11,6 +22,7 @@
   id="pixel-trail-layer"
   transition:persist="pixel-trail"
   aria-hidden="true"
+  data-sparkles={sparkles ? JSON.stringify(sparkles) : undefined}
 >
 </div>
 
@@ -18,7 +30,8 @@
   @use '@gabi/styles' as *;
 
   .pixel-trail-layer {
-    // Cor das estrelas, lida pelo canvas na criação (#701): o rosa do conjunto (segue a #702).
+    // Cor das estrelas sem a lista do `site.json` (#770), lida pelo canvas na criação (#701): o rosa
+    // do conjunto (a cor do About, #748).
     --pixel-trail-color: #{$color-pink};
 
     position: fixed;

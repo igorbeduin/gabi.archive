@@ -16,9 +16,10 @@ import {
   lowContrastSiteColor,
   parseSiteConfig,
   SITE_COLOR_LABELS,
+  sparklesError,
 } from '../../lib/parse-catalog';
 
-/** Reads and writes `catalogs/site.json` — SEO defaults and the About copy. */
+/** Reads and writes `catalogs/site.json` — SEO defaults, the About copy, colors and sparkles. */
 
 export async function onRequestGet(context: { env: Env }): Promise<Response> {
   const bucket = getBucket(context.env);
@@ -45,18 +46,22 @@ export async function onRequestGet(context: { env: Env }): Promise<Response> {
 /** Como `PUT /api/catalogs/:name`: com `x-base-version`, grava só se o R2 não mudou (#93). */
 export async function onRequestPut(context: { request: Request; env: Env }): Promise<Response> {
   try {
-    const config = parseSiteConfig(await context.request.json());
+    const body: unknown = await context.request.json();
+    const config = parseSiteConfig(body);
     // Cores do menu (#748): o schema já exige hex de 6 algarismos; o contraste mínimo com a letra
     // fica fora dele (um `site.json` fora dele derrubaria o site, #475), e é barrado aqui na escrita,
-    // como na tela.
+    // como na tela. Brilhinhos (#770): na leitura, um valor inválido vira o padrão sem derrubar o
+    // site; na escrita, é recusado aqui (o parse o descartaria em silêncio). Os dois problemas saem
+    // juntos, para um PUT com os dois mostrar os dois.
     const lowContrast = lowContrastSiteColor(config.colors);
-    if (lowContrast) {
-      return json(
-        {
-          error: `A cor de “${SITE_COLOR_LABELS[lowContrast]}” tem contraste abaixo de 4,5:1 com a letra preta.`,
-        },
-        400
-      );
+    const sparkles = (body as { sparkles?: unknown }).sparkles;
+    const problems = [
+      lowContrast &&
+        `A cor de “${SITE_COLOR_LABELS[lowContrast]}” tem contraste abaixo de 4,5:1 com a letra preta.`,
+      sparkles === undefined ? null : sparklesError(sparkles),
+    ].filter(Boolean);
+    if (problems.length > 0) {
+      return json({ error: problems.join(' ') }, 400);
     }
     const key = dbObjectKey(DB_DOCUMENT.site);
     const bucket = getBucket(context.env);

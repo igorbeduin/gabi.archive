@@ -233,6 +233,105 @@ describe('estrela rosa de quatro pontas (#701)', () => {
   });
 });
 
+/**
+ * Um canvas falso que grava, a cada `fill()`, a cor e o raio da estrela (a 3ª chamada do contorno
+ * é a ponta da direita, em `x + raio`).
+ */
+function recordStars() {
+  const stars: { color: string; radius: number }[] = [];
+  let points: [number, number][] = [];
+  const ctx = {
+    setTransform: vi.fn(),
+    clearRect: vi.fn(),
+    fillRect: vi.fn(),
+    beginPath: () => {
+      points = [];
+    },
+    moveTo: (x: number, y: number) => points.push([x, y]),
+    lineTo: (x: number, y: number) => points.push([x, y]),
+    closePath: vi.fn(),
+    fill: () => {
+      const [top, , right] = points;
+      stars.push({ color: String(ctx.fillStyle), radius: (right?.[0] ?? 0) - (top?.[0] ?? 0) });
+    },
+    createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    globalAlpha: 1,
+    fillStyle: '' as unknown,
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    ctx as unknown as CanvasRenderingContext2D
+  );
+  let frame: FrameRequestCallback | undefined;
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+    frame = cb;
+    return 1;
+  });
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+  return { stars, nextFrame: () => frame?.(16) };
+}
+
+describe('rosa misturado e configuração do site.json (#770)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('sem configuração: a 4ª e a 8ª estrelas saem 2,5× maiores (7,5 a 15 px), o resto de 3 a 6 px', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const { stars, nextFrame } = recordStars();
+    const handle = createPixelTrail({ container });
+    handle.emitFromElement(container, { count: 8 });
+    nextFrame();
+
+    // O laço desenha da última para a primeira: volta à ordem de nascimento.
+    const radii = stars.map((star) => star.radius).reverse();
+    expect(radii).toHaveLength(8);
+    radii.forEach((radius, i) => {
+      const big = (i + 1) % 4 === 0;
+      expect(radius, `estrela ${i + 1}`).toBeGreaterThanOrEqual(big ? 7.5 : 3);
+      expect(radius, `estrela ${i + 1}`).toBeLessThanOrEqual(big ? 15 : 6);
+    });
+    expect(new Set(stars.map((star) => star.color))).toEqual(new Set([PIXEL_TRAIL_FALLBACK_COLOR]));
+    handle.dispose();
+    container.remove();
+  });
+
+  it('o data-sparkles da camada troca a cor e o tamanho; inválido cai no padrão', () => {
+    const container = document.createElement('div');
+    container.dataset.sparkles = JSON.stringify({
+      colors: ['#4A7FD0'],
+      gradient: false,
+      radius: 8,
+      mix: false,
+      mixEvery: 4,
+      mixScale: 2.5,
+    });
+    document.body.appendChild(container);
+    const { stars, nextFrame } = recordStars();
+    const handle = createPixelTrail({ container });
+    handle.emitFromElement(container, { count: 4 });
+    nextFrame();
+    expect(stars).toHaveLength(4);
+    for (const star of stars) {
+      expect(star.color).toBe('#4a7fd0');
+      expect(star.radius).toBeGreaterThanOrEqual(8);
+      expect(star.radius).toBeLessThanOrEqual(16);
+    }
+    handle.dispose();
+
+    // Fora da regra (raio 50): o rosa misturado, sem lançar.
+    container.dataset.sparkles = JSON.stringify({ radius: 50 });
+    stars.length = 0;
+    const fallback = createPixelTrail({ container });
+    fallback.emitFromElement(container, { count: 4 });
+    nextFrame();
+    expect(stars.map((star) => star.color)).toEqual(Array(4).fill(PIXEL_TRAIL_FALLBACK_COLOR));
+    expect(stars[0]?.radius).toBeGreaterThanOrEqual(7.5);
+    fallback.dispose();
+    container.remove();
+  });
+});
+
 describe('createPixelTrail idle rAF', () => {
   afterEach(() => {
     vi.restoreAllMocks();

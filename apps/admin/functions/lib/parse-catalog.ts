@@ -13,5 +13,6 @@ export {
   parseShowcaseCase,
   parseSiteConfig,
   SITE_COLOR_LABELS,
+  sparklesError,
 } from '@gabi/catalog';
 export { buildDatabaseIndex } from '@gabi/catalog/ingest';

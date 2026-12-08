@@ -64,6 +64,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
       /Rodapé/,
       /Contato/,
       /Cores do menu/,
+      /Brilhinhos/,
       /SEO/,
     ]);
 
@@ -174,7 +175,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
 
     // Coluna de cartões brancos de até 760px, um por seção, com o título h2.
     const cards = page.locator('[data-site-form] > section');
-    await expect(cards).toHaveCount(7);
+    await expect(cards).toHaveCount(8);
     await expect(cards.locator('> h2')).toHaveText([
       'Manifesto',
       'Trajetória',
@@ -182,6 +183,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
       'Rodapé',
       'Contato',
       'Cores do menu',
+      'Brilhinhos',
       'SEO',
     ]);
     await expect(cards.first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -251,7 +253,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await mockSiteApi(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/site');
-    await expect(page.locator('[data-site-form] > section')).toHaveCount(7);
+    await expect(page.locator('[data-site-form] > section')).toHaveCount(8);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth

@@ -53,8 +53,20 @@ const DB_INVALID_PAGES = /db-invalid-pages\.spec\.ts$/;
  */
 const SITE_COLORS = /site-colors\.spec\.ts$/;
 
+/**
+ * Brilhinhos do `site.json` (#770): a spec liga a configuração do teste (ou uma fora da regra) no
+ * servidor do fixture. Projeto à parte, em série, depois do `site-colors`, sem movimento reduzido
+ * (o rastro só existe com movimento).
+ */
+const SITE_SPARKLES = /site-sparkles\.spec\.ts$/;
+
 /** Os projetos em série que trocam o fixture, na ordem; todos os outros dependem deles. */
-const FIXTURE_SWITCH_PROJECTS = ['contato-variants', 'db-invalid-pages', 'site-colors'];
+const FIXTURE_SWITCH_PROJECTS = [
+  'contato-variants',
+  'db-invalid-pages',
+  'site-colors',
+  'site-sparkles',
+];
 
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
@@ -76,6 +88,13 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
     fullyParallel: false,
     dependencies: ['db-invalid-pages'],
     use: { ...devices['Desktop Chrome'], contextOptions: { reducedMotion: 'reduce' } },
+  },
+  {
+    name: 'site-sparkles',
+    testMatch: SITE_SPARKLES,
+    fullyParallel: false,
+    dependencies: ['site-colors'],
+    use: { ...devices['Desktop Chrome'] },
   },
   {
     name: 'chromium',
@@ -106,7 +125,7 @@ if (includeWebKit) {
 
 for (const project of projects) {
   if (!FIXTURE_SWITCH_PROJECTS.includes(project.name ?? '')) {
-    project.testIgnore = [CONTATO_VARIANTS, DB_INVALID_PAGES, SITE_COLORS];
+    project.testIgnore = [CONTATO_VARIANTS, DB_INVALID_PAGES, SITE_COLORS, SITE_SPARKLES];
     project.dependencies = FIXTURE_SWITCH_PROJECTS;
   }
 }

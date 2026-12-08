@@ -1292,6 +1292,125 @@ $admin-beta-notice-wrapped-height: calc(
   box-shadow: 0 0 0 2px $admin-sheet, 0 0 0 4px $admin-text;
 }
 
+// Brilhinhos (#770): os controles e, ao lado, a prévia ao vivo (como o seletor de cor da #764); em
+// tela estreita, um embaixo do outro. A prévia tem duas camadas de canvas no mesmo quadro: a
+// amostra parada e o rastro. As cores da amostra vêm do `style` (hex validado em
+// `sparkles-editor.ts`).
+.sparkles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $admin-space-4;
+  align-items: start;
+}
+
+@media (min-width: 48rem) {
+  .sparkles {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.sparkles__controls {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-3;
+  min-width: 0;
+}
+
+.sparkles__controls > .board__btn,
+.sparkles__controls .site-form__group > .board__btn {
+  align-self: flex-start;
+}
+
+.sparkles__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $admin-space-2;
+}
+
+.sparkles__presets .board__btn[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px $admin-sheet, 0 0 0 4px $admin-text;
+}
+
+.sparkles__color {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $admin-space-2;
+}
+
+.sparkles__color > .edit-form__label:not(.site-colors__picker) {
+  flex: 1 1 6rem;
+}
+
+.sparkles__swatch {
+  flex: none;
+  width: $admin-target;
+  height: $admin-target;
+  border: 1px solid $admin-divider;
+  border-radius: $admin-paper-radius;
+}
+
+.sparkles__toggle {
+  display: flex;
+  align-items: center;
+  gap: $admin-space-2;
+  min-height: $admin-target;
+  cursor: pointer;
+}
+
+.sparkles__toggle input {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+
+.sparkles__mix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: $admin-space-2;
+}
+
+.sparkles__summary[data-invalid] {
+  color: $admin-text-pink;
+  font-weight: 600;
+}
+
+.sparkles__preview {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: $admin-paper-radius;
+  // O cinza claro do site, onde os brilhinhos aparecem.
+  background: $admin-bg;
+  box-shadow: $admin-shadow-paper;
+}
+
+@media (min-width: 48rem) {
+  .sparkles__preview {
+    position: sticky;
+    top: $admin-space-4;
+  }
+}
+
+.sparkles__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sparkles__cue {
+  position: absolute;
+  top: 30%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: $admin-text-muted;
+  pointer-events: none;
+}
+
 // Estilos dos componentes de tabela e modal (#379, #411), carregados aqui e não no `.astro` de
 // cada um: o `additionalData` do Vite repete os `@font-face` em toda folha que é ponto de
 // entrada, e cada componente traria uma cópia deles para o CSS do admin.

@@ -136,8 +136,26 @@ export interface Baseline {
   complexity: Record<string, number>;
 }
 
-/** Margem do orçamento de bundle sobre a medição. */
+/** Margem padrão do orçamento de bundle sobre a medição. */
 export const BUNDLE_MARGIN = 0.15;
+
+/**
+ * Margem por build, quando difere da padrão. Decisão do dono na #784 (08/12/2026): o admin fica
+ * atrás do Access e não pesa no Lighthouse, e o site segue com 15%, que protege o Lighthouse 100 e
+ * a carga da Home. Os 130% do admin dobram o teto anterior (1,15 × 2 = 2,3 × a medição, #784): a
+ * linha de base fica como está para não disparar `baselineRaised` antes da publicação. Se a linha
+ * de base do admin for remedida, a margem do admin volta a 1.0, para o teto seguir em 2 × a
+ * medição (adendo na #784).
+ */
+export const BUNDLE_MARGIN_BY_DIR: Readonly<Record<string, number>> = Object.freeze({
+  'apps/admin/dist': 1.3,
+});
+
+/** Margem do orçamento de um build: a da pasta ou a padrão. */
+export function bundleMargin(dir: string): number {
+  const own = Object.hasOwn(BUNDLE_MARGIN_BY_DIR, dir) ? BUNDLE_MARGIN_BY_DIR[dir] : undefined;
+  return own ?? BUNDLE_MARGIN;
+}
 
 export interface BundleResult {
   dir: string;
@@ -152,8 +170,8 @@ export interface BundleResult {
 }
 
 /**
- * Tamanho de cada build contra o orçamento (medição + 15%). Build sem linha de base falha: quem
- * põe um build novo na linha de base é o dono.
+ * Tamanho de cada build contra o orçamento (medição + `bundleMargin` da pasta). Build sem linha de
+ * base falha: quem põe um build novo na linha de base é o dono.
  */
 export function checkBundle(
   sizes: Record<string, BundleSizes>,
@@ -161,8 +179,9 @@ export function checkBundle(
 ): BundleResult[] {
   return Object.entries(sizes).map(([dir, size]) => {
     const base = baseline.bundle[dir];
-    const jsBudget = base ? Math.round(base.jsBytes * (1 + BUNDLE_MARGIN)) : 0;
-    const cssBudget = base ? Math.round(base.cssBytes * (1 + BUNDLE_MARGIN)) : 0;
+    const margin = 1 + bundleMargin(dir);
+    const jsBudget = base ? Math.round(base.jsBytes * margin) : 0;
+    const cssBudget = base ? Math.round(base.cssBytes * margin) : 0;
     return {
       dir,
       ok: base !== undefined && size.jsBytes <= jsBudget && size.cssBytes <= cssBudget,

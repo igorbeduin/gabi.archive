@@ -7,7 +7,9 @@ import {
   addCounts,
   type Baseline,
   BUNDLE_DIRS,
+  BUNDLE_MARGIN,
   baselineRaised,
+  bundleMargin,
   bundleSizes,
   checkArchitecture,
   checkBundle,
@@ -161,6 +163,28 @@ describe('checkBundle', () => {
     expect(one(1150, 115)).toMatchObject({ dir: WEB, ok: true, jsBudget: 1150, cssBudget: 115 });
     expect(one(1151, 100).ok).toBe(false);
     expect(one(100, 116).ok).toBe(false);
+  });
+
+  it('margem por pasta (#784): o orçamento do admin é 2,3 × a medição; o do site, 1,15 ×', () => {
+    const measured = { jsBytes: 1000, cssBytes: 100 };
+    const dirs = BUNDLE_DIRS.map((b) => b.dir);
+    const results = checkBundle(
+      Object.fromEntries(dirs.map((dir) => [dir, { jsBytes: 2300, cssBytes: 230 }])),
+      { ...baseline, bundle: Object.fromEntries(dirs.map((dir) => [dir, measured])) }
+    );
+    const budget = (dir: string) => results.find((r) => r.dir === dir);
+    expect(budget('apps/admin/dist')).toMatchObject({ ok: true, jsBudget: 2300, cssBudget: 230 });
+    for (const dir of ['apps/web/dist/client', 'apps/web/dist/server']) {
+      expect(budget(dir)).toMatchObject({ ok: false, jsBudget: 1150, cssBudget: 115 });
+    }
+    const [over] = checkBundle(
+      { 'apps/admin/dist': { jsBytes: 2301, cssBytes: 230 } },
+      { ...baseline, bundle: { 'apps/admin/dist': measured } }
+    );
+    expect(over?.ok).toBe(false);
+    // Pasta sem margem própria e nome herdado de Object.prototype caem na padrão.
+    expect(bundleMargin('apps/x/dist')).toBe(BUNDLE_MARGIN);
+    expect(bundleMargin('constructor')).toBe(BUNDLE_MARGIN);
   });
 
   it('build sem linha de base falha: quem o põe na linha de base é o dono', () => {

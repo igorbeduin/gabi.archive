@@ -262,7 +262,7 @@ test.describe('Showcase opens on media (M6-04)', () => {
 });
 
 test.describe('ProjectCard numbering signature (M6-04/M6-06)', () => {
-  test('Branding cards keep DynamicTitle and add suffix numbers', async ({ page }) => {
+  test('Branding cards keep DynamicTitle and add prefix numbers (#775)', async ({ page }) => {
     await page.goto('/branding');
 
     // HaloTitle empilha duas camadas DynamicTitle (halo + fill); o contrato
@@ -274,6 +274,6 @@ test.describe('ProjectCard numbering signature (M6-04/M6-06)', () => {
       3
     );
     await expect(page.locator('.project-card__number')).toHaveCount(3);
-    await expect(page.locator('.project-card__number').first()).toHaveText('.01');
+    await expect(page.locator('.project-card__number').first()).toHaveText('01.');
   });
 });

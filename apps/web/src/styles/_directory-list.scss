@@ -13,8 +13,10 @@
 //   texto, de uma margem à outra (x 55 a ~1862), entre um case e o seguinte (não depois do último).
 //   Algarismos do ano com ~45,6 de altura: letra de 64 na Archivo Narrow (0,71 em).
 // - Letra de 58 do quadro: a altura dos algarismos do Figma (~41) na Archivo Narrow (0,70 em).
-//   O texto do Figma é mais largo que a Archivo Narrow do site (#351), então as linhas ficam ~15%
-//   mais curtas que no print com a mesma altura de letra.
+//   O texto do Figma é mais largo que a Archivo Narrow do site (#351). Espaçamento entre letras
+//   da lista (`--project-card-letter-spacing` no `ProjectCard`, #775): "Fylhas do Dragão" tem 421
+//   do quadro no Figma; com o -5% do site, 362 (−14%); com `0em`, 405 (−4%). Igualar a largura
+//   pediria +0,015em, que espaça a letra estreita além do desenho; fica `0em`.
 //
 // A caixa de conteúdo da letra (1,35 em ≈ 78 do quadro, a inicial pixelada inclusa) cabe no passo
 // de 96: nenhuma letra de uma linha passa por cima da outra (#719). O vão entre os títulos é zero:
@@ -39,16 +41,16 @@ $directory-baseline-to-label-bottom: 0.259;
 
 /// Linhas da lista em qualquer largura (#721): cada case é uma linha da grade com o título, o ano
 /// à direita e a linha fina embaixo. As colunas são da lista (título da largura do maior título,
-/// sobra, ano), e cada link as herda (`subgrid`): no Branding os títulos se alinham pela direita
-/// da coluna do maior, e os anos ficam todos na mesma borda direita.
+/// sobra, ano), e cada link as herda (`subgrid`): os títulos (com o número antes, `01.`) começam
+/// todos na borda esquerda, e os anos ficam todos na mesma borda direita. Branding e Trabalhos são
+/// iguais (#775).
 ///
 /// O link é a linha inteira (título … ano): a área de clique e de hover vai de uma margem à outra,
 /// e o nome acessível é o título seguido do ano, lido uma vez. A linha fina é desenhada pelo
 /// próprio link (`::before`; o `::after` é a área de hover do #527) no meio do vão entre as
 /// linhas (no desktop, sem vão, no fim da linha).
 ///
-/// `$align`: `start` (Trabalhos) ou `end` (Branding).
-@mixin directory-list-rows($align) {
+@mixin directory-list-rows {
   display: grid;
   grid-template-columns: max-content minmax(var(--directory-year-gap, 0.5rem), 1fr) max-content;
   justify-content: stretch;
@@ -84,7 +86,7 @@ $directory-baseline-to-label-bottom: 0.259;
 
   & :global(.project-card__label) {
     grid-column: 1;
-    justify-self: $align;
+    justify-self: start;
   }
 
   & :global(.project-card__year) {
@@ -93,11 +95,10 @@ $directory-baseline-to-label-bottom: 0.259;
   }
 }
 
-/// `$align`: `start` (Trabalhos, texto à esquerda) ou `end` (Branding: os títulos e os sufixos
-/// `.01` alinhados pela direita de uma coluna da largura do maior título, como no Figma).
-@mixin directory-list-desktop($align) {
+/// Desktop: o quadro do Figma, igual no Branding e no Trabalhos (#775).
+@mixin directory-list-desktop {
   @include figma-frame;
-  @include directory-list-rows($align);
+  @include directory-list-rows;
   grid-template-rows: minmax(0, 1fr);
   grid-auto-rows: figma-u(96);
   // Cada case com a altura inteira da sua linha, de uma margem à outra.

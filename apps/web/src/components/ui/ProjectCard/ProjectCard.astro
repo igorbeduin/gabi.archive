@@ -10,14 +10,10 @@ interface Props {
   /**
    * Numeração 1-based do Case na lista. O número fica na fonte de display,
    * na mesma linha do título; o título continua no DynamicTitle (letra
-   * pixelada), como nas pranchas 08 e 12.
+   * pixelada), como nas pranchas 08 e 12. O número vem antes, `01.`, em Branding e Trabalhos
+   * (#775), com um espaço até o título, como no Figma (#354): "01. Fylhas".
    */
   index?: number;
-  /**
-   * Sufixo `.01` no Branding; prefixo `01.` nos Trabalhos. Um espaço separa o
-   * número do título, como no Figma (#354): "01. Fylhas", "Langart .01".
-   */
-  numberPosition?: 'prefix' | 'suffix';
   /**
    * Ano do case (#721), à direita da linha nas listas de Branding e Trabalhos; sem ano, nada no
    * lugar. Texto comum dentro do link: o nome acessível é o título seguido do ano.
@@ -31,17 +27,15 @@ interface Props {
   textColor?: string;
 }
 
-const { title, slug, videoSrc, index, numberPosition = 'suffix', year, textColor } = Astro.props;
+const { title, slug, videoSrc, index, year, textColor } = Astro.props;
 const safeTextColor = isHexColor(textColor) ? textColor : undefined;
 
-const padded = typeof index === 'number' ? String(index).padStart(2, '0') : undefined;
-const numberLabel =
-  padded == null ? undefined : numberPosition === 'prefix' ? `${padded}.` : `.${padded}`;
+const numberLabel = typeof index === 'number' ? `${String(index).padStart(2, '0')}.` : undefined;
 ---
 
 <VideoHoverTrigger videoSrc={videoSrc} slug={slug} textColor={safeTextColor}>
   <span class:list={['project-card__label', { 'project-card__label--numbered': !!numberLabel }]}>
-    {numberLabel && numberPosition === 'prefix' && (
+    {numberLabel && (
       <span class="project-card__number" data-text={`${numberLabel} `} aria-hidden="true">{`${numberLabel} `}</span>
     )}
     {/*
@@ -59,10 +53,8 @@ const numberLabel =
       haloColor="#ffffff"
       class="project-card__title"
       staticHalo
+      letterSpacing="var(--project-card-letter-spacing)"
     />
-    {numberLabel && numberPosition === 'suffix' && (
-      <span class="project-card__number" data-text={` ${numberLabel}`} aria-hidden="true">{` ${numberLabel}`}</span>
-    )}
   </span>
   {year !== undefined && <span class="project-card__year">{year}</span>}
 </VideoHoverTrigger>
@@ -74,7 +66,13 @@ const numberLabel =
   // o título; sem ela, `$text-hero`. A página não alcança as classes internas do DynamicTitle.
   // Cor da letra (#720): `--project-card-ink` é a cor da fonte do case em foco, que a lista declara
   // no hover (global.scss); sem ela, a letra escura de sempre. O título herda daqui (`currentColor`).
+  // Espaçamento entre letras da lista (#775), no título e no número, próprio da lista (o ano fica
+  // com o -5% do site): `0em` no desktop, medido contra o Figma (a conta está no cabeçalho de
+  // `styles/_directory-list.scss`); fora do desktop, -0.04em, o mais aberto que cabe em 320 px sem
+  // cortar o ano (com `0em`, "Fylhas do Dragão" e o ano passam da tela em 390 e em 780 px). O
+  // título recebe a variável pelo `letterSpacing` do HaloTitle.
   .project-card__label {
+    --project-card-letter-spacing: 0em;
     color: var(--project-card-ink, #{$color-text-dark});
     display: inline-flex;
     align-items: baseline;
@@ -92,7 +90,7 @@ const numberLabel =
     font-weight: 400;
     font-size: inherit;
     line-height: 1;
-    letter-spacing: $letter-spacing-body;
+    letter-spacing: var(--project-card-letter-spacing);
     // `pre`: o espaço entre o número e o título aparece (#354).
     white-space: pre;
     color: var(--project-card-ink, #{$color-text-dark});
@@ -130,6 +128,10 @@ const numberLabel =
   // Dragão" e o ano não cabem lado a lado em 390 px nem entre 769 e ~790 px (a letra `$text-hero`
   // do tablet), e o ano, que não quebra linha, seria cortado pela lista.
   @media (max-width: $bp-desktop) {
+    .project-card__label {
+      --project-card-letter-spacing: -0.04em;
+    }
+
     .project-card__year {
       font-size: calc(var(--project-card-font-size, #{$text-hero}) * 0.5);
     }

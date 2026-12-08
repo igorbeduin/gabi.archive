@@ -26,7 +26,7 @@ const projects = listDirectoryEntries(Astro.props.manifest);
 
 <h1 class="visually-hidden">Branding</h1>
 
-<section class="directory directory--right" aria-label={ui(Astro.locals.locale).directory.branding}>
+<section class="directory directory--left" aria-label={ui(Astro.locals.locale).directory.branding}>
   {
     projects.map((p, i) => (
       <ProjectCard
@@ -36,7 +36,6 @@ const projects = listDirectoryEntries(Astro.props.manifest);
         year={p.year}
         textColor={p.textColor}
         index={i + 1}
-        numberPosition="suffix"
       />
     ))
   }
@@ -51,8 +50,8 @@ const projects = listDirectoryEntries(Astro.props.manifest);
 
   .directory {
     // Celular e tablet: linhas na largura toda, com o ano à direita e a linha fina entre os cases
-    // (#721), como no desktop; os títulos alinhados pela direita da coluna do maior título.
-    @include directory-list-rows(end);
+    // (#721), como no desktop; o número antes e o texto à esquerda, como no Trabalhos (#775).
+    @include directory-list-rows;
     // `--directory-gap` também dá a área de hover encostada dos títulos
     // (global.scss, #527); a linha fina passa no meio dele.
     --directory-gap: 2rem;
@@ -62,12 +61,12 @@ const projects = listDirectoryEntries(Astro.props.manifest);
     overflow: hidden auto;
   }
 
-  // Desktop (#719): tela `branding` do Figma. A lista fica no canto inferior esquerdo, como a do
-  // Trabalhos; os títulos e os sufixos `.01` se alinham pela direita de uma coluna da largura do
-  // maior título. Medidas e rolagem em `styles/_directory-list.scss`.
+  // Desktop (#719): tela `branding` do Figma. A lista fica no canto inferior esquerdo, no mesmo
+  // lugar e com as mesmas medidas da do Trabalhos, com o número antes e o texto à esquerda (#775).
+  // Medidas e rolagem em `styles/_directory-list.scss`.
   @media (min-width: #{$bp-desktop + 1px}) {
     .directory {
-      @include directory-list-desktop(end);
+      @include directory-list-desktop;
     }
   }
 </style>

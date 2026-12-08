@@ -24,48 +24,39 @@ async function mockHoverImages(page: Page) {
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) > 1024;
 
 /**
- * Desde a #721, as duas listas são a mesma grade em qualquer largura (título, sobra, ano), e cada
- * título se alinha na coluna dos títulos: pela direita no Branding, pela esquerda no Trabalhos.
+ * Desde a #721, as duas listas são a mesma grade em qualquer largura (título, sobra, ano), e desde
+ * a #775 os títulos se alinham pela esquerda nas duas, como no Trabalhos.
  */
 test.describe('Directory alignment (M6-06)', () => {
-  test('Branding: coluna alinhada pela direita', async ({ page }) => {
-    await page.goto('/branding');
+  for (const path of ['/branding', '/trabalhos']) {
+    test(`${path}: coluna alinhada pela esquerda`, async ({ page }) => {
+      await page.goto(path);
 
-    const section = page.locator('.directory--right');
-    await expect(section).toBeVisible();
-    await expect(section).toHaveCSS('display', 'grid');
-    for (const label of await section.locator('.project-card__label').all()) {
-      await expect(label).toHaveCSS('justify-self', 'end');
-    }
-  });
-
-  test('Trabalhos: coluna alinhada pela esquerda', async ({ page }) => {
-    await page.goto('/trabalhos');
-
-    const section = page.locator('.directory--left');
-    await expect(section).toBeVisible();
-    await expect(section).toHaveCSS('display', 'grid');
-    for (const label of await section.locator('.project-card__label').all()) {
-      await expect(label).toHaveCSS('justify-self', 'start');
-    }
-  });
+      const section = page.locator('.directory--left');
+      await expect(section).toBeVisible();
+      await expect(section).toHaveCSS('display', 'grid');
+      for (const label of await section.locator('.project-card__label').all()) {
+        await expect(label).toHaveCSS('justify-self', 'start');
+      }
+    });
+  }
 });
 
 test.describe('Directory numbering (M6-06)', () => {
-  test('Branding should use suffix numbers in mockup order', async ({ page }) => {
+  test('Branding should use prefix numbers in mockup order (#775)', async ({ page }) => {
     await page.goto('/branding');
 
     const cards = page.locator('.video-hover-trigger');
     await expect(cards).toHaveCount(3);
 
     await expect(cards.nth(0).locator('.visually-hidden').first()).toHaveText('Langart');
-    await expect(cards.nth(0).locator('.project-card__number')).toHaveText('.01');
+    await expect(cards.nth(0).locator('.project-card__number')).toHaveText('01.');
 
     await expect(cards.nth(1).locator('.visually-hidden').first()).toHaveText('Leticila Piercer');
-    await expect(cards.nth(1).locator('.project-card__number')).toHaveText('.02');
+    await expect(cards.nth(1).locator('.project-card__number')).toHaveText('02.');
 
     await expect(cards.nth(2).locator('.visually-hidden').first()).toHaveText('Catarine Camargo');
-    await expect(cards.nth(2).locator('.project-card__number')).toHaveText('.03');
+    await expect(cards.nth(2).locator('.project-card__number')).toHaveText('03.');
   });
 
   test('Trabalhos should use prefix numbers', async ({ page }) => {
@@ -80,27 +71,26 @@ test.describe('Directory numbering (M6-06)', () => {
 });
 
 test.describe('Directory edge alignment (M6-06)', () => {
-  test('Branding lines should share the same right edge', async ({ page }) => {
-    await page.goto('/branding');
+  for (const path of ['/branding', '/trabalhos']) {
+    test(`${path} labels should start at the left edge of the line`, async ({ page }) => {
+      await page.goto(path);
 
-    const rights = await page
-      .locator('.directory--right .video-hover-trigger')
-      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+      // O texto (número e título), não o link: o link é a linha inteira, de uma margem à outra, e
+      // teria a mesma borda esquerda com o texto à direita (#775).
+      const rows = await page.locator('.directory--left .video-hover-trigger').evaluateAll((els) =>
+        els.map((el) => ({
+          row: el.getBoundingClientRect().left,
+          label: (el.querySelector('.project-card__label') as HTMLElement).getBoundingClientRect()
+            .left,
+        }))
+      );
 
-    expect(Math.abs(rights[0] - rights[1])).toBeLessThanOrEqual(1);
-    expect(Math.abs(rights[1] - rights[2])).toBeLessThanOrEqual(1);
-  });
-
-  test('Trabalhos lines should share the same left edge', async ({ page }) => {
-    await page.goto('/trabalhos');
-
-    const lefts = await page
-      .locator('.directory--left .video-hover-trigger')
-      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
-
-    expect(Math.abs(lefts[0] - lefts[1])).toBeLessThanOrEqual(1);
-    expect(Math.abs(lefts[1] - lefts[2])).toBeLessThanOrEqual(1);
-  });
+      expect(rows).toHaveLength(3);
+      for (const { row, label } of rows) {
+        expect(Math.abs(label - row)).toBeLessThanOrEqual(1);
+      }
+    });
+  }
 });
 
 type LeaveFrame = {

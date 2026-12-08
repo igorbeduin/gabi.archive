@@ -37,7 +37,6 @@ const t = ui(Astro.locals.locale);
         year={p.year}
         textColor={p.textColor}
         index={i + 1}
-        numberPosition="prefix"
       />
     ))
   }
@@ -54,7 +53,7 @@ const t = ui(Astro.locals.locale);
     // Celular e tablet: linhas na largura toda, com o ano à direita e a linha fina entre os cases
     // (#721), como no desktop; o texto alinhado à esquerda. Quando a lista não cabe (1024 × 576),
     // ela rola na vertical, como o painel do About nesta faixa de telas.
-    @include directory-list-rows(start);
+    @include directory-list-rows;
     // `--directory-gap` também dá a área de hover encostada dos títulos
     // (global.scss, #527); a linha fina passa no meio dele.
     --directory-gap: 2rem;
@@ -68,7 +67,7 @@ const t = ui(Astro.locals.locale);
   // mesmo passo do Branding. Medidas e rolagem em `styles/_directory-list.scss`.
   @media (min-width: #{$bp-desktop + 1px}) {
     .directory {
-      @include directory-list-desktop(start);
+      @include directory-list-desktop;
     }
   }
 </style>

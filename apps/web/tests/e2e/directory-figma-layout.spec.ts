@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import sharp from 'sharp';
+import { pixelInk, textInk } from './fixtures/directory';
 import { settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
@@ -14,7 +15,7 @@ import { expect, test } from './fixtures/test';
  * - uma linha a cada 96, letra de 58;
  * - nenhuma letra de uma linha sobre a outra: a tinta de cada linha, capturada com as outras
  *   escondidas, termina antes de a tinta da linha seguinte começar (a inicial pixelada inclusa);
- * - no Branding, os títulos e os sufixos alinhados pela direita da coluna do maior título;
+ * - nas duas listas, o número antes e todas as linhas começando na borda esquerda (#775);
  * - ano do case à direita (#721): base na do título, borda direita a 55 da borda direita da tela,
  *   letra de 64; sem ano no banco, nada no lugar;
  * - linha sólida entre os cases (#721): na cor do texto, de 1,8 (no mínimo 1 px), 21,6 abaixo da
@@ -57,13 +58,13 @@ type Row = {
   baseline: number;
   inkLeft: number;
   inkRight: number;
-  labelRight: number;
   rowHeight: number;
   fontSize: number;
 };
 
 async function measureRows(page: Page): Promise<Row[]> {
-  return page.locator('.directory > .video-hover-trigger').evaluateAll((triggers) =>
+  const ink = await textInk(page.locator('.directory > .video-hover-trigger .project-card__label'));
+  const rows = await page.locator('.directory > .video-hover-trigger').evaluateAll((triggers) =>
     triggers.map((trigger) => {
       /** Base do texto de `el`: uma sonda de altura zero na linha dele. */
       const baselineOf = (el: HTMLElement) => {
@@ -91,22 +92,6 @@ async function measureRows(page: Page): Promise<Row[]> {
       const label = trigger.querySelector('.project-card__label') as HTMLElement;
       const number = label.querySelector('.project-card__number') as HTMLElement;
       const baseline = baselineOf(number);
-
-      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-      const rects: DOMRect[] = [];
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const parent = node.parentElement;
-        if (!parent || parent.closest('.visually-hidden, .halo-title__halo')) {
-          continue;
-        }
-        if (!node.textContent?.trim()) {
-          continue;
-        }
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        rects.push(...Array.from(range.getClientRects()));
-      }
-      const labelBox = label.getBoundingClientRect();
       const box = trigger.getBoundingClientRect();
       return {
         ...yearOf(trigger.querySelector<HTMLElement>('.project-card__year')),
@@ -115,14 +100,12 @@ async function measureRows(page: Page): Promise<Row[]> {
         rowRight: box.right,
         rowBottom: box.bottom,
         baseline,
-        inkLeft: Math.min(...rects.map((r) => r.left)),
-        inkRight: Math.max(...rects.map((r) => r.right)),
-        labelRight: labelBox.right,
         rowHeight: trigger.getBoundingClientRect().height,
         fontSize: parseFloat(getComputedStyle(number).fontSize),
       };
     })
   );
+  return rows.map((row, i) => ({ ...row, inkLeft: ink[i].left, inkRight: ink[i].right }));
 }
 
 /**
@@ -152,20 +135,14 @@ async function inkBands(page: Page, count: number): Promise<{ top: number; botto
     const bottom = Math.min(viewport.height, Math.ceil(box.y + 2 * box.height));
     const left = Math.max(0, Math.floor(box.x - 20));
     const right = Math.min(viewport.width, Math.ceil(box.x + box.width + 20));
-    const png = await page.screenshot({
-      clip: { x: left, y: top, width: right - left, height: bottom - top },
-      animations: 'disabled',
+    const ink = await pixelInk(page, {
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
     });
-    const { data, info } = await sharp(png).greyscale().raw().toBuffer({ resolveWithObject: true });
-    const inkRows = Array.from({ length: info.height }, (_, y) =>
-      data.subarray(y * info.width, (y + 1) * info.width).some((v) => v < 128)
-    );
-    const first = inkRows.indexOf(true);
-    const last = inkRows.lastIndexOf(true);
-    expect(first, `linha ${i + 1} sem tinta`).toBeGreaterThanOrEqual(0);
-    // O print vem em px do aparelho (2× no Desktop Safari): de volta para px da página.
-    const scale = info.height / (bottom - top);
-    bands.push({ top: top + first / scale, bottom: top + (last + 1) / scale });
+    expect(ink, `linha ${i + 1} sem tinta`).not.toBeNull();
+    bands.push({ top: ink?.top ?? 0, bottom: ink?.bottom ?? 0 });
   }
   await triggers.evaluateAll((rows) => {
     for (const row of rows) {
@@ -268,17 +245,10 @@ function expectNoInkOverlap(bands: { top: number; bottom: number }[]) {
   }
 }
 
-/**
- * Trabalhos: todas as linhas começam na borda esquerda da lista. Branding: os sufixos `.01` em
- * coluna, com as linhas terminando todas na mesma borda direita.
- */
-function expectAlignment(rows: Row[], align: 'left' | 'right', u: number) {
+/** Branding e Trabalhos (#775): todas as linhas começam na borda esquerda da lista. */
+function expectAlignment(rows: Row[], u: number) {
   for (const [i, row] of rows.entries()) {
-    if (align === 'left') {
-      expectNear(row.inkLeft, LEFT * u, `começo da linha ${i + 1}`);
-    } else {
-      expectNear(row.labelRight, rows[0].labelRight, `fim da linha ${i + 1}`, 1);
-    }
+    expectNear(row.inkLeft, LEFT * u, `começo da linha ${i + 1}`);
   }
 }
 
@@ -327,17 +297,10 @@ function expectYearsOnScreen(rows: Row[], right: number) {
   }
 }
 
-/**
- * Branding: os títulos terminam todos na mesma borda direita; Trabalhos: começam todos na mesma
- * borda esquerda.
- */
-function expectTitleColumn(rows: Row[], listing: string) {
+/** Branding e Trabalhos (#775): as linhas começam todas na mesma borda esquerda. */
+function expectTitleColumn(rows: Row[]) {
   for (const [i, row] of rows.entries()) {
-    if (listing === 'branding') {
-      expectNear(row.inkRight, rows[0].inkRight, `fim do título ${i + 1}`, 1);
-    } else {
-      expectNear(row.inkLeft, rows[0].inkLeft, `começo do título ${i + 1}`, 1);
-    }
+    expectNear(row.inkLeft, rows[0].inkLeft, `começo do título ${i + 1}`, 1);
   }
 }
 
@@ -347,12 +310,7 @@ const VIEWPORTS = [
   { width: 1920, height: 1080 },
 ];
 
-const PAGES = [
-  { path: '/trabalhos', align: 'left' },
-  { path: '/en/trabalhos', align: 'left' },
-  { path: '/branding', align: 'right' },
-  { path: '/en/branding', align: 'right' },
-] as const;
+const PAGES = ['/trabalhos', '/en/trabalhos', '/branding', '/en/branding'];
 
 test.describe('Listas de Branding e Trabalhos no canto inferior esquerdo, como no Figma (#719)', () => {
   test.beforeEach(({ isMobile }) => {
@@ -360,7 +318,7 @@ test.describe('Listas de Branding e Trabalhos no canto inferior esquerdo, como n
   });
 
   for (const viewport of VIEWPORTS) {
-    for (const { path, align } of PAGES) {
+    for (const path of PAGES) {
       test(`${path} em ${viewport.width} × ${viewport.height}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.goto(path);
@@ -382,7 +340,7 @@ test.describe('Listas de Branding e Trabalhos no canto inferior esquerdo, como n
         );
         expectNear(Math.min(...rows.map((r) => r.inkLeft)), LEFT * u, 'borda esquerda da lista');
 
-        expectAlignment(rows, align, u);
+        expectAlignment(rows, u);
         // Os títulos ficam na metade esquerda; a direita é a do ano (#721).
         expect(Math.max(...rows.map((r) => r.inkRight))).toBeLessThan(viewport.width / 2);
 
@@ -431,6 +389,9 @@ test.describe('Ano e linha entre os cases no celular e no tablet (#721)', () => 
   });
 
   for (const viewport of [
+    // O celular mais estreito: o espaçamento entre letras da lista fora do desktop (#775) é o mais
+    // aberto que ainda cabe aqui.
+    { width: 320, height: 640 },
     { width: 390, height: 844 },
     { width: 768, height: 1024 },
     // Tablet acima de `$bp-tablet` (letra `$text-hero`): 780 px (onde o ano com 64/58 da letra
@@ -440,7 +401,7 @@ test.describe('Ano e linha entre os cases no celular e no tablet (#721)', () => 
     { width: 820, height: 1180 },
     { width: 1024, height: 768 },
   ]) {
-    for (const { path } of PAGES) {
+    for (const path of PAGES) {
       test(`${path} em ${viewport.width} × ${viewport.height}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.goto(path);
@@ -460,7 +421,7 @@ test.describe('Ano e linha entre os cases no celular e no tablet (#721)', () => 
           right: viewport.width - gutter,
           yearFont: (row) => row.fontSize / 2,
         });
-        expectTitleColumn(rows, listing);
+        expectTitleColumn(rows);
 
         // Linha no meio do vão entre o fim de uma linha e o começo da seguinte.
         const rules = await measureRules(

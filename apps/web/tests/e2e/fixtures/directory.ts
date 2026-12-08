@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import sharp from 'sharp';
 import { test } from './test';
 
 /**
@@ -43,4 +44,69 @@ export async function hoverUntilMediaLoaded(page: Page, trigger: Locator): Promi
       return new URL(bg.src).pathname === new URL(requested, window.location.href).pathname;
     }, src);
   });
+}
+
+/**
+ * Começo e fim horizontal do texto visível de cada elemento de `locator` (número, título, rótulo de
+ * uma linha da lista), pelas caixas de `Range` dos nós de texto: sem o halo (`.halo-title__halo`)
+ * nem o texto para leitores de tela (`.visually-hidden`). Mesma medida para todas as specs das
+ * listas (#719, #775).
+ */
+export async function textInk(locator: Locator): Promise<{ left: number; right: number }[]> {
+  return locator.evaluateAll((els) =>
+    els.map((el) => {
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (
+          !node.parentElement ||
+          node.parentElement.closest('.visually-hidden, .halo-title__halo')
+        ) {
+          continue;
+        }
+        if (!node.textContent?.trim()) {
+          continue;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...Array.from(range.getClientRects()));
+      }
+      return {
+        left: Math.min(...rects.map((r) => r.left)),
+        right: Math.max(...rects.map((r) => r.right)),
+      };
+    })
+  );
+}
+
+/** Px escuro (tinta) num print em tons de cinza: o mesmo limiar em todas as specs das listas. */
+const INK_THRESHOLD = 128;
+
+/**
+ * Caixa da tinta (px escuros) num recorte da tela, em px da página; `null` sem tinta. O print vem
+ * em px do aparelho (2× no Desktop Safari) e volta para px da página.
+ */
+export async function pixelInk(
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number }
+): Promise<{ left: number; right: number; top: number; bottom: number } | null> {
+  const png = await page.screenshot({ clip, animations: 'disabled' });
+  const { data, info } = await sharp(png).greyscale().raw().toBuffer({ resolveWithObject: true });
+  const dark = (x: number, y: number) => data[y * info.width + x] < INK_THRESHOLD;
+  const rows = Array.from({ length: info.height }, (_, y) =>
+    Array.from({ length: info.width }, (_, x) => dark(x, y)).some(Boolean)
+  );
+  const cols = Array.from({ length: info.width }, (_, x) =>
+    Array.from({ length: info.height }, (_, y) => dark(x, y)).some(Boolean)
+  );
+  if (!rows.includes(true)) {
+    return null;
+  }
+  const scale = info.width / clip.width;
+  return {
+    left: clip.x + cols.indexOf(true) / scale,
+    right: clip.x + (cols.lastIndexOf(true) + 1) / scale,
+    top: clip.y + rows.indexOf(true) / scale,
+    bottom: clip.y + (rows.lastIndexOf(true) + 1) / scale,
+  };
 }

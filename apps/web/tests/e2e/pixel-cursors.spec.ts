@@ -218,11 +218,20 @@ test.describe('cursores pixelados (#544)', () => {
     );
     await expectCursor(inspector.locator('[data-collage-rotate-handle]'), GRAB, 'grab');
     await trackPointerId(page);
+    const shell = page.locator('[data-home-sections]');
+    const scaleBefore = Number(await shell.getAttribute('data-home-scale'));
     await expectGrabbingWhileDragging(
       page,
       inspector.locator('[data-collage-drag-handle]'),
       [2, 2]
     );
+    // Solta a estrela com o topo fora da janela: no quadro seguinte a Home encolhe até ela caber
+    // (#332) e as alças das seções mudam de lugar. Sem o fator de 0,85, que dava folga (#769), isso
+    // acontece aqui; espera o ajuste antes de medir a alça da seção. Depois dele, a alça da colagem
+    // cai sob a flor invisível do canto, que não pode pegar o ponteiro (#769).
+    await expect
+      .poll(async () => Number(await shell.getAttribute('data-home-scale')))
+      .toBeLessThan(scaleBefore);
 
     // A alça que move a seção da Home também é de arrastar; sair dela de lado não abre a mão.
     const sectionDrag = page.locator('[data-home-section-drag]:visible').first();

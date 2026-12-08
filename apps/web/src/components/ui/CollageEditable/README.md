@@ -49,7 +49,7 @@ import {
 </CollageEditable>
 ```
 
-O menu da Home não é item do `CollageEditable`: fica numa `HomeSection` id=`nav` (arraste só em Y), e o vão entre os itens vem da prop `itemGap` do `HomeNav` (`HOME_NAV_GAP_REM` em `lib/home-nav-gap.ts`, o vão de "Trabalhos Selecionados" a "Contato", #709). O preset `COLLAGE_NAV_CONFIG` (gap + tamanho) usa o mesmo gap padrão e hoje só aparece nos testes do editor.
+O menu da Home não é item do `CollageEditable`: fica numa `HomeSection` id=`nav` (arraste só em Y), e o vão entre os itens vem da prop `itemGap` do `HomeNav` (`HOME_NAV_GAP_REM` em `lib/home-nav-gap.ts`, o vão do Figma, igual entre todos os itens, #709, #769). O preset `COLLAGE_NAV_CONFIG` (gap + tamanho) usa o mesmo gap padrão e hoje só aparece nos testes do editor.
 
 Client: `initCollageEditable(stage, { mode: 'play' })` on Home.
 Debug chrome (`ensureCollageControls`) mounts only in `mode: 'debug'`.

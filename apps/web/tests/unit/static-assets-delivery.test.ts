@@ -131,8 +131,9 @@ describe('imagens da Home no tamanho exibido (#546)', () => {
   });
 
   it('o sizes segue a escala da Home, com a mesma conta do retrato (#390)', () => {
-    expect(homeImageSizes(869.42)).toBe('min(740px, 38.5vw, 68.5vh)');
-    expect(homeImageSizes(540)).toBe('min(459px, 24vw, 42.5vh)');
+    // Sem o fator de 0,85 desde a #769: a peça na tela é a do quadro do Figma.
+    expect(homeImageSizes(869.42)).toBe('min(870px, 45.3vw, 80.6vh)');
+    expect(homeImageSizes(540)).toBe('min(540px, 28.2vw, 50vh)');
   });
 });
 

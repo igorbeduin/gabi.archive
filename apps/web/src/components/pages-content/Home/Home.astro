@@ -9,7 +9,7 @@ import HomeNav from './components/HomeNav/HomeNav.astro';
 import HomeNavHint from './components/HomeNavHint/HomeNavHint.astro';
 import HomeScrollDebug from './components/HomeScrollDebug/HomeScrollDebug.astro';
 import HomeSection from './components/HomeSection/HomeSection.astro';
-import { HOME_FIT_FACTOR, HOME_SCALE_VAR } from './components/HomeSection/home-fit';
+import { HOME_SCALE_VAR, HOME_TURNED_SLACK } from './components/HomeSection/home-fit';
 import MultimediaArtist from './components/MultimediaArtist/MultimediaArtist.astro';
 import PearlWordmark from './components/PearlWordmark/PearlWordmark.astro';
 import RightFlowerGif from './components/RightFlowerGif/RightFlowerGif.astro';
@@ -97,13 +97,13 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     /*
      * Escala antes da primeira pintura na carga direta (#332): script clássico logo depois do
      * shell, que roda durante o parse, antes de o navegador pintar a Home. Mesma conta de `fitHome`
-     * (home-fit.ts: seções + peças da colagem com a escala própria, maior escala ≤ 1 em torno do centro, vezes o fator,
-     * limitada pela escala que põe a caixa girada das peças na janela inteira, #447);
+     * (home-fit.ts: seções + peças da colagem com a escala própria, maior escala ≤ 1 em torno do centro,
+     * e a caixa girada das peças inteira na janela quando passa da folga, #447, #769);
      * o init da Home refaz a conta com o layout salvo. O E2E `home-fit.spec.ts` confere que as duas
      * dão o mesmo valor.
      */
   }
-  <script is:inline define:vars={{ fitFactor: HOME_FIT_FACTOR, scaleVar: HOME_SCALE_VAR }}>
+  <script is:inline define:vars={{ turnedSlack: HOME_TURNED_SLACK, scaleVar: HOME_SCALE_VAR }}>
     (function (shell) {
       // Na primeira chegada por View Transition o Astro roda este script depois do swap, quando o
       // `astro:after-swap` (fitHomeAfterSwap) já pôs a escala: não refaz a conta.
@@ -115,7 +115,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
         return { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
       };
       var box = empty();
-      // Caixa girada das peças, sem o fator (#447): o visual já conta o rotate(...) scale(...).
+      // Caixa girada das peças (#447): o visual já conta o rotate(...) scale(...).
       var turned = empty();
       var extend = function (target, top, bottom, left, right) {
         target.top = Math.min(target.top, top);
@@ -183,12 +183,17 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
         });
         return Math.max(0.1, Math.floor(fit * 1000) / 1000);
       };
-      var scale = Math.floor(fitOf(box) * fitFactor * 1000 + 1e-9) / 1000;
-      if (turned.top !== Infinity) scale = Math.min(scale, fitOf(turned));
-      if (scale < 1) {
-        shell.style.setProperty(scaleVar, String(scale));
-        shell.style.transform = 'scale(' + scale + ')';
-      }
+      var scale = fitOf(box);
+      // A caixa girada passa da janela até a folga sem mudar a escala; além dela, cabe inteira.
+      var loose = {
+        top: turned.top + turnedSlack,
+        bottom: turned.bottom - turnedSlack,
+        left: turned.left + turnedSlack,
+        right: turned.right - turnedSlack,
+      };
+      if (fitOf(loose) < scale) scale = Math.min(scale, fitOf(turned));
+      shell.style.setProperty(scaleVar, String(scale));
+      if (scale < 1) shell.style.transform = 'scale(' + scale + ')';
       shell.dataset.homeScale = String(scale);
     })(document.currentScript && document.currentScript.previousElementSibling);
   </script>

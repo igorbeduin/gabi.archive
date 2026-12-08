@@ -75,7 +75,11 @@ test.describe('menu da Home: paleta da Gabi (#702)', () => {
     expect(about.labels[0].flood).toBe(PINK);
     // Brilhinhos (#701): a cor que a camada passa ao canvas.
     expect(await resolvedColor(page, '#pixel-trail-layer', '--pixel-trail-color')).toBe(PINK);
-    // Menu da flor no fundo claro: halo rosa nos rótulos que não são a página atual (#628).
+    // Menu da flor no fundo claro: halo rosa nos rótulos que não são a página atual (#628). Aberto
+    // no Acervo, de fundo claro: na Home a flor fica escondida e, desde a #769, não pega o clique
+    // (este teste a clicava invisível, por cima da colagem).
+    await page.goto('/archive');
+    await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'light');
     await page.locator('#nav-trigger').click();
     const drawerFlood = page
       .locator('.nav-drawer__link:not(.nav-drawer__link--current) [data-halo-flood]')

@@ -3,8 +3,8 @@ import { settleHome } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
- * #709 — o mesmo espaço entre todos os itens do menu da Home, o de "Trabalhos Selecionados" até
- * "Contato" (pedido da Gabi). O espaço é o vão entre as caixas da tinta de itens vizinhos: a
+ * #709 — o mesmo espaço entre todos os itens do menu da Home (pedido da Gabi), desde a #769 o do
+ * Figma (uns 70 px em 1920 × 1080). O espaço é o vão entre as caixas da tinta de itens vizinhos: a
  * capitular e o resto de cada linha, e no rótulo empilhado as duas linhas juntas. A caixa do link
  * não serve: a do empilhado reserva o recuo de "Selecionados" e sobra à direita de "Trabalhos".
  *
@@ -19,9 +19,16 @@ import { expect, test } from './fixtures/test';
  */
 const MAX_SPREAD = 1;
 
-/** O vão de referência em px de desenho (antes, "Trabalhos" → "Contato": 58,6). */
-const REFERENCE_GAP = 58.6;
+/**
+ * O vão de referência em px de desenho: os "uns 70 px" do Figma "TELA INICIAL" em 1920 × 1080 que
+ * o dono pediu (#769; de #709 a #769, 58,6, o de "Trabalhos" → "Contato" de antes). No PNG do
+ * Figma em 1920 × 1080, medido como aqui (tinta a tinta), os vãos são 86, 82, 59 e 63 px, média
+ * 72,5: desiguais no desenho, iguais no site (#709).
+ */
+const REFERENCE_GAP = 70;
 const REFERENCE_TOLERANCE = 1.5;
+/** Em 1920 × 1080, o vão na tela fica a ±4 px do Figma (aceite da #769). */
+const FIGMA_SCREEN_TOLERANCE = 4;
 
 const VIEWPORTS = [
   { width: 1440, height: 900 },
@@ -88,6 +95,11 @@ test.describe('menu da Home: o mesmo espaço entre os itens (#709)', () => {
             Math.abs(gap / scale - REFERENCE_GAP),
             `vão em px de desenho ${label}`
           ).toBeLessThanOrEqual(REFERENCE_TOLERANCE);
+          if (viewport.width === 1920) {
+            expect(Math.abs(gap - REFERENCE_GAP), `vão na tela ${label}`).toBeLessThanOrEqual(
+              FIGMA_SCREEN_TOLERANCE
+            );
+          }
         }
       });
     }

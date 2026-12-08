@@ -324,6 +324,12 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
         &--hidden {
             opacity: 0;
             pointer-events: none;
+
+            // O botão tem `pointer-events: auto` (abaixo): sem isto, a flor invisível da Home
+            // continuava pegando clique e arraste no canto, por cima da colagem (#769).
+            .nav-trigger {
+                pointer-events: none;
+            }
         }
 
         // Sem espaço para a linha (#294, #308), o drawer vira coluna e, mesmo

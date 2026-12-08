@@ -13,9 +13,9 @@ const TOLERANCE = 10;
 type Box = { x: number; y: number; width: number; height: number };
 
 /**
- * Caixa em px do quadro do Figma: a Home é apresentada a `HOME_FIT_FACTOR` (0,85) da escala que
- * cabe na janela, em torno do centro do shell (#375). Desfaz essa escala para comparar com as
- * medidas de desenho.
+ * Caixa em px do quadro do Figma: a Home é apresentada na escala que cabe na janela, em torno do
+ * centro do shell (#330, #769). Desfaz essa escala para comparar com as medidas de desenho; em
+ * 1920 × 1080 ela é 1, e as medidas de desenho são as da tela.
  */
 async function boxOf(page: Page, selector: string): Promise<Box> {
   const box = await page.locator(selector).first().boundingBox();
@@ -68,8 +68,8 @@ test.describe('Home como no Figma (#352, #375)', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
-    // A composição do Figma a 85% da escala que cabe (#375); as medidas abaixo são de desenho.
-    await expect(page.locator('[data-home-sections]')).toHaveAttribute('data-home-scale', '0.85');
+    // A composição do Figma na escala que cabe, sem o fator de 0,85 da #375 (#769).
+    await expect(page.locator('[data-home-sections]')).toHaveAttribute('data-home-scale', '1');
 
     // A composição ocupa o quadro inteiro: colagem, dica e menu sem margem nem espaço entre si.
     expectBox(
@@ -200,6 +200,44 @@ test.describe('Home como no Figma (#352, #375)', () => {
       expectNear(540 + (box.cy - shellCy) / homeScale, 938 + 149 / 2 - 8, `botão ${i} centro y`);
     }
     expectNear(linkBoxes[0].width / homeScale, 210, 'About me largura');
+  });
+
+  test('em 1920 × 1080, na tela: rótulos na posição e na entrelinha do Figma (#769)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/');
+    await settleHome(page);
+
+    // Medidas na tela, sem desfazer a escala da Home: é o que se compara com o Figma lado a lado.
+    // Antes, a Home a 85% punha o fim de ARTISTA MULTIMÍDIA em ~425 e as linhas a ~35 px.
+    const lines = async (id: string) =>
+      page.locator(`${item(id)} .starred-label__text`).evaluate((el) => {
+        const [first, second] = [...el.querySelectorAll('span')].map((span) =>
+          span.getBoundingClientRect()
+        );
+        return {
+          right: el.getBoundingClientRect().right,
+          // Distância entre as linhas: de topo a topo da caixa de cada linha (a entrelinha).
+          step: second.top - first.top,
+        };
+      });
+    const artista = await lines('text-artista');
+    const designer = await lines('text-designer');
+
+    // O texto de ARTISTA MULTIMÍDIA termina por volta de x 330 de 1920, longe do chaveiro.
+    expect(Math.abs(artista.right - 330), `fim do ARTISTA: ${artista.right}`).toBeLessThanOrEqual(
+      4
+    );
+    // Entrelinha medida de base a base das maiúsculas no print do Figma em 1920 × 1080
+    // (`TELA INICIAL`): 41 px no ARTISTA / MULTIMÍDIA e 44 px no DESIGNER / GRÁFICO.
+    expect(Math.abs(artista.step - 41), `linhas do ARTISTA: ${artista.step}`).toBeLessThanOrEqual(
+      2
+    );
+    expect(
+      Math.abs(designer.step - 44),
+      `linhas do DESIGNER: ${designer.step}`
+    ).toBeLessThanOrEqual(2);
   });
 
   test('o retrato preenche a peça de 869,42 px, sem recorte (#29, #375)', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { homeImageSizes } from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
 import {
   createWebpFrameSource,
   isWebp,
@@ -140,7 +141,8 @@ describe('GifPlayback com WebP sem ImageDecoder', () => {
 
   it('tira o srcset e o sizes do poster enquanto toca e os devolve ao parar (#390)', () => {
     const srcset = '/images/gabi-poster-480.webp 480w, /images/gabi-poster.webp 960w';
-    const sizes = 'min(740px, 38.5vw, 68.5vh)';
+    // O `sizes` do retrato na Home, pela mesma conta do componente (#769).
+    const sizes = homeImageSizes(869.42);
     const host = document.createElement('div');
     const img = document.createElement('img');
     img.setAttribute('src', '/images/gabi-poster.webp');

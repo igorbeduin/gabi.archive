@@ -87,7 +87,9 @@ export const COLLAGE_HINT_CONFIG: CollageEditorConfig = {
  */
 export const COLLAGE_NAV_CONFIG: CollageEditorConfig = {
   drag: true,
-  gap: { min: 0, max: 5, step: 0.05, default: HOME_NAV_GAP_REM },
+  // Passo de 0,025 rem (0,4 px): contém o padrão de 4,375 rem e os valores de antes (múltiplos de
+  // 0,05), que um passo de 0,125 deixaria de fora.
+  gap: { min: 0, max: 5, step: 0.025, default: HOME_NAV_GAP_REM },
   size: { options: COLLAGE_TITLE_SIZES, default: 'xl' },
 };
 

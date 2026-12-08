@@ -51,7 +51,12 @@ After `perf/home-page-optimizations` (recompressed GIF + posters + lazy decode):
 Depois da #29, o retrato central é `gabi.webp` (~860 KB, 960 × 960, 18 quadros de 200 ms,
 WebP animado com alpha, vindo do Figma) com o poster do primeiro quadro, com alpha, em `srcset`
 (#390), por largura com o `sizes` da peça na tela: `gabi-poster-480.webp` (~23 KB) quando a peça
-cabe em 480 px de dispositivo (ex.: 1280 × 657 em DPR 1) e `gabi-poster.webp` (~56 KB, 960 px) no resto.
+cabe em 480 px de dispositivo (ex.: 1024 × 576 em DPR 1) e `gabi-poster.webp` (~56 KB, 960 px) no resto.
+Desde a #769 a Home não tem mais o fator de 0,85, e a peça na tela é a do quadro do Figma
+(`min(870px, 45.3vw, 80.6vh)`): em 1280 × 657 com DPR 1 ela mede ~529 px (o `80.6vh`), mais que
+os 480 px do arquivo menor, e o navegador baixa o `gabi-poster.webp` de 960 (até a #769, com
+~450 px, baixava o de 480). O degrau entre 480 e 960 fica: uma variante intermediária (~600 px)
+pouparia ~30 KB só nessa faixa de janela, e é decisão de outra issue.
 O `GifPlayback` decodifica um quadro por vez com o `ImageDecoder` (sem guardar os 18 na memória);
 sem `ImageDecoder`, o próprio `<img>` toca o WebP. O `gabi.gif` saiu.
 
@@ -188,9 +193,14 @@ rótulos da Home: Best Practices 92 no laboratório e 96 na produção (PageSpee
 `img.width`, que é a caixa de layout **antes** do `transform` do home-fit, e busca o tamanho
 natural do `currentSrc` à parte. Com o DPR 1,75 arredondado para 1,5 e o fator 0,75 das imagens
 maiores que 64 px, ele pede 1,125 × a caixa sem escala (o "esperado" do relatório é 1,5 ×). Na
-tela, a Home está em escala 0,181, e cada imagem tem cerca de 3 × os pixels de que precisa.
+tela, a Home estava em escala 0,181, e cada imagem tinha cerca de 3 × os pixels de que precisa.
 
-Medido no build de fixture, Chromium do Playwright, 412 × 823 com DPR 1,75 (o celular do
+**Medidas anteriores à #769.** Os números desta seção são da #604, com o fator de 0,85 da #375.
+Desde a #769, sem o fator, a Home em 412 × 823 fica na escala ~0,214 (412 / 1920): as imagens
+saem ~18 % maiores na tela que na tabela abaixo, ainda bem abaixo do tamanho dos arquivos, e o
+falso positivo e a regra do `object-fit: contain` continuam os mesmos.
+
+Medido (na #604) no build de fixture, Chromium do Playwright, 412 × 823 com DPR 1,75 (o celular do
 Lighthouse), igual em `/` e `/en`:
 
 | Imagem servida | Na tela (`getBoundingClientRect`) | Caixa sem escala (`img.width`) | Pede o Lighthouse | Pede a tela (× 1,75) | Arquivo |

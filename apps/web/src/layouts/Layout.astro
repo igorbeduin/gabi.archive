@@ -240,6 +240,12 @@ const colorStyle = siteColorStyle(siteDocument.colors);
             pointer-events: none;
         }
 
+        // O botão da flor tem `pointer-events: auto` próprio: invisível, ele pegava o clique e o
+        // arraste no canto da Home, por cima da colagem (#769).
+        :global(.nav-menu-wrapper .nav-trigger) {
+            pointer-events: none;
+        }
+
         // Também fora do Tab e da árvore de acessibilidade, no lugar dele (#539). A casinha
         // (#707) some do mesmo jeito: na Home ela levaria à própria página.
         :global(.return-button),

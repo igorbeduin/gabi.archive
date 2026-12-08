@@ -36,6 +36,29 @@ test.describe('Home chrome first paint (no JS flash)', () => {
   });
 });
 
+test.describe('flor invisível na Home (#769)', () => {
+  for (const javaScriptEnabled of [true, false]) {
+    test(`não pega o ponteiro no canto (JS ${javaScriptEnabled ? 'ligado' : 'desligado'})`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ javaScriptEnabled, locale: 'pt-BR' });
+      const page = await context.newPage();
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      const trigger = page.locator('.nav-trigger').first();
+      await expect(page.locator('.nav-menu-wrapper')).toHaveCSS('opacity', '0');
+      // O que está no centro do botão da flor não é ele: o clique chega à Home embaixo dele.
+      const hit = await trigger.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return target !== null && el.contains(target);
+      });
+      expect(hit).toBe(false);
+      await expect(trigger).toHaveCSS('pointer-events', 'none');
+      await context.close();
+    });
+  }
+});
+
 /**
  * Bug B — cliques reais no HomeNav devem navegar.
  * Peças da colagem rodam em play mode no stage; o footer fica fora do stage.

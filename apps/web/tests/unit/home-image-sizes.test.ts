@@ -1,10 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  HOME_FIT_FACTOR,
-  homeImageSizes,
-} from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
+import { homeImageSizes } from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
 import {
   HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_SECTION_DEFAULTS,
@@ -27,7 +24,6 @@ import {
 // - o quadro: as seções padrão (`HOME_SECTION_DEFAULTS`), largura do stage × soma das alturas. A
 //   escala da Home é centrada e mede uma caixa de pelo menos esse tamanho, então nunca passa de
 //   `min(1, janela / quadro)`; o limite da caixa girada (#447) só a diminui;
-// - `HOME_FIT_FACTOR`;
 // - o `sizes` escrito no componente (literal ou `homeImageSizes(<conta>)`). A conta escrita à mão
 //   também tem de bater com a largura do SCSS, para as duas não se separarem.
 //
@@ -218,7 +214,7 @@ const ownScale = (piece: Piece) => HOME_COLLAGE_DEFAULT_ITEMS[piece.id]?.scale ?
 /** Maior largura CSS da imagem na janela `w × h` (sem o arredondamento para baixo da escala). */
 function maxCssWidth(imageWidth: number, scale: number, w: number, h: number): number {
   const fit = Math.min(1, w / frame.width, h / frame.height);
-  return imageWidth * scale * HOME_FIT_FACTOR * fit;
+  return imageWidth * scale * fit;
 }
 
 /** Janelas comuns (celular, tablet, notebook, desktop, 4K) e uma varredura de 20 em 20 px. */
@@ -287,7 +283,7 @@ describe('sizes das imagens da Home (#481)', () => {
         sizes: evaluateSizes(sizes, w, h),
         image: maxCssWidth(imageWidth, scale, w, h),
       }))
-      // Folga de 1e-6 px só para o ponto flutuante: 540 × 0,85 / 1080 dá 42,5vh exatos.
+      // Folga de 1e-6 px só para o ponto flutuante: 540 / 1080 dá 50vh exatos.
       .filter((row) => row.sizes < row.image - 1e-6);
     expect(under.slice(0, 5), `${piece.id}: sizes="${sizes}" subestima a imagem`).toEqual([]);
   });

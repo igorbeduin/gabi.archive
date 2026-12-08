@@ -2,16 +2,16 @@
 /**
  * CenterPortraitGif — retrato animado central da colagem da Home (`/images/gabi.webp`).
  * WebP animado com alpha (#29), vindo do Figma: 960 × 960, 18 quadros de 200 ms. A peça mede
- * 869,42 × 869,42 px de desenho (a camada `gif_foto` sem o giro, #375), e a Home a mostra a
- * `HOME_FIT_FACTOR` (0,85) da escala que cabe na janela: até ~739 px na tela, em 1920 × 1080. O
+ * 869,42 × 869,42 px de desenho (a camada `gif_foto` sem o giro, #375), e a Home a mostra na
+ * escala que cabe na janela, como no Figma (#769): até ~869 px na tela, em 1920 × 1080. O
  * papel ocupa ~79 % da largura do arquivo, o mesmo enquadramento do GIF do Figma.
  *
  * O poster é o primeiro quadro do mesmo arquivo, com o mesmo recorte transparente, em `srcset`
  * por largura (#390): 480 e 960 px. O `sizes` é a largura da peça na tela pela mesma conta da
- * escala, arredondada para cima (`homeImageSizes`, #546): 869,42 × 0,85 ≈ 739 px no máximo, ou
- * 869,42 × 0,85 do quadro de 1920 × 1080 do Figma (38,5vw, 68,5vh). A caixa que a escala mede é
- * pelo menos esse quadro, então a conta nunca subestima a peça. Em 1280 × 657 dá ~450 px (baixa
- * o de 480 em DPR 1). O `home-image-sizes.test.ts` (#481) refaz a conta da largura da peça
+ * escala, arredondada para cima (`homeImageSizes`, #546): 870 px no máximo, ou 869,42 px do
+ * quadro de 1920 × 1080 do Figma (45,3vw, 80,6vh). A caixa que a escala mede é pelo menos esse
+ * quadro, então a conta nunca subestima a peça. Em 1280 × 657 dá ~529 px (baixa o de 960 em
+ * DPR 1). O `home-image-sizes.test.ts` (#481) refaz a conta da largura da peça
  * (SCSS), da escala do `main` e das seções padrão e falha se este `sizes` ficar abaixo dela.
  * Composes ScrollObserver + GifPlayback internally. Home wraps only with
  * CollageEditable id=`main`.

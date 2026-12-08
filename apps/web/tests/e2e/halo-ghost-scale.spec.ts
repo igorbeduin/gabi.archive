@@ -89,10 +89,10 @@ test.describe('Ghost do menu da Home com a Home escalada (#416)', () => {
     await hideDebug(page);
   });
 
-  // Em 1920×1080 a Home fica a 85% do quadro (HOME_FIT_FACTOR, #375).
-  test('1920×1080 (escala 0,85): o ghost envolve o texto de cada item', async ({ page }) => {
+  // Em 1920×1080 a Home fica no tamanho do quadro do Figma (#769; de #375 a #769, 85% dele).
+  test('1920×1080 (escala 1): o ghost envolve o texto de cada item', async ({ page }) => {
     const { scale, items } = await measureGhosts(page, REFERENCE);
-    expect(scale).toBeCloseTo(0.85, 3);
+    expect(scale).toBe(1);
     expectWrapsHorizontally(items);
   });
 

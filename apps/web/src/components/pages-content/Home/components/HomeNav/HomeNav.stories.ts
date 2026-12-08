@@ -16,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Barra de menu da Home (`<nav class="collage__nav">`). Na Home fica numa `HomeSection` id=`nav` (`collage__nav-editor`, arraste só em Y), depois da `HomeSection` da dica (`HomeNavHint`); não é item do `CollageEditable`. O vão entre os itens vem da prop `itemGap` (`HOME_NAV_GAP_REM`, o vão de Trabalhos Selecionados a Contato, #709). Cada item leva `href` e `haloColor`. HaloTitles com `popOnHover` (lift + ghost tracejado no hover/focus do link).',
+          'Barra de menu da Home (`<nav class="collage__nav">`). Na Home fica numa `HomeSection` id=`nav` (`collage__nav-editor`, arraste só em Y), depois da `HomeSection` da dica (`HomeNavHint`); não é item do `CollageEditable`. O vão entre os itens vem da prop `itemGap` (`HOME_NAV_GAP_REM`, o vão do Figma, igual entre todos os itens, #709, #769). Cada item leva `href` e `haloColor`. HaloTitles com `popOnHover` (lift + ghost tracejado no hover/focus do link).',
       },
     },
   },
@@ -46,7 +46,7 @@ const meta = {
       description: 'Token tipográfico DynamicTitle / HaloTitle nos links do menu.',
     },
     itemGap: {
-      control: { type: 'range', min: 0, max: 4, step: 0.05 },
+      control: { type: 'range', min: 0, max: 5, step: 0.025 },
       description: 'Gap entre itens do menu em rem (`--nav-gap`).',
     },
   },

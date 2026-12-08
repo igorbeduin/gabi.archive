@@ -2,11 +2,11 @@
 @use '@gabi/styles' as *;
 
 // Dica e botões de baixo no tamanho da dica da Home na tela (#509). Na Home ela é Archivo Narrow
-// 28 px de desenho num quadro de 1920×1080 apresentado em escala: `HOME_FIT_FACTOR` (0,85) vezes a
-// maior escala ≤ 1 que cabe na janela (`home-fit.ts`). Na tela, então, 23,8 px até 1920×1080 e
+// 28 px de desenho num quadro de 1920×1080 apresentado em escala: a maior escala ≤ 1 que cabe na
+// janela (`home-fit.ts`, sem fator desde a #769). Na tela, então, 28 px até 1920×1080 e
 // proporcional à largura ou à altura abaixo disso. No celular a Home encolhe até a dica ficar
 // ilegível: aqui o piso é o `$text-xs` de antes.
-$colagens-home-hint-px: 28 * 0.85;
+$colagens-home-hint-px: 28;
 $colagens-hint-size: max(
   #{$text-xs},
   min(

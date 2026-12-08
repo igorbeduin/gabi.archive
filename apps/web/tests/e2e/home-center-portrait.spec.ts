@@ -103,9 +103,15 @@ test.describe('Retrato central da Home (#29)', () => {
     });
   }
 
-  /** Qual poster o `srcset` por largura escolhe (#390), com o `sizes` da largura da peça na tela. */
+  /**
+   * Qual poster o `srcset` por largura escolhe (#390), com o `sizes` da largura da peça na tela.
+   * Desde a #769 (sem o fator de 0,85) a peça em 1280 × 657 mede ~529 px (`80.6vh`), mais que os
+   * 480 px do arquivo menor: o navegador pega o de 960. O de 480 vale até a peça caber nele, como
+   * em 1024 × 576 (~464 px).
+   */
   const posterCases = [
-    { dpr: 1, viewport: { width: 1280, height: 657 }, file: 'gabi-poster-480.webp', natural: 480 },
+    { dpr: 1, viewport: { width: 1024, height: 576 }, file: 'gabi-poster-480.webp', natural: 480 },
+    { dpr: 1, viewport: { width: 1280, height: 657 }, file: 'gabi-poster.webp', natural: 960 },
     { dpr: 1, viewport: { width: 1920, height: 1080 }, file: 'gabi-poster.webp', natural: 960 },
     { dpr: 2, viewport: { width: 1280, height: 657 }, file: 'gabi-poster.webp', natural: 960 },
   ];

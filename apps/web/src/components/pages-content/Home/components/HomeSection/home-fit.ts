@@ -1,17 +1,18 @@
 /**
  * Escala de apresentação da Home (#330): o conjunto colagem + dica + menu tem tamanho fixo em px
  * "de desenho" (`HOME_SECTION_DEFAULTS` ou o layout salvo). No desktop, o `.home-shell` é sempre
- * apresentado em escala (transform em torno do centro): a maior escala ≤ 1 que cabe na janela,
- * vezes `HOME_FIT_FACTOR` (#375). No celular vale a mesma escala (#312): a composição encolhe até
- * caber inteira na tela, com o menu e a dica dentro dela.
+ * apresentado em escala (transform em torno do centro): a maior escala ≤ 1 que cabe na janela, sem
+ * fator, como no Figma (#769; de #375 a #769 era 85% dela). No celular vale a mesma escala
+ * (#312): a composição encolhe até caber inteira na tela, com o menu e a dica dentro dela.
  * O layout salvo não muda: a escala é só de apresentação.
  */
 
 /**
- * Fração da escala que cabe na janela usada na apresentação (#375): o dono escolheu ver a
- * composição do Figma a 85% do tamanho que caberia, em qualquer tela, centrada.
+ * Quanto a caixa girada das peças (`turned`) pode passar da janela, em px de desenho, sem encolher a
+ * Home (#769): no quadro do Figma, o retrato girado 5,25° passa 7,05 px do topo, e o quadro o
+ * corta. Quem passa disso (uma peça girada ou levada à borda no modo de edição, #447) cabe inteira.
  */
-export const HOME_FIT_FACTOR = 0.85;
+export const HOME_TURNED_SLACK = 8;
 
 /** Quadro do Figma da Home, em px de desenho (#352): as seções somam pelo menos este tamanho. */
 export const HOME_FRAME = { width: 1920, height: 1080 } as const;
@@ -19,7 +20,7 @@ export const HOME_FRAME = { width: 1920, height: 1080 } as const;
 /**
  * `sizes` de uma imagem da Home com `width` px de desenho (#546; a mesma conta do retrato, #390):
  * a largura na tela com a escala de apresentação. A caixa que a escala mede é pelo menos o
- * `HOME_FRAME`, então a peça nunca passa de `width × HOME_FIT_FACTOR × min(1, janela / quadro)`,
+ * `HOME_FRAME`, então a peça nunca passa de `width × min(1, janela / quadro)`,
  * e a conta, arredondada para cima, nunca subestima a peça. Sem isso, o `sizes` em px de desenho
  * faria o celular, onde a Home encolhe, baixar a variante de 2x.
  *
@@ -31,19 +32,18 @@ export const HOME_FRAME = { width: 1920, height: 1080 } as const;
  * `width` passado é a largura da peça no SCSS e que o `sizes` cobre a peça com a escala padrão dela.
  */
 export function homeImageSizes(width: number): string {
-  const max = width * HOME_FIT_FACTOR;
+  const max = width;
   const up = (value: number) => Math.ceil(value * 10 - 1e-9) / 10;
   const vw = up((max / HOME_FRAME.width) * 100);
   const vh = up((max / HOME_FRAME.height) * 100);
   return `min(${Math.ceil(max)}px, ${vw}vw, ${vh}vh)`;
 }
 
-/** Escala de apresentação a partir da escala que cabe (`computeHomeFitScale`), em milésimos. */
-export function presentHomeScale(fit: number): number {
-  return Math.floor(fit * HOME_FIT_FACTOR * 1000 + 1e-9) / 1000;
-}
-
-/** Variável CSS com a escala aplicada, lida pelo drag das seções e da colagem. */
+/**
+ * Variável CSS com a escala aplicada, lida pelo drag das seções e da colagem. Sempre escrita depois
+ * do ajuste, também com escala 1 (#769: em 1920 × 1080 a Home fica em 1, e quem lê a variável sabe
+ * que o ajuste já rodou); o `transform` só entra abaixo de 1.
+ */
 export const HOME_SCALE_VAR = '--home-scale';
 
 export type HomeFitBox = { top: number; bottom: number; left: number; right: number };
@@ -72,12 +72,13 @@ export function computeHomeFitScale(content: HomeFitBox, width: number, height: 
 }
 
 /**
- * Escala aplicada na Home: a que cabe vezes o fator (`presentHomeScale`), limitada pela escala que
- * põe a caixa girada das peças (`turned`) dentro da janela inteira, sem o fator (#447). O giro não
- * entra na conta do fator, para não mudar a escala 0,85 aprovada na #375 (o retrato do quadro do
- * Figma passa uns 7 px da borda, dentro da folga); mas uma peça grande levada à borda e girada no
- * modo de edição passaria da janela, e o limite a traz de volta. Sem peças, `turned` fica vazia
- * (±Infinity), cabe com escala 1 e não limita nada.
+ * Escala aplicada na Home: a que cabe (`content`), como no Figma (#769). A caixa girada das peças
+ * (`turned`, #447) pode passar da janela até `HOME_TURNED_SLACK` px de desenho, como o retrato do
+ * quadro do Figma; se passa disso (uma peça grande levada à borda e girada no modo de edição), a
+ * escala a põe inteira na janela. Sem peças, `turned` fica vazia (±Infinity), cabe com escala 1 e
+ * não limita nada.
+ *
+ * O script inline de `Home.astro` repete esta conta para a primeira pintura: mudou aqui, mude lá.
  */
 export function homeScaleFor(
   content: HomeFitBox,
@@ -85,10 +86,18 @@ export function homeScaleFor(
   width: number,
   height: number
 ): number {
-  return Math.min(
-    presentHomeScale(computeHomeFitScale(content, width, height)),
-    computeHomeFitScale(turned, width, height)
-  );
+  const scale = computeHomeFitScale(content, width, height);
+  const slack = HOME_TURNED_SLACK;
+  const loose = {
+    top: turned.top + slack,
+    bottom: turned.bottom - slack,
+    left: turned.left + slack,
+    right: turned.right - slack,
+  };
+  if (computeHomeFitScale(loose, width, height) >= scale) {
+    return scale;
+  }
+  return Math.min(scale, computeHomeFitScale(turned, width, height));
 }
 
 /** Escala atual da Home para um elemento dentro dela (1 fora da Home ou sem escala). */
@@ -133,10 +142,10 @@ function pieceGrowth(visual: HTMLElement): { grow: number; ox: number; oy: numbe
  * caber na janela. A caixa de tela da peça volta às coordenadas do shell sem escala
  * (`(tela - borda do shell) / escala`) e cresce pela escala própria da peça em torno da origem do
  * transform dela (o chaveiro pende do topo). A rotação fica de fora de propósito: no quadro do
- * Figma o retrato girado passa uns px da borda, e contá-la mudaria a escala aprovada na #375.
+ * Figma o retrato girado passa uns px da borda, e contá-la encolheria o quadro do Figma (#769).
  *
  * `turned`: as peças com o giro (#447), a caixa de tela do `.collage-editable__visual`, que já
- * conta o `rotate(...) scale(...)` dele; entra na escala sem o fator (`homeScaleFor`).
+ * conta o `rotate(...) scale(...)` dele; entra na escala com a folga `HOME_TURNED_SLACK` (`homeScaleFor`).
  *
  * O script inline de `Home.astro` repete esta conta para a primeira pintura (#332, #447): mudou
  * aqui, mude lá (o E2E `home-fit.spec.ts` confere que os dois dão a mesma escala).
@@ -193,11 +202,10 @@ function measureContent(shell: HTMLElement): [content: HomeFitBox, turned: HomeF
 export function fitHome(shell: HTMLElement): number {
   const boxes = measureContent(shell);
   const scale = boxes ? homeScaleFor(...boxes, shell.clientWidth, shell.clientHeight) : 1;
+  shell.style.setProperty(HOME_SCALE_VAR, String(scale));
   if (scale < 1) {
-    shell.style.setProperty(HOME_SCALE_VAR, String(scale));
     shell.style.transform = `scale(${scale})`;
   } else {
-    shell.style.removeProperty(HOME_SCALE_VAR);
     shell.style.removeProperty('transform');
   }
   shell.dataset.homeScale = String(scale);

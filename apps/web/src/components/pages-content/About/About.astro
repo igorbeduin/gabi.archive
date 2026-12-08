@@ -23,6 +23,9 @@ const { about } = localizeDocument(Astro.props.site, Astro.locals.locale);
 const fallbacks = localeFallbacks(Astro.props.site, Astro.locals.locale, SITE_LOCALIZED_PATHS);
 const langAt = (path: string) => fallbackLang(fallbacks.has(path));
 const t = ui(Astro.locals.locale);
+// "Estudos / Trabalhos" (#773): no Figma, "rabalhos" começa sob o T encavalado. O W de "Work" é
+// largo e cobriria "ork"; em inglês, o resto da palavra começa logo depois da inicial.
+const workRestAfterInitial = Astro.locals.locale === 'en';
 ---
 
 <section class="about-panel" tabindex="0">
@@ -79,7 +82,10 @@ const t = ui(Astro.locals.locale);
         text={t.about.work}
         tag="h2"
         size="2xl"
-        class="about-panel__heading about-panel__heading--stacked"
+        class:list={[
+          'about-panel__heading about-panel__heading--stacked',
+          { 'about-panel__heading--rest-after': workRestAfterInitial },
+        ]}
       />
       <ul class="about-panel__jobs">
         {about.trajectory.map((job, index) => (
@@ -173,9 +179,52 @@ const t = ui(Astro.locals.locale);
       gap: 2rem;
     }
 
-    // O título vem do DynamicTitle, fora do escopo deste componente: `:global`.
+    // As duas linhas de "Estudos / Trabalhos" ficam coladas (o degrau vem da altura de cada
+    // título, abaixo); o espaço até a trajetória fica no `&__jobs` (#773).
+    &__trajectory {
+      gap: 0;
+    }
+
+    // "Estudos / Trabalhos" como no Figma (#773): a inicial pixelada da segunda palavra fica
+    // encavalada entre as duas linhas, em cima do fim da primeira palavra, e o resto da palavra
+    // ("rabalhos") começa na linha de baixo, sob a inicial. Medidas do quadro (títulos de 48 px),
+    // em `em` para valerem em toda largura. O título vem do DynamicTitle, fora do escopo deste
+    // componente: `:global`.
+    // As duas linhas a 54 px (1,125em) uma da outra.
+    &__trajectory :global(.about-panel__heading) {
+      font-size: $text-2xl;
+      height: 1.125em;
+    }
+
     & :global(.about-panel__heading--stacked) {
-      margin-left: 1.35em;
+      position: relative;
+    }
+
+    & :global(.about-panel__heading--stacked .dynamic-title__display) {
+      // 108 px depois do início de "Estudos".
+      margin-left: 2.25em;
+    }
+
+    & :global(.about-panel__heading--stacked .dynamic-title__pixel) {
+      position: absolute;
+      // 128 px depois do início de "Estudos", 10 px acima do resto da palavra.
+      top: -0.21em;
+      left: 2.667em;
+      margin-right: 0;
+    }
+
+    // Em inglês, a inicial fica no fluxo, no mesmo lugar, e o resto vem logo depois dela.
+    & :global(.about-panel__heading--rest-after .dynamic-title__pixel) {
+      position: relative;
+      // 10 px acima do resto da palavra, descontado o degrau da linha de base.
+      top: -0.3125em;
+      left: auto;
+      margin-left: 2.667em;
+      margin-right: -0.04em;
+    }
+
+    & :global(.about-panel__heading--rest-after .dynamic-title__display) {
+      margin-left: 0;
     }
 
     &__list,
@@ -196,6 +245,7 @@ const t = ui(Astro.locals.locale);
       flex-direction: column;
       // Uma linha em branco entre os itens.
       gap: 1em;
+      margin-top: 0.75rem;
       line-height: 1;
     }
 
@@ -243,14 +293,32 @@ const t = ui(Astro.locals.locale);
 
       // Largura de ~497 px no Figma, com a Archivo Narrow (#351). O `max-width`
       // deixa o bloco crescer até perto de Clientes para manter as quebras de
-      // linha do texto em vez de criar outras.
+      // linha do texto em vez de criar outras. Tinta em x 235 e y 347, com uma
+      // linha em branco (38 px) entre os parágrafos (#773).
       &__manifesto {
-        left: frame-x(299);
-        top: figma-u(321);
+        left: frame-x(235);
+        top: figma-u(338);
+        gap: figma-u(38);
         width: max-content;
         min-width: figma-u(497);
         max-width: figma-u(655);
         font-size: figma-u(28);
+      }
+
+      // Degrau do Figma (#773): tinta em x 270, 360 e 509 no print; o texto começa em
+      // x 270, 359 e 508 (o que o E2E mede), a partir do bloco em 235.
+      &__stagger-line {
+        &:nth-child(1) {
+          padding-left: figma-u(35);
+        }
+
+        &:nth-child(2) {
+          padding-left: figma-u(124);
+        }
+
+        &:nth-child(3) {
+          padding-left: figma-u(273);
+        }
       }
 
       &__clients,
@@ -259,28 +327,32 @@ const t = ui(Astro.locals.locale);
         gap: 0;
       }
 
+      // Colunas e títulos no x e no y do print do Figma de 2026-12-08 (#773):
+      // tinta de Clientes em x 911, de Branding em x 1428 e de Estudos em
+      // x 1422; títulos com a tinta em y ~132 e ~443.
       &__clients {
-        left: frame-x(974);
-        top: figma-u(100);
+        left: frame-x(911);
+        top: figma-u(137);
         width: figma-u(461);
       }
 
       &__branding {
-        left: frame-x(1495);
-        top: figma-u(100);
+        left: frame-x(1431);
+        top: figma-u(137);
       }
 
       &__trajectory {
-        left: frame-x(1486);
-        top: figma-u(405);
+        left: frame-x(1422);
+        top: figma-u(442);
       }
 
       // Títulos de 48 px; a altura de cada um leva a linha seguinte ao y do
-      // Figma (lista em y 188, "Trabalhos" em y 457, trajetória em y 561).
+      // Figma (listas em y 205, "rabalhos" em y 496, trajetória em y 578): o
+      // espaço título → lista do Figma, menor que o de antes (#773).
       & :global(.about-panel__heading) {
         display: flex;
         margin: 0;
-        height: figma-u(88);
+        height: figma-u(68);
       }
 
       & :global(.about-panel__heading .dynamic-title__pixel),
@@ -289,12 +361,11 @@ const t = ui(Astro.locals.locale);
       }
 
       &__trajectory :global(.about-panel__heading) {
-        height: figma-u(52);
+        height: figma-u(54);
       }
 
       &__trajectory :global(.about-panel__heading--stacked) {
-        height: figma-u(104);
-        margin-left: figma-u(65);
+        height: figma-u(82);
       }
 
       &__list,
@@ -302,8 +373,15 @@ const t = ui(Astro.locals.locale);
         font-size: figma-u(24);
       }
 
+      // No quadro, a altura de "Trabalhos" já leva a trajetória ao y do Figma.
+      &__trajectory &__jobs {
+        margin-top: 0;
+      }
+
+      // Uma linha a cada 34 px, como no Figma (#773).
       &__clients &__list {
         margin-left: figma-u(4);
+        line-height: figma-u(34);
       }
 
       // Mais clientes do que cabem em uma coluna antes do rodapé: duas colunas
@@ -331,12 +409,12 @@ const t = ui(Astro.locals.locale);
         margin-left: figma-u(9);
       }
 
-      // Texto em y ~1011 no quadro com a Archivo Narrow (#351): 31 px da borda de
-      // baixo, com a linha de 38 px.
+      // Texto em y ~1015 no quadro com a Archivo Narrow (#351, tinta em y 1024
+      // no print do Figma, #773): 27 px da borda de baixo, com a linha de 38 px.
       &__footer {
         left: figma-u(37);
         right: figma-u(37);
-        bottom: figma-u(31);
+        bottom: figma-u(27);
         font-size: figma-u(28);
       }
     }

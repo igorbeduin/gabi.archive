@@ -3,11 +3,14 @@ import { ABOUT_CLIENTS_MAX, CLIENTS_ONE_COLUMN_MAX } from '../../src/lib/about-c
 import { expect, test } from './fixtures/test';
 
 /**
- * Layout do "Sobre mim" como no Figma (tela `SOBREMIM`, nó `1:176`, #353). As medidas são as da
- * issue, em px num quadro de 1920 × 1080, com a tolerância de ~10 px do aceite.
+ * Layout do "Sobre mim" como no Figma (tela `SOBREMIM`, nó `1:176`, #353), num quadro de 1920 × 1080.
+ * #773: posições, espaço título → lista e "Estudos / Trabalhos" medidos no print do Figma de
+ * 2026-12-08, com a tolerância de ±8 px do aceite. O print dá a tinta das letras; os números abaixo
+ * são as caixas dos elementos, com a diferença tinta → caixa medida no build (ex.: a tinta da lista
+ * começa ~9 px abaixo da caixa do item).
  */
 
-const TOLERANCE = 10;
+const TOLERANCE = 8;
 
 /**
  * Folga mínima entre o fim da lista de Clientes e o texto do rodapé (~24 px, decisão do dono na
@@ -15,21 +18,32 @@ const TOLERANCE = 10;
  */
 const FOOTER_CLEARANCE = 24;
 
-async function topLeft(locator: Locator): Promise<{ x: number; y: number }> {
+type Box = { x: number; y: number; width: number; height: number };
+
+async function boxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox();
   if (!box) {
     throw new Error('elemento sem caixa');
   }
-  return { x: box.x, y: box.y };
+  return box;
 }
 
 async function expectAt(locator: Locator, x: number, y: number): Promise<void> {
-  const box = await topLeft(locator);
+  const box = await boxOf(locator);
   expect(Math.abs(box.x - x), `x de ${box.x} para ${x}`).toBeLessThanOrEqual(TOLERANCE);
   expect(Math.abs(box.y - y), `y de ${box.y} para ${y}`).toBeLessThanOrEqual(TOLERANCE);
 }
 
-test.describe('Sobre mim como no Figma (#353)', () => {
+/** x em que começa o texto de um elemento (o recuo por `padding` não conta como texto). */
+async function textLeft(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().left;
+  });
+}
+
+test.describe('Sobre mim como no Figma (#353, #773)', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
   test.beforeEach(({ isMobile }) => {
@@ -38,34 +52,69 @@ test.describe('Sobre mim como no Figma (#353)', () => {
 
   test('blocos nas posições e tamanhos do Figma, sem linha divisória', async ({ page }) => {
     await page.goto('/about');
+    await page.evaluate(() => document.fonts.ready);
 
+    // Bloco da esquerda: tinta em x 235 e y 347 no Figma; uma linha em branco (38 px) entre os
+    // parágrafos; o degrau de "Aprecio muito / experimentar novas / formas de criar." com a tinta
+    // em x 270, 360 e 509.
     const manifesto = page.locator('.about-panel__manifesto');
-    await expectAt(manifesto, 299, 321);
+    await expectAt(manifesto, 235, 338);
     await expect(manifesto).toHaveCSS('font-size', '28px');
+    const blocks = page.locator('.about-panel__block');
+    await expectAt(blocks.nth(1), 235, 452);
+    await expectAt(blocks.nth(2), 235, 604);
+    const staggerLines = page.locator('.about-panel__stagger-line');
+    for (const [index, x] of [270, 359, 508].entries()) {
+      const left = await textLeft(staggerLines.nth(index));
+      expect(Math.abs(left - x), `degrau ${index + 1}: x de ${left} para ${x}`).toBeLessThanOrEqual(
+        TOLERANCE
+      );
+    }
     const clients = page.locator('.about-panel__clients');
     // Sem invadir a coluna de Clientes.
-    const manifestoBox = await manifesto.boundingBox();
-    expect((manifestoBox?.x ?? 0) + (manifestoBox?.width ?? 0)).toBeLessThan(974);
-    await expectAt(clients.locator('.dynamic-title'), 974, 100);
+    const manifestoBox = await boxOf(manifesto);
+    expect(manifestoBox.x + manifestoBox.width).toBeLessThan(911);
+
+    // Clientes: título com a tinta em x 911 e y 132, lista em y 214.
+    const clientsTitle = clients.locator('.dynamic-title');
+    await expectAt(clientsTitle, 911, 137);
     await expect(clients.locator('.dynamic-title__display')).toHaveCSS('font-size', '48px');
-    await expectAt(clients.locator('li').first(), 978, 188);
+    await expectAt(clients.locator('li').first(), 914, 205);
     await expect(clients.locator('.about-panel__list')).toHaveCSS('font-size', '24px');
 
+    // Branding: título com a tinta em x 1428 e y 135, lista em y 213.
     const branding = page.locator('.about-panel__branding');
-    await expectAt(branding.locator('.dynamic-title'), 1495, 100);
-    await expectAt(branding.locator('li').first(), 1495, 188);
+    await expectAt(branding.locator('.dynamic-title'), 1431, 137);
+    await expectAt(branding.locator('li').first(), 1431, 205);
 
-    // "Estudos / Trabalhos" em duas linhas, em degrau.
-    const titles = page.locator('.about-panel__trajectory .dynamic-title');
-    await expectAt(titles.nth(0), 1486, 405);
-    await expectAt(titles.nth(1), 1551, 457);
+    // Espaço título → lista. No print do Figma, ~35 px da base do título à tinta da lista (antes,
+    // ~55 px). Em caixas, isso dá 20 px do fim do título ao primeiro item, que sai da altura do
+    // título no CSS (`figma-u(68)`): esta conta guarda contra uma regressão nessa altura, mesmo que
+    // as posições acima ainda caibam na tolerância.
+    for (const column of [clients, branding]) {
+      const title = await boxOf(column.locator('.dynamic-title__display'));
+      const item = await boxOf(column.locator('li').first());
+      expect(Math.abs(item.y - (title.y + title.height) - 20)).toBeLessThanOrEqual(4);
+    }
+
+    // "Estudos / Trabalhos": Estudos com a tinta em x 1422 e y 443; "rabalhos" com a tinta em
+    // x 1531 e y 502; o T pixelado em x 1550 e y 474; a trajetória com a tinta em y 582.
+    const trajectory = page.locator('.about-panel__trajectory');
+    const titles = trajectory.locator('.dynamic-title');
+    await expectAt(titles.nth(0), 1422, 442);
+    await expectAt(titles.nth(1).locator('.dynamic-title__display'), 1530, 496);
+    await expectAt(titles.nth(1).locator('.dynamic-title__pixel'), 1550, 486);
     const jobs = page.locator('.about-panel__jobs');
-    await expectAt(jobs.locator('li').first(), 1495, 561);
+    await expectAt(jobs.locator('li').first(), 1431, 578);
+    const work = await boxOf(titles.nth(1).locator('.dynamic-title__display'));
+    const firstJob = await boxOf(jobs.locator('li').first());
+    expect(Math.abs(firstJob.y - (work.y + work.height) - 34)).toBeLessThanOrEqual(4);
     await expect(jobs).toHaveCSS('font-size', '24px');
     await expect(jobs.locator('.about-panel__job-title').first()).toHaveCSS('font-weight', '700');
 
+    // Rodapé com a tinta em y 1024 no Figma.
     const footer = page.locator('.about-panel__footer');
-    await expectAt(footer.locator('> *').first(), 37, 1011);
+    await expectAt(footer.locator('> *').first(), 37, 1015);
     await expect(footer).toHaveCSS('font-size', '28px');
 
     await expect(page.locator('.about-panel__rule')).toHaveCount(0);
@@ -143,9 +192,9 @@ test.describe('Sobre mim como no Figma (#353)', () => {
       const twoColumns = await layout();
       expect(twoColumns.columns).toBe(2);
       expect(twoColumns.bottom).toBeLessThan(await footerTop());
-      // As duas colunas ficam na largura da coluna de Clientes (até antes de Branding, x 1495).
+      // As duas colunas ficam na largura da coluna de Clientes (até antes de Branding, x 1431).
       const listBox = await clients.locator('ul').boundingBox();
-      expect((listBox?.x ?? 0) + (listBox?.width ?? 0)).toBeLessThanOrEqual(1435 + TOLERANCE);
+      expect((listBox?.x ?? 0) + (listBox?.width ?? 0)).toBeLessThan(1431);
 
       // Nome que quebra: as linhas de continuação começam à direita da primeira (recuo de
       // 1em = 24 px), para não parecerem outro cliente.
@@ -205,4 +254,99 @@ test.describe('Sobre mim como no Figma (#353)', () => {
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCSS('filter', 'none');
   });
+});
+
+/**
+ * #773: no Figma, a inicial pixelada da segunda palavra ("T" de "Trabalhos"; em EN, "W" de "Work")
+ * fica encavalada entre as duas linhas: sobe sobre a linha de cima, em cima do fim da primeira
+ * palavra, e o resto da palavra ("rabalhos") começa na linha de baixo, sob a inicial. Em EN, o resto
+ * ("ork") começa logo depois do W, que é largo. Antes, a palavra vinha inteira e limpa na linha de
+ * baixo.
+ */
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 390, height: 844 },
+]) {
+  for (const path of ['/about', '/en/about']) {
+    test(`#773 inicial da segunda palavra encavalada em ${path} (${viewport.width} px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const titles = page.locator('.about-panel__trajectory .dynamic-title');
+      const first = await boxOf(titles.nth(0).locator('.dynamic-title__display'));
+      const initial = await boxOf(titles.nth(1).locator('.dynamic-title__pixel'));
+      const rest = await boxOf(titles.nth(1).locator('.dynamic-title__display'));
+      const fontSize = await titles
+        .nth(1)
+        .locator('.dynamic-title__pixel')
+        .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+
+      // No quadro do Figma, a inicial (T ou W) na mesma caixa, em x 1550 e y 486, e o resto da
+      // palavra na linha de baixo, em y 496: prova o `top` da inicial nos dois idiomas.
+      if (viewport.width === 1920) {
+        await expectAt(titles.nth(1).locator('.dynamic-title__pixel'), 1550, 486);
+        expect(Math.abs(rest.y - 496), `y do resto: ${rest.y} para 496`).toBeLessThanOrEqual(
+          TOLERANCE
+        );
+      }
+
+      // A inicial sobe: fica pelo menos 0,15em acima do resto da palavra (no Figma, 10 px de 48)...
+      expect(initial.y, 'a inicial sobe acima do resto da palavra').toBeLessThanOrEqual(
+        rest.y - 0.15 * fontSize
+      );
+      // ...e entra na linha da primeira palavra...
+      expect(initial.y, 'a inicial sobe sobre a primeira linha').toBeLessThan(
+        first.y + first.height
+      );
+      // ...em cima do fim dela...
+      expect(initial.x, 'a inicial começa antes do fim da primeira palavra').toBeLessThan(
+        first.x + first.width
+      );
+      expect(
+        initial.x + initial.width,
+        'a inicial passa do fim da primeira palavra'
+      ).toBeGreaterThan(first.x + first.width);
+      // ...e o resto da palavra fica na linha de baixo.
+      expect(rest.y, 'o resto da palavra fica na linha de baixo').toBeGreaterThanOrEqual(
+        first.y + first.height - 1
+      );
+      if (path === '/about') {
+        // "rabalhos" começa sob o T, como no Figma, e passa dele.
+        expect(rest.x, 'o resto começa sob a inicial').toBeLessThan(initial.x);
+        expect(rest.x + rest.width, 'o resto passa da inicial').toBeGreaterThan(
+          initial.x + initial.width
+        );
+      } else {
+        // O W de "Work" é largo e cobriria "ork": o resto começa logo depois dele.
+        const gap = rest.x - (initial.x + initial.width);
+        expect(Math.abs(gap), 'o resto começa logo depois da inicial').toBeLessThanOrEqual(4);
+      }
+    });
+  }
+}
+
+test('#773 sem rolagem lateral em 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const path of ['/about', '/en/about']) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const overflow = await page.evaluate(() => {
+      const panel = document.querySelector('.about-panel');
+      const right = Math.max(
+        ...[...document.querySelectorAll('.about-panel *')].map(
+          (element) => element.getBoundingClientRect().right
+        )
+      );
+      return {
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        panel: panel ? panel.scrollWidth - panel.clientWidth : Number.NaN,
+        right,
+      };
+    });
+    expect(overflow.page, `${path}: rolagem lateral da página`).toBeLessThanOrEqual(0);
+    expect(overflow.panel, `${path}: rolagem lateral do painel`).toBeLessThanOrEqual(0);
+    expect(overflow.right, `${path}: nada passa da borda direita`).toBeLessThanOrEqual(320);
+  }
 });

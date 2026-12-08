@@ -62,6 +62,10 @@ const { caseData, fallbacks = new Set<string>(), listEntries } = Astro.props;
       flex-direction: column;
       gap: $showcase-media-gap;
       width: 100%;
+      // Contêiner das medidas do Figma em `cqw` (#777): a largura útil da coluna, sem a barra de
+      // rolagem clássica (Chrome de Linux e Windows), que o `100vw` contaria. Nada dentro dele é
+      // `fixed` nem `sticky`.
+      container-type: inline-size;
     }
   }
 </style>

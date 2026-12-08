@@ -68,8 +68,8 @@ export function localize<T>(value: Localized<T>, locale: Locale): T {
 /**
  * Whether `localize(value, locale)` shows Portuguese on a page in another locale (#758): `en`
  * absent or empty, or a plain value, which ADR 013 reads as Portuguese only. The content does not
- * change; the page only marks that text with `lang="pt-BR"`, so hyphenation and screen readers
- * follow Portuguese (WCAG 3.1.2). An empty value shows nothing and is never a fallback.
+ * change; the page only marks that text with `lang="pt-BR"`, so screen readers follow
+ * Portuguese (WCAG 3.1.2). An empty value shows nothing and is never a fallback.
  */
 export function isLocaleFallback(
   value: Localized<unknown> | null | undefined,

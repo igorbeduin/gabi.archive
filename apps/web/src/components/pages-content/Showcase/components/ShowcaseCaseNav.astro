@@ -79,9 +79,10 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
   //   inteira, 430 px para 1920) e outros ~65 da moldura ao fim da página. O vão da coluna
   //   (`$showcase-media-gap`, ADR 019) entra nesses 65 de cima.
   //
-  // `--u` aqui é a largura (100vw / 1920), não o `figma-frame` (a menor razão entre largura e
-  // altura): a página do case é um quadro de 1920 de largura e altura livre, e as mídias e o vão
-  // acompanham só a largura.
+  // `--u` aqui é a largura da coluna do case (100cqw / 1920; o contêiner é
+  // `.showcase-layout__items`), não o `figma-frame` (a menor razão entre largura e altura): a
+  // página do case é um quadro de 1920 de largura e altura livre, e as mídias e o vão acompanham só
+  // a largura. `cqw`, não `vw` (#777): a barra de rolagem clássica fica fora da conta.
 
   .showcase-case-nav {
     padding: 1.5rem $gutter 2.5rem;
@@ -132,7 +133,7 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
 
   @media (min-width: #{$bp-desktop + 1px}) {
     .showcase-case-nav {
-      --u: calc(100vw / 1920);
+      --u: calc(100cqw / 1920);
       padding: calc(#{figma-u(65)} - #{$showcase-media-gap}) figma-u(65) figma-u(65) figma-u(55);
       font-size: figma-u(62);
     }

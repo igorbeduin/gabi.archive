@@ -54,7 +54,7 @@ Decisão do dono: o alt de toda imagem de conteúdo é o **título** do que ela 
 
 ## Atualização 07/12/2026 — o texto que cai no PT sai com `lang="pt-BR"` (#758)
 
-Na página EN, um campo sem tradução mostra o PT, mas a página inteira é `lang="en"`: o navegador hifenizava o português pelas regras do inglês (o texto justificado do case, #723) e o leitor de tela o lia com a pronúncia do inglês (WCAG 3.1.2, citado na issue). O conteúdo não muda; só a marcação:
+Na página EN, um campo sem tradução mostra o PT, mas a página inteira é `lang="en"`: o navegador hifenizava o português pelas regras do inglês (o texto justificado do case, #723) e o leitor de tela o lia com a pronúncia do inglês (WCAG 3.1.2, citado na issue) (a hifenização saiu na #777; o `lang` fica pelo leitor de tela). O conteúdo não muda; só a marcação:
 
 - **Detecção:** `isLocaleFallback(value, locale)` diz se um campo cai no PT num idioma que não é o `pt` (EN ausente ou vazio, ou o valor antigo, que vale como PT; campo vazio não mostra nada e não conta). `localeFallbacks(doc, locale, paths)` devolve os caminhos com índice real (`media.3.text`, `about.clients.0`) dos campos do documento que caem no PT; por isso precisa do mapa `*_LOCALIZED_PATHS`, como a migração. O `localizeDocument` segue igual.
 - **Marcação:** o elemento que mostra o campo recebe `lang="pt-BR"` (`fallbackLang` em `apps/web/src/lib/i18n.ts`); um campo traduzido sai sem `lang` próprio e segue o `<html lang>`. Vale para o título e os parágrafos dos blocos de texto do case (ficha técnica incluída) e o `<h1>` do case, as linhas do manifesto e as listas e o rodapé do `/about`, os rótulos de contato do admin na `/contato`, e o título e a descrição da peça no Acervo (na etiqueta e no Lightbox, que troca o `lang` a cada peça).

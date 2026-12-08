@@ -1,16 +1,14 @@
 ---
 /**
- * Bloco de texto entre as mídias do case (#348, ADR 017, ADR 019). Como no Figma:
- * texto justificado numa caixa de 1400 px numa tela de 1920 (margem esquerda de
- * ~253 px), sobre o fundo da página (#723). A última linha de cada parágrafo, e cada
- * linha da ficha técnica que termina em quebra, fica à esquerda. A hifenização segue o
- * idioma do texto (o `<html lang>`, pt-BR ou en; o `lang="pt-BR"` do título ou dos
- * parágrafos que caíram no português na página EN, #758) e evita os rios de espaço do
- * justificado no celular;
- * só os parágrafos hifenizam (o título, em caixa alta, não), e o Safari 16 recebe o
- * `-webkit-hyphens` (#704, ver o `@supports` abaixo). O `text-wrap: pretty` é
- * progressivo: equilibra as últimas linhas onde o navegador o aceita, e os outros o
- * ignoram.
+ * Bloco de texto entre as mídias do case (#348, ADR 017, ADR 019). Como no Figma
+ * (`s2studio`, #723, #777): texto justificado numa caixa de 1400 px numa tela de 1920 (margem
+ * esquerda de ~253 px), sobre o fundo da página, com letra de 32, passo de 43 entre linhas,
+ * espaçamento normal entre letras e uma linha em branco entre parágrafos, na escala da largura
+ * da coluna (`figma-u`, como a navegação do fim do case). A ficha técnica usa a mesma letra, com
+ * o título (sem o +5% de antes) colado na primeira linha. A última linha de cada parágrafo, e
+ * cada linha da ficha técnica que termina em quebra, fica à esquerda. Sem hifenização (escolha
+ * do dono na #777, seguindo o Figma): no celular, o justificado pode abrir vãos maiores em linhas
+ * curtas.
  * É um item da coluna do case, com a altura do próprio texto: não rola por dentro
  * (ADR 019). Linha em branco separa parágrafos; o texto vem do banco e só é
  * escapado pelo Astro (nunca HTML).
@@ -38,19 +36,22 @@ const paragraphs = text
 <style lang="scss">
   @use '@gabi/styles' as *;
 
+  // Medidas do Figma em px do quadro de 1920 (#777), conferidas na tinta do print do `s2studio`:
+  // tinta de ~28 por linha (letra de 32 na Archivo Narrow), passo de 43, coluna de 253 a 1653 e
+  // as mesmas quebras de linha com o espaçamento normal. `--u` é a largura da coluna do case
+  // (`100cqw / 1920`, o contêiner é `.showcase-layout__items`), como em `ShowcaseCaseNav`: a
+  // página do case é um quadro de 1920 de largura e altura livre. Com `100vw`, a barra de rolagem
+  // clássica estreitava a coluna (em %) sem encolher a letra, e as quebras mudavam.
   .showcase-text {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25em;
+    --u: calc(100cqw / 1920);
     width: $showcase-text-width;
     margin-left: $showcase-text-left;
     margin-right: auto;
     padding-block: clamp(1rem, 6vh, 4rem);
     color: $color-text-dark;
-    font-size: clamp(1rem, 1.25vw, 1.5rem);
-    line-height: 1.5;
+    font-size: max(1rem, #{figma-u(32)});
+    line-height: calc(43 / 32);
     text-align: justify;
-    text-wrap: pretty;
 
     @media (max-width: $bp-tablet) {
       width: auto;
@@ -61,21 +62,25 @@ const paragraphs = text
       margin: 0;
       font-size: 1em;
       font-weight: 700;
-      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
     &__paragraph {
       margin: 0;
-      hyphens: auto;
       // Quebra de linha simples dentro do parágrafo (ex.: ficha técnica) continua quebra.
       white-space: pre-line;
+    }
 
-      // Safari 16 só hifeniza com o prefixo (#704). Ao lado do `hyphens`, o minificador do build
-      // (alvo Safari 17+) apagaria o `-webkit-hyphens`; dentro do `@supports`, ele fica.
-      @supports not (hyphens: auto) {
-        -webkit-hyphens: auto;
-      }
+    // Espaçamento normal no título e no texto, como no Figma (o título tinha +5%, #777). O -5% do
+    // site (#351) vale por elemento: o normal se declara em cada um.
+    &__title,
+    &__paragraph {
+      letter-spacing: normal;
+    }
+
+    // Uma linha em branco entre parágrafos, como no Figma; o título da ficha fica colado.
+    &__paragraph + &__paragraph {
+      margin-top: calc(43em / 32);
     }
   }
 </style>

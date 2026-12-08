@@ -84,6 +84,72 @@ test.describe('Casinha da Home no canto (#707)', () => {
   }
 });
 
+/**
+ * Desenho da casinha (#772): a grade 13 × 13 da issue, sem a porta e sem a linha de baixo do
+ * telhado (o beiral), com as pontas do telhado vazando 1 pixel para os lados. `#` é o traço, em
+ * `currentColor`; `o` é o miolo, vazado desde a #771; `.` é vazio. O teste lê o `d` do SVG servido
+ * e pinta cada retângulo numa grade, então qualquer pixel a mais ou a menos reprova.
+ */
+const HOUSE_GRID = [
+  '......#......',
+  '.....#o#.....',
+  '....#ooo#....',
+  '...#ooooo#...',
+  '..#ooooooo#..',
+  '.#ooooooooo#.',
+  '#.#ooooooo#.#',
+  '..#ooooooo#..',
+  '..#ooooooo#..',
+  '..#ooooooo#..',
+  '..#ooooooo#..',
+  '..#ooooooo#..',
+  '..#########..',
+];
+
+/** Um retângulo no formato dos ícones pixel do canto: `M x y h w v a h -w z`. */
+const RECT = /^M(\d+) (\d+)h(\d+)v(\d+)h-(\d+)z$/;
+
+/**
+ * Pinta numa grade 13 × 13 os retângulos do `d`. Recusa o subcaminho fora do formato, o que não
+ * fecha e o pixel pintado duas vezes, então a grade é exatamente o que o navegador desenha.
+ */
+function rasterizePath(d: string): string[] {
+  const grid = Array.from({ length: 13 }, () => Array<string>(13).fill('.'));
+  for (const sub of d.trim().split(/(?=M)/)) {
+    const match = RECT.exec(sub);
+    expect(match, `subcaminho fora do formato: "${sub}"`).not.toBeNull();
+    const [x, y, w, h, back] = (match as RegExpExecArray).slice(1).map(Number);
+    expect(back, `subcaminho "${sub}" fecha no começo`).toBe(w);
+    for (let row = y; row < y + h; row++) {
+      for (let col = x; col < x + w; col++) {
+        expect(grid[row]?.[col], `pixel ${col},${row} fora da grade ou repetido`).toBe('.');
+        grid[row][col] = '#';
+      }
+    }
+  }
+  return grid.map((row) => row.join(''));
+}
+
+test.describe('Desenho da casinha (#772)', () => {
+  test('o SVG é a grade 13 × 13 da issue: sem porta e sem o beiral', async ({ page }) => {
+    await page.goto('/about');
+    const svg = homeButton(page).locator('svg');
+    await expect(svg).toHaveAttribute('viewBox', '0 0 13 13');
+    await expect(svg).toHaveAttribute('width', '26');
+    await expect(svg).toHaveAttribute('height', '26');
+    await expect(svg).toHaveAttribute('shape-rendering', 'crispEdges');
+
+    // Um caminho só, o traço: o miolo é vazado (#771), então `o` e `.` ficam vazios.
+    const paths = svg.locator('path');
+    await expect(paths).toHaveCount(1);
+    await expect(paths).toHaveAttribute('fill', 'currentColor');
+    const d = (await paths.getAttribute('d')) ?? '';
+
+    const expected = HOUSE_GRID.map((row) => row.replace(/o/g, '.'));
+    expect(rasterizePath(d)).toEqual(expected);
+  });
+});
+
 /** Caixas que não podem se cruzar: os quatro controles do canto e, com o menu aberto, os itens. */
 async function cornerLayout(page: Page) {
   const reserve = await flowerReserveEnd(page);

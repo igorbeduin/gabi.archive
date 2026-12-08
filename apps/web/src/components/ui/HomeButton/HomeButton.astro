@@ -3,7 +3,8 @@
  * HomeButton — casinha pixel do canto superior direito, que leva à Home (#707). Saiu do menu da
  * flor o item "Home" e entrou este ícone, no estilo do globo do idioma e do alto-falante da
  * música: desenho 13 × 13 a 2 px por pixel (26 × 26), traço em `currentColor`, miolo vazado e um
- * pouco apagado em repouso. A cor vem da fileira do canto (`global.scss`, #771).
+ * pouco apagado em repouso. A cor vem da fileira do canto (`global.scss`, #771). Sem porta e sem a
+ * linha de baixo do telhado: a grade exata está na #772 e no `home-button.spec.ts`.
  *
  * Mora na fileira persistida do `Layout` (`.global-return`), entre o "voltar" e o idioma: os dois
  * controles de navegação juntos, depois os dois de preferência. Na Home ele some como o
@@ -18,9 +19,9 @@ const label = ui(locale).homeButton.label;
 ---
 
 <a href={localizePath('/', locale)} class="home-button" id="home-button" aria-label={label} data-home-button>
-    {/* Telhado em degraus, beiral de lado a lado, paredes e a porta. */}
+    {/* Telhado em degraus com as pontas vazando 1 pixel para os lados, paredes e chão (#772). */}
     <svg class="home-button__icon" width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
-        <path d="M6 0h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM4 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM2 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM11 5h1v1h-1zM0 6h13v1h-13zM2 7h1v5h-1zM10 7h1v5h-1zM5 8h3v1h-3zM5 9h1v3h-1zM7 9h1v3h-1zM2 12h9v1h-9z" fill="currentColor" />
+        <path d="M6 0h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM4 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM2 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM11 5h1v1h-1zM0 6h1v1h-1zM12 6h1v1h-1zM2 6h1v6h-1zM10 6h1v6h-1zM2 12h9v1h-9z" fill="currentColor" />
     </svg>
 </a>
 

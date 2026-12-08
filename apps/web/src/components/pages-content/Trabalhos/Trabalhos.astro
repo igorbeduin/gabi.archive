@@ -20,7 +20,7 @@ const t = ui(Astro.locals.locale);
 <Fragment>
   {
     projects.map((p) => (
-      <link rel="preload" as="image" href={p.videoSrc} crossorigin="anonymous" />
+      <link rel="preload" as="image" href={p.videoSrc} />
     ))
   }
 </Fragment>

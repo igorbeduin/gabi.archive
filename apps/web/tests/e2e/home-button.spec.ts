@@ -7,7 +7,7 @@ import { expect, type Page, test } from './fixtures/test';
  * ícone na fileira do canto (voltar, casinha, idioma, música), em todas as páginas fora da Home. O
  * menu aberto diminuiu (`$nav-drawer-scale`), a flor não. Em telas estreitas nada se sobrepõe no
  * canto, nem com o menu aberto. Ordem, vãos e alvos de toque da fileira: `corner-icons.spec.ts`;
- * halo e contraste da casinha: `corner-halo.spec.ts` e `chrome-contrast.spec.ts`.
+ * cor da casinha: `corner-accent-color.spec.ts` (#771) e `chrome-contrast.spec.ts`.
  */
 
 /** Música pausada: o alto-falante aparece e a fileira é a mais larga. */

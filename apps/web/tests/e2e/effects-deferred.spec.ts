@@ -2,7 +2,7 @@ import { expect, type Page, test } from './fixtures/test';
 
 /**
  * Efeitos fora do caminho crítico (#550): trilha de pixels, tilt e giro no scroll, chaveiro,
- * música, amostra do hover de fundo e RUM não são importados na carga. O script do componente só
+ * música e RUM não são importados na carga. O script do componente só
  * agenda (`lib/defer-effect.ts`); o módulo do efeito, com o GSAP, chega depois da primeira pintura.
  */
 
@@ -17,7 +17,6 @@ const EFFECT_MARKERS = {
   'rotate-on-scroll': 'rotateBound',
   'star-keychain-scroll': 'keychainBound',
   'music-player': 'gabi-music',
-  'hover-luminance': 'cors-image: failed to load',
   'rum-client': '/api/rum',
   'web-vitals': 'prerenderingchange',
 } as const;

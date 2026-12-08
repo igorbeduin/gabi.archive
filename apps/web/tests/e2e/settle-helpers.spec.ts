@@ -83,8 +83,8 @@ test.describe('helpers de espera dos E2E', () => {
       await route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     });
     // Cada card baixa a própria mídia e só então a põe no fundo, que até lá mostra a anterior já
-    // carregada: só a comparação de caminho segura o helper. O B pede a variante `?cors=1`, como o
-    // `GlobalBackgroundMedia` depois de uma falha de CORS.
+    // carregada: só a comparação de caminho segura o helper. O B pede a URL com uma query (`?cors=1`,
+    // a variante que o `GlobalBackgroundMedia` usava até a #771): o caminho é o mesmo.
     await page.setContent(`
       <img id="global-bg-video" alt="">
       <a class="video-hover-trigger" href="#" data-video-src="${HOVER_A}" data-fetch="${HOVER_A}"

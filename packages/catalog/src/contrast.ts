@@ -1,7 +1,7 @@
 /**
- * Contraste do WCAG 2 (#748): a mesma conta no site (amostra de luminância do hover,
- * `apps/web/src/lib/hover-luminance.ts`, que reexporta daqui) e no admin (cores do menu, que
- * recusa o save abaixo de 4,5:1). Sem dependência de DOM: vale no navegador e na Function.
+ * Contraste do WCAG 2 (#748): a conta do admin (cores do menu, que recusa o save abaixo de 4,5:1,
+ * e a cor de destaque do case, #764) e dos testes do site. Sem dependência de DOM: vale no
+ * navegador e na Function.
  */
 
 /** Canal sRGB de 8 bits → luz linear (WCAG 2). */

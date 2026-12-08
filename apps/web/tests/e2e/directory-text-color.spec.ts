@@ -240,9 +240,7 @@ test.describe('Cor da fonte do case em foco nas listas (#720)', () => {
     await hoverCase(page, cards, 2);
     await expect(page.locator('.directory')).not.toHaveClass(/\bdirectory--text-color\b/);
     expect(
-      await page
-        .locator('.directory')
-        .evaluate((el) => (el as HTMLElement).style.getPropertyValue('--directory-text-color'))
+      await page.evaluate(() => document.body.style.getPropertyValue('--case-accent-color'))
     ).toBe('');
     expectAllInk(await settledInks(page), DARK, 1);
   });

@@ -3,7 +3,6 @@ import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
 import { getMediaBaseUrl, localizeDocument, type SiteConfig } from '@gabi/catalog';
 import BetaBadge from '@ui/BetaBadge/BetaBadge.astro';
-import CornerHalo from '@ui/CornerHalo/CornerHalo.astro';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
 import HomeButton from '@ui/HomeButton/HomeButton.astro';
 import LocaleSwitch from '@ui/LocaleSwitch/LocaleSwitch.astro';
@@ -26,7 +25,6 @@ interface Props {
   description?: string;
   image?: string;
   type?: 'website' | 'article';
-  // Cada valor tem um filtro em `CornerHalo.astro` e uma regra em `_chrome-halo.scss`.
   bgColor?: 'light' | 'dark' | 'black' | 'pink';
   /**
    * Directory this page belongs to. Showcase cases pass `branding` or
@@ -141,8 +139,6 @@ const colorStyle = siteColorStyle(siteDocument.colors);
           o nó novo da fileira, que é descartado na troca, e o player sumiria.
         */}
         <div transition:persist="return-button" class="global-return">
-            {/* Filtros do halo dos controles abaixo (#703); persistem com eles. */}
-            <CornerHalo />
             {/* Só no site beta (#515): o host da requisição decide. */}
             <BetaBadge host={Astro.url.hostname} label={t.betaBadge} />
             <ReturnButton />
@@ -172,26 +168,21 @@ const colorStyle = siteColorStyle(siteDocument.colors);
         overflow: hidden;
         position: relative;
 
-        // `--chrome-halo`: cor do halo dos controles do canto (_chrome-halo.scss, #393, #703).
         &.bg-light {
-            --chrome-halo: #{$color-bg-light};
             background-color: $color-bg-light;
             color: $color-text-dark;
         }
 
         &.bg-dark {
-            --chrome-halo: #{$color-bg-dark};
             background-color: $color-bg-dark;
             color: $color-text-light;
         }
         // Preto puro do Contato (página 16 do portfólio, #627); a 404 fica no quase-preto.
         &.bg-black {
-            --chrome-halo: #{$color-bg-black};
             background-color: $color-bg-black;
             color: $color-text-light;
         }
         &.bg-pink {
-            --chrome-halo: #{$color-pink};
             background-color: $color-pink;
             color: $color-text-dark;
         }

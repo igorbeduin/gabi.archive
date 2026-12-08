@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expectMusicState, MUSIC_SHOWN } from './fixtures/corner';
-import { hoverUntilMediaLoaded } from './fixtures/directory';
 import { expect, type Page, test } from './fixtures/test';
 
 const SILENCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures/silence.mp3'));
@@ -125,10 +124,9 @@ test.describe('Music player (#39)', () => {
     expect(await page.evaluate(() => localStorage.getItem('gabi-music'))).toBe('paused');
   });
 
-  test('follows voltar to light text on a dark hover (#81)', { tag: '@r2-media' }, async ({
-    page,
-    isMobile,
-  }) => {
+  // #771: no hover do case com cor de destaque (o 3º do fixture), o alto-falante fica na cor dele,
+  // como o "voltar"; sem cor, na do texto da página. Nada de halo nem da troca por luminância.
+  test('follows voltar to the case accent color on hover (#771)', async ({ page, isMobile }) => {
     test.skip(isMobile, 'directory hover is desktop-only');
     await mockMusic(page, MANIFEST);
     await page.goto('/branding');
@@ -136,18 +134,16 @@ test.describe('Music player (#39)', () => {
     await expect(player(page)).toBeVisible();
     await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
 
-    // Langart: black behind the top-right corner. Mídia do R2 real: espera o download (#650).
-    await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
-    await expect(player(page)).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
-    await expect(page.locator('#return-button')).toHaveAttribute('data-hover-bg', 'dark');
-    await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
+    await page.locator('.video-hover-trigger').nth(2).hover();
+    await expect(player(page)).toHaveCSS('color', 'rgb(255, 209, 102)');
+    await expect(page.locator('#return-button')).toHaveCSS('color', 'rgb(255, 209, 102)');
+    await expect(player(page)).toHaveCSS('filter', 'none');
 
     await page.mouse.move(2, 2);
-    await expect(player(page)).not.toHaveAttribute('data-hover-bg', { timeout: 2000 });
     await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 
-  test('stays dark on a light hover (leticia)', async ({ page, isMobile }) => {
+  test('stays dark on a case without accent color (leticia)', async ({ page, isMobile }) => {
     test.skip(isMobile, 'directory hover is desktop-only');
     await mockMusic(page, MANIFEST);
     await page.goto('/branding');
@@ -155,14 +151,11 @@ test.describe('Music player (#39)', () => {
     await expect(player(page)).toBeVisible();
 
     await page.locator('.video-hover-trigger').nth(1).hover();
-    await expect(player(page)).toHaveAttribute('data-hover-bg', 'light', { timeout: 4000 });
+    await expect(page.locator('.directory')).toHaveClass(/\bhas-bg\b/);
     await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 
-  test('keeps following voltar after a client-side navigation', { tag: '@r2-media' }, async ({
-    page,
-    isMobile,
-  }) => {
+  test('keeps following voltar after a client-side navigation', async ({ page, isMobile }) => {
     test.skip(isMobile, 'drawer navigation and hover are desktop-only here');
     await mockMusic(page, MANIFEST);
     await page.goto('/trabalhos');
@@ -173,14 +166,13 @@ test.describe('Music player (#39)', () => {
     await page.locator('.nav-drawer__link[href="/branding"]').click();
     await expect(page).toHaveURL(/\/branding/);
 
-    await hoverUntilMediaLoaded(page, page.locator('.video-hover-trigger').first());
-    await expect(player(page)).toHaveAttribute('data-hover-bg', 'dark', { timeout: 4000 });
-    await expect(page.locator('#return-button')).toHaveAttribute('data-hover-bg', 'dark');
-    await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
+    await page.locator('.video-hover-trigger').nth(2).hover();
+    await expect(player(page)).toHaveCSS('color', 'rgb(255, 209, 102)');
+    await expect(page.locator('#return-button')).toHaveCSS('color', 'rgb(255, 209, 102)');
 
     await page.mouse.move(2, 2);
-    await expect(player(page)).not.toHaveAttribute('data-hover-bg', { timeout: 2000 });
-    await expect(page.locator('#return-button')).not.toHaveAttribute('data-hover-bg');
+    await expect(player(page)).toHaveCSS('color', 'rgb(26, 26, 26)');
+    await expect(page.locator('#return-button')).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 
   // Regression guard: /contato is light by inheritance (body.bg-black, #627), not by #81.

@@ -23,11 +23,15 @@ describe('GlobalBackgroundMedia stacking CSS', () => {
     expect(mediaAstro).not.toMatch(/z-index:\s*-1/);
   });
 
-  it('keeps crossorigin=anonymous so hover-luminance can sample without a CORS workaround', () => {
-    expect(mediaAstro).toMatch(/<img[\s\S]*?crossorigin="anonymous"/);
+  // #771: sem a amostra de luminância, ninguém lê os pixels da mídia de hover. A imagem e o preload
+  // das listas ficam os dois no modo comum (sem CORS): o modo igual é o que faz o preload servir.
+  it('loads the hover image without CORS, like the directory preloads', () => {
+    expect(mediaAstro).toMatch(/<img[\s\S]*?id="global-bg-video"/);
+    expect(mediaAstro).not.toMatch(/crossorigin=|crossOrigin\s*=/);
+    expect(mediaAstro).not.toMatch(/hoverSrcCandidates|rememberHoverCorsFallback/);
   });
 
-  it('preloads directory hover images in CORS mode so they do not poison the player cache', () => {
+  it('preloads directory hover images in the same no-CORS mode as the player', () => {
     const branding = readFileSync(
       resolve(repoRoot, 'src/components/pages-content/Branding/Branding.astro'),
       'utf8'
@@ -37,7 +41,8 @@ describe('GlobalBackgroundMedia stacking CSS', () => {
       'utf8'
     );
     for (const source of [branding, trabalhos]) {
-      expect(source).toMatch(/rel="preload" as="image"[^>]*crossorigin="anonymous"/);
+      expect(source).toMatch(/rel="preload" as="image"/);
+      expect(source).not.toMatch(/crossorigin/i);
     }
   });
 });

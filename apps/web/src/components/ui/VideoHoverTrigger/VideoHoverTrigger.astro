@@ -87,7 +87,8 @@ const { videoSrc, slug, textColor } = Astro.props;
       // sem cor volta a lista ao de antes: letra preta e halo branco (global.scss). A cor fica até
       // o próximo case entrar em foco, para durar a saída do fundo; o CSS só a usa com `has-bg`
       // (mouse) ou com um case em `:focus-visible` (teclado). O `data-` passa de novo pela regex
-      // antes de virar variável CSS.
+      // antes de virar variável CSS. A variável mora no `body`, e não na lista: os ícones do canto
+      // (#771), fora da lista, usam a mesma cor. O `body` é trocado na navegação e a leva junto.
       function syncTextColor(source: HTMLElement) {
         const directory = source.closest('.directory');
         if (!(directory instanceof HTMLElement)) {
@@ -95,10 +96,10 @@ const { videoSrc, slug, textColor } = Astro.props;
         }
         const color = source.dataset.textColor;
         if (isHexColor(color)) {
-          directory.style.setProperty('--directory-text-color', color);
+          document.body.style.setProperty('--case-accent-color', color);
           directory.classList.add('directory--text-color');
         } else {
-          directory.style.removeProperty('--directory-text-color');
+          document.body.style.removeProperty('--case-accent-color');
           directory.classList.remove('directory--text-color');
         }
       }

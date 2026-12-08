@@ -27,7 +27,6 @@ const rest = label.slice(1);
 
 <style lang="scss">
   @use '@gabi/styles' as *;
-  @use '../../../styles/chrome-halo' as *;
   @use '../../../styles/corner-control' as *;
     // Só a seta: a palavra sai da tela e continua para o leitor de tela.
     @mixin arrow-only {
@@ -58,7 +57,6 @@ const rest = label.slice(1);
     }
 
     .return-button {
-        @include chrome-halo;
         @include corner-control;
         display: flex;
         align-items: center;
@@ -72,17 +70,11 @@ const rest = label.slice(1);
         color: inherit;
         opacity: 1;
         transition:
-            color $transition-fast $ease-default,
             opacity $transition-default $ease-default,
             visibility 0s;
 
         &--hidden {
             @include return-button-hidden;
-        }
-
-        // Mídia de hover escura atrás do canto (lib/hover-contrast.ts).
-        &[data-hover-bg='dark'] {
-            color: $color-text-light;
         }
 
         &__arrow {
@@ -123,7 +115,6 @@ const rest = label.slice(1);
 </style>
 
 <script>
-    import { bindHoverContrast } from "../../../lib/hover-contrast";
     import { hideOnHome } from "../../../lib/hide-on-home";
 
     function initReturnButton() {
@@ -145,18 +136,6 @@ const rest = label.slice(1);
         btn.addEventListener("click", handleClick);
         // Visível em qualquer rota que não seja a Home, como a casinha (#707).
         hideOnHome(btn, "return-button--hidden");
-        // "voltar", a casinha da Home (#707), o seletor de idioma e o player de
-        // música dividem o canto; cada um recebe a cor do fundo atrás dele (#81, #757).
-        bindHoverContrast(() =>
-            [
-                btn,
-                document.querySelector("[data-home-button]"),
-                document.querySelector("[data-locale-switch]"),
-                document.querySelector("[data-music-player]"),
-            ].filter(
-                (el): el is HTMLElement => el instanceof HTMLElement
-            )
-        );
     }
 
     initReturnButton();

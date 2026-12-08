@@ -87,9 +87,11 @@ const CORS_CACHE_KEY = 'cors=1';
 const corsFallbackSrcs = new Set<string>();
 
 /**
- * Immutable responses cached by a no-CORS preload lack
- * `Access-Control-Allow-Origin`. The hover `<img crossorigin>` then fails
- * without a network retry. A stable query misses that cache entry.
+ * Immutable responses cached by a no-CORS request lack
+ * `Access-Control-Allow-Origin`. A later `<img crossorigin>` of the same URL
+ * then fails without a network retry. A stable query misses that cache entry.
+ * Since #771 the hover player no longer uses CORS; only `cors-image.ts`
+ * (canvas reads, the colagens export of #36) needs these helpers.
  */
 export function hoverCorsFallbackSrc(src: string): string {
   if (src.includes(CORS_CACHE_KEY)) {
@@ -118,23 +120,6 @@ export function hoverSrcCandidates(src: string): string[] {
     return [fallback];
   }
   return [src, fallback];
-}
-
-export function matchesHoverImageSrc(
-  elSrc: string,
-  requested: string,
-  origin = 'http://localhost'
-): boolean {
-  return [requested, hoverCorsFallbackSrc(requested)].some((candidate) => {
-    if (elSrc === candidate) {
-      return true;
-    }
-    try {
-      return elSrc === new URL(candidate, origin).href;
-    } catch {
-      return false;
-    }
-  });
 }
 
 /** Test helper. */

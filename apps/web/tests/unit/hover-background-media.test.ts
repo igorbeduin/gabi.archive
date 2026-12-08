@@ -6,7 +6,6 @@ import {
   HOVER_BG_FADE_OUT,
   hoverCorsFallbackSrc,
   hoverSrcCandidates,
-  matchesHoverImageSrc,
   rememberHoverCorsFallback,
   resetHoverCorsFallback,
   resolveHoverPlay,
@@ -171,7 +170,6 @@ describe('hover CORS cache fallback', () => {
     const src = 'https://cdn.example/hover/langart.jpg';
     rememberHoverCorsFallback(src);
     expect(hoverSrcCandidates(src)).toEqual([`${src}?cors=1`]);
-    expect(matchesHoverImageSrc(`${src}?cors=1`, src, 'https://portfolio.example')).toBe(true);
     resetHoverCorsFallback();
   });
 });

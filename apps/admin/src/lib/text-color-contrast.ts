@@ -2,10 +2,10 @@ import { contrastRatio, hexLuminance, relativeLuminance } from '@gabi/catalog';
 
 /**
  * Conta do seletor de cor da fonte (#764): a razão de contraste entre a cor do título e a
- * luminância média da mídia atrás dele, na mesma base da heurística do site
- * (`apps/web/src/lib/hover-luminance.ts`: média da luminância relativa da região, mapeada por
- * `object-fit: cover` centrado, e a razão do WCAG). O admin não importa código do site; a conta do
- * WCAG vem do `@gabi/catalog`, que os dois usam. Tudo aqui é puro, sem DOM.
+ * luminância média da mídia atrás dele (média da luminância relativa da região, mapeada por
+ * `object-fit: cover` centrado, e a razão do WCAG; era a base da heurística do site até a #771).
+ * O admin não importa código do site; a conta do WCAG vem do `@gabi/catalog`. Tudo aqui é puro,
+ * sem DOM.
  */
 
 /** Razão mínima do WCAG AA para texto (1.4.3). Só avisa: o salvamento não é bloqueado (#720). */

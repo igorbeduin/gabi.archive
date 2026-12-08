@@ -308,13 +308,13 @@ video {
 
 // Cor da fonte do case em foco (#720, decisão do dono de 06/12/2026): títulos, números, anos e
 // linhas de todos os cases usam a cor do case em foco, sem halo nenhum, nem o branco. O
-// `VideoHoverTrigger` põe a cor (já validada) em `--directory-text-color` e a classe
-// `directory--text-color` no `mouseenter`/`focus` de um case com cor, e as tira num case sem cor,
-// que cai no halo branco de cima. Trocar de case só troca a variável: o canvas do halo estático
-// (#649) não é redesenhado, porque aqui ele fica escondido. Nada transiciona a cor.
+// `VideoHoverTrigger` põe a cor (já validada) em `--case-accent-color`, no `body`, e a classe
+// `directory--text-color` na lista no `mouseenter`/`focus` de um case com cor, e as tira num case
+// sem cor, que cai no halo branco de cima. Trocar de case só troca a variável: o canvas do halo
+// estático (#649) não é redesenhado, porque aqui ele fica escondido. Nada transiciona a cor.
 @mixin directory-text-color {
-    --project-card-ink: var(--directory-text-color);
-    --directory-rule-color: var(--directory-text-color);
+    --project-card-ink: var(--case-accent-color);
+    --directory-rule-color: var(--case-accent-color);
 
     .video-hover-trigger .project-card__title .halo-title__halo {
         opacity: 0;
@@ -337,6 +337,29 @@ video {
 // conta, senão a lista ficaria colorida em repouso depois que o fundo some.
 .directory.directory--text-color:has(.video-hover-trigger:focus-visible) {
     @include directory-text-color;
+}
+
+// Ícones do canto superior direito (voltar, casinha, idioma e música; #771, decisão do dono de
+// 08/12/2026): a mesma lógica do nome do trabalho, sem halo e na cor do título do case em foco,
+// nas mesmas condições da lista (mouse com o fundo, ou teclado). Sem hover, ou num case sem cor,
+// ficam na cor do texto da página, e também na página do case (a regra só vale com a mídia de
+// hover atrás; no fundo liso a cor de destaque não teria contraste). O contraste é de quem escolhe
+// a cor no admin (#764). Em cores forçadas o navegador troca a `color` pela do sistema. O selo do
+// beta tem fundo e cor próprios e não muda. Nada transiciona a cor, como na lista.
+@mixin corner-accent-color {
+    .global-return {
+        color: var(--case-accent-color);
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    body:has(.directory.directory--text-color.has-bg) {
+        @include corner-accent-color;
+    }
+}
+
+body:has(.directory.directory--text-color .video-hover-trigger:focus-visible) {
+    @include corner-accent-color;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,7 +5,7 @@
  * no cache do navegador (de um `<img>` comum) quebra o `crossOrigin` depois
  * (#40, `docs/deploy/media-database.md`). Tenta a URL normal e, se falhar,
  * a variante estável `?cors=1`, lembrando a falha para a sessão.
- * Usado pela amostra de luminância do voltar e pela exportação da prancheta (#36).
+ * Usado pela exportação da prancheta (#36).
  */
 
 import { hoverSrcCandidates, rememberHoverCorsFallback } from './hover-background-media';

@@ -1,24 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contrastRatio, relativeLuminance } from '../../src/lib/hover-luminance';
+import { contrastRatio, relativeLuminance } from '@gabi/catalog';
 import { expectMusicState } from './fixtures/corner';
 import { settlePage } from './fixtures/settle';
 import { expect, type Locator, type Page, test } from './fixtures/test';
 
 /**
- * Contraste dos controles fixos do canto (VOLTAR, CASINHA da Home, globo do idioma, MÚSICA) sobre
- * qualquer fundo (#393), com os ícones pixel do #539 e a casinha da #707.
+ * Contraste dos controles fixos do canto (VOLTAR, CASINHA da Home, globo do idioma, MÚSICA) no
+ * fundo liso das páginas (#393), com os ícones pixel do #539 e a casinha da #707.
  *
  * A métrica é a da issue: no recorte de cada controle, o glifo (média dos 6% de pixels mais
- * escuros) contra o que está colado nele (média dos 6% mais claros: fundo ou halo). Sem o halo
- * (`_chrome-halo.scss`, o do menu desde o #703), o texto escuro sobre a mídia escura fica em ~1:1.
- * Quando o halo existe e quando não existe: `corner-halo.spec.ts`.
+ * escuros) contra o que está colado nele (média dos 6% mais claros, o fundo).
+ *
+ * Sobre a mídia (a do case, a do hover das listas) não há mais contorno nenhum (#771, decisão do
+ * dono de 08/12/2026): os ícones ficam na cor de destaque do case, e o contraste é de quem escolhe
+ * a cor no admin (#764). O que vale ali está no `corner-accent-color.spec.ts`.
  */
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
-/** PNG 8×8 rgb(18,32,36): a pintura escura da Langart, medida na produção. */
-const DARK_PNG = readFileSync(join(FIXTURES, 'r2-image-dark.png'));
 const SILENCE = readFileSync(join(FIXTURES, 'silence.mp3'));
 
 const MIN_CONTRAST = 4.5;
@@ -27,9 +27,9 @@ const EDGE_FRACTION = 0.06;
  * Folga do "sem aro visível" no fundo liso. A issue pedia +0,01, mas com a sombra do #393 o
  * Chromium arredondava a composição dos `drop-shadow` encadeados em 8 bits e devolvia pixels do aro
  * 1 a 2 níveis acima do fundo (rgb 244 sobre o `#f2f2f2`, +0,017), mesmo com o aro na cor do fundo.
- * Com o halo do #703 a folga fica: o filtro vale sempre (na cor do fundo, como a sombra) e
- * a composição do filtro também passa por 8 bits. Um aro de fato visível passa longe: branco sobre
- * o `#f2f2f2` é +0,11.
+ * Com o halo do #703 a folga ficou (a composição do filtro também passava por 8 bits); sem filtro
+ * nenhum desde o #771, ela só cobre o arredondamento da captura. Um aro de fato visível passa
+ * longe: branco sobre o `#f2f2f2` é +0,11.
  */
 const FLAT_BACKGROUND_TOLERANCE = 0.02;
 
@@ -60,26 +60,10 @@ async function mockMusic(page: Page) {
   );
 }
 
-/** A primeira mídia da Langart (`showcase/langart.png`, de ponta a ponta) vira o PNG escuro. */
-async function serveDarkLangart(page: Page) {
-  await page.route(/\/showcase\/langart\.(png|webp|avif)/, (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: DARK_PNG })
-  );
-}
-
 async function openPage(page: Page, path: string) {
   await page.goto(path);
   await settlePage(page);
   await expectMusicState(page, 'waiting');
-}
-
-async function openLangart(page: Page) {
-  await openPage(page, '/showcase/langart');
-  await page.waitForFunction(() =>
-    Array.from(document.images).some(
-      (img) => img.currentSrc.includes('langart') && img.complete && img.naturalWidth > 0
-    )
-  );
 }
 
 /** Luminância relativa de cada pixel do recorte, decodificado no navegador (sem dependência nova). */
@@ -159,35 +143,13 @@ test.describe('Contraste dos controles do canto (#393)', () => {
     await mockMusic(page);
   });
 
-  test('VOLTAR, CASINHA, IDIOMA e MÚSICA ficam legíveis sobre a mídia escura', async ({ page }) => {
-    await serveDarkLangart(page);
-    await openLangart(page);
+  // Até a #771 o foco e o hover eram medidos sobre a mídia escura do case, com o halo; agora, no
+  // fundo claro. Com movimento reduzido o globo não gira: o `animations: 'disabled'` do recorte
+  // levava os quadros do giro ao estado inicial (todos apagados) e o IDIOMA media 4,25:1.
+  test('foco e hover mantêm o contraste no fundo claro', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openPage(page, '/archive');
     await expectReadable(page);
-  });
-
-  test('controle: sem o contorno, o VOLTAR some na mídia escura', async ({ page }) => {
-    // Prova que a mídia está mesmo atrás do canto: sem isto, o teste acima passaria à toa.
-    await serveDarkLangart(page);
-    await openLangart(page);
-    await page.addStyleTag({
-      content:
-        '.return-button, .home-button, .locale-switch, .music-player { filter: none !important; }',
-    });
-    const ratio = await measure(page, controls(page).VOLTAR);
-    expect(ratio, `VOLTAR sem contorno: ${ratio.toFixed(2)}:1`).toBeLessThan(MIN_CONTRAST);
-  });
-
-  test('VOLTAR, CASINHA, IDIOMA e MÚSICA ficam legíveis sobre a mídia cinza média', async ({
-    page,
-  }) => {
-    // O PNG padrão do fixture é rgb(128,128,128): derruba o `mix-blend-mode: difference`.
-    await openLangart(page);
-    await expectReadable(page);
-  });
-
-  test('foco e hover mantêm o contraste sobre a mídia escura', async ({ page }) => {
-    await serveDarkLangart(page);
-    await openLangart(page);
     const { VOLTAR, CASINHA, IDIOMA, MÚSICA } = controls(page);
 
     for (const [name, locator] of Object.entries({ VOLTAR, CASINHA, IDIOMA, MÚSICA })) {

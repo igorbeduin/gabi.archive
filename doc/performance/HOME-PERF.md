@@ -168,7 +168,6 @@ fundo de hover invisível.
 | Música (`MusicPlayer`) | ocioso ou primeiro gesto; a playlist, depois, como antes |
 | GSAP do menu (`NavMenu`) | ponteiro sobre a flor, foco ou toque; no máximo, o clique que abre |
 | GSAP do fundo de hover (`GlobalBackgroundMedia`) | primeiro `video-play`, junto com a imagem |
-| Amostra do hover (`hover-luminance`, do `hover-contrast`) | primeiro `video-play` |
 | RUM (`rum-client`) | só na amostra: o layout sorteia antes (`rum-sample.ts`) |
 
 O `lib/lazy-gsap.ts` guarda o GSAP carregado: depois da primeira vez, menu e fundo de hover

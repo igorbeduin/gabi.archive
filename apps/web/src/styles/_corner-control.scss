@@ -55,7 +55,6 @@
   visibility: hidden;
   pointer-events: none;
   transition:
-    color $transition-fast $ease-default,
     opacity $transition-default $ease-default,
     visibility 0s linear $transition-default;
 }

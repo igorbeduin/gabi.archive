@@ -3,7 +3,6 @@
 <img
   class="global-bg-video"
   id="global-bg-video"
-  crossorigin="anonymous"
   aria-hidden="true"
 />
 
@@ -26,8 +25,6 @@
     dispatchHoverBackgroundGone,
     HOVER_BG_FADE_IN,
     HOVER_BG_FADE_OUT,
-    hoverSrcCandidates,
-    rememberHoverCorsFallback,
     resolveHoverPlay,
     shouldAbortFailedLoad,
   } from '../../../lib/hover-background-media';
@@ -85,41 +82,30 @@
       currentSrc = src;
       isVisible = true;
 
-      const candidates = hoverSrcCandidates(src);
-      for (let index = 0; index < candidates.length; index += 1) {
-        if (currentSrc !== src || !isVisible) return;
-
-        const url = candidates[index];
-        if (!url) {
-          continue;
-        }
-        video.src = url;
-        const decision = await resolveHoverPlay(video, src, () => ({ currentSrc, isVisible }));
-        if (decision === 'stale') return;
-        if (decision === 'abort') {
-          if (index === 0 && candidates.length > 1) {
-            rememberHoverCorsFallback(src);
-          }
-          continue;
-        }
-
-        // Já carregado, segue síncrono como antes; senão espera o GSAP e confere de novo.
-        const gsap = loadedGsap() ?? (await gsapReady);
-        if (currentSrc !== src || !isVisible) return;
-        if (!gsap) {
-          setOpacity(1);
-          return;
-        }
-        gsap.to(video, {
-          opacity: 1,
-          duration: fadeDuration(HOVER_BG_FADE_IN.duration),
-          ease: HOVER_BG_FADE_IN.ease,
-          overwrite: true,
-        });
+      // Sem `crossorigin` (#771): ninguém mais lê os pixels desta mídia (a amostra de luminância
+      // saiu), então a imagem e o preload das listas pedem no modo comum e dividem o cache, sem a
+      // variante `?cors=1` do #40.
+      video.src = src;
+      const decision = await resolveHoverPlay(video, src, () => ({ currentSrc, isVisible }));
+      if (decision === 'stale') return;
+      if (decision === 'abort') {
+        abortFailedLoad(src);
         return;
       }
 
-      abortFailedLoad(src);
+      // Já carregado, segue síncrono como antes; senão espera o GSAP e confere de novo.
+      const gsap = loadedGsap() ?? (await gsapReady);
+      if (currentSrc !== src || !isVisible) return;
+      if (!gsap) {
+        setOpacity(1);
+        return;
+      }
+      gsap.to(video, {
+        opacity: 1,
+        duration: fadeDuration(HOVER_BG_FADE_IN.duration),
+        ease: HOVER_BG_FADE_IN.ease,
+        overwrite: true,
+      });
     }
 
     function handleStop() {

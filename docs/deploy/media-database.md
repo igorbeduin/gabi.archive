@@ -186,7 +186,7 @@ Política atual (única regra):
 
 É a política desejada: leitura pública de qualquer origem, sem escrita (a escrita é só pelo binding do admin e pela API S3 dos CLIs, que não usam CORS).
 
-**Armadilha conhecida (#40):** o R2 só manda `Access-Control-Allow-Origin` e `Vary: Origin` quando a requisição traz `Origin`. Uma resposta sem `Origin` (um `<img>` comum) fica no cache do navegador sem esses headers, e um `<img crossorigin>` ou um `<canvas>` (amostra de luminância do voltar, exportação da prancheta) que vier depois recebe essa cópia e falha. O código contorna com `crossOrigin = 'anonymous'` e, se o carregamento falhar, a variante estável `?cors=1`: use `loadCorsImage` (`apps/web/src/lib/cors-image.ts`) em toda leitura de mídia em canvas.
+**Armadilha conhecida (#40):** o R2 só manda `Access-Control-Allow-Origin` e `Vary: Origin` quando a requisição traz `Origin`. Uma resposta sem `Origin` (um `<img>` comum) fica no cache do navegador sem esses headers, e um `<img crossorigin>` ou um `<canvas>` (exportação da prancheta; a amostra de luminância do voltar saiu na #771, e o fundo de hover das listas carrega sem CORS) que vier depois recebe essa cópia e falha. O código contorna com `crossOrigin = 'anonymous'` e, se o carregamento falhar, a variante estável `?cors=1`: use `loadCorsImage` (`apps/web/src/lib/cors-image.ts`) em toda leitura de mídia em canvas.
 
 ### Cache-Control por tipo de objeto
 

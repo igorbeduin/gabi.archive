@@ -55,8 +55,8 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
     <NavDrawer currentHref={currentHref} />
     {/*
       Cor da flor (#748): a flor branca vezes a cor do filtro (multiplicação canal a canal: o branco
-      vira a cor, o preto das letras fica preto, o alfa não muda). Um filtro por cor, como no
-      `CornerHalo`: o WebKit não refaz um filtro quando a variável herdada muda na troca de página,
+      vira a cor, o preto das letras fica preto, o alfa não muda). Um filtro por cor (como era o
+      halo do canto do #703): o WebKit não refaz um filtro quando a variável herdada muda na troca de página,
       e trocar o `url(#…)` ele refaz. A cor do About vem do CSS (`flood-color`) e segue o
       `site.json` (`--nav-about`); a do fundo do About é fixa, o branco do site
       (`$nav-drawer-halo-white`), em atributo (orçamento de CSS).

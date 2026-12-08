@@ -108,12 +108,9 @@ test.describe('cores do site.json em tempo de execução (#748)', () => {
     expect(await resolvedColor(page, '#pixel-trail-layer', '--pixel-trail-color')).toBe(ABOUT);
   });
 
-  test('About: o fundo da página, o halo dos controles do canto e a flor branca', async ({
-    page,
-  }) => {
+  test('About: o fundo da página e a flor branca', async ({ page }) => {
     await page.goto('/about');
     await expect(page.locator('body')).toHaveCSS('background-color', ABOUT);
-    expect(await computed(page, '#corner-halo-pink feFlood', 'flood-color')).toBe(ABOUT);
     // No fundo do About a flor continua branca (#708).
     expect((await flowerImage(page)).filter).toBe('url("#nav-flower-tint-white")');
     expect(await flowerShare(page, '#f2f2f2')).toBeGreaterThan(0.25);

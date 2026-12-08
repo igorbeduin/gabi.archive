@@ -20,10 +20,8 @@ export async function growList(page: Page, count: number): Promise<void> {
  * baixada (#650).
  *
  * Nos `@r2-media` a mídia vem do R2 real, e o download não tem prazo previsível (r2.dev lento,
- * rede ocupada). Quem mede o que acontece depois do hover, como o `data-hover-bg` do contraste do
- * "voltar", espera primeiro este estado: assim o prazo do `expect` seguinte cobre o import do
- * `hover-luminance`, a amostra (o `fetch` dela limitado a 1,5 s) e a decodificação, não o download
- * da mídia do fundo.
+ * rede ocupada). Quem mede o que acontece depois do hover espera primeiro este estado: assim o
+ * prazo do `expect` seguinte cobre só o que vem depois da mídia, não o download dela.
  *
  * A espera não tem prazo próprio: vale o do teste. Se a mídia não carregar, o fundo volta a ficar
  * sem `src` e o teste falha no prazo dele.
@@ -41,7 +39,7 @@ export async function hoverUntilMediaLoaded(page: Page, trigger: Locator): Promi
       if (!(bg instanceof HTMLImageElement) || !bg.src || !bg.complete || bg.naturalWidth === 0) {
         return false;
       }
-      // A variante `?cors=1` (`hover-background-media.ts`) tem o mesmo caminho.
+      // Pelo caminho: uma query na URL (como a antiga variante `?cors=1`, até a #771) não engana.
       return new URL(bg.src).pathname === new URL(requested, window.location.href).pathname;
     }, src);
   });

@@ -33,9 +33,8 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
     hidden
 >
     <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label={initialLabel}>
-        {/* Alto-falante 16 × 13 (#539): miolo na cor do aro, traço, duas ondas e o ×. */}
+        {/* Alto-falante 16 × 13 (#539): traço (miolo vazado), duas ondas e o ×. */}
         <svg class="music-player__icon" width="32" height="26" viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
-            <path class="music-player__fill" d="M6 2h1v1h-1zM5 3h2v1h-2zM4 4h3v1h-3zM1 5h6v1h-6zM1 6h6v1h-6zM1 7h6v1h-6zM4 8h3v1h-3zM5 9h2v1h-2zM6 10h1v1h-1z" />
             <path d="M7 0h1v1h-1zM6 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM0 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM7 7h1v1h-1zM0 8h4v1h-4zM7 8h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM5 10h1v1h-1zM7 10h1v1h-1zM6 11h2v1h-2zM7 12h1v1h-1z" fill="currentColor" />
             <path class="music-player__wave music-player__wave--1" d="M9 3h1v1h-1zM10 4h1v1h-1zM10 5h1v1h-1zM10 6h1v1h-1zM10 7h1v1h-1zM10 8h1v1h-1zM9 9h1v1h-1z" fill="currentColor" />
             <path class="music-player__wave music-player__wave--2" d="M11 1h1v1h-1zM12 2h1v1h-1zM12 3h1v1h-1zM13 4h1v1h-1zM13 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM13 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM11 11h1v1h-1z" fill="currentColor" />
@@ -63,18 +62,10 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 
 <style lang="scss">
   @use '@gabi/styles' as *;
-  @use '../../../styles/chrome-halo' as *;
   @use '../../../styles/corner-control' as *;
     .music-player {
-        @include chrome-halo;
         display: flex;
         pointer-events: auto;
-        transition: color $transition-fast $ease-default;
-
-        // Mesma cor do "voltar" sobre a mídia de hover (lib/hover-contrast.ts, #81).
-        &[data-hover-bg='dark'] {
-            color: $color-text-light;
-        }
 
         // Escondido não ocupa lugar na fileira: o idioma fica no canto.
         &[hidden] {
@@ -102,11 +93,6 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 
     .music-player__icon {
         display: block;
-    }
-
-    // Miolo na cor do aro (`chrome-halo`): a mídia não aparece por dentro.
-    .music-player__fill {
-        fill: var(--chrome-halo-color);
     }
 
     // Pausado e esperando o gesto: sem ondas, com o ×. O estado não depende do movimento.

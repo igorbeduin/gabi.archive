@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeHomeFitScale,
   HOME_FRAME,
+  HOME_MENU_FIT,
   HOME_SCALE_VAR,
   HOME_TURNED_SLACK,
   homeScaleFor,
@@ -70,45 +71,48 @@ describe('collageScale', () => {
   });
 });
 
-describe('homeScaleFor (#447, #769)', () => {
+// Desde a #705 o estado "menu" fica com folga: a escala que cabe vezes `HOME_MENU_FIT` (0,85,
+// decisão do dono de 08/12/2026). Na #769 era a escala cheia (1 em 1920 × 1080).
+describe('homeScaleFor (#447, #769, #705)', () => {
   const { width, height } = HOME_FRAME;
   const frame = centered(width, height, width, height);
 
-  it('em 1920 × 1080, o quadro do Figma fica na escala 1, como no Figma (#769)', () => {
+  it('em 1920 × 1080, o quadro do Figma fica a HOME_MENU_FIT da tela (#705)', () => {
     // O retrato do quadro do Figma, girado 5,25°, passa 7,05 px do topo: dentro da folga.
     const turned = { ...frame, top: -7.05 };
     expect(HOME_TURNED_SLACK).toBeGreaterThan(7.05);
-    expect(homeScaleFor(frame, turned, width, height)).toBe(1);
+    expect(HOME_MENU_FIT).toBe(0.85);
+    expect(homeScaleFor(frame, turned, width, height)).toBe(HOME_MENU_FIT);
   });
 
-  it('em janela menor, a escala é a que cabe, sem fator: a proporção do Figma (#769)', () => {
+  it('em janela menor, a escala é a que cabe vezes HOME_MENU_FIT (#705)', () => {
     const content = centered(width, height, 1280, 657);
     const turned = { ...content, top: content.top - 7.05 };
-    expect(homeScaleFor(content, turned, 1280, 657)).toBe(0.608);
-    expect(homeScaleFor(content, turned, 1280, 657)).toBe(computeHomeFitScale(content, 1280, 657));
+    expect(computeHomeFitScale(content, 1280, 657)).toBe(0.608);
+    expect(homeScaleFor(content, turned, 1280, 657)).toBe(0.516);
   });
 
-  it('na fronteira da folga: 7,9 px além fica 1, 8,1 px além cabe inteira', () => {
+  it('na fronteira da folga: 7,9 px além não muda a escala, 8,1 px além cabe inteira', () => {
     expect(HOME_TURNED_SLACK).toBe(8);
     const inside = { ...frame, top: -7.9 };
-    expect(homeScaleFor(frame, inside, width, height)).toBe(1);
+    expect(homeScaleFor(frame, inside, width, height)).toBe(HOME_MENU_FIT);
     const beyond = { ...frame, top: -8.1 };
     const scale = homeScaleFor(frame, beyond, width, height);
-    expect(scale).toBeLessThan(1);
+    expect(scale).toBeLessThan(HOME_MENU_FIT);
     // Escala em torno do centro: o topo da caixa girada fica dentro da janela.
     expect(height / 2 - (height / 2 - beyond.top) * scale).toBeGreaterThanOrEqual(0);
   });
 
   it('sem peças, vale só a escala que cabe', () => {
     const empty = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
-    expect(homeScaleFor(frame, empty, width, height)).toBe(1);
+    expect(homeScaleFor(frame, empty, width, height)).toBe(HOME_MENU_FIT);
   });
 
   it('peça grande girada na borda passa da folga: a escala a põe inteira na janela', () => {
     // O retrato levado à borda direita e girado a 45°: ~180 px de desenho além do quadro.
     const turned = { ...frame, right: width + 180 };
     const scale = homeScaleFor(frame, turned, width, height);
-    expect(scale).toBeLessThan(1);
+    expect(scale).toBeLessThan(HOME_MENU_FIT);
     // Escala em torno do centro: a borda direita da peça fica dentro da janela.
     expect(width / 2 + (turned.right - width / 2) * scale).toBeLessThanOrEqual(width);
   });

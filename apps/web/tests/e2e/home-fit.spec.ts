@@ -1,4 +1,4 @@
-import { settleHome, settlePage } from './fixtures/settle';
+import { openHomeMenu, settleHome, settlePage } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -69,6 +69,8 @@ test.describe('Home cabe na janela (#330)', () => {
         await page.setViewportSize(viewport);
         await page.goto(path);
         await settleHome(page);
+        // Medido no estado "menu", depois de um gesto (#705).
+        await openHomeMenu(page);
 
         const m = await measureHome(page);
         expect(m.stage).not.toBeNull();
@@ -85,25 +87,28 @@ test.describe('Home cabe na janela (#330)', () => {
     }
   }
 
-  test('em 1920×1080 a composição fica no tamanho e na posição do Figma (#769)', async ({
+  test('em 1920×1080 a composição do Figma fica a 0,85 da tela, centrada (#769, #705)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
+    // Medido no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
 
-    // Sem o fator de 0,85 da #375: o quadro do Figma ocupa a tela, sem transform.
+    // O menu com folga (#705, decisão do dono): o quadro do Figma a 0,85 da tela, centrado. Na
+    // #769 era a escala 1, sem transform, com a colagem colada no canto.
     const shell = page.locator('[data-home-sections]');
-    await expect(shell).toHaveAttribute('data-home-scale', '1');
-    expect(await shell.evaluate((el: HTMLElement) => el.style.transform)).toBe('');
-    // Quadro do Figma (#352): colagem 1920 × 866 a partir do canto da tela.
+    await expect(shell).toHaveAttribute('data-home-scale', '0.85');
+    expect(await shell.evaluate((el: HTMLElement) => el.style.transform)).toBe('scale(0.85)');
+    // Quadro do Figma (#352): colagem 1920 × 866 no topo do quadro, a 0,85 em torno do centro.
     const box = await page
       .locator('[data-home-section="stage"]')
       .evaluate((el) => el.getBoundingClientRect().toJSON());
-    expect(box.width).toBeCloseTo(1920, 0);
-    expect(box.height).toBeCloseTo(866, 0);
-    expect(box.left).toBeCloseTo(0, 0);
-    expect(box.top).toBeCloseTo(0, 0);
+    expect(box.width).toBeCloseTo(1920 * 0.85, 0);
+    expect(box.height).toBeCloseTo(866 * 0.85, 0);
+    expect(box.left).toBeCloseTo(960 - 960 * 0.85, 0);
+    expect(box.top).toBeCloseTo(540 - 540 * 0.85, 0);
   });
 });
 
@@ -130,6 +135,8 @@ test.describe('Home no celular (#312)', () => {
         await page.setViewportSize(viewport);
         await page.goto(path);
         await settleHome(page);
+        // Medido no estado "menu", depois de um gesto (#705).
+        await openHomeMenu(page);
 
         const m = await measureHome(page);
         expect(m.links.length).toBeGreaterThanOrEqual(6);
@@ -216,6 +223,16 @@ test.describe('Edição com a Home encolhida (#330)', () => {
   });
 });
 
+/** A abertura (#705): estado e variáveis que o script inline e o `fitHome` escrevem. */
+async function shellOpening(page: import('@playwright/test').Page) {
+  return page.locator('[data-home-sections]').evaluate((el: HTMLElement) => ({
+    state: el.dataset.homeState ?? null,
+    scale: el.style.getPropertyValue('--home-opening-scale'),
+    x: el.style.getPropertyValue('--home-opening-x'),
+    y: el.style.getPropertyValue('--home-opening-y'),
+  }));
+}
+
 /** Escala, variável `--home-scale` e transform do shell da Home no instante da leitura. */
 async function shellScale(page: import('@playwright/test').Page) {
   return page.locator('[data-home-sections]').evaluate((el: HTMLElement) => ({
@@ -232,7 +249,7 @@ test.describe('Escala antes da primeira pintura (#332)', () => {
     });
   });
 
-  // Em 1920×1080 a escala é 1 (#769): o script inline tem de chegar a ela também, sem transform.
+  // Em 1920×1080 a escala do menu é 0,85 (#705; na #769 era 1): o script inline chega a ela também.
   for (const viewport of [
     { width: 1280, height: 657, scaled: true },
     { width: 1920, height: 1080, scaled: false },
@@ -244,11 +261,14 @@ test.describe('Escala antes da primeira pintura (#332)', () => {
       await page.goto('/');
       await settleHome(page);
       const final = await shellScale(page);
+      const opening = await shellOpening(page);
+      expect(opening.state).toBe('opening');
+      expect(Number(opening.scale)).toBeGreaterThan(0);
       if (viewport.scaled) {
         expect(Number(final.scale)).toBeLessThan(1);
       } else {
-        // A variável é escrita também em 1 (#769): quem a lê sabe que o ajuste já rodou.
-        expect(final).toEqual({ scale: '1', variable: '1', transform: '' });
+        // O quadro inteiro cabe em 1920×1080: fica só o fator do menu (#705).
+        expect(final).toEqual({ scale: '0.85', variable: '0.85', transform: 'scale(0.85)' });
       }
 
       // Sem os módulos do Astro (o init da Home nem roda): o que sobra é o que o navegador pinta
@@ -257,6 +277,8 @@ test.describe('Escala antes da primeira pintura (#332)', () => {
       await page.goto('/');
       await expect(page.locator('[data-home-section-bound]')).toHaveCount(0);
       expect(await shellScale(page)).toEqual(final);
+      // A abertura do script inline é a mesma do init (#705): a conta de `homeOpeningFor`.
+      expect(await shellOpening(page)).toEqual(opening);
     });
   }
 
@@ -323,7 +345,8 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
     await page.goto('/');
     await settleHome(page);
     const shell = page.locator('[data-home-sections]');
-    await expect(shell).toHaveAttribute('data-home-scale', '1');
+    // Em 1920×1080 o quadro cabe: a escala é só o fator do menu (#705).
+    await expect(shell).toHaveAttribute('data-home-scale', '0.85');
 
     const piece = page.locator('[data-collage-editor-item="chaveiro"]');
     const stage = page.locator('[data-home-section="stage"]');
@@ -353,7 +376,7 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
 
     await expect
       .poll(async () => Number(await shell.getAttribute('data-home-scale')))
-      .toBeLessThan(1);
+      .toBeLessThan(0.85);
     const after = await piece.boundingBox();
     expect(after?.y ?? -1).toBeGreaterThanOrEqual(0);
   });
@@ -366,7 +389,8 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
     await page.goto('/');
     await settleHome(page);
     const shell = page.locator('[data-home-sections]');
-    await expect(shell).toHaveAttribute('data-home-scale', '1');
+    // Em 1920×1080 o quadro cabe: a escala é só o fator do menu (#705).
+    await expect(shell).toHaveAttribute('data-home-scale', '0.85');
 
     const inspector = page.locator('[data-collage-inspector="chaveiro"]');
     await inspector.locator('[data-collage-edit-toggle]').click();
@@ -379,7 +403,7 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
 
     await expect
       .poll(async () => Number(await shell.getAttribute('data-home-scale')))
-      .toBeLessThan(1);
+      .toBeLessThan(0.85);
     const visual = await page
       .locator('[data-collage-editor-item="chaveiro"] .collage-editable__visual')
       .evaluate((el) => el.getBoundingClientRect().toJSON());
@@ -399,8 +423,9 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
     await page.goto('/');
     await settleHome(page);
     const shell = page.locator('[data-home-sections]');
-    // O giro de 5,25° do quadro do Figma cabe na folga (`HOME_TURNED_SLACK`): a escala fica 1.
-    await expect(shell).toHaveAttribute('data-home-scale', '1');
+    // O giro de 5,25° do quadro do Figma cabe na folga (`HOME_TURNED_SLACK`): a escala fica a do
+    // menu, 0,85 (#705).
+    await expect(shell).toHaveAttribute('data-home-scale', '0.85');
 
     const inspector = page.locator('[data-collage-inspector="main"]');
     await inspector.locator('[data-collage-edit-toggle]').click();
@@ -412,7 +437,7 @@ test.describe('Peças da colagem fora do stage (#332)', () => {
 
     await expect
       .poll(async () => Number(await shell.getAttribute('data-home-scale')))
-      .toBeLessThan(1);
+      .toBeLessThan(0.85);
     const visual = await page
       .locator('[data-collage-editor-item="main"] .collage-editable__visual')
       .evaluate((el) => el.getBoundingClientRect().toJSON());

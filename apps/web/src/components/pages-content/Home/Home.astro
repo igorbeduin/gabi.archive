@@ -9,7 +9,18 @@ import HomeNav from './components/HomeNav/HomeNav.astro';
 import HomeNavHint from './components/HomeNavHint/HomeNavHint.astro';
 import HomeScrollDebug from './components/HomeScrollDebug/HomeScrollDebug.astro';
 import HomeSection from './components/HomeSection/HomeSection.astro';
-import { HOME_SCALE_VAR, HOME_TURNED_SLACK } from './components/HomeSection/home-fit';
+import {
+  HOME_MENU_FIT,
+  HOME_SCALE_VAR,
+  HOME_TURNED_SLACK,
+} from './components/HomeSection/home-fit';
+import {
+  HOME_OPENING_FILL,
+  HOME_OPENING_VARS,
+  HOME_STATE_FALLBACK_MS,
+  HOME_STATE_READY,
+  REVEALED_SECTIONS,
+} from './components/HomeSection/home-state';
 import MultimediaArtist from './components/MultimediaArtist/MultimediaArtist.astro';
 import PearlWordmark from './components/PearlWordmark/PearlWordmark.astro';
 import RightFlowerGif from './components/RightFlowerGif/RightFlowerGif.astro';
@@ -39,6 +50,15 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
 
   <HomeScrollDebug publicDebug={publicDebug} />
   <HomeDebugChrome publicDebug={publicDebug} visible={debugToolsVisible} />
+
+  {
+    /*
+     * Leitor de tela na abertura (#705): VoiceOver e TalkBack consomem os gestos, e NVDA e JAWS
+     * consomem as setas e o Tab no modo de leitura. Fora do shell (a dica e o menu ficam `inert`),
+     * este botão oculto leva ao menu e ao primeiro item dele (home-state.ts).
+     */
+  }
+  <button type="button" class="visually-hidden" data-home-show-menu>{t.home.showMenu}</button>
 
   <div class="home-shell" data-home-sections>
     <HomeSection id="stage">
@@ -98,12 +118,32 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
      * Escala antes da primeira pintura na carga direta (#332): script clássico logo depois do
      * shell, que roda durante o parse, antes de o navegador pintar a Home. Mesma conta de `fitHome`
      * (home-fit.ts: seções + peças da colagem com a escala própria, maior escala ≤ 1 em torno do centro,
-     * e a caixa girada das peças inteira na janela quando passa da folga, #447, #769);
+     * e a caixa girada das peças inteira na janela quando passa da folga, #447, #769, vezes
+     * `HOME_MENU_FIT`, #705);
      * o init da Home refaz a conta com o layout salvo. O E2E `home-fit.spec.ts` confere que as duas
      * dão o mesmo valor.
+     *
+     * O mesmo script põe a Home na abertura (#705) antes da primeira pintura: a colagem centrada na
+     * fração da tela (a conta de `homeOpeningFor`, home-state.ts) e a dica e o menu escondidos e
+     * `inert`. Sem JavaScript, nada disso roda, e a Home fica no estado "menu", com o menu à vista.
+     * Com o debug ligado (no HTML ou no `localStorage`), a Home já nasce no menu, que o debug edita.
+     * Se o módulo não carregar, a reserva do fim mostra o menu no primeiro gesto ou depois do
+     * `load` mais `HOME_STATE_FALLBACK_MS`.
      */
   }
-  <script is:inline define:vars={{ turnedSlack: HOME_TURNED_SLACK, scaleVar: HOME_SCALE_VAR }}>
+  <script
+    is:inline
+    define:vars={{
+      turnedSlack: HOME_TURNED_SLACK,
+      menuFit: HOME_MENU_FIT,
+      scaleVar: HOME_SCALE_VAR,
+      openingFill: HOME_OPENING_FILL,
+      openingVars: HOME_OPENING_VARS,
+      revealedSections: REVEALED_SECTIONS,
+      readyAttr: HOME_STATE_READY,
+      fallbackMs: HOME_STATE_FALLBACK_MS,
+    }}
+  >
     (function (shell) {
       // Na primeira chegada por View Transition o Astro roda este script depois do swap, quando o
       // `astro:after-swap` (fitHomeAfterSwap) já pôs a escala: não refaz a conta.
@@ -192,9 +232,63 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
         right: turned.right - turnedSlack,
       };
       if (fitOf(loose) < scale) scale = Math.min(scale, fitOf(turned));
+      // O menu com folga (#705): a escala que cabe vezes `HOME_MENU_FIT`.
+      scale = Math.floor(scale * menuFit * 1000 + 1e-9) / 1000;
       shell.style.setProperty(scaleVar, String(scale));
       if (scale < 1) shell.style.transform = 'scale(' + scale + ')';
       shell.dataset.homeScale = String(scale);
+      // Abertura (#705): mesma conta de `homeOpeningFor` (home-state.ts), mesma ordem e arredondamento.
+      var stage = shell.querySelector(':scope > [data-home-section="stage"]');
+      if (stage && stage.offsetWidth > 0 && stage.offsetHeight > 0) {
+        var sy = Number.parseFloat(stage.style.getPropertyValue('--home-section-y'));
+        var sl = stage.offsetLeft;
+        var st = stage.offsetTop + (Number.isFinite(sy) ? sy : 0);
+        var sw = stage.offsetWidth;
+        var sh = stage.offsetHeight;
+        var k = Math.min((openingFill * w) / (scale * sw), (openingFill * h) / (scale * sh));
+        shell.style.setProperty(openingVars.scale, String(Math.round(k * 1e4) / 1e4));
+        shell.style.setProperty(
+          openingVars.x,
+          Math.round(-k * scale * (sl + sw / 2 - w / 2) * 100) / 100 + 'px'
+        );
+        shell.style.setProperty(
+          openingVars.y,
+          Math.round(-k * scale * (st + sh / 2 - h / 2) * 100) / 100 + 'px'
+        );
+      }
+      var home = shell.parentElement;
+      var debug = home && home.dataset.debugActive === 'true';
+      try {
+        debug = debug || localStorage.getItem('gabi-debug') === '1';
+      } catch (e) {
+        // localStorage bloqueado: fica o valor do HTML.
+      }
+      if (debug) {
+        shell.dataset.homeState = 'menu';
+        return;
+      }
+      var hidden = shell.querySelectorAll(revealedSections);
+      var setInert = function (on) {
+        hidden.forEach(function (el) {
+          el.inert = on;
+        });
+      };
+      shell.dataset.homeState = 'opening';
+      setInert(true);
+      // Reserva: sem o módulo (falha de rede, bloqueio), um gesto ou o tempo leva ao menu.
+      var reveal = function () {
+        if (shell.hasAttribute(readyAttr) || !shell.isConnected) return;
+        shell.dataset.homeState = 'menu';
+        setInert(false);
+      };
+      ['wheel', 'keydown', 'touchstart'].forEach(function (type) {
+        window.addEventListener(type, reveal, { once: true, passive: true });
+      });
+      var later = function () {
+        window.setTimeout(reveal, fallbackMs);
+      };
+      if (document.readyState === 'complete') later();
+      else window.addEventListener('load', later, { once: true });
     })(document.currentScript && document.currentScript.previousElementSibling);
   </script>
 </div>
@@ -241,6 +335,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
   import { homePerfMark, homePerfTimeSync, installHomePerf } from '../../../lib/home-perf';
   import { HOME_SECTIONS_CHANGE_EVENT, initHomeFit } from './components/HomeSection/home-fit';
   import { initHomeSections } from './components/HomeSection/home-section';
+  import { initHomeState, showHomeMenu } from './components/HomeSection/home-state';
   import { initTextCompositions } from '../../ui/TextComposition/text-composition';
 
   installHomePerf();
@@ -318,7 +413,9 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     const unbindTexts = initTextCompositions(home);
     const shell = home.querySelector<HTMLElement>('[data-home-sections]');
     const unbindFit = shell ? initHomeFit(shell) : undefined;
+    const unbindState = shell ? initHomeState(shell) : undefined;
     const cleanup = () => {
+      unbindState?.();
       unbindFit?.();
       unbindSections();
       unbindTexts();
@@ -374,7 +471,11 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       toggle.textContent = on ? 'Debug on' : 'Debug';
     }
 
-    if (!on) {
+    if (on) {
+      // O debug edita a dica e o menu, que a abertura esconde (#705): fica no estado "menu".
+      const shell = home?.querySelector<HTMLElement>('[data-home-sections]');
+      if (shell) showHomeMenu(shell);
+    } else {
       const stage = document.getElementById('home-collage-stage');
       if (stage) clearCollageEditingState(stage);
     }

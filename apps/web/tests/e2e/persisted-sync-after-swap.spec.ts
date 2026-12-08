@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { openHomeMenu } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -56,6 +57,8 @@ test.describe('Persistidos sincronizam no swap, antes do page-load (#704)', () =
   }) => {
     await countPageLoads(page);
     await page.goto('/');
+    // O menu aparece no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
     const back = page.locator('#return-button');
     await expect(back).toHaveClass(/return-button--hidden/);
     await expect(page.locator('.collage__nav a[href="/archive"]')).toBeVisible();

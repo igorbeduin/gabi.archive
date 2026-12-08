@@ -162,6 +162,11 @@ export type UiStrings = {
     /** Título oculto da Home (`<h1 class="visually-hidden">`), lido por leitor de tela e buscadores (#736). */
     heading: string;
     hint: string;
+    /**
+     * Botão oculto da abertura (#705), lido só pelo leitor de tela: leva ao estado "menu" quem não
+     * tem os gestos de rolar (VoiceOver, TalkBack, NVDA e JAWS no modo de leitura).
+     */
+    showMenu: string;
     collage: string;
     /**
      * Rótulos da colagem (#706), em linhas de cima para baixo e em caixa alta, como no desenho do
@@ -252,6 +257,7 @@ export const UI: Record<Locale, UiStrings> = {
     home: {
       heading: 'Gabi — Designer gráfico e artista multimídia',
       hint: '(˚｡* Fique à vontade para explorar todas as sessões ˚｡*)',
+      showMenu: 'Ver o menu',
       collage: 'Colagem da Home',
       labels: {
         graphicDesigner: ['DESIGNER', 'GRÁFICO'],
@@ -331,6 +337,7 @@ export const UI: Record<Locale, UiStrings> = {
     home: {
       heading: 'Gabi — Graphic Designer and Multimedia Artist',
       hint: '(˚｡* Feel free to explore every section ˚｡*)',
+      showMenu: 'Show menu',
       collage: 'Home collage',
       labels: {
         graphicDesigner: ['GRAPHIC', 'DESIGNER'],

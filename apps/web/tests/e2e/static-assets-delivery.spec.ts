@@ -156,7 +156,11 @@ for (const screen of SCREENS) {
         const info = await img.evaluate(async (el) => {
           const node = el as HTMLImageElement;
           const shell = node.closest<HTMLElement>('[data-home-sections]');
-          const scale = Number.parseFloat(shell?.style.getPropertyValue('--home-scale') ?? '');
+          // A peça na tela no maior dos dois estados (#705): a abertura, com a escala dela por cima
+          // da do menu (`--home-scale`), que a página mostra ao carregar.
+          const scale =
+            Number.parseFloat(shell?.style.getPropertyValue('--home-scale') ?? '') *
+            Number.parseFloat(shell?.style.getPropertyValue('--home-opening-scale') ?? '');
           // Com `srcset` por largura, o `naturalWidth` vem dividido pela densidade escolhida: a
           // largura do arquivo é a de uma cópia sem `srcset`.
           const file = new Image();

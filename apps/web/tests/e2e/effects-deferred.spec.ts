@@ -1,3 +1,4 @@
+import { openHomeMenu } from './fixtures/settle';
 import { expect, type Page, test } from './fixtures/test';
 
 /**
@@ -137,6 +138,8 @@ test.describe('efeitos depois da primeira pintura (#550)', () => {
     await page.goto('/');
     await expect(page.locator('[data-tilt-bound="true"]')).toHaveCount(3);
 
+    // O menu aparece no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
     await page.locator('.collage__nav a[href="/about"]').click();
     await expect(page).toHaveURL(/\/about$/);
     await page.goBack();

@@ -1,11 +1,23 @@
 /**
  * Escala de apresentação da Home (#330): o conjunto colagem + dica + menu tem tamanho fixo em px
  * "de desenho" (`HOME_SECTION_DEFAULTS` ou o layout salvo). No desktop, o `.home-shell` é sempre
- * apresentado em escala (transform em torno do centro): a maior escala ≤ 1 que cabe na janela, sem
- * fator, como no Figma (#769; de #375 a #769 era 85% dela). No celular vale a mesma escala
- * (#312): a composição encolhe até caber inteira na tela, com o menu e a dica dentro dela.
+ * apresentado em escala (transform em torno do centro): a maior escala ≤ 1 que cabe na janela, vezes
+ * `HOME_MENU_FIT` (#705: o dono quer o menu com folga, como de #375 a #769; a #769 tinha tirado o
+ * fator). A composição interna é a do Figma (#769). No celular vale a mesma escala (#312): a
+ * composição encolhe até caber inteira na tela, com o menu e a dica dentro dela.
  * O layout salvo não muda: a escala é só de apresentação.
+ *
+ * Esta escala é a do estado "menu" da Home (#705); a abertura põe `scale` e `translate` por cima
+ * dela, com as variáveis que `fitHome` escreve (`home-state.ts`).
  */
+
+import {
+  applyHomeOpening,
+  ensureHomeState,
+  HOME_OPENING_FILL,
+  HOME_OPENING_VARS,
+  homeOpeningFor,
+} from './home-state';
 
 /**
  * Quanto a caixa girada das peças (`turned`) pode passar da janela, em px de desenho, sem encolher a
@@ -14,15 +26,29 @@
  */
 export const HOME_TURNED_SLACK = 8;
 
+/**
+ * Fração da escala que cabe aplicada no estado "menu" (#705, decisão do dono de 08/12/2026): o
+ * shell inteiro (colagem, dica e menu) cabe na tela com folga, como o `HOME_FIT_FACTOR` da #375
+ * fazia antes da #769. O script inline de `Home.astro` usa o mesmo valor.
+ */
+export const HOME_MENU_FIT = 0.85;
+
 /** Quadro do Figma da Home, em px de desenho (#352): as seções somam pelo menos este tamanho. */
 export const HOME_FRAME = { width: 1920, height: 1080 } as const;
 
 /**
+ * A colagem padrão (a seção `stage` de `HOME_SECTION_DEFAULTS`, conferida pelo
+ * `home-image-sizes.test.ts`), que a abertura põe a `HOME_OPENING_FILL` da tela (#705).
+ */
+export const HOME_STAGE = { width: 1920, height: 866 } as const;
+
+/**
  * `sizes` de uma imagem da Home com `width` px de desenho (#546; a mesma conta do retrato, #390):
- * a largura na tela com a escala de apresentação. A caixa que a escala mede é pelo menos o
- * `HOME_FRAME`, então a peça nunca passa de `width × min(1, janela / quadro)`,
- * e a conta, arredondada para cima, nunca subestima a peça. Sem isso, o `sizes` em px de desenho
- * faria o celular, onde a Home encolhe, baixar a variante de 2x.
+ * a largura na tela no maior dos dois estados (#705). A abertura é sempre o maior: a colagem padrão
+ * (`HOME_STAGE`) a `HOME_OPENING_FILL` da tela, `width × min(0,92 × janela / colagem)`, contra
+ * `width × HOME_MENU_FIT × min(1, janela / quadro)` no menu. Sem teto em px: em telas maiores que o
+ * quadro a abertura amplia a colagem. A conta, arredondada para cima, nunca subestima a peça. Sem
+ * isso, o `sizes` em px de desenho faria o celular, onde a Home encolhe, baixar a variante de 2x.
  *
  * Premissa, a mesma da #390: as alturas padrão das seções (`HOME_SECTION_DEFAULTS`) e a escala
  * própria da peça ≤ 1. Alturas e escalas editadas no debug (layout salvo) podem fazer a conta
@@ -32,17 +58,17 @@ export const HOME_FRAME = { width: 1920, height: 1080 } as const;
  * `width` passado é a largura da peça no SCSS e que o `sizes` cobre a peça com a escala padrão dela.
  */
 export function homeImageSizes(width: number): string {
-  const max = width;
+  const max = width * HOME_OPENING_FILL;
   const up = (value: number) => Math.ceil(value * 10 - 1e-9) / 10;
-  const vw = up((max / HOME_FRAME.width) * 100);
-  const vh = up((max / HOME_FRAME.height) * 100);
-  return `min(${Math.ceil(max)}px, ${vw}vw, ${vh}vh)`;
+  const vw = up((max / HOME_STAGE.width) * 100);
+  const vh = up((max / HOME_STAGE.height) * 100);
+  return `min(${vw}vw, ${vh}vh)`;
 }
 
 /**
  * Variável CSS com a escala aplicada, lida pelo drag das seções e da colagem. Sempre escrita depois
- * do ajuste, também com escala 1 (#769: em 1920 × 1080 a Home fica em 1, e quem lê a variável sabe
- * que o ajuste já rodou); o `transform` só entra abaixo de 1.
+ * do ajuste (#769: quem lê a variável sabe que o ajuste já rodou); o `transform` só entra abaixo de
+ * 1, o que com `HOME_MENU_FIT` é sempre.
  */
 export const HOME_SCALE_VAR = '--home-scale';
 
@@ -72,8 +98,8 @@ export function computeHomeFitScale(content: HomeFitBox, width: number, height: 
 }
 
 /**
- * Escala aplicada na Home: a que cabe (`content`), como no Figma (#769). A caixa girada das peças
- * (`turned`, #447) pode passar da janela até `HOME_TURNED_SLACK` px de desenho, como o retrato do
+ * Escala aplicada na Home (estado "menu"): a que cabe (`content`) vezes `HOME_MENU_FIT` (#705).
+ * A caixa girada das peças (`turned`, #447) pode passar da janela até `HOME_TURNED_SLACK` px de desenho, como o retrato do
  * quadro do Figma; se passa disso (uma peça grande levada à borda e girada no modo de edição), a
  * escala a põe inteira na janela. Sem peças, `turned` fica vazia (±Infinity), cabe com escala 1 e
  * não limita nada.
@@ -94,10 +120,12 @@ export function homeScaleFor(
     left: turned.left + slack,
     right: turned.right - slack,
   };
-  if (computeHomeFitScale(loose, width, height) >= scale) {
-    return scale;
-  }
-  return Math.min(scale, computeHomeFitScale(turned, width, height));
+  const fit =
+    computeHomeFitScale(loose, width, height) >= scale
+      ? scale
+      : Math.min(scale, computeHomeFitScale(turned, width, height));
+  // O menu com folga (#705): a escala que cabe vezes `HOME_MENU_FIT`.
+  return Math.floor(fit * HOME_MENU_FIT * 1000 + 1e-9) / 1000;
 }
 
 /** Escala atual da Home para um elemento dentro dela (1 fora da Home ou sem escala). */
@@ -209,6 +237,17 @@ export function fitHome(shell: HTMLElement): number {
     shell.style.removeProperty('transform');
   }
   shell.dataset.homeScale = String(scale);
+  // Abertura (#705): a colagem a partir deste layout, na fração da tela (`homeOpeningFor`).
+  const stage = shell.querySelector<HTMLElement>(':scope > [data-home-section="stage"]');
+  if (stage) {
+    const box = {
+      left: stage.offsetLeft,
+      top: stage.offsetTop + sectionY(stage),
+      width: stage.offsetWidth,
+      height: stage.offsetHeight,
+    };
+    applyHomeOpening(shell, homeOpeningFor(box, scale, shell.clientWidth, shell.clientHeight));
+  }
   return scale;
 }
 
@@ -245,6 +284,9 @@ export function initHomeFit(shell: HTMLElement): () => void {
     }
     shell.style.removeProperty(HOME_SCALE_VAR);
     shell.style.removeProperty('transform');
+    for (const name of Object.values(HOME_OPENING_VARS)) {
+      shell.style.removeProperty(name);
+    }
     delete shell.dataset.homeScale;
   };
 }
@@ -260,5 +302,7 @@ export function fitHomeAfterSwap(): void {
   const shell = document.querySelector<HTMLElement>('[data-home-sections]');
   if (shell) {
     fitHome(shell);
+    // A Home chega pela abertura (#705), também por View Transition.
+    ensureHomeState(shell);
   }
 }

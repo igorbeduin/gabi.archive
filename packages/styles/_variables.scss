@@ -195,6 +195,21 @@ $bp-wide:    1440px;
 // encolhe inteira para caber na janela (#330).
 $home-frame-width: 1920px;
 
+// --- Abertura → menu da Home (#705) ---
+// Troca de estado da Home: a colagem encolhe e sobe, a dica e o menu sobem `$home-state-rise` com
+// fade, depois de `$home-state-reveal-delay` da transição. Os mesmos valores de `home-state.ts`
+// (`HOME_STATE_DURATION_MS`, `HOME_STATE_REVEAL_DELAY`), conferidos pelo `home-state.test.ts`.
+$home-state-duration: 700ms;
+$home-state-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+$home-state-reveal-delay: 0.35;
+$home-state-fade: 0.7; // fração da transição que o fade da dica e do menu dura
+$home-state-rise: 40px;
+
+// Estado "menu" da Home (#705): a escala que cabe na janela vezes este fator (`HOME_MENU_FIT`,
+// `home-fit.ts`, conferido pelo `home-state.test.ts`). Quem iguala a Home na tela usa o mesmo
+// fator (a dica do Colagens, #509).
+$home-menu-fit: 0.85;
+
 // --- Timing (Animações GSAP) ---
 $transition-xfast:   0.12s; // esmaecer e voltar dos títulos irmãos (#527)
 $transition-fast:    0.2s;

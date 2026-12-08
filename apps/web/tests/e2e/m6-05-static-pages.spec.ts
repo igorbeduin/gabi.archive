@@ -1,3 +1,4 @@
+import { openHomeMenu } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 test.describe('Home collage adjustments (M6-05)', () => {
@@ -53,6 +54,8 @@ test.describe('Home collage adjustments (M6-05)', () => {
 
   test('footer labels should be real links (item 7.11)', async ({ page }) => {
     await page.goto('/');
+    // O menu aparece no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
 
     const links = page.locator('.collage__nav a.collage__nav-link');
     await expect(links).toHaveCount(6);

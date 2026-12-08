@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { settleHome } from './fixtures/settle';
+import { openHomeMenu, settleHome } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -68,8 +68,11 @@ test.describe('Home como no Figma (#352, #375)', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
-    // A composição do Figma na escala que cabe, sem o fator de 0,85 da #375 (#769).
-    await expect(page.locator('[data-home-sections]')).toHaveAttribute('data-home-scale', '1');
+    // O layout de sempre é o estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
+    // A composição do Figma a 0,85 da tela, no estado "menu" (#705; na #769 era 1). O `boxOf`
+    // desfaz a escala: as medidas continuam as de desenho do Figma.
+    await expect(page.locator('[data-home-sections]')).toHaveAttribute('data-home-scale', '0.85');
 
     // A composição ocupa o quadro inteiro: colagem, dica e menu sem margem nem espaço entre si.
     expectBox(
@@ -202,26 +205,33 @@ test.describe('Home como no Figma (#352, #375)', () => {
     expectNear(linkBoxes[0].width / homeScale, 210, 'About me largura');
   });
 
-  test('em 1920 × 1080, na tela: rótulos na posição e na entrelinha do Figma (#769)', async ({
+  test('em 1920 × 1080: rótulos na posição e na entrelinha do Figma (#769, #705)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
+    // O layout de sempre é o estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
 
-    // Medidas na tela, sem desfazer a escala da Home: é o que se compara com o Figma lado a lado.
-    // Antes, a Home a 85% punha o fim de ARTISTA MULTIMÍDIA em ~425 e as linhas a ~35 px.
+    // Medidas na tela, levadas ao quadro do Figma: desde a #705 o estado "menu" fica a 0,85 em
+    // torno do centro (na #769 era a escala 1, e a tela era o quadro).
+    const k = 0.85;
+    await expect(page.locator('[data-home-sections]')).toHaveAttribute(
+      'data-home-scale',
+      String(k)
+    );
     const lines = async (id: string) =>
-      page.locator(`${item(id)} .starred-label__text`).evaluate((el) => {
+      page.locator(`${item(id)} .starred-label__text`).evaluate((el, scale) => {
         const [first, second] = [...el.querySelectorAll('span')].map((span) =>
           span.getBoundingClientRect()
         );
         return {
-          right: el.getBoundingClientRect().right,
+          right: 960 + (el.getBoundingClientRect().right - 960) / scale,
           // Distância entre as linhas: de topo a topo da caixa de cada linha (a entrelinha).
-          step: second.top - first.top,
+          step: (second.top - first.top) / scale,
         };
-      });
+      }, k);
     const artista = await lines('text-artista');
     const designer = await lines('text-designer');
 
@@ -244,6 +254,8 @@ test.describe('Home como no Figma (#352, #375)', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await settleHome(page);
+    // O layout de sempre é o estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
 
     // O `gabi.webp` transparente (#29) tem o enquadramento do GIF do Figma: ele ocupa a peça
     // inteira, que mede a camada `gif_foto` sem o giro.
@@ -262,6 +274,8 @@ test.describe('Home como no Figma (#352, #375)', () => {
     await page.setViewportSize({ width: 1280, height: 657 });
     await page.goto('/');
     await settleHome(page);
+    // O layout de sempre é o estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
 
     const links = await page.locator('.collage__nav a').evaluateAll((els) =>
       els.map((el) => {
@@ -290,6 +304,8 @@ test.describe('Home como no Figma (#352, #375)', () => {
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto('/');
     await settleHome(page);
+    // O layout de sempre é o estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
 
     const scale = Number(
       await page.locator('[data-home-sections]').getAttribute('data-home-scale')

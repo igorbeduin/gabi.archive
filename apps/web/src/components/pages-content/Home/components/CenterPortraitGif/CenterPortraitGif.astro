@@ -8,10 +8,10 @@
  *
  * O poster é o primeiro quadro do mesmo arquivo, com o mesmo recorte transparente, em `srcset`
  * por largura (#390): 480 e 960 px. O `sizes` é a largura da peça na tela pela mesma conta da
- * escala, arredondada para cima (`homeImageSizes`, #546): 870 px no máximo, ou 869,42 px do
- * quadro de 1920 × 1080 do Figma (45,3vw, 80,6vh). A caixa que a escala mede é pelo menos esse
- * quadro, então a conta nunca subestima a peça. Em 1280 × 657 dá ~529 px (baixa o de 960 em
- * DPR 1). O `home-image-sizes.test.ts` (#481) refaz a conta da largura da peça
+ * escala, arredondada para cima (`homeImageSizes`, #546), no maior dos dois estados da Home: a
+ * abertura (#705), com a colagem a 92% da tela, os 869,42 px de desenho viram 41,7vw ou 92,4vh.
+ * A conta nunca subestima a peça. Em 1280 × 657 dá ~534 px (baixa o de 960 em DPR 1). O
+ * `home-image-sizes.test.ts` (#481) refaz a conta da largura da peça
  * (SCSS), da escala do `main` e das seções padrão e falha se este `sizes` ficar abaixo dela.
  * Composes ScrollObserver + GifPlayback internally. Home wraps only with
  * CollageEditable id=`main`.

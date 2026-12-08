@@ -54,6 +54,42 @@
   }
 }
 
+// Abertura da Home (#705, home-state.ts). O shell (`.home-shell`) põe a colagem centrada na fração
+// da tela, por cima da escala de `fitHome`: `scale` e `translate` vêm antes do `transform` dela, em
+// torno do mesmo centro. A dica e o menu ficam abaixo, transparentes e `inert`; ao ir ao menu, sobem
+// com fade depois de uma fração da transição, e ao voltar saem sem atraso. As transições só valem
+// durante a troca (`data-home-switching`): o resize e a primeira pintura não animam.
+[data-home-state='opening'] {
+  scale: var(--home-opening-scale, 1);
+  translate: var(--home-opening-x, 0) var(--home-opening-y, 0);
+}
+
+[data-home-state='opening'] > .home-section--hint,
+[data-home-state='opening'] > .home-section--nav {
+  opacity: 0;
+  translate: 0 $home-state-rise;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-home-switching] {
+    transition:
+      scale $home-state-duration $home-state-ease,
+      translate $home-state-duration $home-state-ease;
+  }
+
+  [data-home-switching] > .home-section--hint,
+  [data-home-switching] > .home-section--nav {
+    transition:
+      opacity $home-state-duration * $home-state-fade ease,
+      translate $home-state-duration $home-state-ease;
+  }
+
+  [data-home-switching][data-home-state='menu'] > .home-section--hint,
+  [data-home-switching][data-home-state='menu'] > .home-section--nav {
+    transition-delay: $home-state-duration * $home-state-reveal-delay;
+  }
+}
+
 #home-container[data-debug-active='true'] .home-section {
   background-color: var(--home-section-bg, #{$color-pink});
   outline: 1px dashed rgba($color-text-dark, 0.35);

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { settleHome } from './fixtures/settle';
+import { openHomeMenu, settleHome } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -82,6 +82,8 @@ test.describe('menu da Home: o mesmo espaço entre os itens (#709)', () => {
         await page.setViewportSize(viewport);
         await page.goto(path);
         await settleHome(page);
+        // A dica e o menu aparecem no estado "menu", depois de um gesto (#705).
+        await openHomeMenu(page);
 
         const { scale, rowDrift, gaps } = await navGaps(page);
         const label = JSON.stringify(gaps.map((gap) => Number(gap.toFixed(1))));
@@ -96,9 +98,12 @@ test.describe('menu da Home: o mesmo espaço entre os itens (#709)', () => {
             `vão em px de desenho ${label}`
           ).toBeLessThanOrEqual(REFERENCE_TOLERANCE);
           if (viewport.width === 1920) {
-            expect(Math.abs(gap - REFERENCE_GAP), `vão na tela ${label}`).toBeLessThanOrEqual(
-              FIGMA_SCREEN_TOLERANCE
-            );
+            // Na tela, o vão do Figma a 0,85: o estado "menu" com folga (#705; na #769, a escala 1).
+            expect(scale).toBe(0.85);
+            expect(
+              Math.abs(gap - REFERENCE_GAP * 0.85),
+              `vão na tela ${label}`
+            ).toBeLessThanOrEqual(FIGMA_SCREEN_TOLERANCE);
           }
         }
       });

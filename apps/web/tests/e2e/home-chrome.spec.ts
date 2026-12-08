@@ -1,3 +1,4 @@
+import { openHomeMenu } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -76,6 +77,8 @@ test.describe('HomeNav link navigation', () => {
       /collage-editable--interactive/
     );
 
+    // O menu aparece no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
     await page.locator('.collage__nav a[href="/about"]').click();
     await expect(page).toHaveURL(/\/about\/?$/);
   });

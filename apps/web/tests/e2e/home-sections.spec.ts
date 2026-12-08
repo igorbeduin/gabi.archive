@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { settleHome } from './fixtures/settle';
+import { openHomeMenu, settleHome } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 const OUTPUT_DIR = path.resolve(process.cwd(), 'test-results/home-sections');
@@ -20,6 +20,8 @@ test.describe('Home section layout', () => {
     });
     await page.goto('/');
     await settleHome(page);
+    // A dica e o menu aparecem no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
 
     const metrics = await page.evaluate(() => {
       const stageSection = document.querySelector<HTMLElement>('[data-home-section="stage"]');
@@ -49,17 +51,18 @@ test.describe('Home section layout', () => {
     });
 
     expect(metrics).not.toBeNull();
-    // O quadro do Figma (colagem de 0 a 866, dica até 938, menu até 1080) no tamanho e na posição
-    // do Figma, ocupando a tela (#769; de #375 a #769, a 85% e centrado).
-    expect(metrics?.stage.width).toBeCloseTo(1920, 0);
-    expect(metrics?.stage.height).toBeCloseTo(866, 0);
-    expect(metrics?.stage.left).toBeCloseTo(0, 0);
-    expect(metrics?.stage.top).toBeCloseTo(0, 0);
+    // O quadro do Figma (colagem de 0 a 866, dica até 938, menu até 1080) a 0,85 da tela e
+    // centrado no estado "menu" (#705, decisão do dono; na #769 ocupava a tela inteira).
+    const k = 0.85;
+    expect(metrics?.stage.width).toBeCloseTo(1920 * k, 0);
+    expect(metrics?.stage.height).toBeCloseTo(866 * k, 0);
+    expect(metrics?.stage.left).toBeCloseTo(960 - 960 * k, 0);
+    expect(metrics?.stage.top).toBeCloseTo(540 - 540 * k, 0);
     expect(metrics?.hintCentered).toBe(true);
     expect(metrics?.navCentered).toBe(true);
     expect(metrics?.hintTop).toBeCloseTo(metrics?.stage.bottom ?? 0, 1);
     expect(metrics?.navTop).toBeCloseTo(metrics?.hintBottom ?? 0, 1);
-    expect(metrics?.navBottom).toBeCloseTo(1080, 0);
+    expect(metrics?.navBottom).toBeCloseTo(540 + 540 * k, 0);
   });
 
   test('section drag handles appear only in debug', async ({ page }) => {

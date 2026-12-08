@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { settleHome } from './fixtures/settle';
+import { openHomeMenu, settleHome } from './fixtures/settle';
 import { expect, serveR2Locally, test } from './fixtures/test';
 
 /**
@@ -23,6 +23,8 @@ async function measureGhosts(page: Page, viewport: { width: number; height: numb
   await page.setViewportSize(viewport);
   await page.goto('/');
   await settleHome(page);
+  // A dica e o menu aparecem no estado "menu", depois de um gesto (#705).
+  await openHomeMenu(page);
   const scale = Number(
     (await page.locator('[data-home-sections]').getAttribute('data-home-scale')) ?? '1'
   );
@@ -89,10 +91,10 @@ test.describe('Ghost do menu da Home com a Home escalada (#416)', () => {
     await hideDebug(page);
   });
 
-  // Em 1920×1080 a Home fica no tamanho do quadro do Figma (#769; de #375 a #769, 85% dele).
-  test('1920×1080 (escala 1): o ghost envolve o texto de cada item', async ({ page }) => {
+  // Em 1920×1080 o estado "menu" fica a 85% do quadro do Figma (#705; na #769, escala 1).
+  test('1920×1080 (escala 0,85): o ghost envolve o texto de cada item', async ({ page }) => {
     const { scale, items } = await measureGhosts(page, REFERENCE);
-    expect(scale).toBe(1);
+    expect(scale).toBe(0.85);
     expectWrapsHorizontally(items);
   });
 

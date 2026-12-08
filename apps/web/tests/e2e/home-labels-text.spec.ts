@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import sharp from 'sharp';
-import { settleHome, settleScrollTweens } from './fixtures/settle';
+import { openHomeMenu, settleHome, settleScrollTweens } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -91,6 +91,8 @@ async function openHome(page: Page, path: string) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(path);
   await settleHome(page);
+  // A dica e o menu aparecem no estado "menu", depois de um gesto (#705).
+  await openHomeMenu(page);
 }
 
 test.describe('rótulos da Home em texto (#706)', () => {

@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { openHomeMenu } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -163,6 +164,8 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
     test.skip(isMobile, 'hover de mouse');
     await page.setViewportSize({ width: 1024, height: 800 });
     await page.goto('/');
+    // O menu aparece no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
     const link = page.locator('.collage__nav-trabalhos');
     await settle(page, link);
     await link.scrollIntoViewIfNeeded();

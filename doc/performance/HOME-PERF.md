@@ -246,6 +246,33 @@ voltar a `height: auto` ou ajustar a regra à proporção do arquivo. Não troqu
 imagem nova dentro da escala da Home pode cair na mesma auditoria; ela leva o mesmo `contain`, com
 `height: auto`.
 
+## Abertura e estado "menu" (#705)
+
+A Home carrega na **abertura**: o `.home-shell` ganha `scale` e `translate` por cima da escala do
+home-fit, com a colagem a 92% da tela no eixo que limita (`HOME_OPENING_FILL`), e a dica e o menu
+ficam transparentes e `inert`. Um gesto leva ao estado "menu": a composição do Figma (#769) na
+escala que cabe vezes `HOME_MENU_FIT` (0,85, decisão do dono de 08/12/2026: o shell inteiro com
+folga, como o `HOME_FIT_FACTOR` fazia antes da #769). O script inline de `Home.astro` faz as duas
+contas antes da primeira pintura, então a abertura não pisca o menu e não há troca de layout
+depois do JS. A transição (700 ms) mexe só em `scale`, `translate` e `opacity`, propriedades de
+composição: sem layout nem pintura por quadro.
+
+**`sizes` das imagens: o maior dos dois estados.** A abertura é sempre o maior: a peça vai a
+`0,92 × min(janela / 1920, janela / 866)` da largura de desenho, contra
+`0,85 × min(1, janela / 1920, janela / 1080)` no menu. O `homeImageSizes` passou a
+`min(<0,92 × w / 1920>vw, <0,92 × w / 866>vh)`, sem o teto em px: em telas maiores que o quadro a
+abertura amplia a colagem além do desenho (em 2560 × 1440, 1,23 ×). O retrato ficou
+`min(41.7vw, 92.4vh)` (era `min(870px, 45.3vw, 80.6vh)` na #769): em 1280 × 657 com DPR 1 são
+~534 px, e o navegador baixa o `gabi-poster.webp` de 960, como na #769. O
+`home-image-sizes.test.ts` refaz a conta com os dois estados, e o `static-assets-delivery.spec.ts`
+mede a peça na abertura, que é o que a página mostra ao carregar.
+
+Custo no build de produção (`agent:quality`, 08/12/2026, sobre o lote com a #777): JS do web de
+339 237 para 343 024 bytes (+3 787) e CSS de 117 310 para 117 998 bytes (+688), dentro dos
+orçamentos (394 643 e 120 998). As regras de CSS ficam no `HomeSection.styles.scss`, que já tem
+o `@use` dos tokens: um `@use '@gabi/styles'` novo no `<style>` de `Home.astro` repetia CSS dos
+tokens e custava ~900 bytes a mais.
+
 ## Chrome DevTools MCP
 
 Not configured in this Cursor workspace. To add:

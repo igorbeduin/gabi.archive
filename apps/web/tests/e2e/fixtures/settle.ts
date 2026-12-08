@@ -139,3 +139,23 @@ export async function armPageLoad(page: Page) {
       { timeout: 15_000 }
     );
 }
+
+/** Espera a troca de estado da Home acabar (#705): o `data-home-switching` sai no fim dela. */
+export async function settleHomeState(page: Page) {
+  await page.waitForFunction(
+    () => !document.querySelector('[data-home-sections]')?.hasAttribute('data-home-switching')
+  );
+}
+
+/**
+ * Leva a Home da abertura ao estado "menu" (#705) com um gesto de teclado (PageDown) e espera a
+ * transição acabar: o layout de sempre, com a dica e o menu, que as specs da Home medem. Com o debug
+ * ligado a Home já está no menu, e o gesto não muda nada.
+ */
+export async function openHomeMenu(page: Page) {
+  const shell = page.locator('[data-home-sections]');
+  await expect(page.locator('[data-home-section-bound="true"]').first()).toBeAttached();
+  await page.keyboard.press('PageDown');
+  await expect(shell).toHaveAttribute('data-home-state', 'menu');
+  await settleHomeState(page);
+}

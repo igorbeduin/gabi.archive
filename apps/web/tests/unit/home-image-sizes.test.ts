@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { homeImageSizes } from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
+import {
+  HOME_MENU_FIT,
+  HOME_STAGE,
+  homeImageSizes,
+} from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
+import { HOME_OPENING_FILL } from '../../src/components/pages-content/Home/components/HomeSection/home-state';
 import {
   HOME_COLLAGE_DEFAULT_ITEMS,
   HOME_SECTION_DEFAULTS,
@@ -22,8 +27,10 @@ import {
 // - a escala própria da peça em `HOME_COLLAGE_DEFAULT_ITEMS` (o giro não muda a largura que a
 //   imagem precisa, só a caixa na tela);
 // - o quadro: as seções padrão (`HOME_SECTION_DEFAULTS`), largura do stage × soma das alturas. A
-//   escala da Home é centrada e mede uma caixa de pelo menos esse tamanho, então nunca passa de
-//   `min(1, janela / quadro)`; o limite da caixa girada (#447) só a diminui;
+//   escala da Home é centrada e mede uma caixa de pelo menos esse tamanho, então no estado "menu"
+//   nunca passa de `HOME_MENU_FIT × min(1, janela / quadro)`; o limite da caixa girada (#447) só a
+//   diminui. Na abertura (#705), a colagem (`stage`) vai a `HOME_OPENING_FILL` da tela, sem teto: o
+//   maior dos dois estados;
 // - o `sizes` escrito no componente (literal ou `homeImageSizes(<conta>)`). A conta escrita à mão
 //   também tem de bater com a largura do SCSS, para as duas não se separarem.
 //
@@ -200,6 +207,11 @@ function evaluateSizes(sizes: string, w: number, h: number): number {
   return Math.min(...terms);
 }
 
+const stage = {
+  width: HOME_SECTION_DEFAULTS.stage.width ?? 0,
+  height: HOME_SECTION_DEFAULTS.stage.height,
+};
+
 const frame = {
   width: HOME_SECTION_DEFAULTS.stage.width ?? 0,
   height: Object.values(HOME_SECTION_DEFAULTS).reduce((sum, section) => sum + section.height, 0),
@@ -211,10 +223,15 @@ const pieceWidthVar = (piece: Piece): string | undefined =>
 
 const ownScale = (piece: Piece) => HOME_COLLAGE_DEFAULT_ITEMS[piece.id]?.scale ?? 1;
 
-/** Maior largura CSS da imagem na janela `w × h` (sem o arredondamento para baixo da escala). */
+/**
+ * Maior largura CSS da imagem na janela `w × h` (sem o arredondamento para baixo da escala), no
+ * maior dos dois estados da Home (#705): o menu, a escala que cabe vezes `HOME_MENU_FIT`, ou a
+ * abertura, a colagem (`stage`) a `HOME_OPENING_FILL` da tela no eixo que limita, sem teto.
+ */
 function maxCssWidth(imageWidth: number, scale: number, w: number, h: number): number {
-  const fit = Math.min(1, w / frame.width, h / frame.height);
-  return imageWidth * scale * fit;
+  const menu = HOME_MENU_FIT * Math.min(1, w / frame.width, h / frame.height);
+  const opening = HOME_OPENING_FILL * Math.min(w / stage.width, h / stage.height);
+  return imageWidth * scale * Math.max(menu, opening);
 }
 
 /** Janelas comuns (celular, tablet, notebook, desktop, 4K) e uma varredura de 20 em 20 px. */
@@ -251,6 +268,10 @@ function astroFiles(dir: string): string[] {
 }
 
 describe('sizes das imagens da Home (#481)', () => {
+  it('a colagem que o sizes usa (HOME_STAGE) é a padrão (#705)', () => {
+    expect(HOME_STAGE).toEqual(stage);
+  });
+
   it('a tabela cobre todo componente que chama homeImageSizes', () => {
     const callers = astroFiles(resolve(webRoot, 'src'))
       .filter((file) => readFileSync(file, 'utf8').includes('homeImageSizes('))

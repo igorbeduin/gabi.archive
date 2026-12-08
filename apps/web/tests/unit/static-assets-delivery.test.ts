@@ -131,9 +131,10 @@ describe('imagens da Home no tamanho exibido (#546)', () => {
   });
 
   it('o sizes segue a escala da Home, com a mesma conta do retrato (#390)', () => {
-    // Sem o fator de 0,85 desde a #769: a peça na tela é a do quadro do Figma.
-    expect(homeImageSizes(869.42)).toBe('min(870px, 45.3vw, 80.6vh)');
-    expect(homeImageSizes(540)).toBe('min(540px, 28.2vw, 50vh)');
+    // Desde a #705 o maior estado é a abertura: a colagem (1920 × 866 de desenho) a 92% da tela no
+    // eixo que limita, sem teto em px (na #769 era o quadro do Figma em escala até 1).
+    expect(homeImageSizes(869.42)).toBe('min(41.7vw, 92.4vh)');
+    expect(homeImageSizes(540)).toBe('min(25.9vw, 57.4vh)');
   });
 });
 

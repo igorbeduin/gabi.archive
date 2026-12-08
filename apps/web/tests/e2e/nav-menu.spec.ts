@@ -1,4 +1,4 @@
-import { armPageLoad } from './fixtures/settle';
+import { armPageLoad, openHomeMenu } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 const HIDDEN_WRAPPER = /nav-menu-wrapper--hidden/;
@@ -175,6 +175,8 @@ test.describe('Nav Menu visibility per route', () => {
     page,
   }) => {
     await page.goto('/');
+    // O menu aparece no estado "menu", depois de um gesto (#705).
+    await openHomeMenu(page);
     await expect(page.locator('.collage__nav')).toBeVisible();
 
     // O `astro:page-load` do About fecha o menu: o clique na flor vem depois dele (#750).

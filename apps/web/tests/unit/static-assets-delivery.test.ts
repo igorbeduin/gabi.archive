@@ -138,6 +138,80 @@ describe('imagens da Home no tamanho exibido (#546)', () => {
   });
 });
 
+/**
+ * Marcadores de metadados de um JPEG, do SOI até o SOS (#555): APP1–APP15 (`FFE1`–`FFEF`: EXIF,
+ * XMP, ICC, IPTC/Photoshop, Adobe…) e COM (`FFFE`). O APP0 (JFIF) é aceito: só leva a versão, a
+ * densidade em pixels e uma miniatura opcional, nada de câmera, autoria ou lugar, e muitos
+ * codificadores sempre o escrevem.
+ */
+function metadataMarkers(bytes: Buffer): string[] {
+  const found: string[] = [];
+  let at = 2;
+  while (at + 4 <= bytes.length && bytes[at] === 0xff) {
+    const marker = bytes[at + 1];
+    if (marker === 0xda) {
+      break;
+    }
+    if (marker >= 0xe1 && marker <= 0xef) {
+      found.push(`APP${marker - 0xe0}`);
+    } else if (marker === 0xfe) {
+      found.push('COM');
+    }
+    at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  return found;
+}
+
+describe('imagem de compartilhamento da Home (#555)', () => {
+  // A captura real da Home em 1200 × 630, com nome novo: o cache de `/images` é de um dia, e os apps
+  // de mensagem guardam a prévia por mais tempo. O `og-default.jpg` fica até o `site.json` do R2
+  // trocar de arquivo (troca do dono, fora do repositório).
+  const OG_IMAGE = '/images/og-home-2026-12.jpg';
+  const full = join(publicDir, OG_IMAGE);
+
+  it('é o ogImage do site.json do fixture', () => {
+    const site = JSON.parse(
+      readFileSync(resolve(webRoot, '../../packages/catalog/db/site.json'), 'utf8')
+    ) as { site: { ogImage: string } };
+    expect(site.site.ogImage).toBe(OG_IMAGE);
+  });
+
+  it('é JPEG de verdade (não PNG renomeado), 1200 × 630, abaixo de 300 KB e sem metadados', async () => {
+    const bytes = readFileSync(full);
+    expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    const meta = await sharp(full).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1200, 630]);
+    expect([meta.exif, meta.xmp, meta.iptc, meta.icc, meta.comments]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(metadataMarkers(bytes)).toEqual([]);
+    expect(statSync(full).size).toBeLessThan(300 * 1024);
+  });
+
+  it('a varredura dos marcadores reprova JPEG com EXIF ou comentário', async () => {
+    const plain = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#f2f2f2' },
+    })
+      .jpeg()
+      .toBuffer();
+    expect(metadataMarkers(plain)).toEqual([]);
+    const withExif = await sharp(plain)
+      .withExif({ IFD0: { Copyright: 'teste' } })
+      .jpeg()
+      .toBuffer();
+    expect(metadataMarkers(withExif)).toContain('APP1');
+    // COM logo depois do SOI: FF FE, tamanho (2 bytes, contando a si mesmo) e o texto.
+    const text = Buffer.from('comentario');
+    const com = Buffer.concat([Buffer.from([0xff, 0xfe, 0, text.length + 2]), text]);
+    const withComment = Buffer.concat([plain.subarray(0, 2), com, plain.subarray(2)]);
+    expect(metadataMarkers(withComment)).toEqual(['COM']);
+  });
+});
+
 describe('og-default.jpg (#546)', () => {
   it('JPEG de 1200 × 630 abaixo de 300 KB', async () => {
     const full = join(publicDir, 'images/og-default.jpg');

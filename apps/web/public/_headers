@@ -13,6 +13,8 @@
 # mesmo caminho na #702 (o rosa mudou poucas unidades, e a cópia antiga some quando o `/images/*`
 # revalida, em um dia). A flor branca tingida por CSS da #748 (`flor-menu-tinta-*.webp`), que
 # substituiu as WebP rosa e a branca da #708, tem nome novo e segue a regra geral.
+# A imagem de compartilhamento nova (`og-home-2026-12.jpg`, captura da Home, #555) também tem nome
+# novo; o `og-default.jpg` fica até o `site.json` do R2 apontar para ela.
 /images/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 

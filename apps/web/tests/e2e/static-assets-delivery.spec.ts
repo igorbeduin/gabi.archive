@@ -54,6 +54,7 @@ test.describe('cache dos estáticos (#546)', () => {
     for (const [path, expected] of [
       ['/images/chaveiro-540.webp', MODERATE_CACHE],
       ['/images/og-default.jpg', MODERATE_CACHE],
+      ['/images/og-home-2026-12.jpg', MODERATE_CACHE],
       ['/fonts/pfpixelscript.woff2', MODERATE_CACHE],
       [`/_astro/${astroAsset}`, IMMUTABLE_CACHE],
     ]) {

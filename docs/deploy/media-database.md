@@ -276,7 +276,7 @@ Textos que o site mostra em PT e EN — `site.json` (SEO, `/about`), `title` do 
 "title": { "pt": "Cartaz da exposição", "en": "Exhibition poster" }
 ```
 
-A string sozinha vale como PT, e um `en` ausente ou vazio mostra o PT. O admin edita PT e EN lado a lado (#72): EN vazio aparece como "usa o PT" e não grava nada (apagar um EN existente volta o campo a `{ pt }`); editar um idioma preserva o outro. Hoje são o título das peças do Acervo e o título de cada case (o alt não é campo: é o título, #384); o `site.json` ainda não tem tela no admin (#130).
+A string sozinha vale como PT, e um `en` ausente ou vazio mostra o PT. O admin edita PT e EN lado a lado (#72): EN vazio aparece como "usa o PT" e não grava nada (apagar um EN existente volta o campo a `{ pt }`); editar um idioma preserva o outro. Hoje são o título das peças do Acervo e o título de cada case (o alt não é campo: é o título, #384); os textos do `site.json` se editam em `/admin/site` (#130, ver "Sobre e contato"), que só não edita a imagem padrão de compartilhamento (`site.ogImage`).
 
 Para deixar todo o banco no formato `{ pt }`:
 
@@ -331,6 +331,8 @@ Se a remoção falhar, o save continua valendo: o toast lista o que ficou, a boa
 ## Sobre e contato (#130)
 
 Os textos de `/about` e os defaults de SEO (`catalogs/site.json`) se editam em **`/admin/site`** ("Sobre e contato", #130): manifesto, trajetória, clientes/branding, rodapé, **contato** (e-mail, Instagram pessoal, do archive (#288) e do estúdio e outros sites, #266; a `/contato` mostra cada um que estiver preenchido, #540; só links `https:`, Instagram só em `instagram.com`) e SEO, com PT e EN lado a lado (EN vazio usa o PT, ADR 013). O save confere a versão como as boards (#93) e recusa se o `site.json` mudou no R2 desde que a tela carregou. O site lê o documento a cada requisição: não precisa de deploy.
+
+A **imagem padrão de compartilhamento** (`site.ogImage`, o `og:image` das páginas sem imagem própria) não tem campo no `/admin/site`. Arte nova entra em `apps/web/public/images/` com nome novo (o cache de `/images` é de um dia, e os apps de mensagem guardam a prévia por mais tempo) e no `site.json` do fixture, num PR. A troca do campo no R2 é do dono e só pode acontecer **depois** que a versão com o arquivo novo estiver na produção (`/promover`): o admin beta e a produção usam o mesmo bucket, e antes disso a produção apontaria para um arquivo que ela ainda não tem, e a prévia daria 404. A troca é pela **Reserva** ("Diagnóstico"), com o admin fechado: `npm run db:pull`; editar `site.ogImage` em `packages/catalog/.r2-copy/site.json`; `npm run db:push -- --only=site.json` (simulação: só valida e mostra o que publicaria); e `npm run db:push -- --only=site.json --push`. O documento sai com `max-age=60` (quem o lê pela URL pública vê a versão anterior por até 1 minuto; o site de produção lê pelo binding): espere cerca de 1 minuto antes de conferir o `og:image` da Home e o documento. O arquivo antigo só sai do `public/` depois dessa troca (#555).
 
 ## Música do site (#39)
 

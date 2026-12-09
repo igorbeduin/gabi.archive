@@ -17,6 +17,9 @@ const PAGES = [
   { path: '/showcase/leticia-piercer', home: '/', about: '/about', type: 'CreativeWork' },
 ] as const;
 
+/** A imagem padrão de compartilhamento (#555): captura da Home, publicada com nome novo. */
+const OG_IMAGE = '/images/og-home-2026-12.jpg';
+
 const at = (path: string) => new URL(path, ORIGIN).toString();
 
 async function attr(page: Page, selector: string, name: string): Promise<string> {
@@ -44,10 +47,10 @@ test.describe('origem anunciada (#653)', () => {
 
       const ogImage = await attr(page, 'meta[property="og:image"]', 'content');
       expect(await attr(page, 'meta[name="twitter:image"]', 'content')).toBe(ogImage);
-      // A imagem padrão é um arquivo do próprio site (`/images/og-default.jpg` no site.json); a do
-      // case, uma chave do banco servida pelo CDN.
+      // A imagem padrão é um arquivo do próprio site (`/images/og-home-2026-12.jpg` no site.json do
+      // fixture, a captura da Home da #555); a do case, uma chave do banco servida pelo CDN.
       if (route.type === 'WebSite') {
-        expect(ogImage).toBe(at('/images/og-default.jpg'));
+        expect(ogImage).toBe(at(OG_IMAGE));
       } else {
         expect(ogImage).toMatch(R2_PUBLIC);
       }
@@ -72,7 +75,7 @@ test.describe('origem anunciada (#653)', () => {
   test('a og:image padrão abre no próprio site', async ({ request }) => {
     // Resposta HTTP: só no projeto `chromium` (o "Mobile Chrome" também é `chromium`).
     test.skip(test.info().project.name !== 'chromium', 'resposta HTTP, não depende do navegador');
-    const response = await request.get(new URL(at('/images/og-default.jpg')).pathname);
+    const response = await request.get(OG_IMAGE);
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('image/jpeg');
   });

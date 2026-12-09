@@ -16,7 +16,7 @@
  * cookie, `localStorage`, identificador, `id`/`entries`/`navigationURL` do `web-vitals` ou URL.
  * Só observadores passivos: nenhum laço de `requestAnimationFrame` nem timer recorrente.
  */
-import { getMediaBaseUrl } from '@gabi/catalog';
+import { getMediaBaseUrl } from '@gabi/catalog/resolve-url';
 import { pageTypeOf } from './metrics';
 import {
   type MediaKind,

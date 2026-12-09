@@ -47,6 +47,24 @@ async function eagerModules(page: Page, path: string) {
   return { modules };
 }
 
+/**
+ * O `@gabi/catalog` no JS da carga (#561): o cliente importa só subpaths de módulo folha
+ * (`@gabi/catalog/locale`, `/hex-color`…). `$ZodError` é o nome que o zod dá à classe de erro (fica
+ * como texto no bundle minificado). `gabi-archive-db` é o `kind` do `DatabaseIndexSchema`, um
+ * `z.literal` no topo do `db-schemas.ts`, que só chega ao cliente pelo barrel. Os dois são ASCII: o
+ * minificador não os escapa.
+ */
+const CATALOG_MARKERS = {
+  zod: '$ZodError',
+  'barrel do @gabi/catalog': 'gabi-archive-db',
+} as const;
+
+function catalogIn(modules: Map<string, string>): string[] {
+  return Object.entries(CATALOG_MARKERS)
+    .filter(([, marker]) => [...modules.values()].some((js) => js.includes(marker)))
+    .map(([name]) => name);
+}
+
 function effectsIn(modules: Map<string, string>): Effect[] {
   return (Object.keys(EFFECT_MARKERS) as Effect[]).filter((effect) =>
     [...modules.values()].some((js) => js.includes(EFFECT_MARKERS[effect]))
@@ -70,6 +88,13 @@ test.describe('efeitos depois da primeira pintura (#550)', () => {
       // Rolagem nativa contínua (ADR 019, #722): o case não tem mais o `Observer` do GSAP.
       expect(effectsIn(modules)).toEqual([]);
     });
+
+    for (const path of ['/', '/showcase/leticia-piercer', '/colagens', '/archive', '/en/about']) {
+      test(`${path} não carrega o zod nem o barrel do @gabi/catalog (#561)`, async ({ page }) => {
+        const { modules } = await eagerModules(page, path);
+        expect(catalogIn(modules)).toEqual([]);
+      });
+    }
   });
 
   test('com o RUM na amostra, o rum-client entra só pelo import(), sem modulepreload', async ({

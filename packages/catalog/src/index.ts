@@ -37,6 +37,8 @@ export {
   parseSiteConfig,
   type ResolvedSiteConfig,
   SITE_LOCALIZED_PATHS,
+  type SiteColors,
+  SiteColorsSchema,
   type SiteConfig,
   SiteConfigSchema,
 } from './db-schemas';
@@ -51,6 +53,7 @@ export {
   listDirectoryEntries,
   type MediaCopyEntry,
 } from './entries';
+export { HEX_COLOR_PATTERN, isHexColor } from './hex-color';
 export {
   DEFAULT_LOCALE,
   isLocale,
@@ -59,22 +62,24 @@ export {
   LOCALES,
   type Locale,
   type Localized,
-  type LocalizedLines,
-  LocalizedLinesSchema,
   type LocalizedObject,
   type LocalizedPaths,
-  type LocalizedText,
-  LocalizedTextSchema,
   localeFallbacks,
   localize,
   localizeDocument,
-  localized,
   normalizeLocalized,
   type Resolved,
   setLocalized,
   toLocale,
   toLocalizedObject,
 } from './locale';
+export {
+  type LocalizedLines,
+  LocalizedLinesSchema,
+  type LocalizedText,
+  LocalizedTextSchema,
+  localized,
+} from './locale-schemas';
 export { type MediaState, mediaObjectKeys, showcaseFallbackExt } from './media-objects';
 export {
   DEFAULT_R2_MEDIA_BASE,
@@ -113,13 +118,11 @@ export {
   type DirectoryManifest,
   DirectoryManifestSchema,
   DirectoryYearSchema,
-  HEX_COLOR_PATTERN,
   HexColorSchema,
   type ImageFormat,
   ImageFormatSchema,
   imageFormatsOf,
   isCopyKeyOf,
-  isHexColor,
   isShowcaseMedia,
   isVisibleShowcaseItem,
   MEDIA_COPY_MAX_WIDTH,
@@ -169,8 +172,6 @@ export {
   SITE_COLOR_LABELS,
   SITE_COLOR_MIN_CONTRAST,
   type SiteColorKey,
-  type SiteColors,
-  SiteColorsSchema,
   siteColorContrast,
 } from './site-colors';
 export {

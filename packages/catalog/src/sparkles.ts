@@ -1,4 +1,4 @@
-import { isHexColor } from './schemas.ts';
+import { isHexColor } from './hex-color.ts';
 
 /**
  * Brilhinhos do site (#770): o rastro do cursor e as explosões da Home, configuráveis no admin

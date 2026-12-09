@@ -1,6 +1,6 @@
-import { z } from 'zod';
 import { hexContrast } from './contrast.ts';
-import { HexColorSchema, isHexColor } from './schemas.ts';
+import type { SiteColors } from './db-schemas.ts';
+import { isHexColor } from './hex-color.ts';
 
 /**
  * Cores do site editáveis no admin (#748), no campo opcional `colors` do `site.json`: a de cada
@@ -10,6 +10,9 @@ import { HexColorSchema, isHexColor } from './schemas.ts';
  * hex dos tokens `$color-nav-*` de `packages/styles/_variables.scss`); a bandeja sem valor fica na
  * cor do About. O site lê no frontmatter da página e põe as cores em variáveis CSS no `<html>`
  * (`apps/web/src/lib/site-colors.ts`), sem deploy.
+ *
+ * Módulo folha, sem zod (#561): o JS do cliente importa daqui (`@gabi/catalog/site-colors`); o
+ * `SiteColorsSchema` mora em `db-schemas.ts`.
  */
 
 /** Itens do menu da Home, na ordem do menu (as chaves de `HOME_NAV_ROUTES` do site). */
@@ -49,25 +52,6 @@ export const SITE_COLOR_INK = '#1a1a1a';
 
 /** Contraste mínimo da letra sobre a cor de um item (WCAG AA, texto normal). */
 export const SITE_COLOR_MIN_CONTRAST = 4.5;
-
-/**
- * Campo `colors` do `site.json`. Tudo opcional: o documento de antes dele continua válido, e o site
- * e o admin anteriores, que não o conhecem, o descartam na leitura. Só hex de 6 algarismos (#720):
- * o valor vai para uma variável CSS. O contraste mínimo fica no admin e na Function de escrita, não
- * no schema: um documento fora dele derrubaria o site inteiro (#475).
- */
-export const SiteColorsSchema = z.object({
-  about: HexColorSchema.optional(),
-  archive: HexColorSchema.optional(),
-  colagens: HexColorSchema.optional(),
-  branding: HexColorSchema.optional(),
-  trabalhos: HexColorSchema.optional(),
-  contato: HexColorSchema.optional(),
-  /** Bandejas do /colagens; sem valor, a cor do About. Não leva letra: sem contraste mínimo. */
-  colagensTray: HexColorSchema.optional(),
-});
-
-export type SiteColors = z.infer<typeof SiteColorsSchema>;
 
 /** Contraste da letra dos rótulos (`SITE_COLOR_INK`) sobre `hex`, já validado. */
 export function siteColorContrast(hex: string): number {

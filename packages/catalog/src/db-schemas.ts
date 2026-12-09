@@ -1,14 +1,8 @@
 import { z } from 'zod';
 import { isSafeDbDocumentPath, isSiteImage } from './db-paths.ts';
-import {
-  LocalizedLinesSchema,
-  type LocalizedPaths,
-  LocalizedTextSchema,
-  localized,
-  type Resolved,
-} from './locale.ts';
-import { ProjectSlugSchema } from './schemas.ts';
-import { SiteColorsSchema } from './site-colors.ts';
+import type { LocalizedPaths, Resolved } from './locale.ts';
+import { LocalizedLinesSchema, LocalizedTextSchema, localized } from './locale-schemas.ts';
+import { HexColorSchema, ProjectSlugSchema } from './schemas.ts';
 import { parseSparkles, type Sparkles, sparklesError } from './sparkles.ts';
 
 /**
@@ -209,6 +203,25 @@ export const ContactSchema = z.object({
   studioInstagramLabel: ContactLabelSchema,
   emailLabel: ContactLabelSchema,
 });
+
+/**
+ * Campo `colors` do `site.json`. Tudo opcional: o documento de antes dele continua válido, e o site
+ * e o admin anteriores, que não o conhecem, o descartam na leitura. Só hex de 6 algarismos (#720):
+ * o valor vai para uma variável CSS. O contraste mínimo fica no admin e na Function de escrita, não
+ * no schema: um documento fora dele derrubaria o site inteiro (#475).
+ */
+export const SiteColorsSchema = z.object({
+  about: HexColorSchema.optional(),
+  archive: HexColorSchema.optional(),
+  colagens: HexColorSchema.optional(),
+  branding: HexColorSchema.optional(),
+  trabalhos: HexColorSchema.optional(),
+  contato: HexColorSchema.optional(),
+  /** Bandejas do /colagens; sem valor, a cor do About. Não leva letra: sem contraste mínimo. */
+  colagensTray: HexColorSchema.optional(),
+});
+
+export type SiteColors = z.infer<typeof SiteColorsSchema>;
 
 /** Brilhinhos (#770): a regra escrita à mão de `sparkles.ts`, normalizada (hex em minúsculas). */
 const SparklesSchema = z

@@ -5,7 +5,8 @@
  * the client scripts share them. Database content is translated by
  * `localizeDocument` (ADR 013); this file holds only UI strings.
  */
-import { DEFAULT_LOCALE, LOCALES, type Locale } from '@gabi/catalog';
+// Subpath sem zod (#561): este arquivo vai para os scripts de cliente, e o barrel levaria o zod junto.
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@gabi/catalog/locale';
 
 export { DEFAULT_LOCALE, LOCALES, type Locale };
 

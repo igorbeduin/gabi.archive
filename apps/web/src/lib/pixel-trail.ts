@@ -8,19 +8,22 @@
  * Retorna handle com `dispose` e `emitFromElement`.
  */
 
+// Subpaths de módulos folha, sem o barrel nem o zod no JS do cliente (#561).
 import {
   paintSparkle,
-  type Sparkles,
-  sparkleColor,
-  sparkleFill,
-  sparkleRadius,
-  sparklesFromAttribute,
   spawnTrailParticle,
   stepTrailParticle,
   type TrailEmitMode,
   type TrailParticle,
   trailParticleAlpha,
-} from '@gabi/catalog';
+} from '@gabi/catalog/sparkle-motion';
+import {
+  type Sparkles,
+  sparkleColor,
+  sparkleFill,
+  sparkleRadius,
+  sparklesFromAttribute,
+} from '@gabi/catalog/sparkles';
 import { homePerfMark, homePerfRecord, isHomePerfEnabled } from './home-perf';
 
 export {
@@ -32,7 +35,7 @@ export {
   type TrailParticle,
   traceFourPointStar,
   trailParticleAlpha,
-} from '@gabi/catalog';
+} from '@gabi/catalog/sparkle-motion';
 
 /**
  * Quantidade do rastro do cursor (o PixelTrailLayer usa como está). A #701 reduziu: antes eram

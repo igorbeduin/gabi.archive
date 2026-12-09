@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { isProjectSlug, isSrcsetSafeMediaKey } from './db-paths.ts';
-import { type LocalizedPaths, LocalizedTextSchema, localized, type Resolved } from './locale.ts';
+import { HEX_COLOR_PATTERN, isHexColor } from './hex-color.ts';
+import type { LocalizedPaths, Resolved } from './locale.ts';
+import { LocalizedTextSchema, localized } from './locale-schemas.ts';
+
+export { HEX_COLOR_PATTERN, isHexColor };
 
 /**
  * Optimized derivatives stored next to a still's fallback (`<stem>.avif`,
@@ -241,17 +245,7 @@ export function parseDirectoryYearInput(value: string): number | null | undefine
   return parsed.success ? parsed.data : undefined;
 }
 
-/**
- * Cor hex de 6 algarismos (#720), a única forma aceita: o site a põe numa variável CSS (`style`
- * inline), e um valor fora dela abriria injeção de CSS. Regex fechada, sem nome de cor, `rgb()`,
- * alfa nem forma curta.
- */
-export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
-
-export function isHexColor(value: unknown): value is string {
-  return typeof value === 'string' && HEX_COLOR_PATTERN.test(value);
-}
-
+/** Cor hex de 6 algarismos (#720); a regex mora em `hex-color.ts`, sem zod (#561). */
 export const HexColorSchema = z
   .string()
   .regex(HEX_COLOR_PATTERN, { message: 'cor: hex de 6 algarismos, como #1a2b3c' });

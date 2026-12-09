@@ -1,15 +1,29 @@
 // @ts-check
 
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cloudflare from '@astrojs/cloudflare';
 import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
 import { buildSiteOrigin } from './src/lib/build-site-origin.ts';
+import { catalogAliases } from './src/lib/catalog-aliases.ts';
 import { preloadDependencies } from './src/lib/module-preload.ts';
 import { productionBaseProblems } from './src/lib/production-base.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Aliases do `@gabi/catalog` para o fonte, gerados do `exports` do pacote (#561). No cliente só
+ * entram os subpaths sem zod: `/locale`, `/hex-color`, `/db-paths`, `/resolve-url`, `/site-colors`,
+ * `/sparkles` e `/sparkle-motion`. `/schemas` leva zod e só entra no cliente por `import()` tardio
+ * (#788); `/fetch` e `/ingest` levam Node e nunca entram no cliente, só como `import type`.
+ * `catalogAliases` derruba o config se o `exports` sair do formato esperado.
+ */
+const CATALOG_DIR = path.resolve(__dirname, '../../packages/catalog');
+const CATALOG_EXPORTS = JSON.parse(
+  readFileSync(path.join(CATALOG_DIR, 'package.json'), 'utf8')
+).exports;
 
 // Um build de produção não sai com o banco ou a mídia em `localhost` (#193). As outras camadas,
 // para o `dist` dos E2E (#191) não chegar à produção, estão no `wrangler.jsonc` e na conferência do
@@ -67,13 +81,7 @@ export default defineConfig({
       },
     ],
     resolve: {
-      alias: {
-        '@gabi/catalog/fetch': path.resolve(
-          __dirname,
-          '../../packages/catalog/src/fetch-catalog.ts'
-        ),
-        '@gabi/catalog': path.resolve(__dirname, '../../packages/catalog/src/index.ts'),
-      },
+      alias: catalogAliases(CATALOG_EXPORTS, CATALOG_DIR),
     },
   },
 });

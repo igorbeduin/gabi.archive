@@ -1,9 +1,10 @@
-import { z } from 'zod';
-
 /**
  * Bilingual fields of the database (ADR 013). A translatable value is either
  * the legacy plain value — Portuguese only, which is every document written
  * before #71 — or `{ pt, en? }`. A missing or empty `en` falls back to `pt`.
+ *
+ * Módulo folha, sem zod (#561): os scripts de cliente importam daqui (`@gabi/catalog/locale`).
+ * Os schemas zod destes campos moram em `locale-schemas.ts`.
  */
 
 export const LOCALES = ['pt', 'en'] as const;
@@ -21,23 +22,6 @@ export function toLocale(value: string | null | undefined): Locale {
 
 export type LocalizedObject<T> = { pt: T; en?: T };
 export type Localized<T> = T | LocalizedObject<T>;
-
-/**
- * Only for leaf values that are never objects (strings, string arrays): an
- * object value would be ambiguous with `{ pt, en }`. `en` takes its own schema
- * so a required `pt` (`min(1)`) still accepts an empty `en`, which reads as `pt`.
- */
-export function localized<T extends z.ZodType<string | string[]>, E extends z.ZodType = T>(
-  schema: T,
-  en: E = schema as unknown as E
-) {
-  return z.union([schema, z.object({ pt: schema, en: en.optional() }).strict()]);
-}
-
-export const LocalizedTextSchema = localized(z.string());
-export const LocalizedLinesSchema = localized(z.array(z.string()));
-export type LocalizedText = z.infer<typeof LocalizedTextSchema>;
-export type LocalizedLines = z.infer<typeof LocalizedLinesSchema>;
 
 export function isLocalizedObject<T>(value: Localized<T>): value is LocalizedObject<T> {
   return (

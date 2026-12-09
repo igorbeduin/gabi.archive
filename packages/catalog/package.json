@@ -5,7 +5,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./fetch": "./src/fetch-catalog.ts",
-    "./ingest": "./src/ingest/index.ts"
+    "./ingest": "./src/ingest/index.ts",
+    "./db-paths": "./src/db-paths.ts",
+    "./hex-color": "./src/hex-color.ts",
+    "./locale": "./src/locale.ts",
+    "./resolve-url": "./src/resolve-url.ts",
+    "./schemas": "./src/schemas.ts",
+    "./site-colors": "./src/site-colors.ts",
+    "./sparkle-motion": "./src/sparkle-motion.ts",
+    "./sparkles": "./src/sparkles.ts"
   },
   "scripts": {
     "test": "vitest run",

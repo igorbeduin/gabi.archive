@@ -4,7 +4,7 @@
  *  SVG filter (`ctx.filter = url(#…)`), then tracing the outer contour.
  */
 
-import { DEFAULT_SITE_COLORS } from '@gabi/catalog';
+import { DEFAULT_SITE_COLORS } from '@gabi/catalog/site-colors';
 import { homePerfRecord, homePerfTimeSync, isHomePerfEnabled } from './home-perf';
 
 function cssNumber(root: HTMLElement, prop: string, fallback: number): number {

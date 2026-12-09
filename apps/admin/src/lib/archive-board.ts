@@ -76,6 +76,7 @@ import {
   setR2Status,
   stepInDialog,
   syncSaveControls,
+  withUploadIndicator,
 } from '@lib/table-board';
 
 /** Id do título do modal da peça (o `labelledby` do `AdminDialog` no `ArchiveBoard.astro`). */
@@ -727,7 +728,9 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
       return;
     }
     try {
-      await (isExtra ? uploadExtraImage(item, file) : replaceFile(item, file));
+      await withUploadIndicator(field, [file], () =>
+        isExtra ? uploadExtraImage(item, file) : replaceFile(item, file)
+      );
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Falha no upload.', 'error');
     }

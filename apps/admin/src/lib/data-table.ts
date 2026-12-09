@@ -117,6 +117,13 @@ export function saveLabel(changes: number): string {
   return changes > 0 ? `Salvar ${changes} ${plural(changes, 'alteração', 'alterações')}` : 'Salvar';
 }
 
+/** O Salvar durante o save (#794), com o indicador; também o que a região viva anuncia. */
+export const SAVING_LABEL = 'Salvando…';
+/** A barra do pé durante o save (#794), no lugar de "N alterações não salvas". */
+export const SAVING_STATUS = 'Salvando no R2…';
+/** Junto do campo de arquivo enquanto o envio dura (#794). */
+export const UPLOADING_LABEL = 'Enviando…';
+
 /** Texto da barra fixa do pé. */
 export function unsavedLabel(changes: number): string {
   return `${changes} ${plural(changes, 'alteração não salva', 'alterações não salvas')}`;

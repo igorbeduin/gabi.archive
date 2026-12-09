@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SAVED_TOAST } from '../../src/lib/board-ui';
-import { rowAfterRemoval, saveAndPrune, stepInDialog } from '../../src/lib/table-board';
+import {
+  rowAfterRemoval,
+  saveAndPrune,
+  stepInDialog,
+  uploadingMessage,
+} from '../../src/lib/table-board';
 
 // O reindex do `db.json` vai à rede; aqui ele passa (o caminho da falha é o `write` que lança).
 vi.mock('../../src/lib/index-update', () => ({ reindexAfterSave: vi.fn(async () => {}) }));
@@ -107,5 +112,12 @@ describe('saveAndPrune: estado do toast', () => {
     );
     expect(retry).toBeNull();
     expect(toast).toHaveBeenCalledExactlyOnceWith('O catálogo mudou em outra aba.', 'error');
+  });
+});
+
+describe('uploadingMessage (#794)', () => {
+  it('um arquivo: o nome dele; vários: a quantidade', () => {
+    expect(uploadingMessage([{ name: 'faixa.mp3' }])).toBe('Enviando faixa.mp3…');
+    expect(uploadingMessage([{ name: 'a.mp3' }, { name: 'b.mp3' }])).toBe('Enviando 2 arquivos…');
   });
 });

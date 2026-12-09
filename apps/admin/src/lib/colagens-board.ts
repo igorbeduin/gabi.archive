@@ -47,6 +47,7 @@ import {
   setR2Status,
   stepInDialog,
   syncSaveControls,
+  withUploadIndicator,
 } from './table-board';
 
 /**
@@ -492,7 +493,7 @@ export async function mountColagensBoard(root: HTMLElement): Promise<void> {
       return;
     }
     try {
-      await replaceFile(item, file);
+      await withUploadIndicator(field, [file], () => replaceFile(item, file));
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Falha no upload.', 'error');
     }

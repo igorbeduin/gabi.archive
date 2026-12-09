@@ -101,6 +101,7 @@ import {
   setR2Status,
   stepInDialog,
   syncSaveControls,
+  withUploadIndicator,
 } from './table-board';
 import { bindTextColorPicker, unbindTextColorPicker } from './text-color-picker';
 
@@ -1213,12 +1214,17 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     if (!file || !item) {
       return;
     }
+    const upload =
+      field.dataset.field === 'hover-file'
+        ? replaceHover
+        : field.dataset.action === 'add-media'
+          ? addMedia
+          : null;
+    if (!upload) {
+      return;
+    }
     try {
-      if (field.dataset.field === 'hover-file') {
-        await replaceHover(item, file);
-      } else if (field.dataset.action === 'add-media') {
-        await addMedia(item, file);
-      }
+      await withUploadIndicator(field, [file], () => upload(item, file));
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Falha no upload.', 'error');
     }

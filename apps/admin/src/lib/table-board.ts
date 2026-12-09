@@ -3,8 +3,16 @@
  * #412): o que eles fazem igual no DOM. A lógica pura fica em `./data-table`.
  */
 import { reindexDatabase } from './admin-api';
-import { leftoverMediaToast, moveId, SAVED_TOAST, type ToastState } from './board-ui';
-import { neighborId, positionLabel, saveLabel, unsavedLabel } from './data-table';
+import { announceLive, leftoverMediaToast, moveId, SAVED_TOAST, type ToastState } from './board-ui';
+import {
+  neighborId,
+  positionLabel,
+  SAVING_LABEL,
+  SAVING_STATUS,
+  saveLabel,
+  UPLOADING_LABEL,
+  unsavedLabel,
+} from './data-table';
 import { reindexAfterSave } from './index-update';
 
 export function requireEl<T extends HTMLElement = HTMLElement>(
@@ -36,16 +44,94 @@ export type RetryPending = 'none' | 'index' | 'retry';
 export interface SaveState {
   changes: number;
   saving: boolean;
+  /**
+   * Salvar desligado sem estar salvando (a Música enquanto uma faixa sobe): o botão não diz
+   * "Salvando…".
+   */
+  blocked?: boolean;
   /** Catálogo carregado (sem ele, nada a salvar nem a dizer). */
   loaded: boolean;
   retryPending: RetryPending;
   savedOnce: boolean;
 }
 
-/** Salvar do cabeçalho (com a contagem) e o texto da barra do pé. */
+/**
+ * O quadro de `el`: o ancestral mais próximo com o toast (`BoardToast`), que guarda as regiões vivas
+ * do quadro e do modal. É nele que o `announceLive` escolhe quem fala.
+ */
+function boardOf(el: Element): HTMLElement | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (node.querySelector('[data-toast]')) {
+      return node;
+    }
+  }
+  return null;
+}
+
+/** Troca o conteúdo de `el` pelo indicador de ocupado (#794): o círculo decorativo e `text`. */
+function busyContent(el: HTMLElement, text: string): void {
+  const spinner = document.createElement('span');
+  spinner.className = 'busy-spinner';
+  spinner.setAttribute('aria-hidden', 'true');
+  el.replaceChildren(spinner, text);
+}
+
+/**
+ * Prende a largura de agora (`min-width`), para o texto ocupado, mais curto, não encolher o botão e
+ * puxar os vizinhos da barra (#794). Quem sai do estado ocupado tira o `min-width`.
+ */
+function keepWidth(el: HTMLElement): void {
+  if (el.offsetWidth > 0) {
+    el.style.minWidth = `${el.offsetWidth}px`;
+  }
+}
+
+/**
+ * Estado de um botão que dispara uma operação demorada (#794): com `busyText`, o indicador e o
+ * texto ("Salvando…", "Buscando…"), `aria-busy` e, só na entrada, o anúncio pela região viva do
+ * toast; com `null`, o texto de sempre (`idleText`). Chamar de novo no mesmo estado não recria o
+ * indicador (a volta do círculo não recomeça) nem repete o anúncio.
+ */
+export function syncBusyButton(
+  button: HTMLElement,
+  busyText: string | null,
+  idleText: string
+): void {
+  const wasBusy = button.getAttribute('aria-busy') === 'true';
+  if (busyText === null) {
+    button.removeAttribute('aria-busy');
+    button.style.removeProperty('min-width');
+    button.textContent = idleText;
+    return;
+  }
+  if (!wasBusy) {
+    keepWidth(button);
+  }
+  button.setAttribute('aria-busy', 'true');
+  if (!wasBusy || button.textContent !== busyText) {
+    busyContent(button, busyText);
+  }
+  const board = wasBusy ? null : boardOf(button);
+  if (board) {
+    announceLive(board, busyText);
+  }
+}
+
+/**
+ * Salvar do cabeçalho (com a contagem) e o texto da barra do pé. Durante o save, os dois dizem
+ * "Salvando…" até o toast do resultado (#794); a barra leva `aria-busy`, para a troca de texto da
+ * região dela não se somar ao anúncio do início.
+ */
 export function syncSaveControls(button: HTMLButtonElement, status: HTMLElement, s: SaveState) {
-  button.disabled = s.saving || !s.loaded || (s.changes === 0 && s.retryPending === 'none');
-  button.textContent = saveLabel(s.changes);
+  button.disabled =
+    s.saving || s.blocked === true || !s.loaded || (s.changes === 0 && s.retryPending === 'none');
+  syncBusyButton(button, s.saving ? SAVING_LABEL : null, saveLabel(s.changes));
+  if (s.saving) {
+    status.setAttribute('aria-busy', 'true');
+    status.textContent = SAVING_STATUS;
+    return;
+  }
+  status.removeAttribute('aria-busy');
   let text = s.savedOnce ? 'Alterações salvas.' : 'Sem alterações.';
   if (s.changes > 0) {
     text = unsavedLabel(s.changes);
@@ -54,6 +140,104 @@ export function syncSaveControls(button: HTMLButtonElement, status: HTMLElement,
     text = 'Lista salva, índice pendente.';
   }
   status.textContent = s.loaded ? text : '';
+}
+
+/** O que a região viva anuncia no início de um envio (#794). */
+export function uploadingMessage(files: readonly Pick<File, 'name'>[]): string {
+  const [first] = files;
+  return files.length === 1 && first
+    ? `Enviando ${first.name}…`
+    : `Enviando ${files.length} arquivos…`;
+}
+
+/** Envios em andamento por rótulo (#794): o indicador sai só quando o último termina. */
+const uploadsInFlight = new WeakMap<Element, { count: number; restore: () => void }>();
+
+/** O primeiro texto com conteúdo dentro de `el` (o texto do rótulo, antes do campo). */
+function leadingText(el: Element): Text | null {
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
+      return node as Text;
+    }
+  }
+  return null;
+}
+
+/**
+ * Põe o "Enviando…" de `anchor` sem deslocar nada (#794) e devolve como desfazer:
+ * - rótulo que é o botão (`board__btn`, "Enviar faixa"): o texto dele vira o indicador e
+ *   "Enviando…", com a largura de antes fixa;
+ * - rótulo de campo (os modais): o indicador entra na mesma linha do texto do rótulo, escondido do
+ *   leitor de tela (o anúncio sai pela região viva), sem linha nova;
+ * - sem texto no rótulo: logo depois dele.
+ */
+function placeUploadNote(anchor: HTMLElement): () => void {
+  const note = document.createElement('span');
+  note.className = 'busy-note';
+  note.dataset.uploadBusy = '';
+  busyContent(note, UPLOADING_LABEL);
+  const text = leadingText(anchor);
+  if (!text) {
+    anchor.after(note);
+    return () => note.remove();
+  }
+  if (anchor.classList.contains('board__btn')) {
+    // Largura fixa (não só a mínima): "Enviando…" com o indicador não pode alargar a pílula.
+    if (anchor.offsetWidth > 0) {
+      anchor.style.width = `${anchor.offsetWidth}px`;
+    }
+    text.replaceWith(note);
+    return () => {
+      note.replaceWith(text);
+      anchor.style.removeProperty('width');
+    };
+  }
+  note.setAttribute('aria-hidden', 'true');
+  const line = document.createElement('span');
+  line.className = 'busy-line';
+  text.replaceWith(line);
+  line.append(text, note);
+  return () => line.replaceWith(text);
+}
+
+/**
+ * Envio de arquivo com o indicador (#794), igual em todos os quadros: do início ao fim de `task`
+ * (sucesso ou erro), "Enviando…" junto do campo (do `<label>` que o envolve; no modal, quando o
+ * envio é no modal), `aria-busy` no rótulo e o anúncio do início pela região viva do toast (a do
+ * modal, com ele aberto). Dois envios no mesmo campo dividem o indicador: ele sai quando o último
+ * termina. Não trava nada: o que o envio desliga continua com o quadro (`lockFileInputs`).
+ */
+export async function withUploadIndicator<T>(
+  field: HTMLInputElement,
+  files: readonly Pick<File, 'name'>[],
+  task: () => Promise<T>
+): Promise<T> {
+  const anchor = field.closest('label') ?? field;
+  const running = uploadsInFlight.get(anchor);
+  if (running) {
+    running.count += 1;
+  } else {
+    uploadsInFlight.set(anchor, { count: 1, restore: placeUploadNote(anchor) });
+    anchor.setAttribute('aria-busy', 'true');
+  }
+  const board = boardOf(anchor);
+  if (board) {
+    announceLive(board, uploadingMessage(files));
+  }
+  try {
+    return await task();
+  } finally {
+    const entry = uploadsInFlight.get(anchor);
+    if (entry) {
+      entry.count -= 1;
+      if (entry.count === 0) {
+        uploadsInFlight.delete(anchor);
+        // Um modal redesenhado no meio do envio já levou o rótulo; desfazer nele não faz mal.
+        entry.restore();
+        anchor.removeAttribute('aria-busy');
+      }
+    }
+  }
 }
 
 /**

@@ -197,8 +197,12 @@ export function toastLiveRegion(root: ParentNode): HTMLElement | null {
   return dialog ?? board;
 }
 
-/** Esvazia as regiões vivas do toast e, depois de `TOAST_LIVE_DELAY_MS`, escreve na que fala. */
-function announceToast(root: HTMLElement, message: string): void {
+/**
+ * Esvazia as regiões vivas do toast e, depois de `TOAST_LIVE_DELAY_MS`, escreve na que fala. Também
+ * anuncia o início de um save, envio ou busca (#794), sem região viva nova: o toast do resultado
+ * que vier depois cancela o anúncio que ainda não saiu.
+ */
+export function announceLive(root: HTMLElement, message: string): void {
   window.clearTimeout(liveTimers.get(root));
   for (const region of root.querySelectorAll<HTMLElement>('[data-toast-live]')) {
     region.textContent = '';
@@ -221,7 +225,7 @@ export function showToast(
   state: ToastState,
   durationMs = 2600
 ): void {
-  announceToast(root, message);
+  announceLive(root, message);
   const toast = root.querySelector('[data-toast]');
   if (!(toast instanceof HTMLElement)) {
     return;

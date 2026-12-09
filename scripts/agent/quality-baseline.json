@@ -15,7 +15,7 @@
   },
   "complexity": {
     "apps/admin/functions/api/media/orphans.ts": 1,
-    "apps/admin/src/lib/archive-board.ts": 2,
+    "apps/admin/src/lib/archive-board.ts": 1,
     "apps/admin/src/lib/colagens-board.ts": 1,
     "apps/admin/src/lib/directory-board.ts": 4,
     "apps/admin/src/lib/halo-title.ts": 3,

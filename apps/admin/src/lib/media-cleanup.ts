@@ -1,5 +1,6 @@
 import { fetchOrphanMedia, pruneMedia } from '@lib/admin-api';
 import { escapeHtml, showToast } from '@lib/board-ui';
+import { syncBusyButton } from '@lib/table-board';
 
 /** Lotes menores que o limite do prune (1000), para caber nas leituras + delete. */
 const BATCH = 500;
@@ -23,7 +24,8 @@ export function mountMediaCleanup(root: HTMLElement): void {
   const scanBtn = root.querySelector('[data-action="scan"]');
   const pruneBtn = root.querySelector('[data-action="prune"]');
   let orphans: string[] = [];
-  let busy = false;
+  /** O que está em andamento: o botão em uso diz "Buscando…" ou "Apagando…" (#794). */
+  let busy: 'scan' | 'prune' | null = null;
 
   function render() {
     if (countEl) {
@@ -32,17 +34,26 @@ export function mountMediaCleanup(root: HTMLElement): void {
     if (listEl) {
       listEl.innerHTML = orphans.map((key) => `<li>${escapeHtml(key)}</li>`).join('');
     }
+    syncButtons();
+  }
+
+  function syncButtons() {
     if (pruneBtn instanceof HTMLButtonElement) {
-      pruneBtn.disabled = busy || orphans.length === 0;
-      pruneBtn.textContent = orphans.length ? `Apagar ${orphans.length}` : 'Apagar';
+      pruneBtn.disabled = busy !== null || orphans.length === 0;
+      syncBusyButton(
+        pruneBtn,
+        busy === 'prune' ? 'Apagando…' : null,
+        orphans.length ? `Apagar ${orphans.length}` : 'Apagar'
+      );
     }
     if (scanBtn instanceof HTMLButtonElement) {
-      scanBtn.disabled = busy;
+      scanBtn.disabled = busy !== null;
+      syncBusyButton(scanBtn, busy === 'scan' ? 'Buscando…' : null, 'Procurar órfãos');
     }
   }
 
   async function scan() {
-    busy = true;
+    busy = 'scan';
     render();
     try {
       orphans = (await fetchOrphanMedia()).orphans;
@@ -54,7 +65,7 @@ export function mountMediaCleanup(root: HTMLElement): void {
     } catch (err) {
       showToast(root, err instanceof Error ? err.message : 'Falha ao listar o bucket.', 'error');
     } finally {
-      busy = false;
+      busy = null;
       render();
     }
   }
@@ -64,7 +75,7 @@ export function mountMediaCleanup(root: HTMLElement): void {
     if (!window.confirm(question)) {
       return;
     }
-    busy = true;
+    busy = 'prune';
     render();
     let deleted = 0;
     const left: string[] = [];
@@ -89,7 +100,7 @@ export function mountMediaCleanup(root: HTMLElement): void {
         10000
       );
     } finally {
-      busy = false;
+      busy = null;
       render();
     }
   }

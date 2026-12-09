@@ -38,6 +38,7 @@ import {
   setR2Status,
   stepInDialog,
   syncSaveControls,
+  withUploadIndicator,
 } from './table-board';
 
 /**
@@ -221,7 +222,8 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
     }
     syncSaveControls(saveBtn, saveStatus, {
       changes: manifest && baseline ? musicChangeCount(baseline, manifest) : 0,
-      saving: saving || uploading > 0,
+      saving,
+      blocked: uploading > 0,
       loaded: Boolean(manifest),
       retryPending,
       savedOnce,
@@ -377,7 +379,6 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
         const title = titleFromFileName(file.name);
         const baseId = uniqueId(slugify(title), new Set(Object.keys(manifest.items)));
         try {
-          toast(`Enviando ${file.name}…`, 'success');
           const { key, ext, duration } = await uploadTrackFile(file, baseId);
           // Relê a lista depois do envio: o modo, a ordem e as faixas podem ter mudado nele.
           const latest = manifest;
@@ -557,12 +558,13 @@ export async function mountMusicBoard(root: HTMLElement): Promise<void> {
       return;
     }
     if (field === uploadInput) {
-      await addFiles(files);
+      await withUploadIndicator(field, files, () => addFiles(files));
       return;
     }
     const track = selectedId && manifest ? manifest.items[selectedId] : null;
-    if (track && files[0] && field.dataset.field === 'file') {
-      await replaceFile(track, files[0]);
+    const file = files[0];
+    if (track && file && field.dataset.field === 'file') {
+      await withUploadIndicator(field, [file], () => replaceFile(track, file));
     }
   });
 

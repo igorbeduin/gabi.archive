@@ -64,6 +64,18 @@ const CUSTOM_NOT_MEDIA = new Map<string, string>([
 
 type Field = { path: string; name: string; media: boolean };
 
+/**
+ * Documentos validados inteiros por uma regra escrita à mão (`z.custom`), que o walker não abre,
+ * com os campos de mídia de cada um. A playlist (#788, `readMusicPlaylist`) confere a `key` de cada
+ * faixa com `isSrcsetSafeMediaKey`, a regra do `MediaKeySchema`; o teste "a regra à mão da
+ * playlist recusa a key fora da regra de mídia" prova isso. Os outros campos da faixa são texto,
+ * número ou enum, e o teste "a playlist guarda só os campos revistos" fixa a lista: um campo novo
+ * na faixa obriga a rever este mapa.
+ */
+const CUSTOM_MEDIA = new Map<string, Field[]>([
+  ['music', [{ path: 'music.items{}.key', name: 'key', media: true }]],
+]);
+
 /** Os campos de texto de um schema zod 4, com o nome e se usam uma regra de mídia. */
 function stringFields(schema: unknown, path: string, name = ''): Field[] {
   const def = (schema as { _zod?: { def?: Record<string, unknown> } })?._zod?.def;
@@ -108,10 +120,15 @@ function stringFields(schema: unknown, path: string, name = ''): Field[] {
     case 'transform':
       return [];
     case 'custom':
+      if (CUSTOM_MEDIA.has(path)) {
+        return CUSTOM_MEDIA.get(path) as Field[];
+      }
       if (CUSTOM_NOT_MEDIA.has(path)) {
         return [];
       }
-      throw new Error(`media-fields: z.custom sem motivo em CUSTOM_NOT_MEDIA: ${path}`);
+      throw new Error(
+        `media-fields: z.custom sem entrada em CUSTOM_MEDIA (campos de mídia) nem em CUSTOM_NOT_MEDIA (motivo): ${path}`
+      );
     default:
       // Um tipo que o walker não conhece podia esconder um campo de mídia: falha alto.
       throw new Error(`media-fields: tipo de schema não tratado em ${path}: ${String(def.type)}`);
@@ -152,6 +169,45 @@ describe('campos de mídia (#206)', () => {
       (field) => MEDIA_NAME.test(field.name) && !NOT_MEDIA.has(field.path) && !field.media
     );
     expect(unruled.map((field) => field.path)).toEqual([]);
+  });
+
+  it('a playlist guarda só os campos revistos para o CUSTOM_MEDIA (#788)', () => {
+    const track = {
+      id: 'a',
+      key: 'music/a-abc.mp3',
+      title: 'A',
+      artist: 'B',
+      duration: 1,
+      ext: 'mp3',
+      credit: 'C',
+      coverKey: 'https://x.example/a.jpg',
+    };
+    const parsed = MusicManifestSchema.parse({
+      version: 1,
+      catalog: 'music',
+      order: ['a'],
+      items: { a: track },
+    });
+    // Um campo novo aqui (por exemplo uma capa) tem de entrar no `CUSTOM_MEDIA` se guardar mídia.
+    expect(Object.keys(parsed.items.a).sort()).toEqual(
+      ['artist', 'credit', 'duration', 'ext', 'id', 'key', 'title'].sort()
+    );
+  });
+
+  it('a regra à mão da playlist recusa a key fora da regra de mídia (#788)', () => {
+    const track = { id: 'a', key: 'music/a-abc.mp3', title: 'A', ext: 'mp3' };
+    const playlist = (key: string) => ({
+      version: 1,
+      catalog: 'music',
+      order: ['a'],
+      items: { a: { ...track, key } },
+    });
+    expect(MusicManifestSchema.safeParse(playlist('music/a-abc.mp3')).success).toBe(true);
+    for (const key of ['https://x.example/a.mp3', 'music/../a.mp3', 'music/a b.mp3', '']) {
+      const result = MusicManifestSchema.safeParse(playlist(key));
+      expect(result.success, key).toBe(false);
+      expect(result.error?.issues[0]?.message, key).toMatch(/key de mídia inválida/);
+    }
   });
 
   it('a regex de nome pega os nomes de mídia comuns e só as exceções listadas', () => {

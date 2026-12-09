@@ -7,16 +7,34 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * JS do cliente sem o barrel do `@gabi/catalog` (#561, AGENTS.md): os `<script>` dos `.astro` e
- * todo módulo do site que eles importam só usam subpaths de módulo folha. O barrel não entra nunca;
- * `/schemas` (zod, #788), `/fetch` e `/ingest` (Node) só entram depois de um `import()` tardio no
- * caminho, como o `music-player` pelo `import()` do `MusicPlayer.astro`. Imports só de tipo somem no
- * build e não contam. O frontmatter roda no servidor e fica de fora.
+ * todo módulo do site que eles importam só usam os subpaths de módulo folha de `CLIENT_SUBPATHS`.
+ * Todo o resto do pacote fica fora, até por `import()`: o barrel, o `/schemas` (zod; o
+ * `music-player` valida a playlist com o `/music-playlist`, #788) e qualquer subpath novo que não
+ * entre na lista. `/fetch` e `/ingest` (Node) só entram depois de um `import()` tardio no caminho.
+ * Imports só de tipo somem no build e não contam. O frontmatter roda no servidor e fica de fora.
  */
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(WEB, 'src');
 
-/** Os subpaths que levam zod ou Node: só por `import()` tardio. */
-const LATE_ONLY = /^@gabi\/catalog\/(schemas|fetch|ingest)$/;
+/**
+ * Os subpaths do `@gabi/catalog` permitidos no cliente: a mesma lista do `CLIENT_SUBPATHS` de
+ * `packages/catalog/tests/client-subpaths.test.ts`, que prova que nenhum deles alcança o zod nem o
+ * barrel. Um teste abaixo confere que as duas listas são iguais.
+ */
+const CLIENT_SUBPATHS = [
+  './locale',
+  './hex-color',
+  './music-playlist',
+  './db-paths',
+  './resolve-url',
+  './site-colors',
+  './sparkles',
+  './sparkle-motion',
+];
+const ALLOWED = new Set(CLIENT_SUBPATHS.map((subpath) => `@gabi/catalog${subpath.slice(1)}`));
+
+/** Os subpaths que levam Node: só por `import()` tardio. */
+const LATE_ONLY = /^@gabi\/catalog\/(fetch|ingest)$/;
 
 interface ModuleImport {
   specifier: string;
@@ -138,8 +156,8 @@ function resolveLocal(from: string, specifier: string): string | null {
  * `late`: o caminho até aqui já passou por um `import()`.
  */
 function catalogProblem(specifier: string, late: boolean): string | null {
-  if (specifier === '@gabi/catalog' || (LATE_ONLY.test(specifier) && !late)) {
-    return '';
+  if (specifier === '@gabi/catalog' || specifier.startsWith('@gabi/catalog/')) {
+    return ALLOWED.has(specifier) || (late && LATE_ONLY.test(specifier)) ? null : '';
   }
   const unknownAlias =
     specifier.startsWith('@') &&
@@ -199,7 +217,7 @@ function catalogViolations(): string[] {
 }
 
 describe('JS do cliente e o @gabi/catalog (#561)', () => {
-  it('nenhum <script> de .astro usa o barrel, nem /schemas, /fetch ou /ingest sem import()', () => {
+  it('nenhum <script> de .astro usa o barrel nem /schemas, nem /fetch ou /ingest sem import()', () => {
     expect(catalogViolations()).toEqual([]);
   });
 
@@ -232,8 +250,27 @@ describe('JS do cliente e o @gabi/catalog (#561)', () => {
     expect(catalogProblem('@ui/Button/Button.astro', false)).toBeNull();
     expect(catalogProblem('@playwright/test', false)).toBeNull();
     expect(catalogProblem('@nope/defer-effect', false)).toBe(' (alias desconhecido)');
-    expect(catalogProblem('@gabi/catalog/schemas', true)).toBeNull();
+    expect(catalogProblem('@gabi/catalog/schemas', true)).toBe('');
     expect(catalogProblem('@gabi/catalog/schemas', false)).toBe('');
+    expect(catalogProblem('@gabi/catalog', true)).toBe('');
+    expect(catalogProblem('@gabi/catalog/fetch', true)).toBeNull();
+    expect(catalogProblem('@gabi/catalog/fetch', false)).toBe('');
+    expect(catalogProblem('@gabi/catalog/music-playlist', false)).toBeNull();
+    expect(catalogProblem('@gabi/catalog/locale', false)).toBeNull();
+    // Um subpath fora da lista é recusado, mesmo por `import()`.
+    expect(catalogProblem('@gabi/catalog/db-client', true)).toBe('');
+    expect(catalogProblem('@gabi/catalog/novo', false)).toBe('');
+  });
+
+  it('a lista de permitidos é a mesma do CLIENT_SUBPATHS do pacote', () => {
+    const catalogTest = readFileSync(
+      join(WEB, '../../packages/catalog/tests/client-subpaths.test.ts'),
+      'utf8'
+    );
+    const listed = catalogTest.match(/const CLIENT_SUBPATHS = \[([^\]]*)\]/)?.[1] ?? '';
+    const subpaths = [...listed.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(subpaths.length).toBeGreaterThan(0);
+    expect([...CLIENT_SUBPATHS].sort()).toEqual([...subpaths].sort());
   });
 
   it('os aliases saem do tsconfig.json', () => {

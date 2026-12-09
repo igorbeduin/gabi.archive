@@ -7,11 +7,14 @@
  * `transition:persist` component, so the audio survives route changes.
  */
 
-// Subpaths em vez do barrel (#561). O `schemas` ainda traz o zod para a validação da playlist, mas
-// só neste módulo, que chega por `import()` depois da primeira pintura (#550).
+// Subpaths de módulo folha, sem o barrel (#561). A playlist é validada à mão, sem zod (#788).
 import { DB_DOCUMENT } from '@gabi/catalog/db-paths';
+import {
+  type MusicManifest,
+  type MusicTrack,
+  parseMusicPlaylist,
+} from '@gabi/catalog/music-playlist';
 import { getManifestBaseUrl, resolveMediaUrl } from '@gabi/catalog/resolve-url';
-import { type MusicManifest, type MusicTrack, parseMusicPlaylist } from '@gabi/catalog/schemas';
 
 export type MusicPlayerState = 'hidden' | 'waiting' | 'playing' | 'paused';
 

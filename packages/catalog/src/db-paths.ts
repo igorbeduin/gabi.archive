@@ -152,3 +152,10 @@ export function isSafeDbDocumentPath(documentPath: string): boolean {
 export function isSrcsetSafeMediaKey(key: string): boolean {
   return isSafeMediaKey(key) && !/[\s,]/.test(key);
 }
+
+/**
+ * A mensagem de uma key fora de `isSrcsetSafeMediaKey`, a mesma no `MediaKeySchema` e na playlist
+ * escrita à mão (`music-playlist.ts`, #788). Os testes a reconhecem; nada no admin casa o texto.
+ */
+export const MEDIA_KEY_ERROR =
+  'key de mídia inválida: prefixo de mídia, sem URL absoluta, travessia, espaço ou vírgula';

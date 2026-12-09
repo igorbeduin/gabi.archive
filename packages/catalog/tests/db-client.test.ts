@@ -151,6 +151,30 @@ describe('documento inválido (#475)', () => {
     expect(loggable(err)).not.toContain(SENTINEL);
   });
 
+  it('a playlist inválida traz o caminho do campo e o código custom, sem o valor (#788)', async () => {
+    const track = { id: 'a', key: 'music/a-1.mp3', title: 'A', ext: 'mp3' };
+    const playlist = (items: unknown, order: unknown[] = ['a']) => ({
+      version: 1,
+      catalog: 'music',
+      order,
+      items,
+    });
+    const cases: [unknown, string][] = [
+      [playlist({ a: { ...track, ext: SENTINEL } }), 'items.a.ext'],
+      [playlist({ a: { ...track, key: `https://${SENTINEL}.example/a.mp3` } }), 'items.a.key'],
+      [playlist({ a: track }, ['a', SENTINEL]), 'order[1]'],
+      [playlist({ a: { ...track, id: SENTINEL } }), 'items.a.id'],
+      [{ ...playlist({ a: track }), version: 2 }, 'version'],
+    ];
+    for (const [document, path] of cases) {
+      const db = createDb(fixtureReader({ 'music.manifest.json': document }));
+      const err = await invalidError(db.catalog('music'));
+      expect(err.documentPath, path).toBe('music.manifest.json');
+      expect(err.fields, path).toEqual([{ path, code: 'custom' }]);
+      expect(loggable(err), path).not.toContain(SENTINEL);
+    }
+  });
+
   it('a regra de consistência do índice (slug duplicado) não leva o slug para a mensagem', async () => {
     const index = fixture('db.json') as { projects: Record<string, unknown>[] };
     const twin = { ...index.projects[0], slug: SENTINEL, path: `showcase/${SENTINEL}.json` };

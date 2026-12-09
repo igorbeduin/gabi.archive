@@ -24,27 +24,65 @@ const EFFECT_MARKERS = {
 
 type Effect = keyof typeof EFFECT_MARKERS;
 
-/** Os módulos que a página carrega de saída: os `<script type="module">` e os imports estáticos. */
-async function eagerModules(page: Page, path: string) {
+/** Especificador de chunk: relativo (`./x.js`, `../x.js`) ou absoluto do build (`/_astro/x.js`). */
+const CHUNK = String.raw`((?:\.{1,2}\/|\/_astro\/)[^"'\`]+)`;
+/** Import estático (`from"./x.js"` ou `import"/_astro/x.js"`): carrega junto com quem o importa. */
+const STATIC_IMPORT = new RegExp(String.raw`(?:from|import)\s*["'\`]${CHUNK}["'\`]`, 'g');
+/** `import(`./x.js`)` dinâmico: chega depois. */
+const DYNAMIC_IMPORT = new RegExp(String.raw`import\(\s*["'\`]${CHUNK}["'\`]\s*\)`, 'g');
+
+/**
+ * Os módulos que a página carrega de saída (`modules`: os `<script type="module">`, com `src` ou
+ * inline, e os imports estáticos) e todos os que ela pode carregar depois (`all`: além desses, os
+ * que chegam por `import()`, como o `music-player`, e os imports estáticos deles, #788). Um script
+ * inline entra com a chave `<página>#inline-N`, e os imports dele se resolvem contra a página.
+ */
+async function pageModules(page: Page, path: string) {
   const response = await page.request.get(path);
   expect(response.ok()).toBe(true);
   const html = await response.text();
-  const queue = [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]);
+  type Item = { url: string; lazy: boolean; base?: string; body?: string };
+  const queue: Item[] = [
+    ...[...html.matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => ({
+      url: m[1],
+      lazy: false,
+    })),
+    ...[...html.matchAll(/<script type="module"(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
+      (m, i) => ({ url: `${path}#inline-${i}`, base: path, body: m[1], lazy: false })
+    ),
+  ];
   expect(queue.length).toBeGreaterThan(0);
   const modules = new Map<string, string>();
+  const all = new Map<string, string>();
   while (queue.length > 0) {
-    const url = queue.shift() as string;
-    if (modules.has(url)) {
+    const { url, lazy, base, body } = queue.shift() as Item;
+    if (all.has(url) && (lazy || modules.has(url))) {
       continue;
     }
-    const js = await (await page.request.get(url)).text();
-    modules.set(url, js);
-    // Import estático (`from"./x.js"` ou `import"./x.js"`); o `import()` dinâmico fica de fora.
-    for (const match of js.matchAll(/(?:from|import)\s*["'`](\.\/[^"'`]+)["'`]/g)) {
-      queue.push(new URL(match[1], new URL(url, 'http://localhost')).pathname);
+    const js = all.get(url) ?? body ?? (await (await page.request.get(url)).text());
+    all.set(url, js);
+    if (!lazy) {
+      modules.set(url, js);
+    }
+    const resolveChunk = (specifier: string) =>
+      new URL(specifier, new URL(base ?? url, 'http://localhost')).pathname;
+    for (const match of js.matchAll(STATIC_IMPORT)) {
+      queue.push({ url: resolveChunk(match[1]), lazy });
+    }
+    // O `import()` só entra em `all` (#788).
+    for (const match of js.matchAll(DYNAMIC_IMPORT)) {
+      queue.push({ url: resolveChunk(match[1]), lazy: true });
     }
   }
-  return { modules };
+  return { modules, all };
+}
+
+/** Os especificadores que a varredura segue, para o teste da própria varredura. */
+function chunkImports(js: string) {
+  return {
+    static: [...js.matchAll(STATIC_IMPORT)].map((m) => m[1]),
+    dynamic: [...js.matchAll(DYNAMIC_IMPORT)].map((m) => m[1]),
+  };
 }
 
 /**
@@ -78,21 +116,42 @@ test.describe('efeitos depois da primeira pintura (#550)', () => {
       test.skip(test.info().project.name !== 'chromium', 'HTML e JS do servidor');
     });
 
+    test('a varredura segue import relativo e /_astro/, estático e import() (#788)', () => {
+      const js =
+        'import{a}from"./a.js";import"/_astro/b.js";import"../c.js";' +
+        'import(`./d.js`);import("/_astro/e.js");import{f}from"gsap";';
+      expect(chunkImports(js)).toEqual({
+        static: ['./a.js', '/_astro/b.js', '../c.js'],
+        dynamic: ['./d.js', '/_astro/e.js'],
+      });
+    });
+
     test('a Home não importa módulo de efeito na carga', async ({ page }) => {
-      const { modules } = await eagerModules(page, '/');
+      const { modules } = await pageModules(page, '/');
       expect(effectsIn(modules)).toEqual([]);
     });
 
     test('o case não carrega o GSAP nem módulo de efeito na carga', async ({ page }) => {
-      const { modules } = await eagerModules(page, '/showcase/leticia-piercer');
+      const { modules } = await pageModules(page, '/showcase/leticia-piercer');
       // Rolagem nativa contínua (ADR 019, #722): o case não tem mais o `Observer` do GSAP.
       expect(effectsIn(modules)).toEqual([]);
     });
 
     for (const path of ['/', '/showcase/leticia-piercer', '/colagens', '/archive', '/en/about']) {
       test(`${path} não carrega o zod nem o barrel do @gabi/catalog (#561)`, async ({ page }) => {
-        const { modules } = await eagerModules(page, path);
+        const { modules } = await pageModules(page, path);
         expect(catalogIn(modules)).toEqual([]);
+      });
+
+      // Nem depois (#788): os chunks que chegam por `import()`, como o do player de música, que
+      // validava a playlist com o zod de `@gabi/catalog/schemas`.
+      test(`${path} não carrega o zod nem o barrel em chunk de import() (#788)`, async ({
+        page,
+      }) => {
+        const { all } = await pageModules(page, path);
+        // Guarda do próprio teste: se a varredura parar de seguir o `import()`, ela não prova nada.
+        expect(effectsIn(all)).toContain('music-player');
+        expect(catalogIn(all)).toEqual([]);
       });
     }
   });

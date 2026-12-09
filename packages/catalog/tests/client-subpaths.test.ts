@@ -7,11 +7,12 @@ import { describe, expect, it } from 'vitest';
 /**
  * Subpaths que o JS do cliente do site pode importar (#561, AGENTS.md): nenhum import de valor
  * deles (estático ou `import()`) chega ao zod nem ao barrel (`index.ts`). Imports só de tipo somem
- * no build e não contam. `/schemas` leva zod (#788); `/fetch` e `/ingest` levam Node.
+ * no build e não contam. `/schemas` leva zod; `/fetch` e `/ingest` levam Node.
  */
 const CLIENT_SUBPATHS = [
   './locale',
   './hex-color',
+  './music-playlist',
   './db-paths',
   './resolve-url',
   './site-colors',

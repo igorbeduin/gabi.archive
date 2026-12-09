@@ -1,8 +1,14 @@
 import { z } from 'zod';
-import { isProjectSlug, isSrcsetSafeMediaKey } from './db-paths.ts';
+import { isProjectSlug, isSrcsetSafeMediaKey, MEDIA_KEY_ERROR } from './db-paths.ts';
 import { HEX_COLOR_PATTERN, isHexColor } from './hex-color.ts';
 import type { LocalizedPaths, Resolved } from './locale.ts';
 import { LocalizedTextSchema, localized } from './locale-schemas.ts';
+import {
+  type MusicManifest,
+  type MusicManifestInput,
+  parseMusicPlaylist,
+  readMusicPlaylist,
+} from './music-playlist.ts';
 
 export { HEX_COLOR_PATTERN, isHexColor };
 
@@ -28,8 +34,7 @@ export function imageFormatsOf(formats?: readonly ImageFormat[]): readonly Image
  * bucket, e um espaço ou uma vírgula abririam outro candidato no `srcset`. O admin recusa ao salvar.
  */
 export const MediaKeySchema = z.string().min(1).refine(isSrcsetSafeMediaKey, {
-  message:
-    'key de mídia inválida: prefixo de mídia, sem URL absoluta, travessia, espaço ou vírgula',
+  message: MEDIA_KEY_ERROR,
 });
 
 /**
@@ -369,30 +374,24 @@ export const ColagensManifestSchema = z.object({
   background: ColagensBackgroundSchema.optional(),
 });
 
-/** One audio file of the site-wide player (#39). Bytes live under `music/`. */
-export const MusicTrackSchema = z.object({
-  id: z.string().min(1),
-  /** Full object key with extension (`music/<slug>-<stamp>.mp3`). */
-  key: MediaKeySchema,
-  title: z.string().min(1),
-  artist: z.string().optional(),
-  /** Seconds, read from the file at upload. */
-  duration: z.number().nonnegative().optional(),
-  ext: z.enum(['mp3', 'ogg']),
-  /** Licence / source line, e.g. `CC0 — opengameart.org/content/…`. */
-  credit: z.string().optional(),
-});
-
-/** `loop`: playlist in order, repeating. `shuffle`: random order. `single`: first track on repeat. */
-export const MusicModeSchema = z.enum(['loop', 'shuffle', 'single']);
-
-export const MusicManifestSchema = z.object({
-  version: z.literal(1),
-  catalog: z.literal('music'),
-  mode: MusicModeSchema.default('loop'),
-  order: z.array(z.string().min(1)),
-  items: z.record(z.string(), MusicTrackSchema),
-});
+/**
+ * Playlist do player do site (#39). A regra é a de `music-playlist.ts`, escrita à mão e sem zod
+ * (#788): o site a refaz no navegador, e o zod sai do JS do cliente. O esquema a usa por
+ * `z.custom`, como o `SparklesSchema`, numa leitura só (`readMusicPlaylist` valida e monta a
+ * saída): devolve a playlist normalizada (só os campos conhecidos e o `mode` padrão `loop`) ou um
+ * issue `custom` com o caminho do campo, que o diagnóstico do `db-client` (#475) mostra. A `key` de
+ * cada faixa segue a regra do `MediaKeySchema` (`isSrcsetSafeMediaKey`, com a mesma mensagem).
+ */
+export const MusicManifestSchema = z
+  .custom<MusicManifestInput>()
+  .transform((value, ctx): MusicManifest => {
+    const read = readMusicPlaylist(value);
+    if ('problem' in read) {
+      ctx.issues.push({ code: 'custom', input: value, ...read.problem });
+      return z.NEVER;
+    }
+    return read.value;
+  });
 
 export const ShowcaseMediaItemSchema = z.object({
   type: z.enum(['image', 'video', 'gif']),
@@ -538,9 +537,6 @@ export type DirectoryManifest = z.infer<typeof DirectoryManifestSchema>;
 export type ColagensItem = z.infer<typeof ColagensItemSchema>;
 export type ColagensBackground = z.infer<typeof ColagensBackgroundSchema>;
 export type ColagensManifest = z.infer<typeof ColagensManifestSchema>;
-export type MusicTrack = z.infer<typeof MusicTrackSchema>;
-export type MusicMode = z.infer<typeof MusicModeSchema>;
-export type MusicManifest = z.infer<typeof MusicManifestSchema>;
 export type ShowcaseMediaItem = z.infer<typeof ShowcaseMediaItemSchema>;
 export type ShowcaseTextItem = z.infer<typeof ShowcaseTextItemSchema>;
 export type ShowcaseItem = z.infer<typeof ShowcaseItemSchema>;
@@ -611,17 +607,14 @@ export function parseColagensManifest(data: unknown): ColagensManifest {
   return manifest;
 }
 
-/**
- * Playlist como o player do site a lê: a `key` já é de mídia do bucket (`MediaKeySchema`), mas a
- * pasta e a extensão não são conferidas (#465). Uma faixa fora de `music/` só deixaria de tocar, e
- * a checagem pesaria no JS do cliente, que está no limite do orçamento.
- */
-export function parseMusicPlaylist(data: unknown): MusicManifest {
-  const manifest = MusicManifestSchema.parse(data);
-  assertOrderIdsExist(manifest.order, manifest.items, 'music');
-  assertItemIdsMatchKeys(manifest.items, 'music');
-  return manifest;
-}
+// A playlist mora em `music-playlist.ts` (#788); os nomes continuam saindo daqui para quem já os usa.
+export type {
+  MusicManifest,
+  MusicManifestInput,
+  MusicMode,
+  MusicTrack,
+} from './music-playlist.ts';
+export { parseMusicPlaylist };
 
 /**
  * Manifesto de música para quem grava ou apaga (admin, endpoint de save, scripts do banco): além da
@@ -630,7 +623,9 @@ export function parseMusicPlaylist(data: unknown): MusicManifest {
  * pasta.
  */
 export function parseMusicManifest(data: unknown): MusicManifest {
-  const manifest = parseMusicPlaylist(data);
+  // Pelo esquema, e não pelo `parseMusicPlaylist`: o `ZodError` leva o caminho do campo ao
+  // diagnóstico do `db-client` (#475).
+  const manifest = MusicManifestSchema.parse(data);
   for (const track of Object.values(manifest.items)) {
     if (!track.key.startsWith('music/') || !track.key.endsWith(`.${track.ext}`)) {
       throw new Error(

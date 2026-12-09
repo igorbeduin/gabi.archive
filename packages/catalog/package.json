@@ -9,6 +9,7 @@
     "./db-paths": "./src/db-paths.ts",
     "./hex-color": "./src/hex-color.ts",
     "./locale": "./src/locale.ts",
+    "./music-playlist": "./src/music-playlist.ts",
     "./resolve-url": "./src/resolve-url.ts",
     "./schemas": "./src/schemas.ts",
     "./site-colors": "./src/site-colors.ts",

@@ -130,9 +130,13 @@ describe('campos de mídia (#206)', () => {
     const media = fields.filter((field) => field.media).map((field) => field.path);
     expect(media.sort()).toEqual(
       [
+        'archive.items{}.copies[].key',
+        'archive.items{}.images[].copies[].key',
         'archive.items{}.images[].key',
         'archive.items{}.key',
+        'colagens.background.copies[].key',
         'colagens.background.key',
+        'colagens.items{}.copies[].key',
         'colagens.items{}.key',
         'directory.items{}.hover.key',
         'music.items{}.key',

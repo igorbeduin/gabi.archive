@@ -60,12 +60,19 @@ const SITE_COLORS = /site-colors\.spec\.ts$/;
  */
 const SITE_SPARKLES = /site-sparkles\.spec\.ts$/;
 
+/**
+ * Cópias menores do Acervo e das colagens (#696): a spec põe as cópias nos dois manifestos servidos
+ * pelo servidor do fixture. Projeto à parte, em série, depois do `site-sparkles`.
+ */
+const MEDIA_COPIES = /media-copies\.spec\.ts$/;
+
 /** Os projetos em série que trocam o fixture, na ordem; todos os outros dependem deles. */
 const FIXTURE_SWITCH_PROJECTS = [
   'contato-variants',
   'db-invalid-pages',
   'site-colors',
   'site-sparkles',
+  'media-copies',
 ];
 
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
@@ -97,6 +104,13 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
     use: { ...devices['Desktop Chrome'] },
   },
   {
+    name: 'media-copies',
+    testMatch: MEDIA_COPIES,
+    fullyParallel: false,
+    dependencies: ['site-sparkles'],
+    use: { ...devices['Desktop Chrome'] },
+  },
+  {
     name: 'chromium',
     use: { ...devices['Desktop Chrome'] },
   },
@@ -125,7 +139,13 @@ if (includeWebKit) {
 
 for (const project of projects) {
   if (!FIXTURE_SWITCH_PROJECTS.includes(project.name ?? '')) {
-    project.testIgnore = [CONTATO_VARIANTS, DB_INVALID_PAGES, SITE_COLORS, SITE_SPARKLES];
+    project.testIgnore = [
+      CONTATO_VARIANTS,
+      DB_INVALID_PAGES,
+      SITE_COLORS,
+      SITE_SPARKLES,
+      MEDIA_COPIES,
+    ];
     project.dependencies = FIXTURE_SWITCH_PROJECTS;
   }
 }

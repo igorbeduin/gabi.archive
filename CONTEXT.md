@@ -74,6 +74,7 @@ O traço definidor é a **viewport travada**: em quase todas as telas não há r
 - **Idioma (locale)**: `pt` (padrão, sem prefixo de URL) ou `en` (`/en/*`, mesmos slugs, #70). No código: `Locale`, `Astro.locals.locale`; strings de UI em `apps/web/src/lib/i18n.ts`. Primeira visita segue o navegador; a escolha manual fica no cookie `gabi-locale` (ADR 014).
 - **Seletor de idioma**: globo pixel com a sigla do idioma atual no canto superior direito, entre a **casinha** e a música (`LocaleSwitch`, #539, #707). Um link só, que leva para a mesma página no outro idioma, recarregando.
 - **Rótulos EN do menu**: About me, Archive, Collages, Branding, Selected / Works, Contact. **Archive** e **Branding** não traduzem em nenhum idioma (#33).
+- **Cópia menor**: versão reduzida, em WebP, de uma imagem do Acervo ou de uma peça de colagem (campo opcional `copies`, largura e chave, #696). É **parte da peça**: nunca órfã enquanto o documento a cita, e sai com ela. O site a usa na fila do Acervo e nas bandejas do `/colagens`; o Lightbox, a prancheta e a exportação usam o **original** (o arquivo inteiro da peça, fallback ou derivado). Quem grava o campo é o admin (#697) e a cópia única (#698).
 - **Órfão**: objeto sob um prefixo de mídia que nenhum documento do banco usa. O save do admin apaga os que ele mesmo gera; `/admin/limpeza` limpa os antigos (#60).
 
 ### Termos em inglês (#73)

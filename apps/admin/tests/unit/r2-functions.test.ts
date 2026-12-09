@@ -846,6 +846,77 @@ describe('prune protects every kind of reference (#60)', () => {
   });
 });
 
+describe('cópias menores no prune e na limpeza (#696)', () => {
+  const COPY_KEYS = [
+    'archive/ph-1-320w-mk1.webp',
+    'archive/ph-1-aux-320w-mk1.webp',
+    'colagens/p-320w-mk1.webp',
+  ];
+  const ORPHAN = 'archive/orfa-320w-mk1.webp';
+
+  /** O banco com cópias na principal, na auxiliar e na colagem, e uma cópia que ninguém cita. */
+  function objectsWithCopies() {
+    const objects = dbObjects() as Record<string, { body: string; uploaded?: Date }>;
+    const copies = (key: string) => [{ width: 320, key }];
+    const archive = JSON.parse(objects['catalogs/archive.manifest.json'].body);
+    const item = archive.items[archive.order[0]];
+    item.copies = copies(COPY_KEYS[0]);
+    item.images = [
+      {
+        key: 'archive/ph-1-aux',
+        width: 900,
+        height: 600,
+        formats: [],
+        copies: copies(COPY_KEYS[1]),
+      },
+    ];
+    objects['catalogs/archive.manifest.json'] = { body: JSON.stringify(archive), uploaded: OLD };
+    objects['catalogs/colagens.manifest.json'] = {
+      body: JSON.stringify({
+        version: 1,
+        catalog: 'colagens',
+        order: ['p'],
+        items: {
+          p: {
+            id: 'p',
+            key: 'colagens/p',
+            title: '',
+            width: 900,
+            height: 900,
+            copies: copies(COPY_KEYS[2]),
+          },
+        },
+      }),
+      uploaded: OLD,
+    };
+    for (const key of [...COPY_KEYS, ORPHAN]) {
+      objects[key] = { body: 'bytes', uploaded: OLD };
+    }
+    return objects;
+  }
+
+  it('a cópia citada não é órfã, e a que ninguém cita continua sendo achada', async () => {
+    const res = await onOrphansGet({ env: { R2_BUCKET: listingBucket(objectsWithCopies()) } });
+    assert.deepEqual((await readJson(res)).orphans, [ORPHAN, 'archive/velho.jpg']);
+  });
+
+  it('o prune nunca apaga a cópia citada e apaga a que sobrou', async () => {
+    const bucket = listingBucket(objectsWithCopies()) as R2BucketLike & {
+      has(key: string): boolean;
+    };
+    const res = await onPrunePost({
+      request: pruneRequest([...COPY_KEYS, ORPHAN]),
+      env: { R2_BUCKET: bucket },
+    });
+    const body = await readJson(res);
+    assert.deepEqual(body.deleted, [ORPHAN]);
+    assert.deepEqual(body.kept, COPY_KEYS);
+    for (const key of COPY_KEYS) {
+      assert.equal(bucket.has(key), true, key);
+    }
+  });
+});
+
 describe('GET /api/media/orphans (#60)', () => {
   it('lists unused media older than 24 h, not documents nor fresh uploads', async () => {
     const res = await onOrphansGet({ env: { R2_BUCKET: listingBucket(dbObjects()) } });

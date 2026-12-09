@@ -10,6 +10,7 @@ import {
   type ImageFormat,
   imageFormatsOf,
   isShowcaseMedia,
+  type MediaCopy,
   type MusicManifest,
   type ShowcaseCase,
 } from './schemas.ts';
@@ -93,6 +94,12 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
       keys.add(`${stem}.${ext}`);
     }
   };
+  /** As cópias menores (#696) são parte da peça: nunca órfãs enquanto o documento as cita. */
+  const addCopies = (copies: readonly MediaCopy[] | undefined) => {
+    for (const copy of copies ?? []) {
+      keys.add(copy.key);
+    }
+  };
 
   // Acervo (`ArchiveItem`): tira a extensão da chave e pede `<stem>.<ext ?? jpg>`.
   // As auxiliares (#417) seguem a mesma regra da principal: sem elas aqui, a limpeza as apagaria.
@@ -102,6 +109,7 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
   ]);
   for (const image of archiveImages) {
     add(image.key, (key) => still(key, [image.ext ?? 'jpg'], archiveFormatsOf(image)));
+    addCopies(image.copies);
   }
 
   // Hover e videoPreview: a chave como está; os derivados do ingest por garantia.
@@ -126,6 +134,7 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
   const colagens = state.colagens;
   for (const piece of [...Object.values(colagens?.items ?? {}), colagens?.background]) {
     add(piece?.key, (key) => addColagensPiece(key, piece, keys, still));
+    addCopies(piece?.copies);
   }
 
   for (const track of Object.values(state.music?.items ?? {})) {

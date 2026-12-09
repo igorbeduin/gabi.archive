@@ -49,6 +49,7 @@ export {
   listArchiveEntries,
   listColagensEntries,
   listDirectoryEntries,
+  type MediaCopyEntry,
 } from './entries';
 export {
   DEFAULT_LOCALE,
@@ -102,6 +103,7 @@ export {
   type ColagensManifest,
   ColagensManifestSchema,
   colagensFallbackKey,
+  copyKeyOf,
   DEFAULT_IMAGE_FORMATS,
   DIRECTORY_YEAR_MAX,
   DIRECTORY_YEAR_MIN,
@@ -116,9 +118,12 @@ export {
   type ImageFormat,
   ImageFormatSchema,
   imageFormatsOf,
+  isCopyKeyOf,
   isHexColor,
   isShowcaseMedia,
   isVisibleShowcaseItem,
+  MEDIA_COPY_MAX_WIDTH,
+  type MediaCopy,
   type MusicManifest,
   MusicManifestSchema,
   type MusicMode,

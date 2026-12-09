@@ -9,6 +9,7 @@ import {
   colagensStackTop,
   KNOWN_PIECE_IDS,
   type PieceLayout,
+  pieceSizes,
   SHEET,
   SHEET_PCT,
   STAGE_HEIGHT,
@@ -213,5 +214,19 @@ describe('prancheta (#35)', () => {
       expect.objectContaining({ x: expect.closeTo(small.x, 6), y: expect.closeTo(small.y, 6) })
     );
     expect(big.width).toBeCloseTo(small.width, 6);
+  });
+});
+
+describe('pieceSizes (#696)', () => {
+  it('é a largura do arquivo inteiro no palco, pela largura da tela ou pela altura', () => {
+    for (const [id, layout] of colagensLayout(pieces)) {
+      const imagePx = ((layout.width * layout.crop.width) / 100 / 100) * STAGE_WIDTH;
+      const match = /^\(max-aspect-ratio: 1600\/900\) ([\d.]+)vw, ([\d.]+)dvh$/.exec(
+        pieceSizes(layout)
+      );
+      expect(match, id).not.toBeNull();
+      expect((Number(match?.[1]) / 100) * STAGE_WIDTH, id).toBeCloseTo(imagePx, 0);
+      expect((Number(match?.[2]) / 100) * STAGE_HEIGHT, id).toBeCloseTo(imagePx, 0);
+    }
   });
 });

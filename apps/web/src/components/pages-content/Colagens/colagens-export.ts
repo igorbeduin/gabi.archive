@@ -8,6 +8,8 @@
  * arredondados respeitados), sem marca d'água.
  */
 
+import { originalSrc } from './colagens-original';
+
 export const EXPORT_WIDTH = 2000;
 export const EXPORT_HEIGHT = 3000;
 export const EXPORT_TYPE = 'image/png';
@@ -191,7 +193,7 @@ export function planFromDom(root: ParentNode): ExportPlan | null {
       z: Number.isFinite(z) ? z : 0,
       order,
       layer: {
-        src: img.currentSrc || img.src,
+        src: originalSrc(img),
         box: toSheet(box, sheetRect),
         image: toSheet(image, sheetRect),
         rotation: Number.parseFloat(el.dataset.rotation ?? '0') || 0,

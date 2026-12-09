@@ -30,13 +30,16 @@ function stem(file: SourceFile): string {
   return file.fileName.replace(/\.[a-z0-9]+$/i, '');
 }
 
-function objectKeys(key: string, ext: BaseImageExt | undefined): string[] {
+/** Os objetos da peça, com as cópias menores (#696). */
+function objectKeys(item: ColagensItem): string[] {
+  const { key } = item;
+  const copies = (item.copies ?? []).map((copy) => copy.key);
   const keyExt = extOf(key);
   if (keyExt === 'jpg' || keyExt === 'png' || keyExt === 'webp' || keyExt === 'avif') {
-    return [key];
+    return [key, ...copies];
   }
-  const fallback = ext === 'jpg' ? 'jpg' : 'png';
-  return [`${key}.${fallback}`, `${key}.webp`, `${key}.avif`];
+  const fallback = item.ext === 'jpg' ? 'jpg' : 'png';
+  return [`${key}.${fallback}`, `${key}.webp`, `${key}.avif`, ...copies];
 }
 
 function pushImageAssets(
@@ -53,10 +56,6 @@ function pushImageAssets(
   for (const derivative of DERIVATIVE_EXTS) {
     assets.push({ source: file.relPath, key: `${keyBase}.${derivative}`, action: 'encode' });
   }
-}
-
-function fallbackExt(ext: string | undefined): BaseImageExt | undefined {
-  return ext === 'jpg' || ext === 'png' ? ext : undefined;
 }
 
 /**
@@ -97,6 +96,8 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
       warnings.push(`colagens: could not measure "${file.relPath}"; using 1×1`);
     }
 
+    // Sem `copies` (#696): o arquivo da pasta regrava a imagem, e as cópias salvas seriam da
+    // anterior.
     items[id] = {
       id,
       key,
@@ -126,18 +127,13 @@ export function planColagens(options: ColagensPlanOptions): ColagensPlan {
 
   const nextKeys = new Set<string>();
   for (const item of Object.values(items)) {
-    for (const key of objectKeys(item.key, fallbackExt(item.ext))) {
+    for (const key of objectKeys(item)) {
       nextKeys.add(key);
     }
   }
   const previousEntries = previous ? previous.order.map((id) => previous.items[id]) : [];
   const droppedKeys = previousEntries
-    .flatMap((entry) => {
-      if (!entry) {
-        return [];
-      }
-      return objectKeys(entry.key, fallbackExt(entry.ext));
-    })
+    .flatMap((entry) => (entry ? objectKeys(entry) : []))
     .filter((key) => !nextKeys.has(key));
 
   return {

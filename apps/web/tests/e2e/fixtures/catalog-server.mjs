@@ -6,7 +6,8 @@
 // `site.json` do `contact-links.mjs` (#627), que só o projeto `contato-variants` liga e desliga, e o
 // documento inválido do `invalid-document.mjs` (#742), que só o projeto `db-invalid-pages` liga, e
 // as cores do `site-colors.mjs` (#748), que só o projeto `site-colors` liga, e os brilhinhos do
-// `site-sparkles.mjs` (#770), que só o projeto `site-sparkles` liga.
+// `site-sparkles.mjs` (#770), que só o projeto `site-sparkles` liga, e as cópias menores do
+// `media-copies.mjs` (#696), que só o projeto `media-copies` liga.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize, sep } from 'node:path';
@@ -27,6 +28,7 @@ import {
   INVALID_DOCUMENT_PATH,
   invalidDocument,
 } from './invalid-document.mjs';
+import { MEDIA_COPIES_PATH, withMediaCopies } from './media-copies.mjs';
 import { SITE_COLORS_PATH, withSiteColors } from './site-colors.mjs';
 import { SITE_SPARKLES_PATH, withSiteSparkles } from './site-sparkles.mjs';
 
@@ -49,12 +51,19 @@ let siteColors = false;
 /** Brilhinhos do teste no `site.json` (#770, `site-sparkles.mjs`): `null`, `'on'` ou `'invalid'`. */
 let siteSparkles = null;
 
+/** Cópias menores nos manifestos do Acervo e das colagens (#696, `media-copies.mjs`). */
+let mediaCopies = false;
+
+/** Os manifestos que ganham cópias menores (#696). */
+const COPIED_MANIFESTS = ['archive.manifest.json', 'colagens.manifest.json'];
+
 /** Trocas do fixture que as specs em série ligam e desligam (#627, #742). */
 const FIXTURE_SWITCHES = new Map([
   [CONTACT_LINKS_PATH, switchContactLinks],
   [INVALID_DOCUMENT_PATH, switchInvalidDocument],
   [SITE_COLORS_PATH, switchSiteColors],
   [SITE_SPARKLES_PATH, switchSiteSparkles],
+  [MEDIA_COPIES_PATH, switchMediaCopies],
 ]);
 
 createServer(async (req, res) => {
@@ -99,8 +108,9 @@ createServer(async (req, res) => {
 }).listen(CATALOG_PORT, '127.0.0.1');
 
 /**
- * O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa e
- * o documento inválido da vez (#742) estragado.
+ * O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa,
+ * o documento inválido da vez (#742) estragado e os manifestos com as cópias menores, se ligadas
+ * (#696).
  */
 function documentBody(documentPath, raw) {
   if (documentPath === invalidDocumentPath) {
@@ -118,6 +128,9 @@ function documentBody(documentPath, raw) {
       site = withSiteSparkles(site, siteSparkles);
     }
     return JSON.stringify(siteColors ? withSiteColors(site) : site);
+  }
+  if (mediaCopies && COPIED_MANIFESTS.includes(documentPath)) {
+    return JSON.stringify(withMediaCopies(JSON.parse(raw.toString('utf8'))));
   }
   return raw;
 }
@@ -200,6 +213,17 @@ function switchSiteSparkles(params, res) {
     return;
   }
   siteSparkles = on === null ? null : on === '1' ? 'on' : 'invalid';
+  res.writeHead(204).end();
+}
+
+/** `?on=1` liga as cópias menores nos manifestos; sem `on`, volta ao fixture. */
+function switchMediaCopies(params, res) {
+  const on = params.get('on');
+  if (on !== null && on !== '1') {
+    res.writeHead(400).end();
+    return;
+  }
+  mediaCopies = on === '1';
   res.writeHead(204).end();
 }
 

@@ -1,5 +1,10 @@
 ---
-import { type ArchiveEntryImage, DEFAULT_IMAGE_FORMATS, type ImageFormat } from '@gabi/catalog';
+import {
+  type ArchiveEntryImage,
+  DEFAULT_IMAGE_FORMATS,
+  type ImageFormat,
+  type MediaCopyEntry,
+} from '@gabi/catalog';
 import { archiveDateLine, archiveTitleLine } from '../../../lib/archive-label';
 import { fallbackLang, ui } from '../../../lib/i18n';
 import ResponsiveImage from '../ResponsiveImage/ResponsiveImage.astro';
@@ -13,6 +18,8 @@ interface Props {
   ext?: 'png' | 'jpg' | 'webp' | 'avif';
   /** Derivados existentes (`<stem>.avif` / `.webp`). */
   formats?: readonly ImageFormat[];
+  /** Cópias menores (#696): só a fila as usa; o Lightbox abre sempre o original. */
+  copies?: readonly MediaCopyEntry[];
   width?: number;
   height?: number;
   /** false desliga ids/aria do tooltip (ex.: peça decorativa). */
@@ -35,6 +42,7 @@ const {
   date,
   ext,
   formats = DEFAULT_IMAGE_FORMATS,
+  copies,
   width,
   height,
   interactive = true,
@@ -55,6 +63,10 @@ const BOX_ASPECT = 4 / 5;
 const aspect = width && height && height > 0 ? width / height : BOX_ASPECT;
 const pieceWidthPct = aspect < BOX_ASPECT ? (aspect / BOX_ASPECT) * 100 : 100;
 const pieceHeightPct = aspect < BOX_ASPECT ? 100 : (BOX_ASPECT / aspect) * 100;
+// A largura da peça na tela (#696): a caixa é `0.3537` da altura da tela (o `height` do
+// `.archive-item`, abaixo) vezes 4:5, e a imagem ocupa `pieceWidthPct` dela.
+const BOX_HEIGHT_DVH = 35.37;
+const sizes = `${((BOX_HEIGHT_DVH * BOX_ASPECT * pieceWidthPct) / 100).toFixed(2)}dvh`;
 const tooltipId = interactive ? `archive-tip-${src.replace(/[^a-z0-9_-]/gi, '')}` : undefined;
 
 // Etiqueta do Figma: duas linhas, `2026.` / `Zine Soft and Gentle.`; sem ano
@@ -106,6 +118,8 @@ const imagesPayload = images.length
         src={src.replace(/\.[^/.]+$/, '')}
         ext={ext}
         formats={formats}
+        copies={copies}
+        sizes={sizes}
         alt={alt}
         width={width}
         height={height}

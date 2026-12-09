@@ -75,6 +75,34 @@ describe('createMediaJanitor (#60)', () => {
     ]);
   });
 
+  it('apaga as cópias menores com o arquivo trocado e nunca as de quem ficou (#696)', async () => {
+    const prune = vi.fn(async (keys: string[]) => ({ deleted: keys, kept: [], failed: [] }));
+    const janitor = createMediaJanitor(prune);
+    const withCopies = (keys: Record<string, string>, copied: string[]) => {
+      const manifest = archive(keys);
+      for (const id of copied) {
+        const item = manifest.items[id];
+        if (item) {
+          item.copies = [{ width: 320, key: `${item.key}-320w-mk1.webp` }];
+        }
+      }
+      return manifest;
+    };
+    const before = withCopies({ a: 'archive/a-1', b: 'archive/b-1' }, ['a', 'b']);
+    janitor.reset({ archive: before });
+    // Salvar sem mexer na imagem não apaga nada.
+    await janitor.afterSave({ archive: before });
+    expect(prune).not.toHaveBeenCalled();
+    await janitor.afterSave({
+      archive: withCopies({ a: 'archive/a-2', b: 'archive/b-1' }, ['b']),
+    });
+    expect(prune).toHaveBeenCalledWith([
+      'archive/a-1-320w-mk1.webp',
+      'archive/a-1.jpg',
+      'archive/a-1.webp',
+    ]);
+  });
+
   it('does not call the server when nothing left the document', async () => {
     const prune = vi.fn();
     const janitor = createMediaJanitor(prune);

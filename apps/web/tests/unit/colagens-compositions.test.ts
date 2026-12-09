@@ -307,6 +307,26 @@ describe('Colagens compositions', () => {
       expect(stored.pieces[0]?.moved).toBe(true);
     });
 
+    it('avisa a peça em uso ao ser agarrada e ao voltar solta do arranjo salvo (#696)', () => {
+      const { flor, visual, options } = setup();
+      const onUse = vi.fn();
+      const unbind = initColagensCompositions(document, COLAGENS_STORAGE_KEY, {
+        ...options,
+        onUse,
+      });
+      // Na bandeja, sem ninguém mexer, ela não está em uso.
+      expect(onUse).not.toHaveBeenCalled();
+      pointerDown(visual, { clientX: 100, clientY: 80 });
+      expect(onUse).toHaveBeenCalledWith(flor);
+      mockRect(visual, { left: 340, top: 100, width: 120, height: 120 });
+      pointerUp({ clientX: 360, clientY: 120 });
+
+      unbind();
+      onUse.mockClear();
+      initColagensCompositions(document, COLAGENS_STORAGE_KEY, { ...options, onUse });
+      expect(onUse).toHaveBeenCalledWith(flor);
+    });
+
     it('largada fora da folha, a peça volta para a sua célula, sem a escala que ganhou na folha', () => {
       const { flor, visual, onEdit, options } = setup();
       const slider = flor.querySelector<HTMLInputElement>('[data-colagens-scale]');

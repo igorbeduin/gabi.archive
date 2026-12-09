@@ -267,6 +267,25 @@ describe('planFromDom (#36)', () => {
     return el;
   }
 
+  it('nunca desenha a cópia menor: a peça que ainda a mostra entra pelo arquivo inteiro (#696)', () => {
+    const root = document.createElement('div');
+    const sheet = document.createElement('div');
+    sheet.dataset.colagensSheet = '';
+    sheet.getBoundingClientRect = () => rect(100, 100, 200, 300);
+    const el = piece('ceu', '1', [120, 120, 50, 50]);
+    const copies = document.createElement('source');
+    copies.dataset.copies = '';
+    copies.srcset = 'https://media.test/ceu-120.webp 120w';
+    el.querySelector('picture')?.prepend(copies);
+    Object.defineProperty(el.querySelector('img'), 'currentSrc', {
+      value: 'https://media.test/ceu-120.webp',
+    });
+    root.append(sheet, el);
+    expect(planFromDom(root)?.layers.map((layer) => layer.src)).toEqual([
+      'https://media.test/ceu.png',
+    ]);
+  });
+
   it('orders pieces by z-index, then DOM order, after the pin; drops pieces off the sheet', () => {
     const root = document.createElement('div');
     const sheet = document.createElement('div');

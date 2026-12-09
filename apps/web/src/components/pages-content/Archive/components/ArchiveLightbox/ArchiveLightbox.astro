@@ -270,6 +270,12 @@ const t = ui(Astro.locals.locale);
       background-color: $color-bg-light;
     }
 
+    // A cópia da fila, enquanto o original carrega (#696), na mesma caixa dele, sobre o mesmo
+    // fundo da peça (#718): o shorthand sem a cor zeraria o `background-color`.
+    &__picture {
+      background: $color-bg-light center / contain no-repeat;
+    }
+
     // A principal nunca passa da altura máxima, mesmo com largura e altura do
     // catálogo diferentes do arquivo (ou ausentes): encolhe dentro da caixa.
     &__img {
@@ -455,6 +461,8 @@ const t = ui(Astro.locals.locale);
     description: string;
     descriptionLang: string;
     images: ImagePayload[];
+    /** A cópia menor que a fila mostra (#696); vazia quando a fila já mostra o original. */
+    preview: string;
   };
 
   const IMAGE_FORMATS = ['avif', 'webp'] as const;
@@ -521,6 +529,9 @@ const t = ui(Astro.locals.locale);
       description: el.dataset.archiveDescription || '',
       descriptionLang: el.dataset.archiveDescriptionLang || '',
       images: parseImages(el.dataset.archiveImages),
+      preview: el.querySelector('source[data-copies]')
+        ? (el.querySelector('img')?.currentSrc ?? '')
+        : '',
     };
   }
 
@@ -552,6 +563,32 @@ const t = ui(Astro.locals.locale);
     return picture;
   }
 
+  /** A peça aberta por último: a decodificação atrasada de outra não mexe na caixa desta. */
+  let previewToken = 0;
+
+  /**
+   * O Lightbox abre sempre o original. Quando a fila mostra uma cópia (#696), ele não está no
+   * cache: até ele carregar e decodificar, a caixa mostra a cópia, nunca a peça aberta antes. Se o
+   * original falha (`error`), a cópia fica, e o `<img>` quebrado continua escondido. Carregado, o
+   * original aparece mesmo se o `decode()` rejeitar: a cópia nunca fica presa na tela.
+   */
+  function showPreview(img: HTMLImageElement, preview: string) {
+    const picture = img.parentElement;
+    if (!picture) return;
+    const token = ++previewToken;
+    const set = (src: string) => {
+      picture.style.backgroundImage = src ? `url(${JSON.stringify(src)})` : '';
+      img.style.opacity = src ? '0' : '';
+    };
+    set(preview);
+    img.onload = preview
+      ? () => {
+          const clear = () => token === previewToken && set('');
+          img.decode().then(clear, clear);
+        }
+      : null;
+  }
+
   function fillMain(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
     const img = dialog.querySelector<HTMLImageElement>('[data-archive-lightbox-img]');
     // `<source>` sem srcset é ignorado: só aponta para derivados que existem.
@@ -562,6 +599,7 @@ const t = ui(Astro.locals.locale);
       else source.removeAttribute('srcset');
     }
     if (img) {
+      showPreview(img, payload.preview);
       img.src = `${payload.srcBase}.${payload.ext}`;
       img.alt = payload.alt;
       setSize(img, payload);

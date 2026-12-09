@@ -57,6 +57,8 @@ type PersistHooks = {
 export type ColagensOptions = {
   dropTarget?: () => Element | null;
   onEdit?: () => void;
+  /** A peça foi agarrada ou ficou solta na folha: daqui em diante usa o original (#696). */
+  onUse?: (piece: HTMLElement) => void;
   /** Peça segura pelo arraste (#509): a tooltip dos gestos da roda acompanha o ponteiro. */
   hold?: {
     start: (event: PointerEvent) => void;
@@ -272,6 +274,7 @@ function settle(el: HTMLElement, options: ColagensOptions | undefined): void {
   }
   el.dataset.loose = 'true';
   options?.onEdit?.();
+  options?.onUse?.(el);
 }
 
 function pointerAngleDeg(el: HTMLElement, clientX: number, clientY: number): number {
@@ -604,6 +607,7 @@ function bindPiece(
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', endDrag);
         window.addEventListener('pointercancel', endDrag);
+        options?.onUse?.(el);
         options?.hold?.start(event);
       },
       { signal }

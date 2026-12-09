@@ -9,7 +9,7 @@
 import { DB_DOCUMENT, type DirectoryCategory } from '../src/db-paths.ts';
 import { crossDirectorySlugConflicts } from '../src/directory-slugs.ts';
 import { getMediaBaseUrl, resolveMediaUrl } from '../src/resolve-url.ts';
-import type { DirectoryManifest, ImageFormat } from '../src/schemas.ts';
+import type { DirectoryManifest, ImageFormat, MediaCopy } from '../src/schemas.ts';
 import {
   archiveFormatsOf,
   archiveKeyHasExt,
@@ -67,11 +67,20 @@ async function main(): Promise<void> {
 
   const cases = await readMirrorCases();
   const mediaUrls = new Set<string>();
+  // As cópias menores (#696) são parte da peça: a que falta no bucket quebra a imagem no site.
+  const addCopies = (copies: readonly MediaCopy[] | undefined) => {
+    for (const copy of copies ?? []) {
+      mediaUrls.add(resolveMediaUrl(copy.key));
+    }
+  };
 
   for (const id of archive?.order || []) {
     const item = archive?.items[id];
     if (!item) {
       continue;
+    }
+    for (const image of [item, ...(item.images ?? [])]) {
+      addCopies(image.copies);
     }
     if (archiveKeyHasExt(item.key)) {
       fail(
@@ -126,7 +135,13 @@ async function main(): Promise<void> {
     fail(`${DB_DOCUMENT.catalog('colagens')} ausente no mirror`);
   } else {
     // O fallback e os derivados que o site pede como `<source>` (`colagensFormatsOf`, #192).
-    const addStill = (piece: { key: string; ext?: string; formats?: ImageFormat[] }) => {
+    const addStill = (piece: {
+      key: string;
+      ext?: string;
+      formats?: ImageFormat[];
+      copies?: MediaCopy[];
+    }) => {
+      addCopies(piece.copies);
       // O mesmo fallback que o site pede (#196): um stem com `ext: 'webp'` é `<stem>.webp`.
       mediaUrls.add(resolveMediaUrl(colagensFallbackKey(piece.key, piece.ext)));
       for (const derivative of colagensFormatsOf(piece)) {

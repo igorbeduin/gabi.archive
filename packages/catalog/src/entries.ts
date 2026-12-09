@@ -7,6 +7,7 @@ import type {
   ColagensManifest,
   DirectoryManifest,
   ImageFormat,
+  MediaCopy,
 } from './schemas';
 import {
   archiveFormatsOf,
@@ -24,6 +25,9 @@ export type ArchiveEntryImage = {
   formats: readonly ImageFormat[];
 };
 
+/** Uma cópia menor já resolvida (#696): a URL e a largura do arquivo, em px. */
+export type MediaCopyEntry = { src: string; width: number };
+
 export type ArchiveEntry = {
   src: string;
   /** Sempre o título, no idioma pedido (#384): nunca lido do manifesto. */
@@ -35,6 +39,8 @@ export type ArchiveEntry = {
   height: number;
   ext?: 'jpg' | 'png' | 'webp' | 'avif';
   formats: readonly ImageFormat[];
+  /** Cópias menores da principal (#696); vazia quando a peça não tem. */
+  copies: MediaCopyEntry[];
   /** Descrição da peça no idioma pedido (#417); vazia quando a peça não tem. */
   description: string;
   /**
@@ -46,6 +52,19 @@ export type ArchiveEntry = {
   /** Imagens auxiliares, na ordem do catálogo (#417). O alt delas é o título. */
   images: ArchiveEntryImage[];
 };
+
+/**
+ * As keys passaram pelo `mediaCopiesSchema`: cada URL é um objeto do bucket, no nome da peça. Mesmo
+ * assim, como nos `sources` das Colagens (#192), só uma key segura para o `srcset` vira candidato.
+ */
+function mediaCopyEntries(
+  copies: readonly MediaCopy[] | undefined,
+  baseUrl?: string
+): MediaCopyEntry[] {
+  return (copies ?? [])
+    .filter(({ key }) => isSrcsetSafeMediaKey(key))
+    .map(({ key, width }) => ({ src: resolveMediaUrl(key, baseUrl), width }));
+}
 
 /** A key passou pelo `MediaKeySchema`: a URL é sempre um objeto do bucket. */
 function archiveEntryImage(image: ArchiveImage, baseUrl?: string): ArchiveEntryImage {
@@ -74,6 +93,8 @@ export type ColagensEntry = {
   src: string;
   /** Derivados que existem no bucket, do mais leve ao mais pesado (#192): viram `<source>`. */
   sources: { srcset: string; type: `image/${ImageFormat}` }[];
+  /** Cópias menores (#696); vazia quando a peça não tem. */
+  copies: MediaCopyEntry[];
   title: string;
   /** Sempre o título da peça (#384). */
   alt: string;
@@ -99,6 +120,7 @@ export function listArchiveEntries(
       height: item.height,
       ext: item.ext,
       formats: archiveFormatsOf(item),
+      copies: mediaCopyEntries(item.copies, baseUrl),
       description: item.description ? localize(item.description, locale) : '',
       titleFallback: isLocaleFallback(item.title, locale),
       descriptionFallback: isLocaleFallback(item.description, locale),
@@ -122,6 +144,7 @@ export function listColagensEntries(manifest: ColagensManifest, baseUrl?: string
         srcset: `${resolveMediaUrl(item.key, baseUrl)}.${format}`,
         type: `image/${format}` as const,
       })),
+      copies: mediaCopyEntries(item.copies, baseUrl),
       title: item.title,
       alt: item.title,
       width: item.width,

@@ -1412,6 +1412,7 @@ describe('autoridade, segredos e rede (#170, mesma regra da trama)', async () =>
       'db:ingest',
       'db:reindex',
       'db:migrate-locales',
+      'db:copies',
       'db:check',
       'pages:project:create:admin',
       'cf:login',

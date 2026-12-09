@@ -15,6 +15,9 @@ import { CLOUDFLARE_ACCOUNT_ID } from '../../src/cloudflare-account.ts';
 export const MEDIA_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 export const DOCUMENT_CACHE_CONTROL = 'public, max-age=60';
 
+/** O bucket de produção, quando nem `--bucket` nem `R2_BUCKET_NAME` dizem outro. */
+export const DEFAULT_BUCKET = 'gabi-archive-media';
+
 export type R2Target = {
   bucket: string;
   accountId: string;
@@ -22,7 +25,7 @@ export type R2Target = {
 };
 
 export function resolveTarget(bucketArg?: string): R2Target {
-  const bucket = bucketArg || process.env.R2_BUCKET_NAME || 'gabi-archive-media';
+  const bucket = bucketArg || process.env.R2_BUCKET_NAME || DEFAULT_BUCKET;
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN?.trim() || null;
   return { bucket, accountId, token };

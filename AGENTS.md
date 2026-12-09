@@ -55,6 +55,7 @@ npm run db:pull      # só o dono: baixa o R2 para a cópia do R2 (packages/cata
 npm run db:reindex   # reconstrói o db.json do fixture; com --push, o da cópia do R2 (só o dono)
 npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
 npm run db:migrate-locales  # campos traduzíveis → { pt, en? } (ADR 013); lê do R2, só grava com --push
+npm run db:copies    # só o dono, mesmo a simulação: cópias menores das peças que já estão no bucket (#698); lê do R2, só grava com --push --696-em-producao
 ```
 
 `npm run storybook` e `dev:*` não terminam sozinhos (o `npm run test:dev-all` confere que o Ctrl+C do `dev:all` libera as duas portas; rode-o à mão quando mexer no script). Dentro de um agente, rode o `dev:all` como `env -u AI_AGENT -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_AGENT_SDK_VERSION npm run dev:all`: sem isso o `astro dev` detecta o agente e vira daemon, o `concurrently` termina e os servidores continuam nas portas (`npx astro dev stop` em `apps/web` e `apps/admin` libera). Em automação, prefira `npm run build:web` / `build:admin`.

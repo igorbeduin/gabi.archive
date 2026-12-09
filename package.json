@@ -35,6 +35,7 @@
     "db:reindex": "npm run db:reindex -w @gabi/catalog --",
     "db:check": "npm run db:check -w @gabi/catalog --",
     "db:migrate-locales": "npm run db:migrate-locales -w @gabi/catalog --",
+    "db:copies": "npm run db:copies -w @gabi/catalog --",
     "catalogs:check": "npm run db:check -w @gabi/catalog --",
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "git config core.hooksPath .githooks || true",

@@ -14,6 +14,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TINY_PNG } from './fixtures/tiny-png';
 
@@ -38,6 +39,7 @@ const CLI_TIMEOUT = 30_000;
 
 let server: Server;
 let baseUrl = '';
+let mediaUrl = '';
 let work = '';
 let fakeBin = '';
 let log = '';
@@ -45,19 +47,38 @@ let mirror = '';
 /** A cópia do R2 que `db:push` e `db:reindex -- --push` leem (#476). */
 let copy = '';
 let projetos = '';
+/** O "original" que o servidor devolve para toda mídia (o `db:copies` gera cópias dele). */
+let original: Buffer;
+/** A chave de uma cópia menor (#696): o "R2" ainda não tem nenhuma. */
+const COPY_KEY = /-\d+w-[a-z0-9]+\.webp$/;
 
 beforeAll(async () => {
   // "R2" público local: o mirror do git, que ainda tem campos só em PT (o
   // `db:migrate-locales` tem o que migrar).
+  original = await sharp({
+    create: { width: 700, height: 500, channels: 3, background: { r: 90, g: 30, b: 160 } },
+  })
+    .jpeg()
+    .toBuffer();
   server = createServer((req, res) => {
-    const rel = decodeURIComponent((req.url ?? '').replace(/^\/catalogs\//, ''));
+    const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    if (!pathname.startsWith('/catalogs/')) {
+      // Mídia (o `db:copies` lê os originais e faz HEAD nas cópias): toda imagem é o mesmo
+      // original, e nenhuma cópia existe ainda.
+      const found = !COPY_KEY.test(pathname);
+      res.writeHead(found ? 200 : 404);
+      res.end(found && req.method !== 'HEAD' ? original : undefined);
+      return;
+    }
+    const rel = pathname.replace(/^\/catalogs\//, '');
     const file = path.join(FIXTURE_DB, path.normalize(rel));
     const found = file.startsWith(FIXTURE_DB + path.sep) && existsSync(file);
     res.writeHead(found ? 200 : 404, { 'content-type': 'application/json' });
     res.end(found ? readFileSync(file) : '{}');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/catalogs`;
+  mediaUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  baseUrl = `${mediaUrl}/catalogs`;
 
   work = mkdtempSync(path.join(tmpdir(), 'gabi-remote-flag-'));
   fakeBin = path.join(work, 'bin');
@@ -123,6 +144,7 @@ function run(
     PATH: `${fakeBin}${path.delimiter}${process.env.PATH ?? ''}`,
     FAKE_R2_LOG: log,
     PUBLIC_MEDIA_MANIFEST_BASE: baseUrl,
+    PUBLIC_MEDIA_BASE_URL: mediaUrl,
     GABI_DB_DIR: mirror,
     GABI_R2_COPY_DIR: copy,
     R2_BUCKET_NAME: BUCKET,
@@ -155,6 +177,8 @@ const WRITERS: { name: string; script: string; args: () => string[]; deletes?: b
   { name: 'db:push', script: 'push.ts', args: () => ['--only=showcase/langart.json'] },
   { name: 'db:reindex', script: 'reindex.ts', args: () => [] },
   { name: 'db:migrate-locales', script: 'migrate-locales.ts', args: () => [] },
+  // #698: a confirmação de produção não basta; sem `--push`, nada é gravado.
+  { name: 'db:copies', script: 'copies.ts', args: () => ['--696-em-producao'] },
   {
     name: 'db:ingest',
     script: 'ingest.ts',

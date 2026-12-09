@@ -154,7 +154,7 @@ A pasta só declara PT: um valor declarado substitui o PT salvo e mantém o EN t
 
 **Título de item novo do Acervo pelo nome do arquivo (#292):** no padrão `<cliente-ou-categoria>-<peça><n>[-<ano>]`, o trecho antes do primeiro `-` é o prefixo. Se ele é conhecido (slug de um case nas listagens, comparado sem hífens: `aleste` casa com `a-leste`; ou `projetopessoal` → "Projeto pessoal", `ilustracoes` → "Ilustrações"), sai do título: `aleste-cartazinbloom2-2026.jpg` → título "Cartazinbloom 2", ano 2026. Prefixo desconhecido fica no título (`xyz-cartaz.jpg` → "Xyz cartaz"). O número colado no fim de uma palavra vira palavra (`flores2` → "Flores 2"), só a primeira letra fica maiúscula e palavras grudadas não são separadas. Vale só para item novo sem título no sidecar: o `id`/`key` continua vindo do nome como antes, e item que já existe não é reescrito.
 
-**Cópias menores (#696):** a pasta não declara `copies`. A peça que a pasta regrava perde o campo (as cópias eram da imagem anterior, e entram no que o `--prune` apaga); as auxiliares e, no `merge`, as peças que só o R2 tem mantêm as delas.
+**Cópias menores (#696):** a pasta não declara `copies`. A peça que a pasta regrava perde o campo (as cópias eram da imagem anterior, e entram no que o `--prune` apaga); as auxiliares e, no `merge`, as peças que só o R2 tem mantêm as delas. Depois de um ingest com `--push`, rode de novo a cópia única (`db:copies`, ver "Cópias menores das peças que já estão no bucket" abaixo): as peças regravadas ficam sem cópia até lá.
 
 A chave das mídias de um Case é posicional. Renomear o arquivo de origem do Acervo ou das colagens muda o `id`, e o item renomeado não herda nada.
 
@@ -286,6 +286,37 @@ npm run db:migrate-locales -- --push  # grava no R2 (precisa de credencial; fech
 ```
 
 O script lê sempre do R2, nunca do fixture, valida cada documento antes e depois e não grava o que já está migrado.
+
+## Cópias menores das peças que já estão no bucket (#698)
+
+O admin gera as cópias menores (`copies`, #696) só no envio (#697). As peças que já estavam no bucket ganham as delas uma vez, pelo `db:copies`: ele lê o banco e os originais **do R2** (a URL pública, nunca o fixture), lista as peças do Acervo (a principal) e das Colagens (inclusive o `background` legado) sem `copies`, gera as cópias em WebP **a partir do original** (o fallback, `<key>.<ext>`; a transparência das colagens fica), grava cada uma numa chave nova e põe o campo no documento do catálogo. As auxiliares do Acervo ficam sem cópia: o site não as usa (só o Lightbox mostra auxiliares, e no original).
+
+```bash
+npm run db:copies                                   # simulação: lê do R2, gera as cópias em memória e mostra o relatório; nada é gravado
+npm run db:copies -- --only=archive                 # só um catálogo (archive ou colagens)
+npm run db:copies -- --push --696-em-producao       # grava (só o dono, com o token dele; admin fechado há 1 minuto)
+```
+
+**Quando rodar, e a ordem:**
+
+1. A #696 em **produção no site e no admin** (o comentário do `/promover`), não só no beta: um admin antigo não conhece `copies`, descarta o campo ao salvar e o `orphans`/prune dele apagaria as cópias (expand/contract, ADR 018). O `--push` recusa sem `--696-em-producao`, que é essa confirmação; o script não tem como conferir sozinho.
+2. Medição de produção do lote 2 (`/archive` e `/colagens`) **antes**.
+3. `npm run db:copies` e leitura do relatório (feitas, puladas com o motivo, falhas e bytes).
+4. Feche o admin, espere **1 minuto** depois do último save e rode `npm run db:copies -- --push --696-em-producao`, com o `CLOUDFLARE_API_TOKEN` do dono (ou o login do Wrangler), sem `PUBLIC_MEDIA_MANIFEST_BASE` nem `PUBLIC_MEDIA_BASE_URL` no ambiente. Um save que caia entre a última leitura do documento e o `put` do script **se perde sem aviso** (ver "Documento" abaixo).
+5. `npm run db:copies` de novo: tem de sair com `0 peças` a gravar. As feitas aparecem em "Puladas" como "já tem cópias"; as peças pequenas demais ("nenhuma cópia fica 10% menor") e as de key que não admite cópia continuam em "Puladas" a cada execução, e isso é normal.
+6. Medição de produção **depois**. Nada a rebuildar: o site lê o banco a cada requisição.
+
+**Depois de um re-ingest:** o `db:ingest -- --push` larga `copies` de toda peça que a pasta regrava, mesmo com a imagem igual, e com `--prune` apaga as cópias dela. Rode o `db:copies` de novo (simulação, depois `--push --696-em-producao`): só as peças sem cópia são tocadas.
+
+**O que ele garante:**
+
+- **Simulação por padrão.** Sem `--push`, nada é gravado (invariante 3). O `--push` sem `--696-em-producao` sai com erro antes de ler o bucket.
+- **O mesmo bucket na leitura e na escrita.** Com `--push`, o bucket de produção (`gabi-archive-media`, o padrão quando nem `--bucket` nem `R2_BUCKET_NAME` dizem outro) só aceita as URLs públicas dele: uma `PUBLIC_MEDIA_MANIFEST_BASE` ou `PUBLIC_MEDIA_BASE_URL` exportada (o mirror do git em `localhost:4399`, por exemplo) faz o script recusar antes de ler. Outro bucket exige as duas variáveis apontando para ele, diferentes das de produção.
+- **Só chaves novas.** Nenhum original nem cópia existente é sobrescrito ou apagado. A chave é a do `copyKeyOf` (`<key sem extensão>-<largura>w-<versão>.webp`), e antes de cada `put` o script confere que ela não existe no bucket (HEAD) nem está em `mediaObjectKeys` do banco; se colidir, a peça inteira é pulada e relatada (nada pela metade). A peça cuja key não admite cópia (acento, por exemplo) é pulada com aviso.
+- **Larguras.** Acervo: 480, 720, 1080 e 1620 px; Colagens: 120, 200, 360, 720, 1080 e 1620 px (comentário de 02/12/2026 da #697). Acima disso, a escada segue em degraus de 1,5× (2430, 3645…) para chegar perto do original. Só entram as que ficam em até 90% da largura do original (e da largura do documento, que é o teto que o site usa): uma cópia a menos de 10% do original não vale um objeto a mais. O original sem nenhuma largura assim é pulado. O relatório mostra a maior largura de original encontrada. Original truncado vai para "Falhas", em vez de virar cópia com uma faixa cinza.
+- **Idempotente e retomável.** A `<versão>` é o começo do SHA-256 da própria cópia, então a mesma imagem na mesma largura dá sempre a mesma chave. A segunda execução não regrava nada (a peça já tem `copies`). Uma execução que caiu no meio retoma sem duplicar: a cópia que já está no bucket com os mesmos bytes é aproveitada sem novo `put`; com outros bytes, é colisão. Se a versão da `sharp` mudar entre as duas execuções e os bytes saírem diferentes, o SHA-256 muda e, com ele, a chave: a execução seguinte grava chaves novas normalmente, e as cópias da primeira ficam órfãs (a limpeza de órfãs do admin as apaga).
+- **Documento.** O script grava o JSON do bucket como está, mais `copies` (campo desconhecido não se perde), validado pelo schema. Antes de gravar, relê o documento (sem cache: `no-store` e um `?t=` na URL), aplica as cópias sobre essa versão e, logo antes do `put`, relê de novo; se mudou, recomeça (até 3 vezes, depois falha sem gravar). Peça trocada, apagada ou com outra `width`, `height` ou `ext` no meio fica de fora. A API do R2 que os CLIs usam não tem `put` condicional (o `onlyIf` pelo etag é do binding do admin): um save do admin que caia entre a última leitura e o `put` **se perde sem aviso**. Por isso o admin fica fechado, e o `--push` só começa 1 minuto depois do último save.
+- **Relatório sempre.** Uma falha num documento entra em "Falhas" como `(documento <catálogo>)`, e o catálogo seguinte roda. Sai com código 1 quando há falhas (original ausente ou truncado, erro de rede, documento): rode de novo, as feitas não são refeitas.
 
 ## Mídia removida ou trocada no admin (#60)
 

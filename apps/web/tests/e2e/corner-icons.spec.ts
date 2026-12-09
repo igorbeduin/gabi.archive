@@ -197,7 +197,8 @@ test.describe('Canto superior direito em ícones (#539)', () => {
       expect(await runningAnimations(page, '.music-player__wave--2')).toEqual([
         expect.stringContaining('music-player-wave'),
       ]);
-      await expect(toggle(page)).toHaveAttribute('aria-label', 'Música on, pausar música');
+      await expect(toggle(page)).toHaveAccessibleName('Música');
+      await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
     });
 
     test('hover e foco no idioma: o globo gira e a sigla vira a do destino', async ({ page }) => {
@@ -249,14 +250,14 @@ test.describe('Canto superior direito em ícones (#539)', () => {
         name: 'English',
         backName: 'Voltar',
         homeName: 'Página inicial',
-        music: 'tocar música',
+        music: 'Música',
       },
       {
         path: '/en/about',
         name: 'Português',
         backName: 'Back',
         homeName: 'Home',
-        music: 'play music',
+        music: 'Music',
       },
     ]) {
       test(`${path}: nomes acessíveis e foco visível nos quatro`, async ({ page }) => {
@@ -274,7 +275,9 @@ test.describe('Canto superior direito em ícones (#539)', () => {
         await expect(link).toHaveAttribute('title', name);
         await expect(link).toHaveAttribute('data-astro-reload', '');
         await expect(page.locator('.locale-switch__code')).toHaveAttribute('aria-hidden', 'true');
-        await expect(toggle(page)).toHaveAttribute('aria-label', new RegExp(`${music}$`));
+        // Nome fixo; o estado (pausado) só no `aria-pressed` (#559).
+        await expect(toggle(page)).toHaveAccessibleName(music);
+        await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
 
         for (const control of [back(page), home(page), link, toggle(page)]) {
           await tabTo(page, control);

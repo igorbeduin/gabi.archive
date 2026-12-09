@@ -200,7 +200,11 @@ export type UiStrings = {
   };
   directory: { branding: string; trabalhos: string };
   about: { clients: string; branding: string; studies: string; work: string };
-  music: { play: string; pause: string; word: string; waiting: string };
+  /**
+   * Nome fixo do botão da música (#559): o estado sai só do `aria-pressed`, padrão de botão
+   * alternável. O nome não diz "on"/"off" nem a ação, para o leitor não anunciar o estado em dobro.
+   */
+  music: { label: string };
   /**
    * Card "Let’s talk!" da `/contato` (#268), o único contato do site (#540). O título vem do
    * portfólio, em inglês nos dois idiomas; os links mostram só o nome de cada contato. Os nomes
@@ -290,12 +294,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     directory: { branding: 'Cases de Branding', trabalhos: 'Trabalhos selecionados' },
     about: { clients: 'Clientes', branding: 'Branding', studies: 'Estudos', work: 'Trabalhos' },
-    music: {
-      play: 'Tocar música',
-      pause: 'Pausar música',
-      word: 'música',
-      waiting: 'clique para tocar',
-    },
+    music: { label: 'Música' },
     contactPage: {
       title: 'Let’s talk!',
       instagram: 'Instagram',
@@ -370,12 +369,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
     directory: { branding: 'Branding cases', trabalhos: 'Selected works' },
     about: { clients: 'Clients', branding: 'Branding', studies: 'Studies', work: 'Work' },
-    music: {
-      play: 'Play music',
-      pause: 'Pause music',
-      word: 'music',
-      waiting: 'click to play',
-    },
+    music: { label: 'Music' },
     contactPage: {
       title: 'Let’s talk!',
       instagram: 'Instagram',

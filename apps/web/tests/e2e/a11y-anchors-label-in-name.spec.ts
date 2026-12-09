@@ -13,11 +13,11 @@ import { expect, type Page, test } from './fixtures/test';
  *
  * O player de música só aparece com playlist: a spec responde o manifesto e o
  * áudio, com a preferência "pausado". Desde o #539 o botão é um alto-falante
- * pixel: "música off" fica no DOM só para o leitor de tela (`visually-hidden`),
- * a regra do axe não se aplica a ele (não há texto visível), e o nome continua
- * começando por esse texto ("Música off, tocar música"). O globo do idioma
- * tira o nome do conteúdo ("English"), sem `aria-label`; as siglas visíveis são
- * `aria-hidden`.
+ * pixel, sem texto visível, e a regra do axe não se aplica a ele. O nome vem do
+ * conteúdo, sem `aria-label`: "Música" / "Music", no DOM só para o leitor de
+ * tela (`visually-hidden`), fixo nos dois estados; o estado sai só do
+ * `aria-pressed` (#559). O globo do idioma também tira o nome do conteúdo
+ * ("English"), sem `aria-label`; as siglas visíveis são `aria-hidden`.
  */
 const ROUTES = [
   '/',
@@ -74,22 +74,11 @@ async function labelMismatches(page: Page) {
   return results.violations.flatMap((v) => v.nodes.map((n) => n.html));
 }
 
-/**
- * O nome acessível começa pelo texto do controle (sem o que é `aria-hidden`; o que é só para o
- * leitor de tela conta), sem ligar para a caixa.
- */
-async function nameStartsWithVisibleText(page: Page, selector: string) {
-  const control = page.locator(selector);
-  const visible = await control.evaluate((el) => {
-    const clone = el.cloneNode(true) as HTMLElement;
-    for (const hidden of clone.querySelectorAll('[aria-hidden="true"]')) {
-      hidden.remove();
-    }
-    return (clone.textContent ?? '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-  });
-  const name = ((await control.getAttribute('aria-label')) ?? '').toLocaleLowerCase();
-  expect(visible.length, selector).toBeGreaterThan(0);
-  expect(name.startsWith(visible), `${selector}: "${name}" não começa com "${visible}"`).toBe(true);
+/** Nome do player só do conteúdo, fixo em qualquer estado (#559): sem `aria-label`. */
+async function expectMusicName(page: Page, path: string) {
+  const toggle = page.locator('[data-music-toggle]');
+  await expect(toggle).not.toHaveAttribute('aria-label');
+  await expect(toggle).toHaveAccessibleName(path.startsWith('/en') ? /^Music$/ : /^Música$/);
 }
 
 test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
@@ -107,13 +96,13 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
         expect(await anchorsWithoutHref(page)).toEqual([]);
         expect(await labelMismatches(page)).toEqual([]);
 
-        await nameStartsWithVisibleText(page, '[data-music-toggle]');
+        await expectMusicName(page, path);
       });
     }
   }
 
   for (const path of ['/about', '/en/about']) {
-    test(`${path}: música tocando também começa pelo texto visível`, async ({ page }) => {
+    test(`${path}: música tocando tem o mesmo nome fixo`, async ({ page }) => {
       await showMusicPaused(page);
       await page.goto(path, { waitUntil: 'load' });
       const player = page.locator('[data-music-player]');
@@ -121,7 +110,7 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
 
       await page.locator('[data-music-toggle]').click();
       await expect(player).toHaveAttribute('data-state', /^(playing|waiting)$/);
-      await nameStartsWithVisibleText(page, '[data-music-toggle]');
+      await expectMusicName(page, path);
       expect(await labelMismatches(page)).toEqual([]);
     });
   }

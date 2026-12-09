@@ -12,7 +12,6 @@
 import { DB_DOCUMENT } from '@gabi/catalog/db-paths';
 import { getManifestBaseUrl, resolveMediaUrl } from '@gabi/catalog/resolve-url';
 import { type MusicManifest, type MusicTrack, parseMusicPlaylist } from '@gabi/catalog/schemas';
-import { labelWithVisibleText } from './label-in-name';
 
 export type MusicPlayerState = 'hidden' | 'waiting' | 'playing' | 'paused';
 
@@ -81,12 +80,6 @@ function safeStorage(): Storage | null {
   }
 }
 
-const STATE_LABELS: Record<Exclude<MusicPlayerState, 'hidden'>, string> = {
-  waiting: 'clique para tocar',
-  playing: 'on',
-  paused: 'off',
-};
-
 export function mountMusicPlayer(root: HTMLElement): void {
   if (root.dataset.musicBound === 'true') {
     return;
@@ -94,8 +87,6 @@ export function mountMusicPlayer(root: HTMLElement): void {
   root.dataset.musicBound = 'true';
 
   const found = root.querySelector('[data-music-toggle]');
-  const label = root.querySelector('[data-music-state-label]');
-  const visibleText = root.querySelector('[data-music-text]');
   if (!(found instanceof HTMLButtonElement)) {
     return;
   }
@@ -120,23 +111,9 @@ export function mountMusicPlayer(root: HTMLElement): void {
     if (next === 'hidden') {
       return;
     }
-    const playing = next === 'playing';
-    button.setAttribute('aria-pressed', String(playing));
-    // Rótulos no idioma da página vêm do SSR (`data-label-*`, #70).
-    const { labelPlay, labelPause, labelWaiting, locale = 'pt' } = root.dataset;
-    if (label) {
-      label.textContent = next === 'waiting' && labelWaiting ? labelWaiting : STATE_LABELS[next];
-    }
-    // O nome começa pelo texto que se vê ("Música off, tocar música", #548). Esperando
-    // o gesto, o texto visível ("música clique para tocar") já diz a ação e basta.
-    let action = playing ? (labelPause ?? 'Pausar música') : (labelPlay ?? 'Tocar música');
-    if (next === 'waiting') {
-      action = '';
-    }
-    button.setAttribute(
-      'aria-label',
-      labelWithVisibleText(visibleText?.textContent ?? '', action, locale)
-    );
+    // Botão alternável (#559): o nome fixo ("Música" / "Music") vem do SSR, e o estado sai só
+    // daqui. Esperando o gesto, a música ainda não toca: não pressionado, como o pausado.
+    button.setAttribute('aria-pressed', String(next === 'playing'));
   }
 
   function currentTrack(): MusicTrack | null {

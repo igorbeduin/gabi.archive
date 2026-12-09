@@ -85,6 +85,16 @@ test.describe('Music player (#39)', () => {
     await expect(toggle(page)).toHaveAttribute('title', 'Kawaii 8bit');
   });
 
+  // #581: antes da playlist, o lugar reservado fica fora do Tab e da árvore de acessibilidade.
+  test('keeps the reserved slot out of the accessibility tree while pending', async ({ page }) => {
+    // A playlist nunca responde: o player fica no `pending` do SSR.
+    await page.route('**/catalogs/music.manifest.json', () => {});
+    await page.goto('/about');
+    await expect(player(page)).toHaveAttribute('data-state', 'pending');
+    await expect(page.getByRole('button', { name: 'Música' })).toHaveCount(0);
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
+  });
+
   test('shows the control paused when play() fails for another reason', async ({ page }) => {
     await page.addInitScript(() => {
       HTMLMediaElement.prototype.play = () =>
@@ -160,8 +170,9 @@ test.describe('Music player (#39)', () => {
 
     await toggle(page).click();
     await expect(player(page)).toHaveAttribute('data-state', 'paused');
-    // O nome começa pelo texto visível, "MÚSICA OFF" (#548).
-    await expect(toggle(page)).toHaveAttribute('aria-label', 'Música off, tocar música');
+    // Botão alternável (#559): nome fixo, estado só no `aria-pressed`.
+    await expect(toggle(page)).toHaveAccessibleName('Música');
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
 
     await page.reload();
     await expectMusicState(page, 'paused');

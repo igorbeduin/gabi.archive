@@ -12,30 +12,25 @@
  * vez e o idioma passa a ocupar o canto. Sem JS, o lugar fica reservado.
  *
  * Tocando, uma onda fica e a outra pisca; pausado ou esperando o gesto, um ×
- * no lugar das ondas. A palavra e o estado ("música off") continuam no DOM,
- * só para o leitor de tela: o `lib/music-player.ts` escreve neles e o nome
- * acessível começa por eles ("Música off, tocar música", #548).
+ * no lugar das ondas. Para o leitor de tela é um botão alternável (#559): o nome
+ * é fixo, "Música" / "Music", no DOM só para ele (`visually-hidden`), e o estado
+ * sai só do `aria-pressed`, que o `lib/music-player.ts` acerta a cada troca
+ * ("Música, botão alternar, pressionado"). Não há texto visível, então o WCAG
+ * 2.5.3 não pede nada além disso; o `title` (a faixa) fica como descrição.
  */
 import { ui } from '../../../lib/i18n';
-import { labelWithVisibleText } from '../../../lib/label-in-name';
 
 const { locale } = Astro.locals;
 const t = ui(locale).music;
-// Começa pelo texto do botão, como o `setState` do cliente faz a cada troca (#548).
-const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 ---
 
 <div
     class="music-player"
     data-music-player
     data-state="pending"
-    data-label-play={t.play}
-    data-label-pause={t.pause}
-    data-label-waiting={t.waiting}
-    data-locale={locale}
     hidden
 >
-    <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false" aria-label={initialLabel}>
+    <button type="button" class="music-player__toggle" data-music-toggle aria-pressed="false">
         {/* Alto-falante 16 × 13 (#539): traço (miolo vazado), duas ondas e o ×. */}
         <svg class="music-player__icon" width="32" height="26" viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
             <path d="M7 0h1v1h-1zM6 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM0 4h4v1h-4zM7 4h1v1h-1zM0 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM7 7h1v1h-1zM0 8h4v1h-4zM7 8h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM5 10h1v1h-1zM7 10h1v1h-1zM6 11h2v1h-2zM7 12h1v1h-1z" fill="currentColor" />
@@ -43,7 +38,7 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
             <path class="music-player__wave music-player__wave--2" d="M11 1h1v1h-1zM12 2h1v1h-1zM12 3h1v1h-1zM13 4h1v1h-1zM13 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM13 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM11 11h1v1h-1z" fill="currentColor" />
             <path class="music-player__mute" d="M10 4h1v1h-1zM14 4h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM12 6h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM10 8h1v1h-1zM14 8h1v1h-1z" fill="currentColor" />
         </svg>
-        <span class="music-player__text visually-hidden" data-music-text>{t.word} <span data-music-state-label>off</span></span>
+        <span class="visually-hidden">{t.label}</span>
     </button>
 </div>
 

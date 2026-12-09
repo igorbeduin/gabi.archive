@@ -338,7 +338,7 @@ A **imagem padrão de compartilhamento** (`site.ogImage`, o `og:image` das pági
 
 As faixas do player global são geridas só pelo painel, em **`/admin/music`**: enviar `.mp3`/`.ogg` (a duração é lida do arquivo), reordenar, editar título, artista e crédito/licença, escolher o modo (playlist em loop, aleatória, uma faixa em loop) e apagar. Salvar grava `catalogs/music.manifest.json`, reindexa o `db.json` e apaga do bucket os arquivos removidos ou trocados. O site lê o manifesto em runtime: não precisa de deploy nem de `db:pull`, e não há pasta de origem nem cópia no mirror.
 
-Os navegadores bloqueiam áudio com som antes de uma interação. O player tenta tocar ao carregar; se for bloqueado, mostra "clique para tocar" e começa no primeiro clique ou tecla. Se o visitante pausar, a pausa fica lembrada (`localStorage` `gabi-music`).
+Os navegadores bloqueiam áudio com som antes de uma interação. O player tenta tocar ao carregar; se for bloqueado, o alto-falante mostra o × no lugar das ondas e pisca de leve (sem piscar com movimento reduzido), e a música começa no primeiro clique ou tecla. Para o leitor de tela o botão se chama só "Música" / "Music", e o estado sai do `aria-pressed` (pressionado só tocando, #559). Se o visitante pausar, a pausa fica lembrada (`localStorage` `gabi-music`).
 
 ## Diagnóstico
 

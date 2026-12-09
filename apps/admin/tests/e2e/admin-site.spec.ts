@@ -714,21 +714,26 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     await mockSiteApi(page);
     await page.goto('/admin/site');
     const toast = page.locator('[data-toast]');
+    // Quem fala é a região fixa fora do popover (#579); o popover é só o que se vê.
+    const live = page.locator('[data-toast-live="board"]');
     // Desde o carregamento: o VoiceOver e o JAWS guardam a politeness de quando registraram a região.
-    await expect(toast).toHaveAttribute('role', 'status');
-    await expect(toast).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toHaveAttribute('role', 'status');
+    await expect(live).toHaveAttribute('aria-live', 'polite');
+    await expect(toast).toHaveAttribute('aria-hidden', 'true');
 
     await page.locator('[data-field="site.description-en"]').fill('Digital portfolio');
     await page.locator('[data-action="save"]').click();
     await expect(toast).toContainText('Salvo no R2');
+    await expect(live).toContainText('Salvo no R2');
     await expect(toast).toHaveAttribute('data-state', 'success');
-    await expect(toast).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toHaveAttribute('aria-live', 'polite');
 
     await page.locator('[data-field="site.description-en"]').fill('Digital portfolio, again');
     await page.locator('[data-action="save"]').click();
     await expect(toast).toContainText('O site.json mudou em outra aba');
+    await expect(live).toContainText('O site.json mudou em outra aba');
     await expect(toast).toHaveAttribute('data-state', 'error');
-    await expect(toast).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toHaveAttribute('aria-live', 'polite');
   });
 
   test('an edit typed while saving keeps Salvar enabled', async ({ page }) => {

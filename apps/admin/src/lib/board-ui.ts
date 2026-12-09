@@ -153,16 +153,66 @@ export function syncCount(field: HTMLInputElement | HTMLTextAreaElement): void {
 }
 
 const toastTimers = new WeakMap<HTMLElement, number>();
+const liveTimers = new WeakMap<HTMLElement, number>();
+
+/**
+ * Pausa entre esvaziar a região viva do toast e escrever a mensagem (#579): o leitor de tela vê
+ * duas mudanças, e a mesma mensagem duas vezes seguidas ("Salvo no R2" no segundo save) é
+ * anunciada de novo. Também deixa a região do modal registrada, vazia, antes do texto quando o
+ * modal abre junto com o toast.
+ */
+export const TOAST_LIVE_DELAY_MS = 100;
 
 /**
  * Estado do toast (#403): `success` para o que deu certo ou só informa, `error` para o que falhou
  * ou foi recusado e pede uma ação. A cor é a mesma nos dois (fundo preto do tema "Colagem", #541);
- * o estado vai só em `data-state`. A região viva é educada desde o carregamento
- * (`role="status" aria-live="polite"` no markup) e não muda por mensagem: o VoiceOver e o JAWS
- * guardam a politeness de quando registraram a região, e trocar o `aria-live` antes do texto não é
- * anunciado de forma confiável.
+ * o estado vai só em `data-state`.
+ *
+ * Quem fala é uma região viva (`[data-toast-live]`, `role="status" aria-live="polite"`), fixa e na
+ * árvore de acessibilidade desde o carregamento, fora do popover do toast (#579, `BoardToast`): o
+ * popover entra e sai da árvore a cada mensagem, e o VoiceOver e o JAWS podem não anunciar uma
+ * região que acabou de entrar. Os erros também são educados: o VoiceOver e o JAWS guardam a
+ * politeness de quando registraram a região, e trocar o `aria-live` antes do texto não é anunciado
+ * de forma confiável (#403); educado, o erro do save é lido logo depois do que o leitor está
+ * falando, sem cortar a pessoa no meio, e o formulário continua como estava.
  */
 export type ToastState = 'success' | 'error';
+
+/**
+ * A região viva que fala agora: a do modal aberto (com `showModal()` o resto da página fica inerte,
+ * fora da árvore) ou, sem modal, a do quadro. Premissa: um modal por quadro (cada `AdminDialog`
+ * tem a sua região). Com mais de um `dialog[open]`, vale o último na ordem do documento.
+ */
+export function toastLiveRegion(root: ParentNode): HTMLElement | null {
+  let board: HTMLElement | null = null;
+  let dialog: HTMLElement | null = null;
+  for (const region of root.querySelectorAll<HTMLElement>('[data-toast-live]')) {
+    const owner = region.closest('dialog');
+    if (!owner) {
+      board ??= region;
+    } else if (owner.open) {
+      dialog = region;
+    }
+  }
+  return dialog ?? board;
+}
+
+/** Esvazia as regiões vivas do toast e, depois de `TOAST_LIVE_DELAY_MS`, escreve na que fala. */
+function announceToast(root: HTMLElement, message: string): void {
+  window.clearTimeout(liveTimers.get(root));
+  for (const region of root.querySelectorAll<HTMLElement>('[data-toast-live]')) {
+    region.textContent = '';
+  }
+  liveTimers.set(
+    root,
+    window.setTimeout(() => {
+      const region = toastLiveRegion(root);
+      if (region) {
+        region.textContent = message;
+      }
+    }, TOAST_LIVE_DELAY_MS)
+  );
+}
 
 /** `durationMs` maior para avisos que a pessoa precisa ler (ex.: o que falhou no save). */
 export function showToast(
@@ -171,12 +221,14 @@ export function showToast(
   state: ToastState,
   durationMs = 2600
 ): void {
+  announceToast(root, message);
   const toast = root.querySelector('[data-toast]');
   if (!(toast instanceof HTMLElement)) {
     return;
   }
   toast.dataset.state = state;
   // Toast em popover (quadros com modal, #379): sobe para a camada de cima, acima do modal aberto.
+  // É só a camada visual (`aria-hidden`): sair e voltar da árvore não cala o anúncio (#579).
   if (toast.hasAttribute('popover') && typeof toast.showPopover === 'function') {
     if (toast.matches(':popover-open')) {
       toast.hidePopover();

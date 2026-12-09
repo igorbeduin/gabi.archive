@@ -98,7 +98,7 @@ describe('showcaseItemRows', () => {
       expect(tag).toContain(`aria-describedby="${field}-1-count"`);
     }
     // O contador vem logo depois do campo (o `input` atualiza o vizinho) e não é região viva:
-    // o aviso de texto cortado sai no toast (`role="status"`), não a cada tecla.
+    // o aviso de texto cortado sai na região viva do toast, não a cada tecla.
     expect(html).toContain(
       `value="FICHA" /><span class="dialog-form__count" id="text-title-1-count">5 / ${SHOWCASE_TEXT_TITLE_MAX_LENGTH}</span>`
     );

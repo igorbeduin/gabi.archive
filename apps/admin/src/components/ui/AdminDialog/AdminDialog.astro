@@ -6,6 +6,9 @@
  * O conteúdo vem pelo slot; a ligação (abrir, fechar no X, em "Concluir", no Esc
  * ou no clique no fundo, devolver o foco) fica em `@lib/admin-dialog`, e o
  * cabeçalho e o rodapé saem de `dialogHeadMarkup` e `dialogNavMarkup`.
+ *
+ * Com o modal aberto o resto da página fica inerte, inclusive a região viva do toast do quadro; a
+ * daqui, fora do slot, recebe as mensagens enquanto ele está aberto (`showToast`, #579).
  */
 // Estilos em `AdminDialog.styles.scss`, carregados pelo `dashboard.scss` (uma cópia só dos `@font-face`).
 
@@ -21,4 +24,5 @@ const { labelledby, class: className, ...attrs } = Astro.props;
 
 <dialog class:list={['admin-dialog', className]} aria-modal="true" aria-labelledby={labelledby} {...attrs}>
   <div class="admin-dialog__body"><slot /></div>
+  <p class="visually-hidden" data-toast-live="dialog" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>

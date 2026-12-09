@@ -1,6 +1,7 @@
 ---
 import { ARCHIVE_DIALOG_TITLE_ID } from '@lib/archive-board';
 import AdminDialog from '@ui/AdminDialog/AdminDialog.astro';
+import BoardToast from '@ui/BoardToast/BoardToast.astro';
 import DataTable from '@ui/DataTable/DataTable.astro';
 ---
 
@@ -46,7 +47,7 @@ import DataTable from '@ui/DataTable/DataTable.astro';
     <div data-dialog-body></div>
   </AdminDialog>
 
-  <div class="board__toast" data-toast role="status" aria-live="polite" popover="manual"></div>
+  <BoardToast />
 </div>
 
 <script>

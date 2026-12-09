@@ -89,7 +89,7 @@ const BOARD_MARKUP = `
   <span data-r2-status></span>
   <span role="status" data-save-status></span>
   <dialog data-project-dialog><div data-dialog-body></div></dialog>
-  <div data-toast role="status"></div>`;
+  <div data-toast aria-hidden="true"></div><p data-toast-live="board" role="status" aria-live="polite"></p>`;
 
 function gate() {
   let release = () => {};

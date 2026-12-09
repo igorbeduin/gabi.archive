@@ -1,3 +1,7 @@
+---
+import BoardToast from '@ui/BoardToast/BoardToast.astro';
+---
+
 <div class="board" data-media-cleanup>
   <header class="board__toolbar">
     <div class="board__heading">
@@ -23,7 +27,7 @@
     <ul class="cleanup__list" data-list></ul>
   </div>
 
-  <div class="board__toast" data-toast role="status" aria-live="polite"></div>
+  <BoardToast popover={false} />
 </div>
 
 <script>

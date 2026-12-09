@@ -1,0 +1,23 @@
+---
+/**
+ * BoardToast — o toast de um quadro do admin (#579).
+ *
+ * São duas peças. O `[data-toast]` é só o que se vê: nos quadros com modal ele é um popover
+ * (`popover="manual"`, #379), que sobe para a camada de cima, acima do modal aberto, e por isso
+ * entra e sai da árvore de acessibilidade a cada mensagem; vai com `aria-hidden` para não falar.
+ * Quem fala é o `[data-toast-live="board"]`: uma região viva educada, visualmente oculta, fixa
+ * desde o carregamento e fora do popover, então nunca sai da árvore. Com o modal aberto o resto da
+ * página fica inerte, e a mensagem vai para a região do próprio modal (`AdminDialog`). O texto
+ * passa por `showToast` (`@lib/board-ui`).
+ */
+
+interface Props {
+  /** `false` nos quadros sem modal (Limpeza): o toast fica na camada da página. */
+  popover?: boolean;
+}
+
+const { popover = true } = Astro.props;
+---
+
+<div class="board__toast" data-toast aria-hidden="true" popover={popover ? 'manual' : undefined}></div>
+<p class="visually-hidden" data-toast-live="board" role="status" aria-live="polite" aria-atomic="true"></p>

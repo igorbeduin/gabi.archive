@@ -1,3 +1,7 @@
+---
+import BoardToast from '@ui/BoardToast/BoardToast.astro';
+---
+
 <div class="board board--doc" data-site-board>
   <header class="board__toolbar">
     <div class="board__heading">
@@ -20,7 +24,7 @@
     </div>
   </div>
 
-  <div class="board__toast" data-toast role="status" aria-live="polite" popover="manual"></div>
+  <BoardToast />
 </div>
 
 <script>

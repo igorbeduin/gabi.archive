@@ -30,9 +30,13 @@ async function setContactLinks(
   count: number | null,
   siteLabel?: string,
   instagrams: string[] = [],
-  labels = false
+  labels = false,
+  email?: string
 ): Promise<void> {
   const params = new URLSearchParams();
+  if (email !== undefined) {
+    params.set('email', email);
+  }
   if (count !== null) {
     params.set('links', String(count));
   }
@@ -634,6 +638,19 @@ const nextFrames = (page: Page) =>
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
   );
 
+/**
+ * Desde a #776 a caixinha tem uma linha só e cabe embaixo do "Email" mesmo com 7 links: os casos
+ * reais, com até 7 links, não precisam mais subir a lista nem rolar o card. O mecanismo continua
+ * valendo para quando ela não cabe, e, para prová-lo, o teste a deixa mais alta, com `fraction` da altura da tela (`min-height`, que muda a caixa de conteúdo que
+ * o `ResizeObserver` da caixinha observa, e ele mede de novo).
+ */
+const tallEmailBox = async (page: Page, fraction: number) => {
+  await page.locator('[data-contact-email-box]').evaluate((el, f) => {
+    (el as HTMLElement).style.minHeight = `${Math.round(window.innerHeight * f)}px`;
+  }, fraction);
+  await nextFrames(page);
+};
+
 /** As caixas (sem giro: o retângulo que contém cada um) dos links, na ordem. */
 const linkRects = (page: Page) =>
   page.evaluate(() =>
@@ -660,15 +677,19 @@ test.describe(`/contato com ${CONTACT_LINKS_MAX} links: a caixinha do e-mail int
           status.textContent = copy.dataset.selected ?? '';
         });
         await nextFrames(page);
-        const { rect, card, copyHeight } = await box.evaluate((el) => ({
-          rect: el.getBoundingClientRect().toJSON() as DOMRect,
-          card: (el.closest('.contato-card') as HTMLElement)
-            .getBoundingClientRect()
-            .toJSON() as DOMRect,
-          copyHeight: (
-            el.querySelector('[data-contact-email-copy]') as HTMLElement
-          ).getBoundingClientRect().height,
-        }));
+        const { rect, card, copyTarget } = await box.evaluate((el) => {
+          const hit = getComputedStyle(
+            el.querySelector('[data-contact-email-copy]') as HTMLElement,
+            '::after'
+          );
+          return {
+            rect: el.getBoundingClientRect().toJSON() as DOMRect,
+            card: (el.closest('.contato-card') as HTMLElement)
+              .getBoundingClientRect()
+              .toJSON() as DOMRect,
+            copyTarget: Math.min(Number.parseFloat(hit.width), Number.parseFloat(hit.height)),
+          };
+        });
         expect(rect.left, 'esquerda').toBeGreaterThanOrEqual(Math.max(0, card.left) - 0.5);
         expect(rect.top, 'topo').toBeGreaterThanOrEqual(Math.max(0, card.top) - 0.5);
         expect(rect.right, 'direita').toBeLessThanOrEqual(
@@ -678,8 +699,9 @@ test.describe(`/contato com ${CONTACT_LINKS_MAX} links: a caixinha do e-mail int
           Math.min(viewport.height, card.bottom) + 0.5
         );
         if (viewport.width < 568) {
-          // Alvo de toque de 44 px no celular, como o resto do card.
-          expect(copyHeight).toBeGreaterThanOrEqual(44);
+          // Alvo de toque de 44 px no celular, como o resto do card: desde a #776 o botão visível
+          // tem 24 px, e a área de toque invisível (`::after`) é que tem os 44.
+          expect(copyTarget).toBeGreaterThanOrEqual(44);
         }
         // A lista sobe inteira (o mesmo tanto para todos os links, que não se cruzam) e nenhum link
         // sai pelo topo.
@@ -709,9 +731,9 @@ test.describe(`/contato com ${CONTACT_LINKS_MAX} links: a caixinha do e-mail int
     const email = page.locator('[data-contact-link="email"]');
     await email.click();
     await expect(page.locator('[data-contact-email-box]')).toBeVisible();
-    await nextFrames(page);
+    await tallEmailBox(page, 0.2);
     const open = await linkRects(page);
-    // Em 1440 × 900, com 7 links, a caixinha não cabe embaixo: a lista sobe.
+    // Em 1440 × 900, com 7 links e a caixinha alta, ela não cabe embaixo: a lista sobe.
     expect(before[0].top - open[0].top).toBeGreaterThan(1);
     await email.click();
     await expect(page.locator('[data-contact-email-box]')).toBeHidden();
@@ -725,8 +747,9 @@ test.describe(`/contato com ${CONTACT_LINKS_MAX} links: a caixinha do e-mail int
 });
 
 /**
- * #713 — 7 links num celular pequeno (320 × 568) ou deitado (844 × 390): nem com a lista subindo a
- * caixinha cabe. Só nesse estado o card ganha rolagem e a caixinha vem à vista, com o endereço
+ * #713 — 7 links num celular pequeno (320 × 568) ou deitado (844 × 390) e a caixinha alta (desde a
+ * #776 ela tem uma linha só, e o teste a alonga, ver `tallEmailBox`): nem com a lista subindo ela
+ * cabe. Só nesse estado o card ganha rolagem e a caixinha vem à vista, com o endereço
  * selecionável (decisão do dono); fechar volta ao topo e tira a rolagem.
  */
 test.describe('/contato com 7 links sem espaço: o card rola até a caixinha (#713)', () => {
@@ -751,7 +774,7 @@ test.describe('/contato com 7 links sem espaço: o card rola até a caixinha (#7
         await email.click();
         const box = page.locator('[data-contact-email-box]');
         await expect(box).toBeVisible();
-        await nextFrames(page);
+        await tallEmailBox(page, 0.7);
         const open = await scrollState();
         expect(open.overflow, 'o card rola').toBe('auto');
         expect(open.top, 'rolou até a caixinha').toBeGreaterThan(0);
@@ -817,5 +840,115 @@ test.describe('/contato com 7 rótulos largos: a caixinha do e-mail inteira (#71
         }
       });
     }
+  }
+});
+
+/**
+ * #776 — no celular, com um número par de links, o "Email" fica à direita da lista: a caixinha
+ * inclinada, que começa no texto dele, passaria da borda direita da lista. O script a empurra para a
+ * esquerda o que sobra, e ela continua girada como o link e dentro da tela.
+ */
+test.describe('/contato no celular com o Email à direita: a caixinha não passa da lista (#776)', () => {
+  for (const count of [4, 6]) {
+    test(`${count} links em 375 × 812`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await gotoContato(page, '/contato', count);
+      await page.locator('[data-contact-link="email"]').click();
+      const box = page.locator('[data-contact-email-box]');
+      await expect(box).toBeVisible();
+      await nextFrames(page);
+      const m = await box.evaluate((node) => {
+        const el = node as HTMLElement;
+        const item = el.closest('.contato-card__item') as HTMLElement;
+        const list = el.closest('.contato-card__links') as HTMLElement;
+        const t = new DOMMatrix(getComputedStyle(el).transform);
+        return {
+          even: [...(list.children as HTMLCollection)].indexOf(item) % 2 === 1,
+          // A caixa girada e a lista, medidas na tela.
+          box: el.getBoundingClientRect().toJSON() as DOMRect,
+          list: list.getBoundingClientRect().toJSON() as DOMRect,
+          push: Number.parseFloat(el.style.getPropertyValue('--email-box-push') || '0'),
+          angle: (Math.atan2(t.b, t.a) * 180) / Math.PI,
+          rect: el.getBoundingClientRect().toJSON() as DOMRect,
+        };
+      });
+      expect(m.even, 'o Email é o último e fica à direita').toBe(true);
+      expect(m.push, 'a caixinha foi empurrada').toBeGreaterThan(0);
+      expect(m.box.right, 'não passa da lista à direita').toBeLessThanOrEqual(m.list.right + 1);
+      expect(m.box.left, 'não passa da lista à esquerda').toBeGreaterThanOrEqual(m.list.left - 1);
+      expect(m.angle).toBeCloseTo(-7.5, 1);
+      expect(m.rect.left).toBeGreaterThanOrEqual(0);
+      expect(m.rect.right).toBeLessThanOrEqual(375);
+    });
+  }
+});
+
+/** Um endereço longo que o schema aceita (39 caracteres). */
+const LONG_EMAIL = 'gabriela.portfolio.arte@s2studio.com.br';
+
+/**
+ * #776 — um endereço longo num celular estreito (320 × 568): a caixinha não cabe numa linha na
+ * largura da lista. Empurrada até a borda esquerda da lista e, se nem assim couber, com o endereço
+ * quebrando (só nesse caso). Com o aviso mais longo ("Endereço selecionado.") visível, nada é
+ * cortado: a caixa girada inteira fica dentro da lista e da tela, o endereço, o botão e o aviso
+ * dentro da caixa, e a página não rola para o lado. Com o Email à esquerda (5 links) e à direita (4).
+ */
+test.describe('/contato com um e-mail longo num celular estreito (#776)', () => {
+  for (const count of [4, 5]) {
+    test(`${count} links em 320 × 568`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await setContactLinks(count, undefined, [], false, LONG_EMAIL);
+      await page.goto('/contato');
+      await settlePage(page);
+      await page.locator('[data-contact-link="email"]').click();
+      const box = page.locator('[data-contact-email-box]');
+      await expect(box).toBeVisible();
+      await expect(box.locator('[data-contact-email-address]')).toHaveText(LONG_EMAIL);
+      await box.evaluate((el) => {
+        const copy = el.querySelector('[data-contact-email-copy]') as HTMLElement;
+        const status = el.querySelector('[data-contact-email-status]') as HTMLElement;
+        status.textContent = copy.dataset.selected ?? '';
+      });
+      await expect(box.getByRole('status')).toHaveText('Endereço selecionado.');
+      await nextFrames(page);
+      const m = await box.evaluate((node) => {
+        const el = node as HTMLElement;
+        const list = el.closest('.contato-card__links') as HTMLElement;
+        const card = el.closest('.contato-card') as HTMLElement;
+        const doc = document.scrollingElement as HTMLElement;
+        // Cada parte inteira dentro da área de conteúdo da caixa (sem o giro: `offset*`).
+        const inside = (part: HTMLElement) =>
+          part.offsetLeft >= 0 &&
+          part.offsetTop >= 0 &&
+          part.offsetLeft + part.offsetWidth <= el.clientWidth + 0.5 &&
+          part.offsetTop + part.offsetHeight <= el.clientHeight + 0.5;
+        const address = el.querySelector('[data-contact-email-address]') as HTMLElement;
+        window.scrollBy(200, 0);
+        card.scrollBy(200, 0);
+        return {
+          box: el.getBoundingClientRect().toJSON() as DOMRect,
+          list: list.getBoundingClientRect().toJSON() as DOMRect,
+          parts: ['address', 'copy', 'status'].map((name) =>
+            inside(el.querySelector(`[data-contact-email-${name}]`) as HTMLElement)
+          ),
+          addressWhole: address.scrollWidth <= address.clientWidth + 0.5,
+          docOverflow: doc.scrollWidth - doc.clientWidth,
+          scrollX: window.scrollX,
+          cardScrollLeft: card.scrollLeft,
+        };
+      });
+      expect(m.box.left, 'dentro da lista à esquerda').toBeGreaterThanOrEqual(m.list.left - 1);
+      expect(m.box.right, 'dentro da lista à direita').toBeLessThanOrEqual(m.list.right + 1);
+      expect(m.box.left, 'dentro da tela').toBeGreaterThanOrEqual(0);
+      expect(m.box.right, 'dentro da tela').toBeLessThanOrEqual(320);
+      expect(m.box.top, 'dentro da tela').toBeGreaterThanOrEqual(0);
+      expect(m.box.bottom, 'dentro da tela').toBeLessThanOrEqual(568);
+      expect(m.parts, 'endereço, botão e aviso dentro da caixa').toEqual([true, true, true]);
+      expect(m.addressWhole, 'o endereço não é cortado').toBe(true);
+      expect(
+        { docOverflow: m.docOverflow, scrollX: m.scrollX, cardScrollLeft: m.cardScrollLeft },
+        'sem rolagem lateral'
+      ).toEqual({ docOverflow: 0, scrollX: 0, cardScrollLeft: 0 });
+    });
   }
 });

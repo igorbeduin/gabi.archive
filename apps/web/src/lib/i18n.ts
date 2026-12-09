@@ -211,7 +211,10 @@ export type UiStrings = {
     archiveInstagram: string;
     studioInstagram: string;
     email: string;
-    /** Botão de copiar o endereço na caixinha do e-mail (#713) e os avisos dele. */
+    /**
+     * Nome (`aria-label` e `title`) do botão de ícone que copia o endereço na caixinha do e-mail
+     * (#713, #776) e os avisos dele.
+     */
     copyEmail: string;
     emailCopied: string;
     emailSelected: string;
@@ -298,7 +301,7 @@ export const UI: Record<Locale, UiStrings> = {
       archiveInstagram: 'Instagram do archive',
       studioInstagram: 'Instagram do estúdio',
       email: 'Email',
-      copyEmail: 'Copiar',
+      copyEmail: 'Copiar e-mail',
       emailCopied: 'Copiado!',
       emailSelected: 'Endereço selecionado.',
     },
@@ -378,7 +381,7 @@ export const UI: Record<Locale, UiStrings> = {
       archiveInstagram: 'Archive Instagram',
       studioInstagram: 'Studio Instagram',
       email: 'Email',
-      copyEmail: 'Copy',
+      copyEmail: 'Copy email',
       emailCopied: 'Copied!',
       emailSelected: 'Address selected.',
     },

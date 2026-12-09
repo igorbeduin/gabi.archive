@@ -101,16 +101,28 @@ const itemStyle = (i: number, label: string) => {
                     <span class="contato-card__email-address" data-contact-email-address>
                       {link.address}
                     </span>
-                    {/* Sem JavaScript não copia: o script tira o `hidden`. */}
+                    {/*
+                      Sem JavaScript não copia: o script tira o `hidden`. Botão só com o ícone de
+                      copiar em pixels (#776): dois quadradinhos sobrepostos na grade 7 × 7.
+                    */}
                     <button
                       type="button"
                       class="contato-card__email-copy"
                       data-contact-email-copy
+                      aria-label={t.copyEmail}
+                      title={t.copyEmail}
                       data-copied={t.emailCopied}
                       data-selected={t.emailSelected}
                       hidden
                     >
-                      {t.copyEmail}
+                      <svg
+                        class="contato-card__email-copy-icon"
+                        viewBox="0 0 7 7"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path d="M2 0h5v1h-5zM6 1h1v4h-1zM2 1h1v1h-1zM4 4h2v1h-2zM0 2h5v1h-5zM0 3h1v4h-1zM4 3h1v4h-1zM1 6h3v1h-3z" />
+                      </svg>
                     </button>
                     <span
                       class="contato-card__email-status"
@@ -152,6 +164,13 @@ const itemStyle = (i: number, label: string) => {
   // negativa, para o link não mudar de tamanho nem de lugar. Também à esquerda, para a primeira
   // letra que passa da própria caixa (o "A" de "Archive Instagram" passa 1 px).
   $label-ink-room: 0.15em;
+  // Vão entre a estrela e o rótulo, em `em` do link.
+  $link-gap: 0.3em;
+  // A caixinha do e-mail (#776) no plano do link, a partir do centro da estrela, em `em` do link: a
+  // borda esquerda onde começa o texto "Email" (meia estrela e o vão) e o topo 0,2em abaixo do link,
+  // que tem a altura da estrela (o rótulo, com a entrelinha de 1,15, é mais baixo).
+  $email-box-indent: calc(#{$star-width} / 2 + #{$link-gap});
+  $email-box-drop: calc(#{$star-height} / 2 + 0.2em);
 
   .contato-card {
     display: flex;
@@ -226,7 +245,7 @@ const itemStyle = (i: number, label: string) => {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 0.3em;
+    gap: $link-gap;
     color: inherit;
     text-decoration: none;
     white-space: nowrap;
@@ -270,16 +289,16 @@ const itemStyle = (i: number, label: string) => {
   // o tira no Chrome e no Firefox; o Safari usa o pseudo-elemento).
   .contato-card__email > .contato-card__link {
     list-style: none;
+    // Fora do quadro o `<summary>` fica numa linha do `<details>`: no topo dela, o centro da estrela
+    // fica a meia estrela do topo do item, como a caixinha (#776) conta, sem depender da altura da
+    // linha. No quadro ele é absoluto, e isto não vale.
+    vertical-align: top;
 
     &::-webkit-details-marker {
       display: none;
     }
   }
 
-  // A caixinha abre logo abaixo do "Email", por cima da página, sem mover os outros links: rosa da
-  // página, cantos retos e letra preta, como a Gabi pediu. Reta (sem o giro do link), para o
-  // endereço ler e selecionar bem. Sem animação, nada muda com o movimento reduzido. Fora do quadro,
-  // em duas linhas (endereço; botão e aviso) e no máximo da largura da lista.
   // Sem espaço embaixo para a caixinha aberta, a lista inteira sobe o que o script mediu
   // (`--email-shift`) e, no celular, o título também (`--email-title-shift`), sem animação; tudo
   // volta ao fechar. Com `translate`, que soma ao giro do `transform`, e nos itens, não na lista:
@@ -310,62 +329,123 @@ const itemStyle = (i: number, label: string) => {
     display: none;
   }
 
+  // A caixinha (#776, a "opção C inclinada, embaixo" do dono): uma linha só, com o endereço e o
+  // botão de ícone de copiar, no rosa da página, de cantos retos e letra preta, por cima da página
+  // sem mover os outros links. Gira o mesmo `--rotate` do "Email" (o último link, sempre −7,5°) em
+  // volta do centro da estrela, como o link: fica no plano dele, logo abaixo, com a borda esquerda
+  // onde começa o texto. A caixa tem a letra do link (`em` das contas); o texto dela, a sua própria
+  // (`--email-text`). No celular, se passar da borda direita da lista, o script a empurra para a
+  // esquerda (`--email-box-push`), e o giro continua em volta da estrela. Sem animação.
   .contato-card__email-box {
+    // Centro da estrela no item: fora do quadro, o link começa no canto do item e tem a altura da
+    // estrela.
+    --star-x: calc(#{$star-width} / 2);
+    --star-y: calc(#{$star-height} / 2);
+    --email-text: 14px;
+    --email-copy: 24px;
+    --email-copy-icon: 14px;
+    --email-copy-gap: 8px;
+    --email-pad-block: 5px;
+    --email-pad-inline: 8px;
     position: absolute;
-    top: calc(100% + 0.3em);
-    left: 0;
+    top: calc(var(--star-y) + #{$email-box-drop});
+    left: calc(var(--star-x) + #{$email-box-indent} - var(--email-box-push, 0px));
     z-index: 1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.25em 0;
     width: max-content;
-    max-width: min(28rem, calc(100vw - 2 * clamp(1.5rem, 8vw, 9rem)));
-    padding: 0.5em 0.75em;
-    font-size: 1rem;
+    padding: var(--email-pad-block) var(--email-pad-inline);
     line-height: 1.3;
     letter-spacing: normal;
-    white-space: normal;
+    white-space: nowrap;
     color: $color-text-black;
     background-color: $color-pink;
-    border-radius: 0;
-  }
-
-  // Zigue-zague do celular: o "Email" à direita abre a caixinha alinhada pela direita.
-  .contato-card__item:nth-child(even) .contato-card__email-box {
-    right: 0;
-    left: auto;
+    transform: rotate(var(--rotate));
+    transform-origin: calc(-1 * #{$email-box-indent} + var(--email-box-push, 0px))
+      calc(-1 * #{$email-box-drop});
   }
 
   .contato-card__email-address {
-    flex-basis: 100%;
-    overflow-wrap: anywhere;
+    font-size: var(--email-text);
     user-select: text;
   }
 
+  // Último recurso, só quando nem empurrada a caixinha cabe na largura da lista (um endereço longo
+  // num celular estreito): o script liga `data-email-wrap` e dá à caixa a largura que cabe
+  // (`--email-box-max`), e só o endereço quebra. O caso normal continua numa linha.
+  .contato-card__email-box[data-email-wrap] {
+    max-width: var(--email-box-max);
+
+    .contato-card__email-address {
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
   .contato-card__email-copy {
-    // Alvo de toque de 44 px, como o resto do card.
-    min-height: 44px;
-    padding: 0 0.6em;
-    font: inherit;
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--email-copy);
+    height: var(--email-copy);
+    padding: 0;
+    margin-left: var(--email-copy-gap);
     color: inherit;
     background: none;
     border: 1px solid currentColor;
     border-radius: 0;
+
+    // Sem JavaScript o botão não copia e fica escondido: o `display` acima venceria o `[hidden]`.
+    &[hidden] {
+      display: none;
+    }
+
+    // Área de toque invisível de pelo menos 44 × 44 px. Do lado do endereço ela vai só até a margem
+    // entre os dois, para não cobrir a última letra em nenhuma escala; o que falta para os 44 px
+    // sobra para a direita, e a altura fica centrada no botão.
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: calc(-1 * var(--email-copy-gap));
+      width: max(100% + var(--email-copy-gap), #{$touch-target-min});
+      height: max(100%, #{$touch-target-min});
+      transform: translateY(-50%);
+    }
 
     &:hover {
       color: $color-pink;
       background-color: $color-text-black;
     }
 
+    // O anel (2 px) fica dentro da caixa rosa em qualquer escala, com pelo menos 1 px de rosa até a
+    // borda dela: o afastamento é de até 2 px, mas nunca mais que o padding de cima e de baixo menos
+    // o anel e esse 1 px (no quadro pequeno, o padding tem uns 3 px), e entra no botão se precisar.
     &:focus-visible {
       outline: 2px solid $color-text-black;
-      outline-offset: 2px;
+      outline-offset: clamp(-4px, var(--email-pad-block) - 3px, 2px);
     }
   }
 
-  .contato-card__email-status:not(:empty) {
-    margin-left: 0.5em;
+  // Os ícones de pixel do site usam `crispEdges`, que, numa caixa girada, arredonda cada pixel para a
+  // grade da tela e deixa o ícone torto e serrilhado (o dono viu no protótipo): aqui, suavizado.
+  .contato-card__email-copy-icon {
+    display: block;
+    width: var(--email-copy-icon);
+    height: var(--email-copy-icon);
+    fill: currentColor;
+    shape-rendering: geometricPrecision;
+  }
+
+  .contato-card__email-status {
+    font-size: calc(0.8 * var(--email-text));
+
+    &:not(:empty) {
+      margin-left: 0.5em;
+    }
   }
 
   .contato-card__label {
@@ -408,10 +488,6 @@ const itemStyle = (i: number, label: string) => {
         min(3vw, (100dvh - 6rem) / (var(--links-count) * 1.8 + 1.5 + var(--narrow-offsets, 0))),
         1.75rem
       );
-    }
-
-    .contato-card__email-box {
-      max-width: calc(50vw - #{$gutter} - 1rem);
     }
   }
 
@@ -458,25 +534,19 @@ const itemStyle = (i: number, label: string) => {
       }
     }
 
-    // A caixinha do e-mail sai do centro da estrela (o ponto do item): começa na ponta esquerda da
-    // estrela e logo abaixo do link, que desce um pouco à esquerda com o giro, na letra de 30 px do
-    // quadro e até a margem direita dele.
-    .contato-card__item .contato-card__email-box,
-    .contato-card__item:nth-child(even) .contato-card__email-box {
-      top: calc((0.7 * 57.5 * var(--links-scale) + 10) * var(--u));
-      right: auto;
-      left: calc(-0.612 * 57.5 * var(--u) * var(--links-scale));
-      max-width: calc((1896 - var(--x) + 0.612 * 57.5 * var(--links-scale)) * var(--u));
-      font-size: calc(30 * var(--u));
-    }
-
-    .contato-card__email-address {
-      flex-basis: auto;
-    }
-
-    .contato-card__email-copy {
-      min-height: 2em;
-      margin-left: 0.75em;
+    // A caixinha do e-mail (#776): o item é o centro da estrela, e a caixa tem a letra do link para
+    // as contas da posição. Medidas em px do quadro: letra de 18, padding de 6 × 10 e botão de 28 com
+    // 8 de margem.
+    .contato-card__email-box {
+      --star-x: 0px;
+      --star-y: 0px;
+      --email-text: #{figma-u(18)};
+      --email-copy: #{figma-u(28)};
+      --email-copy-icon: #{figma-u(14)};
+      --email-copy-gap: #{figma-u(8)};
+      --email-pad-block: #{figma-u(6)};
+      --email-pad-inline: #{figma-u(10)};
+      font-size: calc(57.5 * var(--u) * var(--links-scale));
     }
 
     // Rótulo longo: a letra diminui (`--label-fit`, pela largura medida pelos glifos) até caber na
@@ -524,8 +594,44 @@ const itemStyle = (i: number, label: string) => {
       const copy = details.querySelector('[data-contact-email-copy]') as HTMLButtonElement;
       const status = details.querySelector('[data-contact-email-status]') as HTMLElement;
       const list = details.closest('.contato-card__links') as HTMLElement;
+      const item = details.closest('.contato-card__item') as HTMLElement;
       const card = details.closest('.contato-card') as HTMLElement;
       copy.hidden = false;
+
+      // Fora do quadro (#776), a caixinha inclinada começa no texto do "Email" e fica dentro da
+      // lista, medida na tela, já girada (a largura girada é w·cos + h·sen). Se passaria da borda
+      // direita, vai para a esquerda o que sobra, até a borda esquerda; mover `d` no plano do link
+      // move `d·cos` na tela. Se nem assim cabe (endereço longo num celular estreito), a caixa ganha a
+      // largura que cabe e o endereço quebra (`data-email-wrap`). No quadro, o item é absoluto e nada
+      // muda.
+      const place = () => {
+        box.style.removeProperty('--email-box-push');
+        box.style.removeProperty('--email-box-max');
+        delete box.dataset.emailWrap;
+        if (!details.open || getComputedStyle(item).position === 'absolute') {
+          return;
+        }
+        const bounds = list.getBoundingClientRect();
+        const angle =
+          (Math.abs(Number.parseFloat(getComputedStyle(item).getPropertyValue('--rotate'))) || 0) *
+          (Math.PI / 180);
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        if (box.getBoundingClientRect().width > bounds.width) {
+          box.dataset.emailWrap = '';
+          // A altura muda com a largura: três passos bastam para a conta assentar.
+          for (let step = 0; step < 3; step++) {
+            const max = (bounds.width - box.offsetHeight * sin) / cos;
+            box.style.setProperty('--email-box-max', `${Math.floor(max)}px`);
+          }
+        }
+        const rect = box.getBoundingClientRect();
+        const over = rect.right - bounds.right;
+        if (over > 0) {
+          const room = Math.max(0, rect.left - bounds.left);
+          box.style.setProperty('--email-box-push', `${Math.min(over, room) / cos}px`);
+        }
+      };
 
       // A composição fechada não muda (nada reservado embaixo, #627/#714): aberta e sem espaço, a
       // lista inteira sobe só o que falta para a caixinha caber (opção B do dono). Nenhum link passa
@@ -533,6 +639,7 @@ const itemStyle = (i: number, label: string) => {
       // celular, com o título em cima da lista, o título sobe junto até a flor do menu. Se nem assim
       // couber, o card rola só nesse estado (ver o CSS de `data-email-scroll`).
       const fit = () => {
+        place();
         delete card.dataset.emailScroll;
         card.scrollTop = 0;
         delete card.dataset.emailShift;

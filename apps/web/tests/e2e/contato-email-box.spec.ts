@@ -5,15 +5,22 @@ import { expect, test } from './fixtures/test';
  * #713 — na `/contato`, o "Email" não abre mais o programa de e-mail (`mailto:`): abre, logo abaixo
  * do link e na própria página, uma caixinha rosa (o rosa da página, `$color-bg-pink`), de cantos
  * retos e letra preta, com o endereço selecionável e um botão de copiar que avisa que copiou. Não é
- * a caixa flutuante da #540. O endereço vem do `site.json` do fixture (`gabi@example.com`).
+ * a caixa flutuante da #540. O endereço vem do `site.json` do fixture (`gabi@example.com`). Desde a
+ * #776, o botão é só um ícone, com o nome no `aria-label` (as medidas, o giro e a área de toque
+ * estão em `contato-email-inclinada.spec.ts`).
  */
 
 const ADDRESS = 'gabi@example.com';
 const PINK = 'rgb(255, 198, 247)';
 const BLACK = 'rgb(0, 0, 0)';
 const STRINGS = {
-  pt: { path: '/contato', copy: 'Copiar', copied: 'Copiado!', selected: 'Endereço selecionado.' },
-  en: { path: '/en/contato', copy: 'Copy', copied: 'Copied!', selected: 'Address selected.' },
+  pt: {
+    path: '/contato',
+    copy: 'Copiar e-mail',
+    copied: 'Copiado!',
+    selected: 'Endereço selecionado.',
+  },
+  en: { path: '/en/contato', copy: 'Copy email', copied: 'Copied!', selected: 'Address selected.' },
 } as const;
 const VIEWPORTS = [
   { width: 1440, height: 900 },
@@ -144,7 +151,7 @@ test.describe('/contato: o Email abre a caixinha rosa com o endereço (#713)', (
     });
     await page.goto('/contato');
     await trigger(page).click();
-    await box(page).getByRole('button', { name: 'Copiar' }).click();
+    await box(page).getByRole('button', { name: STRINGS.pt.copy }).click();
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(ADDRESS);
     await expect(box(page).getByRole('status')).toHaveText(STRINGS.pt.selected);
   });

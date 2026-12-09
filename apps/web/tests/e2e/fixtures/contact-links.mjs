@@ -11,7 +11,7 @@
  * `&siteLabel=…`, os N links são sites com esse rótulo e o e-mail (`contactWithSiteLabels`), mais os
  * Instagrams de `&instagrams=instagram,archiveInstagram…`, se houver. Com `&labels=1`, os links levam
  * os rótulos de `CONTACT_LABELS` (#714); com `siteLabel` e `&labels=1`, o e-mail e os Instagrams
- * levam o próprio `siteLabel` como rótulo.
+ * levam o próprio `siteLabel` como rótulo. Com `&email=…`, o endereço do e-mail é outro (#776).
  */
 export const CONTACT_LINKS_PATH = '/__e2e/contact-links';
 
@@ -39,6 +39,13 @@ export const CONTACT_LABELS = {
 
 /** Os campos de Instagram do `contact`, na ordem da `/contato` (#540). */
 export const INSTAGRAM_FIELDS = ['instagram', 'archiveInstagram', 'studioInstagram'];
+
+/**
+ * Formato do e-mail que a troca aceita no `&email=` (#776): o mesmo `CONTACT_EMAIL_PATTERN` de
+ * `packages/catalog/src/db-schemas.ts`, repetido porque o servidor do fixture roda em Node puro, sem
+ * TypeScript.
+ */
+export const CONTACT_EMAIL_PATTERN = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
 /** Maior rótulo que a troca aceita no `siteLabel`. */
 export const MAX_SITE_LABEL_LENGTH = 200;

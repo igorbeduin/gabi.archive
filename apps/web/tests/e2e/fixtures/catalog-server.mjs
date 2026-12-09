@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize, sep } from 'node:path';
 import {
+  CONTACT_EMAIL_PATTERN,
   CONTACT_LABELS,
   CONTACT_LINKS_PATH,
   contactWithLinks,
@@ -125,7 +126,8 @@ function documentBody(documentPath, raw) {
  * `?links=N` liga a troca dos contatos; `&siteLabel=…` põe esse rótulo em todos os sites, e
  * `&instagrams=instagram,archiveInstagram…` (só com `siteLabel`) preenche esses Instagrams;
  * `&labels=1` põe os rótulos do admin de `CONTACT_LABELS` (#714), ou, com `siteLabel`, o próprio
- * `siteLabel` no e-mail e nos Instagrams. Sem `links`, volta ao fixture.
+ * `siteLabel` no e-mail e nos Instagrams; `&email=…` troca o endereço (#776, o mesmo formato que o
+ * schema aceita). Sem `links`, volta ao fixture.
  */
 function switchContactLinks(params, res) {
   if (!params.has('links')) {
@@ -159,7 +161,12 @@ function switchContactLinks(params, res) {
     res.writeHead(400).end();
     return;
   }
-  contactLinks = { count, siteLabel, instagrams, labels: labels === '1' };
+  const email = params.get('email');
+  if (email !== null && !CONTACT_EMAIL_PATTERN.test(email)) {
+    res.writeHead(400).end();
+    return;
+  }
+  contactLinks = { count, siteLabel, instagrams, labels: labels === '1', email };
   res.writeHead(204).end();
 }
 
@@ -196,14 +203,18 @@ function switchSiteSparkles(params, res) {
   res.writeHead(204).end();
 }
 
-function withContacts(site, { count, siteLabel, instagrams, labels }) {
+function withContacts(site, { count, siteLabel, instagrams, labels, email }) {
+  const address = email === null ? {} : { email };
   if (siteLabel !== null) {
     return {
       ...site,
-      contact: contactWithSiteLabels(site.contact, count, siteLabel, instagrams, labels),
+      contact: {
+        ...contactWithSiteLabels(site.contact, count, siteLabel, instagrams, labels),
+        ...address,
+      },
     };
   }
-  const contact = contactWithLinks(site.contact, count);
+  const contact = { ...contactWithLinks(site.contact, count), ...address };
   return { ...site, contact: labels ? { ...contact, ...CONTACT_LABELS } : contact };
 }
 

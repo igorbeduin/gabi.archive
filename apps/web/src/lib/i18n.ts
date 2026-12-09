@@ -156,7 +156,12 @@ export type UiStrings = {
   betaBadge: string;
   /** Texto oculto dos links que abrem em nova aba (#279), lido só pelo leitor de tela. */
   newTab: string;
-  localeSwitch: { label: string; names: Record<Locale, string> };
+  /**
+   * Globo do idioma (#539). `switchTo` é o meio do nome acessível do link (#584, WCAG 2.5.3): o
+   * nome começa pela sigla visível do idioma atual, "pt, mudar para English". O `LocaleSwitch`
+   * monta o nome no conteúdo do link.
+   */
+  localeSwitch: { label: string; switchTo: string; names: Record<Locale, string> };
   pageTitles: Record<NavKey, string>;
   notFound: { title: string; heading: string };
   home: {
@@ -251,7 +256,11 @@ export const UI: Record<Locale, UiStrings> = {
     skipLink: 'Pular para o conteúdo',
     betaBadge: 'beta',
     newTab: '(abre em nova aba)',
-    localeSwitch: { label: 'Idioma', names: { pt: 'Português', en: 'English' } },
+    localeSwitch: {
+      label: 'Idioma',
+      switchTo: 'mudar para',
+      names: { pt: 'Português', en: 'English' },
+    },
     pageTitles: {
       home: 'Home',
       about: 'About Me',
@@ -326,7 +335,11 @@ export const UI: Record<Locale, UiStrings> = {
     skipLink: 'Skip to content',
     betaBadge: 'beta',
     newTab: '(opens in a new tab)',
-    localeSwitch: { label: 'Language', names: { pt: 'Português', en: 'English' } },
+    localeSwitch: {
+      label: 'Language',
+      switchTo: 'switch to',
+      names: { pt: 'Português', en: 'English' },
+    },
     pageTitles: {
       home: 'Home',
       about: 'About Me',
@@ -406,6 +419,11 @@ export function navLangOf(key: NavKey, locale: Locale | undefined): 'en' | undef
 /** Strings of `locale`; PT when it is missing (Storybook renders without the middleware). */
 export function ui(locale: Locale | undefined): UiStrings {
   return UI[locale ?? DEFAULT_LOCALE] ?? UI[DEFAULT_LOCALE];
+}
+
+/** O outro idioma: o destino do globo do canto (#539). */
+export function otherLocale(locale: Locale): Locale {
+  return LOCALES.find((option) => option !== locale) ?? locale;
 }
 
 /**

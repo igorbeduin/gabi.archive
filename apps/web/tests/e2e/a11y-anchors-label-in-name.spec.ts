@@ -16,8 +16,11 @@ import { expect, type Page, test } from './fixtures/test';
  * pixel, sem texto visível, e a regra do axe não se aplica a ele. O nome vem do
  * conteúdo, sem `aria-label`: "Música" / "Music", no DOM só para o leitor de
  * tela (`visually-hidden`), fixo nos dois estados; o estado sai só do
- * `aria-pressed` (#559). O globo do idioma também tira o nome do conteúdo
- * ("English"), sem `aria-label`; as siglas visíveis são `aria-hidden`.
+ * `aria-pressed` (#559). O globo do idioma também tira o nome do conteúdo, sem
+ * `aria-label`, e o nome começa pela sigla visível, o idioma atual (#584): "pt,
+ * mudar para English" / "en, switch to Português". Quem usa comando de voz diz
+ * "clicar pt". O axe não acusa o globo nem antes da #584 (sem `aria-label` a
+ * regra não se aplica), por isso o `expectLocaleName` confere o nome direto.
  */
 const ROUTES = [
   '/',
@@ -74,6 +77,43 @@ async function labelMismatches(page: Page) {
   return results.violations.flatMap((v) => v.nodes.map((n) => n.html));
 }
 
+/**
+ * Globo do idioma (#584, WCAG 2.5.3): o nome acessível começa pela sigla visível (o idioma atual) e
+ * diz o destino, com o `lang` dele. A sigla do destino, que só aparece no hover, fica fora do nome:
+ * a sigla não é lida duas vezes.
+ */
+async function expectLocaleName(page: Page, path: string) {
+  const en = path.startsWith('/en');
+  const link = page.locator('[data-locale-switch] a[data-locale-option]');
+  const visible = (await page.locator('.locale-switch__code-now').innerText()).trim();
+  expect(visible).toBe(en ? 'en' : 'pt');
+  await expect(link).not.toHaveAttribute('aria-label');
+  // O espaço antes da vírgula vem das caixas de bloco (itens do flex, a sigla em grid e o trecho
+  // `position: absolute`), não do texto; não afeta fala nem voz.
+  await expect(link).toHaveAccessibleName(
+    en ? /^en ?, switch to Português$/ : /^pt ?, mudar para English$/
+  );
+  // Tooltip do destino (#539) só nos portadores `aria-hidden`; no `<a>` o `title` viraria descrição
+  // e o destino seria lido de novo.
+  await expect(link).not.toHaveAttribute('title');
+  await expect(link).toHaveAccessibleDescription('');
+  const targetName = en ? 'Português' : 'English';
+  for (const tip of [
+    link.locator('.locale-switch__tip'),
+    link.locator('.locale-switch__code-tip'),
+  ]) {
+    await expect(tip).toHaveAttribute('aria-hidden', 'true');
+    await expect(tip).toHaveAttribute('title', targetName);
+  }
+  // O que o comando de voz acha pela sigla visível: o próprio globo.
+  await expect(page.getByRole('link', { name: new RegExp(`^${visible}\\b`) })).toHaveCount(1);
+  await expect(page.locator('.locale-switch__code-next')).toHaveAttribute('aria-hidden', 'true');
+  // O nome do destino com a pronúncia dele; o link em si fica no idioma da página.
+  await expect(link).not.toHaveAttribute('lang');
+  await expect(link.locator('.visually-hidden [lang]')).toHaveAttribute('lang', en ? 'pt' : 'en');
+  await expect(link.locator('.locale-switch__code-now')).toHaveAttribute('lang', visible);
+}
+
 /** Nome do player só do conteúdo, fixo em qualquer estado (#559): sem `aria-label`. */
 async function expectMusicName(page: Page, path: string) {
   const toggle = page.locator('[data-music-toggle]');
@@ -97,6 +137,7 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
         expect(await labelMismatches(page)).toEqual([]);
 
         await expectMusicName(page, path);
+        await expectLocaleName(page, path);
       });
     }
   }
@@ -124,7 +165,8 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current).not.toHaveAttribute('tabindex');
 
-    // Globo do #539: só o link para o outro idioma; o atual é a sigla `aria-hidden` dentro dele.
+    // Globo do #539: só o link para o outro idioma; o atual é a sigla visível dentro dele, que abre
+    // o nome (#584).
     await expect(page.locator('[data-locale-switch] [data-locale-option="pt"]')).toHaveCount(0);
     await expect(page.locator('[data-locale-switch] [data-locale-option="en"]')).toHaveAttribute(
       'href',
@@ -186,4 +228,68 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
     );
     expect(await anchorsWithoutHref(page)).toEqual([]);
   });
+
+  // Tooltip do destino (#539, #584): o mouse sobre o globo ou sobre a sigla acerta um portador com
+  // `title`, que o navegador mostra; o portador é `aria-hidden` e o link segue sem descrição.
+  for (const { path, tip } of [
+    { path: '/about', tip: 'English' },
+    { path: '/en/about', tip: 'Português' },
+  ]) {
+    test(`${path}: tooltip "${tip}" no globo e na sigla, fora da árvore de acessibilidade`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      const link = page.locator('[data-locale-switch] a[data-locale-option]');
+      for (const part of ['.locale-switch__globe', '.locale-switch__code']) {
+        // Em poll: a fileira do canto ainda anda na entrada (fonte, "voltar"); o ponto é refeito.
+        await expect
+          .poll(
+            async () => {
+              const box = await link.locator(part).boundingBox();
+              if (!box) {
+                return null;
+              }
+              const x = box.x + box.width / 2;
+              const y = box.y + box.height / 2;
+              await page.mouse.move(x, y);
+              // O `title` que o navegador mostra é o do elemento com `title` mais perto do ponto.
+              return page.evaluate(
+                ([px, py]) => {
+                  const carrier = document.elementFromPoint(px, py)?.closest('[title]');
+                  return carrier
+                    ? {
+                        title: carrier.getAttribute('title'),
+                        hidden: carrier.closest('[aria-hidden="true"]') !== null,
+                        inLink: carrier.closest('[data-locale-option]') !== null,
+                        isLink: carrier.matches('a'),
+                      }
+                    : null;
+                },
+                [x, y]
+              );
+            },
+            { message: part }
+          )
+          .toEqual({ title: tip, hidden: true, inLink: true, isLink: false });
+      }
+      await expect(link).toHaveAccessibleDescription('');
+    });
+  }
+
+  // O globo persiste com a fileira do canto (`transition:persist`); navegar no mesmo idioma não
+  // recarrega e o nome segue certo (a troca de idioma recarrega, ADR 014).
+  for (const path of ['/about', '/en/about']) {
+    test(`${path}: nome do globo com a sigla visível depois de navegar no cliente (#584)`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await expectLocaleName(page, path);
+      await page.locator('#nav-trigger').click();
+      await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
+      await page.locator('#nav-drawer a[data-nav-href="/archive"]').click();
+      const archive = path.replace('/about', '/archive');
+      await page.waitForURL((url) => url.pathname === archive);
+      await expectLocaleName(page, archive);
+    });
+  }
 });

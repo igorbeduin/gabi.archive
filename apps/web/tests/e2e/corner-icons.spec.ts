@@ -247,14 +247,14 @@ test.describe('Canto superior direito em ícones (#539)', () => {
     for (const { path, name, backName, homeName, music } of [
       {
         path: '/about',
-        name: 'English',
+        name: /^pt ?, mudar para English$/,
         backName: 'Voltar',
         homeName: 'Página inicial',
         music: 'Música',
       },
       {
         path: '/en/about',
-        name: 'Português',
+        name: /^en ?, switch to Português$/,
         backName: 'Back',
         homeName: 'Home',
         music: 'Music',
@@ -270,11 +270,22 @@ test.describe('Canto superior direito em ícones (#539)', () => {
         );
         const link = page
           .getByRole('navigation', { name: path === '/about' ? 'Idioma' : 'Language' })
-          .getByRole('link', { name, exact: true });
+          .getByRole('link', { name });
         await expect(link).toHaveCount(1);
-        await expect(link).toHaveAttribute('title', name);
+        // Tooltip só nos portadores `aria-hidden` (#584): no link o `title` viraria descrição.
+        await expect(link).not.toHaveAttribute('title');
+        await expect(link).toHaveAccessibleDescription('');
+        await expect(page.locator('.locale-switch__tip')).toHaveAttribute(
+          'title',
+          path === '/about' ? 'English' : 'Português'
+        );
         await expect(link).toHaveAttribute('data-astro-reload', '');
-        await expect(page.locator('.locale-switch__code')).toHaveAttribute('aria-hidden', 'true');
+        // A sigla atual abre o nome (#584); a do destino é só desenho.
+        await expect(page.locator('.locale-switch__code')).not.toHaveAttribute('aria-hidden');
+        await expect(page.locator('.locale-switch__code-next')).toHaveAttribute(
+          'aria-hidden',
+          'true'
+        );
         // Nome fixo; o estado (pausado) só no `aria-pressed` (#559).
         await expect(toggle(page)).toHaveAccessibleName(music);
         await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');

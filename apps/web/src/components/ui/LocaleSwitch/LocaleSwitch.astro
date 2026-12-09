@@ -4,20 +4,36 @@
  * direito (#70, #539, ADR 014). Mora na fileira com `transition:persist` do
  * `Layout`.
  *
- * Um link só, para a mesma página no **outro** idioma; o nome acessível é o
- * nome desse idioma ("English" na página em PT) e as siglas são só desenho
- * (`aria-hidden`). O clique grava a escolha no cookie `gabi-locale`, que o
+ * Um link só, para a mesma página no **outro** idioma. O nome acessível sai do
+ * conteúdo, sem `aria-label`, e começa pela sigla visível, que é o idioma atual
+ * (#584, WCAG 2.5.3): "pt, mudar para English". Quem usa comando de voz diz
+ * "clicar pt". A sigla do idioma atual fica na árvore de acessibilidade; a do
+ * destino, que só aparece no hover e no foco, é `aria-hidden`, para a sigla não
+ * ser lida duas vezes. O resto do nome é `visually-hidden`, com o `lang` do
+ * destino só no nome dele ("English" com `lang="en"`). Conteúdo e não
+ * `aria-label`, porque um `aria-label` não marca o `lang` de uma parte do nome.
+ * O espaço que o Chrome mostra antes da vírgula ("pt , mudar…") vem das caixas
+ * de bloco (itens do flex, a sigla em grid e o trecho `position: absolute`),
+ * não do texto; não afeta fala nem voz.
+ * O tooltip com o nome do destino (#539) fica em portadores `aria-hidden` (em
+ * volta do globo e numa capa vazia sobre a célula da sigla), nunca no `<a>`: no
+ * link, o `title` viraria descrição e o leitor leria o destino de novo.
+ * Limitação aceita (ADR 014): no hover e no foco o texto visível vira a sigla do
+ * destino ("en"), que o nome não contém; o rótulo em repouso está no nome.
+ * O nome só muda com o idioma, e a troca de idioma recarrega a página, então o
+ * nó persistido nunca fica com o nome velho.
+ * O clique grava a escolha no cookie `gabi-locale`, que o
  * middleware respeita dali em diante. A troca de idioma recarrega a página
  * (`data-astro-reload`): os componentes persistidos (menu, "voltar", música)
  * foram renderizados no idioma antigo e só um carregamento novo os traz no
  * idioma certo.
  */
-import { LOCALES, localizePath, ui } from '../../../lib/i18n';
+import { localizePath, otherLocale, ui } from '../../../lib/i18n';
 
 const { locale } = Astro.locals;
 const t = ui(locale);
 const pathname = Astro.url.pathname;
-const target = LOCALES.find((option) => option !== locale) ?? locale;
+const target = otherLocale(locale);
 const targetName = t.localeSwitch.names[target];
 
 /**
@@ -38,24 +54,30 @@ const GLOBE_FRAMES = [
         class="locale-switch__link"
         href={localizePath(pathname, target)}
         hreflang={target}
-        lang={target}
-        title={targetName}
         data-locale-option={target}
         data-astro-reload
     >
-        <svg class="locale-switch__globe" width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
-            {
-                GLOBE_FRAMES.map((stroke) => (
-                    <path class="locale-switch__frame" d={stroke} fill="currentColor" />
-                ))
-            }
-        </svg>
-        {/* A sigla do idioma atual; no hover e no foco, a do destino (para onde o clique leva). */}
-        <span class="locale-switch__code" aria-hidden="true">
-            <span class="locale-switch__code-now" lang={locale}>{locale}</span>
-            <span class="locale-switch__code-next" lang={target}>{target}</span>
+        {/* Portador do tooltip (#584): `aria-hidden`, para o `title` não virar descrição do link. */}
+        <span class="locale-switch__tip" aria-hidden="true" title={targetName}>
+            <svg class="locale-switch__globe" width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+                {
+                    GLOBE_FRAMES.map((stroke) => (
+                        <path class="locale-switch__frame" d={stroke} fill="currentColor" />
+                    ))
+                }
+            </svg>
         </span>
-        <span class="visually-hidden">{targetName}</span>
+        {/*
+          A sigla do idioma atual abre o nome acessível (#584); no hover e no foco aparece a do
+          destino (para onde o clique leva), só desenho. O tooltip da sigla é o `__code-tip`, vazio e
+          `aria-hidden`, por cima das duas na célula: em repouso a do destino fica fora da célula.
+        */}
+        <span class="locale-switch__code">
+            <span class="locale-switch__code-now" lang={locale}>{locale}</span>
+            <span class="locale-switch__code-next" lang={target} aria-hidden="true">{target}</span>
+            <span class="locale-switch__code-tip" aria-hidden="true" title={targetName}></span>
+        </span>
+        <span class="visually-hidden">, {t.localeSwitch.switchTo} <span lang={target}>{targetName}</span></span>
     </a>
 </nav>
 
@@ -91,9 +113,18 @@ const GLOBE_FRAMES = [
         }
     }
 
+    .locale-switch__tip,
     .locale-switch__globe {
         display: block;
         flex: none;
+    }
+
+    // Portadores do tooltip (#584) por cima do alvo do `corner-control` (o `::after` do link, que
+    // cobre o link todo e senão receberia o mouse). O clique continua no link: são filhos dele.
+    .locale-switch__tip,
+    .locale-switch__code {
+        position: relative;
+        z-index: 1;
     }
 
     // Parado, só o 3º quadro.
@@ -148,6 +179,13 @@ const GLOBE_FRAMES = [
                 transform $transition-fast steps(2, end),
                 opacity $transition-fast steps(2, end);
         }
+    }
+
+    // A célula inteira, por cima das duas siglas, parada no hover.
+    .locale-switch__code-tip {
+        position: relative;
+        z-index: 1;
+        transition: none;
     }
 
     .locale-switch__code-next {

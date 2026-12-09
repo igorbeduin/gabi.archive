@@ -10,6 +10,7 @@ import {
   localizePath,
   navLangOf,
   ogLocaleOf,
+  otherLocale,
   preferredLocale,
   stripLocale,
   UI,
@@ -210,6 +211,16 @@ describe('UI strings', () => {
         .map((i) => i.label)
     ).toEqual(['About me', 'Archive']);
     expect(homeNavItems('en').some((i) => 'lang' in i)).toBe(false);
+  });
+
+  it('globo: destino e texto do nome nos dois idiomas (#584, WCAG 2.5.3)', () => {
+    expect(otherLocale('pt')).toBe('en');
+    expect(otherLocale('en')).toBe('pt');
+    // O meio do nome do globo; o resto é a sigla (o idioma atual) e o nome do destino.
+    expect(UI.pt.localeSwitch.switchTo).toBe('mudar para');
+    expect(UI.en.localeSwitch.switchTo).toBe('switch to');
+    expect(UI.pt.localeSwitch.names.en).toBe('English');
+    expect(UI.en.localeSwitch.names.pt).toBe('Português');
   });
 
   it('avisa a nova aba nos dois idiomas (#279)', () => {

@@ -2362,3 +2362,104 @@ describe('virada do deploy para o beta (#518, ADR 018)', () => {
     }
   });
 });
+
+describe('vale a decisão mais recente do dono (#542)', () => {
+  const step = (n) => command.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
+  const never = command.split(/^## /m).find((s) => s.startsWith('Nunca')) ?? '';
+  const local = read('.claude/commands/work-next-issue-local.md');
+  const rule = step(4)
+    .split('\n')
+    .find((l) => l.startsWith('- **Vale a decisão mais recente do dono** (#542)'));
+  const understand = local.split('\n').find((l) => l.startsWith('4. **Entenda** a issue'));
+  const backToQueue = triage.split('\n').find((l) => l.startsWith('**De volta à fila:**'));
+  const reservation =
+    '(menos as autorizações que só valem em comentário do dono: invariante, merge do dono, workflows, ação externa, segredos; #247, #297)';
+
+  it('remoto: o passo 4 data a decisão pelos eventos e deduz o dono pelo horário', () => {
+    assert.ok(rule, 'regra no passo 4');
+    assert.match(
+      rule,
+      /`gh api repos\/igorbeduin\/gabi\.archive\/issues\/N\/events --paginate --jq '[^`]*\.event == "labeled" or \.event == "unlabeled"[^`]*\.label\.name == "ready-for-agent"[^`]*'`/
+    );
+    assert.match(
+      rule,
+      /o `actor` é sempre a conta do dono, e um `labeled` `ready-for-agent` mais de 1 minuto depois do `created_at` da issue é do dono \(a execução autônoma só põe essa label ao abrir a issue\)/
+    );
+    // Na nuvem o GraphQL é proibido: o roteiro remoto não ensina a consulta.
+    assert.match(rule, /a nuvem não data a edição \(GraphQL 403, ver acima\)/);
+    assert.doesNotMatch(rule, /userContentEdits/);
+    assert.match(rule, /o corpo \(só em issue `OWNER`, #181\)/);
+    assert.match(
+      never,
+      /^- Tirar `ready-for-agent` que o dono pôs por causa de um comentário mais antigo que a última edição do corpo ou troca de label do dono \(#542\)/m
+    );
+  });
+
+  it('remoto: o alcance é só a volta apoiada num comentário do dono', () => {
+    assert.match(
+      rule,
+      /e só quando a volta a `needs-info` se apoia num comentário do dono \("continua `needs-info`", "espera X"\); a pergunta nova do agente \("Falta informação", abaixo\) segue normal\./
+    );
+    assert.match(rule, /Label do dono depois do comentário: ela vence, siga com a issue\./);
+    // Sem tirar ready-for-agent, só agent-blocked tira a issue da fila (#542).
+    assert.match(
+      rule,
+      /Nesse caso não troque a label: comente a pergunta num `<!-- agent-note -->` com o bloco `notify` de `evento: pergunta`, aplique `agent-blocked` \(sai da fila sem perder a label do dono\), escreva o relatório e, por último, remova `agent-wip`, sem implementar\./
+    );
+    assert.ok(EXCLUDING_LABELS.includes('agent-blocked'), 'agent-blocked tira a issue da fila');
+    assert.match(rule, /Nada disso libera push nem as autorizações da ressalva\./);
+    // A pergunta nova do agente continua trocando a label.
+    const ask = step(4)
+      .split('\n')
+      .find((l) => l.startsWith('- **Falta informação, o escopo é maior/diferente'));
+    assert.match(ask, /troque `ready-for-agent` → `needs-info`/);
+  });
+
+  it('agent-blocked também cobre a dúvida que só o dono resolve (#542)', () => {
+    assert.match(
+      triage,
+      /^- `agent-blocked` — o agente fez \*\*3 execuções sem avanço\*\* na issue, ou parou numa dúvida que só o dono resolve sem poder tirar `ready-for-agent` \(#542\)\. Sai da fila até um humano olhar/m
+    );
+  });
+
+  it('a ressalva das autorizações só em comentário (#247, #297) está nos três lugares', () => {
+    assert.ok(rule.includes(reservation), 'roteiro remoto');
+    assert.ok(understand?.includes(reservation), 'roteiro local');
+    assert.ok(backToQueue?.includes(reservation), 'triage-labels.md');
+  });
+
+  it('local: o item 1.4 traz a regra, a consulta da edição e o caminho sem o dono', () => {
+    assert.ok(understand, 'item 4 do roteiro local');
+    assert.match(understand, /\*\*Vale a decisão mais recente do dono\*\* \(#542\)/);
+    assert.match(
+      understand,
+      /`gh api graphql -f query='query\{repository\(owner:"igorbeduin",name:"gabi\.archive"\)\{issue\(number:N\)\{lastEditedAt userContentEdits\(last:20\)\{nodes\{editedAt\}\}\}\}\}'`/
+    );
+    assert.match(
+      understand,
+      /\(o `editor` também é sempre a conta do dono; o corpo só vale em issue de `author_association` `OWNER`, #181\)/
+    );
+    assert.match(
+      understand,
+      /o `actor` é sempre a conta do dono, e quem pôs se deduz pelo horário/
+    );
+    assert.match(
+      understand,
+      /na dúvida, pergunte ao dono no chat; sem o dono, não troque a label: faça como no roteiro remoto \(`<!-- agent-note -->` com a pergunta, `agent-blocked`, tire `agent-wip`\) e registre a pergunta no status do lote \(item 10\)/
+    );
+    assert.doesNotMatch(understand, /editor\{login\}|pule a issue/);
+    // O item 2 do local não manda essa volta para needs-info.
+    assert.match(
+      local,
+      /^- Decisão de produto, de escopo ou de desenho que a issue não resolve: [^\n]*`needs-info` como no roteiro remoto \(fora a volta apoiada em comentário antigo do dono, item 1\.4, #542\)\./m
+    );
+  });
+
+  it('AGENTS.md e triage-labels.md apontam para a regra', () => {
+    assert.match(
+      agents,
+      /Se a volta a `needs-info` se apoia num comentário antigo do dono, vale antes a decisão mais recente dele \(#542, roteiro `\/work-next-issue`, passo 4\)\./
+    );
+    assert.match(backToQueue, /vale a decisão mais recente do dono[^\n]*\(#542\)/);
+  });
+});

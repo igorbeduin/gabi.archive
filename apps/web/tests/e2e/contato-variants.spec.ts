@@ -559,10 +559,11 @@ test.describe('rótulos dos contatos vindos do admin (#714)', () => {
 });
 
 /**
- * #714 — o limite do rótulo subiu para `CONTACT_SITE_LABEL_MAX` (12), para caber "@s2gabriela", e o
- * de contatos baixou para `CONTACT_LINKS_MAX` (7). Com o máximo de contatos e rótulos no limite,
- * de texto real, em todas as posições: nenhum rótulo cortado, nada encosta, tudo dentro da tela e a
- * letra no piso de 70 % ou acima, nas telas da #712. Registra a letra de cada posição.
+ * #714 — o limite do rótulo subiu para 12 (14 desde a #779, no teste seguinte), para caber o
+ * Instagram pessoal ("@s2gabbriela"), e o de contatos baixou para `CONTACT_LINKS_MAX` (7). Com o
+ * máximo de contatos e rótulos no limite, de texto real, em todas as posições: nenhum rótulo
+ * cortado, nada encosta, tudo dentro da tela e a letra no piso de 70 % ou acima, nas telas da #712.
+ * Registra a letra de cada posição.
  */
 // Rótulos reais, e os 12 caracteres só de letras largas (#745): a largura vem do glifo da Archivo
 // Narrow, não de uma média por caractere.
@@ -613,6 +614,134 @@ test.describe('/contato com o máximo de contatos e rótulos de 12 caracteres (#
         });
       }
     }
+  }
+});
+
+/**
+ * #779 — o limite do rótulo subiu para 14 caracteres, para caber o @ do estúdio ("@s2studio_____",
+ * com 5 sublinhados). Com o máximo de contatos e todos os rótulos com até 14 caracteres (os reais,
+ * com o pessoal "@s2gabbriela", e o pior caso de letras largas, #745), nas telas da #714 e mais
+ * 1920 × 1080, 375 × 812 e 360 × 640: nada encosta, nenhum rótulo é cortado, a letra fica no piso
+ * de 70 % ou acima (no quadro; nas listas do celular a letra não diminui por rótulo) e a página não
+ * rola para o lado. Os 14 ficam escritos aqui, e não pelo `CONTACT_SITE_LABEL_MAX`, para o teste
+ * falhar com o limite de antes.
+ */
+const LABELS_AT_779_LIMIT = ['@s2studio_____', '@s2gabbriela', 'W'.repeat(14), 'M'.repeat(14)];
+const VIEWPORTS_779 = [
+  { width: 1920, height: 1080 },
+  { width: 375, height: 812 },
+  { width: 360, height: 640 },
+  ...CLIP_VIEWPORTS,
+];
+
+test.describe('/contato com o máximo de contatos e rótulos de 14 caracteres (#779)', () => {
+  for (const path of ['/contato', '/en/contato']) {
+    for (const viewport of VIEWPORTS_779) {
+      for (const label of LABELS_AT_779_LIMIT) {
+        test(`${path} em ${viewport.width} × ${viewport.height}, ${CONTACT_LINKS_MAX} links "${label}": inteiros, sem encostar e sem rolar para o lado`, async ({
+          page,
+        }, testInfo) => {
+          expect([...label].length).toBeLessThanOrEqual(14);
+          // Falha conhecida, aceita pelo dono por ora (09/12/2026, #779: valem só os links reais,
+          // que passam aqui; repensar se entrarem links novos). A 360 × 640, 7 rótulos só de letras
+          // largas empurram o título para cima, sobre a flor do menu. Já falhava com 12 "W" antes
+          // da #779 (título 10 px dentro da flor; com 14 "W", 24 px); 12 "M" passava e 14 "M" não.
+          test.fail(
+            viewport.width === 360 && viewport.height === 640 && /^[WM]+$/.test(label),
+            'título sobre a flor do menu com 7 rótulos largos a 360 × 640 (#779)'
+          );
+          await page.setViewportSize(viewport);
+          await gotoContato(page, path, CONTACT_LINKS_MAX, label, [], true);
+          await expect(page.locator('.contato-card__label')).toHaveText(
+            Array(CONTACT_LINKS_MAX).fill(label)
+          );
+          const letters = await labelLetters(page);
+          const { title, links } = await contactGeometry(page);
+          expect(links).toHaveLength(CONTACT_LINKS_MAX);
+          testInfo.annotations.push({
+            type: 'letra',
+            description: JSON.stringify(letters.map((l) => Math.round(l.letter * 1000) / 1000)),
+          });
+          const shapes = [
+            { name: 'flor do menu', quad: await flowerQuad(page) },
+            { name: 'título', quad: title.quad },
+            ...links.map((link, i) => ({ name: `link ${i + 1}`, quad: link.quad })),
+          ];
+          expectApart(shapes);
+          for (const shape of shapes.slice(1)) {
+            expectInside(shape.quad, viewport, shape.name);
+          }
+          expectReadable(letters, `${CONTACT_LINKS_MAX} links "${label}"`);
+          expectApart(
+            links.map((link, i) => ({ name: `área de clique ${i + 1}`, quad: link.hitQuad }))
+          );
+          const sideways = await page.evaluate(() => {
+            const doc = document.documentElement;
+            const card = document.querySelector('.contato-card') as HTMLElement;
+            window.scrollBy(200, 0);
+            card.scrollBy(200, 0);
+            return {
+              docOverflow: doc.scrollWidth - doc.clientWidth,
+              scrollX: window.scrollX,
+              cardScrollLeft: card.scrollLeft,
+            };
+          });
+          expect(sideways, 'sem rolagem lateral').toEqual({
+            docOverflow: 0,
+            scrollX: 0,
+            cardScrollLeft: 0,
+          });
+        });
+      }
+    }
+  }
+});
+
+/**
+ * #779 com a #776 — no celular mais estreito (320 × 568), com o máximo de contatos e 14 "W" em
+ * todos os rótulos, a caixinha do e-mail aberta fica dentro da lista e da tela, e a página não rola
+ * para o lado.
+ */
+test('/contato em 320 × 568 com 14 "W" em todos os rótulos: a caixinha aberta dentro da lista (#779, #776)', async ({
+  page,
+}) => {
+  const label = 'W'.repeat(14);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await gotoContato(page, '/contato', CONTACT_LINKS_MAX, label, [], true);
+  await expect(page.locator('.contato-card__label')).toHaveText(
+    Array(CONTACT_LINKS_MAX).fill(label)
+  );
+  await page.locator('[data-contact-link="email"]').click();
+  const box = page.locator('[data-contact-email-box]');
+  await expect(box).toBeVisible();
+  await nextFrames(page);
+  const m = await box.evaluate((node) => {
+    const el = node as HTMLElement;
+    const list = el.closest('.contato-card__links') as HTMLElement;
+    const card = el.closest('.contato-card') as HTMLElement;
+    const doc = document.scrollingElement as HTMLElement;
+    window.scrollBy(200, 0);
+    card.scrollBy(200, 0);
+    return {
+      box: el.getBoundingClientRect().toJSON() as DOMRect,
+      list: list.getBoundingClientRect().toJSON() as DOMRect,
+      docOverflow: doc.scrollWidth - doc.clientWidth,
+      scrollX: window.scrollX,
+      cardScrollLeft: card.scrollLeft,
+    };
+  });
+  expect(m.box.left, 'dentro da lista à esquerda').toBeGreaterThanOrEqual(m.list.left - 1);
+  expect(m.box.right, 'dentro da lista à direita').toBeLessThanOrEqual(m.list.right + 1);
+  expect(m.box.left, 'dentro da tela').toBeGreaterThanOrEqual(0);
+  expect(m.box.right, 'dentro da tela').toBeLessThanOrEqual(320);
+  expect(m.box.top, 'dentro da tela').toBeGreaterThanOrEqual(-0.5);
+  expect(m.box.bottom, 'dentro da tela').toBeLessThanOrEqual(568.5);
+  expect(
+    { docOverflow: m.docOverflow, scrollX: m.scrollX, cardScrollLeft: m.cardScrollLeft },
+    'sem rolagem lateral'
+  ).toEqual({ docOverflow: 0, scrollX: 0, cardScrollLeft: 0 });
+  for (const letter of await labelLetters(page)) {
+    expect(letter.whole, `${letter.text} inteiro`).toBe(true);
   }
 });
 

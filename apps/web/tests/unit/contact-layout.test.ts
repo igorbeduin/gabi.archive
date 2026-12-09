@@ -201,14 +201,19 @@ describe('limites do admin (#630)', () => {
     expect(labelFit('x'.repeat(9), shortest)).toBe(1);
   });
 
-  it('com o máximo de contatos, um rótulo no limite não tem a letra reduzida (#630, #714)', () => {
-    expect([CONTACT_LINKS_MAX, CONTACT_SITE_LABEL_MAX]).toEqual([7, 12]);
+  it('com o máximo de contatos, um rótulo no limite não tem a letra reduzida (#630, #714, #779)', () => {
+    expect([CONTACT_LINKS_MAX, CONTACT_SITE_LABEL_MAX]).toEqual([7, 14]);
     const { scale, links } = contactLinksLayout(CONTACT_LINKS_MAX);
     // A letra do rótulo é `scale · labelFit`: com o fator 1, fica na escala da lista, acima do piso.
     expect(scale).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
     // Com 7 links a diagonal não encurta nenhuma vaga.
     expect(links.every((link) => link.labelMax === LABEL_MAX)).toBe(true);
-    for (const label of ['x'.repeat(CONTACT_SITE_LABEL_MAX), '@s2gabriela']) {
+    for (const label of [
+      'x'.repeat(CONTACT_SITE_LABEL_MAX),
+      '@s2gabriela',
+      '@s2gabbriela',
+      '@s2studio_____',
+    ]) {
       for (const [i, link] of links.entries()) {
         expect(labelFit(label, link.labelMax), `link ${i + 1}: ${label}`).toBe(1);
       }
@@ -256,7 +261,8 @@ describe('rótulos de letras largas (#745)', () => {
     // Emoji: 1,3 em cada (a fonte de emoji é mais larga que a letra); junções e seletores, 0.
     expect(labelWidth('🌸')).toBeCloseTo(1.3 - 0.075, 6);
     expect(labelWidth('👩‍🎨')).toBeGreaterThan(2 * 1.3 - 4 * 0.075 - 1e-6);
-    // 12 emoji passam da largura de 12 "W": diminuem a própria letra, não somem com reticências.
+    // Emoji no limite passam da largura de outros tantos "W": diminuem a própria letra, não somem
+    // com reticências.
     const emoji = '🌸'.repeat(CONTACT_SITE_LABEL_MAX);
     expect(labelWidth(emoji)).toBeGreaterThan(labelWidth(WIDE[0]));
     const fit = labelFit(emoji, LABEL_WIDE_MAX);
@@ -297,6 +303,85 @@ describe('rótulos de letras largas (#745)', () => {
       Array(CONTACT_LINKS_MAX).fill('x'.repeat(CONTACT_SITE_LABEL_MAX))
     );
     expect(Math.max(...wide)).toBeGreaterThan(Math.max(...plain));
+  });
+});
+
+/**
+ * #779 — o limite subiu de 12 para 14 caracteres, para caber "@s2studio_____". Os 14 ficam escritos
+ * aqui, e não pelo `CONTACT_SITE_LABEL_MAX`, para o teste falhar com o limite de antes: com 12, a
+ * composição conta com a largura de 12 "W" (`LABEL_WIDE_MAX`), e 14 letras largas perdem letra.
+ */
+describe('rótulos de 14 caracteres (#779)', () => {
+  const LABELS = ['@s2studio_____', 'W'.repeat(14), 'M'.repeat(14), '@s2gabbriela'];
+
+  it('o limite de caracteres é 14', () => {
+    expect(CONTACT_SITE_LABEL_MAX).toBe(14);
+    expect(LABELS.map(labelLength)).toEqual([14, 14, 14, 12]);
+    expect(LABEL_WIDE_MAX).toBe(Math.ceil(labelWidth('W'.repeat(14)) * LABEL_FONT_SIZE));
+  });
+
+  for (const label of LABELS) {
+    it(`com ${CONTACT_LINKS_MAX} links "${label}": letra ≥ 70 %, sem redução e nada encosta`, () => {
+      const layout = contactLinksLayout(CONTACT_LINKS_MAX, Array(CONTACT_LINKS_MAX).fill(label));
+      expect(layout.scale).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+      for (const [i, link] of layout.links.entries()) {
+        const fit = labelFit(label, link.labelMax);
+        expect(fit, `link ${i + 1}`).toBe(1);
+        expect(layout.scale * fit, `letra do link ${i + 1}`).toBeGreaterThanOrEqual(
+          MIN_LINKS_SCALE
+        );
+        expect(link.labelMax * 1.03, `vaga do link ${i + 1}`).toBeGreaterThanOrEqual(
+          labelWidth(label) * LABEL_FONT_SIZE
+        );
+      }
+      for (const distance of closestDistances(layout)) {
+        expect(distance).toBeGreaterThanOrEqual(bandHeight(layout.scale) - 0.3);
+      }
+    });
+  }
+});
+
+/**
+ * #779 (revisão) — o piso de 70 % com qualquer quantidade de links, de 1 a `CONTACT_LINKS_MAX`,
+ * com o rótulo de 14 caracteres largos só no 1º link ou em todos. Hoje falha: o 1º link, o mais à
+ * direita da diagonal, tem a vaga limitada pela borda direita do quadro (`toEdge`, 379 px na
+ * escala 1), e 14 "W" ali caem para 64,0 % com 2 a 5 links (14 "%": 68,4 %). Com 12 "W" o pior
+ * caso era 74,7 %. Os rótulos reais ficam acima ("WOMEN WHO MAKE": 81,0 %). Fica como `it.fails`
+ * por decisão do dono (09/12/2026, #779): por ora valem só os links reais, e o caso volta a ser
+ * pensado se entrarem links novos. Se o piso passar a valer, o `it.fails` acusa e vira `it`.
+ */
+describe('piso de 70 % com 1 a 7 links e 14 caracteres largos (#779)', () => {
+  const LABELS = ['W', 'M', '%'].map((char) => char.repeat(14));
+
+  const lowestLetter = (label: string) => {
+    let lowest = Number.POSITIVE_INFINITY;
+    for (let count = 1; count <= CONTACT_LINKS_MAX; count++) {
+      for (const everywhere of [false, true]) {
+        const labels = Array.from({ length: count }, (_, i) =>
+          everywhere || i === 0 ? label : 'Email'
+        );
+        const { scale, links } = contactLinksLayout(count, labels);
+        for (const [i, link] of links.entries()) {
+          if (labels[i] === label) {
+            lowest = Math.min(lowest, scale * labelFit(label, link.labelMax));
+          }
+        }
+      }
+    }
+    return lowest;
+  };
+
+  it.fails('a letra de cada rótulo fica em 70 % ou acima, com qualquer quantidade de links', () => {
+    for (const label of LABELS) {
+      expect(lowestLetter(label), label).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+    }
+  });
+
+  it('a medida de hoje, para a decisão: 14 "W" e 14 "%" no 1º link com 2 a 5 links', () => {
+    expect(lowestLetter('W'.repeat(14))).toBeCloseTo(0.64, 2);
+    expect(lowestLetter('%'.repeat(14))).toBeCloseTo(0.684, 2);
+    expect(lowestLetter('M'.repeat(14))).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
+    expect(lowestLetter('W'.repeat(12))).toBeGreaterThanOrEqual(MIN_LINKS_SCALE);
   });
 });
 

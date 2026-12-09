@@ -337,18 +337,20 @@ export const labelWidth = (label: string) =>
 
 /**
  * Maior largura de rótulo com que a composição conta, em px do quadro na letra do PDF: a de
- * `CONTACT_SITE_LABEL_MAX` (#714) letras "W", a mais larga das letras comuns. Símbolos e pontuação
- * podem ser mais largos ("@", "—", "…", "Æ"): 12 "@" medem 522 px, e o `labelFit` reduz a letra
- * desse rótulo para 0,878; um rótulo de antes do limite, maior, também diminui só a própria letra.
+ * `CONTACT_SITE_LABEL_MAX` (#714; 14 desde a #779) letras "W", a mais larga das letras comuns.
+ * Símbolos e pontuação podem ser mais largos ("@", "—", "…", "Æ"): 14 "@" medem 610 px, e o
+ * `labelFit` reduz a letra desse rótulo para 0,878; um rótulo de antes do limite, maior, também
+ * diminui só a própria letra.
  */
 export const LABEL_WIDE_MAX = Math.ceil(
   labelWidth('W'.repeat(CONTACT_SITE_LABEL_MAX)) * LABEL_FONT_SIZE
 );
 /**
  * Quanto a largura medida pode passar do `labelMax` sem a letra diminuir (ver `labelFit`). Até
- * `LABEL_WIDE_MAX` (483 px), 3 % são até 14,5 px a mais de rótulo; com os giros de +5,9° e −7,5°, a
- * distância vertical até o vizinho muda no máximo 14,5 · (tan 7,5° + tan 5,9°) ≈ 3,4 px, abaixo dos
- * 12 px de `LINK_CLEARANCE`. O CSS só corta com reticências 8 % depois do `labelMax`.
+ * `LABEL_WIDE_MAX` (563 px desde a #779), 3 % são até 16,9 px a mais de rótulo; com os giros de
+ * +5,9° e −7,5°, a distância vertical até o vizinho muda no máximo 16,9 · (tan 7,5° + tan 5,9°) ≈
+ * 4,0 px, abaixo dos 12 px de `LINK_CLEARANCE`. O CSS só corta com reticências 8 % depois do
+ * `labelMax`.
  */
 const LABEL_FIT_TOLERANCE = 1.03;
 /** Menor fator da letra de um rótulo longo; além disso, o rótulo é cortado com reticências. */
@@ -357,9 +359,13 @@ export const MIN_LABEL_FIT = 0.4;
 /**
  * Fator da letra de um rótulo para caber em `labelMax` (px do quadro na letra do PDF), pela
  * largura medida pelos glifos (`labelWidth`, #745). O admin limita todo rótulo de contato
- * (`CONTACT_SITE_LABEL_MAX` do `@gabi/catalog`, #630, #714) para a letra não cair abaixo do piso com o máximo de links, mas um
- * `site.json` de antes do limite pode ter um maior. O CSS ainda limita a largura e corta com
- * reticências, se a medida errar para menos (um caractere fora da tabela de glifos).
+ * (`CONTACT_SITE_LABEL_MAX` do `@gabi/catalog`, #630, #714; 14 desde a #779) para a letra não cair
+ * abaixo do piso com o máximo de links, mas um `site.json` de antes do limite pode ter um maior.
+ * Exceção medida na #779: a vaga do 1º link, o mais à direita, é limitada pela borda direita do
+ * quadro (`toEdge`, 379 px na escala 1), e 14 letras largas só nele ficam abaixo do piso (14 "W":
+ * 64,0 % com 2 a 5 links). O dono aceitou por ora (09/12/2026): os links reais ficam acima do
+ * piso, e o caso volta a ser pensado se entrarem links novos. O CSS ainda limita a largura e corta
+ * com reticências, se a medida errar para menos (um caractere fora da tabela de glifos).
  */
 export function labelFit(label: string, labelMax: number): number {
   const estimate = labelWidth(label) * LABEL_FONT_SIZE;

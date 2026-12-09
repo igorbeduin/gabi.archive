@@ -626,24 +626,37 @@ describe('rótulos dos Instagrams e do e-mail (#714)', () => {
     );
   });
 
-  it('o limite é 12 (#714): "@s2gabriela" passa e 13 caracteres não, em PT, EN e no site', () => {
-    expect(CONTACT_SITE_LABEL_MAX).toBe(12);
+  it('o limite é 14 (#779): "@s2studio_____" passa e 15 caracteres não, em PT, EN e no site', () => {
+    expect(CONTACT_SITE_LABEL_MAX).toBe(14);
     const config = fixture();
-    setLocalizedField(config, 'contact.instagramLabel', 'pt', '@s2gabriela');
-    setLocalizedField(config, 'contact.instagramLabel', 'en', '@s2gabriela');
-    setContactField(config, 'sites.0.label', 'W'.repeat(12));
+    // O @ real do Instagram do estúdio, com 5 sublinhados, e o pessoal (12, com dois "b").
+    setLocalizedField(config, 'contact.studioInstagramLabel', 'pt', '@s2studio_____');
+    setLocalizedField(config, 'contact.studioInstagramLabel', 'en', '@s2studio_____');
+    setLocalizedField(config, 'contact.instagramLabel', 'pt', '@s2gabbriela');
+    setContactField(config, 'sites.0.label', 'W'.repeat(14));
     expect(siteSaveBlocker(config)).toBeNull();
-    setLocalizedField(config, 'contact.instagramLabel', 'en', 'a'.repeat(13));
-    expect(siteSaveBlocker(config)).toBe(contactLabelLimitMessage('contact.instagramLabel'));
-    setLocalizedField(config, 'contact.instagramLabel', 'en', '');
-    setContactField(config, 'sites.0.label', 'a'.repeat(13));
+    setLocalizedField(config, 'contact.studioInstagramLabel', 'en', '@s2studio______');
+    expect(siteSaveBlocker(config)).toBe(contactLabelLimitMessage('contact.studioInstagramLabel'));
+    expect(contactLabelLimitMessage('contact.studioInstagramLabel')).toContain(
+      'passa de 14 caracteres'
+    );
+    setLocalizedField(config, 'contact.studioInstagramLabel', 'en', '');
+    setContactField(config, 'sites.0.label', 'a'.repeat(15));
     expect(siteSaveBlocker(config)).toBe(siteLabelLimitMessage(0));
+    expect(siteLabelLimitMessage(0)).toContain('passa de 14 caracteres');
   });
 
   it('conta o rótulo como o site: sem as pontas e com o acento composto como um caractere', () => {
+    // No limite: 14 caracteres em NFC, 15 pontos de código em NFD (recusado sem a normalização).
+    const nfd = 'Portfo\u0301lio Gabi';
+    expect([...nfd]).toHaveLength(CONTACT_SITE_LABEL_MAX + 1);
+    expect(siteLabelLength(nfd)).toBe(CONTACT_SITE_LABEL_MAX);
     const config = fixture();
-    setLocalizedField(config, 'contact.emailLabel', 'pt', `  Portfo\u0301lio  `);
+    setLocalizedField(config, 'contact.emailLabel', 'pt', `  ${nfd}  `);
     expect(siteSaveBlocker(config)).toBeNull();
+    // Um caractere a mais passa do limite.
+    setLocalizedField(config, 'contact.emailLabel', 'pt', `  ${nfd}!  `);
+    expect(siteSaveBlocker(config)).toBe(contactLabelLimitMessage('contact.emailLabel'));
   });
 
   it('escapa o rótulo hostil nos dois idiomas', () => {

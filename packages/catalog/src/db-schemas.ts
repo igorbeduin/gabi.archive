@@ -160,17 +160,24 @@ export const CONTACT_LINKS_MAX = 7;
  * Máximo de caracteres de todo rótulo de contato, contados como o site os conta (`labelFit` de
  * `apps/web/src/lib/contact-layout.ts`, por caractere Unicode): o de cada site (#630) e os
  * editáveis dos Instagrams e do e-mail (#714), em PT e EN. Era 9, o maior que cabia nas posições
- * que a diagonal encurta com 9 links; o dono o subiu para 12 em 04/12/2026 (#714), para caber
- * "@s2gabriela", junto com o máximo de 7 links (`CONTACT_LINKS_MAX`). Com 7 links, rótulos reais de
- * 12 caracteres ("@s2gabriela", "Portfólio de", "MAMÃE ESTUDI") ficam inteiros, sem encostar e sem
- * redução por rótulo (a letra é a da lista, 78,8 % da do PDF no quadro), em todas as telas do E2E.
- * O admin avisa e recusa o save acima dele; o schema não o impõe, pelo mesmo motivo do limite acima.
+ * que a diagonal encurta com 9 links; o dono o subiu para 12 em 04/12/2026 (#714), para caber o
+ * Instagram pessoal, "@s2gabbriela", junto com o máximo de 7 links (`CONTACT_LINKS_MAX`), e para
+ * 14 em 08/12/2026 (#779), para caber o do estúdio, "@s2studio_____" (com 5 sublinhados). Com 7
+ * links, os rótulos reais de até 14 caracteres ("@s2studio_____", "@s2gabbriela", "MOMENTO
+ * DESIGN", "MAMÃE ESTUDIOS", "WOMEN WHO MAKE") ficam inteiros e sem encostar, com a letra entre
+ * 81,0 % e 83,2 % da do PDF no quadro, em todas as telas do E2E; com 2 a 6 links, entre 89,9 % e
+ * 100 %. O admin avisa e recusa o save acima dele; o schema não o impõe, pelo mesmo motivo do
+ * limite acima.
  *
  * Letras largas (#745): o layout mede cada rótulo pelos glifos da Archivo Narrow (`labelWidth` de
- * `apps/web/src/lib/contact-layout.ts`), e 12 "W" ou 12 "M" com 7 links também ficam inteiros, sem
- * encostar e com a letra no piso de 70 % ou acima.
+ * `apps/web/src/lib/contact-layout.ts`). Com 7 links todos com 14 "W", 14 "M" ou 14 "%", tudo fica
+ * inteiro, sem encostar e com a letra no piso de 70 % ou acima (14 "W": 70,9 %, medido em
+ * 08/12/2026). Com 2 a 6 links, ou com o rótulo largo só no 1º link, a letra desse rótulo cai até
+ * 64,0 % (14 "W"; 14 "%": 68,4 %; 14 "M" fica em 73,6 %), porque a vaga do 1º link é limitada pela
+ * borda direita do quadro. Decisão do dono (09/12/2026, #779): por ora valem só os links reais,
+ * que ficam acima do piso; se entrarem links novos, o caso das letras largas volta a ser pensado.
  */
-export const CONTACT_SITE_LABEL_MAX = 12;
+export const CONTACT_SITE_LABEL_MAX = 14;
 
 /**
  * Rótulo editável de um Instagram ou do e-mail na `/contato` (#714), em PT e EN (ADR 013). Ausente

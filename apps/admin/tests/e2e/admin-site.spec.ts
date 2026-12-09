@@ -618,8 +618,10 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     // `/en/contato` com `{ pt: '@s2gabi' }` mostrando "@s2gabi" é o E2E #714 do site.
     await field('instagramLabel-en').fill('   ');
     await field('studioInstagramLabel-en').fill('');
-    // Sem as pontas e em NFC: o "o" + acento composto vira "ó", e o rótulo fica com 12 caracteres.
-    const nfd = '  Portfo\u0301lio de  ';
+    // Sem as pontas e em NFC: o "o" + acento composto vira "ó", e o rótulo fica com 14 caracteres,
+    // no limite (15 em NFD, que seria recusado sem a normalização).
+    const nfd = '  Portfo\u0301lio Gabi  ';
+    expect([...nfd.trim()]).toHaveLength(CONTACT_SITE_LABEL_MAX + 1);
     await field('archiveInstagramLabel').fill(nfd);
     await expect(contact.locator('[data-contact-label-limit]')).toHaveCount(0);
     await expect(save).toHaveText(/4/);
@@ -629,15 +631,54 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     expect(calls.puts[0]?.body.contact).toEqual({
       ...site.contact,
       instagramLabel: '@s2gabi',
-      archiveInstagramLabel: 'Portfólio de',
+      archiveInstagramLabel: 'Portfólio Gabi',
       studioInstagramLabel: { pt: 'Estúdio' },
       emailLabel: { pt: '', en: 'Mail' },
     });
     expect(calls.puts[0]?.body.about).toEqual(site.about);
     const saved = calls.puts[0]?.body.contact as { archiveInstagramLabel?: string } | undefined;
     const archiveLabel = saved?.archiveInstagramLabel;
-    expect(archiveLabel).toBe('Portfólio de'.normalize('NFC'));
+    expect(archiveLabel).toBe('Portfólio Gabi'.normalize('NFC'));
     expect([...(archiveLabel ?? '')]).toHaveLength(CONTACT_SITE_LABEL_MAX);
+  });
+
+  test('o @ do estúdio com 14 caracteres entra e 15 são recusados (#779)', async ({
+    page,
+  }, testInfo) => {
+    const calls = await mockSiteApi(page);
+    await page.goto('/admin/site');
+    const contact = page.locator('[data-section="contact"]');
+    const save = page.locator('[data-action="save"]');
+    const toast = page.locator('[data-toast]');
+    const studio = contact.locator('[data-field="contact.studioInstagramLabel"]');
+    const warning = contact.locator('[data-contact-label-limit="contact.studioInstagramLabel"]');
+    const limit =
+      'O rótulo de “Instagram do estúdio” passa de 14 caracteres: mais que isso não cabe na página Contato.';
+
+    // 15 caracteres: aviso no campo e save recusado, sem PUT.
+    await studio.fill('@s2studio______');
+    await expect(warning).toHaveText(limit);
+    await expect(studio).toHaveAttribute('aria-invalid', 'true');
+    await save.click();
+    await expect(toast).toHaveText(limit);
+    await expect(toast).toHaveAttribute('data-state', 'error');
+    expect(calls.puts).toHaveLength(0);
+
+    // O @ real, com 5 sublinhados (14 caracteres): sem aviso, e o save grava.
+    await studio.fill('@s2studio_____');
+    await expect(warning).toHaveCount(0);
+    await expect(studio).not.toHaveAttribute('aria-invalid', 'true');
+    await save.click();
+    await expect(toast).toContainText('Salvo no R2');
+    expect(calls.puts).toHaveLength(1);
+    const saved = calls.puts[0]?.body.contact as { studioInstagramLabel?: unknown } | undefined;
+    expect(saved?.studioInstagramLabel).toBe('@s2studio_____');
+    // O campo no meio da tela, longe da barra fixa do pé.
+    await studio.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await testInfo.attach('admin-s2studio', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('refuses a save from a stale tab', async ({ page }) => {

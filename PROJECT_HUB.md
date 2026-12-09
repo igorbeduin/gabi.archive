@@ -32,7 +32,7 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. O projeto �
 | :--- | :--- | :--- |
 | **Monorepo / Core** | npm workspaces | Node.js >= 22.22.0 (`.node-version`: `24.18.0`) |
 | **Framework Web** | Astro 7.4 | SSR edge no Cloudflare Workers (`@astrojs/cloudflare`), View Transitions |
-| **Painel Admin** | Astro + Pages Functions | CRUD de mídia, catálogos, `site.json`, `/admin/music`, `/admin/colagens` e `/admin/limpeza`; concorrência com ETags / `documentVersion`; limites editoriais (`ABOUT_CLIENTS_MAX = 42`, `CONTACT_LINKS_MAX = 7`, `CONTACT_SITE_LABEL_MAX = 12`, em `packages/catalog/src/db-schemas.ts`) |
+| **Painel Admin** | Astro + Pages Functions | CRUD de mídia, catálogos, `site.json`, `/admin/music`, `/admin/colagens` e `/admin/limpeza`; concorrência com ETags / `documentVersion`; limites editoriais (`ABOUT_CLIENTS_MAX = 42`, `CONTACT_LINKS_MAX = 7`, `CONTACT_SITE_LABEL_MAX = 14`, em `packages/catalog/src/db-schemas.ts`) |
 | **Estilos** | Sass/SCSS | Tokens em `packages/styles`; `@use '@gabi/styles' as *;` explícito no site (`apps/web`) e `additionalData` no admin |
 | **Animação** | GSAP 3.15 + Observer | Transições de viewport, hover com background player, lifecycle com cleanup |
 | **Storage & Banco** | Cloudflare R2 | Bucket `gabi-archive-media` (prefixo `catalogs/` e mídias otimizadas WebP/AVIF) |

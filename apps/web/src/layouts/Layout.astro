@@ -207,7 +207,8 @@ const colorStyle = siteColorStyle(siteDocument.colors);
     }
 
     // Da direita para a esquerda: música, idioma, casinha da Home (#707), voltar (e o selo do
-    // beta). A música escondida não ocupa lugar (#539): o idioma fica no canto.
+    // beta). Até a playlist chegar, a música guarda o lugar dela, invisível (#581); sem playlist,
+    // ela some sem ocupar lugar (#539) e o idioma fica no canto.
     .global-return {
         right: $gutter;
         display: flex;

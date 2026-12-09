@@ -5,8 +5,11 @@
  *
  * Fica na fileira com `transition:persist` do `Layout` (`.global-return`),
  * então inicializa uma vez e o áudio não reinicia ao trocar de rota. Lê a
- * playlist do R2 em runtime (`lib/music-player.ts`); sem faixas, ou com o R2
- * fora do ar, o controle continua escondido e o idioma passa a ocupar o canto.
+ * playlist do R2 em runtime (`lib/music-player.ts`), que o SSR não conhece:
+ * até ela chegar (`data-state="pending"`), o lugar do botão fica reservado e
+ * invisível, para o globo e o "voltar" não andarem quando ele aparece (#581).
+ * Sem faixas, com o R2 fora do ar ou sem o módulo do player, o controle some de
+ * vez e o idioma passa a ocupar o canto. Sem JS, o lugar fica reservado.
  *
  * Tocando, uma onda fica e a outra pisca; pausado ou esperando o gesto, um ×
  * no lugar das ondas. A palavra e o estado ("música off") continuam no DOM,
@@ -25,7 +28,7 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 <div
     class="music-player"
     data-music-player
-    data-state="hidden"
+    data-state="pending"
     data-label-play={t.play}
     data-label-pause={t.pause}
     data-label-waiting={t.waiting}
@@ -47,14 +50,18 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
 <script>
     import { scheduleEffect } from '../../../lib/defer-effect';
 
-    // O player fica escondido (`hidden` no SSR) até a playlist chegar; o módulo dele, com o leitor
-    // do banco, só é baixado depois da primeira pintura ou no primeiro gesto (#550).
+    // O player fica escondido (`hidden` no SSR, com o lugar reservado, #581) até a playlist chegar;
+    // o módulo dele, com o leitor do banco, só é baixado depois da primeira pintura ou no primeiro
+    // gesto (#550).
     const root = document.querySelector('[data-music-player]');
     if (root instanceof HTMLElement) {
         scheduleEffect(() => {
             void import('../../../lib/music-player').then(
                 ({ mountMusicPlayer }) => mountMusicPlayer(root),
-                () => undefined
+                // Sem o módulo, a música nunca aparece: o lugar reservado fecha (#581).
+                () => {
+                    root.dataset.state = 'hidden';
+                }
             );
         });
     }
@@ -67,9 +74,17 @@ const initialLabel = labelWithVisibleText(`${t.word} off`, t.play, locale);
         display: flex;
         pointer-events: auto;
 
-        // Escondido não ocupa lugar na fileira: o idioma fica no canto.
+        // Escondido de vez (sem playlist) não ocupa lugar na fileira: o idioma fica no canto.
         &[hidden] {
             display: none;
+        }
+
+        // Playlist ainda desconhecida (#581): o lugar fica reservado, com o tamanho do botão
+        // visível, para a fileira não andar quando ele aparece. Invisível, fora do Tab, do clique
+        // e da árvore de acessibilidade (`visibility`).
+        &[hidden][data-state='pending'] {
+            display: flex;
+            visibility: hidden;
         }
     }
 

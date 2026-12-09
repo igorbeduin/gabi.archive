@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expectMusicState, MUSIC_SHOWN } from './fixtures/corner';
+import { expectMusicState, MUSIC_READY_TIMEOUT, MUSIC_SHOWN } from './fixtures/corner';
 import { expect, type Page, test } from './fixtures/test';
 
 const SILENCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures/silence.mp3'));
@@ -48,6 +48,8 @@ async function gotoAndAwaitManifest(page: Page, path: string) {
   await page.goto(path);
   await (await manifest).finished();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  // Sai do `pending` (lugar reservado, #581) só quando o `start()` trata a resposta.
+  await expect(player(page)).not.toHaveAttribute('data-state', 'pending');
 }
 
 const player = (page: Page) => page.locator('[data-music-player]');
@@ -57,13 +59,55 @@ test.describe('Music player (#39)', () => {
   test('stays hidden when there is no playlist in R2', async ({ page }) => {
     await mockMusic(page, null);
     await gotoAndAwaitManifest(page, '/about');
-    await expect(player(page)).toBeHidden();
+    // O `toBeHidden` passaria também no `pending`, invisível mas com o lugar reservado (#581).
+    await expect(player(page)).toHaveAttribute('data-state', 'hidden');
+    await expect(player(page)).toHaveCSS('display', 'none');
   });
 
   test('stays hidden for an empty playlist', async ({ page }) => {
     await mockMusic(page, { ...MANIFEST, order: [], items: {} });
     await gotoAndAwaitManifest(page, '/about');
-    await expect(player(page)).toBeHidden();
+    await expect(player(page)).toHaveAttribute('data-state', 'hidden');
+    await expect(player(page)).toHaveCSS('display', 'none');
+  });
+
+  // #581: o lugar reservado (`pending`) nunca fica vazio para sempre.
+  test('skips a missing first track and leaves the reserved slot', async ({ page }) => {
+    await mockMusic(page, MANIFEST);
+    // Registrada depois, responde antes da do `mockMusic`: a 1ª faixa não existe no R2.
+    await page.route('**/music/lullaby.mp3*', (route) =>
+      route.fulfill({ status: 404, body: 'missing' })
+    );
+    await page.goto('/about');
+    // O Chromium do Playwright libera o autoplay: a 1ª faixa dá 404 e a 2ª toca. Com o autoplay
+    // bloqueado, o `play()` rejeitaria antes de carregar a 1ª (`preload = 'none'`), sem testar o pulo.
+    await expectMusicState(page, 'playing');
+    await expect(toggle(page)).toHaveAttribute('title', 'Kawaii 8bit');
+  });
+
+  test('shows the control paused when play() fails for another reason', async ({ page }) => {
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = () =>
+        Promise.reject(new DOMException('interrompido no teste', 'AbortError'));
+    });
+    await mockMusic(page, MANIFEST);
+    await page.goto('/about');
+    await expectMusicState(page, 'paused');
+    await expect(player(page)).toBeVisible();
+  });
+
+  test('closes the reserved slot when the player module fails to load', async ({ page }) => {
+    await mockMusic(page, MANIFEST);
+    await page.route('**/_astro/music-player.*.js', (route) => route.abort());
+    const chunk = page.waitForRequest('**/_astro/music-player.*.js');
+    await page.goto('/about');
+    // Um gesto adianta o `scheduleEffect` (#550), que pede o módulo.
+    await page.mouse.click(2, 600);
+    await chunk;
+    await expect(player(page)).toHaveAttribute('data-state', 'hidden', {
+      timeout: MUSIC_READY_TIMEOUT,
+    });
+    await expect(player(page)).toHaveCSS('display', 'none');
   });
 
   test('shows the control, plays on click and keeps playing across routes', async ({

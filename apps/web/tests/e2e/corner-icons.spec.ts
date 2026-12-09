@@ -26,7 +26,9 @@ async function open(page: Page, path: string, mode: MusicMode) {
     await page.goto(path);
     await (await manifest).finished();
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-    await expect(player(page)).toBeHidden();
+    // O `toBeHidden` passaria também no `pending` (lugar reservado, invisível, #581): a medida só
+    // vale depois de o player decidir esconder.
+    await expect(player(page)).toHaveAttribute('data-state', 'hidden');
   } else {
     await page.goto(path);
     await expectMusicState(page, mode);

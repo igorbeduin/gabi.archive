@@ -4,7 +4,9 @@
  * Efeito que não muda o que aparece na primeira dobra (trilha de pixels, tilt e giro no scroll,
  * chaveiro, música) não entra no caminho crítico: o script do componente só agenda, e o módulo do
  * efeito (com o GSAP) é baixado e iniciado depois que a página pintou. O estado de antes do efeito
- * é o do CSS (peças paradas, trilha vazia, player escondido), então nada pula quando ele começa.
+ * é o do CSS (peças paradas, trilha vazia, player escondido com o lugar reservado na fileira do
+ * canto, #581), então nada pula quando ele começa. A exceção é a página sem playlist: o player
+ * nunca aparece, e o lugar reservado se fecha quando a resposta do R2 diz que não há faixas.
  *
  * Ordem: o `load` da janela (já passado numa navegação do `ClientRouter`), um quadro pintado
  * (`requestAnimationFrame` e um `setTimeout` depois dele) e um `requestIdleCallback` com teto de

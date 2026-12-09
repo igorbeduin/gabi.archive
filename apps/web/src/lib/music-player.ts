@@ -106,6 +106,8 @@ export function mountMusicPlayer(root: HTMLElement): void {
   let queue: string[] = [];
   let index = 0;
   let manifest: MusicManifest | null = null;
+  // O DOM começa no `data-state="pending"` do SSR (lugar reservado no canto, #581); aqui dentro
+  // `hidden` também quer dizer "ainda sem decisão", até o `start()` chamar o `setState`.
   let state: MusicPlayerState = 'hidden';
   let failures = 0;
   /** Paused by a Showcase video with sound; resumes when that video stops. */
@@ -158,6 +160,11 @@ export function mountMusicPlayer(root: HTMLElement): void {
       if (err instanceof DOMException && err.name === 'NotAllowedError') {
         setState('waiting');
         armGesture();
+      } else if (root.dataset.state === 'pending') {
+        // Outra falha antes da 1ª decisão (`AbortError`, ou a de uma faixa que o `error` do áudio
+        // já trata): a playlist existe, então o controle aparece pausado, para o visitante tentar
+        // de novo, em vez de deixar o lugar reservado vazio para sempre (#581).
+        setState('paused');
       }
       return false;
     }
@@ -213,7 +220,8 @@ export function mountMusicPlayer(root: HTMLElement): void {
       return;
     }
     advance();
-    if (state === 'playing') {
+    // `hidden` aqui é a 1ª tentativa (DOM ainda em `pending`, #581): a próxima faixa tenta tocar.
+    if (state === 'playing' || state === 'hidden') {
       void play();
     }
   });
@@ -277,7 +285,10 @@ export function mountMusicPlayer(root: HTMLElement): void {
     await play();
   }
 
-  setState('hidden');
+  // Até o `start()` decidir, o DOM fica no `data-state="pending"` do SSR: escondido, com o lugar
+  // reservado na fileira do canto (#581). Um `setState('hidden')` aqui soltaria o lugar, e a
+  // fileira andaria duas vezes.
+
   // Never compete with the first paint: start after load, when the main thread is idle.
   const begin = () => {
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => void })

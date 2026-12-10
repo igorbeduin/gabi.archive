@@ -595,7 +595,7 @@ test.describe('Colagens playground', () => {
     expect(reloaded.y).toBeCloseTo(before.y, 2);
   });
 
-  test('salvar imagem downloads the sheet as a 2000×3000 PNG with the pieces on it (#36)', {
+  test('salvar imagem downloads the 2000×3000 sheet as a PNG with the pieces on it (#36)', {
     tag: '@r2-media',
   }, async ({ page, isMobile }) => {
     test.skip(isMobile, 'desktop only until the mobile layout of #105');
@@ -629,9 +629,12 @@ test.describe('Colagens playground', () => {
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
-    expect([info.width, info.height]).toEqual([2000, 3000]);
-    const pixel = (x: number, y: number) => {
-      const i = (y * info.width + x) * 4;
+    // A folha é 2000×3000; acima dela, a faixa do alfinete (#798).
+    expect(info.width).toBe(2000);
+    const sheetTop = info.height - 3000;
+    expect(sheetTop).toBeGreaterThanOrEqual(0);
+    const pixel = (x: number, sheetY: number) => {
+      const i = ((sheetTop + sheetY) * info.width + x) * 4;
       return [data[i], data[i + 1], data[i + 2], data[i + 3]];
     };
     // Canto arredondado recortado (transparente); folha branca perto da borda.
@@ -641,5 +644,68 @@ test.describe('Colagens playground', () => {
     const [r, g, b] = pixel(1000, 1500);
     expect(b).toBeGreaterThan(r as number);
     expect([r, g, b]).not.toEqual([255, 255, 255]);
+  });
+
+  test('salvar imagem keeps the whole star pin above the sheet (#798)', {
+    tag: '@r2-media',
+  }, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'desktop only until the mobile layout of #105');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/colagens');
+    await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+    await page.reload();
+    // Na tela, o alfinete passa da borda de cima da folha.
+    const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+    const pin = (await page.locator('.colagens__pin').boundingBox()) as Box;
+    expect(pin.y).toBeLessThan(sheet.y);
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'salvar imagem' }).click();
+    const download = await downloadPromise;
+    const { default: sharp } = await import('sharp');
+    const { data, info } = await sharp(await download.path())
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    // A folha continua com 2000 de largura e 2:3; a faixa de cima é a altura a mais.
+    expect(info.width).toBe(2000);
+    const sheetTop = info.height - 3000;
+    expect(sheetTop).toBeGreaterThan(0);
+    // Faixa pequena: só o alfinete e uma margem, perto do tamanho de hoje.
+    expect(sheetTop).toBeLessThan(300);
+    const alpha = (x: number, y: number) => data[(y * info.width + x) * 4 + 3] as number;
+    const opaqueRows = (from: number, to: number) => {
+      const rows: number[] = [];
+      for (let y = from; y < to; y++) {
+        for (let x = 0; x < info.width; x++) {
+          if (alpha(x, y) > 0) {
+            rows.push(y);
+            break;
+          }
+        }
+      }
+      return rows;
+    };
+    // A primeira linha não transparente (o topo do alfinete) fica acima da folha, com uma margem
+    // transparente em cima: a estrelinha inteira, sem corte.
+    const rows = opaqueRows(0, sheetTop);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows[0]).toBeGreaterThan(0);
+    expect(rows[0]).toBeLessThan(sheetTop);
+    // O que está acima da folha é só o alfinete, no meio da largura (~890–1110 px): fora da faixa
+    // horizontal dele, as linhas da faixa são transparentes.
+    let opaqueOutside = 0;
+    for (let y = 0; y < sheetTop; y++) {
+      for (let x = 0; x < info.width; x++) {
+        if ((x < 800 || x > 1200) && alpha(x, y) > 0) {
+          opaqueOutside++;
+        }
+      }
+    }
+    expect(opaqueOutside).toBe(0);
+    // A folha: cantos arredondados transparentes, branca perto da borda de baixo.
+    expect(alpha(2, sheetTop + 2)).toBe(0);
+    const i = ((info.height - 100) * info.width + 1000) * 4;
+    expect([data[i], data[i + 1], data[i + 2], data[i + 3]]).toEqual([255, 255, 255, 255]);
   });
 });

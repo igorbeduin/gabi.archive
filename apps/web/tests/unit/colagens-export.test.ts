@@ -7,7 +7,10 @@ import {
   EXPORT_WIDTH,
   type ExportContext,
   type ExportPlan,
+  exportCanvasSize,
   exportFileName,
+  MAX_TOP,
+  PIN_MARGIN,
   planFromDom,
   renderExportPng,
 } from '../../src/components/pages-content/Colagens/colagens-export';
@@ -42,6 +45,9 @@ function recordingContext() {
 
 const plan: ExportPlan = {
   radius: 0.07,
+  // `top: 0` com o alfinete em y −0,03 só serve aos testes da #36 (desenho na folha, sem faixa):
+  // os da #798 usam o `pinned`, com a faixa que o `planFromDom` mediria.
+  top: 0,
   layers: [
     // Alfinete (camada da folha), depois as peças de baixo para cima.
     {
@@ -50,6 +56,7 @@ const plan: ExportPlan = {
       image: { x: 0.45, y: -0.03, width: 0.1, height: 0.06 },
       rotation: 0,
       scale: 1,
+      unclipped: true,
     },
     {
       src: 'baixo',
@@ -112,10 +119,122 @@ describe('drawExport (#36)', () => {
   });
 });
 
+describe('alfinete acima da folha (#798)', () => {
+  // O alfinete pendurado: 0.03 da altura da folha acima da borda de cima (90 px de 3000).
+  const top = 0.03 + PIN_MARGIN;
+  const pinned: ExportPlan = { ...plan, top };
+
+  it('a área salva sobe o bastante para caber a caixa inteira do alfinete', () => {
+    const size = exportCanvasSize(pinned);
+    expect(size.width).toBe(EXPORT_WIDTH);
+    // A folha continua 2000×3000; a faixa de cima é o que sobe.
+    expect(size.sheetTop).toBe(120);
+    expect(size.height).toBe(EXPORT_HEIGHT + 120);
+    const { ctx, calls } = recordingContext();
+    const images = new Map<string, CanvasImageSource>([
+      ['pin', 'PIN' as unknown as CanvasImageSource],
+      ['baixo', 'BAIXO' as unknown as CanvasImageSource],
+    ]);
+    drawExport(ctx, pinned, images);
+    // A folha desce para debaixo da faixa nova.
+    expect(calls[0]).toEqual(['save']);
+    expect(calls).toContainEqual(['translate', 0, 120]);
+    // Topo do alfinete no canvas: 120 + (-0.03 × 3000) = 30 px, dentro do canvas.
+    const i = calls.findIndex((c) => c[0] === 'drawImage' && c[1] === 'PIN');
+    const [cx, cy] = (calls[i - 3] ?? []).slice(1) as number[];
+    const [, , dx, dy, , dh] = calls[i] as number[];
+    expect(cx + (dx as number)).toBe(900);
+    const pinTop = 120 + (cy as number) + (dy as number);
+    expect(pinTop).toBe(30);
+    expect(pinTop).toBeGreaterThanOrEqual(0);
+    expect(dh).toBe(180);
+  });
+
+  it('a faixa tem teto: NaN, Infinity, negativo ou valor enorme não estouram o canvas', () => {
+    expect(exportCanvasSize({ top: Number.NaN })).toEqual({
+      width: 2000,
+      height: 3000,
+      sheetTop: 0,
+    });
+    expect(exportCanvasSize({ top: Number.POSITIVE_INFINITY })).toEqual({
+      width: 2000,
+      height: 3000,
+      sheetTop: 0,
+    });
+    expect(exportCanvasSize({ top: -0.5 }).sheetTop).toBe(0);
+    const huge = exportCanvasSize({ top: 1e9 });
+    expect(huge.sheetTop).toBe(Math.round(MAX_TOP * EXPORT_HEIGHT));
+    expect(huge.height).toBe(3600);
+  });
+
+  it('o alfinete fica fora do clip da folha; as peças continuam recortadas por ela', () => {
+    const { ctx, calls } = recordingContext();
+    const images = new Map<string, CanvasImageSource>([
+      ['pin', 'PIN' as unknown as CanvasImageSource],
+      ['baixo', 'BAIXO' as unknown as CanvasImageSource],
+      ['cima', 'CIMA' as unknown as CanvasImageSource],
+    ]);
+    drawExport(ctx, pinned, images);
+    // Profundidade de save/restore e clips ativos no momento de cada drawImage.
+    const clipsAt = new Map<string, number>();
+    const stack: number[] = [0];
+    for (const call of calls) {
+      if (call[0] === 'save') {
+        stack.push(stack[stack.length - 1] as number);
+      } else if (call[0] === 'restore') {
+        stack.pop();
+      } else if (call[0] === 'clip') {
+        stack[stack.length - 1] = (stack[stack.length - 1] as number) + 1;
+      } else if (call[0] === 'drawImage') {
+        clipsAt.set(String(call[1]), stack[stack.length - 1] as number);
+      }
+    }
+    expect(clipsAt.get('PIN')).toBe(0);
+    expect(clipsAt.get('BAIXO')).toBe(1);
+    expect(clipsAt.get('CIMA')).toBe(1);
+    // A ordem de hoje: alfinete na camada da folha, peças por cima.
+    expect(calls.filter((c) => c[0] === 'drawImage').map((c) => c[1])).toEqual([
+      'PIN',
+      'BAIXO',
+      'CIMA',
+    ]);
+    // O clip das peças é o retângulo arredondado da folha, sem a faixa nova.
+    expect(
+      calls
+        .filter((c) => c[0] === 'roundRect')
+        .every((c) => c.join() === 'roundRect,0,0,2000,3000,140')
+    ).toBe(true);
+  });
+
+  it('planFromDom mede a faixa pelo topo do alfinete, com margem; sem alfinete acima, nada sobe', () => {
+    function rect(x: number, y: number, w: number, h: number) {
+      return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h } as DOMRect;
+    }
+    const root = document.createElement('div');
+    const sheet = document.createElement('div');
+    sheet.dataset.colagensSheet = '';
+    sheet.getBoundingClientRect = () => rect(100, 100, 200, 300);
+    sheet.innerHTML = '<img class="colagens__pin" src="https://media.test/pin.png">';
+    const pin = sheet.querySelector('img') as HTMLImageElement;
+    // Topo do alfinete 9 px acima da folha: 0.03 da altura.
+    pin.getBoundingClientRect = () => rect(190, 91, 20, 20);
+    root.append(sheet);
+    document.body.append(root);
+    const measured = planFromDom(root);
+    expect(measured?.layers[0]?.box.y).toBeCloseTo(-0.03);
+    expect(measured?.layers[0]?.unclipped).toBe(true);
+    // O quanto o alfinete passa da borda, mais a margem.
+    expect(measured?.top).toBeCloseTo(0.03 + PIN_MARGIN);
+    pin.getBoundingClientRect = () => rect(190, 110, 20, 20);
+    expect(planFromDom(root)?.top).toBe(0);
+    root.remove();
+  });
+});
+
 describe('renderExportPng (#36)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('renders on a fixed 2000×3000 canvas and encodes image/png, loading each source once', async () => {
+  it('renders on a 2000×3000 canvas when nothing passes the sheet and encodes image/png, loading each source once', async () => {
     const { ctx } = recordingContext();
     const size: number[] = [];
     const canvas = {
@@ -142,6 +261,33 @@ describe('renderExportPng (#36)', () => {
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), EXPORT_TYPE);
     expect(blob.type).toBe('image/png');
     expect(load).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('renderExportPng com a faixa do alfinete (#798)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('o canvas ganha a altura da faixa: 2000×3120 com top 0,04', async () => {
+    const { ctx } = recordingContext();
+    const size: number[] = [];
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+      toBlob: (cb: (blob: Blob | null) => void, type: string) => {
+        size.push(canvas.width, canvas.height);
+        cb(new Blob(['x'], { type }));
+      },
+    };
+    const realCreate = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) =>
+      tag === 'canvas' ? (canvas as unknown as HTMLCanvasElement) : realCreate(tag)
+    );
+    await renderExportPng(
+      { ...plan, top: 0.04 },
+      async (src) => src as unknown as CanvasImageSource
+    );
+    expect(size).toEqual([2000, 3120]);
   });
 });
 

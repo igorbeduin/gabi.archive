@@ -6,6 +6,12 @@
  * 21/10/2026: PNG de resolução fixa (2000×3000, a folha 2:3), só a folha
  * branca + alfinete + peças, sem título, recortado na borda da folha (cantos
  * arredondados respeitados), sem marca d'água.
+ *
+ * #798: o alfinete passa da borda de cima da folha e saía cortado. A área salva
+ * sobe só o bastante para caber o alfinete inteiro (mais uma margem): a folha
+ * continua 2000×3000, e o canvas ganha uma faixa transparente em cima, como os
+ * cantos arredondados. O alfinete é desenhado fora do clip da folha; as peças
+ * continuam recortadas por ela.
  */
 
 import { originalSrc } from './colagens-original';
@@ -14,6 +20,10 @@ export const EXPORT_WIDTH = 2000;
 export const EXPORT_HEIGHT = 3000;
 export const EXPORT_TYPE = 'image/png';
 export const SHEET_COLOR = '#ffffff';
+/** Margem acima do topo do alfinete, em fração da altura da folha (30 px de 3000). */
+export const PIN_MARGIN = 0.01;
+/** Teto da faixa de cima, em fração da altura da folha: um `top` absurdo não vira um canvas enorme. */
+export const MAX_TOP = 0.2;
 
 /** Retângulo em frações da folha (0–1; fora da folha dá < 0 ou > 1). */
 export type SheetRect = { x: number; y: number; width: number; height: number };
@@ -29,11 +39,18 @@ export type ExportLayer = {
   image: SheetRect;
   rotation: number;
   scale: number;
+  /** Fora do clip da folha: o alfinete, que passa da borda de cima (#798). */
+  unclipped?: boolean;
 };
 
 export type ExportPlan = {
   /** Raio dos cantos, em fração da largura da folha. */
   radius: number;
+  /**
+   * Faixa acima da folha, em fração da altura dela: o que o alfinete passa da
+   * borda de cima, mais a margem (#798). Zero se nada passa.
+   */
+  top: number;
   /** Alfinete primeiro (fica na camada da folha), depois as peças de baixo para cima. */
   layers: ExportLayer[];
 };
@@ -76,8 +93,24 @@ function roundedRect(ctx: ExportContext, w: number, h: number, r: number): void 
 }
 
 /**
- * Desenha o plano num contexto 2000×3000. `images` traz cada `src` já
- * carregado com CORS (`loadCorsImage`).
+ * Tamanho do canvas: a folha (2000×3000) mais a faixa de cima (`sheetTop`, em
+ * px), onde cabe o alfinete (#798).
+ */
+export function exportCanvasSize(plan: Pick<ExportPlan, 'top'>): {
+  width: number;
+  height: number;
+  sheetTop: number;
+} {
+  // Defesa barata: NaN, Infinity ou um valor enorme não estouram o canvas (teto de 20 % da folha).
+  const top = Number.isFinite(plan.top) ? Math.min(Math.max(plan.top, 0), MAX_TOP) : 0;
+  const sheetTop = Math.round(top * EXPORT_HEIGHT);
+  return { width: EXPORT_WIDTH, height: EXPORT_HEIGHT + sheetTop, sheetTop };
+}
+
+/**
+ * Desenha o plano num contexto do `exportCanvasSize`: a folha 2000×3000 abaixo
+ * da faixa do alfinete. `images` traz cada `src` já carregado com CORS
+ * (`loadCorsImage`).
  */
 export function drawExport(
   ctx: ExportContext,
@@ -86,12 +119,19 @@ export function drawExport(
 ): void {
   const W = EXPORT_WIDTH;
   const H = EXPORT_HEIGHT;
+  const clipToSheet = () => {
+    ctx.beginPath();
+    roundedRect(ctx, W, H, plan.radius * W);
+    ctx.clip();
+  };
   ctx.save();
-  ctx.beginPath();
-  roundedRect(ctx, W, H, plan.radius * W);
-  ctx.clip();
+  // Daqui para baixo, (0, 0) é o canto de cima da folha.
+  ctx.translate(0, exportCanvasSize(plan).sheetTop);
+  ctx.save();
+  clipToSheet();
   ctx.fillStyle = SHEET_COLOR;
   ctx.fillRect(0, 0, W, H);
+  ctx.restore();
 
   for (const layer of plan.layers) {
     const image = images.get(layer.src);
@@ -101,6 +141,10 @@ export function drawExport(
     const cx = (layer.box.x + layer.box.width / 2) * W;
     const cy = (layer.box.y + layer.box.height / 2) * H;
     ctx.save();
+    // As peças ficam recortadas pela folha; o alfinete passa da borda (#798).
+    if (!layer.unclipped) {
+      clipToSheet();
+    }
     // Mesmo transform da tela: girar e escalar em volta do centro da caixa.
     ctx.translate(cx, cy);
     ctx.rotate((layer.rotation * Math.PI) / 180);
@@ -146,12 +190,24 @@ export function planFromDom(root: ParentNode): ExportPlan | null {
   }
   const radius = Number.parseFloat(getComputedStyle(sheet).borderTopLeftRadius) / sheetRect.width;
   const layers: ExportLayer[] = [];
+  let top = 0;
 
   const pin = sheet.querySelector<HTMLImageElement>('.colagens__pin');
   if (pin) {
     const rect = pin.getBoundingClientRect();
     const box = toSheet(rect, sheetRect);
-    layers.push({ src: pin.currentSrc || pin.src, box, image: box, rotation: 0, scale: 1 });
+    layers.push({
+      src: pin.currentSrc || pin.src,
+      box,
+      image: box,
+      rotation: 0,
+      scale: 1,
+      unclipped: true,
+    });
+    // O alfinete pendurado passa da borda de cima: a área salva sobe até ele (#798).
+    if (box.y < 0) {
+      top = -box.y + PIN_MARGIN;
+    }
   }
 
   const pieces: (Measured & { layer: ExportLayer })[] = [];
@@ -204,7 +260,7 @@ export function planFromDom(root: ParentNode): ExportPlan | null {
 
   pieces.sort((a, b) => a.z - b.z || a.order - b.order);
   layers.push(...pieces.map((piece) => piece.layer));
-  return { radius: Number.isFinite(radius) ? radius : 0, layers };
+  return { radius: Number.isFinite(radius) ? radius : 0, top, layers };
 }
 
 /**
@@ -227,8 +283,9 @@ export async function renderExportPng(
     return [];
   });
   const canvas = document.createElement('canvas');
-  canvas.width = EXPORT_WIDTH;
-  canvas.height = EXPORT_HEIGHT;
+  const size = exportCanvasSize(plan);
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('colagens: canvas 2D indisponível');

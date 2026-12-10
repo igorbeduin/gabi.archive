@@ -27,7 +27,7 @@ O desenho está no [ADR 018](../../docs/architecture/018-ambiente-beta-e-promoca
 - as `ready-for-human` pendentes do passo 1.3;
 - a saída do passo 1.4: os avisos, os comandos e o rollback correspondente (sempre com o id da versão anterior);
 - os dois caminhos, à escolha dele:
-  - **local** (padrão, 0 minuto de Actions): `npm run promote:web -- <sha> --executar` num worktree limpo da `main` no `<sha>` (o admin é buildado dali), com o login do wrangler e sem o token no ambiente, mais `--confirmo-triggers` ou `--confirmo-envio` só se o script pedir e ele conferir;
+  - **local** (padrão, 0 minuto de Actions): `npm run promote:web -- <sha> --executar` num worktree limpo da `main` no `<sha>` (o admin é buildado dali), com o login do wrangler e sem o token no ambiente, mais `--confirmo-triggers` ou `--confirmo-envio` só se o script pedir e ele conferir. O dono roda no terminal dele, nunca numa janela que o agente abre (nem pelo owner-terminal): essas janelas herdam as variáveis de agente (`CLAUDECODE`, `CLAUDE_CODE`, `AI_AGENT`), e com uma delas no ambiente o `--executar` recusa, de propósito (#765);
   - **Actions:** aba Actions → `Promote (produção)` → *Run workflow*, a partir da `main`, com o `<sha>` (`.github/workflows/promote.yml`). Não aceita `--confirmo-*` e recusa qualquer aviso: nesses casos, só o caminho local. Um aviso comum: com mais de 9 envios ao beta desde a última promoção, a versão de produção sai das 10 que o `wrangler versions list` mostra, e o Actions recusa; vai pelo comando local, onde o dono confere no dashboard.
 
 Depois, **espere o relato do dono**.

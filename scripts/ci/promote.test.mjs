@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
+  AGENT_VARS,
   betaVersion,
+  CLOUDFLARE_CREDENTIALS,
   childEnv,
   ciProof,
   ciRanRed,
@@ -273,7 +276,7 @@ describe('decide', () => {
     assert.deepEqual(result.errors, []);
     assert.equal(
       formatCommand(result.commands[0]),
-      `env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE -u PUBLIC_CANONICAL_ORIGIN PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev npm -w @gabi/admin run pages:deploy -- --commit-hash ${SHA}`
+      `env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN -u CLOUDFLARE_API_KEY -u CF_API_KEY -u CLOUDFLARE_EMAIL -u CF_EMAIL -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE -u PUBLIC_CANONICAL_ORIGIN PUBLIC_SITE_ORIGIN=https://gabi-archive.beduinigor.workers.dev npm -w @gabi/admin run pages:deploy -- --commit-hash ${SHA}`
     );
     assert.ok(!argvOf(result).some((c) => c.includes('wrangler')));
     // O admin sai do worktree: com --executar, só num worktree limpo no próprio sha.
@@ -470,7 +473,7 @@ describe('promote (git, GitHub e wrangler por stubs)', () => {
     if (key.startsWith('show ')) {
       return wranglerText;
     }
-    if (key === 'status --porcelain') {
+    if (key === 'status --porcelain --untracked-files=normal') {
       return '';
     }
     throw new Error(`git inesperado: ${key}`);
@@ -642,5 +645,110 @@ describe('promote (git, GitHub e wrangler por stubs)', () => {
     assert.equal(await promote([], deps([PROD, NEW], executed)), 2);
     assert.deepEqual(executed, []);
     assert.throws(() => parseVersions('[{"id":"x"}]'), /fora do formato/);
+  });
+
+  it('com um agente no ambiente, --executar recusa antes de qualquer comando; a conferência roda (#765)', async () => {
+    for (const env of [{ CLAUDECODE: '1' }, { AI_AGENT: 'claude' }, { CLAUDE_CODE: '' }]) {
+      const executed = [];
+      const wranglerCalls = [];
+      const lines = [];
+      let synced = 0;
+      const touched = [];
+      const run = {
+        ...deps([PROD, NEW], executed, wranglerCalls),
+        env,
+        sync: () => synced++,
+        git: (...args) => {
+          touched.push(args.join(' '));
+          return git(...args);
+        },
+        log: (l) => lines.push(l),
+      };
+      assert.equal(await promote([SHA, '--executar'], run), 2, JSON.stringify(env));
+      assert.deepEqual([executed, wranglerCalls, touched, synced], [[], [], [], 0]);
+      assert.ok(lines.some((l) => /só o dono executa a promoção/.test(l)));
+      // Sem --executar, a conferência do `/promover` roda normal, sem executar nada.
+      assert.equal(await promote([SHA], run), 0);
+      assert.deepEqual(executed, []);
+      assert.equal(wranglerCalls.length, 2);
+    }
+  });
+
+  // A prova do caminho 2.3 (issue de rerun e status do lote do dono), com o CI do push dado.
+  const rerunRoutes = (ciRoutes) => ({
+    ...ciRoutes,
+    [`commits/${SHA}/pulls`]: [],
+    'issues?state=open&per_page=100&page=1': [
+      { title: 'Rerun do CI de abc1234', state: 'open', author_association: 'OWNER' },
+    ],
+    'issues?labels=agent-lote&state=all&sort=updated&per_page=10': [{ number: 600 }],
+    'issues/600/comments?per_page=100': [
+      {
+        author_association: 'OWNER',
+        body: '<!-- agent-lote-status -->\n- **Publicado sem CI do GitHub.** Push `abc1234`',
+      },
+    ],
+  });
+  const ghOf = (routes) => async (path) => {
+    if (!(path in routes)) {
+      throw new Error(`GitHub inesperado: ${path}`);
+    }
+    return routes[path];
+  };
+  const runsPath = `actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&per_page=20`;
+
+  it('falha do GitHub no meio da leitura do CI: recusa "sem prova", mesmo com --confirmo-envio (#765)', async () => {
+    const lines = [];
+    const run = {
+      ...deps([PROD, NEW]),
+      // O run do push existe, mas a leitura dos jobs falha (`actions/runs/1/jobs` sem rota).
+      gh: ghOf(rerunRoutes({ [runsPath]: { workflow_runs: [{ ...greenRun, id: 1 }] } })),
+      log: (l) => lines.push(l),
+    };
+    assert.equal(await promote([SHA, '--confirmo-envio'], run), 1);
+    assert.ok(lines.some((l) => /Sem prova: a leitura do CI no GitHub falhou/.test(l)));
+  });
+
+  it('run do push em andamento (rerun) com a prova 2.3: recusa, mesmo com --confirmo-envio (#765)', async () => {
+    const lines = [];
+    const running = { ...greenRun, id: 7, status: 'in_progress', conclusion: null };
+    const run = {
+      ...deps([PROD, NEW]),
+      gh: ghOf(
+        rerunRoutes({
+          [runsPath]: { workflow_runs: [running] },
+          'actions/runs/7/jobs?filter=latest': { jobs: [] },
+        })
+      ),
+      log: (l) => lines.push(l),
+    };
+    assert.equal(await promote([SHA, '--confirmo-envio'], run), 1);
+    assert.ok(lines.some((l) => /ainda não terminou/.test(l)));
+  });
+
+  it('as credenciais da Cloudflare: os aliases saem de todo filho, também no --actions (#765)', () => {
+    const base = Object.fromEntries(
+      [...CLOUDFLARE_CREDENTIALS, 'GH_TOKEN', 'PATH'].map((n) => [n, 'x'])
+    );
+    for (const actions of [false, true]) {
+      for (const kind of ['git', 'gh', 'wrangler', 'exec']) {
+        const keys = Object.keys(childEnv(base, { kind, actions }));
+        const kept = keys.filter((name) => CLOUDFLARE_CREDENTIALS.includes(name));
+        const token = actions && (kind === 'wrangler' || kind === 'exec');
+        assert.deepEqual(kept, token ? ['CLOUDFLARE_API_TOKEN'] : [], `${kind} ${actions}`);
+      }
+    }
+  });
+
+  it('a trava do deploy de emergência usa a mesma lista de variáveis de agente (#765)', () => {
+    const source = readFileSync(
+      new URL('../../apps/web/scripts/assert-deploy-sha.mjs', import.meta.url),
+      'utf8'
+    );
+    const list = /const AGENT_VARS = \[([^\]]*)\]/.exec(source)?.[1] ?? '';
+    assert.deepEqual(
+      [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]),
+      AGENT_VARS
+    );
   });
 });

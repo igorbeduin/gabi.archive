@@ -1,7 +1,8 @@
 // Promoção do beta para a produção (#516, ADR 018). Só o dono promove, com o login do wrangler e
 // sem token no ambiente: `npm run promote:web -- <sha>` confere tudo e imprime os comandos exatos; só
-// com `--executar` eles rodam. O agente nunca roda com `--executar` (invariante 7); sem ele, só no
-// `/promover`, com a ordem do dono no chat (`.claude/commands/promover.md`, #518).
+// com `--executar` eles rodam. O agente roda só a conferência, sem `--executar`, no `/promover`, com
+// a ordem do dono no chat (`.claude/commands/promover.md`, #518); com `--executar`, o script recusa
+// quando acha um agente no ambiente (`AGENT_VARS`, #765, invariante 7).
 // No GitHub Actions (`.github/workflows/promote.yml`, só `workflow_dispatch`, #518), `--actions` é o
 // caminho explícito do CI: o wrangler e o build do admin usam o `CLOUDFLARE_API_TOKEN` dos secrets,
 // a main e as tags vêm do checkout (sem `git fetch`), todo aviso vira recusa, e a tag `prod/*` não é
@@ -36,11 +37,33 @@ const WRANGLER = './node_modules/.bin/wrangler';
 export const REPO = 'igorbeduin/gabi.archive';
 /** Só o login do wrangler, nunca o token no ambiente (decisão do dono na #516). */
 const TOKEN = 'CLOUDFLARE_API_TOKEN';
+/**
+ * As credenciais da Cloudflare que o wrangler 4 lê do ambiente (#765): o token, o alias dele e a
+ * chave global com o e-mail. Fora o `TOKEN` no `--actions`, nenhuma chega a um filho.
+ */
+export const CLOUDFLARE_CREDENTIALS = [
+  TOKEN,
+  'CF_API_TOKEN',
+  'CLOUDFLARE_API_KEY',
+  'CF_API_KEY',
+  'CLOUDFLARE_EMAIL',
+  'CF_EMAIL',
+];
+/**
+ * Variáveis que denunciam um agente no ambiente (#765): com uma delas, o `--executar` recusa. O
+ * `apps/web/scripts/assert-deploy-sha.mjs` repete a lista (um teste confere que são iguais).
+ */
+export const AGENT_VARS = ['CLAUDECODE', 'CLAUDE_CODE', 'AI_AGENT'];
 /** Tokens do GitHub: só o `gh` os recebe (#518). */
 const GITHUB_TOKENS = ['GH_TOKEN', 'GITHUB_TOKEN'];
-/** Variáveis de build que não podem vazar para o build do admin de produção (`/publicar-lote`). */
-const ADMIN_UNSET = [
-  TOKEN,
+/**
+ * O que sai do ambiente de todo build e envio feito na máquina do dono: as credenciais da
+ * Cloudflare e as variáveis de build do shell. Fonte única da lista `env -u` do passo 2.3 do
+ * `/publicar-lote` e do deploy de emergência (`docs/deploy/README.md`), conferida pelo
+ * `scripts/agent/command.test.mjs` (#765); aqui, do build do admin de produção.
+ */
+export const DEPLOY_UNSET = [
+  ...CLOUDFLARE_CREDENTIALS,
   'PUBLIC_DEBUG',
   'PUBLIC_PERF',
   'PUBLIC_MEDIA_BASE_URL',
@@ -239,6 +262,14 @@ function checkProof(facts, options, out) {
     out.notes.push(
       facts.ci === 'push' ? 'CI verde no push, com os E2E.' : 'CI verde no PR com o mesmo tree.'
     );
+  } else if (facts.ciError) {
+    out.errors.push(
+      `Sem prova: a leitura do CI no GitHub falhou (${facts.ciError}); nada prova que o CI do push não ficou vermelho.`
+    );
+  } else if (facts.rerun && facts.ciPending) {
+    out.errors.push(
+      'O run do push mais recente ainda não terminou (rerun em andamento): espere ele concluir e repita.'
+    );
   } else if (facts.rerun && facts.ciRed) {
     out.errors.push(
       'O CI do push rodou e não ficou verde: a prova do caminho 2.3 não vale mais (corrija num lote novo).'
@@ -340,7 +371,7 @@ const withoutToken = (names, actions) => (actions ? names.filter((n) => n !== TO
 const adminDeploy = (sha, { where, actions = false } = {}) => ({
   argv: ['npm', '-w', '@gabi/admin', 'run', 'pages:deploy', '--', '--commit-hash', sha],
   env: { PUBLIC_SITE_ORIGIN: SITE_ORIGIN },
-  unset: withoutToken(ADMIN_UNSET, actions),
+  unset: withoutToken(DEPLOY_UNSET, actions),
   ...(where ? { where } : {}),
 });
 
@@ -465,7 +496,11 @@ export async function gather(input, deps) {
     : null;
   const config = (ref) => parseWranglerConfig(tryGit('show', `${ref}:apps/web/wrangler.jsonc`));
 
-  const { ci, ciRed } = await readCiProof(sha, gh).catch(() => ({ ci: null, ciRed: false }));
+  // Falha fechada (#765): uma leitura do CI que falha no meio não vira "o CI não ficou vermelho".
+  const { ci, ciRed, ciPending, ciError } = await readCiProof(sha, gh).catch((error) => ({
+    ci: null,
+    ciError: error instanceof Error ? error.message : String(error),
+  }));
   const rerun = ci ? false : await readRerunProof(sha, gh).catch(() => false);
 
   let versions = null;
@@ -484,7 +519,9 @@ export async function gather(input, deps) {
     // Sem tag prod/* (primeira promoção), não há o que conferir.
     afterLastProd: lastProdSha ? Boolean(linear) : !lastTag,
     ci,
-    ciRed,
+    ciRed: Boolean(ciRed),
+    ciPending: Boolean(ciPending),
+    ciError: ciError ?? null,
     rerun,
     tags,
     lastProdTag: lastTag,
@@ -495,7 +532,8 @@ export async function gather(input, deps) {
     versions,
     deployment,
     head: tryGit('rev-parse', 'HEAD'),
-    clean: tryGit('status', '--porcelain') === '',
+    // `--untracked-files=normal`: um `status.showUntrackedFiles=no` não esconde arquivo novo (#765).
+    clean: tryGit('status', '--porcelain', '--untracked-files=normal') === '',
     today: deps.today(),
   };
 }
@@ -530,7 +568,12 @@ async function readCiProof(sha, gh) {
       jobs: prRun ? ((await gh(`actions/runs/${prRun.id}/jobs?filter=latest`)).jobs ?? []) : [],
     };
   }
-  return { ci: ciProof({ sha, push, pr }), ciRed: ciRanRed(push) };
+  return {
+    ci: ciProof({ sha, push, pr }),
+    ciRed: ciRanRed(push),
+    // O run do push mais recente ainda não concluiu (um rerun em andamento, #765).
+    ciPending: Boolean(push && push.run.status !== 'completed'),
+  };
 }
 
 /** Todas as issues abertas, página a página (mais de 100 não esconde a de rerun). */
@@ -598,6 +641,23 @@ function printPlan(facts, result, log) {
   return true;
 }
 
+/** Quem chama não pode rodar com estas opções: a razão, ou `null`. Antes de qualquer comando. */
+function callerRefusal(options, deps) {
+  // Só o dono executa (#765, invariante 7): com um agente no ambiente, o `--executar` recusa. Sem
+  // `--executar`, a conferência do `/promover` roda normal.
+  const agent = AGENT_VARS.find((name) => deps.env?.[name] !== undefined);
+  if (options.executar && agent) {
+    return `só o dono executa a promoção; ${agent} no ambiente indica um agente. Rode sem --executar para a conferência.`;
+  }
+  // `GITHUB_ACTIONS=true` se forja com uma variável de ambiente: a conferência protege contra
+  // engano, não é trava. O agente nunca passa `--actions` nem define `GITHUB_ACTIONS` (roteiro,
+  // "Nunca"; `docs/security/threat-model.md`).
+  if (options.actions && !(deps.actions && deps.output)) {
+    return '--actions só vale no GitHub Actions (promote.yml), com GITHUB_ACTIONS=true e GITHUB_OUTPUT.';
+  }
+  return null;
+}
+
 /** O comando inteiro; devolve o código de saída. */
 export async function promote(argv, deps) {
   const { log } = deps;
@@ -608,13 +668,9 @@ export async function promote(argv, deps) {
     );
     return 2;
   }
-  // `GITHUB_ACTIONS=true` se forja com uma variável de ambiente: a conferência protege contra
-  // engano, não é trava. O agente nunca passa `--actions` nem define `GITHUB_ACTIONS` (roteiro,
-  // "Nunca"; `docs/security/threat-model.md`).
-  if (options.actions && !(deps.actions && deps.output)) {
-    log(
-      'Recusado: --actions só vale no GitHub Actions (promote.yml), com GITHUB_ACTIONS=true e GITHUB_OUTPUT.'
-    );
+  const refused = callerRefusal(options, deps);
+  if (refused) {
+    log(`Recusado: ${refused}`);
     return 2;
   }
   // A main e as tags prod/* atualizadas antes de conferir. No Actions, o checkout já as trouxe
@@ -665,6 +721,8 @@ export function childEnv(base, { kind = 'exec', env = {}, unset = [], actions = 
   if (kind !== 'gh') {
     drop.push(...GITHUB_TOKENS);
   }
+  // Os aliases e a chave global saem sempre; o `TOKEN` só fica no wrangler e no exec do Actions.
+  drop.push(...CLOUDFLARE_CREDENTIALS.filter((name) => name !== TOKEN));
   if (!actions || kind === 'gh' || kind === 'git') {
     drop.push(TOKEN);
   }
@@ -711,6 +769,7 @@ function realDeps(argv) {
       new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()),
     log: (line) => console.log(line),
     actions: inActions,
+    env: process.env,
   };
 }
 

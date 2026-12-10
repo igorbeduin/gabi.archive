@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { CLOUDFLARE_CREDENTIALS, DEPLOY_UNSET } from '../ci/promote.mjs';
 import { citedTestCheck } from './diff-source.ts';
 import { securitySection } from './security.ts';
 import { EXCLUDING_LABELS, LOCK_LABEL, MODE_LINE, MODE_RANK, PRIORITIES } from './select.mjs';
@@ -1752,14 +1753,40 @@ describe('AGENTS.md cita só branches que existem (#169)', () => {
   });
 });
 
+describe('deploy de emergência com ambiente limpo (#664, #765)', () => {
+  const deploy = read('docs/deploy/README.md');
+  const emergency = deploy
+    .split('\n')
+    .find((line) => line.startsWith('- **Deploy de emergência**'));
+  const clean = `env ${DEPLOY_UNSET.map((name) => `-u ${name}`).join(' ')}`;
+
+  it('a lista do env -u tem todas as credenciais da Cloudflare que o wrangler lê', () => {
+    for (const name of CLOUDFLARE_CREDENTIALS) {
+      assert.ok(DEPLOY_UNSET.includes(name), name);
+    }
+  });
+
+  it('o comando documentado roda num worktree novo, com o env -u completo e a trava do agente', () => {
+    assert.ok(emergency, 'item do deploy de emergência no docs/deploy/README.md');
+    assert.ok(
+      emergency.includes(`\`${clean} DEPLOY_SHA=<sha> npm -w @gabi/web run deploy:emergencia\``),
+      'o env -u completo do DEPLOY_UNSET na frente do deploy:emergencia'
+    );
+    assert.match(emergency, /`git worktree add --detach \.\.\/gabi\.archive-emergencia <sha>`/);
+    assert.match(emergency, /`DEPLOY_UNSET` do `scripts\/ci\/promote\.mjs`/);
+    assert.match(emergency, /`assert-deploy-sha\.mjs --emergencia`/);
+    assert.match(emergency, /no terminal dele, nunca numa janela que o agente abre/);
+  });
+});
+
 describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () => {
   const publish = read('.claude/commands/publicar-lote.md');
   const step = (n) => publish.split(/^## /m).find((s) => s.startsWith(`${n}. `)) ?? '';
   const actionsDown = step(2).split(/^3\. \*\*Actions indisponível\*\*/m)[1] ?? '';
   const never = publish.split(/^## Nunca$/m)[1] ?? '';
-  // Sem o token e sem as variáveis de build do shell do dono (#225); o account id fica.
-  const noToken =
-    'env -u CLOUDFLARE_API_TOKEN -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE -u PUBLIC_CANONICAL_ORIGIN';
+  // Sem o token (e os aliases dele, #765) e sem as variáveis de build do shell do dono (#225); o
+  // account id fica. A lista é o `DEPLOY_UNSET` do `scripts/ci/promote.mjs`, fonte única (#765).
+  const noToken = `env ${DEPLOY_UNSET.map((name) => `-u ${name}`).join(' ')}`;
   const has = (text) => assert.ok(actionsDown.includes(text), text);
 
   it('o passo 2.3 só vale com o OK do dono no chat e a detecção estrita do run recusado', () => {
@@ -2250,6 +2277,9 @@ describe('virada do deploy para o beta (#518, ADR 018)', () => {
     assert.match(promoter, /A tarefa agendada da nuvem \*\*nunca\*\* promove\./);
     assert.match(promoter, /\*\*O agente nunca executa a promoção\*\*/);
     assert.match(promoter, /`npm run promote:web -- <sha>`, sempre \*\*sem\*\* `--executar`/);
+    // O `--executar` é do dono, no terminal dele: a janela que o agente abre herda as variáveis de
+    // agente, e a trava do promote.mjs recusa (#765).
+    assert.match(promoter, /O dono roda no terminal dele, nunca numa janela que o agente abre/);
     // A conferência roda num worktree limpo na origin/main: nunca um promote.mjs não revisado.
     const check =
       promoter.split('\n').find((l) => l.startsWith('4. **Conferência, sem executar:**')) ?? '';

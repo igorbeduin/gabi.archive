@@ -61,7 +61,8 @@ describe('alvo do deploy', () => {
     for (const scripts of [web.scripts, root.scripts]) {
       for (const [name, script] of Object.entries(scripts as Record<string, string>)) {
         if (/wrangler deploy\b/.test(script)) {
-          expect(script, name).toMatch(/^node scripts\/assert-deploy-sha\.mjs && /);
+          // Produção direta: também com a trava do agente (`--emergencia`, #765).
+          expect(script, name).toMatch(/^node scripts\/assert-deploy-sha\.mjs --emergencia && /);
         }
       }
     }
@@ -102,7 +103,7 @@ describe('alvo do deploy', () => {
     const web = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
     for (const name of ['upload:beta', 'deploy:emergencia']) {
       expect(web.scripts[name]).toMatch(
-        /^node scripts\/assert-deploy-sha\.mjs && npm run build:production/
+        /^node scripts\/assert-deploy-sha\.mjs (?:--emergencia )?&& npm run build:production/
       );
     }
     const dir = mkdtempSync(join(tmpdir(), 'gabi-upload-beta-'));

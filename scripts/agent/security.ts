@@ -552,6 +552,12 @@ export const DEPLOY_FILES = [
   // Os valores da conta, dos hosts e do login (#680): a origem que a promoção confere, o `site` do
   // admin, a origem que a trava do `dist` aceita e os hosts do `ALLOWED_HOSTS` vêm daqui.
   'packages/catalog/src/cloudflare-account.ts',
+  // O que a trava do `dist` importa (#665): as regras do `dist` e da origem anunciada (#653) e da
+  // base de produção. Mudar só um deles afrouxa a trava; `security.test.ts` segue a cadeia de
+  // imports do `assert-production-dist.mjs` e reprova o arquivo local que ficar de fora daqui.
+  'apps/web/scripts/production-dist.mjs',
+  'apps/web/src/lib/site-origin.ts',
+  'apps/web/src/lib/production-base.ts',
 ] as const;
 
 /**

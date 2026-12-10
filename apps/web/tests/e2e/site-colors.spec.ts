@@ -177,6 +177,14 @@ test.describe('cores do site.json em tempo de execução (#748)', () => {
     expect(await computed(page, '.contato-card__email-box', 'background-color')).toBe(ABOUT);
     expect((await flowerImage(page)).filter).toBe('url("#nav-flower-tint-pink")');
     expect(await flowerShare(page, CUSTOM_SITE_COLORS.about)).toBeGreaterThan(0.25);
+    // O canto segue o rosa trocado no admin, como os links (#800).
+    for (const selector of [
+      '#home-button',
+      '[data-locale-switch] [data-locale-option]',
+      '[data-music-toggle]',
+    ]) {
+      await expect(page.locator(selector), selector).toHaveCSS('color', ABOUT);
+    }
   });
 
   test('a bandeja sem cor no documento segue a cor do About', async ({ page }) => {

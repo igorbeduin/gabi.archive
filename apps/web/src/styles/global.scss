@@ -362,6 +362,15 @@ body:has(.directory.directory--text-color .video-hover-trigger:focus-visible) {
     @include corner-accent-color;
 }
 
+// Contato (#800, pedido do dono no walkthrough de 09/12/2026): no preto da página (#627) o canto
+// usa o rosa dos links (`.contato-card__link`, que herda o `$color-pink` do card), e não o branco
+// do texto do `body.bg-black`. A 404 fica no `bg-dark` e não muda. O rosa padrão sobre o preto dá
+// ~14,7:1 (AA folgado também no repouso a 85 %), e o anel de foco (`currentColor`) acompanha; com a
+// cor trocada no admin (#748), o rosa segue o dos links. Em cores forçadas vale a cor do sistema.
+body[data-bg-color='black'] .global-return {
+    color: $color-pink;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

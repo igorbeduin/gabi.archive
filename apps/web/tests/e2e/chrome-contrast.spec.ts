@@ -228,8 +228,17 @@ test.describe('Contraste dos controles do canto (#393)', () => {
     });
   }
 
-  test('/contato: o texto do canto continua claro', async ({ page }) => {
+  // Desde a #800 o canto do Contato é rosa, como os links da página, e não mais o branco do texto
+  // do `body.bg-black`: a cor vem do link, e o contraste sobre o preto é medido nos pixels.
+  test('/contato: o canto em rosa, como os links, e legível sobre o preto', async ({ page }) => {
     await openPage(page, '/contato');
-    await expect(page.locator('#return-button')).toHaveCSS('color', 'rgb(245, 245, 240)');
+    const pink = await page
+      .locator('.contato-card__link')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    for (const [name, locator] of Object.entries(controls(page))) {
+      await expect(locator, `${name}: cor`).toHaveCSS('color', pink);
+    }
+    await expectReadable(page);
   });
 });

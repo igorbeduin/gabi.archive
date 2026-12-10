@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contrastRatio, relativeLuminance } from '@gabi/catalog';
 import { expectMusicState, MUSIC_READY_TIMEOUT, MUSIC_SHOWN } from './fixtures/corner';
 import { expect, type Page, test } from './fixtures/test';
 
@@ -230,12 +231,20 @@ test.describe('Music player (#39)', () => {
     await expect(page.locator('#return-button')).toHaveCSS('color', 'rgb(26, 26, 26)');
   });
 
-  // Regression guard: /contato is light by inheritance (body.bg-black, #627), not by #81.
-  test('uses light text on /contato', async ({ page }) => {
+  // Guarda: no Contato (preto puro, #627) o player fica no rosa dos links da página (#800), herdado
+  // da fileira do canto e não do #81, e continua legível sobre o preto (AA, ≥ 4,5:1).
+  test('/contato: o player em rosa, como os links, e legível sobre o preto', async ({ page }) => {
     await mockMusic(page, MANIFEST);
     await page.goto('/contato');
     await expectMusicState(page, MUSIC_SHOWN);
     await expect(player(page)).toBeVisible();
-    await expect(player(page)).toHaveCSS('color', 'rgb(245, 245, 240)');
+    const pink = await page
+      .locator('.contato-card__link')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    await expect(player(page)).toHaveCSS('color', pink);
+    const [r, g, b] = (pink.match(/\d+/g) ?? []).map(Number);
+    const ratio = contrastRatio(relativeLuminance(r, g, b), relativeLuminance(0, 0, 0));
+    expect(ratio, `${pink} sobre o preto: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
   });
 });

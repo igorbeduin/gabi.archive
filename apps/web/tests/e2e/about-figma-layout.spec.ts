@@ -34,6 +34,11 @@ async function expectAt(locator: Locator, x: number, y: number): Promise<void> {
   expect(Math.abs(box.y - y), `y de ${box.y} para ${y}`).toBeLessThanOrEqual(TOLERANCE);
 }
 
+/** Se duas caixas se cruzam (encostar na borda não conta). */
+function intersects(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
 /** x em que começa o texto de um elemento (o recuo por `padding` não conta como texto). */
 async function textLeft(locator: Locator): Promise<number> {
   return locator.evaluate((element) => {
@@ -97,13 +102,20 @@ test.describe('Sobre mim como no Figma (#353, #773)', () => {
       expect(Math.abs(item.y - (title.y + title.height) - 20)).toBeLessThanOrEqual(4);
     }
 
-    // "Estudos / Trabalhos": Estudos com a tinta em x 1422 e y 443; "rabalhos" com a tinta em
-    // x 1531 e y 502; o T pixelado em x 1550 e y 474; a trajetória com a tinta em y 582.
+    // "Estudos / Trabalhos": Estudos com a tinta em x 1422 e y 443; a trajetória com a tinta em
+    // y 582. "Trabalhos" inteiro na linha de baixo (#797): começa em x 1550, onde o T pixelado
+    // começava no Figma, e a linha fica em y 496, a do "rabalhos" do Figma.
     const trajectory = page.locator('.about-panel__trajectory');
     const titles = trajectory.locator('.dynamic-title');
     await expectAt(titles.nth(0), 1422, 442);
-    await expectAt(titles.nth(1).locator('.dynamic-title__display'), 1530, 496);
-    await expectAt(titles.nth(1).locator('.dynamic-title__pixel'), 1550, 486);
+    const workInitial = await boxOf(titles.nth(1).locator('.dynamic-title__pixel'));
+    expect(Math.abs(workInitial.x - 1550), `x do T: ${workInitial.x}`).toBeLessThanOrEqual(
+      TOLERANCE
+    );
+    const workRest = await boxOf(titles.nth(1).locator('.dynamic-title__display'));
+    expect(Math.abs(workRest.y - 496), `y de "rabalhos": ${workRest.y}`).toBeLessThanOrEqual(
+      TOLERANCE
+    );
     const jobs = page.locator('.about-panel__jobs');
     await expectAt(jobs.locator('li').first(), 1431, 578);
     const work = await boxOf(titles.nth(1).locator('.dynamic-title__display'));
@@ -257,24 +269,29 @@ test.describe('Sobre mim como no Figma (#353, #773)', () => {
 });
 
 /**
- * #773: no Figma, a inicial pixelada da segunda palavra ("T" de "Trabalhos"; em EN, "W" de "Work")
- * fica encavalada entre as duas linhas: sobe sobre a linha de cima, em cima do fim da primeira
- * palavra, e o resto da palavra ("rabalhos") começa na linha de baixo, sob a inicial. Em EN, o resto
- * ("ork") começa logo depois do W, que é largo. Antes, a palavra vinha inteira e limpa na linha de
- * baixo.
+ * #797 (decisão do dono de 09/12/2026, que desfaz o encavalado da #773): "Trabalhos" (em EN, "Work")
+ * vem inteiro numa linha só, abaixo de "Estudos", com a inicial pixelada colada ao resto da palavra,
+ * como nos outros títulos. A inicial e o resto ficam na mesma linha e na mesma base de "Estudos", a
+ * inicial antes do resto sem se cobrirem, e nenhuma parte encosta em "Estudos". O degrau da #773
+ * fica na palavra inteira. Larguras do aceite: o MacBook da Gabi (1512 × 860, #704), 1440 × 900,
+ * o quadro do Figma e o celular (390 e 320 px).
  */
 for (const viewport of [
+  { width: 1512, height: 860 },
+  { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
   { width: 390, height: 844 },
+  { width: 320, height: 700 },
 ]) {
   for (const path of ['/about', '/en/about']) {
-    test(`#773 inicial da segunda palavra encavalada em ${path} (${viewport.width} px)`, async ({
+    test(`#797 segunda palavra inteira na linha de baixo em ${path} (${viewport.width} × ${viewport.height})`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
       const titles = page.locator('.about-panel__trajectory .dynamic-title');
+      const firstInitial = await boxOf(titles.nth(0).locator('.dynamic-title__pixel'));
       const first = await boxOf(titles.nth(0).locator('.dynamic-title__display'));
       const initial = await boxOf(titles.nth(1).locator('.dynamic-title__pixel'));
       const rest = await boxOf(titles.nth(1).locator('.dynamic-title__display'));
@@ -283,45 +300,52 @@ for (const viewport of [
         .locator('.dynamic-title__pixel')
         .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
 
-      // No quadro do Figma, a inicial (T ou W) na mesma caixa, em x 1550 e y 486, e o resto da
-      // palavra na linha de baixo, em y 496: prova o `top` da inicial nos dois idiomas.
+      // No quadro do Figma, a linha de baixo continua em y 496.
       if (viewport.width === 1920) {
-        await expectAt(titles.nth(1).locator('.dynamic-title__pixel'), 1550, 486);
         expect(Math.abs(rest.y - 496), `y do resto: ${rest.y} para 496`).toBeLessThanOrEqual(
           TOLERANCE
         );
       }
 
-      // A inicial sobe: fica pelo menos 0,15em acima do resto da palavra (no Figma, 10 px de 48)...
-      expect(initial.y, 'a inicial sobe acima do resto da palavra').toBeLessThanOrEqual(
-        rest.y - 0.15 * fontSize
+      // Mesma linha: as caixas da inicial e do resto se sobrepõem na vertical. É uma checagem
+      // grossa: a caixa da letra pixelada é mais alta que a do resto, e a sobreposição fica entre
+      // 82% e 86% no layout certo, e no encavalado da #773 ficava em torno de 80% (a inicial subia só
+      // ~0,2em).
+      const overlap =
+        Math.min(initial.y + initial.height, rest.y + rest.height) - Math.max(initial.y, rest.y);
+      expect(overlap, 'a inicial e o resto na mesma linha').toBeGreaterThanOrEqual(
+        0.8 * Math.min(initial.height, rest.height)
       );
-      // ...e entra na linha da primeira palavra...
-      expect(initial.y, 'a inicial sobe sobre a primeira linha').toBeLessThan(
-        first.y + first.height
-      );
-      // ...em cima do fim dela...
-      expect(initial.x, 'a inicial começa antes do fim da primeira palavra').toBeLessThan(
-        first.x + first.width
-      );
+      // A prova principal de que estão na mesma linha: a mesma base de "Estudos" (o mesmo desnível
+      // inicial → resto do título de cima, ±1 px).
       expect(
-        initial.x + initial.width,
-        'a inicial passa do fim da primeira palavra'
-      ).toBeGreaterThan(first.x + first.width);
-      // ...e o resto da palavra fica na linha de baixo.
-      expect(rest.y, 'o resto da palavra fica na linha de baixo').toBeGreaterThanOrEqual(
-        first.y + first.height - 1
-      );
-      if (path === '/about') {
-        // "rabalhos" começa sob o T, como no Figma, e passa dele.
-        expect(rest.x, 'o resto começa sob a inicial').toBeLessThan(initial.x);
-        expect(rest.x + rest.width, 'o resto passa da inicial').toBeGreaterThan(
-          initial.x + initial.width
+        Math.abs(initial.y - rest.y - (firstInitial.y - first.y)),
+        'a inicial na mesma base que a de "Estudos"'
+      ).toBeLessThanOrEqual(1);
+
+      // A inicial antes do resto, colada a ele, sem cobri-lo. A faixa de ±0,05em do vão vem do
+      // `margin-right: -0.04em` da inicial em `DynamicTitle.styles.scss`, a sobreposição
+      // intencional de todos os títulos, com folga de 0,01em.
+      expect(initial.x, 'a inicial antes do resto').toBeLessThan(rest.x);
+      const gap = rest.x - (initial.x + initial.width);
+      expect(gap, 'o resto não fica embaixo da inicial').toBeGreaterThanOrEqual(-0.05 * fontSize);
+      expect(gap, 'o resto colado à inicial').toBeLessThanOrEqual(0.05 * fontSize);
+
+      // Nenhuma parte encosta em "Estudos": nenhuma caixa da segunda palavra cruza uma da primeira,
+      // e as duas ficam abaixo do "studos".
+      for (const [lower, lowerName] of [
+        [initial, 'a inicial'],
+        [rest, 'o resto'],
+      ] as const) {
+        for (const [upper, upperName] of [
+          [firstInitial, 'a inicial de "Estudos"'],
+          [first, '"studos"'],
+        ] as const) {
+          expect(intersects(lower, upper), `${lowerName} não cruza ${upperName}`).toBe(false);
+        }
+        expect(lower.y, `${lowerName} abaixo de "studos"`).toBeGreaterThanOrEqual(
+          first.y + first.height
         );
-      } else {
-        // O W de "Work" é largo e cobriria "ork": o resto começa logo depois dele.
-        const gap = rest.x - (initial.x + initial.width);
-        expect(Math.abs(gap), 'o resto começa logo depois da inicial').toBeLessThanOrEqual(4);
       }
     });
   }

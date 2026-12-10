@@ -23,8 +23,9 @@ const items = listArchiveEntries(Astro.props.manifest, undefined, Astro.locals.l
 
 // Duas fileiras explícitas (pares em cima, ímpares embaixo), gap uniforme
 // entre fileiras e entre itens; cada peça mantém a própria proporção.
-// Prioridade alta só na primeira peça de cada fileira (#696): no celular (412 × 823 e 375 × 812)
-// só elas estão na tela; a segunda coluna começa em x ~411, na borda.
+// Prioridade alta só na primeira peça de cada fileira (#696): no celular (412 × 823, 375 × 812 e o
+// Pixel 5, 393 × 727) só elas estão na tela; a segunda coluna começa na borda (x ~411) ou entra
+// poucos px nela (Pixel 5).
 const topRow = items.filter((_, i) => i % 2 === 0);
 const bottomRow = items.filter((_, i) => i % 2 === 1);
 ---

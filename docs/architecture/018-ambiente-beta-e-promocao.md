@@ -32,7 +32,7 @@ Hoje todo push verde na `main` publica direto na produção: o `deploy-web` roda
 ## Consequências
 
 - O beta usa os bindings de produção (R2, só leitura; `GABI_RUM`, `GABI_BACKEND` e o `RUM_LIMITER`) e não tem Workers Logs nem `wrangler tail`.
-- `versions upload` não aplica `workers_dev`, `preview_urls`, rotas, domínio nem cron; isso só sai por `wrangler triggers deploy` (ou `wrangler deploy`), passo do dono: uma vez na virada e sempre que essas chaves mudarem, inclusive no lançamento com domínio próprio (#97).
+- `versions upload` não aplica `workers_dev`, `preview_urls`, rotas, domínio nem cron; isso só sai por `wrangler triggers deploy` (ou `wrangler deploy`), passo do dono: uma vez na virada e sempre que essas chaves mudarem, inclusive quando entrar o domínio próprio (#97).
 - `wrangler secret put` falha com beta à frente (a última versão enviada não está em produção). O site não tem segredos hoje; segredo novo só por `wrangler versions secret put` + promoção.
 - Proibido editar vars, bindings ou segredos do Worker `gabi-archive` pelo dashboard: isso cria versão fora do registro de promoção.
 - A Cloudflare só deixa voltar para as 100 versões mais recentes; o `promote.mjs` avisa quando o alvo de rollback estiver perto de sair dessa janela.

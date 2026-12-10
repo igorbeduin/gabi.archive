@@ -1953,11 +1953,13 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
     assert.doesNotMatch(section, /`e2e` verde/);
   });
 
-  it('a invariante 2 cobre o beta e as URLs de versão depois do lançamento (#514, ADR 018)', () => {
+  it('a invariante 2: produção pública e só leitura, beta, versões e admin atrás do Access (#514, #666)', () => {
     assert.match(
       section,
-      /^2\. .*O beta \(`beta-gabi-archive\.beduinigor\.workers\.dev`, `beta\.gabi-archive-admin\.pages\.dev`\) e todas as URLs de versão ficam atrás do Access \*\*também depois do lançamento\*\* \(ADR 018\)\. No lançamento, só o hostname de produção sai do Access; o app nunca é apagado\. \*Teste:\*/m
+      /^2\. \*\*Site público e só leitura; beta, URLs de versão e admin atrás do Access\*\* \(ADR 011, ADR 018\)\. O site de produção \(`gabi-archive\.beduinigor\.workers\.dev`\) é público desde o lançamento, em 27\/11\/2026 \(#521\), e é só leitura: nenhuma rota do site grava no R2\. O beta \(`beta-gabi-archive\.beduinigor\.workers\.dev`, `beta\.gabi-archive-admin\.pages\.dev`\) e todas as URLs de versão \(as do site, `\*-gabi-archive\.beduinigor\.workers\.dev`, e os previews do admin, `\*\.gabi-archive-admin\.pages\.dev`\) ficam atrás do Access \*\*sempre, em qualquer domínio \(inclusive o próprio, #97\)\*\* \(ADR 018\), e o admin também \(invariante 1\)\. Só os hostnames de produção do site ficam fora do Access; o app do Access do site nunca é apagado\. \*Teste:\* `apps\/web\/tests\/unit\/no-r2-write\.test\.ts`\.$/m
     );
+    // O lançamento foi em 27/11/2026 (#521): a seção não fala mais dele no futuro (ADR 016, 10/12/2026).
+    assert.doesNotMatch(section, /até o lançamento|depois do lançamento|No lançamento,/);
   });
 });
 

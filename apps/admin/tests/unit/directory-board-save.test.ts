@@ -718,3 +718,49 @@ describe('mais casos da fila guardada (#590, S3 do review)', () => {
     expect(toastText(again)).toContain('Salve');
   });
 });
+
+describe('fila de deletes e trocas durante o save (#619)', () => {
+  it('renomeação dupla a→b→a antes e a→c durante o save: o próximo save apaga o a', async () => {
+    seed(['a-leste']);
+    const root = await mountBoard();
+    await openRow(root, 'a-leste');
+    // Antes do save: a→b→a. A fila fica com a-leste (de X) e a-leste continua listado.
+    type(root, '[data-field="slug"]', 'a-meio');
+    type(root, '[data-field="slug"]', 'a-leste');
+    type(root, '[data-field="text-body"][data-index="0"]', 'Editado');
+
+    const catalogPut = await startSave(root);
+    // Durante o save: a→c.
+    type(root, '[data-field="slug"]', 'a-depois');
+    await finishSave(root, catalogPut.release);
+    // O save em curso grava o a-leste (a listagem gravada ainda o usa) e não o apaga.
+    expect(api.casePuts.map((put) => put.slug)).toEqual(['a-leste']);
+    expect(api.deletes).toEqual([]);
+
+    // O próximo save grava o a-depois e só então tira o a-leste do bucket, sem deixar órfão.
+    expect(await saveNow(root)).toBe(SAVED_TOAST);
+    expect(caseText('a-depois')).toBe('Editado');
+    expect(api.deletes).toEqual(['a-leste']);
+    expect(api.docs.has(DB_DOCUMENT.showcase('a-leste'))).toBe(false);
+  });
+
+  it('projeto apagado no modal durante o save: fica para o save seguinte', async () => {
+    seed(['a-leste', 'b-oeste']);
+    const root = await mountBoard();
+    await openRow(root, 'a-leste');
+    type(root, '[data-field="text-body"][data-index="0"]', 'Editado');
+
+    const catalogPut = await startSave(root);
+    await openRow(root, 'b-oeste');
+    root.querySelector<HTMLButtonElement>('[data-dialog-body] [data-action="delete"]')?.click();
+    await finishSave(root, catalogPut.release);
+    // O save em curso grava a listagem e os cases de antes; o b-oeste continua listado e no R2.
+    expect(api.casePuts.map((put) => put.slug)).toEqual(['a-leste', 'b-oeste']);
+    expect(api.deletes).toEqual([]);
+    expect(caseText('b-oeste')).toBe('Texto de b-oeste');
+    expect(saveStatus(root)).toBe('1 alteração não salva');
+
+    expect(await saveNow(root)).toBe(SAVED_TOAST);
+    expect(api.deletes).toEqual(['b-oeste']);
+  });
+});

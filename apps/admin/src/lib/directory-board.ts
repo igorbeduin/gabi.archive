@@ -1007,6 +1007,19 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     return replacedBy;
   }
 
+  /**
+   * Slug da fila que este save não apagou (a listagem gravada ainda o usava) e que a aba já não usa,
+   * fora da outra listagem e com documento no R2 (#619): fica na fila para o próximo save. Ex.: a→b→a antes do save e a→c
+   * durante ele. O documento continua listado no R2 até o próximo save, que grava a listagem nova
+   * e só então o apaga, com a versão que este save gravou (invariante 3 do ADR 016).
+   */
+  function stillToDelete(slug: string, deleted: readonly string[]): boolean {
+    const usedNow = Object.values(manifest?.items ?? {}).some((item) => item.slug === slug);
+    return (
+      !deleted.includes(slug) && !usedNow && !otherSlugs.has(slug) && caseVersions.get(slug) != null
+    );
+  }
+
   /** O que o navegador guarda da fila (#590), com a versão do documento que ela deixou no slug. */
   function storedEntries(slugs: readonly [string, boolean][]): StoredCaseDelete[] {
     return slugs.flatMap(([slug, held]) => {
@@ -1160,7 +1173,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       // Sai da fila o que saiu do bucket e o que não deve ser apagado (voltou
       // à lista ou é da outra listagem); fica o delete que falhou ou foi segurado.
       const kept = [...result.failedDeletes, ...result.heldDeletes];
-      const done = queued.filter((slug) => !kept.includes(slug));
+      const done = queued.filter((slug) => !kept.includes(slug) && !stillToDelete(slug, deletes));
       // O navegador guarda o que ficou (#590): `held` quando o slug novo não foi gravado.
       updateStoredCaseDeletes(
         category,

@@ -1,3 +1,4 @@
+import { siteLayoutBlocker } from '../../../src/lib/site-layout-limits';
 import {
   type Env,
   errorMessage,
@@ -52,13 +53,16 @@ export async function onRequestPut(context: { request: Request; env: Env }): Pro
     // fica fora dele (um `site.json` fora dele derrubaria o site, #475), e é barrado aqui na escrita,
     // como na tela. Brilhinhos (#770): na leitura, um valor inválido vira o padrão sem derrubar o
     // site; na escrita, é recusado aqui (o parse o descartaria em silêncio). Os dois problemas saem
-    // juntos, para um PUT com os dois mostrar os dois.
+    // juntos, para um PUT com os dois mostrar os dois. Os limites de layout (#636: clientes, contatos
+    // e rótulos) são a mesma checagem que a tela faz antes do save, para uma aba antiga do admin não
+    // gravar fora do layout; também fora do schema de leitura (#475).
     const lowContrast = lowContrastSiteColor(config.colors);
     const sparkles = (body as { sparkles?: unknown }).sparkles;
     const problems = [
       lowContrast &&
         `A cor de “${SITE_COLOR_LABELS[lowContrast]}” tem contraste abaixo de 4,5:1 com a letra preta.`,
       sparkles === undefined ? null : sparklesError(sparkles),
+      siteLayoutBlocker(config),
     ].filter(Boolean);
     if (problems.length > 0) {
       return json({ error: problems.join(' ') }, 400);

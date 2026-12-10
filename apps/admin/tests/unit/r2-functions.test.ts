@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
+import {
+  ABOUT_CLIENTS_MAX,
+  CONTACT_LINKS_MAX,
+  CONTACT_SITE_LABEL_MAX,
+  parseSiteConfig,
+} from '@gabi/catalog';
 import { onRequestGet, onRequestPut } from '../../functions/api/catalogs/[name].ts';
 import {
   onRequestGet as onSiteGet,
@@ -1351,5 +1357,112 @@ describe('DELETE /api/showcase/:slug com a versão base (#590)', () => {
     const res = await deleteCase(store);
     assert.equal(res.status, 428);
     assert.equal(store.has(caseKey), true);
+  });
+});
+
+describe('PUT site.json confere os limites de layout do admin (#636)', () => {
+  const siteKey = 'catalogs/site.json';
+  const fixture = () =>
+    JSON.parse(
+      readFileSync(new URL('../../../../packages/catalog/db/site.json', import.meta.url), 'utf8')
+    );
+  const putSite = async (site: unknown) => {
+    const store: Store = new Map();
+    const res = await onSitePut({
+      request: new Request('https://admin.test/api/config/site', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(site),
+      }),
+      env: { R2_BUCKET: memoryBucket(store) },
+    });
+    return { status: res.status, error: (await readJson(res)).error, stored: store.has(siteKey) };
+  };
+  const withClients = (count: number) => {
+    const site = fixture();
+    site.about.clients = Array.from({ length: count }, (_, i) => `Cliente ${i + 1}`);
+    return site;
+  };
+  /** O fixture tem 4 contatos fixos (e-mail e 3 Instagrams): `count` contatos no total. */
+  const withContacts = (count: number) => {
+    const site = fixture();
+    site.contact.sites = Array.from({ length: count - 4 }, (_, i) => ({
+      label: `Site ${i + 1}`,
+      url: `https://example.com/${i + 1}`,
+    }));
+    return site;
+  };
+
+  it(`clientes: ${ABOUT_CLIENTS_MAX} grava; ${ABOUT_CLIENTS_MAX + 1} é recusado com a frase do admin`, async () => {
+    assert.equal((await putSite(withClients(ABOUT_CLIENTS_MAX))).status, 200);
+    const refused = await putSite(withClients(ABOUT_CLIENTS_MAX + 1));
+    assert.equal(refused.status, 400);
+    assert.equal(refused.stored, false);
+    assert.equal(
+      refused.error,
+      `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`
+    );
+  });
+
+  it(`contatos: ${CONTACT_LINKS_MAX} grava; ${CONTACT_LINKS_MAX + 1} é recusado`, async () => {
+    assert.equal((await putSite(withContacts(CONTACT_LINKS_MAX))).status, 200);
+    const refused = await putSite(withContacts(CONTACT_LINKS_MAX + 1));
+    assert.equal(refused.status, 400);
+    assert.equal(refused.stored, false);
+    assert.equal(
+      refused.error,
+      `No máximo ${CONTACT_LINKS_MAX} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`
+    );
+  });
+
+  it(`rótulo de site: ${CONTACT_SITE_LABEL_MAX} caracteres grava; mais é recusado`, async () => {
+    const site = withContacts(6);
+    site.contact.sites[1].label = 'W'.repeat(CONTACT_SITE_LABEL_MAX);
+    assert.equal((await putSite(site)).status, 200);
+    site.contact.sites[1].label = 'W'.repeat(CONTACT_SITE_LABEL_MAX + 1);
+    const refused = await putSite(site);
+    assert.equal(refused.status, 400);
+    assert.equal(refused.stored, false);
+    assert.equal(
+      refused.error,
+      `O rótulo do site 2 passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`
+    );
+  });
+
+  it('rótulo de Instagram ou e-mail (PT ou EN) acima do limite é recusado', async () => {
+    const site = fixture();
+    site.contact.studioInstagramLabel = {
+      pt: '@s2studio',
+      en: 'W'.repeat(CONTACT_SITE_LABEL_MAX + 1),
+    };
+    const refused = await putSite(site);
+    assert.equal(refused.status, 400);
+    assert.equal(
+      refused.error,
+      `O rótulo de “Instagram do estúdio” passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`
+    );
+  });
+
+  it('um PUT com mais de um problema mostra todos juntos (cor e layout)', async () => {
+    const site = withClients(ABOUT_CLIENTS_MAX + 1);
+    site.colors = { branding: '#6e6e6e' };
+    const refused = await putSite(site);
+    assert.equal(refused.status, 400);
+    assert.equal(
+      refused.error,
+      `A cor de “Branding” tem contraste abaixo de 4,5:1 com a letra preta. No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`
+    );
+  });
+
+  it('a leitura continua aceitando um site.json antigo acima dos limites (#475)', async () => {
+    const old = withContacts(9);
+    old.about.clients = withClients(ABOUT_CLIENTS_MAX + 8).about.clients;
+    old.contact.sites[0].label = 'W'.repeat(CONTACT_SITE_LABEL_MAX + 5);
+    const store: Store = new Map([[siteKey, JSON.stringify(old)]]);
+    const res = await onSiteGet({ env: { R2_BUCKET: memoryBucket(store) } });
+    assert.equal(res.status, 200);
+    assert.equal(((await readJson(res)).about as { clients: unknown[] }).clients.length, 50);
+    // O mesmo parse que o site usa ao ler o banco.
+    assert.doesNotThrow(() => parseSiteConfig(old));
   });
 });

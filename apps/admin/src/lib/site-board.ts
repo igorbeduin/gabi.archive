@@ -33,6 +33,22 @@ import {
   syncColorPair,
 } from './board-ui';
 import {
+  CLIENTS_LIMIT_MESSAGE,
+  CONTACT_FIELD_LABELS,
+  CONTACT_FIELDS,
+  CONTACTS_LIMIT_MESSAGE,
+  type ContactField,
+  clientsLimitBlocker,
+  contactCount,
+  contactLabelLimitMessage,
+  contactLimitBlocker,
+  INSTAGRAM_FIELDS,
+  siteLabelLength,
+  siteLabelLimitMessage,
+  withoutBlankItems,
+  withoutBlankSites,
+} from './site-layout-limits';
+import {
   applySparklesAction,
   applySparklesInput,
   previewSparkles,
@@ -44,6 +60,19 @@ import {
   syncSparklesFallback,
 } from './sparkles-editor';
 import { mountSparklesPreview, type SparklesPreview } from './sparkles-preview';
+
+// Os limites de layout moraram aqui até a #636; quem os importava daqui continua importando.
+export {
+  CLIENTS_LIMIT_MESSAGE,
+  CONTACTS_LIMIT_MESSAGE,
+  contactCount,
+  contactLabelLimitMessage,
+  siteLabelLength,
+  siteLabelLimitMessage,
+  withoutBlankItems,
+  withoutBlankSites,
+};
+
 import { requireEl, setR2Status, syncSaveControls } from './table-board';
 
 /**
@@ -66,14 +95,6 @@ export function textToLines(text: string): string[] {
     .split('\n')
     .map((line) => line.trimEnd())
     .filter((line) => line.trim() !== '');
-}
-
-/**
- * Itens de lista (clientes, branding) sem PT nem EN: a linha que a pessoa
- * adicionou e deixou vazia não vira um nome em branco no site.
- */
-export function withoutBlankItems(list: readonly LocalizedText[]): LocalizedText[] {
-  return list.filter((item) => storedText(item, 'pt').trim() || storedText(item, 'en').trim());
 }
 
 function getAt(root: unknown, path: string): unknown {
@@ -122,97 +143,23 @@ function isListField(value: string | undefined): value is ListField {
   return value !== undefined && value in LIST_FIELDS;
 }
 
-/**
- * Aviso do limite de clientes (#596): aparece com a lista cheia, junto do "Adicionar cliente"
- * desligado, e é a mesma mensagem do save recusado acima do limite.
- */
-export const CLIENTS_LIMIT_MESSAGE = `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`;
-
-/**
- * Aviso do limite de contatos (#630): aparece com o "Adicionar site" desligado, quando mais um site
- * passaria do limite, e é a mesma mensagem do save recusado acima dele. Desde a #714 o limite é um
- * só, com ou sem mais de um Instagram.
- */
-export const CONTACTS_LIMIT_MESSAGE = `No máximo ${CONTACT_LINKS_MAX} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`;
-
-/** Aviso do rótulo de site acima do limite de caracteres (#630), no campo e no save recusado. */
-export function siteLabelLimitMessage(index: number): string {
-  return `O rótulo do site ${index + 1} passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`;
-}
-
-/**
- * Aviso do rótulo de um Instagram ou do e-mail acima do limite de caracteres (#714), em PT ou EN, no
- * campo e no save recusado. `path` é o do campo, `contact.<campo>Label`.
- */
-export function contactLabelLimitMessage(path: string): string {
-  return `O rótulo de “${FIELD_LABELS[path.replace(/Label$/, '')]}” passa de ${CONTACT_SITE_LABEL_MAX} caracteres: mais que isso não cabe na página Contato.`;
-}
-
-/**
- * Caracteres de um rótulo, contados como o site os conta (`labelFit`): por ponto de código, sem as
- * pontas e em NFC, para um acento composto ("o" + U+0301) contar um só.
- */
-export function siteLabelLength(label: string): number {
-  return [...label.trim().normalize('NFC')].length;
-}
-
 /** Contatos do site (#266), mostrados na `/contato`: `site.json` de antes deles não tem o bloco. */
 export function emptyContact(): ContactInfo {
   return { email: '', instagram: '', studioInstagram: '', archiveInstagram: '', sites: [] };
 }
 
-/** Sites sem rótulo nem link: a linha adicionada e deixada vazia não vai ao banco. */
-export function withoutBlankSites(contact: ContactInfo): ContactInfo {
-  return {
-    ...contact,
-    sites: contact.sites.filter((site) => site.label.trim() || site.url.trim()),
-  };
-}
-
 /**
- * Links que a `/contato` mostra (#630): cada Instagram e o e-mail preenchidos e cada linha de site,
- * inclusive a que acabou de ser adicionada e ainda está vazia (ela ocupa a vaga no formulário).
- */
-export function contactCount(contact: ContactInfo): number {
-  return CONTACT_FIELDS.filter((field) => contact[field].trim()).length + contact.sites.length;
-}
-
-/**
- * O que impede o save antes de gravar: clientes acima do limite (#596), contatos acima do limite e
- * rótulo de site (#630) ou de Instagram e e-mail (#714, PT ou EN) acima do limite de caracteres.
- * As linhas deixadas vazias não contam: o save não as grava (`configToSave`).
+ * O que impede o save antes de gravar: clientes acima do limite (#596), as cores e os brilhinhos
+ * e os limites da `/contato` (#630, #714). Os limites de layout são os mesmos que o PUT confere
+ * (`site-layout-limits.ts`, #636).
  */
 export function siteSaveBlocker(config: SiteConfig): string | null {
-  if (withoutBlankItems(config.about.clients).length > ABOUT_CLIENTS_MAX) {
-    return CLIENTS_LIMIT_MESSAGE;
-  }
-  const color = siteColorBlocker(config) ?? sparklesBlocker(config);
-  if (color) {
-    return color;
-  }
-  if (!config.contact) {
-    return null;
-  }
-  const contact = withoutBlankSites(config.contact);
-  if (contactCount(contact) > CONTACT_LINKS_MAX) {
-    return CONTACTS_LIMIT_MESSAGE;
-  }
-  const label = CONTACT_FIELDS.find((field) =>
-    (['pt', 'en'] as const).some(
-      (locale) =>
-        siteLabelLength(storedText(contact[`${field}Label`], locale)) > CONTACT_SITE_LABEL_MAX
-    )
+  return (
+    clientsLimitBlocker(config) ??
+    siteColorBlocker(config) ??
+    sparklesBlocker(config) ??
+    contactLimitBlocker(config)
   );
-  if (label) {
-    return contactLabelLimitMessage(`contact.${label}Label`);
-  }
-  const long = contact.sites.findIndex(
-    (site) => siteLabelLength(site.label) > CONTACT_SITE_LABEL_MAX
-  );
-  // O índice da tela, que conta as linhas vazias.
-  return long === -1
-    ? null
-    : siteLabelLimitMessage(config.contact.sites.indexOf(contact.sites[long]));
 }
 
 /** O documento que vai ao R2: sem as linhas deixadas vazias nas listas e nos sites. */
@@ -260,10 +207,6 @@ export function applyContactAction(
   return false;
 }
 
-const INSTAGRAM_FIELDS = ['instagram', 'studioInstagram', 'archiveInstagram'] as const;
-const CONTACT_FIELDS = ['email', ...INSTAGRAM_FIELDS] as const;
-type ContactField = (typeof CONTACT_FIELDS)[number];
-
 /**
  * Grava um campo do contato. `name` é `email`, `instagram`, `studioInstagram`,
  * `archiveInstagram` ou `sites.<i>.label` / `sites.<i>.url`. O texto vai sem espaços nas pontas, e
@@ -295,10 +238,7 @@ const FIELD_LABELS: Record<string, string> = {
   'site.titleTemplate': 'Modelo do título',
   'site.description': 'Descrição',
   'site.author.jobTitle': 'Cargo da autora',
-  'contact.email': 'E-mail',
-  'contact.instagram': 'Instagram pessoal',
-  'contact.studioInstagram': 'Instagram do estúdio',
-  'contact.archiveInstagram': 'Instagram do archive',
+  ...CONTACT_FIELD_LABELS,
 };
 
 /** `ZodError` → "Preencha …" com o rótulo do campo, quando é um campo conhecido. */

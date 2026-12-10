@@ -150,8 +150,12 @@ export async function putShowcase(
   return res.version ?? (await documentVersion(parsed));
 }
 
-export async function deleteShowcase(slug: string): Promise<void> {
-  await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+/** Apaga o case só se o R2 ainda tem a versão `base` (#590); senão, `AdminApiError` 409. */
+export async function deleteShowcase(slug: string, base: BaseVersion): Promise<void> {
+  await requestJson(`/api/showcase/${encodeURIComponent(slug)}`, {
+    method: 'DELETE',
+    headers: baseVersionHeader(base),
+  });
 }
 
 /** Como `putCatalog`: grava o `site.json` só se o R2 ainda tem a versão `base` (#93, #130). */

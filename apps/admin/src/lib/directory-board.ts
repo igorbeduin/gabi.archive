@@ -52,6 +52,11 @@ import {
   uniqueId,
 } from './board-ui';
 import {
+  readStoredCaseDeletes,
+  type StoredCaseDelete,
+  updateStoredCaseDeletes,
+} from './case-delete-store';
+import {
   countListChanges,
   type DataTableColumn,
   dataTableMarkup,
@@ -292,6 +297,11 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   let openerId: string | null = null;
   let search = '';
   let saving = false;
+  /**
+   * Sobe no começo e no fim de cada save (#590): uma releitura do case que começou antes (ou
+   * durante) um save não volta o `caseVersions` para a versão de antes dele.
+   */
+  let saveEpoch = 0;
   let savedOnce = false;
   /**
    * O que o último save deixou para o próximo refazer; o Salvar fica ligado mesmo sem alteração
@@ -300,7 +310,8 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
   let retryPending: RetryPending = 'none';
   /**
    * Cases que o próximo save tira do bucket: slug → id do projeto que saiu dele trocando o
-   * slug (#462), ou null quando o projeto foi apagado.
+   * slug (#462), ou null quando o projeto foi apagado. O que um save deixa para o próximo também
+   * fica no navegador (#590, `case-delete-store`) e volta para cá ao carregar.
    */
   const pendingCaseDeletes = new Map<string, string | null>();
   const janitor = createMediaJanitor(pruneMedia);
@@ -538,12 +549,39 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       dialog.open();
     }
     guide?.sync();
-    if (isPendingHover(item)) {
+    // Sem alteração na aba, o modal mostra o case mais novo do R2.
+    if (!isPendingHover(item) && changeCount() === 0) {
+      await rereadCase(item, id, focus);
+    }
+  }
+
+  /**
+   * Relê o case do projeto aberto. Uma resposta que começou antes de um save, ou durante ele, é
+   * descartada (#590): voltaria a versão de antes do PUT.
+   */
+  async function rereadCase(item: DirectoryItem, id: string, focus: string[]) {
+    const epoch = saveEpoch;
+    let remote: Awaited<ReturnType<typeof fetchShowcaseFromR2>>;
+    try {
+      remote = await fetchShowcaseFromR2(item.slug);
+    } catch {
+      // Rede ou tempo esgotado (#590): o modal continua com o case que a aba já tinha.
+      if (selectedId === id) {
+        toast(
+          'Não foi possível reler o case do R2; o modal mostra a versão já carregada.',
+          'error'
+        );
+      }
       return;
     }
-    // Sem alteração na aba, o modal mostra o case mais novo do R2.
-    const remote = await fetchShowcaseFromR2(item.slug);
-    if (remote && manifest && changeCount() === 0 && selectedId === id) {
+    if (
+      remote &&
+      manifest &&
+      !saving &&
+      epoch === saveEpoch &&
+      changeCount() === 0 &&
+      selectedId === id
+    ) {
       cases[item.slug] = remote.showcase;
       caseVersions.set(item.slug, remote.version);
       baseline = snapshot(manifest);
@@ -739,15 +777,136 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     }
   }
 
-  /** Slug já usado por outro projeto desta board ou da outra listagem. */
-  function slugTakenBy(slug: string, itemId: string): string | null {
+  /**
+   * Slugs que outro projeto deixou nesta aba (trocou o slug ou foi apagado) e que o save ainda vai
+   * tirar do bucket. Ninguém mais os usa antes do save (#590): numa troca encadeada (Y b→c, X a→b),
+   * o PUT de b com o case de X passaria (a base é a versão de Y) e, se o PUT de c falhasse, o case
+   * de Y se perderia ao recarregar.
+   */
+  function freedSlugs(itemId: string): string[] {
+    return [...pendingCaseDeletes].filter(([, owner]) => owner !== itemId).map(([slug]) => slug);
+  }
+
+  /** Por que o slug não pode ir para este projeto (o texto do toast), ou null se pode. */
+  function slugRefusal(slug: string, itemId: string): string | null {
     if (otherSlugs.has(slug)) {
-      return otherLabel;
+      return `O slug "${slug}" já é usado em ${otherLabel}.`;
     }
     const sameBoard = Object.values(manifest?.items ?? {}).some(
       (entry) => entry.id !== itemId && entry.slug === slug
     );
-    return sameBoard ? 'outro projeto desta lista' : null;
+    if (sameBoard) {
+      return `O slug "${slug}" já é usado em outro projeto desta lista.`;
+    }
+    return freedSlugs(itemId).includes(slug)
+      ? `O slug "${slug}" acabou de sair de outro projeto. Salve antes de usá-lo de novo.`
+      : null;
+  }
+
+  /**
+   * Traz de volta a fila que um save anterior deixou no navegador (#590). Slug que voltou a ser
+   * listado, ou que já saiu do bucket, sai da fila. O slug antigo de um projeto cujo slug novo não
+   * chegou a ser gravado (`held`) guarda o case dele: o quadro o carrega no slug novo, e o save
+   * seguinte grava o novo e só então apaga o antigo. Na dúvida (o slug novo já tem documento, o
+   * projeto sumiu ou o documento é inválido), o slug sai da fila sem apagar nada: o documento fica
+   * para a lista de órfãos do dono (`packages/catalog/scripts/list-showcase-orphans.ts`).
+   * Devolve os títulos dos projetos cujo case voltou.
+   */
+  async function restoreCaseDeletes(
+    current: DirectoryManifest,
+    otherKnown: boolean
+  ): Promise<{ recovered: string[]; queued: string[] }> {
+    pendingCaseDeletes.clear();
+    const listed = new Set([...directorySlugs(current), ...otherSlugs]);
+    const read = httpDbReader(undefined, freshDbFetch);
+    const dropped: string[] = [];
+    const recovered: string[] = [];
+    const queued: string[] = [];
+    for (const entry of readStoredCaseDeletes(category)) {
+      const outcome = listed.has(entry.slug)
+        ? 'drop'
+        : await restoreCaseDelete(entry, current, otherKnown, read);
+      if (outcome === 'drop') {
+        dropped.push(entry.slug);
+      } else if (outcome === 'queued') {
+        queued.push(entry.slug);
+      } else if (outcome !== 'later') {
+        recovered.push(outcome.title);
+      }
+    }
+    updateStoredCaseDeletes(category, [], dropped);
+    return { recovered, queued };
+  }
+
+  /**
+   * Um slug guardado que nenhuma listagem usa (ver `restoreCaseDeletes`): `'queued'` volta para a
+   * fila, `'drop'` sai dela sem apagar nada, `'later'` fica guardado para a próxima carga, e
+   * `{ title }` é o projeto cujo case voltou do slug antigo.
+   */
+  async function restoreCaseDelete(
+    entry: StoredCaseDelete,
+    current: DirectoryManifest,
+    otherKnown: boolean,
+    read: (path: string) => Promise<unknown>
+  ): Promise<'queued' | 'drop' | 'later' | { title: string }> {
+    let data: unknown;
+    try {
+      data = await read(DB_DOCUMENT.showcase(entry.slug));
+    } catch {
+      return 'later';
+    }
+    const version = data == null ? null : await documentVersion(data);
+    // Só o documento que esta fila deixou (B1 do review da #590): outro que alguém gravou depois no
+    // mesmo slug (a outra listagem, outro navegador, o admin do beta) não é apagado nem adotado.
+    if (version === null || version !== entry.version) {
+      return 'drop';
+    }
+    if (entry.held) {
+      const item =
+        entry.id !== null && Object.hasOwn(current.items, entry.id)
+          ? current.items[entry.id]
+          : undefined;
+      return adoptHeldCase(entry, data, item, otherKnown);
+    }
+    pendingCaseDeletes.set(entry.slug, entry.id);
+    caseVersions.set(entry.slug, version);
+    return 'queued';
+  }
+
+  /** Slug antigo `held`: o case volta para o slug novo do projeto, e o antigo para a fila. */
+  async function adoptHeldCase(
+    entry: StoredCaseDelete,
+    data: unknown,
+    item: DirectoryItem | undefined,
+    otherKnown: boolean
+  ): Promise<'drop' | 'later' | { title: string }> {
+    if (item && !otherKnown) {
+      // Sem a outra listagem não dá para saber se o slug antigo virou dela: tenta na próxima carga.
+      return 'later';
+    }
+    const adopted = heldCase(data, item);
+    if (!(adopted && item)) {
+      return 'drop';
+    }
+    cases[item.slug] = adopted;
+    pendingCaseDeletes.set(entry.slug, entry.id);
+    caseVersions.set(entry.slug, entry.version);
+    return { title: item.title || item.slug };
+  }
+
+  /**
+   * O case guardado no slug antigo, já no slug novo do projeto; null na dúvida (projeto sumiu,
+   * documento inválido ou o slug novo já tem documento no R2).
+   */
+  function heldCase(data: unknown, item: DirectoryItem | undefined): ShowcaseCase | null {
+    if (!item || caseVersions.get(item.slug) != null) {
+      return null;
+    }
+    try {
+      return { ...parseShowcaseCase(data), slug: item.slug };
+    } catch {
+      return null;
+    }
   }
 
   async function loadFromR2() {
@@ -756,20 +915,36 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       const loaded = parseDirectoryManifest(raw);
       const loadedVersion = await documentVersion(raw);
       // Sem a outra listagem a board ainda abre; o save confere de novo.
-      otherSlugs = directorySlugs(await fetchOtherListing().catch(() => null));
+      const other = await fetchOtherListing().catch(() => undefined);
+      otherSlugs = directorySlugs(other ?? null);
       const stored = await loadCases(loaded);
       cases = stored.cases;
       caseVersions = stored.versions;
+      // A base da contagem sai antes da fila guardada: um case recuperado conta como alteração.
+      baseline = snapshot(loaded);
+      const { recovered, queued } = await restoreCaseDeletes(loaded, other !== undefined);
       manifest = loaded;
       manifestVersion = loadedVersion;
-      baseline = snapshot(loaded);
       janitor.reset(mediaState(loaded));
       loadFailed = false;
       setR2Status(r2StatusEl, true);
-      // Com case inválido, o Salvar já abre ligado: salvar é o conserto (#215).
-      retryPending = stored.invalid.length > 0 ? 'retry' : 'none';
+      // Com case inválido, o Salvar já abre ligado: salvar é o conserto (#215). Também com a fila
+      // que um save anterior deixou (#590): salvar termina a limpeza.
+      retryPending = stored.invalid.length > 0 || pendingCaseDeletes.size > 0 ? 'retry' : 'none';
       renderLoadNotice(stored.invalid);
       refresh();
+      // O dono vê o que o próximo save vai tirar do bucket por causa de um save anterior (#590).
+      const notices = [
+        recovered.length > 0
+          ? `Case recuperado do endereço antigo: ${recovered.join(', ')}. Salve para concluir a troca de slug.`
+          : '',
+        queued.length > 0
+          ? `Um save anterior não terminou de apagar: ${queued.join(', ')}. Salve para tirá-los do R2.`
+          : '',
+      ].filter(Boolean);
+      if (notices.length > 0) {
+        toast(notices.join(' '), 'error', 10000);
+      }
     } catch {
       manifest = null;
       baseline = null;
@@ -779,6 +954,65 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       renderLoadNotice([]);
       renderLoadError();
     }
+  }
+
+  /**
+   * Os slugs da fila que este save apaga, com a base de cada um em `bases`, e o slug novo de cada
+   * projeto renomeado (o antigo só sai depois do novo gravado, #462).
+   */
+  async function planCaseDeletes(
+    queued: readonly string[],
+    savedCases: ReadonlyMap<string, ShowcaseCase>,
+    savedManifest: DirectoryManifest,
+    read: (path: string) => Promise<unknown>,
+    bases: Record<string, BaseVersion>
+  ): Promise<{ deletes: string[]; replacedBy: Map<string, string> }> {
+    const deletes: string[] = [];
+    // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa. Slug que esta aba
+    // nunca carregou nem gravou (#590, itens 7 e 8): o documento que estiver lá é um órfão antigo,
+    // que fica para a lista do dono; ele não pode travar o save.
+    const candidates = queued.filter(
+      (slug) => !savedCases.has(slug) && !otherSlugs.has(slug) && caseVersions.has(slug)
+    );
+    for (const slug of candidates) {
+      // Documento que já saiu do bucket (um DELETE que apagou e perdeu a resposta) sai da fila.
+      if ((await read(DB_DOCUMENT.showcase(slug))) == null) {
+        caseVersions.set(slug, null);
+        continue;
+      }
+      deletes.push(slug);
+      // O case que sai do bucket também confere a versão (#462): uma edição feita noutra aba
+      // depois que esta carregou não é apagada sem ninguém ver.
+      bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
+    }
+    return { deletes, replacedBy: renamedSlugs(queued, savedManifest) };
+  }
+
+  /** Slug antigo → slug novo de cada projeto renomeado da fila, na listagem que o save grava. */
+  function renamedSlugs(
+    queued: readonly string[],
+    savedManifest: DirectoryManifest
+  ): Map<string, string> {
+    const replacedBy = new Map<string, string>();
+    for (const slug of queued) {
+      const id = pendingCaseDeletes.get(slug);
+      const next =
+        id != null && Object.hasOwn(savedManifest.items, id)
+          ? savedManifest.items[id]?.slug
+          : undefined;
+      if (next) {
+        replacedBy.set(slug, next);
+      }
+    }
+    return replacedBy;
+  }
+
+  /** O que o navegador guarda da fila (#590), com a versão do documento que ela deixou no slug. */
+  function storedEntries(slugs: readonly [string, boolean][]): StoredCaseDelete[] {
+    return slugs.flatMap(([slug, held]) => {
+      const version = caseVersions.get(slug);
+      return version ? [{ slug, id: pendingCaseDeletes.get(slug) ?? null, held, version }] : [];
+    });
   }
 
   async function save() {
@@ -799,7 +1033,9 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
     // Também o inválido que trocou de slug: o save apaga o documento dele (#462).
     const overwritten = invalidCases.filter(({ slug }) => {
       const renamedBy = pendingCaseDeletes.get(slug);
-      return listedSlugs.has(slug) || (renamedBy != null && renamedBy in current.items);
+      return (
+        listedSlugs.has(slug) || (renamedBy != null && Object.hasOwn(current.items, renamedBy))
+      );
     });
     if (
       overwritten.length > 0 &&
@@ -812,6 +1048,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       return;
     }
     saving = true;
+    saveEpoch += 1;
     syncSaveState();
     try {
       parseDirectoryManifest(current);
@@ -875,24 +1112,21 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         }
         bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
       }
-      // Um conflito antigo no R2 não pode apagar o case que a outra listagem usa.
-      const deletes = queued.filter((slug) => !savedCases.has(slug) && !otherSlugs.has(slug));
-      // O case que sai do bucket também confere a versão (#462): uma edição feita noutra aba
-      // depois que esta carregou não é apagada sem ninguém ver.
-      for (const slug of deletes) {
-        bases[DB_DOCUMENT.showcase(slug)] = caseVersions.get(slug) ?? null;
-      }
+      const { deletes, replacedBy } = await planCaseDeletes(
+        queued,
+        savedCases,
+        savedManifest,
+        read,
+        bases
+      );
       await assertUnchanged(bases);
+      // Antes da listagem nova ir para o R2 (#590): se a aba fechar no meio do save, o slug antigo
+      // de um projeto renomeado guarda o case dele até o slug novo ser gravado.
+      updateStoredCaseDeletes(
+        category,
+        storedEntries(deletes.map((slug) => [slug, replacedBy.has(slug)]))
+      );
       manifestVersion = await putCatalog(catalogName, savedManifest, manifestVersion);
-      // Slug antigo → slug novo do mesmo projeto: o antigo só sai depois do novo gravado (#462).
-      const replacedBy = new Map<string, string>();
-      for (const slug of queued) {
-        const id = pendingCaseDeletes.get(slug);
-        const next = id == null ? undefined : savedManifest.items[id]?.slug;
-        if (next) {
-          replacedBy.set(slug, next);
-        }
-      }
       // Case que outra aba gravou entre a conferência e o PUT: salvar de novo
       // não resolve, só recarregar.
       let staleCase = false;
@@ -908,7 +1142,13 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
             }
           },
           deleteShowcase: async (slug) => {
-            await deleteShowcase(slug);
+            // Só a versão que esta aba carregou sai do bucket (#590): 409 se outra aba gravou.
+            try {
+              await deleteShowcase(slug, caseVersions.get(slug) ?? null);
+            } catch (err) {
+              staleCase ||= err instanceof AdminApiError && err.status === 409;
+              throw err;
+            }
             caseVersions.set(slug, null);
           },
           reindexDatabase,
@@ -918,25 +1158,30 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
         replacedBy
       );
       // Sai da fila o que saiu do bucket e o que não deve ser apagado (voltou
-      // à lista ou é da outra listagem); fica só o delete que falhou.
-      for (const slug of queued) {
-        if (!result.failedDeletes.includes(slug)) {
-          pendingCaseDeletes.delete(slug);
-        }
+      // à lista ou é da outra listagem); fica o delete que falhou ou foi segurado.
+      const kept = [...result.failedDeletes, ...result.heldDeletes];
+      const done = queued.filter((slug) => !kept.includes(slug));
+      // O navegador guarda o que ficou (#590): `held` quando o slug novo não foi gravado.
+      updateStoredCaseDeletes(
+        category,
+        storedEntries([
+          ...result.failedDeletes.map((slug): [string, boolean] => [slug, false]),
+          ...result.heldDeletes.map((slug): [string, boolean] => [slug, true]),
+        ]),
+        done
+      );
+      for (const slug of done) {
+        pendingCaseDeletes.delete(slug);
       }
       // Case inválido já regravado (ou removido) sai do aviso, mesmo com o
       // índice ainda falhando por outro documento.
       renderLoadNotice(
-        invalidCases.filter(
-          ({ slug }) => result.failedPuts.includes(slug) || result.failedDeletes.includes(slug)
-        )
+        invalidCases.filter(({ slug }) => result.failedPuts.includes(slug) || kept.includes(slug))
       );
       if (!isCleanSave(result)) {
         // O Salvar continua ligado: salvar de novo regrava tudo.
         retryPending =
-          result.failedPuts.length === 0 && result.failedDeletes.length === 0 && !staleCase
-            ? 'index'
-            : 'retry';
+          result.failedPuts.length === 0 && kept.length === 0 && !staleCase ? 'index' : 'retry';
         if (retryPending === 'index') {
           // Tudo gravado, só o db.json não: a contagem parte do que foi gravado.
           baseline = savedBaseline;
@@ -970,6 +1215,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
       toast(err instanceof Error ? err.message : 'Falha ao salvar.', 'error');
     } finally {
       saving = false;
+      saveEpoch += 1;
       refresh();
     }
   }
@@ -1042,7 +1288,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           Object.values(manifest.items)
             .filter((entry) => entry.id !== item.id)
             .flatMap((entry) => [entry.id, entry.slug])
-            .concat([...otherSlugs])
+            .concat([...otherSlugs], freedSlugs(item.id))
         );
         const nextSlug = uniqueId(slugify(field.value), taken);
         if (nextSlug !== item.slug) {
@@ -1112,13 +1358,14 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
 
     if (field.dataset.field === 'slug') {
       const previous = item.slug;
+      // `slugify` nunca devolve vazio (cai em "item").
       const nextSlug = slugify(field.value);
-      const takenBy = nextSlug && nextSlug !== previous ? slugTakenBy(nextSlug, item.id) : null;
-      if (takenBy) {
+      const refusal = nextSlug !== previous ? slugRefusal(nextSlug, item.id) : null;
+      if (refusal) {
         // Mantém o último slug válido: o case não pode sobrescrever o de outro
         // projeto. O campo volta para ele ao sair (listener de `change`).
         if (!field.hasAttribute('aria-invalid')) {
-          toast(`O slug "${nextSlug}" já é usado em ${takenBy}.`, 'error');
+          toast(refusal, 'error');
         }
         field.setAttribute('aria-invalid', 'true');
         return;
@@ -1137,7 +1384,7 @@ export async function mountDirectoryBoard(root: HTMLElement): Promise<void> {
           cases[nextSlug] = moved;
         }
       }
-      item.slug = nextSlug || item.slug;
+      item.slug = nextSlug;
       refreshOpenRow();
       return;
     }

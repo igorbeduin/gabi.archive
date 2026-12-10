@@ -62,3 +62,27 @@ export async function putDocumentIfUnchanged(
   }
   return documentVersion(data);
 }
+
+/**
+ * Apaga o documento só se o bucket ainda tem a versão `base` (#590), como o
+ * `putDocumentIfUnchanged`: um case que outra aba (ou a outra listagem) gravou
+ * no mesmo slug depois que esta carregou não é apagado. Devolve `'stale'`
+ * quando recusou e `'absent'` quando o documento já não estava lá (o pedido
+ * repetido depois de uma resposta perdida não trava o save). O R2 não tem
+ * `delete` condicional: entre a leitura e o `delete` sobra uma janela curta.
+ */
+export async function deleteDocumentIfUnchanged(
+  bucket: R2BucketLike,
+  key: string,
+  base: BaseVersion
+): Promise<'deleted' | 'absent' | 'stale'> {
+  const current = await storedVersion(bucket, key);
+  if (current.version === null) {
+    return 'absent';
+  }
+  if (current.version !== base) {
+    return 'stale';
+  }
+  await bucket.delete(key);
+  return 'deleted';
+}

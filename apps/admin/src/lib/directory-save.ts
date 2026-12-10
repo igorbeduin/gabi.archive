@@ -17,8 +17,13 @@ export type DirectoryWrites = {
 export type DirectorySaveResult = {
   /** Slugs cujo case não foi gravado. */
   failedPuts: string[];
-  /** Slugs cujo case removido continua no bucket. */
+  /** Slugs cujo case removido continua no bucket porque o DELETE falhou. */
   failedDeletes: string[];
+  /**
+   * Slugs antigos segurados de propósito (#462): o case do slug novo não foi gravado, então o
+   * antigo fica no bucket. Não é um DELETE que falhou e o toast não o lista como tal (#590).
+   */
+  heldDeletes: string[];
   /** Por que o `db.json` não foi atualizado, ou `null` quando foi (#204). */
   reindexError: string | null;
 };
@@ -26,7 +31,7 @@ export type DirectorySaveResult = {
 /**
  * `showcases` na ordem da listagem (um Map preserva a ordem de inserção). `replacedBy` liga o
  * slug antigo de um projeto ao novo (#462): o case antigo não sai do bucket se o novo não foi
- * gravado, e conta como não removido (fica na fila do próximo save).
+ * gravado, e fica em `heldDeletes` (na fila do próximo save).
  */
 export async function writeDirectoryCases(
   writes: DirectoryWrites,
@@ -36,6 +41,7 @@ export async function writeDirectoryCases(
 ): Promise<DirectorySaveResult> {
   const failedPuts: string[] = [];
   const failedDeletes: string[] = [];
+  const heldDeletes: string[] = [];
 
   for (const [slug, showcase] of showcases) {
     try {
@@ -49,7 +55,7 @@ export async function writeDirectoryCases(
   for (const slug of deletes) {
     const next = replacedBy.get(slug);
     if (next !== undefined && failedPuts.includes(next)) {
-      failedDeletes.push(slug);
+      heldDeletes.push(slug);
       continue;
     }
     try {
@@ -68,13 +74,14 @@ export async function writeDirectoryCases(
     reindexError = indexUpdateReason(err);
   }
 
-  return { failedPuts, failedDeletes, reindexError };
+  return { failedPuts, failedDeletes, heldDeletes, reindexError };
 }
 
 export function isCleanSave(result: DirectorySaveResult): boolean {
   return (
     result.failedPuts.length === 0 &&
     result.failedDeletes.length === 0 &&
+    result.heldDeletes.length === 0 &&
     result.reindexError === null
   );
 }

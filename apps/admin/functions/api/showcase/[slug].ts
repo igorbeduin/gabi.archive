@@ -6,6 +6,7 @@ import {
   R2_BINDING_MISSING_ERROR,
 } from '../../lib/bucket';
 import {
+  deleteDocumentIfUnchanged,
   putDocumentIfUnchanged,
   readBaseVersion,
   STALE_DOCUMENT_ERROR,
@@ -18,13 +19,22 @@ import {
 } from '../../lib/parse-catalog';
 import { isSafeR2ObjectKey } from '../../lib/safe-r2-key';
 
+/**
+ * Apaga o case só na versão que a aba carregou (#590): sem o header da versão
+ * base o pedido é recusado (falha fechada), e uma versão que não bate é 409.
+ */
 export async function onRequestDelete(context: {
+  request: Request;
   env: Env;
   params: { slug?: string };
 }): Promise<Response> {
   const slug = context.params.slug || '';
   if (!isProjectSlug(slug)) {
     return json({ error: 'Slug inválido.' }, 400);
+  }
+  const base = readBaseVersion(context.request);
+  if (base === undefined) {
+    return json({ error: 'Falta a versão base do case (x-base-version).' }, 428);
   }
 
   const key = dbObjectKey(DB_DOCUMENT.showcase(slug));
@@ -34,8 +44,11 @@ export async function onRequestDelete(context: {
   }
 
   try {
-    await bucket.delete(key);
-    return json({ success: true, storedInR2: true, key });
+    const outcome = await deleteDocumentIfUnchanged(bucket, key, base);
+    if (outcome === 'stale') {
+      return json({ error: STALE_DOCUMENT_ERROR }, 409);
+    }
+    return json({ success: true, storedInR2: true, key, deleted: outcome === 'deleted' });
   } catch (err: unknown) {
     return json({ error: errorMessage(err) }, 500);
   }

@@ -11,10 +11,16 @@ import { mockCatalogApi } from './fixtures/catalog-mock';
 const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');
 const TRABALHOS = JSON.parse(readFileSync(join(DB_DIR, 'trabalhos.manifest.json'), 'utf8'));
 
-type Puts = { catalogs: string[]; showcase: string[]; showcaseDeletes: string[] };
+type Puts = {
+  catalogs: string[];
+  showcase: string[];
+  showcaseDeletes: string[];
+  /** A versão base que cada DELETE de case mandou (#590). */
+  deleteBases: (string | undefined)[];
+};
 
 async function mockWrites(page: Page): Promise<Puts> {
-  const puts: Puts = { catalogs: [], showcase: [], showcaseDeletes: [] };
+  const puts: Puts = { catalogs: [], showcase: [], showcaseDeletes: [], deleteBases: [] };
   const ok = { status: 200, contentType: 'application/json', body: '{"success":true}' };
   await page.route('**/api/db/reindex', (route) => route.fulfill(ok));
   await page.route('**/api/showcase/*', async (route) => {
@@ -24,6 +30,7 @@ async function mockWrites(page: Page): Promise<Puts> {
     }
     if (route.request().method() === 'DELETE') {
       puts.showcaseDeletes.push(path);
+      puts.deleteBases.push(route.request().headers()['x-base-version']);
     }
     await route.fulfill(ok);
   });
@@ -191,6 +198,9 @@ test.describe('Admin: trocar o slug apaga o case do slug antigo (#462)', () => {
 
     expect(puts.showcase).toContain('/api/showcase/langart-studio');
     expect(puts.showcaseDeletes).toEqual(['/api/showcase/langart']);
+    // O DELETE é condicional (#590): leva a versão do case que a aba carregou.
+    expect(puts.deleteBases).toHaveLength(1);
+    expect(puts.deleteBases[0]).toMatch(/^[0-9a-f]{16,}$/);
   });
 
   test('voltar ao slug antigo antes de salvar não apaga nada', async ({ page }) => {
@@ -224,7 +234,8 @@ test.describe('Admin: trocar o slug apaga o case do slug antigo (#462)', () => {
 
     await clickSave(page);
     await expect(page.locator('[data-toast]')).toContainText('cases não gravados: langart-studio');
-    await expect(page.locator('[data-toast]')).toContainText('cases não removidos: langart');
+    // Segurado de propósito, não um DELETE que falhou (#590): o toast não diz "não removidos".
+    await expect(page.locator('[data-toast]')).not.toContainText('cases não removidos');
     expect(puts.showcaseDeletes).toEqual([]);
 
     // Salvar de novo grava o novo e só então apaga o antigo.
@@ -232,6 +243,43 @@ test.describe('Admin: trocar o slug apaga o case do slug antigo (#462)', () => {
     await page.locator('[data-action="save"]').click();
     await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
     expect(puts.showcase).toContain('/api/showcase/langart-studio');
+    expect(puts.showcaseDeletes).toEqual(['/api/showcase/langart']);
+  });
+});
+
+test.describe('Admin: a fila de deletes sobrevive ao recarregar (#590)', () => {
+  test('DELETE do slug antigo falhou: depois de recarregar, o save seguinte o apaga', async ({
+    page,
+  }) => {
+    await mockCatalogApi(page);
+    const puts = await mockWrites(page);
+    let failOld = true;
+    await page.route('**/api/showcase/langart', async (route) => {
+      if (failOld && route.request().method() === 'DELETE') {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        return;
+      }
+      await route.fallback();
+    });
+    await openLangart(page);
+    await page.locator('[data-field="slug"]').fill('langart-studio');
+    await clickSave(page);
+    await expect(page.locator('[data-toast]')).toContainText('cases não removidos: langart');
+
+    // Depois do reload, o R2 serve a listagem que o save gravou (langart-studio).
+    const saved = puts.catalogs.at(-1) ?? '';
+    await page.route('**/api/catalogs/branding', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: saved })
+        : route.fallback()
+    );
+    failOld = false;
+    puts.showcaseDeletes.length = 0;
+    await page.reload();
+    await expect(page.locator('[data-list] tr[data-item]').first()).toBeVisible();
+    await expect(page.locator('[data-action="save"]')).toBeEnabled();
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
     expect(puts.showcaseDeletes).toEqual(['/api/showcase/langart']);
   });
 });

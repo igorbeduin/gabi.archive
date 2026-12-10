@@ -12,7 +12,10 @@ import { onRequestGet as onOrphansGet } from '../../functions/api/media/orphans.
 import { onRequestPost as onPrunePost } from '../../functions/api/media/prune.ts';
 import { onRequestPost } from '../../functions/api/media/upload.ts';
 import { onRequestDelete } from '../../functions/api/media.ts';
-import { onRequestPut as onShowcasePut } from '../../functions/api/showcase/[slug].ts';
+import {
+  onRequestDelete as onShowcaseDelete,
+  onRequestPut as onShowcasePut,
+} from '../../functions/api/showcase/[slug].ts';
 import type { R2BucketLike } from '../../functions/lib/bucket.ts';
 import { fetchCatalogFromR2 } from '../../src/lib/admin-api.ts';
 import { documentVersion, STALE_DOCUMENT_ERROR } from '../../src/lib/document-version.ts';
@@ -1298,5 +1301,55 @@ describe('save from a stale tab (#93)', () => {
     });
 
     assert.equal((await check({ '../site.json': null })).status, 400);
+  });
+});
+
+describe('DELETE /api/showcase/:slug com a versão base (#590)', () => {
+  const caseKey = 'catalogs/showcase/langart.json';
+  const deleteCase = (store: Store, base?: string) =>
+    onShowcaseDelete({
+      request: new Request('https://admin.test/api/showcase/langart', {
+        method: 'DELETE',
+        headers: base === undefined ? {} : { 'x-base-version': base },
+      }),
+      env: { R2_BUCKET: versionedBucket(store) },
+      params: { slug: 'langart' },
+    });
+
+  it('apaga quando o R2 ainda tem a versão que a aba carregou', async () => {
+    const store: Store = new Map([[caseKey, JSON.stringify(showcaseCase)]]);
+    const res = await deleteCase(store, await documentVersion(showcaseCase));
+    assert.equal(res.status, 200);
+    assert.equal(store.has(caseKey), false);
+  });
+
+  it('recusa com 409 e não apaga o case que outra aba gravou depois', async () => {
+    // A outra listagem gravou um case no mesmo slug entre o PUT da listagem e o DELETE.
+    const other = { ...showcaseCase, category: 'trabalhos' as const, title: 'Da outra aba' };
+    const store: Store = new Map([[caseKey, JSON.stringify(other)]]);
+    const res = await deleteCase(store, await documentVersion(showcaseCase));
+    assert.equal(res.status, 409);
+    assert.equal((await readJson(res)).error, STALE_DOCUMENT_ERROR);
+    assert.equal(JSON.parse(store.get(caseKey) ?? '').title, 'Da outra aba');
+  });
+
+  it('recusa "none" quando o documento existe', async () => {
+    const store: Store = new Map([[caseKey, JSON.stringify(showcaseCase)]]);
+    assert.equal((await deleteCase(store, 'none')).status, 409);
+    assert.equal(store.has(caseKey), true);
+  });
+
+  it('documento que já saiu do bucket: responde 200 sem apagar nada', async () => {
+    const store: Store = new Map();
+    const res = await deleteCase(store, await documentVersion(showcaseCase));
+    assert.equal(res.status, 200);
+    assert.equal((await readJson(res)).deleted, false);
+  });
+
+  it('sem o header da versão base: recusa (falha fechada) e não apaga', async () => {
+    const store: Store = new Map([[caseKey, JSON.stringify(showcaseCase)]]);
+    const res = await deleteCase(store);
+    assert.equal(res.status, 428);
+    assert.equal(store.has(caseKey), true);
   });
 });

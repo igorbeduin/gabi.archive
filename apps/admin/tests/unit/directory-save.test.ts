@@ -56,7 +56,12 @@ describe('writeDirectoryCases (#62)', () => {
     const { calls, writes } = recorder({ put: ['a'], del: ['old'] });
     const result = await writeDirectoryCases(writes, showcases(['a', 'b', 'c']), ['old', 'gone']);
     expect(calls).toEqual(['put a', 'put b', 'put c', 'delete old', 'delete gone', 'reindex']);
-    expect(result).toEqual({ failedPuts: ['a'], failedDeletes: ['old'], reindexError: null });
+    expect(result).toEqual({
+      failedPuts: ['a'],
+      failedDeletes: ['old'],
+      heldDeletes: [],
+      reindexError: null,
+    });
     expect(isCleanSave(result)).toBe(false);
     expect(partialSaveMessage(result)).toBe(
       'Lista salva, mas cases não gravados: a; cases não removidos: old. Salve de novo para tentar.'
@@ -76,7 +81,27 @@ describe('writeDirectoryCases (#62)', () => {
       replacedBy
     );
     expect(calls).toEqual(['put novo', 'put b', 'delete velho', 'delete gone', 'reindex']);
-    expect(result).toEqual({ failedPuts: ['novo'], failedDeletes: ['antigo'], reindexError: null });
+    // Segurado de propósito (#590): não é um delete que falhou.
+    expect(result).toEqual({
+      failedPuts: ['novo'],
+      failedDeletes: [],
+      heldDeletes: ['antigo'],
+      reindexError: null,
+    });
+    expect(isCleanSave(result)).toBe(false);
+  });
+
+  it('o toast não diz "não removido" do slug antigo segurado de propósito (#590)', async () => {
+    const { writes } = recorder({ put: ['novo'], del: ['gone'] });
+    const result = await writeDirectoryCases(
+      writes,
+      showcases(['novo']),
+      ['antigo', 'gone'],
+      new Map([['antigo', 'novo']])
+    );
+    expect(partialSaveMessage(result)).toBe(
+      'Lista salva, mas cases não gravados: novo; cases não removidos: gone. Salve de novo para tentar.'
+    );
   });
 
   it('reports a failed reindex', async () => {

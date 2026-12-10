@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { repoFiles } from '../test-support/repo-files.ts';
 
 /**
  * PNG 1×1 dos testes numa fixture por pacote (#651): o mesmo base64 chegou a ser copiado em
@@ -34,22 +34,13 @@ export function tinyPngOutsideFixtures(files) {
 }
 
 /**
- * Arquivos de texto versionados ou novos (fora do `.gitignore`), com o conteúdo. Links
- * simbólicos ficam de fora (ex.: `CLAUDE.md` → `AGENTS.md`): o alvo já é lido pelo próprio
- * caminho, e um link para fora do repositório não é conteúdo do repositório.
+ * Arquivos de texto versionados ou novos (fora do `.gitignore`, `repoFiles`, #754), com o
+ * conteúdo. Links simbólicos ficam de fora (ex.: `CLAUDE.md` → `AGENTS.md`): o alvo já é lido
+ * pelo próprio caminho, e um link para fora do repositório não é conteúdo do repositório.
  */
 function repoTextFiles() {
-  return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  })
-    .split('\0')
-    .filter(
-      (path) =>
-        TEXT_FILE.test(path) &&
-        existsSync(join(ROOT, path)) &&
-        !lstatSync(join(ROOT, path)).isSymbolicLink()
-    )
+  return repoFiles(ROOT)
+    .filter((path) => TEXT_FILE.test(path) && !lstatSync(join(ROOT, path)).isSymbolicLink())
     .map((path) => ({ path, text: readFileSync(join(ROOT, path), 'utf8') }));
 }
 

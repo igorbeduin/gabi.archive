@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { isolatedGitEnv } from '../test-support/repo-files.ts';
 import { brokenLinks, liveDocs, repoBrokenLinks } from './doc-links.ts';
 
 // Links relativos dos docs vivos (#280): o repositório não tem link quebrado, e a guarda
@@ -11,6 +16,22 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 describe('links relativos dos docs vivos', () => {
   it('todo link relativo de AGENTS.md, CONTEXT.md, PROJECT_HUB.md e docs/ existe no repositório', () => {
     assert.deepEqual(repoBrokenLinks(ROOT), []);
+  });
+
+  it('confere os docs novos ainda não rastreados e aceita link para arquivo novo (#754)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'doc-links-754-'));
+    try {
+      const env = isolatedGitEnv();
+      execFileSync('git', ['init', '-q'], { cwd: dir, env, stdio: 'ignore' });
+      mkdirSync(join(dir, 'docs'));
+      writeFileSync(join(dir, 'docs/novo.md'), '[novo](./outro.md) e [sumiu](./sumiu.md)\n');
+      writeFileSync(join(dir, 'docs/outro.md'), '# outro\n');
+      assert.deepEqual(repoBrokenLinks(dir, env), [
+        { file: 'docs/novo.md', line: 1, target: './sumiu.md' },
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('confere só os docs vivos: docs/history/ e docs/specs/ ficam de fora', () => {

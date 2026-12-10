@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { isolatedGitEnv } from '../../../scripts/test-support/repo-files.ts';
 import { parseShowcaseCase, ShowcaseMediaItemSchema } from '../src/index';
 
 /** #374 — `fullWidth` é obsoleto: aceito nos documentos antigos do R2, nunca acrescentado. */
@@ -50,11 +53,15 @@ describe('fullWidth fora do código de produção (#478)', () => {
     'packages/catalog/src/schemas.ts:fullWidth: z.boolean().optional(),',
   ];
 
-  function citations(): string[] {
-    const args = ['grep', '--no-color', '-n', '-I', '-F', 'fullWidth', '--'];
+  /**
+   * As citações em `root`, também nos arquivos novos ainda não rastreados (`--untracked`, #754):
+   * no modo local a CI roda antes do commit.
+   */
+  function citations(root = ROOT, env?: NodeJS.ProcessEnv): string[] {
+    const args = ['grep', '--untracked', '--no-color', '-n', '-I', '-F', 'fullWidth', '--'];
     args.push(...SCANNED.map((dir) => `:(glob)${dir}/**`), ':(glob,exclude)**/*.test.*');
     try {
-      return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' })
+      return execFileSync('git', args, { cwd: root, env, encoding: 'utf8' })
         .split('\n')
         .filter(Boolean)
         .map((line) => {
@@ -69,6 +76,21 @@ describe('fullWidth fora do código de produção (#478)', () => {
       throw error;
     }
   }
+
+  it('vê a citação num arquivo novo ainda não rastreado (#754)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'full-width-754-'));
+    try {
+      const env = isolatedGitEnv();
+      execFileSync('git', ['init', '-q'], { cwd: dir, env, stdio: 'ignore' });
+      mkdirSync(join(dir, 'packages/catalog/src'), { recursive: true });
+      writeFileSync(join(dir, 'packages/catalog/src/novo.ts'), 'export const fullWidth = true;\n');
+      expect(citations(dir, env)).toEqual([
+        'packages/catalog/src/novo.ts:export const fullWidth = true;',
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it('só os schemas citam o campo, para aceitar e ignorar o documento antigo', {
     timeout: GIT_TIMEOUT,

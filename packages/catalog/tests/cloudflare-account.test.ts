@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { isolatedGitEnv, repoFiles } from '../../../scripts/test-support/repo-files.ts';
 import {
   ACCESS_ADMIN_AUD,
   ACCESS_TEAM_DOMAIN,
@@ -193,6 +195,17 @@ function codeRepeats(file: string, text: string): string[] {
  */
 const GIT_TIMEOUT = 30_000;
 
+/**
+ * As repetições de um valor da conta nos arquivos de código do repositório em `root`: os
+ * rastreados e os novos ainda não rastreados (#754), porque no modo local a CI roda antes do
+ * commit.
+ */
+function repeatsIn(root: string, env?: NodeJS.ProcessEnv): string[] {
+  return repoFiles(root, { env })
+    .filter((file) => CODE_FILE.test(file))
+    .flatMap((file) => codeRepeats(file, readFileSync(path.join(root, file), 'utf8')));
+}
+
 describe('valores da conta num lugar só (#680)', () => {
   it('os wrangler.*, o workflow do admin e os .env.example batem com o módulo', () => {
     expect(divergences(readRepoFile)).toEqual([]);
@@ -228,11 +241,23 @@ describe('valores da conta num lugar só (#680)', () => {
   it('nenhum código que executa repete um valor da conta fora do módulo', {
     timeout: GIT_TIMEOUT,
   }, () => {
-    const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' })
-      .split('\0')
-      .filter((file) => file && CODE_FILE.test(file));
-    const repeats = files.flatMap((file) => codeRepeats(file, readRepoFile(file)));
-    expect(repeats).toEqual([]);
+    expect(repeatsIn(ROOT)).toEqual([]);
+  });
+
+  it('a varredura vê o código novo ainda não rastreado (#754)', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'conta-754-'));
+    try {
+      const env = isolatedGitEnv();
+      execFileSync('git', ['init', '-q'], { cwd: dir, env, stdio: 'ignore' });
+      mkdirSync(path.join(dir, 'apps/web/src/lib'), { recursive: true });
+      writeFileSync(
+        path.join(dir, 'apps/web/src/lib/novo.ts'),
+        `export const o = '${SITE_PRODUCTION_ORIGIN}';\n`
+      );
+      expect(repeatsIn(dir, env)).toEqual(['apps/web/src/lib/novo.ts:1']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('a varredura acusa o valor em código e deixa passar comentário e teste', () => {

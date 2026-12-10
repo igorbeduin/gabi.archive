@@ -1,11 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
+import { repoFiles } from '../test-support/repo-files.ts';
 import { FROZEN_DIRS } from './stale-refs.ts';
 
 // Links relativos dos docs vivos (#280): todo link markdown relativo em `AGENTS.md`,
 // `CONTEXT.md`, `PROJECT_HUB.md` e `docs/**/*.md` tem de apontar para um arquivo ou pasta
-// versionado. `docs/history/` e `docs/specs/` ficam de fora: são congeladas.
+// versionado ou novo fora do `.gitignore` (#754: a CI local roda antes do commit). `docs/history/`
+// e `docs/specs/` ficam de fora: são congeladas.
 
 /** Docs vivos na raiz; o resto vem de `docs/`. */
 const ROOT_DOCS = ['AGENTS.md', 'CONTEXT.md', 'PROJECT_HUB.md'];
@@ -111,10 +112,10 @@ export function brokenLinks(docs: Map<string, string>, tracked: Iterable<string>
 }
 
 /** Os links quebrados dos docs vivos do repositório em `root`. */
-export function repoBrokenLinks(root: string): BrokenLink[] {
-  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-    .split('\0')
-    .filter(Boolean);
+export function repoBrokenLinks(root: string, env?: NodeJS.ProcessEnv): BrokenLink[] {
+  // Também os novos ainda não rastreados (#754): um doc novo é conferido, e um link para um
+  // arquivo novo não é acusado, já antes do commit.
+  const tracked = repoFiles(root, { env });
   const docs = new Map(
     liveDocs(tracked).map((path) => [path, readFileSync(posix.join(root, path), 'utf8')])
   );

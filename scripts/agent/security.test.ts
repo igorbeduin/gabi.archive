@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { describe, it } from 'node:test';
+import { isolatedGitEnv, repoFiles } from '../test-support/repo-files.ts';
 import { citedTestCheck, readChanges, readInvariantInputs, resolveBase } from './diff-source.ts';
 import { expect } from './expect.mjs';
 import {
@@ -302,7 +303,11 @@ describe('classifyRisk', () => {
     expect(PERIMETER.length + GUARDS.length).toBeGreaterThan(30);
   });
 
-  it('todo arquivo rastreado do repositório está classificado (#209)', () => {
+  /**
+   * Os arquivos do repositório em `root` sem classificação (#209): os rastreados e os novos ainda
+   * não rastreados (#754), porque no modo local a CI roda antes do commit.
+   */
+  function unclassifiedIn(root: string, env?: NodeJS.ProcessEnv): string[] {
     // Fora da produção e das guardas, com o motivo. O resto chega ao site, ao admin, ao R2 ou às
     // regras do agente e entra no perímetro ou nas guardas: um arquivo ou diretório novo sem
     // classificação (um `workers/` na raiz, um pacote novo) faz este teste falhar.
@@ -329,15 +334,16 @@ describe('classifyRisk', () => {
       [...NOT_PRODUCTION.keys()].some((entry) =>
         entry.endsWith('/') ? path.startsWith(entry) : path === entry
       );
-    const root = join(import.meta.dirname, '..', '..');
-    const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-    expect(tracked.length).toBeGreaterThan(200);
-    const unclassified = tracked.filter(
+    // Só o caminho importa: o rastreado apagado do disco sem stage continua aqui (`onDiskOnly`).
+    return repoFiles(root, { onDiskOnly: false, env }).filter(
       (path) => !inPerimeter(path) && !inGuards(path) && !exempt(path)
     );
-    expect(unclassified).toEqual([]);
+  }
+
+  it('todo arquivo do repositório, rastreado ou novo, está classificado (#209, #754)', () => {
+    const root = join(import.meta.dirname, '..', '..');
+    expect(repoFiles(root).length).toBeGreaterThan(200);
+    expect(unclassifiedIn(root)).toEqual([]);
     // Os caminhos novos dão risco alto (o aceite da #209).
     for (const path of [
       'apps/web/scripts/assert-production-dist.mjs',
@@ -349,6 +355,51 @@ describe('classifyRisk', () => {
       'apps/web/.vscode/tasks.json',
     ]) {
       expect(risk(path).level, path).toBe('alto');
+    }
+  });
+
+  it('o ambiente isolado ignora o gitignore global do XDG_CONFIG_HOME (#754)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'repo-files-xdg-754-'));
+    try {
+      const xdg = join(dir, 'xdg');
+      const repo = join(dir, 'repo');
+      mkdirSync(join(xdg, 'git'), { recursive: true });
+      mkdirSync(repo);
+      writeFileSync(join(xdg, 'git/ignore'), 'novo.mjs\n');
+      writeFileSync(join(repo, 'novo.mjs'), 'export const x = 1;\n');
+      const isolated = { ...isolatedGitEnv(), XDG_CONFIG_HOME: xdg };
+      execFileSync('git', ['init', '-q'], { cwd: repo, env: isolated, stdio: 'ignore' });
+      // Sem o `core.excludesFile`, o `git/ignore` do XDG esconde o arquivo (a fixture funciona).
+      const { GIT_CONFIG_COUNT, GIT_CONFIG_KEY_0, GIT_CONFIG_VALUE_0, ...leaky } = isolated;
+      expect(repoFiles(repo, { env: leaky })).toEqual([]);
+      expect(repoFiles(repo, { env: isolated })).toEqual(['novo.mjs']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('um arquivo novo, não rastreado e sem classificação, reprova antes do commit (#754)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'repo-files-754-'));
+    try {
+      const env = isolatedGitEnv();
+      const git = (...args: string[]) =>
+        execFileSync('git', args, { cwd: dir, env, stdio: 'ignore' });
+      git('init', '-q');
+      for (const sub of ['workers', 'ignorado']) {
+        mkdirSync(join(dir, sub), { recursive: true });
+      }
+      writeFileSync(join(dir, '.gitignore'), 'ignorado/\n');
+      writeFileSync(join(dir, 'README.md'), '# x\n');
+      // Rastreado e depois apagado do disco, sem stage: a classificação ainda o vê.
+      writeFileSync(join(dir, 'workers/apagado.mjs'), 'export const z = 3;\n');
+      git('add', '.gitignore', 'README.md', 'workers/apagado.mjs');
+      rmSync(join(dir, 'workers/apagado.mjs'));
+      // Como o script da #745, um arquivo novo fora de qualquer classificação, ainda não rastreado.
+      writeFileSync(join(dir, 'workers/novo.mjs'), 'export const x = 1;\n');
+      writeFileSync(join(dir, 'ignorado/fora.mjs'), 'export const y = 2;\n');
+      expect(unclassifiedIn(dir, env).sort()).toEqual(['workers/apagado.mjs', 'workers/novo.mjs']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

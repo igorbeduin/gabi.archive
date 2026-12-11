@@ -16,7 +16,7 @@ As convenções (plugin, datasource, forma das consultas) são as do painel da t
 ## Importar o painel
 
 1. **Plugin.** No Grafana da trama, o **Altinity plugin for ClickHouse** (id `vertamedia-clickhouse-datasource`) já está instalado (trama#87).
-2. **Datasource.** Use o mesmo datasource do painel da trama: a API SQL do WAE é por conta, e a conta é a mesma. O token de leitura (Account Analytics: Read) fica só no datasource do Grafana: nunca no repositório, no JSON do painel nem num `wrangler.toml`/`wrangler.jsonc`.
+2. **Datasource.** A API SQL do WAE é por conta. Até a virada para a conta da Gabi (ADR 020), a conta era a da trama e o datasource era o mesmo; depois dela, os datasets do gabi.archive ficam na conta da Gabi, e o painel precisa de um datasource próprio, com um token de leitura dessa conta (passo do dono). O token de leitura (Account Analytics: Read) fica só no datasource do Grafana: nunca no repositório, no JSON do painel nem num `wrangler.toml`/`wrangler.jsonc`.
 3. **Importar.** Dashboards → New → Import → cole o conteúdo de `grafana/gabi.json`. Na variável **Fonte (WAE)** (`datasource`), escolha o datasource do passo 2.
 4. **Link no admin.** Copie o endereço do painel importado para a var `METRICS_URL` do `apps/admin/wrangler.toml`, num PR (o CI publica o admin beta, e a promoção do dono, o de produção; `docs/deploy/README.md`). O item **Métricas** só aparece se a URL for `https` de um host da allowlist `METRICS_HOSTS` (`apps/admin/src/lib/metrics-link.ts`, hoje `*.grafana.net`), sem credenciais nem porta. Grafana em outro host: acrescente o host ali, no mesmo PR. A Function `GET /api/metrics-link` (atrás do Access, como toda rota do admin) devolve a URL validada, e o menu a confere de novo antes de mostrar o item, que abre em nova aba com `rel="noopener noreferrer"`.
 
@@ -24,7 +24,7 @@ As convenções (plugin, datasource, forma das consultas) são as do painel da t
 
 ## Cota de leitura
 
-Cada consulta de cada painel é uma leitura na API SQL do WAE, e a cota diária de leitura (ADR 015, "Limites do WAE") é **da conta**, compartilhada com a trama. O painel vem **sem atualização automática** (`refresh` vazio): abrir o painel gasta uma leitura por consulta (16). Ligue o refresh só por um tempo curto, se precisar.
+Cada consulta de cada painel é uma leitura na API SQL do WAE, e a cota diária de leitura (ADR 015, "Limites do WAE") é **da conta** (compartilhada com a trama até a virada para a conta da Gabi, ADR 020). O painel vem **sem atualização automática** (`refresh` vazio): abrir o painel gasta uma leitura por consulta (16). Ligue o refresh só por um tempo curto, se precisar.
 
 ## De onde vem cada número
 
@@ -80,7 +80,7 @@ Colunas: `blob2` operação (`save`, `delete`, `prune`, `reindex`, `upload`), `b
 | Operações do admin por tipo | `blob2`, `blob3`, `double1` | Quantas e duração p50/p95 por operação e resultado (`save`, `prune` e `reindex` entre elas) |
 | Itens afetados pelo admin | `blob2`, `double3` | Itens por operação: apagados no `prune`, projetos mais itens do acervo no `reindex`, 1 nas outras. Fora as que não informam (`-1`) |
 
-**A CPU** do Worker do site e das Functions do admin não está no WAE. Ela fica no painel nativo da Cloudflare (Workers & Pages → `gabi-archive` → Observability, e Workers & Pages → `gabi-archive-admin`), nos dois links do topo do painel. Os links apontam para `https://dash.cloudflare.com/` sem o id da conta, que não vai para o JSON.
+**A CPU** do Worker do site e das Functions do admin não está no WAE. Ela fica no painel nativo da Cloudflare (Workers & Pages → `gabi-archive` → Observability, e Workers & Pages → `s2gabbriela-admin`), nos dois links do topo do painel. Os links apontam para `https://dash.cloudflare.com/` sem o id da conta, que não vai para o JSON.
 
 ## Mudar um painel
 

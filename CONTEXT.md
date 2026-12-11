@@ -7,7 +7,7 @@ Documento de domínio. Termos daqui são os termos oficiais em issues, PRs, cód
 Portfólio digital da Gabi, designer gráfica e artista multimídia. Dois apps no mesmo git:
 
 - `apps/web` — site público, renderizado por requisição num **Worker** da Cloudflare (`gabi-archive`, ADR 011)
-- `apps/admin` — painel de mídia, projeto Pages separado (`gabi-archive-admin`), atrás do Cloudflare Access
+- `apps/admin` — painel de mídia, projeto Pages separado (`s2gabbriela-admin`, em `admin.s2gabbriela.com`), atrás do Cloudflare Access
 
 O site público **não** serve `/admin`. Cada app tem um **beta** e uma **produção** (ver "Publicação"). Topologia e deploy: `docs/deploy/README.md`.
 

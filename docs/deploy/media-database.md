@@ -162,13 +162,13 @@ O ingest só escreve o fixture (`packages/catalog/db`, versionado) com `--offlin
 
 ## Configuração do bucket (#49)
 
-Bucket R2 **`gabi-archive-media`**, conta `a33275b2ad5d7e84c10312721f51919d`. Estado conferido em 21/10/2026 com `wrangler r2 bucket cors list` e `curl -I`.
+Bucket R2 **`gabi-archive-media`**, conta `a33275b2ad5d7e84c10312721f51919d` (a da Gabi, ADR 020; até a virada, a conta `370d5c101aea1e534bbffe2ef0c7850c`, com o estado conferido em 21/10/2026 com `wrangler r2 bucket cors list` e `curl -I`). O bucket da conta nova foi criado em 11/12/2026 (#679); a conferência dele com os comandos abaixo é parte do ensaio (#683).
 
 ### Acesso público
 
-As mídias (e os documentos, para o `npm run dev` e os CLIs) saem por **`https://media.s2gabbriela.com`**. O site em produção lê os documentos pelo binding (ADR 011); as **imagens** continuam vindo do r2.dev, direto do navegador. Os E2E do site não usam o r2.dev desde a #191: o banco vem do mirror do git (`packages/catalog/db/`, em `localhost:4399`) e a mídia de arquivos locais (`apps/web/tests/e2e/fixtures/test.ts`); só as specs `@r2-media` e o smoke `@r2-db` leem o bucket.
+As mídias (e os documentos, para o `npm run dev` e os CLIs) saem por **`https://media.s2gabbriela.com`**. O site em produção lê os documentos pelo binding (ADR 011); as **imagens** vêm desse domínio, direto do navegador. Os E2E do site não usam o bucket desde a #191: o banco vem do mirror do git (`packages/catalog/db/`, em `localhost:4399`) e a mídia de arquivos locais (`apps/web/tests/e2e/fixtures/test.ts`); só as specs `@r2-media` e o smoke `@r2-db` leem o bucket.
 
-O r2.dev é o endereço de desenvolvimento do R2: tem rate limit, não passa por regras de cache da CDN e a Cloudflare não o recomenda para produção. **Decisão (21/10/2026): fica até o lançamento.** O domínio próprio do bucket (e do site) entra no lançamento, com os passos humanos na **#97**. O lançamento de 27/11/2026 foi sem o domínio próprio, então o r2.dev continua até a #97. Até lá não há nada a configurar.
+Até a virada, a mídia saía do r2.dev do bucket antigo (`pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`). O r2.dev é o endereço de desenvolvimento do R2: tem rate limit, não passa por regras de cache da CDN e a Cloudflare não o recomenda para produção. **Decisão (21/10/2026): fica até o lançamento**, que em 27/11/2026 saiu sem o domínio próprio (#97). O domínio `media.s2gabbriela.com` veio com a conta da Gabi (ADR 020), e o acesso r2.dev do bucket novo fica desligado.
 
 ### CORS
 

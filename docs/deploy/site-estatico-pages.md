@@ -93,4 +93,4 @@ Quem roda estes passos é o **dono**, com o login do wrangler da máquina dele (
 
 Fica com o dono: revogar o acesso do app GitHub "Cloudflare Workers and Pages" ao repositório (#335). Só o Pages antigo usava o app.
 
-O **admin continua no Pages** (`gabi-archive-admin`, Direct Upload, ADR 009); nada disso o afeta.
+O **admin continua no Pages** (`gabi-archive-admin` na conta antiga, `s2gabbriela-admin` na da Gabi desde o ADR 020; Direct Upload, ADR 009); nada disso o afeta.

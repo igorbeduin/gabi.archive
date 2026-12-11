@@ -2,6 +2,8 @@
 
 **Status:** aceita pelo dono (17/11/2026, decisões D1 a D9 nos dois comentários dele na #511; pedido de seguir num comentário dele na #514, 18/11/2026); vale com o merge deste ADR pelo dono · Issue: #514 · Épico: #511 · Relacionadas: ADR 009 (admin e Access), ADR 010 (banco de mídia no R2), ADR 011 (SSR na borda), ADR 016 (invariantes de segurança; Atualização de 17/11/2026), #499 (Actions recusado por cobrança), #512 (Access nas URLs de versão), #520 (primeira promoção e ensaio de rollback), #521 (Access no lançamento), #97 (domínio próprio no lançamento)
 
+> **Atualizado pelo [ADR 020](./020-conta-e-dominio-da-gabi.md) (11/12/2026):** os hosts mudam com a conta da Gabi. Produção do site em `s2gabbriela.com`, beta e versões em `*-gabi-archive.s2gabbriela.workers.dev`, projeto Pages `s2gabbriela-admin` (produção também em `admin.s2gabbriela.com`). O fluxo de beta e promoção não muda.
+
 ## Contexto
 
 Hoje todo push verde na `main` publica direto na produção: o `deploy-web` roda `wrangler deploy` no Worker `gabi-archive` (`https://gabi-archive.beduinigor.workers.dev`), e o `deploy-admin` roda `wrangler pages deploy --branch=main` no Pages `gabi-archive-admin` ([`docs/deploy/README.md`](../deploy/README.md)). O dono quer um site beta ao lado, e a produção só muda por decisão dele. O desenho saiu de um conselho de agentes independentes com revisor (17/11/2026), registrado na #511; as decisões D1 a D9 são do dono, nos dois comentários dele de 17/11/2026 na mesma issue.

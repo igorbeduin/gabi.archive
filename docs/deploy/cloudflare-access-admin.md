@@ -1,29 +1,29 @@
 # Cloudflare Access + Google on the admin Pages project
 
-Protects `s2gabbriela-admin.pages.dev` (and preview `*.s2gabbriela-admin.pages.dev`, which includes the beta alias `beta.s2gabbriela-admin.pages.dev`, ADR 018). The Astro admin app does **not** implement OAuth. Access runs in front of `dist/` and Pages Functions.
+Protects the admin on `admin.s2gabbriela.com` (custom domain, ADR 020) and `s2gabbriela-admin.pages.dev` (and preview `*.s2gabbriela-admin.pages.dev`, which includes the beta alias `beta.s2gabbriela-admin.pages.dev`, ADR 018). The Astro admin app does **not** implement OAuth. Access runs in front of `dist/` and Pages Functions.
 
 Google as IdP (official): [Google as an identity provider](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/).
 
 Self-hosted public app (official): [Publish a self-hosted application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/).
 
-This round: **no custom domain**. Allowlist: the operator Gmail and Gabi's Gmail (policies below).
+Since the move to Gabi's Cloudflare account (#676, ADR 020) the production admin answers on the custom domain `admin.s2gabbriela.com`, attached to the Pages project at the cutover (#684). Allowlist: the operator Gmail and Gabi's Gmail (policies below).
 
 ## What already exists in Cloudflare
 
 | Resource | Name |
 | :--- | :--- |
 | Worker (public, ADR 011) | `gabi-archive` → `https://s2gabbriela.com` |
-| Pages (admin) | `gabi-archive-admin` → `https://s2gabbriela-admin.pages.dev` (production, branch `main`) and the beta alias `https://beta.s2gabbriela-admin.pages.dev` (branch `beta`, ADR 018) |
+| Pages (admin) | `s2gabbriela-admin` → `https://admin.s2gabbriela.com` and `https://s2gabbriela-admin.pages.dev` (production, branch `main`) and the beta alias `https://beta.s2gabbriela-admin.pages.dev` (branch `beta`, ADR 018) |
 | R2 bucket | `gabi-archive-media` (public read via `https://media.s2gabbriela.com`) |
-| Zero Trust team | `gabi-archive` — login host `https://s2gabbriela.cloudflareaccess.com` |
-| Access app | `gabi-archive-admin` covering `s2gabbriela-admin.pages.dev` and `*.s2gabbriela-admin.pages.dev` (which covers the beta alias `beta.s2gabbriela-admin.pages.dev`) |
-| Allow policies | Legacy app policy `Allow operator Gmail` (`beduinigor@gmail.com`) plus the reusable policy `Igor + Gabi` (the operator's and Gabi's Gmail, shared with the site app). Session 24h |
+| Zero Trust team | `s2gabbriela` — login host `https://s2gabbriela.cloudflareaccess.com` |
+| Access app | `gabi-archive-admin` covering `admin.s2gabbriela.com` (added before the custom domain is attached), `s2gabbriela-admin.pages.dev` and `*.s2gabbriela-admin.pages.dev` (which covers the beta alias `beta.s2gabbriela-admin.pages.dev`) |
+| Allow policies | The reusable policy `Igor + Gabi` (the operator's and Gabi's Gmail, shared with the site app). Session 24h |
 | Identity provider | `Google` only, Instant authentication on (since 11/11/2026, #334) |
-| Google OAuth client | Project `gabi-archive-sso`, Web client `cloudflare-access`. Secret in the owner's Bitwarden, item `gabi.archive - Google OAuth (Cloudflare Access)` |
+| Google OAuth client | Web client `cloudflare-access` in the owner's Google Cloud project, with the `s2gabbriela` team's callback (moving it to Gabi's Google account is #818). Secret in the owner's Bitwarden, item `gabi.archive - Google OAuth (Cloudflare Access)` |
 
-Google has been the only login method of both apps (`gabi-archive-admin` and the site's `gabi-archive`) since 11/11/2026 (#334). Before that they used the **Cloudflare** login method, which only admits members of the Cloudflare account, so Gabi could not log in even though she was on the allowlist. The Cloudflare method still exists in the organization.
+In the `s2gabbriela` team (Gabi's account, since 11/12/2026, #679) Google is the login method of both apps (`gabi-archive-admin` and the site's `gabi-archive`). In the old account's team it had been the only one since 11/11/2026 (#334). Before that they used the **Cloudflare** login method, which only admits members of the Cloudflare account, so Gabi could not log in even though she was on the allowlist. The Cloudflare method still exists in the organization.
 
-Admin env, declared in `apps/admin/wrangler.toml` (`[vars]`, published by `wrangler pages deploy`) and, for the `PUBLIC_*` build values, in `.github/workflows/deploy-admin.yml`. Build × runtime details: [`README.md`](./README.md#admin-pages-gabi-archive-admin).
+Admin env, declared in `apps/admin/wrangler.toml` (`[vars]`, published by `wrangler pages deploy`) and, for the `PUBLIC_*` build values, in `.github/workflows/deploy-admin.yml`. Build × runtime details: [`README.md`](./README.md#admin-pages-s2gabbriela-admin).
 
 | Name | Value |
 | :--- | :--- |
@@ -47,7 +47,7 @@ npm run pages:project:create:admin   # once
 # deploys: CI publishes the beta branch; the production admin (branch main) only changes through the owner's promotion (`npm run promote:web`, ADR 018)
 ```
 
-`wrangler.toml` in `apps/admin` already declares `name = "gabi-archive-admin"` and the R2 binding. Wrangler applies the binding on deploy.
+`wrangler.toml` in `apps/admin` already declares `name = "s2gabbriela-admin"` and the R2 binding. Wrangler applies the binding on deploy.
 
 ## 2. Google Cloud OAuth client (manual — cannot be done from this repo)
 
@@ -68,7 +68,7 @@ Access’s Google connector needs a **Web application** OAuth client. While the 
    https://s2gabbriela.cloudflareaccess.com/cdn-cgi/access/callback
    ```
 
-   Team name is already `gabi-archive` (Zero Trust → Settings → Team name and domain).
+   Team name is already `s2gabbriela` (Zero Trust → Settings → Team name and domain).
 
 6. Copy **Client ID** and **Client secret**.
 
@@ -97,19 +97,20 @@ Until Google is saved, a newly created Zero Trust org may still show the default
 
 1. Zero Trust → **Access controls → Applications → Add → Self-hosted**.
 2. Destinations (public hostnames):
+   - `admin.s2gabbriela.com` (the custom domain; add it to this same app **before** attaching the domain to the Pages project, so the admin never answers there without Access. Do not create a separate app for it: another app has another AUD, and the Functions answer 403)
    - `s2gabbriela-admin.pages.dev`
    - `*.s2gabbriela-admin.pages.dev` (previews, including the beta alias `beta.s2gabbriela-admin.pages.dev`; an uncovered preview would bypass isolation)
 3. Identity providers: **Google only**. Turn on **Instant authentication**.
 4. Policies (Access already denies unmatched requests):
    - Attach the reusable policy **`Igor + Gabi`** (Allow; the operator's and Gabi's Gmail). This one gives Gabi access to the panel (#334).
-   - The app also keeps the legacy app policy `Allow operator Gmail` (Allow, Include → **Email** → `Beduinigor@gmail.com`), created before reusable policies. It is redundant with `Igor + Gabi`; a new app does not need it.
 5. Session duration: **24 hours**.
 
 ## 5. Verify
 
 | Check | Expected |
 | :--- | :--- |
-| Incognito `https://s2gabbriela.com/admin` | After the public site's Access login (pre-launch, see `cloudflare-access-web.md`), **404** — not the Home fallback. |
+| Incognito `https://s2gabbriela.com/admin` | **404** (the public site does not serve the admin), not the Home fallback. |
+| Incognito `https://admin.s2gabbriela.com/admin` | Redirect to Google |
 | Incognito `https://s2gabbriela-admin.pages.dev/admin` | Redirect to Google |
 | Incognito `https://beta.s2gabbriela-admin.pages.dev/admin` (admin beta, ADR 018) | Redirect to Google |
 | Google account **not** in the allowlist | Blocked |
@@ -126,7 +127,7 @@ Local admin (`npm run dev:admin`, port 4322) does **not** use Access. Test uploa
 
 Since ADR 011 the public site is the Worker `gabi-archive`. Since the beta switch (#518, ADR 018), `.github/workflows/deploy-web.yml` (called by `CI` after `quality` + `e2e` on pushes to `main` that touch the site) only uploads a new version behind the `beta` alias; production changes only when the owner promotes a version (`/promover`, `docs/deploy/README.md`). The old Pages project `gabi-archive` (the static build, Git connect) was deleted on 11/11/2026 (#82); what it was is kept in [`docs/deploy/site-estatico-pages.md`](./site-estatico-pages.md).
 
-The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the reusable GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role. Since the beta switch (#518) it runs `npm ci` + `npm run pages:deploy:beta -w @gabi/admin`, uploading `dist/` and the Functions to the `beta` branch of `gabi-archive-admin` (`beta.s2gabbriela-admin.pages.dev`). The admin beta writes to the production bucket (ADR 018, D3) and says so on screen (#517). The production admin (branch `main`) only changes with the owner's promotion, which rebuilds it from the same sha. Project, URL, Access app, R2 binding and variables stay as they are.
+The admin project was created by **Direct Upload**, and Cloudflare does not let a Direct Upload project switch to Git integration later. Since 20/10/2026 the reusable GitHub Actions workflow `.github/workflows/deploy-admin.yml` plays that role. Since the beta switch (#518) it runs `npm ci` + `npm run pages:deploy:beta -w @gabi/admin`, uploading `dist/` and the Functions to the `beta` branch of `s2gabbriela-admin` (`beta.s2gabbriela-admin.pages.dev`). The admin beta writes to the production bucket (ADR 018, D3) and says so on screen (#517). The production admin (branch `main`) only changes with the owner's promotion, which rebuilds it from the same sha. Project, URL, Access app, R2 binding and variables stay as they are.
 
 It runs in two ways:
 

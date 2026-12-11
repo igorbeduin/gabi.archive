@@ -1,4 +1,4 @@
-# Envio do painel ao beta (`gabi-archive-admin`, branch `beta` do Pages; ADR 018, D2).
+# Envio do painel ao beta (`s2gabbriela-admin`, branch `beta` do Pages; ADR 018, D2).
 #
 # O projeto Pages do admin foi criado por Direct Upload, e a Cloudflare não
 # deixa ligar esse tipo de projeto ao Git depois. Este workflow faz o papel do

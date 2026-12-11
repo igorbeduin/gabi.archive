@@ -8,9 +8,10 @@
  * produção; o beta fica atrás do Access.
  *
  * Desde a migração para a conta da Gabi (#687, ADR 020), a origem é o domínio próprio
- * (`SITE_PRODUCTION_ORIGIN`), e o `workers.dev` antigo responde 301 para ela (#682). A variável `PUBLIC_CANONICAL_ORIGIN` é só para builds pontuais e testes: o `/publicar-lote`
- * a tira do ambiente (`env -u`), e pô-la num caminho de deploy só faria o beta e a produção
- * anunciarem origens diferentes.
+ * (`SITE_PRODUCTION_ORIGIN`), e o endereço antigo (`gabi-archive.beduinigor.workers.dev`, na
+ * conta antiga) responde 301 para ela (#682). A variável `PUBLIC_CANONICAL_ORIGIN` é só para
+ * builds pontuais e testes: o `/publicar-lote` a tira do ambiente (`env -u`), e pô-la num caminho
+ * de deploy só faria o beta e a produção anunciarem origens diferentes.
  *
  * Sem dependências além do `production-base.ts` e do módulo dos valores da conta
  * (`packages/catalog/src/cloudflare-account.ts`, #680), e com extensão nos imports: a trava do `dist`

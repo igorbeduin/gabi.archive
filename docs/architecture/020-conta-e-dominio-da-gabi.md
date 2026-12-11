@@ -44,4 +44,6 @@ Os valores da conta (módulo `packages/catalog/src/cloudflare-account.ts`, #680)
 - O site de produção também responde no `gabi-archive.s2gabbriela.workers.dev`. Ele anuncia o domínio no canonical, então o Google indexa o domínio; um redirecionamento desse host fica para depois, se for preciso.
 - A mídia sai do `r2.dev`. O acesso público `r2.dev` do bucket novo nunca foi ligado.
 - O bucket da conta nova precisa da cópia verificada da #681 antes da virada: o R2 continua a única fonte do conteúdo.
+- O `CLOUDFLARE_ACCOUNT_ID` de um `.env` local passa à frente do módulo nos CLIs do catálogo (`packages/catalog/scripts/lib/r2.ts`): na virada, o dono atualiza o `.env` dele, senão um `--push` vai para a conta antiga.
+- Os datasets do Analytics Engine (ADR 015) passam a ser gravados na conta da Gabi: o painel do Grafana precisa de um datasource com um token de leitura dela (`observability/README.md`).
 - Documentação e guardas citam os hosts novos. O histórico (`docs/history/`, ADRs anteriores e specs) fica como está.

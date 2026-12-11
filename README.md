@@ -99,7 +99,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 ├── apps/admin/                # @gabi/admin — painel
 │   ├── functions/             # upload/delete media + PUT catalogs/showcase
 │   ├── src/pages/admin/       # rotas permanecem /admin/...
-│   └── wrangler.toml          # Pages gabi-archive-admin + R2_BUCKET
+│   └── wrangler.toml          # Pages s2gabbriela-admin + R2_BUCKET
 ├── packages/catalog/          # Zod, fetchCatalog, manifests JSON
 ├── packages/styles/           # _variables.scss, _typography.scss
 ├── docs/

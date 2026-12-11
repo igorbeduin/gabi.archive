@@ -58,6 +58,70 @@ function describe(endpoint: R2Endpoint): string {
   return `${endpoint.bucket} (conta ${endpoint.accountId})`;
 }
 
+/**
+ * Nova tentativa quando a rede falha (#828). No ensaio da #683 o `fetch` caiu com `terminated` no
+ * meio de um download, perto do fim dos 404, duas vezes, e o backup e o verify inteiros pararam.
+ * Tenta de novo só o que é da rede: conexão cortada, tempo esgotado, 429 e 5xx. Um 4xx de
+ * permissão e qualquer divergência de bytes, md5, sha256 ou cabeçalho continuam parando tudo.
+ * Exportado para os testes trocarem as esperas.
+ */
+export const retryPolicy = {
+  attempts: 3,
+  /** Espera antes da 2ª e da 3ª tentativa. */
+  delaysMs: [2_000, 8_000],
+  /** Teto por requisição, com o corpo: uma conexão parada falha e é repetida (vídeo de ~52 MB). */
+  timeoutMs: 300_000,
+};
+
+/** Status que valem outra tentativa. */
+class RetryableStatus extends Error {}
+
+function isNetworkFailure(error: unknown): boolean {
+  if (error instanceof RetryableStatus) {
+    return true;
+  }
+  // O undici rejeita com TypeError ("fetch failed", "terminated"); o tempo esgotado do
+  // AbortSignal vem como DOMException TimeoutError (ou AbortError).
+  if (error instanceof TypeError) {
+    return true;
+  }
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'TimeoutError' || name === 'AbortError';
+}
+
+function failIfRetryableStatus(res: Response, label: string): void {
+  if (res.status === 429 || res.status >= 500) {
+    throw new RetryableStatus(`${label}: HTTP ${res.status}`);
+  }
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Roda `attempt` (que faz o fetch e lê o corpo inteiro) com nova tentativa em falha de rede. */
+async function withRetry<T>(
+  label: string,
+  attempt: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+  for (let tryNumber = 1; ; tryNumber += 1) {
+    try {
+      return await attempt(AbortSignal.timeout(retryPolicy.timeoutMs));
+    } catch (error) {
+      if (!isNetworkFailure(error) || tryNumber >= retryPolicy.attempts) {
+        if (isNetworkFailure(error)) {
+          const reason = error instanceof Error ? error.message : String(error);
+          throw new Error(`${label}: falha de rede em ${tryNumber} tentativas (${reason})`);
+        }
+        throw error;
+      }
+      const reason = error instanceof Error ? error.message : String(error);
+      console.warn(
+        `${label}: ${reason}; tentando de novo (${tryNumber + 1}/${retryPolicy.attempts})…`
+      );
+      await sleep(retryPolicy.delaysMs[tryNumber - 1] ?? 0);
+    }
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -123,8 +187,12 @@ async function fetchPage(endpoint: R2Endpoint, params: Record<string, string>): 
     url.searchParams.set(name, value);
   }
   // Sem seguir redirecionamento: o token nunca vai a outro host.
-  const res = await fetch(url, { headers: authHeaders(endpoint), redirect: 'error' });
-  const text = await res.text();
+  const label = `List Objects de ${describe(endpoint)}`;
+  const { res, text } = await withRetry(label, async (signal) => {
+    const res = await fetch(url, { headers: authHeaders(endpoint), redirect: 'error', signal });
+    failIfRetryableStatus(res, label);
+    return { res, text: await res.text() };
+  });
   let body: unknown;
   try {
     body = JSON.parse(text);
@@ -267,20 +335,24 @@ export type FetchedObject = {
 };
 
 export async function getObject(endpoint: R2Endpoint, key: string): Promise<FetchedObject> {
-  const res = await fetch(objectUrl(endpoint, key), {
-    headers: authHeaders(endpoint),
-    redirect: 'error',
+  const label = `Get Object ${JSON.stringify(key)} de ${describe(endpoint)}`;
+  return withRetry(label, async (signal) => {
+    const res = await fetch(objectUrl(endpoint, key), {
+      headers: authHeaders(endpoint),
+      redirect: 'error',
+      signal,
+    });
+    failIfRetryableStatus(res, label);
+    if (!res.ok) {
+      throw new Error(`${label}: HTTP ${res.status}`);
+    }
+    // O corpo inteiro dentro da tentativa: a conexão do ensaio caiu no meio dele.
+    return {
+      bytes: new Uint8Array(await res.arrayBuffer()),
+      contentType: res.headers.get('content-type'),
+      cacheControl: res.headers.get('cache-control'),
+    };
   });
-  if (!res.ok) {
-    throw new Error(
-      `Get Object ${JSON.stringify(key)} de ${describe(endpoint)}: HTTP ${res.status}`
-    );
-  }
-  return {
-    bytes: new Uint8Array(await res.arrayBuffer()),
-    contentType: res.headers.get('content-type'),
-    cacheControl: res.headers.get('cache-control'),
-  };
 }
 
 /** Os metadados que a cópia sabe gravar. Outro campo no objeto de origem: a cópia recusa. */
@@ -310,15 +382,20 @@ export async function putObjectExact(
     // ficaram sem o metadado (#829). Quem prova que este grava é o `verify`.
     headers['Cache-Control'] = httpMetadata.cacheControl;
   }
-  const res = await fetch(objectUrl(endpoint, key), {
-    method: 'PUT',
-    headers,
-    body: toArrayBuffer(body),
-    redirect: 'error',
+  // Regravar os mesmos bytes e cabeçalhos é idempotente: repetir o PUT é seguro.
+  const label = `PUT ${JSON.stringify(key)} em ${describe(endpoint)}`;
+  await withRetry(label, async (signal) => {
+    const res = await fetch(objectUrl(endpoint, key), {
+      method: 'PUT',
+      headers,
+      body: toArrayBuffer(body),
+      redirect: 'error',
+      signal,
+    });
+    failIfRetryableStatus(res, label);
+    if (!res.ok) {
+      throw new Error(`${label}: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    }
+    await res.body?.cancel();
   });
-  if (!res.ok) {
-    throw new Error(
-      `PUT ${JSON.stringify(key)} em ${describe(endpoint)}: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`
-    );
-  }
 }

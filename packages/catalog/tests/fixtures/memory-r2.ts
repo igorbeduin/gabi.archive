@@ -64,7 +64,25 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     omitHttpMetadata: false,
     /** Chaves cujo Get Object manda um `Cache-Control` diferente do da lista. */
     wrongGetCacheControl: new Set<string>(),
+    /**
+     * Quantas vezes a conexão cai em cada chamada, pelo texto de `calls` (ex.:
+     * `GET origem/gabi-archive-media/archive/a.jpg`): o `fetch` rejeita com `TypeError('terminated')`,
+     * como o undici fez no ensaio da #683 (#828).
+     */
+    dropConnection: new Map<string, number>(),
+    /** Quantas vezes cada chamada (mesmo formato) responde 503 antes de responder de verdade. */
+    serverError: new Map<string, number>(),
   };
+
+  /** Gasta uma das falhas programadas para a chamada; `true` se ainda havia uma. */
+  function takeFault(counts: Map<string, number>, call: string): boolean {
+    const left = counts.get(call) ?? 0;
+    if (left <= 0) {
+      return false;
+    }
+    counts.set(call, left - 1);
+    return true;
+  }
   let listCalls = 0;
 
   function bucketOf(account: string, name: string): Map<string, StoredObject> {
@@ -239,7 +257,14 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     const [, account, name, rawKey] = match;
     const key = rawKey === undefined ? null : decodeKey(rawKey);
     const { method, headers, url } = request;
-    calls.push(`${method} ${account}/${name}${key === null ? '' : `/${key}`}`);
+    const call = `${method} ${account}/${name}${key === null ? '' : `/${key}`}`;
+    calls.push(call);
+    if (takeFault(faults.dropConnection, call)) {
+      throw new TypeError('terminated');
+    }
+    if (takeFault(faults.serverError, call)) {
+      return failure(503, 'server');
+    }
     if (options.requireAuth && headers.get('authorization') !== `Bearer token-${account}`) {
       return failure(403, 'auth');
     }

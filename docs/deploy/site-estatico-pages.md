@@ -37,7 +37,7 @@ flowchart LR
 | Origem | GitHub `igorbeduin/gabi.archive`, branch de produção `main`, deploys de produção ligados. Previews em 11/11/2026: `none`; até cerca de 21/10/2026 cada push de branch gerava um preview `<id>.gabi-archive.pages.dev` |
 | Build | `npm run pages:build` (na tag: `npm run build -w @gabi/web` = `astro build`), saída `apps/web/dist`, raiz do repo, build cache ligado, imagem de build v3 |
 | Variáveis de produção | nenhuma |
-| Variáveis de preview | `NODE_VERSION=22.12.0`, `PUBLIC_MEDIA_BASE_URL=https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev` |
+| Variáveis de preview | `NODE_VERSION=22.12.0`, `PUBLIC_MEDIA_BASE_URL=https://media.s2gabbriela.com` |
 | Bindings | nenhum |
 | Access | `gabi-archive.pages.dev` e `*.gabi-archive.pages.dev` como destinos do app `gabi-archive`, até 11/11/2026 às 21:08 UTC (#82) |
 
@@ -49,7 +49,7 @@ Serve para ver ou medir exatamente o site de 20/10/2026.
 git -C ~/Coding/gabi.archive worktree add --detach ~/Coding/gabi.archive-ssg ssg-pages-final
 cd ~/Coding/gabi.archive-ssg
 npm ci --ignore-scripts
-GABI_DB_SOURCE=local PUBLIC_MEDIA_BASE_URL=https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev npm run pages:build
+GABI_DB_SOURCE=local PUBLIC_MEDIA_BASE_URL=https://media.s2gabbriela.com npm run pages:build
 # saída: apps/web/dist (14 páginas)
 ```
 

@@ -100,3 +100,10 @@ Decidida pelo dono na triagem da #666 (comentário dele de 07/12/2026). Esta Atu
 - **Registro histórico.** A Decisão (acima) e a Atualização de 17/11/2026 guardam o texto aprovado antes do lançamento ("site atrás do Access até o lançamento", "também depois do lançamento", "no lançamento, só o hostname de produção sai do Access") e não são reescritas: valem como o que foi decidido naquela data. O que valia "depois do lançamento" vale desde 27/11/2026, e o que valia "no lançamento" foi feito nesse dia (#521).
 - **ADR 018.** Nas Consequências, "inclusive no lançamento com domínio próprio (#97)" passa a "inclusive quando entrar o domínio próprio (#97)": o lançamento foi sem domínio próprio, e o `wrangler triggers deploy` continua devido quando o domínio entrar. O sentido não muda.
 - **O que o teste confere.** `scripts/agent/command.test.mjs` passa a conferir o texto novo da invariante 2 (produção pública e só leitura, beta, URLs de versão e admin atrás do Access sempre, o app nunca apagado) no lugar do texto da #514, e que a seção não fala mais do lançamento no futuro.
+
+## Atualização 11/12/2026 — hosts da conta da Gabi (#687)
+
+Decidida pelo dono no épico #676 (01/12/2026) e nos endereços escolhidos por ele no chat de 11/12/2026, com o [ADR 020](./020-conta-e-dominio-da-gabi.md). Esta Atualização é o ADR que autoriza a mudança da invariante 2 feita pela #687; dá `securityInvariant` `edit` e só vale com o merge do dono, na virada (#684).
+
+- **Invariante 2.** A regra não muda, só os hosts. A produção do site é `s2gabbriela.com` (e o `gabi-archive.s2gabbriela.workers.dev` do mesmo Worker), pública e só leitura. O beta e as URLs de versão (`*-gabi-archive.s2gabbriela.workers.dev`) e o admin (`admin.s2gabbriela.com` e `*.s2gabbriela-admin.pages.dev`, com a produção do Pages) ficam atrás do Access do team `s2gabbriela`. O *Teste:* continua `apps/web/tests/unit/no-r2-write.test.ts`.
+- **Invariante 1.** Sem mudança de texto: o `_middleware.ts` passa a validar o `aud` e o emissor do team novo, pelos valores do `apps/admin/wrangler.toml`.

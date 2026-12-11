@@ -3,9 +3,9 @@ import { SITE_PRODUCTION_HOST, siteEnvOf } from '../../src/lib/site-env';
 
 describe('siteEnvOf (#515)', () => {
   it('o alias beta e as URLs de versão são beta', () => {
-    expect(siteEnvOf('beta-gabi-archive.beduinigor.workers.dev')).toBe('beta');
-    expect(siteEnvOf('a1b2c3d4-gabi-archive.beduinigor.workers.dev')).toBe('beta');
-    expect(siteEnvOf('BETA-Gabi-Archive.beduinigor.workers.dev.')).toBe('beta');
+    expect(siteEnvOf('beta-gabi-archive.s2gabbriela.workers.dev')).toBe('beta');
+    expect(siteEnvOf('a1b2c3d4-gabi-archive.s2gabbriela.workers.dev')).toBe('beta');
+    expect(siteEnvOf('BETA-Gabi-Archive.s2gabbriela.workers.dev.')).toBe('beta');
   });
 
   it('produção, domínio próprio e qualquer outro host são produção', () => {
@@ -18,8 +18,8 @@ describe('siteEnvOf (#515)', () => {
   });
 
   it('sufixos parecidos não viram beta', () => {
-    expect(siteEnvOf('-gabi-archive.beduinigor.workers.dev')).toBe('production');
-    expect(siteEnvOf('evilgabi-archive.beduinigor.workers.dev')).toBe('production');
-    expect(siteEnvOf('beta-gabi-archive.beduinigor.workers.dev.evil.test')).toBe('production');
+    expect(siteEnvOf('-gabi-archive.s2gabbriela.workers.dev')).toBe('production');
+    expect(siteEnvOf('evils2gabbriela.com')).toBe('production');
+    expect(siteEnvOf('beta-gabi-archive.s2gabbriela.workers.dev.evil.test')).toBe('production');
   });
 });

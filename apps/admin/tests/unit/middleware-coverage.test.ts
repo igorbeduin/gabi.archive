@@ -152,7 +152,7 @@ describe('cobertura do middleware do Access (#232)', () => {
   it('o middleware da raiz nega sem JWT antes de chegar à rota', async () => {
     let reached = false;
     const response = await onRequest({
-      request: new Request('https://gabi-archive-admin.pages.dev/api/media', { method: 'DELETE' }),
+      request: new Request('https://s2gabbriela-admin.pages.dev/api/media', { method: 'DELETE' }),
       next: async () => {
         reached = true;
         return new Response('rota');

@@ -1388,7 +1388,7 @@ describe('autoridade, segredos e rede (#170, mesma regra da trama)', async () =>
     );
     assert.deepEqual([...new Set(allowed)].sort(), [
       'api.github.com',
-      'pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev',
+      'media.s2gabbriela.com',
       'registry.npmjs.org',
     ]);
     for (const host of allowed) {
@@ -1831,7 +1831,7 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     );
     assert.ok(!actionsDown.includes('run deploy --'), 'o 2.3 nunca publica a produção');
     // Sem a origem do deploy-admin.yml, o worktree limpo (sem apps/admin/.env) quebra os links do admin.
-    const origin = 'PUBLIC_SITE_ORIGIN=https://beta-gabi-archive.beduinigor.workers.dev';
+    const origin = 'PUBLIC_SITE_ORIGIN=https://beta-gabi-archive.s2gabbriela.workers.dev';
     // Mesmo motivo do --message do site: o -w entrega o --commit-hash ao wrangler (#225).
     has(`\`${noToken} ${origin} npm -w @gabi/admin run pages:deploy:beta -- --commit-hash <sha>\``);
     assert.match(
@@ -1888,7 +1888,7 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
       'o deployment mais novo do projeto Pages `gabi-archive-admin` (branch `beta`) traz o `<sha>` como commit'
     );
     has('é a que está atrás do alias `beta`');
-    has('a produção (`https://gabi-archive.beduinigor.workers.dev`) continua na versão de antes');
+    has('a produção (`https://s2gabbriela.com`) continua na versão de antes');
     has('Versão ou deployment com outro commit é "Falha"');
     has(
       'conferido com `git ls-remote origin refs/heads/main` **imediatamente antes** de disparar o rerun'

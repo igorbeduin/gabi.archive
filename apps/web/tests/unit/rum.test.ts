@@ -147,7 +147,7 @@ describe('esquema do beacon', () => {
 describe('handleRum: ambiente pelo host (#515)', () => {
   it('no host de beta os pontos levam `beta` no último blob', async () => {
     const { points, dataset } = sink();
-    const beta = 'https://beta-gabi-archive.beduinigor.workers.dev';
+    const beta = 'https://beta-gabi-archive.s2gabbriela.workers.dev';
     const request = new Request(`${beta}/api/rum`, {
       method: 'POST',
       headers: { origin: beta, 'cf-connecting-ip': '203.0.113.7' },

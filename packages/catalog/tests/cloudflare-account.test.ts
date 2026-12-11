@@ -8,12 +8,14 @@ import { isolatedGitEnv, repoFiles } from '../../../scripts/test-support/repo-fi
 import {
   ACCESS_ADMIN_AUD,
   ACCESS_TEAM_DOMAIN,
+  ADMIN_PAGES_HOST,
   ADMIN_PAGES_PROJECT,
   ADMIN_PRODUCTION_HOST,
   CLOUDFLARE_ACCOUNT_ID,
   R2_PUBLIC_HOST,
   R2_PUBLIC_ORIGIN,
   SITE_BETA_ORIGIN,
+  SITE_DOMAIN,
   SITE_PRODUCTION_ORIGIN,
   SITE_WORKER_NAME,
   WORKERS_SUBDOMAIN,
@@ -164,6 +166,9 @@ const readRepoFile = (file: string): string => readFileSync(path.join(ROOT, file
 const ACCOUNT_VALUES = [
   CLOUDFLARE_ACCOUNT_ID,
   WORKERS_SUBDOMAIN,
+  // O domínio próprio cobre o site, o `admin.` e o `media.` (ADR 020).
+  SITE_DOMAIN,
+  ADMIN_PAGES_HOST,
   ADMIN_PRODUCTION_HOST,
   ACCESS_TEAM_DOMAIN,
   ACCESS_ADMIN_AUD,

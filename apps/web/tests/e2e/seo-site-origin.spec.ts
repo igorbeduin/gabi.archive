@@ -3,7 +3,7 @@ import { expect, type Page, R2_PUBLIC, test } from './fixtures/test';
 
 /**
  * A origem anunciada (#653): canonical, `og:url`, `og:image`, `twitter:image`, `hreflang` e JSON-LD
- * apontam para a origem do build (`buildSiteOrigin`, padrão `https://gabi-archive.beduinigor.workers.dev`),
+ * apontam para a origem do build (`buildSiteOrigin`, padrão `https://s2gabbriela.com`),
  * e nunca para `gabi.archive`, host que não resolve. A imagem de um case é a exceção esperada: vem
  * do CDN da mídia. O servidor do E2E é local, então o host da requisição nunca entra nessas URLs.
  *

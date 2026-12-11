@@ -12,41 +12,62 @@
  * rodam este arquivo direto no Node (`--experimental-strip-types`).
  */
 
-/** Account ID da conta Cloudflare (padrão dos CLIs do catálogo sem `CLOUDFLARE_ACCOUNT_ID`). */
-export const CLOUDFLARE_ACCOUNT_ID = '370d5c101aea1e534bbffe2ef0c7850c';
+/**
+ * Account ID da conta Cloudflare da Gabi, titular desde a migração (#676, #679, ADR 020). Padrão dos
+ * CLIs do catálogo sem `CLOUDFLARE_ACCOUNT_ID`.
+ */
+export const CLOUDFLARE_ACCOUNT_ID = 'a33275b2ad5d7e84c10312721f51919d';
 
 /** Subdomínio `workers.dev` da conta. */
-export const WORKERS_SUBDOMAIN = 'beduinigor.workers.dev';
+export const WORKERS_SUBDOMAIN = 's2gabbriela.workers.dev';
+
+/** Domínio próprio, registrado pela Gabi na conta dela (#678). */
+export const SITE_DOMAIN = 's2gabbriela.com';
 
 /** Nome do Worker do site (`env.production.name` do `apps/web/wrangler.jsonc`). */
 export const SITE_WORKER_NAME = 'gabi-archive';
 
-/** Host de produção do Worker do site. */
-export const SITE_PRODUCTION_HOST = `${SITE_WORKER_NAME}.${WORKERS_SUBDOMAIN}`;
+/**
+ * Host do Worker do site no `workers.dev`. Serve a produção também (o `workers_dev` fica ligado
+ * porque o beta e as URLs de versão dependem dele), mas o host anunciado é o domínio próprio.
+ */
+export const SITE_WORKERS_DEV_HOST = `${SITE_WORKER_NAME}.${WORKERS_SUBDOMAIN}`;
+
+/** Host de produção do site: o domínio próprio, na raiz (`www` redireciona para ele na zona). */
+export const SITE_PRODUCTION_HOST = SITE_DOMAIN;
 export const SITE_PRODUCTION_ORIGIN = `https://${SITE_PRODUCTION_HOST}`;
 
 /**
  * Sufixo do beta (`beta-…`) e das URLs de versão (`<id>-…`) do Worker, atrás do Access
- * (invariante 2, ADR 018).
+ * (invariante 2, ADR 018). Sempre no `workers.dev`: o domínio próprio não tem URL de versão.
  */
-export const SITE_PREVIEW_HOST_SUFFIX = `-${SITE_PRODUCTION_HOST}`;
+export const SITE_PREVIEW_HOST_SUFFIX = `-${SITE_WORKERS_DEV_HOST}`;
 export const SITE_BETA_HOST = `beta${SITE_PREVIEW_HOST_SUFFIX}`;
 export const SITE_BETA_ORIGIN = `https://${SITE_BETA_HOST}`;
 
 /** Projeto do Pages do admin (`name` do `apps/admin/wrangler.toml`). */
-export const ADMIN_PAGES_PROJECT = 'gabi-archive-admin';
+export const ADMIN_PAGES_PROJECT = 's2gabbriela-admin';
 
-/** Host de produção do admin no Pages; o beta é o branch `beta` do mesmo projeto. */
-export const ADMIN_PRODUCTION_HOST = `${ADMIN_PAGES_PROJECT}.pages.dev`;
+/**
+ * Host do projeto no `pages.dev`. Serve a produção do admin e, como subdomínios, o beta (`beta.…`)
+ * e os previews (`<id>.…`); tudo atrás do Access (invariante 1).
+ */
+export const ADMIN_PAGES_HOST = `${ADMIN_PAGES_PROJECT}.pages.dev`;
+export const ADMIN_BETA_HOST = `beta.${ADMIN_PAGES_HOST}`;
+
+/** Host de produção do admin: o subdomínio `admin.` do domínio próprio, atrás do Access. */
+export const ADMIN_PRODUCTION_HOST = `admin.${SITE_DOMAIN}`;
 export const ADMIN_PRODUCTION_ORIGIN = `https://${ADMIN_PRODUCTION_HOST}`;
-export const ADMIN_BETA_HOST = `beta.${ADMIN_PRODUCTION_HOST}`;
 
 /** Team do Cloudflare Access (`CF_ACCESS_TEAM_DOMAIN` do admin). */
-export const ACCESS_TEAM_DOMAIN = 'gabi-archive.cloudflareaccess.com';
+export const ACCESS_TEAM_DOMAIN = 's2gabbriela.cloudflareaccess.com';
 
 /** AUD do app do admin no Access (`CF_ACCESS_AUD`). Não é segredo: identifica o app. */
-export const ACCESS_ADMIN_AUD = 'd10bf7c3a539e4ff54f32d535ecf2cac4c29fc3d170b44c88147f5f3d6937e27';
+export const ACCESS_ADMIN_AUD = '8471df6561d9be7a5473dfcf71432e172486ff5ec22b7686dc40c1489a6368bf';
 
-/** Host público (`r2.dev`) do bucket de mídia (ADR 010). */
-export const R2_PUBLIC_HOST = 'pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev';
+/**
+ * Host público do bucket de mídia (ADR 010): o domínio próprio do bucket, no lugar do `r2.dev`
+ * (#97). O nome da constante ficou o mesmo para não mexer em quem a importa.
+ */
+export const R2_PUBLIC_HOST = `media.${SITE_DOMAIN}`;
 export const R2_PUBLIC_ORIGIN = `https://${R2_PUBLIC_HOST}`;

@@ -72,7 +72,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Métricas do gabi.archive no Workers Analytics Engine (ADR 015): o dataset `gabi_backend` (requisições SSR do site e operações do admin) e o `gabi_rum` (Web Vitals, mídias do R2, long tasks e erros de JS no navegador). Contagens e percentis somam a amostragem do WAE (`_sample_interval`) e a do gabi (o double de peso). Sem atualização automática: cada consulta gasta a cota de leitura do WAE, compartilhada com a trama. Os painéis do site mostram só a produção: os pontos do beta (`*-gabi-archive.beduinigor.workers.dev`) ficam de fora.\n\nA CPU do Worker `gabi-archive` e das Functions do admin não está aqui: veja o painel nativo da Cloudflare, nos links do topo. Como importar e mudar: `observability/README.md`."
+        "content": "Métricas do gabi.archive no Workers Analytics Engine (ADR 015): o dataset `gabi_backend` (requisições SSR do site e operações do admin) e o `gabi_rum` (Web Vitals, mídias do R2, long tasks e erros de JS no navegador). Contagens e percentis somam a amostragem do WAE (`_sample_interval`) e a do gabi (o double de peso). Sem atualização automática: cada consulta gasta a cota de leitura do WAE, compartilhada com a trama. Os painéis do site mostram só a produção: os pontos do beta (`*-gabi-archive.s2gabbriela.workers.dev`) ficam de fora.\n\nA CPU do Worker `gabi-archive` e das Functions do admin não está aqui: veja o painel nativo da Cloudflare, nos links do topo. Como importar e mudar: `observability/README.md`."
       }
     },
     {

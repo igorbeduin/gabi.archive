@@ -3,9 +3,9 @@
 # O CI só envia ao beta: `npm -w @gabi/web run upload:beta` faz o build de produção
 # (CLOUDFLARE_ENV=production, binding R2_BUCKET), confere o `dist` e o sha
 # (assert-production-dist.mjs, assert-deploy-sha.mjs) e roda `wrangler versions upload` com o alias
-# `beta` e a tag do sha curto. O beta fica em https://beta-gabi-archive.beduinigor.workers.dev, atrás
+# `beta` e a tag do sha curto. O beta fica em https://beta-gabi-archive.s2gabbriela.workers.dev, atrás
 # do Access como as URLs de versão (invariante 2). A produção
-# (https://gabi-archive.beduinigor.workers.dev) não muda: só o dono promove uma versão
+# (https://s2gabbriela.com) não muda: só o dono promove uma versão
 # (`npm run promote:web` ou o promote.yml; `/promover`, invariante 7).
 #
 # Roda chamado pelo CI (push na main que mexe no site, depois do quality verde

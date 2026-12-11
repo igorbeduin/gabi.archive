@@ -237,9 +237,9 @@ describe('alvo do deploy', () => {
       expect(ok.stdout).toBe(`Origem anunciada no dist (#653): ${DEFAULT_SITE_ORIGIN}\n`);
       // Um dist que anuncia o beta, uma URL de versão, o admin ou o host antigo não sai (#653).
       for (const site of [
-        'https://beta-gabi-archive.beduinigor.workers.dev',
-        'https://0a1b2c3d-gabi-archive.beduinigor.workers.dev',
-        'https://beta.gabi-archive-admin.pages.dev',
+        'https://beta-gabi-archive.s2gabbriela.workers.dev',
+        'https://0a1b2c3d-gabi-archive.s2gabbriela.workers.dev',
+        'https://beta.s2gabbriela-admin.pages.dev',
         'https://gabi.archive',
       ]) {
         const refused = run(production, entryWith(site));

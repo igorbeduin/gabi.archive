@@ -1,9 +1,9 @@
 // O Acervo real nos `@r2-media` do Acervo (#821), pelo `catalog-server.mjs`, só enquanto o projeto
-// `r2-archive` do `playwright.config.ts` (em série, antes dos outros) o liga. Esses testes baixam a
-// mídia do bucket real, e o fixture do git é só de teste (ADR 010, #348): as chaves dele deixam de
-// existir no bucket a cada curadoria da Gabi no admin (em 11/12/2026, 43 das 49 davam 404). Com a
-// troca ligada, o servidor do fixture serve o `archive.manifest.json` do próprio bucket de onde a
-// página baixa a mídia, e as peças na página são sempre as que existem lá.
+// `r2-archive` do `playwright.config.ts` (em série, depois de todos os outros) o liga. Esses testes
+// baixam a mídia do bucket real, e o fixture do git é só de teste (ADR 010, #348): as chaves dele
+// deixam de existir no bucket a cada curadoria da Gabi no admin (em 11/12/2026, 43 das 49 davam
+// 404). Com a troca ligada, o servidor do fixture serve o `archive.manifest.json` do próprio bucket
+// de onde a página baixa a mídia, e as peças na página são sempre as que existem lá.
 
 import { DEFAULT_R2_MEDIA_BASE } from '../../../../../packages/catalog/src/resolve-url.ts';
 
@@ -17,8 +17,11 @@ export const LIVE_ARCHIVE_PATH = '/__e2e/live-archive';
  */
 export const LIVE_ARCHIVE_URL = `${DEFAULT_R2_MEDIA_BASE}/catalogs/archive.manifest.json`;
 
-/** Prazo para baixar o manifesto real (o `r2.dev` às vezes demora). */
-const FETCH_TIMEOUT_MS = 30_000;
+/**
+ * Prazo para baixar o manifesto real (o `r2.dev` às vezes demora). Bem abaixo dos 30 s do teste: o
+ * servidor do fixture responde o 502 com o motivo antes de o `beforeEach` estourar.
+ */
+const FETCH_TIMEOUT_MS = 10_000;
 
 /**
  * Baixa o manifesto real do Acervo e confere o formato mínimo (o schema completo é do SSR, que

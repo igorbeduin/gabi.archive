@@ -62,6 +62,13 @@ let mediaCopies = false;
  */
 let liveArchive = null;
 
+/**
+ * Conta os pedidos da troca do Acervo real: um download que termina depois de um `off` (ou de outro
+ * `on`) não grava nada. Sem isto, o download de um teste que estourou o prazo religaria a troca depois
+ * do `afterEach`.
+ */
+let liveArchiveSwitches = 0;
+
 /** Os manifestos que ganham cópias menores (#696). */
 const COPIED_MANIFESTS = ['archive.manifest.json', 'colagens.manifest.json'];
 
@@ -249,16 +256,23 @@ async function switchLiveArchive(params, res) {
     res.writeHead(400).end();
     return;
   }
+  const switchId = ++liveArchiveSwitches;
+  liveArchive = null;
   if (on === null) {
-    liveArchive = null;
     res.writeHead(204).end();
     return;
   }
   try {
-    liveArchive = JSON.stringify(await fetchLiveArchive());
+    const manifest = JSON.stringify(await fetchLiveArchive());
+    if (switchId !== liveArchiveSwitches) {
+      res
+        .writeHead(409, { 'content-type': 'text/plain' })
+        .end('troca do Acervo real mudou no meio');
+      return;
+    }
+    liveArchive = manifest;
     res.writeHead(204).end();
   } catch (error) {
-    liveArchive = null;
     res.writeHead(502, { 'content-type': 'text/plain' }).end(String(error));
   }
 }

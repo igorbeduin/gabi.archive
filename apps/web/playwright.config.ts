@@ -69,18 +69,34 @@ const MEDIA_COPIES = /media-copies\.spec\.ts$/;
 /**
  * Acervo com a mídia real do R2 (#821): os `@r2-media` do Acervo baixam a mídia do bucket, e as chaves
  * do fixture do git não existem mais nele. A spec liga no servidor do fixture o `archive.manifest.json`
- * real do bucket. Projeto à parte, em série, depois do `media-copies`.
+ * real do bucket. Projeto à parte, em série, que roda **depois** de todos os outros: é o `teardown` do
+ * `media-copies`, de quem todos os projetos de navegador dependem. Assim a troca não cruza nenhuma
+ * outra spec, e um R2 lento ou fora do ar deixa vermelho só este projeto, sem pular a suíte (ele é o
+ * único da série que depende de rede). Roda só no Desktop Chrome, como os outros da série: o
+ * `test:e2e:mobile` não mede o Acervo real no Pixel 5.
  */
 const R2_ARCHIVE = /r2-archive-images\.spec\.ts$/;
+const R2_ARCHIVE_PROJECT = 'r2-archive';
 
-/** Os projetos em série que trocam o fixture, na ordem; todos os outros dependem deles. */
+/**
+ * `E2E_R2_MEDIA=0` tira os `@r2-media` de todos os projetos, em qualquer execução sem rede para o R2
+ * (a nuvem do Claude Code, `docs/agents/cloud-e2e.md`, ou uma máquina offline): o `teardown` acima
+ * roda até com um arquivo só. O `--grep-invert` da linha de comando não basta: o Playwright não
+ * o aplica aos projetos de dependência e de `teardown`, e o `r2-archive` é um deles (#821). O filtro
+ * da config vale para todos.
+ */
+const R2_MEDIA_OFF = process.env.E2E_R2_MEDIA === '0';
+
+/**
+ * Os projetos em série que trocam o fixture, na ordem; todos os outros dependem deles, menos o
+ * `r2-archive`, que é o `teardown` do último.
+ */
 const FIXTURE_SWITCH_PROJECTS = [
   'contato-variants',
   'db-invalid-pages',
   'site-colors',
   'site-sparkles',
   'media-copies',
-  'r2-archive',
 ];
 
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
@@ -116,13 +132,13 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
     testMatch: MEDIA_COPIES,
     fullyParallel: false,
     dependencies: ['site-sparkles'],
+    teardown: R2_ARCHIVE_PROJECT,
     use: { ...devices['Desktop Chrome'] },
   },
   {
-    name: 'r2-archive',
+    name: R2_ARCHIVE_PROJECT,
     testMatch: R2_ARCHIVE,
     fullyParallel: false,
-    dependencies: ['media-copies'],
     use: { ...devices['Desktop Chrome'] },
   },
   {
@@ -153,7 +169,7 @@ if (includeWebKit) {
 }
 
 for (const project of projects) {
-  if (!FIXTURE_SWITCH_PROJECTS.includes(project.name ?? '')) {
+  if (![...FIXTURE_SWITCH_PROJECTS, R2_ARCHIVE_PROJECT].includes(project.name ?? '')) {
     project.testIgnore = [
       CONTATO_VARIANTS,
       DB_INVALID_PAGES,
@@ -186,6 +202,10 @@ export default defineConfig({
   projects,
   // O smoke `@r2-db` (lê o banco real do R2) só roda sob demanda, com E2E_R2_DB=1 (#191).
   grepInvert: process.env.E2E_R2_DB === '1' ? undefined : /@r2-db/,
+  // Com `E2E_R2_MEDIA=0`, os `@r2-media` também saem, de todos os projetos (#821, `R2_MEDIA_OFF`).
+  ...(R2_MEDIA_OFF && {
+    grepInvert: [/@r2-media/, ...(process.env.E2E_R2_DB === '1' ? [] : [/@r2-db/])],
+  }),
   // Sempre do zero (#425): com outro E2E no ar (outro worktree), reaproveitar o servidor mediria o
   // build do outro checkout em silêncio. Porta em uso = outra sessão rodando E2E.
   webServer: [

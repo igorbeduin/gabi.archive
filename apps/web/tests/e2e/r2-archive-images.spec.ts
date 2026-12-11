@@ -7,7 +7,8 @@ import { expect, test } from './fixtures/test';
  * as que existem lá: o servidor do fixture serve o `archive.manifest.json` real enquanto esta spec o
  * liga (`live-archive.mjs`, #821). Com as chaves do fixture do git, os testes esperavam imagens que a
  * curadoria da Gabi já tinha tirado do bucket e caíam no timeout. A troca é do servidor inteiro; por
- * isso ela é o projeto `r2-archive` do `playwright.config.ts`, em série e antes de todos os outros.
+ * isso ela é o projeto `r2-archive` do `playwright.config.ts`, em série e depois de todos os outros
+ * (`teardown` do `media-copies`).
  */
 test.describe.configure({ mode: 'default' });
 
@@ -67,9 +68,10 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-me
     const items = page.locator('[data-archive-set] [data-archive-item]');
     await expect(items.first()).toBeVisible();
 
-    // Todas as peças do manifesto real na página (o número muda com a curadoria).
+    // Todas as peças do manifesto que a página recebeu (o real; o número muda com a curadoria).
+    const served = await fetch('http://localhost:4399/catalogs/archive.manifest.json');
     const count = await items.count();
-    expect(count).toBe(archiveKeys(await fetchLiveArchive()).length);
+    expect(count).toBe(archiveKeys(await served.json()).length);
     await expect(page.getByText('Animal Locomotion')).toHaveCount(0);
     const titles = await items.evaluateAll((els) =>
       els.map((el) => el.getAttribute('data-archive-title') || '')

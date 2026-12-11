@@ -59,6 +59,7 @@ Decisões já tomadas: o **R2 é a única fonte** de mídia de conteúdo e do ba
 - Edições do admin chegam ao site na próxima visita, sem deploy; isso destrava a #60 (o admin pode apagar bytes), a #50 (topologia) e o i18n (#33/#70).
 - O site deixa de ser 100% estático: cada página vista é uma requisição ao Worker (plano Free: 100 mil/dia, folgado para um portfólio); assets estáticos não contam. Cold start de Worker é de poucos ms.
 - A URL muda de `gabi-archive.pages.dev` para `gabi-archive.beduinigor.workers.dev` até existir domínio próprio.
+  > **Atualizado pelo [ADR 020](./020-conta-e-dominio-da-gabi.md) (11/12/2026):** o domínio próprio é `s2gabbriela.com`, na conta da Gabi, e o endereço antigo responde 301 para ele (#682).
 - Prévias sociais e SEO continuam com HTML completo.
 - O mirror deixa de ser lido por build, admin e CLIs de leitura; o ingest passa a partir do estado do R2 (#46).
 - O deploy hook / rebuild manual deixa de ser necessário para conteúdo; continua só para código.

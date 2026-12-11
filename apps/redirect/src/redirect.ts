@@ -4,11 +4,13 @@
  * como entrypoints).
  */
 
+import { SITE_PRODUCTION_ORIGIN } from '../../../packages/catalog/src/cloudflare-account';
+
 /**
- * Origem do domínio novo. Constante: nada da requisição (host, cabeçalho, query) escolhe o
- * destino.
+ * Origem do domínio novo, lida do módulo dos valores da conta (#680, ADR 020). Constante: nada da
+ * requisição (host, cabeçalho, query) escolhe o destino.
  */
-export const TARGET_ORIGIN = 'https://s2gabbriela.com';
+export const TARGET_ORIGIN = SITE_PRODUCTION_ORIGIN;
 
 /**
  * Um navegador guarda um 301 sem `Cache-Control` por tempo indeterminado. Uma hora limita o

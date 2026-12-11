@@ -99,13 +99,13 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 ├── apps/admin/                # @gabi/admin — painel
 │   ├── functions/             # upload/delete media + PUT catalogs/showcase
 │   ├── src/pages/admin/       # rotas permanecem /admin/...
-│   └── wrangler.toml          # Pages gabi-archive-admin + R2_BUCKET
+│   └── wrangler.toml          # Pages s2gabbriela-admin + R2_BUCKET
 ├── apps/redirect/             # @gabi/redirect — 301 do endereço antigo (#682), publicado só pelo dono
 ├── packages/catalog/          # Zod, fetchCatalog, manifests JSON
 ├── packages/styles/           # _variables.scss, _typography.scss
 ├── docs/
 │   ├── agents/                 # tracker, triage labels, domain docs
-│   ├── architecture/          # ADRs 001–019
+│   ├── architecture/          # ADRs 001–020
 │   ├── deploy/                # Access/Google (beta e versões do web + admin), banco de mídia
 │   ├── history/                # backlog antigo congelado
 │   └── specs/
@@ -144,6 +144,6 @@ Estes termos têm significado fixo no código e na documentação. O glossário 
 - **[`CONTEXT.md`](./CONTEXT.md)** — domínio e glossário.
 - **GitHub Issues / Project** — o que falta fazer. Ver [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md).
 - **[`docs/history/milestones-archive.md`](./docs/history/milestones-archive.md)** — roadmap antigo congelado.
-- **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–019. Leia antes de mudar arquitetura. Catálogos: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md). Dois apps / Access: [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
+- **[`docs/architecture/`](./docs/architecture/)** — ADRs 001–020. Leia antes de mudar arquitetura. Catálogos: [ADR 008](./docs/architecture/008-media-catalog-and-storage-simulation.md). Dois apps / Access: [ADR 009](./docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
 - **[`docs/specs/`](./docs/specs/)** — as Tech Specs, por milestone (incl. [milestone-9](./docs/specs/milestone-9/)). Cada uma tem (ou terá) um bloco **Estado Final** dizendo o que foi realmente implementado.
 - **[`AGENTS.md`](./AGENTS.md)** — convenções obrigatórias para quem for trabalhar neste repositório (humano ou agente).

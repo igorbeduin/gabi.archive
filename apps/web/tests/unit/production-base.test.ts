@@ -12,7 +12,7 @@ describe('productionBaseProblems', () => {
     expect(productionBaseProblems({})).toEqual([]);
     expect(
       productionBaseProblems({
-        PUBLIC_MEDIA_BASE_URL: 'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev',
+        PUBLIC_MEDIA_BASE_URL: 'https://media.s2gabbriela.com',
         PUBLIC_MEDIA_MANIFEST_BASE: 'https://media.gabi.archive/catalogs',
       })
     ).toEqual([]);

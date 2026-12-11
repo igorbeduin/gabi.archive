@@ -2,6 +2,8 @@
 
 > Decisão de arquitetura (04/09/2026). Fecha o "fora de escopo" do [ADR 008](./008-media-catalog-and-storage-simulation.md) (integração real com R2) e completa o [ADR 009](./009-admin-monorepo-and-cloudflare-access.md) com um contrato de banco. Supersede em parte o [ADR 005](./005-content-collections-content-layer.md): a coleção `showcase` continua existindo, mas não é mais carregada de uma pasta de JSONs.
 
+> **Atualizado pelo [ADR 020](./020-conta-e-dominio-da-gabi.md) (11/12/2026):** o bucket `gabi-archive-media` passa para a conta da Gabi, com leitura pública por `https://media.s2gabbriela.com` no lugar do `r2.dev`.
+
 ## Contexto
 
 Depois do ADR 009 a mídia binária já morava no R2, mas o *estado* do site continuava espalhado:

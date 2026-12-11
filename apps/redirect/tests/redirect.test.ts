@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
+import { SITE_PRODUCTION_ORIGIN } from '../../../packages/catalog/src/cloudflare-account';
 import { redirectLocation, TARGET_ORIGIN } from '../src/redirect';
 
 // Worker de 301 do workers.dev antigo para o domínio novo (#682).
@@ -27,6 +28,12 @@ async function redirect(path: string, init?: RequestInit): Promise<Response> {
 describe('redirecionamento 301 (#682)', () => {
   it('o destino é o domínio novo, na raiz', () => {
     expect(TARGET_ORIGIN).toBe('https://s2gabbriela.com');
+  });
+
+  it('o destino vem do módulo dos valores da conta e nunca é o endereço antigo (#680)', () => {
+    expect(TARGET_ORIGIN).toBe(SITE_PRODUCTION_ORIGIN);
+    expect(new URL(TARGET_ORIGIN).host).not.toBe(new URL(OLD_ORIGIN).host);
+    expect(new URL(TARGET_ORIGIN).host.endsWith('.workers.dev')).toBe(false);
   });
 
   it.each([

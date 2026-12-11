@@ -77,7 +77,7 @@ Múltiplos de 4px: `$admin-space-1` a `$admin-space-6` = 4, 8, 12, 16, 24 e 32px
 
 ## Aviso do admin beta (#517)
 
-No admin beta (preview do Pages, `*.gabi-archive-admin.pages.dev` fora do host de produção) uma faixa no topo diz "Admin beta: as mudanças valem para o site oficial.": texto rosa (`$admin-text-pink`) em bold sobre `$admin-selection`, `role="status"`, no fluxo (não cobre nada). A altura dela sai dos `100dvh` da casca e do quadro (`--admin-notice-h`), para a barra do pé continuar na tela. Em produção, no local e nos E2E ela não aparece. Detecção pelo host em `src/lib/admin-env.ts`.
+No admin beta (preview do Pages, `*.s2gabbriela-admin.pages.dev` fora do host de produção) uma faixa no topo diz "Admin beta: as mudanças valem para o site oficial.": texto rosa (`$admin-text-pink`) em bold sobre `$admin-selection`, `role="status"`, no fluxo (não cobre nada). A altura dela sai dos `100dvh` da casca e do quadro (`--admin-notice-h`), para a barra do pé continuar na tela. Em produção, no local e nos E2E ela não aparece. Detecção pelo host em `src/lib/admin-env.ts`.
 
 ## Menu
 

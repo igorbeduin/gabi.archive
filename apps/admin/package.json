@@ -17,8 +17,8 @@
     "dev:e2e": "node scripts/sync-brand-assets.mjs && GABI_E2E=1 astro dev --port 4326 --ignore-lock",
     "typecheck": "astro check",
     "pages:build": "npm run build",
-    "pages:deploy": "npm run pages:build && wrangler pages deploy dist --project-name=gabi-archive-admin --branch=main",
-    "pages:deploy:beta": "npm run pages:build && wrangler pages deploy dist --project-name=gabi-archive-admin --branch=beta",
+    "pages:deploy": "npm run pages:build && wrangler pages deploy dist --project-name=s2gabbriela-admin --branch=main",
+    "pages:deploy:beta": "npm run pages:build && wrangler pages deploy dist --project-name=s2gabbriela-admin --branch=beta",
     "pages:dev": "wrangler pages dev dist --port 8789"
   },
   "dependencies": {

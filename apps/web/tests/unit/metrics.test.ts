@@ -103,7 +103,7 @@ describe('withRequestMetrics', () => {
   it('o host de beta marca o ponto com `beta` no último blob (#515)', async () => {
     const { points, dataset } = sink();
     const response = await withRequestMetrics(
-      { pathname: '/', method: 'GET', host: 'beta-gabi-archive.beduinigor.workers.dev' },
+      { pathname: '/', method: 'GET', host: 'beta-gabi-archive.s2gabbriela.workers.dev' },
       dataset,
       fresh(),
       async () => new Response('ok', { status: 200 })

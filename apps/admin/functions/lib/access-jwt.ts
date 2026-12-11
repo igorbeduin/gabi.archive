@@ -9,7 +9,7 @@
 type AccessJwk = JsonWebKey & { kid?: string };
 
 export type AccessJwtConfig = {
-  /** `gabi-archive.cloudflareaccess.com` */
+  /** `s2gabbriela.cloudflareaccess.com` */
   teamDomain: string;
   /** Application Audience (AUD) tag of the Access app. */
   aud: string;

@@ -7,17 +7,18 @@
  * (a promoção põe em 100% a versão que o beta serviu, ADR 018). Os dois anunciam a origem de
  * produção; o beta fica atrás do Access.
  *
- * Até o domínio próprio (#97), a origem é o `workers.dev` de produção (decisão do dono na #653). Na
- * troca, muda-se o `DEFAULT_SITE_ORIGIN` daqui e configura-se um 301 do `workers.dev` para o domínio
- * novo. A variável `PUBLIC_CANONICAL_ORIGIN` é só para builds pontuais e testes: o `/publicar-lote`
- * a tira do ambiente (`env -u`), e pô-la num caminho de deploy só faria o beta e a produção
- * anunciarem origens diferentes.
+ * Desde a migração para a conta da Gabi (#687, ADR 020), a origem é o domínio próprio
+ * (`SITE_PRODUCTION_ORIGIN`), e o endereço antigo (`gabi-archive.beduinigor.workers.dev`, na
+ * conta antiga) responde 301 para ela (#682). A variável `PUBLIC_CANONICAL_ORIGIN` é só para
+ * builds pontuais e testes: o `/publicar-lote` a tira do ambiente (`env -u`), e pô-la num caminho
+ * de deploy só faria o beta e a produção anunciarem origens diferentes.
  *
  * Sem dependências além do `production-base.ts` e do módulo dos valores da conta
  * (`packages/catalog/src/cloudflare-account.ts`, #680), e com extensão nos imports: a trava do `dist`
  * (`scripts/production-dist.mjs`) roda este arquivo direto no Node.
  */
 import {
+  ADMIN_PAGES_HOST,
   ADMIN_PRODUCTION_HOST,
   SITE_PREVIEW_HOST_SUFFIX,
   SITE_PRODUCTION_ORIGIN,
@@ -27,13 +28,16 @@ import { isLoopback } from './production-base.ts';
 /** Nome da variável de build. Outro nome que o `PUBLIC_SITE_ORIGIN` do admin, que no beta é o beta. */
 export const SITE_ORIGIN_VAR = 'PUBLIC_CANONICAL_ORIGIN';
 
-/** A origem de produção enquanto não há domínio próprio (#97). Na troca, é este valor que muda. */
+/** A origem de produção: o domínio próprio (#687, ADR 020). Trocar de domínio é trocar este valor. */
 export const DEFAULT_SITE_ORIGIN: string = SITE_PRODUCTION_ORIGIN;
 
 /** Beta (`beta-…`) e URLs de versão (`<id>-…`) do Worker: atrás do Access sempre (invariante 2). */
 const ACCESS_WORKER_SUFFIX = SITE_PREVIEW_HOST_SUFFIX;
-/** O admin (Pages) e os previews dele, como o `beta.`: atrás do Access sempre. */
-const ADMIN_HOST = ADMIN_PRODUCTION_HOST;
+/**
+ * O admin: o domínio próprio dele e o host do Pages, com os previews (`beta.`, `<id>.`). Atrás do
+ * Access sempre.
+ */
+const ADMIN_HOSTS = [ADMIN_PRODUCTION_HOST, ADMIN_PAGES_HOST];
 /** O host antigo do `astro.config.mjs` (e os subdomínios dele), que não resolve (#653). */
 const OLD_HOST = 'gabi.archive';
 
@@ -57,7 +61,7 @@ function hostProblem(url: URL): string | undefined {
   if (host.endsWith(ACCESS_WORKER_SUFFIX)) {
     return `${SITE_ORIGIN_VAR} é o beta ou uma URL de versão, atrás do Access: ${url.origin}`;
   }
-  if (host === ADMIN_HOST || host.endsWith(`.${ADMIN_HOST}`)) {
+  if (ADMIN_HOSTS.some((admin) => host === admin || host.endsWith(`.${admin}`))) {
     return `${SITE_ORIGIN_VAR} é o admin, atrás do Access: ${url.origin}`;
   }
   if (isLoopback(host)) {

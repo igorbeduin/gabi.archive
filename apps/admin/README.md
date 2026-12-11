@@ -1,6 +1,6 @@
 # `@gabi/admin`
 
-Astro app for the media dashboard (Acervo, Branding, Trabalhos). Routes stay under `/admin`. Production hostname: `https://gabi-archive-admin.pages.dev/admin`.
+Astro app for the media dashboard (Acervo, Branding, Trabalhos). Routes stay under `/admin`. Production hostname: `https://s2gabbriela-admin.pages.dev/admin`.
 
 Auth is **Cloudflare Access + Google**, not this app. See [`docs/deploy/cloudflare-access-admin.md`](../../docs/deploy/cloudflare-access-admin.md) and [ADR 009](../../docs/architecture/009-admin-monorepo-and-cloudflare-access.md).
 

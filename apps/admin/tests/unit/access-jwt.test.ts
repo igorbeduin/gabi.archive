@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { denyIfAccessJwtInvalid } from '../../functions/lib/access-gate';
 import { resetAccessCertsCache, verifyAccessJwt } from '../../functions/lib/access-jwt';
 
-const TEAM = 'gabi-archive.cloudflareaccess.com';
+const TEAM = 's2gabbriela.cloudflareaccess.com';
 const AUD = 'aud-admin';
 const NOW = 1_800_000_000;
 

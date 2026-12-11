@@ -18,7 +18,7 @@ export const LIVE_ARCHIVE_PATH = '/__e2e/live-archive';
 export const LIVE_ARCHIVE_URL = `${DEFAULT_R2_MEDIA_BASE}/catalogs/archive.manifest.json`;
 
 /**
- * Prazo para baixar o manifesto real (o `r2.dev` às vezes demora). Bem abaixo dos 30 s do teste: o
+ * Prazo para baixar o manifesto real (o bucket às vezes demora). Bem abaixo dos 30 s do teste: o
  * servidor do fixture responde o 502 com o motivo antes de o `beforeEach` estourar.
  */
 const FETCH_TIMEOUT_MS = 10_000;

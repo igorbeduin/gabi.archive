@@ -2,6 +2,8 @@
 
 > Architecture decision (29/08/2026). Splits the public portfolio from the media admin into two Astro apps in the same git repo, published to two Cloudflare Pages projects. Supercedes treating `/admin` as a route of the public SSG.
 
+> **Atualizado pelo [ADR 020](./020-conta-e-dominio-da-gabi.md) (11/12/2026):** na conta da Gabi, o projeto Pages do admin é `s2gabbriela-admin`, com a produção em `admin.s2gabbriela.com` (e `s2gabbriela-admin.pages.dev`); o app do Access continua `gabi-archive-admin`.
+
 ## Context
 
 The Archive / Branding / Showcase managers lived as `src/pages/admin/**` on the same Astro SSG as the portfolio. Anyone who could load the public hostname could request those routes (and any write Functions colocated with them). Pre-launch `CFP_PASSWORD` is a shared courtesy gate, not an identity system, and must not be the admin lock.

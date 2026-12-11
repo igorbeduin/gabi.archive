@@ -7,10 +7,12 @@
 
 import {
   ADMIN_BETA_HOST,
+  ADMIN_PAGES_HOST,
   ADMIN_PRODUCTION_HOST,
   R2_PUBLIC_HOST,
   SITE_BETA_HOST,
   SITE_PRODUCTION_HOST,
+  SITE_WORKERS_DEV_HOST,
 } from '../../packages/catalog/src/cloudflare-account.ts';
 
 export type RiskLevel = 'baixo' | 'médio' | 'alto';
@@ -118,7 +120,9 @@ export const ALLOWED_HOSTS = [
   'registry.npmjs.org',
   // Valores em `packages/catalog/src/cloudflare-account.ts` (#680).
   SITE_PRODUCTION_HOST,
+  SITE_WORKERS_DEV_HOST,
   ADMIN_PRODUCTION_HOST,
+  ADMIN_PAGES_HOST,
   // O beta (ADR 018, #518): o alias do Worker e o branch `beta` do Pages, atrás do Access.
   SITE_BETA_HOST,
   ADMIN_BETA_HOST,

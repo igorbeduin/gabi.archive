@@ -1,10 +1,10 @@
-# Envio do painel ao beta (`gabi-archive-admin`, branch `beta` do Pages; ADR 018, D2).
+# Envio do painel ao beta (`s2gabbriela-admin`, branch `beta` do Pages; ADR 018, D2).
 #
 # O projeto Pages do admin foi criado por Direct Upload, e a Cloudflare não
 # deixa ligar esse tipo de projeto ao Git depois. Este workflow faz o papel do
 # Git connect: build + `wrangler pages deploy --branch=beta` com as Functions
 # (`npm run pages:deploy:beta -w @gabi/admin`). O admin beta fica em
-# https://beta.gabi-archive-admin.pages.dev, atrás do curinga do Access, e grava no bucket de
+# https://beta.s2gabbriela-admin.pages.dev, atrás do curinga do Access, e grava no bucket de
 # produção (D3, com o aviso da #517). O admin de produção (branch `main`) só muda na promoção do
 # dono (`npm run promote:web` ou o promote.yml; `/promover`, invariante 7).
 # Projeto, URL, app do Access, binding R2 e variáveis ficam no dashboard.
@@ -48,4 +48,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # Lido no build (links "Ver no site"): o admin beta abre o site beta (D2). O [vars] do
           # wrangler.toml só chega nas Functions.
-          PUBLIC_SITE_ORIGIN: https://beta-gabi-archive.beduinigor.workers.dev
+          PUBLIC_SITE_ORIGIN: https://beta-gabi-archive.s2gabbriela.workers.dev

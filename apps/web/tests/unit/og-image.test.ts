@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveOgImage } from '../../src/lib/og-image';
 
 // Imagem de OG do SeoHead (#183): nunca aponta para fora do site por um caminho do banco.
-const SITE = 'https://gabi-archive.beduinigor.workers.dev';
+const SITE = 'https://s2gabbriela.com';
 const cdn = (key: string) => `https://cdn.example/${key}`;
 
 describe('resolveOgImage', () => {

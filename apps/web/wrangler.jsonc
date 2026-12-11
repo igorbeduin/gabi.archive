@@ -23,8 +23,12 @@
       // URLs de versão e o alias `beta` (ADR 018, #516). Configuração fora da versão: o
       // `versions upload` não a aplica; vale no próximo `wrangler deploy` de produção (o
       // `deploy:emergencia`) ou no `wrangler triggers deploy --env production` do dono (#519). As
-      // URLs ficam atrás do curinga do Access (`*-gabi-archive.beduinigor.workers.dev`).
+      // URLs ficam atrás do curinga do Access (`*-gabi-archive.s2gabbriela.workers.dev`).
       "preview_urls": true,
+      // Domínio próprio da produção (#97, #521, ADR 020), fora do Access: o site é público. Como as
+      // URLs acima, vale no `wrangler triggers deploy --env production` do dono, não no
+      // `versions upload`. O `www` redireciona para a raiz por uma regra da zona, não pelo Worker.
+      "routes": [{ "pattern": "s2gabbriela.com", "custom_domain": true }],
       "r2_buckets": [{ "binding": "R2_BUCKET", "bucket_name": "gabi-archive-media" }],
       // Métricas de back (#160, ADR 015) e RUM do front (#161, #296). O dataset é criado na
       // primeira gravação (#186).

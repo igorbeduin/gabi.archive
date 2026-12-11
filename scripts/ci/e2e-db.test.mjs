@@ -52,6 +52,8 @@ describe('banco de fixture só nos E2E (#191)', () => {
     );
     assert.match(build, /if: steps\.plan\.outputs\.e2e == 'true'/);
     assert.equal((ci.match(/PUBLIC_MEDIA_MANIFEST_BASE/g) ?? []).length, 1);
+    // `E2E_R2_MEDIA=0` tira os `@r2-media` (só para quem não tem rede para o R2, #821): no CI, nunca.
+    assert.doesNotMatch(ci, /E2E_R2_MEDIA/);
     const config = read('apps/web/playwright.config.ts');
     assert.match(config, /command: 'node tests\/e2e\/fixtures\/catalog-server\.mjs'/);
     assert.match(

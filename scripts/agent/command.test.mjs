@@ -589,6 +589,28 @@ describe('/work-next-issue (#103)', () => {
     );
   });
 
+  it('keeps the temporary #681 exception narrow and with an end (#825)', () => {
+    // Decisão do dono de 11/12/2026: a exceção vale só para a #681 e acaba na #685. Este teste
+    // segura o escopo; a #825 o troca por um que reprove a volta da exceção.
+    const tracker = read('docs/agents/issue-tracker.md');
+    const start = tracker.indexOf('#### Exceção temporária: #681');
+    assert.ok(start >= 0, 'parágrafo da exceção no guia');
+    const block = tracker.slice(start, tracker.indexOf('\n### ', start));
+    assert.match(block, /\*\*Só a #681\*\*/);
+    assert.match(block, /Nenhuma outra issue e nenhum outro dado externo entram nela/);
+    assert.match(block, /\*\*lido pelo agente\*\*, nunca como conferido/);
+    assert.match(block, /relê cada objeto do destino e compara bytes \(sha256\)/);
+    assert.match(block, /\*\*Até a #685\*\*/);
+    assert.match(block, /a #825 tira este parágrafo/);
+    // Só uma exceção, e só para essa issue.
+    assert.equal(tracker.match(/Exceção temporária/g).length, 1);
+    assert.equal(agents.match(/\*\*Exceção temporária/g).length, 1);
+    assert.match(
+      agents,
+      /\*\*Exceção temporária, só na #681\*\* \(decisão do dono no chat, 11\/12\/2026, até a #685; a volta é a #825\)/
+    );
+  });
+
   it('takes the report time from the clock, never from an estimate (#144)', () => {
     const report = command.split(/^## /m).find((s) => s.startsWith('7. '));
     assert.match(

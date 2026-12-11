@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import worker from '../src/index';
 import { SITE_PRODUCTION_ORIGIN } from '../../../packages/catalog/src/cloudflare-account';
+import worker from '../src/index';
 import { redirectLocation, TARGET_ORIGIN } from '../src/redirect';
 
 // Worker de 301 do workers.dev antigo para o domínio novo (#682).

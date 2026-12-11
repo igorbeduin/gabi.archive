@@ -57,6 +57,10 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     afterList: null as null | ((listCall: number) => void),
     /** A URL pública não manda CORS. */
     noCors: false,
+    /** A lista vem sem `http_metadata` (como se a API não o devolvesse). */
+    omitHttpMetadata: false,
+    /** Chaves cujo Get Object manda um `Cache-Control` diferente do da lista. */
+    wrongGetCacheControl: new Set<string>(),
   };
   let listCalls = 0;
 
@@ -89,12 +93,15 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
 
   function list(account: string, name: string, params: URLSearchParams): Response {
     const perPage = Math.min(1000, Math.max(1, Number(params.get('per_page') ?? 20)));
+    // O cursor é opaco e diferente do `start_after`: a posição na lista, não a última chave.
     const cursor = params.get('cursor');
-    const after = cursor ? Buffer.from(cursor, 'base64url').toString() : params.get('start_after');
+    const after = params.get('start_after');
     const objects = bucketOf(account, name);
-    const keys = [...objects.keys()]
-      .sort(compareKeys)
-      .filter((key) => after === null || compareKeys(key, after) > 0);
+    const sorted = [...objects.keys()].sort(compareKeys);
+    const offset = cursor
+      ? Number(JSON.parse(Buffer.from(cursor, 'base64url').toString()).offset)
+      : sorted.filter((key) => after !== null && compareKeys(key, after) <= 0).length;
+    const keys = sorted.slice(offset);
     const pageKeys = keys.slice(0, perPage);
     const truncated = keys.length > perPage;
     const result = pageKeys.map((key) => {
@@ -104,7 +111,7 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
         size: object.bytes.byteLength,
         etag: md5(object.bytes),
         last_modified: object.lastModified,
-        http_metadata: object.httpMetadata,
+        ...(faults.omitHttpMetadata ? {} : { http_metadata: object.httpMetadata }),
         custom_metadata: object.customMetadata,
         storage_class: object.storageClass,
         ssec: false,
@@ -112,7 +119,9 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     });
     const resultInfo: Record<string, unknown> = { per_page: perPage };
     if (truncated) {
-      resultInfo.cursor = Buffer.from(pageKeys.at(-1) as string).toString('base64url');
+      resultInfo.cursor = Buffer.from(JSON.stringify({ offset: offset + perPage })).toString(
+        'base64url'
+      );
     }
     if (!truncated || !faults.hideTruncation) {
       resultInfo.is_truncated = truncated;
@@ -161,7 +170,17 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     if (faults.shortGet.has(key)) {
       bytes = bytes.slice(0, -1);
     }
-    return new Response(bytes, { status: 200 });
+    const headers = new Headers();
+    if (object.httpMetadata.contentType) {
+      headers.set('content-type', object.httpMetadata.contentType);
+    }
+    const cacheControl = faults.wrongGetCacheControl.has(key)
+      ? 'no-store'
+      : object.httpMetadata.cacheControl;
+    if (cacheControl) {
+      headers.set('cache-control', cacheControl);
+    }
+    return new Response(bytes, { status: 200, headers });
   }
 
   async function putFromRequest(

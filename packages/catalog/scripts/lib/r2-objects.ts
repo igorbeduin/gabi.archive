@@ -5,13 +5,18 @@
  *
  * Os campos vêm das páginas List Objects e Get Object da referência da API da Cloudflare, **lidas
  * pelo agente** em 11/12/2026 (exceção temporária da regra de fontes externas, só na #681,
- * `docs/agents/issue-tracker.md`). Por isso a leitura é desconfiada: uma resposta fora do formato
+ * `docs/agents/issue-tracker.md`): https://developers.cloudflare.com/api/r2/objects/methods/list/
+ * e https://developers.cloudflare.com/api/r2/objects/methods/get/ (a versão em Markdown delas,
+ * `index.md` no mesmo caminho, se diz da versão "2027-04-01.air" e cita como origem o host
+ * `docs.cf-api-docs.workers.dev`). Por isso a leitura é desconfiada: uma resposta fora do formato
  * esperado termina com erro em vez de virar um objeto pela metade, e a lista é lida de dois jeitos
  * (`cursor` e `start_after`), que têm de dar o mesmo resultado. A prova final de que a cópia está
  * certa não depende desta leitura: o `verify` relê cada objeto e compara os bytes com o backup.
  *
  * Não existe função de apagar aqui: a cópia nunca apaga nada, em nenhum dos dois lados.
  */
+
+import { toArrayBuffer } from './r2.ts';
 
 const API = 'https://api.cloudflare.com/client/v4';
 
@@ -149,11 +154,28 @@ function collect(seen: Map<string, ListedObject>, page: Page, endpoint: R2Endpoi
   }
 }
 
-/** Uma página cheia sem `is_truncated` é suspeita: pode ser lista cortada sem aviso. */
-function assertNotSilentlyCut(page: Page, perPage: number, endpoint: R2Endpoint): void {
-  if (!page.truncated && page.objects.length >= perPage) {
+function lastKey(page: Page): string | null {
+  return (
+    page.objects
+      .map((object) => object.key)
+      .sort(compareKeys)
+      .at(-1) ?? null
+  );
+}
+
+/**
+ * Uma página cheia sem `is_truncated` pode ser o fim exato da lista (100 objetos em páginas de 100)
+ * ou uma lista cortada sem aviso. Pede o que vem depois da última chave: tem de vir vazio.
+ */
+async function assertListEnded(page: Page, perPage: number, endpoint: R2Endpoint): Promise<void> {
+  const after = lastKey(page);
+  if (page.truncated || page.objects.length < perPage || after === null) {
+    return;
+  }
+  const next = await fetchPage(endpoint, { per_page: '1', start_after: after });
+  if (next.objects.length > 0) {
     throw new Error(
-      `List Objects de ${describe(endpoint)}: página cheia (${perPage}) sem "is_truncated"; a lista pode estar cortada`
+      `List Objects de ${describe(endpoint)}: página cheia (${perPage}) sem "is_truncated", e há objetos depois dela; a lista veio cortada`
     );
   }
 }
@@ -169,8 +191,8 @@ export async function listByCursor(endpoint: R2Endpoint, perPage = 1000): Promis
     }
     const page = await fetchPage(endpoint, params);
     collect(seen, page, endpoint);
-    assertNotSilentlyCut(page, perPage, endpoint);
     if (!page.truncated) {
+      await assertListEnded(page, perPage, endpoint);
       return [...seen.values()].sort((a, b) => compareKeys(a.key, b.key));
     }
     if (!page.cursor || page.cursor === cursor) {
@@ -195,15 +217,11 @@ export async function listByStartAfter(
     }
     const page = await fetchPage(endpoint, params);
     collect(seen, page, endpoint);
-    assertNotSilentlyCut(page, perPage, endpoint);
     if (!page.truncated || page.objects.length === 0) {
+      await assertListEnded(page, perPage, endpoint);
       return [...seen.values()].sort((a, b) => compareKeys(a.key, b.key));
     }
-    const last =
-      page.objects
-        .map((object) => object.key)
-        .sort(compareKeys)
-        .at(-1) ?? null;
+    const last = lastKey(page);
     if (last === null || last === after) {
       throw new Error(`List Objects de ${describe(endpoint)}: "start_after" não avançou`);
     }
@@ -234,21 +252,31 @@ export async function listAllObjects(endpoint: R2Endpoint): Promise<ListedObject
   return byCursor;
 }
 
-/** Os bytes de um objeto (Get Object). */
-export async function getObjectBytes(endpoint: R2Endpoint, key: string): Promise<Uint8Array> {
+/**
+ * O que o Get Object devolve: os bytes e os cabeçalhos de metadado que vierem (a página diz que o
+ * corpo vem "with metadata headers", sem nomeá-los). Os cabeçalhos são uma segunda fonte, fora da
+ * lista: quando vêm, têm de bater com o `http_metadata` dela.
+ */
+export type FetchedObject = {
+  bytes: Uint8Array;
+  contentType: string | null;
+  cacheControl: string | null;
+};
+
+export async function getObject(endpoint: R2Endpoint, key: string): Promise<FetchedObject> {
   const res = await fetch(objectUrl(endpoint, key), { headers: authHeaders(endpoint) });
   if (!res.ok) {
     throw new Error(`Get Object "${key}" de ${describe(endpoint)}: HTTP ${res.status}`);
   }
-  return new Uint8Array(await res.arrayBuffer());
+  return {
+    bytes: new Uint8Array(await res.arrayBuffer()),
+    contentType: res.headers.get('content-type'),
+    cacheControl: res.headers.get('cache-control'),
+  };
 }
 
 /** Os metadados que a cópia sabe gravar. Outro campo no objeto de origem: a cópia recusa. */
 export const COPYABLE_HTTP_METADATA = ['contentType', 'cacheControl'] as const;
-
-function toArrayBuffer(view: Uint8Array): ArrayBuffer {
-  return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
-}
 
 /**
  * Grava um objeto com os mesmos cabeçalhos do `putViaRest` de `r2.ts` (`Content-Type` e

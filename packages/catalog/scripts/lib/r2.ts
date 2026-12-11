@@ -40,7 +40,7 @@ export function describeTransport(target: R2Target): string {
  * `ArrayBufferLike` no longer satisfies `BufferSource`. Copying into a plain
  * `ArrayBuffer` is the cheapest way to stay honest about the types.
  */
-function toArrayBuffer(view: Uint8Array): ArrayBuffer {
+export function toArrayBuffer(view: Uint8Array): ArrayBuffer {
   return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
 }
 

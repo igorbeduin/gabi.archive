@@ -88,6 +88,15 @@ describe('leitura da API', () => {
     expect(new Set(listed.map((object) => object.key)).size).toBe(1235);
   });
 
+  it.each([99, 100, 999, 1000])(
+    'accepts a list that ends exactly at a page boundary (%i objects plus the db.json)',
+    async (count) => {
+      // `seedSource` acrescenta o db.json: 99 e 999 dão listas de 100 e 1000, páginas cheias.
+      seedSource(count);
+      expect(await listAllObjects(SOURCE)).toHaveLength(count + 1);
+    }
+  );
+
   it('fails when a full page comes without is_truncated (a silently cut list)', async () => {
     seedSource(1500);
     r2.faults.hideTruncation = true;
@@ -117,6 +126,23 @@ describe('backup', () => {
     seedSource();
     r2.faults.corruptGet.add('archive/peca-001.jpg');
     await expect(backupBucket(SOURCE, backupDir, quiet)).rejects.toThrow(/md5 .* não bate/);
+  });
+
+  it('stops before downloading when the list comes without http_metadata', async () => {
+    seedSource();
+    r2.faults.omitHttpMetadata = true;
+    await expect(backupBucket(SOURCE, backupDir, quiet)).rejects.toThrow(
+      /sem contentType ou cacheControl/
+    );
+    expect(r2.calls.some((call) => /^GET origem\/[^/]+\/.+/.test(call))).toBe(false);
+  });
+
+  it('fails when the Get Object headers disagree with the list metadata', async () => {
+    seedSource();
+    r2.faults.wrongGetCacheControl.add('archive/peca-000.jpg');
+    await expect(backupBucket(SOURCE, backupDir, quiet)).rejects.toThrow(
+      /Cache-Control do Get Object/
+    );
   });
 
   it('fails when a download is shorter than the size in the list', async () => {
@@ -285,6 +311,16 @@ describe('verify', () => {
     expect(report.missing).toEqual(['archive/peca-000.jpg']);
     expect(report.extra).toEqual(['archive/sobra.jpg']);
     expect(destKeys()).toContain('archive/sobra.jpg');
+  });
+
+  it('fails when only the metadata of a source object changed after the backup', async () => {
+    const manifest = await copied();
+    r2.put('origem', SOURCE.bucket, 'catalogs/db.json', bytes('{"cases":[]}'), {
+      ...DOC,
+      cacheControl: 'no-store',
+    });
+    const report = await verifyDestination(manifest, DEST, { source: SOURCE, log: quiet });
+    expect(report.sourceDrift).toEqual(['mudou: catalogs/db.json']);
   });
 
   it('fails when the source changed after the backup', async () => {

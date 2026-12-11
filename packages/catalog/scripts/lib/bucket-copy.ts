@@ -21,7 +21,8 @@ import path from 'node:path';
 import {
   COPYABLE_HTTP_METADATA,
   compareKeys,
-  getObjectBytes,
+  type FetchedObject,
+  getObject,
   type HttpMetadata,
   type ListedObject,
   listAllObjects,
@@ -151,6 +152,34 @@ export function unsupportedMetadata(entry: ManifestEntry): string[] {
   return [...extra.map((name) => `http_metadata.${name}`), ...custom, ...storage];
 }
 
+/**
+ * `contentType` e `cacheControl` em todo objeto (`media-database.md`, "Cache-Control por tipo de
+ * objeto"). Sem eles na lista, a cópia não teria como provar que o destino ficou igual: se a API
+ * não os devolver, o backup para aqui em vez de copiar mídia sem cabeçalho.
+ */
+export function missingRequiredMetadata(objects: ListedObject[]): string[] {
+  return objects
+    .filter((object) => COPYABLE_HTTP_METADATA.some((name) => !object.httpMetadata[name]))
+    .map((object) => object.key);
+}
+
+/**
+ * Os cabeçalhos do Get Object contra o `http_metadata` da lista. Só compara o que veio: a página
+ * não diz quais cabeçalhos vêm, e um ausente não prova nada.
+ */
+export function headerMismatch(fetched: FetchedObject, httpMetadata: HttpMetadata): string[] {
+  const reasons: string[] = [];
+  if (fetched.contentType !== null && fetched.contentType !== httpMetadata.contentType) {
+    reasons.push(`Content-Type do Get Object ${fetched.contentType} ≠ ${httpMetadata.contentType}`);
+  }
+  if (fetched.cacheControl !== null && fetched.cacheControl !== httpMetadata.cacheControl) {
+    reasons.push(
+      `Cache-Control do Get Object ${fetched.cacheControl} ≠ ${httpMetadata.cacheControl}`
+    );
+  }
+  return reasons;
+}
+
 /** Compara a lista da origem de antes e de depois do backup. */
 function listingDrift(before: ListedObject[], after: ListedObject[]): string[] {
   const index = new Map(after.map((object) => [object.key, object]));
@@ -162,7 +191,11 @@ function listingDrift(before: ListedObject[], after: ListedObject[]): string[] {
       continue;
     }
     index.delete(object.key);
-    if (now.etag !== object.etag || now.size !== object.size) {
+    if (
+      now.etag !== object.etag ||
+      now.size !== object.size ||
+      !sameMap(now.httpMetadata, object.httpMetadata)
+    ) {
       drift.push(`mudou: ${object.key}`);
     }
   }
@@ -170,6 +203,41 @@ function listingDrift(before: ListedObject[], after: ListedObject[]): string[] {
     drift.push(`entrou: ${key}`);
   }
   return drift;
+}
+
+/** Baixa um objeto, confere tamanho, md5 e cabeçalhos, e o grava no backup. */
+async function backupObject(
+  source: R2Endpoint,
+  backupDir: string,
+  object: ListedObject
+): Promise<ManifestEntry> {
+  const fetched = await getObject(source, object.key);
+  const { bytes } = fetched;
+  if (bytes.byteLength !== object.size) {
+    throw new Error(
+      `"${object.key}": baixou ${bytes.byteLength} bytes, a lista diz ${object.size}`
+    );
+  }
+  const digest = md5(bytes);
+  if (isPlainMd5Etag(object.etag) && digest !== object.etag.toLowerCase()) {
+    throw new Error(`"${object.key}": md5 ${digest} não bate com o etag ${object.etag}`);
+  }
+  const headers = headerMismatch(fetched, object.httpMetadata);
+  if (headers.length > 0) {
+    throw new Error(`"${object.key}": ${headers.join('; ')}`);
+  }
+  await writeAtomic(objectPath(backupDir, object.key), bytes);
+  return {
+    key: object.key,
+    size: object.size,
+    etag: object.etag,
+    md5: digest,
+    sha256: sha256(bytes),
+    httpMetadata: object.httpMetadata,
+    customMetadata: object.customMetadata,
+    storageClass: object.storageClass,
+    lastModified: object.lastModified,
+  };
 }
 
 /**
@@ -190,32 +258,18 @@ export async function backupBucket(
       throw new Error(`"${object.key}" usa chave de cifra do cliente (SSE-C): a cópia não lê`);
     }
   }
+  const withoutMetadata = missingRequiredMetadata(listed);
+  if (withoutMetadata.length > 0) {
+    throw new Error(
+      `objetos sem contentType ou cacheControl na lista (nada foi baixado):\n  ${withoutMetadata.slice(0, 50).join('\n  ')}`
+    );
+  }
 
   const entries = new Map<string, ManifestEntry>();
   let done = 0;
   await pool(listed, CONCURRENCY, async (object) => {
-    const bytes = await getObjectBytes(source, object.key);
-    if (bytes.byteLength !== object.size) {
-      throw new Error(
-        `"${object.key}": baixou ${bytes.byteLength} bytes, a lista diz ${object.size}`
-      );
-    }
-    const digest = md5(bytes);
-    if (isPlainMd5Etag(object.etag) && digest !== object.etag.toLowerCase()) {
-      throw new Error(`"${object.key}": md5 ${digest} não bate com o etag ${object.etag}`);
-    }
-    await writeAtomic(objectPath(backupDir, object.key), bytes);
-    entries.set(object.key, {
-      key: object.key,
-      size: object.size,
-      etag: object.etag,
-      md5: digest,
-      sha256: sha256(bytes),
-      httpMetadata: object.httpMetadata,
-      customMetadata: object.customMetadata,
-      storageClass: object.storageClass,
-      lastModified: object.lastModified,
-    });
+    const entry = await backupObject(source, backupDir, object);
+    entries.set(entry.key, entry);
     done += 1;
     if (done % 25 === 0 || done === listed.length) {
       log(`  ${done}/${listed.length}`);
@@ -405,11 +459,12 @@ async function checkPublic(base: string, entry: ManifestEntry, origin: string): 
     reasons.push(`content-length ${length} ≠ ${entry.size}`);
   }
   const type = res.headers.get('content-type');
-  if (entry.httpMetadata.contentType !== undefined && type !== entry.httpMetadata.contentType) {
+  // O backup exige os dois campos, então a URL pública tem de mandar os dois.
+  if (type !== entry.httpMetadata.contentType) {
     reasons.push(`content-type ${type} ≠ ${entry.httpMetadata.contentType}`);
   }
   const cache = res.headers.get('cache-control');
-  if (entry.httpMetadata.cacheControl !== undefined && cache !== entry.httpMetadata.cacheControl) {
+  if (cache !== entry.httpMetadata.cacheControl) {
     reasons.push(`cache-control ${cache} ≠ ${entry.httpMetadata.cacheControl}`);
   }
   if (!res.headers.get('access-control-allow-origin')) {
@@ -442,7 +497,10 @@ function compareListing(manifest: BackupManifest, listed: ListedObject[]) {
       reasons.push('custom_metadata');
     }
     if (current.storageClass !== entry.storageClass) {
-      reasons.push(`storage_class ${current.storageClass} ≠ ${entry.storageClass}`);
+      // Recopiar não muda a classe: ela vem da configuração do bucket de destino.
+      reasons.push(
+        `storage_class ${current.storageClass} ≠ ${entry.storageClass} (classe padrão do bucket de destino)`
+      );
     }
     if (reasons.length > 0) {
       mismatched.push({ key: entry.key, reasons });
@@ -461,14 +519,17 @@ async function compareBytes(
   log(`Baixando ${present.length} objetos do destino para comparar os bytes…`);
   let done = 0;
   await pool(present, CONCURRENCY, async (entry) => {
-    const bytes = await getObjectBytes(destination, entry.key);
-    if (bytes.byteLength !== entry.size || sha256(bytes) !== entry.sha256) {
-      const reason = 'bytes diferentes do backup (sha256)';
+    const fetched = await getObject(destination, entry.key);
+    const reasons = headerMismatch(fetched, entry.httpMetadata);
+    if (fetched.bytes.byteLength !== entry.size || sha256(fetched.bytes) !== entry.sha256) {
+      reasons.unshift('bytes diferentes do backup (sha256)');
+    }
+    if (reasons.length > 0) {
       const found = mismatched.find((item) => item.key === entry.key);
       if (found) {
-        found.reasons.push(reason);
+        found.reasons.push(...reasons);
       } else {
-        mismatched.push({ key: entry.key, reasons: [reason] });
+        mismatched.push({ key: entry.key, reasons });
       }
     }
     done += 1;

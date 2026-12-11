@@ -261,6 +261,13 @@ describe.each(['wrangler', 'rest'] as const)('transporte %s', (transport) => {
         calls.every((call) => call.includes(BUCKET)),
         calls.join('\n')
       ).toBe(true);
+      // Quem não apaga (a cópia do bucket, #681, entre eles) não chama nenhum DELETE.
+      if (!deletes) {
+        expect(
+          calls.some((call) => / object delete |^rest DELETE /.test(call)),
+          calls.join('\n')
+        ).toBe(false);
+      }
       if (deletes) {
         // Wrangler: `… r2 object delete …`; REST: `rest DELETE …`.
         expect(

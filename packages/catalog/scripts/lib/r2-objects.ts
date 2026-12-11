@@ -122,7 +122,8 @@ async function fetchPage(endpoint: R2Endpoint, params: Record<string, string>): 
   for (const [name, value] of Object.entries(params)) {
     url.searchParams.set(name, value);
   }
-  const res = await fetch(url, { headers: authHeaders(endpoint) });
+  // Sem seguir redirecionamento: o token nunca vai a outro host.
+  const res = await fetch(url, { headers: authHeaders(endpoint), redirect: 'error' });
   const text = await res.text();
   let body: unknown;
   try {
@@ -264,7 +265,10 @@ export type FetchedObject = {
 };
 
 export async function getObject(endpoint: R2Endpoint, key: string): Promise<FetchedObject> {
-  const res = await fetch(objectUrl(endpoint, key), { headers: authHeaders(endpoint) });
+  const res = await fetch(objectUrl(endpoint, key), {
+    headers: authHeaders(endpoint),
+    redirect: 'error',
+  });
   if (!res.ok) {
     throw new Error(`Get Object "${key}" de ${describe(endpoint)}: HTTP ${res.status}`);
   }
@@ -303,6 +307,7 @@ export async function putObjectExact(
     method: 'PUT',
     headers,
     body: toArrayBuffer(body),
+    redirect: 'error',
   });
   if (!res.ok) {
     throw new Error(

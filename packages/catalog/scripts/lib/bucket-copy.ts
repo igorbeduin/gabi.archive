@@ -187,7 +187,7 @@ function listingDrift(before: ListedObject[], after: ListedObject[]): string[] {
   for (const object of before) {
     const now = index.get(object.key);
     if (!now) {
-      drift.push(`saiu: ${object.key}`);
+      drift.push(`saiu: ${JSON.stringify(object.key)}`);
       continue;
     }
     index.delete(object.key);
@@ -196,11 +196,11 @@ function listingDrift(before: ListedObject[], after: ListedObject[]): string[] {
       now.size !== object.size ||
       !sameMap(now.httpMetadata, object.httpMetadata)
     ) {
-      drift.push(`mudou: ${object.key}`);
+      drift.push(`mudou: ${JSON.stringify(object.key)}`);
     }
   }
   for (const key of index.keys()) {
-    drift.push(`entrou: ${key}`);
+    drift.push(`entrou: ${JSON.stringify(key)}`);
   }
   return drift;
 }
@@ -331,7 +331,8 @@ export async function loadBackup(backupDir: string): Promise<BackupManifest> {
 
 export type CopyPlan = {
   missing: string[];
-  changed: { key: string; reasons: string[] }[];
+  /** `destinationModified`: quando o destino gravou o objeto (para não regravar edição nova). */
+  changed: { key: string; reasons: string[]; destinationModified: string | null }[];
   equal: string[];
   /** No destino e fora do backup: nunca apagados, só relatados. */
   extra: string[];
@@ -362,7 +363,7 @@ export function planCopy(manifest: BackupManifest, destination: ListedObject[]):
       reasons.push('custom_metadata');
     }
     if (reasons.length > 0) {
-      plan.changed.push({ key: entry.key, reasons });
+      plan.changed.push({ key: entry.key, reasons, destinationModified: current.lastModified });
     } else {
       plan.equal.push(entry.key);
     }
@@ -383,6 +384,20 @@ export function assertDistinctEndpoints(manifest: BackupManifest, destination: R
 export type CopyResult = { plan: CopyPlan; written: string[] };
 
 /**
+ * Objetos que o destino gravou depois do início do backup: edição feita no painel novo depois dele.
+ * Regravá-los com o backup apagaria esse trabalho (invariante 3).
+ */
+export function newerInDestination(plan: CopyPlan, manifest: BackupManifest): string[] {
+  const backupStart = Date.parse(manifest.startedAt);
+  return plan.changed
+    .filter(
+      (item) =>
+        item.destinationModified !== null && Date.parse(item.destinationModified) > backupStart
+    )
+    .map((item) => item.key);
+}
+
+/**
  * Copia do backup para o destino o que falta ou mudou. Sem `push`, só calcula o plano e não grava
  * nada (invariante 3). Nunca apaga.
  */
@@ -390,7 +405,7 @@ export async function copyToDestination(
   backupDir: string,
   manifest: BackupManifest,
   destination: R2Endpoint,
-  options: { push: boolean; log: Log }
+  options: { push: boolean; overwriteNewer?: boolean; log: Log }
 ): Promise<CopyResult> {
   assertDistinctEndpoints(manifest, destination);
   const unsupported = manifest.objects
@@ -407,6 +422,15 @@ export async function copyToDestination(
   const toWrite = [...plan.missing, ...plan.changed.map((item) => item.key)].sort(compareKeys);
   if (!options.push || toWrite.length === 0) {
     return { plan, written: [] };
+  }
+  const newer = newerInDestination(plan, manifest);
+  if (newer.length > 0 && !options.overwriteNewer) {
+    throw new Error(
+      `o destino tem objetos gravados depois do backup, e a cópia os regravaria com a versão antiga (nada foi gravado):\n  ${newer
+        .slice(0, 50)
+        .map((key) => JSON.stringify(key))
+        .join('\n  ')}`
+    );
   }
   const byKey = new Map(manifest.objects.map((entry) => [entry.key, entry]));
   const written: string[] = [];
@@ -641,16 +665,15 @@ export function formatVerifyReport(report: VerifyReport): string {
       }
     }
   };
-  detail('Faltam', report.missing);
-  detail(
-    'Diferentes',
-    report.mismatched.map((item) => `${item.key}: ${item.reasons.join('; ')}`)
-  );
-  detail('Sobram', report.extra);
+  // As chaves saem entre aspas (JSON): uma chave com caractere de controle não vira escape no
+  // terminal nem texto solto no comentário da issue.
+  const quoted = (key: string) => JSON.stringify(key);
+  const problems = (items: Problem[]) =>
+    items.map((item) => `${quoted(item.key)}: ${item.reasons.join('; ')}`);
+  detail('Faltam', report.missing.map(quoted));
+  detail('Diferentes', problems(report.mismatched));
+  detail('Sobram', report.extra.map(quoted));
   detail('Origem mudou', report.sourceDrift ?? []);
-  detail(
-    'URL pública',
-    (report.publicProblems ?? []).map((item) => `${item.key}: ${item.reasons.join('; ')}`)
-  );
+  detail('URL pública', problems(report.publicProblems ?? []));
   return lines.join('\n');
 }

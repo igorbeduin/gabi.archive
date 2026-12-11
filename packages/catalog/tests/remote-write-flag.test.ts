@@ -234,7 +234,8 @@ const WRITERS: {
     // #681: grava no destino, com um token próprio, e nunca apaga.
     name: 'db:bucket-copy',
     script: 'bucket-copy.ts',
-    args: () => ['copy', `--from=${bucketBackup}`],
+    // O `--to` só vale com `--push`; sem ele, nada muda na simulação.
+    args: () => ['copy', `--from=${bucketBackup}`, `--to=conta-de-teste/${BUCKET}`],
     restOnly: true,
     env: {
       R2_DST_ACCOUNT_ID: 'conta-de-teste',

@@ -160,7 +160,7 @@ describe('backup', () => {
       }
     };
     await expect(backupBucket(SOURCE, backupDir, quiet)).rejects.toThrow(
-      /entrou: archive\/nova\.jpg/
+      /entrou: "archive\/nova\.jpg"/
     );
   });
 
@@ -216,9 +216,11 @@ describe('copy', () => {
   });
 
   it('with push writes only what is missing or changed, never deletes, and the result verifies', async () => {
+    // O destino tem o que sobrou de um ensaio, gravado antes do backup da virada.
+    const before = { lastModified: '2026-01-01T00:00:00.000Z' };
+    r2.put('destino', DEST.bucket, 'archive/peca-000.jpg', bytes('jpeg 0'), MEDIA, before);
+    r2.put('destino', DEST.bucket, 'archive/peca-001.jpg', bytes('outra'), MEDIA, before);
     const manifest = await backup();
-    r2.put('destino', DEST.bucket, 'archive/peca-000.jpg', bytes('jpeg 0'), MEDIA);
-    r2.put('destino', DEST.bucket, 'archive/peca-001.jpg', bytes('outra'), MEDIA);
 
     const { written } = await copyToDestination(backupDir, manifest, DEST, {
       push: true,
@@ -243,6 +245,35 @@ describe('copy', () => {
     });
     expect(written).toEqual([]);
     expect(writes().length).toBe(firstWrites);
+  });
+
+  it('refuses to overwrite what the destination saved after the backup (new panel edits)', async () => {
+    const manifest = await backup();
+    await copyToDestination(backupDir, manifest, DEST, { push: true, log: quiet });
+    // A Gabi edita no painel novo depois do backup: o db.json do destino fica mais novo.
+    const later = new Date(Date.parse(manifest.startedAt) + 60_000).toISOString();
+    r2.put('destino', DEST.bucket, 'catalogs/db.json', bytes('{"cases":["novo"]}'), DOC, {
+      lastModified: later,
+    });
+    const before = writes().length;
+
+    await expect(
+      copyToDestination(backupDir, manifest, DEST, { push: true, log: quiet })
+    ).rejects.toThrow(/gravados depois do backup[\s\S]*"catalogs\/db.json"/);
+    expect(writes().length).toBe(before);
+    expect(
+      Buffer.from(
+        r2.buckets('destino', DEST.bucket).get('catalogs/db.json')?.bytes ?? []
+      ).toString()
+    ).toBe('{"cases":["novo"]}');
+
+    // Só com a confirmação explícita a versão do backup volta.
+    const { written } = await copyToDestination(backupDir, manifest, DEST, {
+      push: true,
+      overwriteNewer: true,
+      log: quiet,
+    });
+    expect(written).toEqual(['catalogs/db.json']);
   });
 
   it('refuses to copy onto the source bucket itself', async () => {
@@ -329,7 +360,7 @@ describe('verify', () => {
       cacheControl: 'no-store',
     });
     const report = await verifyDestination(manifest, DEST, { source: SOURCE, log: quiet });
-    expect(report.sourceDrift).toEqual(['mudou: catalogs/db.json']);
+    expect(report.sourceDrift).toEqual(['mudou: "catalogs/db.json"']);
   });
 
   it('fails when the source changed after the backup', async () => {
@@ -337,7 +368,7 @@ describe('verify', () => {
     r2.put('origem', SOURCE.bucket, 'archive/peca-001.jpg', bytes('editada'), MEDIA);
     const report = await verifyDestination(manifest, DEST, { source: SOURCE, log: quiet });
     expect(report.ok).toBe(false);
-    expect(report.sourceDrift).toEqual(['mudou: archive/peca-001.jpg']);
+    expect(report.sourceDrift).toEqual(['mudou: "archive/peca-001.jpg"']);
   });
 
   it('checks the public URL: headers, and CORS for the canvas', async () => {

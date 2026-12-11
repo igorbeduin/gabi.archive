@@ -80,14 +80,18 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     key: string,
     bytes: Uint8Array,
     httpMetadata: Record<string, string> = {},
-    extra: { customMetadata?: Record<string, string>; storageClass?: string } = {}
+    extra: {
+      customMetadata?: Record<string, string>;
+      storageClass?: string;
+      lastModified?: string;
+    } = {}
   ): void {
     bucketOf(account, name).set(key, {
       bytes: new Uint8Array(bytes),
       httpMetadata: { ...httpMetadata },
       customMetadata: { ...(extra.customMetadata ?? {}) },
       storageClass: extra.storageClass ?? 'Standard',
-      lastModified: new Date().toISOString(),
+      lastModified: extra.lastModified ?? new Date().toISOString(),
     });
   }
 

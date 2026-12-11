@@ -10,11 +10,13 @@
  *
  * Usage:
  *   npm run db:bucket-copy -- backup [--out=<pasta>]
- *   npm run db:bucket-copy -- copy --from=<pasta> [--push]
+ *   npm run db:bucket-copy -- copy --from=<pasta> [--push --to=<conta>/<bucket>] [--allow-overwrite-newer]
  *   npm run db:bucket-copy -- verify --from=<pasta> [--public-base=<url>] [--public-origin=<url>]
  *
- * `copy` sem `--push` só mostra o plano (invariante 3). Com `--push`, grava o que falta ou mudou e
- * em seguida roda o `verify`. Nada é apagado, em nenhum dos dois lados.
+ * `copy` sem `--push` só mostra o plano (invariante 3). Com `--push`, que exige `--to` igual ao
+ * destino do ambiente, grava o que falta ou mudou e em seguida roda o `verify`. Recusa regravar
+ * objeto que o destino gravou depois do backup (edição no painel novo), salvo com
+ * `--allow-overwrite-newer`. Nada é apagado, em nenhum dos dois lados.
  */
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -29,6 +31,7 @@ import {
 import type { R2Endpoint } from './lib/r2-objects.ts';
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REPO_ROOT = path.resolve(PACKAGE_DIR, '..', '..');
 /** Fora do git (`.gitignore`): o backup tem a mídia inteira do bucket. */
 const BACKUP_ROOT = path.join(PACKAGE_DIR, '.bucket-backup');
 
@@ -73,6 +76,28 @@ async function assertEmptyDir(dir: string): Promise<void> {
   }
 }
 
+/**
+ * O backup tem a mídia inteira: dentro do repositório, só na pasta ignorada pelo git, para um
+ * `git add -A` nunca o levar a um commit.
+ */
+function assertBackupOutside(out: string): void {
+  const inside = (dir: string) => out === dir || out.startsWith(dir + path.sep);
+  if (inside(REPO_ROOT) && !inside(BACKUP_ROOT)) {
+    throw new Error(`backup dentro do repositório só em ${BACKUP_ROOT} (fora do git): ${out}`);
+  }
+}
+
+/** Com `--push`, o destino é dito duas vezes: no ambiente e no `--to`, que têm de bater. */
+function assertPushTarget(argv: string[], destination: R2Endpoint): void {
+  const expected = `${destination.accountId}/${destination.bucket}`;
+  const to = flag(argv, 'to');
+  if (to !== expected) {
+    throw new Error(
+      `com --push, confirme o destino: --to=${expected} (veio ${to === undefined ? 'nada' : JSON.stringify(to)})`
+    );
+  }
+}
+
 function requireFrom(argv: string[]): string {
   const from = flag(argv, 'from');
   if (!from) {
@@ -102,58 +127,68 @@ async function runVerify(
   return report.ok;
 }
 
+async function runBackup(argv: string[]): Promise<number> {
+  const source = endpointFromEnv('SRC');
+  const out = path.resolve(
+    flag(argv, 'out') ?? path.join(BACKUP_ROOT, `${source.bucket}-${stamp()}`)
+  );
+  assertBackupOutside(out);
+  await assertEmptyDir(out);
+  await mkdir(out, { recursive: true });
+  const manifest = await backupBucket(source, out, console.log);
+  console.log(
+    `\nBackup completo: ${manifest.objectCount} objetos, ${manifest.totalBytes} bytes em ${out}`
+  );
+  console.log(`Confira sem este código: (cd "${out}" && sha256sum -c --quiet SHA256SUMS)`);
+  return 0;
+}
+
+async function runCopy(argv: string[]): Promise<number> {
+  const backupDir = requireFrom(argv);
+  const push = argv.includes('--push');
+  const destination = endpointFromEnv('DST');
+  if (push) {
+    assertPushTarget(argv, destination);
+  }
+  const manifest = await loadBackup(backupDir);
+  console.log(
+    `Backup conferido: ${manifest.objectCount} objetos de ${manifest.source.bucket} (conta ${manifest.source.accountId}).`
+  );
+  const { plan, written } = await copyToDestination(backupDir, manifest, destination, {
+    push,
+    overwriteNewer: argv.includes('--allow-overwrite-newer'),
+    log: console.log,
+  });
+  console.log(
+    [
+      `Destino: ${destination.bucket} (conta ${destination.accountId})`,
+      `Faltam: ${plan.missing.length}`,
+      `Mudaram: ${plan.changed.length}`,
+      `Iguais: ${plan.equal.length}`,
+      `Sobram no destino (não apagados): ${plan.extra.length}`,
+      ...plan.changed
+        .slice(0, 20)
+        .map((item) => `  mudou ${JSON.stringify(item.key)}: ${item.reasons.join('; ')}`),
+      ...plan.extra.slice(0, 20).map((key) => `  sobra ${JSON.stringify(key)}`),
+    ].join('\n')
+  );
+  if (!push) {
+    console.log('\nSimulação: nada foi gravado. Para gravar, rode de novo com --push.');
+    return 0;
+  }
+  console.log(`\nGravados: ${written.length}. Conferindo o destino…`);
+  return (await runVerify(backupDir, argv, destination)) ? 0 : 1;
+}
+
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   const command = argv[0];
-
   if (command === 'backup') {
-    const source = endpointFromEnv('SRC');
-    const out = path.resolve(
-      flag(argv, 'out') ?? path.join(BACKUP_ROOT, `${source.bucket}-${stamp()}`)
-    );
-    await assertEmptyDir(out);
-    await mkdir(out, { recursive: true });
-    const manifest = await backupBucket(source, out, console.log);
-    console.log(
-      `\nBackup completo: ${manifest.objectCount} objetos, ${manifest.totalBytes} bytes em ${out}`
-    );
-    console.log(`Confira sem este código: (cd "${out}" && sha256sum -c --quiet SHA256SUMS)`);
-    return 0;
+    return runBackup(argv);
   }
-
   if (command === 'copy') {
-    const backupDir = requireFrom(argv);
-    const push = argv.includes('--push');
-    const destination = endpointFromEnv('DST');
-    const manifest = await loadBackup(backupDir);
-    console.log(
-      `Backup conferido: ${manifest.objectCount} objetos de ${manifest.source.bucket} (conta ${manifest.source.accountId}).`
-    );
-    const { plan, written } = await copyToDestination(backupDir, manifest, destination, {
-      push,
-      log: console.log,
-    });
-    console.log(
-      [
-        `Destino: ${destination.bucket} (conta ${destination.accountId})`,
-        `Faltam: ${plan.missing.length}`,
-        `Mudaram: ${plan.changed.length}`,
-        `Iguais: ${plan.equal.length}`,
-        `Sobram no destino (não apagados): ${plan.extra.length}`,
-        ...plan.changed
-          .slice(0, 20)
-          .map((item) => `  mudou ${item.key}: ${item.reasons.join('; ')}`),
-        ...plan.extra.slice(0, 20).map((key) => `  sobra ${key}`),
-      ].join('\n')
-    );
-    if (!push) {
-      console.log('\nSimulação: nada foi gravado. Para gravar, rode de novo com --push.');
-      return 0;
-    }
-    console.log(`\nGravados: ${written.length}. Conferindo o destino…`);
-    return (await runVerify(backupDir, argv, destination)) ? 0 : 1;
+    return runCopy(argv);
   }
-
   if (command === 'verify') {
     const backupDir = requireFrom(argv);
     return (await runVerify(backupDir, argv, endpointFromEnv('DST'))) ? 0 : 1;

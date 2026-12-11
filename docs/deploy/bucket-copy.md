@@ -76,6 +76,8 @@ unset R2_SRC_TOKEN R2_DST_TOKEN
 5. **URL pública**, depois de ligar `media.s2gabbriela.com` ao bucket novo (#97), com a política de CORS do `media-database.md`: `npm run db:bucket-copy -- verify --from=<pasta> --public-base=https://media.s2gabbriela.com`.
 6. Cole o resumo do relatório (o texto de `CÓPIA CONFERIDA` até o fim, sem os tokens) num comentário da #683.
 
+**Queda de conexão.** Cada chamada à API (lista, download e PUT) tenta de novo até 3 vezes quando a rede falha (conexão cortada, tempo esgotado, 429 ou 5xx; o teto cresce com o tamanho do objeto, ~1 min nos pequenos e ~17 min no vídeo), com um aviso `tentando de novo (2/3)` na tela (#828). Um 403, um 404 ou bytes que não batem param na hora, sem nova tentativa. Se ainda assim parar por rede, rode o mesmo comando de novo: o `backup` recomeça do zero numa pasta nova, e o `copy --push` grava só o que ainda falta ou mudou. A conferência da URL pública (`--public-base`) não tenta de novo: se cair, rode o `verify` de novo, que só lê.
+
 O teste do painel no ensaio (subir e apagar uma mídia, #683) grava só no bucket novo. Se alguma mídia de teste ficar lá, o `verify` da virada a mostra em "Sobram". Ela sai pelo painel, não por este script, que nunca apaga.
 
 ## Virada (#684)

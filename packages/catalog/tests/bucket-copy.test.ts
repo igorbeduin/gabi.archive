@@ -11,7 +11,12 @@ import {
   objectPath,
   verifyDestination,
 } from '../scripts/lib/bucket-copy.ts';
-import { listAllObjects, parseListedObject, type R2Endpoint } from '../scripts/lib/r2-objects.ts';
+import {
+  listAllObjects,
+  parseListedObject,
+  type R2Endpoint,
+  retryPolicy,
+} from '../scripts/lib/r2-objects.ts';
 import { createMemoryR2 } from './fixtures/memory-r2.ts';
 
 /**
@@ -427,5 +432,85 @@ describe('verify', () => {
     const report = await verifyDestination(manifest, DEST, { publicBase, log: quiet });
     expect(report.ok).toBe(false);
     expect(report.publicProblems?.[0].reasons.join()).toMatch(/access-control-allow-origin/);
+  });
+});
+
+describe('rede (#828)', () => {
+  const realDelays = retryPolicy.delaysMs;
+  const getKey = (account: string, bucket: string, key: string) =>
+    `GET ${account}/${bucket}/${key}`;
+
+  beforeEach(() => {
+    retryPolicy.delaysMs = [0, 0];
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    retryPolicy.delaysMs = realDelays;
+    vi.restoreAllMocks();
+  });
+
+  it('a dropped connection or a 503 is retried, and the backup comes out the same', async () => {
+    seedSource();
+    const key = 'archive/peca-001.jpg';
+    r2.faults.dropConnection.set(getKey('origem', SOURCE.bucket, key), 1);
+    r2.faults.dropBody.set(getKey('origem', SOURCE.bucket, key), 1);
+    r2.faults.serverError.set(`GET origem/${SOURCE.bucket}`, 1);
+
+    const manifest = await backupBucket(SOURCE, backupDir, quiet);
+
+    expect(manifest.objectCount).toBe(4);
+    const entry = manifest.objects.find((object) => object.key === key);
+    expect(sha256(readFileSync(objectPath(backupDir, key)))).toBe(entry?.sha256);
+    expect(r2.calls.filter((call) => call === getKey('origem', SOURCE.bucket, key))).toHaveLength(
+      3
+    );
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/terminated; tentando de novo \(2\/3\)/)
+    );
+  });
+
+  it('copy --push and verify go on when a PUT or a destination GET drops once', async () => {
+    seedSource();
+    await backupBucket(SOURCE, backupDir, quiet);
+    const manifest = await loadBackup(backupDir);
+    r2.faults.dropConnection.set(`PUT destino/${DEST.bucket}/catalogs/db.json`, 1);
+    r2.faults.dropBody.set(getKey('destino', DEST.bucket, 'archive/peca-002.jpg'), 1);
+
+    const { written } = await copyToDestination(backupDir, manifest, DEST, {
+      push: true,
+      log: quiet,
+    });
+    const report = await verifyDestination(manifest, DEST, { source: SOURCE, log: quiet });
+
+    expect(written).toHaveLength(4);
+    expect(report.ok, JSON.stringify(report)).toBe(true);
+  });
+
+  it('gives up after 3 attempts, naming the key', async () => {
+    seedSource();
+    r2.faults.dropConnection.set(getKey('origem', SOURCE.bucket, 'catalogs/db.json'), 3);
+    await expect(backupBucket(SOURCE, backupDir, quiet)).rejects.toThrow(
+      /Get Object "catalogs\/db\.json" .*falhou em 3 tentativas \(terminated\)/
+    );
+  });
+
+  it('never retries a header the fetch refuses, nor repeats the token in a warning', async () => {
+    const broken = { ...SOURCE, token: 'token-\norigem' };
+    await expect(listAllObjects(broken)).rejects.toThrow(TypeError);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('never retries a 403 nor a checksum mismatch', async () => {
+    seedSource();
+    const wrongToken = { ...SOURCE, token: 'errado' };
+    await expect(listAllObjects(wrongToken)).rejects.toThrow(/HTTP 403/);
+    expect(r2.calls).toHaveLength(1);
+
+    r2.faults.corruptGet.add('archive/peca-001.jpg');
+    await expect(backupBucket(SOURCE, backupDir, quiet)).rejects.toThrow(/md5 .* não bate/);
+    expect(
+      r2.calls.filter((call) => call === getKey('origem', SOURCE.bucket, 'archive/peca-001.jpg'))
+    ).toHaveLength(1);
   });
 });

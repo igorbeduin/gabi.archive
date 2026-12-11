@@ -211,7 +211,7 @@ async function backupObject(
   backupDir: string,
   object: ListedObject
 ): Promise<ManifestEntry> {
-  const fetched = await getObject(source, object.key);
+  const fetched = await getObject(source, object.key, object.size);
   const { bytes } = fetched;
   if (bytes.byteLength !== object.size) {
     throw new Error(
@@ -548,7 +548,7 @@ async function compareBytes(
   log(`Baixando ${present.length} objetos do destino para comparar os bytes…`);
   let done = 0;
   await pool(present, CONCURRENCY, async (entry) => {
-    const fetched = await getObject(destination, entry.key);
+    const fetched = await getObject(destination, entry.key, entry.size);
     const reasons = headerMismatch(fetched, entry.httpMetadata);
     if (fetched.bytes.byteLength !== entry.size || sha256(fetched.bytes) !== entry.sha256) {
       reasons.unshift('bytes diferentes do backup (sha256)');

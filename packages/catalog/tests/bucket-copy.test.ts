@@ -235,6 +235,28 @@ describe('copy', () => {
     expect(report.sourceDrift).toEqual([]);
   });
 
+  it('sends the standard Cache-Control, which the API stores, not cf-r2-cache-control (#829)', async () => {
+    const sent: Headers[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (init.method === 'PUT') {
+        sent.push(new Headers(init.headers));
+      }
+      return r2.fetch(input, init);
+    });
+    const manifest = await backup();
+
+    await copyToDestination(backupDir, manifest, DEST, { push: true, log: quiet });
+
+    expect(sent).toHaveLength(4);
+    for (const headers of sent) {
+      expect(headers.get('cache-control')).toMatch(/^public, max-age=/);
+      expect(headers.has('cf-r2-cache-control')).toBe(false);
+    }
+    const stored = r2.buckets('destino', DEST.bucket);
+    expect(stored.get('archive/peca-000.jpg')?.httpMetadata).toEqual(MEDIA);
+    expect(stored.get('catalogs/db.json')?.httpMetadata).toEqual(DOC);
+  });
+
   it('a second run with nothing changed writes nothing (repeat mode)', async () => {
     const manifest = await backup();
     await copyToDestination(backupDir, manifest, DEST, { push: true, log: quiet });

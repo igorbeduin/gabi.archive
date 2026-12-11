@@ -46,7 +46,7 @@
     "build:web:production": "npm run build:production -w @gabi/web",
     "pages:build:admin": "npm run pages:build -w @gabi/admin",
     "promote:web": "node scripts/ci/promote.mjs",
-    "pages:project:create:admin": "wrangler pages project create gabi-archive-admin --production-branch=main",
+    "pages:project:create:admin": "wrangler pages project create s2gabbriela-admin --production-branch=main",
     "agent:next-issue": "node scripts/agent/next-issue.mjs",
     "agent:pretriage": "node scripts/agent/pretriage.mjs",
     "agent:risk": "node scripts/agent/risk.ts",

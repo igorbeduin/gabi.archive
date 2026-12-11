@@ -1,10 +1,10 @@
 /**
  * Carrega uma mídia do R2 para ler pixels num `<canvas>` sem "tainted canvas".
  *
- * O r2.dev só manda CORS quando a requisição traz `Origin`; uma cópia sem CORS
- * no cache do navegador (de um `<img>` comum) quebra o `crossOrigin` depois
- * (#40, `docs/deploy/media-database.md`). Tenta a URL normal e, se falhar,
- * a variante estável `?cors=1`, lembrando a falha para a sessão.
+ * O bucket (no r2.dev de antes e no domínio da mídia, ADR 020) só manda CORS quando a
+ * requisição traz `Origin`; uma cópia sem CORS no cache do navegador (de um `<img>` comum)
+ * quebra o `crossOrigin` depois (#40, `docs/deploy/media-database.md`). Tenta a URL normal e, se
+ * falhar, a variante estável `?cors=1`, lembrando a falha para a sessão.
  * Usado pela exportação da prancheta (#36).
  */
 

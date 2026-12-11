@@ -920,13 +920,13 @@ describe('adaptação ao gabi.archive (#175)', () => {
   });
 
   it('o host público do R2 e o schema.org estão na allowlist', () => {
-    expect(allowedHost('pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev')).toBe(true);
+    expect(allowedHost('media.s2gabbriela.com')).toBe(true);
     expect(allowedHost('schema.org')).toBe(true);
     expect(allowedHost('pub-outro.r2.dev')).toBe(false);
     // O beta do projeto (ADR 018, #518), e só ele.
-    expect(allowedHost('beta-gabi-archive.beduinigor.workers.dev')).toBe(true);
-    expect(allowedHost('beta.gabi-archive-admin.pages.dev')).toBe(true);
-    expect(allowedHost('outro-gabi-archive.beduinigor.workers.dev')).toBe(false);
+    expect(allowedHost('beta-gabi-archive.s2gabbriela.workers.dev')).toBe(true);
+    expect(allowedHost('beta.s2gabbriela-admin.pages.dev')).toBe(true);
+    expect(allowedHost('outro-gabi-archive.s2gabbriela.workers.dev')).toBe(false);
   });
 
   it('vulnerabilidade alta que chega ao astro (build do site e do admin) falha', () => {
@@ -962,8 +962,8 @@ describe('adaptação ao gabi.archive (#175)', () => {
   it('os hostnames do projeto e o registro do npm estão na allowlist', () => {
     for (const host of [
       'registry.npmjs.org',
-      'gabi-archive.beduinigor.workers.dev',
-      'gabi-archive-admin.pages.dev',
+      's2gabbriela.com',
+      's2gabbriela-admin.pages.dev',
       'www.w3.org',
     ]) {
       expect(allowedHost(host)).toBe(true);

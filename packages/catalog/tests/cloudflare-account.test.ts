@@ -8,12 +8,14 @@ import { isolatedGitEnv, repoFiles } from '../../../scripts/test-support/repo-fi
 import {
   ACCESS_ADMIN_AUD,
   ACCESS_TEAM_DOMAIN,
+  ADMIN_PAGES_HOST,
   ADMIN_PAGES_PROJECT,
   ADMIN_PRODUCTION_HOST,
   CLOUDFLARE_ACCOUNT_ID,
   R2_PUBLIC_HOST,
   R2_PUBLIC_ORIGIN,
   SITE_BETA_ORIGIN,
+  SITE_DOMAIN,
   SITE_PRODUCTION_ORIGIN,
   SITE_WORKER_NAME,
   WORKERS_SUBDOMAIN,
@@ -42,6 +44,13 @@ function productionWorkerName(text: string): string[] {
   return match?.[1] ? [match[1]] : [];
 }
 
+/** Os projetos do Pages citados nos scripts do npm (`--project-name=` e `pages project create`). */
+function pagesProjects(text: string): string[] {
+  return [...text.matchAll(/(?:--project-name=|pages project create )([\w-]+)/g)].map(
+    (match) => match[1] ?? ''
+  );
+}
+
 /** O `name` do topo do `wrangler.toml` (o projeto do Pages). */
 function topLevelName(text: string): string[] {
   const match = /^name[ \t]*=[ \t]*"([^"]+)"/m.exec(text);
@@ -54,6 +63,18 @@ const CHECKS: Check[] = [
     key: 'name',
     expected: ADMIN_PAGES_PROJECT,
     read: topLevelName,
+  },
+  {
+    file: 'apps/admin/package.json',
+    key: 'pages --project-name',
+    expected: ADMIN_PAGES_PROJECT,
+    read: pagesProjects,
+  },
+  {
+    file: 'package.json',
+    key: 'pages project create',
+    expected: ADMIN_PAGES_PROJECT,
+    read: pagesProjects,
   },
   {
     file: 'apps/admin/wrangler.toml',
@@ -164,6 +185,9 @@ const readRepoFile = (file: string): string => readFileSync(path.join(ROOT, file
 const ACCOUNT_VALUES = [
   CLOUDFLARE_ACCOUNT_ID,
   WORKERS_SUBDOMAIN,
+  // O domínio próprio cobre o site, o `admin.` e o `media.` (ADR 020).
+  SITE_DOMAIN,
+  ADMIN_PAGES_HOST,
   ADMIN_PRODUCTION_HOST,
   ACCESS_TEAM_DOMAIN,
   ACCESS_ADMIN_AUD,

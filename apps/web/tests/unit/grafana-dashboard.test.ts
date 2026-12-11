@@ -85,7 +85,7 @@ const DATASETS: Record<string, Map<string, Schema | 'admin'>> = {
             weight: 1,
           });
         const point = pointOn('localhost');
-        const beta = pointOn('beta-gabi-archive.beduinigor.workers.dev');
+        const beta = pointOn('beta-gabi-archive.s2gabbriela.workers.dev');
         const doubles = point.doubles.length;
         const env = envColumn(beta.blobs, point.blobs);
         return { blobs: point.blobs.length, doubles, weight: doubles, env };

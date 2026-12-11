@@ -12,7 +12,7 @@ beforeAll(async () => {
 describe('BetaBadge (#515)', () => {
   it('no host de beta mostra o selo', async () => {
     const html = await container.renderToString(BetaBadge, {
-      props: { host: 'beta-gabi-archive.beduinigor.workers.dev', label: 'beta' },
+      props: { host: 'beta-gabi-archive.s2gabbriela.workers.dev', label: 'beta' },
     });
     expect(html).toContain('data-beta-badge');
     // A classe é o que o E2E `beta-badge.spec.ts` copia no `injectBadge`.
@@ -21,7 +21,7 @@ describe('BetaBadge (#515)', () => {
   });
 
   it('na produção e no local, nada', async () => {
-    for (const host of ['gabi-archive.beduinigor.workers.dev', 'localhost']) {
+    for (const host of ['s2gabbriela.com', 'localhost']) {
       const html = await container.renderToString(BetaBadge, { props: { host, label: 'beta' } });
       expect(html).not.toContain('data-beta-badge');
     }

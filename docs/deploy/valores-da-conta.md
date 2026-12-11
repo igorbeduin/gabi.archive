@@ -1,14 +1,14 @@
 # Valores da conta — onde cada um mora
 
-Account ID, hosts do `workers.dev` e do `pages.dev`, team e AUD do Access e o host `r2.dev` do bucket ficam escritos **uma vez só** em [`packages/catalog/src/cloudflare-account.ts`](../../packages/catalog/src/cloudflare-account.ts) (#680). Os hosts derivados (beta, URLs de versão, admin beta, origens `https://…`) são montados ali a partir do subdomínio, do nome do Worker e do projeto do Pages. Trocar de conta (#687) é trocar o módulo e os arquivos da tabela abaixo; o resto do código importa do módulo.
+Account ID, subdomínio do `workers.dev`, projeto do Pages, domínio próprio (ADR 020), team e AUD do Access e o host público do bucket ficam escritos **uma vez só** em [`packages/catalog/src/cloudflare-account.ts`](../../packages/catalog/src/cloudflare-account.ts) (#680). Os hosts derivados (beta, URLs de versão, admin beta, origens `https://…`) são montados ali a partir do subdomínio, do nome do Worker, do projeto do Pages e do domínio (`SITE_DOMAIN`: site na raiz, `admin.` e `media.`). Trocar de conta (#687, feito para a conta da Gabi) é trocar o módulo e os arquivos da tabela abaixo; o resto do código importa do módulo.
 
 ## Quem importa o módulo
 
 | Arquivo | Usa |
 | :--- | :--- |
-| `apps/web/src/lib/site-origin.ts` | origem de produção (`DEFAULT_SITE_ORIGIN`), sufixo do beta e das URLs de versão, host do admin |
-| `apps/web/src/lib/site-env.ts` | host de produção do site (`siteEnvOf`) |
-| `apps/admin/src/lib/admin-env.ts` | host de produção do admin (aviso do admin beta) |
+| `apps/web/src/lib/site-origin.ts` | origem de produção (`DEFAULT_SITE_ORIGIN`), sufixo do beta e das URLs de versão, hosts do admin (`ADMIN_PRODUCTION_HOST` e `ADMIN_PAGES_HOST`) |
+| `apps/web/src/lib/site-env.ts` | host do Worker no `workers.dev` (`SITE_WORKERS_DEV_HOST`, para reconhecer o beta) |
+| `apps/admin/src/lib/admin-env.ts` | host do projeto Pages (`ADMIN_PAGES_HOST`, para reconhecer o admin beta) |
 | `apps/admin/astro.config.mjs` | `site` do admin |
 | `packages/catalog/src/resolve-url.ts` | `DEFAULT_R2_MEDIA_BASE` |
 | `packages/catalog/scripts/lib/r2.ts` | Account ID padrão dos CLIs sem `CLOUDFLARE_ACCOUNT_ID` |
@@ -24,6 +24,8 @@ O `packages/catalog/tests/cloudflare-account.test.ts` compara cada um com o mód
 | Arquivo | Chave | Valor do módulo |
 | :--- | :--- | :--- |
 | `apps/admin/wrangler.toml` | `name` | `ADMIN_PAGES_PROJECT` |
+| `apps/admin/package.json` | `--project-name=` do `pages:deploy` e do `pages:deploy:beta` | `ADMIN_PAGES_PROJECT` |
+| `package.json` | `pages project create` do `pages:project:create:admin` | `ADMIN_PAGES_PROJECT` |
 | `apps/admin/wrangler.toml` | `CF_ACCESS_TEAM_DOMAIN` | `ACCESS_TEAM_DOMAIN` |
 | `apps/admin/wrangler.toml` | `CF_ACCESS_AUD` | `ACCESS_ADMIN_AUD` |
 | `apps/admin/wrangler.toml` | `PUBLIC_MEDIA_BASE_URL` | `R2_PUBLIC_ORIGIN` |
@@ -39,10 +41,12 @@ O mesmo teste reprova código que executa (fora de testes) com um desses valores
 
 ## Fora da guarda
 
-Texto que só descreve, sem efeito no comportamento: comentários do código, os testes (que fixam o valor esperado de propósito), a documentação (`AGENTS.md`, `CONTEXT.md`, `PROJECT_HUB.md`, `docs/`, os ADRs) e a descrição do painel do Grafana (`observability/grafana/gabi.json`). Na troca de conta, acham-se com:
+Texto que só descreve, sem efeito no comportamento: comentários do código, os testes (que fixam o valor esperado de propósito), a documentação (`AGENTS.md`, `CONTEXT.md`, `PROJECT_HUB.md`, `docs/`, os ADRs) e a descrição do painel do Grafana (`observability/grafana/gabi.json`). Na troca de conta, acham-se com o `git grep -lE` dos valores antigos. Para a troca da #687, os da conta antiga eram:
 
 ```bash
 git grep -lE "beduinigor\.workers\.dev|gabi-archive-admin\.pages\.dev|gabi-archive\.cloudflareaccess|370d5c101aea|pub-6921d3c0"
 ```
+
+O que sobra deles é histórico (ADRs, `docs/history/`, registros datados) ou o Worker de 301 da conta antiga (#682).
 
 Fora do repositório (dashboard, segredos do GitHub Actions como `CLOUDFLARE_ACCOUNT_ID`, policies do Access) a troca é do dono.

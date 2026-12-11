@@ -23,7 +23,7 @@ describe('resumo do upload do beta', () => {
     assert.deepEqual(facts, { versionId: ID, aliasUrl: BETA_URL, problems: [] });
     const markdown = summaryMarkdown(facts, SHA);
     assert.match(markdown, new RegExp(`- Versão: \`${ID}\``));
-    assert.match(markdown, /- Beta: https:\/\/beta-gabi-archive\.beduinigor\.workers\.dev\n/);
+    assert.ok(markdown.includes(`- Beta: ${BETA_URL}\n`));
     assert.match(markdown, new RegExp(`- Commit: \`${SHA}\``));
     assert.match(markdown, /- Produção: sem mudança/);
     assert.doesNotMatch(markdown, /Atenção/);

@@ -18,7 +18,7 @@ const WEB_ROOT = resolve(import.meta.dirname, '../..');
 
 describe('resolveSiteOrigin', () => {
   it('sem a variável (ou vazia), a origem de produção do workers.dev', () => {
-    expect(DEFAULT_SITE_ORIGIN).toBe('https://gabi-archive.beduinigor.workers.dev');
+    expect(DEFAULT_SITE_ORIGIN).toBe('https://s2gabbriela.com');
     expect(resolveSiteOrigin({})).toBe(DEFAULT_SITE_ORIGIN);
     expect(resolveSiteOrigin({ [SITE_ORIGIN_VAR]: '   ' })).toBe(DEFAULT_SITE_ORIGIN);
   });
@@ -38,9 +38,9 @@ describe('resolveSiteOrigin', () => {
 
   it('recusa o que não é origem https pública, com a mensagem do build', () => {
     for (const value of [
-      'gabi-archive.beduinigor.workers.dev',
+      's2gabbriela.com',
       '/en',
-      'http://gabi-archive.beduinigor.workers.dev',
+      'http://s2gabbriela.com',
       'https://exemplo.com.br/en',
       'https://exemplo.com.br/?x=1',
       'https://exemplo.com.br/#topo',
@@ -56,16 +56,18 @@ describe('resolveSiteOrigin', () => {
 
   it('recusa os hosts atrás do Access, o host antigo e o que não é domínio público', () => {
     const cases: Array<[string, RegExp]> = [
-      ['https://beta-gabi-archive.beduinigor.workers.dev', /beta ou uma URL de versão/],
-      ['https://0a1b2c3d-gabi-archive.beduinigor.workers.dev', /beta ou uma URL de versão/],
-      ['https://BETA-gabi-archive.beduinigor.workers.dev/', /beta ou uma URL de versão/],
-      ['https://gabi-archive-admin.pages.dev', /é o admin/],
-      ['https://beta.gabi-archive-admin.pages.dev', /é o admin/],
+      ['https://beta-gabi-archive.s2gabbriela.workers.dev', /beta ou uma URL de versão/],
+      ['https://0a1b2c3d-gabi-archive.s2gabbriela.workers.dev', /beta ou uma URL de versão/],
+      ['https://BETA-gabi-archive.s2gabbriela.workers.dev/', /beta ou uma URL de versão/],
+      ['https://admin.s2gabbriela.com', /é o admin/],
+      ['https://x.admin.s2gabbriela.com', /é o admin/],
+      ['https://s2gabbriela-admin.pages.dev', /é o admin/],
+      ['https://beta.s2gabbriela-admin.pages.dev', /é o admin/],
       ['https://gabi.archive', /host antigo/],
       ['https://www.gabi.archive', /host antigo/],
       ['https://exemplo.com.br:8443', /porta fora do padrão/],
       ['https://exemplo.com.br.', /terminar em ponto/],
-      ['https://gabi-archive.beduinigor.workers.dev.', /terminar em ponto/],
+      ['https://s2gabbriela.com.', /terminar em ponto/],
       ['https://10.0.0.1', /endereço IP/],
       ['https://192.168.0.1', /endereço IP/],
       ['https://169.254.1.1', /endereço IP/],

@@ -16,7 +16,7 @@ As convenções (plugin, datasource, forma das consultas) são as do painel da t
 ## Importar o painel
 
 1. **Plugin.** No Grafana da trama, o **Altinity plugin for ClickHouse** (id `vertamedia-clickhouse-datasource`) já está instalado (trama#87).
-2. **Datasource.** Use o mesmo datasource do painel da trama: a API SQL do WAE é por conta, e a conta é a mesma. O token de leitura (Account Analytics: Read) fica só no datasource do Grafana: nunca no repositório, no JSON do painel nem num `wrangler.toml`/`wrangler.jsonc`.
+2. **Datasource.** A API SQL do WAE é por conta. Até a virada para a conta da Gabi (ADR 020), a conta era a da trama e o datasource era o mesmo; depois dela, os datasets do gabi.archive ficam na conta da Gabi, e o painel precisa de um datasource próprio, com um token de leitura dessa conta (passo do dono). O token de leitura (Account Analytics: Read) fica só no datasource do Grafana: nunca no repositório, no JSON do painel nem num `wrangler.toml`/`wrangler.jsonc`.
 3. **Importar.** Dashboards → New → Import → cole o conteúdo de `grafana/gabi.json`. Na variável **Fonte (WAE)** (`datasource`), escolha o datasource do passo 2.
 4. **Link no admin.** Copie o endereço do painel importado para a var `METRICS_URL` do `apps/admin/wrangler.toml`, num PR (o CI publica o admin beta, e a promoção do dono, o de produção; `docs/deploy/README.md`). O item **Métricas** só aparece se a URL for `https` de um host da allowlist `METRICS_HOSTS` (`apps/admin/src/lib/metrics-link.ts`, hoje `*.grafana.net`), sem credenciais nem porta. Grafana em outro host: acrescente o host ali, no mesmo PR. A Function `GET /api/metrics-link` (atrás do Access, como toda rota do admin) devolve a URL validada, e o menu a confere de novo antes de mostrar o item, que abre em nova aba com `rel="noopener noreferrer"`.
 
@@ -24,7 +24,7 @@ As convenções (plugin, datasource, forma das consultas) são as do painel da t
 
 ## Cota de leitura
 
-Cada consulta de cada painel é uma leitura na API SQL do WAE, e a cota diária de leitura (ADR 015, "Limites do WAE") é **da conta**, compartilhada com a trama. O painel vem **sem atualização automática** (`refresh` vazio): abrir o painel gasta uma leitura por consulta (16). Ligue o refresh só por um tempo curto, se precisar.
+Cada consulta de cada painel é uma leitura na API SQL do WAE, e a cota diária de leitura (ADR 015, "Limites do WAE") é **da conta** (compartilhada com a trama até a virada para a conta da Gabi, ADR 020). O painel vem **sem atualização automática** (`refresh` vazio): abrir o painel gasta uma leitura por consulta (16). Ligue o refresh só por um tempo curto, se precisar.
 
 ## De onde vem cada número
 
@@ -63,7 +63,7 @@ Colunas: `blob2` tipo de página, `blob3` método, `blob4` ambiente (`beta` | `p
 | Erros de JS por hora | `error` | `double1` repetições, `double2` peso | Erros (`error` e `unhandledrejection`) no navegador |
 | Erros de JS | `error` | `blob2` página, `blob3` mensagem, `blob4` arquivo, `double1`, `double2` | Erros por página, mensagem normalizada e arquivo |
 
-**Ambiente (#515, épico #511).** O site beta usa os mesmos datasets da produção. Por isso todo ponto do site leva o ambiente como **último blob**, sem mudar a posição dos que os painéis já leem: `beta` em qualquer `*-gabi-archive.beduinigor.workers.dev` (o alias `beta-…` e as URLs de versão), `production` no host de produção, no domínio próprio e em qualquer outro host (`apps/web/src/lib/site-env.ts`). A coluna depende do evento: `request` → `blob4`; `vital` → `blob6`; `media` → `blob4`; `longtask` → `blob3`; `idle` → `blob3`; `error` → `blob5`. Os pontos gravados antes da #515 não têm a coluna.
+**Ambiente (#515, épico #511).** O site beta usa os mesmos datasets da produção. Por isso todo ponto do site leva o ambiente como **último blob**, sem mudar a posição dos que os painéis já leem: `beta` em qualquer `*-gabi-archive.s2gabbriela.workers.dev` (o alias `beta-…` e as URLs de versão), `production` no host de produção, no domínio próprio e em qualquer outro host (`apps/web/src/lib/site-env.ts`). A coluna depende do evento: `request` → `blob4`; `vital` → `blob6`; `media` → `blob4`; `longtask` → `blob3`; `idle` → `blob3`; `error` → `blob5`. Os pontos gravados antes da #515 não têm a coluna.
 
 **Os painéis do site mostram só a produção** (#529): toda consulta do site leva `AND if(blobN = 'beta', 0, 1) = 1`, com o `blobN` do ambiente do evento. O filtro tira só o beta e mantém o ponto antigo, venha a coluna que ele não gravou como `''` ou como `NULL`: o `if` cai no ramo falso quando a condição não é verdadeira, e a API SQL do WAE só documenta o `if` entre as funções condicionais (nem `IS NULL` nem `coalesce`). O `blobN != 'beta'` serviria com `''`, mas descartaria os pontos antigos se a coluna viesse `NULL`, o que só se confere no primeiro uso. Para ver só o beta numa consulta à mão, troque o filtro por `AND blobN = 'beta'` (por exemplo, `AND blob1 = 'vital' AND blob6 = 'beta'`). Os painéis do admin não têm o filtro: o evento `admin` não grava o ambiente. **A conferir no primeiro import (#163):** que a API SQL do WAE aceita o `if` dentro do `WHERE`.
 
@@ -80,7 +80,7 @@ Colunas: `blob2` operação (`save`, `delete`, `prune`, `reindex`, `upload`), `b
 | Operações do admin por tipo | `blob2`, `blob3`, `double1` | Quantas e duração p50/p95 por operação e resultado (`save`, `prune` e `reindex` entre elas) |
 | Itens afetados pelo admin | `blob2`, `double3` | Itens por operação: apagados no `prune`, projetos mais itens do acervo no `reindex`, 1 nas outras. Fora as que não informam (`-1`) |
 
-**A CPU** do Worker do site e das Functions do admin não está no WAE. Ela fica no painel nativo da Cloudflare (Workers & Pages → `gabi-archive` → Observability, e Workers & Pages → `gabi-archive-admin`), nos dois links do topo do painel. Os links apontam para `https://dash.cloudflare.com/` sem o id da conta, que não vai para o JSON.
+**A CPU** do Worker do site e das Functions do admin não está no WAE. Ela fica no painel nativo da Cloudflare (Workers & Pages → `gabi-archive` → Observability, e Workers & Pages → `s2gabbriela-admin`), nos dois links do topo do painel. Os links apontam para `https://dash.cloudflare.com/` sem o id da conta, que não vai para o JSON.
 
 ## Mudar um painel
 

@@ -130,25 +130,23 @@ describe('storage catalog schemas', () => {
 
 describe('R2 base and status helpers', () => {
   it('returns DEFAULT_R2_MEDIA_BASE when no env override', () => {
-    expect(DEFAULT_R2_MEDIA_BASE).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
-    expect(getMediaBaseUrl()).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev');
+    expect(DEFAULT_R2_MEDIA_BASE).toBe('https://media.s2gabbriela.com');
+    expect(getMediaBaseUrl()).toBe('https://media.s2gabbriela.com');
     expect(isR2Active()).toBe(true);
   });
 
   it('derives manifest base from the media CDN when PUBLIC_MEDIA_MANIFEST_BASE is unset', () => {
-    expect(getManifestBaseUrl()).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/catalogs'
-    );
+    expect(getManifestBaseUrl()).toBe('https://media.s2gabbriela.com/catalogs');
   });
 });
 
 describe('resolveMediaUrl', () => {
   it('an empty base URL means the R2 bucket, never a local /images/ path (#48)', () => {
     expect(resolveMediaUrl('archive/a.jpg', '')).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/a.jpg'
+      'https://media.s2gabbriela.com/archive/a.jpg'
     );
     expect(resolveMediaUrl('/hover/langart.jpg', '')).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg'
+      'https://media.s2gabbriela.com/hover/langart.jpg'
     );
   });
 
@@ -166,17 +164,13 @@ describe('resolveMediaUrl', () => {
 
   it('resolves remote assets to R2 bucket by default', () => {
     const archiveUrl = resolveMediaUrl('archive/ph-01.jpg');
-    expect(archiveUrl).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/ph-01.jpg'
-    );
+    expect(archiveUrl).toBe('https://media.s2gabbriela.com/archive/ph-01.jpg');
 
     const hoverUrl = resolveMediaUrl('hover/langart.jpg');
-    expect(hoverUrl).toBe('https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg');
+    expect(hoverUrl).toBe('https://media.s2gabbriela.com/hover/langart.jpg');
 
     const showcaseUrl = resolveMediaUrl('showcase/case-01.png');
-    expect(showcaseUrl).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/showcase/case-01.png'
-    );
+    expect(showcaseUrl).toBe('https://media.s2gabbriela.com/showcase/case-01.png');
   });
 
   it('passes through absolute https keys', () => {
@@ -194,19 +188,19 @@ describe('resolveMediaUrl', () => {
 describe('resolveMediaImageUrl', () => {
   it('appends ext when the key is a stem', () => {
     expect(resolveMediaImageUrl('archive/ph-cavalo-01', 'jpg')).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/ph-cavalo-01.jpg'
+      'https://media.s2gabbriela.com/archive/ph-cavalo-01.jpg'
     );
   });
 
   it('leaves a key that already has an extension intact', () => {
     expect(resolveMediaImageUrl('hover/langart.jpg', 'webp')).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/langart.jpg'
+      'https://media.s2gabbriela.com/hover/langart.jpg'
     );
   });
 
   it('defaults missing ext to jpg', () => {
     expect(resolveMediaImageUrl('archive/ph-cavalo-01')).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/ph-cavalo-01.jpg'
+      'https://media.s2gabbriela.com/archive/ph-cavalo-01.jpg'
     );
   });
 });
@@ -215,9 +209,7 @@ describe('materialize lists', () => {
   it('listArchiveEntries follows order and defaults to R2 URLs', () => {
     const entries = listArchiveEntries(parseArchiveManifest(baseArchive));
     expect(entries.map((e) => e.title)).toEqual(['B', 'A']);
-    expect(entries[0].src).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/archive/b.jpg'
-    );
+    expect(entries[0].src).toBe('https://media.s2gabbriela.com/archive/b.jpg');
   });
 
   it('listArchiveEntries supports a custom base URL', () => {
@@ -229,9 +221,7 @@ describe('materialize lists', () => {
   it('listDirectoryEntries follows order and resolves hover keys to R2 by default', () => {
     const entries = listDirectoryEntries(parseDirectoryManifest(baseDirectory));
     expect(entries.map((e) => e.slug)).toEqual(['second', 'first']);
-    expect(entries[0].videoSrc).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/hover/second.jpg'
-    );
+    expect(entries[0].videoSrc).toBe('https://media.s2gabbriela.com/hover/second.jpg');
   });
 
   it('listDirectoryEntries supports a custom base URL', () => {
@@ -325,19 +315,13 @@ describe('materialize lists', () => {
     const entries = listColagensEntries(manifest);
     // O `background` antigo (céu) entra como peça comum, no fim (#34).
     expect(entries.map((entry) => entry.id)).toEqual(['b', 'a', 'colagem12']);
-    expect(entries[2]?.src).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/colagem12.png'
-    );
+    expect(entries[2]?.src).toBe('https://media.s2gabbriela.com/colagens/colagem12.png');
     // Escala, giro e z antigos não chegam ao site (#305): o grid das janelas decide.
     expect(entries[1]).not.toHaveProperty('rotation');
     expect(entries[1]).not.toHaveProperty('scale');
     expect(entries[1]).not.toHaveProperty('z');
-    expect(entries[1].src).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/a.png'
-    );
-    expect(entries[0].src).toBe(
-      'https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev/colagens/b.png'
-    );
+    expect(entries[1].src).toBe('https://media.s2gabbriela.com/colagens/a.png');
+    expect(entries[0].src).toBe('https://media.s2gabbriela.com/colagens/b.png');
     expect(listColagensEntries(manifest, 'https://cdn.example')[1].src).toBe(
       'https://cdn.example/colagens/a.png'
     );

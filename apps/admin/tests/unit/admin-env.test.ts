@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  ADMIN_PAGES_HOST,
   ADMIN_PRODUCTION_HOST,
   applyBetaNotice,
   BETA_ADMIN_NOTICE,
@@ -17,18 +18,20 @@ const layout = readFileSync(
 
 describe('isBetaAdminHost (#517)', () => {
   it('o preview do Pages (beta e qualquer id) é beta', () => {
-    expect(isBetaAdminHost('beta.gabi-archive-admin.pages.dev')).toBe(true);
-    expect(isBetaAdminHost('5a92db5a.gabi-archive-admin.pages.dev')).toBe(true);
-    expect(isBetaAdminHost('BETA.Gabi-Archive-Admin.pages.dev.')).toBe(true);
+    expect(isBetaAdminHost('beta.s2gabbriela-admin.pages.dev')).toBe(true);
+    expect(isBetaAdminHost('5a92db5a.s2gabbriela-admin.pages.dev')).toBe(true);
+    expect(isBetaAdminHost('BETA.S2Gabbriela-Admin.pages.dev.')).toBe(true);
   });
 
   it('produção, local, E2E e outros hosts não são beta', () => {
     expect(isBetaAdminHost(ADMIN_PRODUCTION_HOST)).toBe(false);
+    // O host do projeto Pages, sem subdomínio, é a produção do Pages (ADR 020).
+    expect(isBetaAdminHost(ADMIN_PAGES_HOST)).toBe(false);
     expect(isBetaAdminHost('localhost')).toBe(false);
     expect(isBetaAdminHost('127.0.0.1')).toBe(false);
-    expect(isBetaAdminHost('gabi-archive.beduinigor.workers.dev')).toBe(false);
-    expect(isBetaAdminHost('evilgabi-archive-admin.pages.dev')).toBe(false);
-    expect(isBetaAdminHost('gabi-archive-admin.pages.dev.example')).toBe(false);
+    expect(isBetaAdminHost('s2gabbriela.com')).toBe(false);
+    expect(isBetaAdminHost('evils2gabbriela-admin.pages.dev')).toBe(false);
+    expect(isBetaAdminHost('s2gabbriela-admin.pages.dev.example')).toBe(false);
   });
 });
 
@@ -54,7 +57,7 @@ describe('aviso do admin beta (#517)', () => {
 
   it('no host de beta o aviso aparece, com o texto da decisão', () => {
     const notice = mountNotice();
-    applyBetaNotice(document, 'beta.gabi-archive-admin.pages.dev');
+    applyBetaNotice(document, 'beta.s2gabbriela-admin.pages.dev');
     expect(notice.hidden).toBe(false);
     expect(notice.textContent).toBe('Admin beta: as mudanças valem para o site oficial.');
   });

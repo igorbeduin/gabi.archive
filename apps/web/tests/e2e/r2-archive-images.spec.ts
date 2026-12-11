@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { archiveKeys, fetchLiveArchive, LIVE_ARCHIVE_PATH } from './fixtures/live-archive.mjs';
-import { expect, test } from './fixtures/test';
+import { expect, R2_MEDIA_HOST, test } from './fixtures/test';
 
 /**
  * Acervo com a mídia real do R2. A página baixa as imagens do bucket, então as peças dela têm de ser
@@ -58,7 +58,7 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-me
     const imageResponses: { url: string; status: number }[] = [];
     page.on('response', (res) => {
       const url = res.url();
-      if (url.includes('.r2.dev/archive/') || url.includes('/images/archive/')) {
+      if (url.includes(`${R2_MEDIA_HOST}/archive/`) || url.includes('/images/archive/')) {
         imageResponses.push({ url, status: res.status() });
       }
     });
@@ -83,7 +83,7 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-me
     await expect(firstImg).toBeVisible();
 
     const src = await firstImg.getAttribute('src');
-    expect(src).toContain('.r2.dev/archive/');
+    expect(src).toContain(`${R2_MEDIA_HOST}/archive/`);
 
     // Aguarda que as imagens no viewport carreguem e tenham dimensões naturais válidas (não quebradas)
     await page.waitForFunction(() => {
@@ -123,7 +123,7 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-me
 
     const lightboxImg = dialog.locator('[data-archive-lightbox-img]');
     const lightboxSrc = await lightboxImg.getAttribute('src');
-    expect(lightboxSrc).toContain('.r2.dev/archive/');
+    expect(lightboxSrc).toContain(`${R2_MEDIA_HOST}/archive/`);
 
     // A imagem vem do R2 real, e o download não tem prazo (#650). A espera é por estado, no prazo do
     // teste: a imagem do modal carregada, sem quebrar (antes era um `expect.poll`, que dava 5 s à

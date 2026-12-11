@@ -162,13 +162,13 @@ O ingest só escreve o fixture (`packages/catalog/db`, versionado) com `--offlin
 
 ## Configuração do bucket (#49)
 
-Bucket R2 **`gabi-archive-media`**, conta `370d5c101aea1e534bbffe2ef0c7850c`. Estado conferido em 21/10/2026 com `wrangler r2 bucket cors list` e `curl -I`.
+Bucket R2 **`gabi-archive-media`**, conta `a33275b2ad5d7e84c10312721f51919d` (a da Gabi, ADR 020; até a virada, a conta `370d5c101aea1e534bbffe2ef0c7850c`, com o estado conferido em 21/10/2026 com `wrangler r2 bucket cors list` e `curl -I`). O bucket da conta nova foi criado em 11/12/2026 (#679); a conferência dele com os comandos abaixo é parte do ensaio (#683).
 
 ### Acesso público
 
-As mídias (e os documentos, para o `npm run dev` e os CLIs) saem por **`https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`**. O site em produção lê os documentos pelo binding (ADR 011); as **imagens** continuam vindo do r2.dev, direto do navegador. Os E2E do site não usam o r2.dev desde a #191: o banco vem do mirror do git (`packages/catalog/db/`, em `localhost:4399`) e a mídia de arquivos locais (`apps/web/tests/e2e/fixtures/test.ts`); só as specs `@r2-media` e o smoke `@r2-db` leem o bucket.
+As mídias (e os documentos, para o `npm run dev` e os CLIs) saem por **`https://media.s2gabbriela.com`**. O site em produção lê os documentos pelo binding (ADR 011); as **imagens** vêm desse domínio, direto do navegador. Os E2E do site não usam o bucket desde a #191: o banco vem do mirror do git (`packages/catalog/db/`, em `localhost:4399`) e a mídia de arquivos locais (`apps/web/tests/e2e/fixtures/test.ts`); só as specs `@r2-media` e o smoke `@r2-db` leem o bucket.
 
-O r2.dev é o endereço de desenvolvimento do R2: tem rate limit, não passa por regras de cache da CDN e a Cloudflare não o recomenda para produção. **Decisão (21/10/2026): fica até o lançamento.** O domínio próprio do bucket (e do site) entra no lançamento, com os passos humanos na **#97**. O lançamento de 27/11/2026 foi sem o domínio próprio, então o r2.dev continua até a #97. Até lá não há nada a configurar.
+Até a virada, a mídia saía do r2.dev do bucket antigo (`pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev`). O r2.dev é o endereço de desenvolvimento do R2: tem rate limit, não passa por regras de cache da CDN e a Cloudflare não o recomenda para produção. **Decisão (21/10/2026): fica até o lançamento**, que em 27/11/2026 saiu sem o domínio próprio (#97). O domínio `media.s2gabbriela.com` veio com a conta da Gabi (ADR 020), e o acesso r2.dev do bucket novo fica desligado.
 
 ### CORS
 
@@ -203,11 +203,11 @@ Objetos enviados pelo admin antes de 21/10/2026 continuam com `max-age=3600` (o 
 ### Como conferir
 
 ```bash
-B=https://pub-6921d3c03c0a4b3ba78f8d782cb25163.r2.dev
+B=https://media.s2gabbriela.com
 
 # Mídia: immutable, e CORS só aparece com Origin
 curl -sI "$B/hover/langart.jpg" | grep -iE 'cache-control|access-control|vary'
-curl -sI -H 'Origin: https://gabi-archive.beduinigor.workers.dev' "$B/hover/langart.jpg" \
+curl -sI -H 'Origin: https://s2gabbriela.com' "$B/hover/langart.jpg" \
   | grep -iE 'cache-control|access-control|vary'
 
 # Documento: max-age=60
@@ -264,7 +264,7 @@ Os três comandos que gravam no bucket ou baixam dado vivo dele (`db:pull`, `db:
 
 ### Admin beta: mudança de formato em duas etapas (#517, épico #511)
 
-O admin beta (preview do Pages, `beta.gabi-archive-admin.pages.dev`) escreve no **mesmo bucket** da produção (decisão D2 da #511) e mostra no topo o aviso "Admin beta: as mudanças valem para o site oficial." (`apps/admin/src/lib/admin-env.ts`). Por isso ele **nunca** pode gravar um formato de banco que o site de produção ainda não lê. Uma mudança de formato (campo novo, obrigatório ou opcional, campo renomeado, estrutura nova de `db.json` ou dos documentos) vai em duas etapas (expand/contract):
+O admin beta (preview do Pages, `beta.s2gabbriela-admin.pages.dev`) escreve no **mesmo bucket** da produção (decisão D2 da #511) e mostra no topo o aviso "Admin beta: as mudanças valem para o site oficial." (`apps/admin/src/lib/admin-env.ts`). Por isso ele **nunca** pode gravar um formato de banco que o site de produção ainda não lê. Uma mudança de formato (campo novo, obrigatório ou opcional, campo renomeado, estrutura nova de `db.json` ou dos documentos) vai em duas etapas (expand/contract):
 
 1. **Expandir:** publicar e **promover** primeiro tudo o que lê **ou regrava** o bucket, já lendo os dois formatos e preservando o novo: o site de produção, o admin de produção e os CLIs do catálogo (`db:ingest`, `db:reindex`, `db:migrate-*` com `--push`). Os schemas do catálogo usam `z.object`, que descarta campo desconhecido: um admin ou CLI antigo que salve depois do admin beta apaga em silêncio um campo novo, mesmo sem quebrar o site.
 2. **Contrair:** só então mudar o admin beta para gravar o formato novo. Uma migração com `--push` só roda depois da promoção da etapa 1. Ler o formato antigo pode sair depois, quando nada mais no bucket o usar.

@@ -288,7 +288,7 @@ export const COPYABLE_HTTP_METADATA = ['contentType', 'cacheControl'] as const;
 
 /**
  * Grava um objeto com os mesmos cabeçalhos do `putViaRest` de `r2.ts` (`Content-Type` e
- * `cf-r2-cache-control`), mas só os que a origem tem: sem `cacheControl` na origem, o destino
+ * `Cache-Control`), mas só os que a origem tem: sem `cacheControl` na origem, o destino
  * também fica sem, em vez de ganhar o padrão da mídia.
  */
 export async function putObjectExact(
@@ -305,7 +305,9 @@ export async function putObjectExact(
     headers['Content-Type'] = httpMetadata.contentType;
   }
   if (httpMetadata.cacheControl !== undefined) {
-    headers['cf-r2-cache-control'] = httpMetadata.cacheControl;
+    // A API REST grava o `Cache-Control` padrão, como o `wrangler r2 object put` faz; o
+    // `cf-r2-cache-control` é ignorado sem erro, e o objeto fica sem o metadado (#829).
+    headers['Cache-Control'] = httpMetadata.cacheControl;
   }
   const res = await fetch(objectUrl(endpoint, key), {
     method: 'PUT',

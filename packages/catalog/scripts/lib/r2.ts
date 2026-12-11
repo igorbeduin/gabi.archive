@@ -80,7 +80,7 @@ async function putViaRest(
       Authorization: `Bearer ${target.token}`,
       'Content-Type': contentType,
       'Content-Length': String(body.byteLength),
-      'cf-r2-cache-control': cacheControl,
+      'Cache-Control': cacheControl,
     },
     body: toArrayBuffer(body),
   });

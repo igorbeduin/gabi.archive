@@ -27,6 +27,15 @@ Número, limite ou formato tirado de documentação externa (Cloudflare, GitHub,
 - O corpo só vale em issue que um humano escreveu, de autor `OWNER`. Como o corpo não tem marca de autor (limite conhecido, trama#166), a garantia é a regra seguinte: um "conferido" que o agente nunca escreve só pode ter vindo de um humano.
 - O agente nunca escreve "conferido" (com URL e data) em issue ou comentário que ele mesmo cria ou edita, em nenhuma redação (conferido, verificado, checado, confirmado), nem copiando de log, dependência, página ou outra issue: senão a próxima execução trataria o dado como conferido ("lavagem"). Numa issue que o agente abre, o dado externo vai como pendente, a conferir pelo dono, e a execução que a pega segue para `needs-info`, salvo se o dono já o conferiu num comentário. Um dado que o dono passa numa conversa o próprio dono escreve num comentário dele, não o agente.
 
+#### Exceção temporária: #681
+
+Decisão do dono no chat de uma sessão interativa, em 11/12/2026, nas palavras dele: "quero mudar essa regra especificamente para essa exceção desde que vc faça backups e adicione mecanismos de salva guarda e validação que comprove que o processo foi correto. Depois que todo o projeto da gabi estiver configurado, nós podemos restringir a regra novamente".
+
+- **Só a #681** (cópia do bucket para a conta da Gabi, épico #676) e **só os dados da API de objetos do R2**: as páginas List Objects e Get Object da referência da API da Cloudflare. Extensão do dono no chat, em 11/12/2026, depois que o verify do ensaio (#683) achou os objetos sem Cache-Control (ele escolheu, na pergunta do agente, "Estender a exceção ao Put Object"): entra também a página Upload Object (`methods/put`), só para a correção do PUT da cópia (#829, parte da #681). Nenhuma outra issue e nenhum outro dado externo entram nela.
+- O agente pode ler essas três páginas e implementar a partir delas. Ele cita a URL e a data como **lido pelo agente**, nunca como conferido: o resto da regra da #181 continua valendo.
+- **A conferência passa a ser o resultado, não a leitura.** O script da #681 faz backup local do bucket inteiro antes de qualquer escrita, só lê a origem, nunca apaga nada e, depois da cópia, relê cada objeto do destino e compara bytes (sha256), tamanho e metadados com o backup. Qualquer diferença termina com erro. Se o agente tiver lido a página errado, é essa conferência que reprova a cópia.
+- **Até a #685** (limpeza da conta antiga). Depois dela, a #825 tira este parágrafo e a frase do `AGENTS.md`.
+
 ### Bloco `notify` (issue humana e pergunta do agente, #152)
 
 A trama (igorbeduin/trama) avisa o dono por push do navegador quando chega a vez dele. A mensagem **não é gerada por IA**: é um modelo fixo mais a ação escrita **na criação**, num bloco no corpo (invisível na interface). Formato idêntico ao da trama:

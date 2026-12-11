@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   cpSync,
@@ -7,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -49,6 +51,8 @@ let copy = '';
 let projetos = '';
 /** O "original" que o servidor devolve para toda mídia (o `db:copies` gera cópias dele). */
 let original: Buffer;
+/** Um backup da cópia do bucket (#681), com um objeto, para o `db:bucket-copy copy`. */
+let bucketBackup = '';
 /** A chave de uma cópia menor (#696): o "R2" ainda não tem nenhuma. */
 const COPY_KEY = /-\d+w-[a-z0-9]+\.webp$/;
 
@@ -90,6 +94,36 @@ beforeAll(async () => {
   projetos = path.join(work, 'projetos');
   mkdirSync(path.join(projetos, 'Langart'), { recursive: true });
   writeFileSync(path.join(projetos, 'Langart', 'capa.png'), TINY_PNG);
+
+  bucketBackup = path.join(work, 'bucket-backup');
+  mkdirSync(path.join(bucketBackup, 'objects', 'archive'), { recursive: true });
+  writeFileSync(path.join(bucketBackup, 'objects', 'archive', 'peca.png'), TINY_PNG);
+  const digest = (algorithm: string) => createHash(algorithm).update(TINY_PNG).digest('hex');
+  writeFileSync(
+    path.join(bucketBackup, 'manifest.json'),
+    JSON.stringify({
+      version: 1,
+      complete: true,
+      source: { accountId: 'conta-de-origem', bucket: 'bucket-de-origem' },
+      startedAt: '2026-12-11T00:00:00Z',
+      finishedAt: '2026-12-11T00:00:01Z',
+      objectCount: 1,
+      totalBytes: TINY_PNG.byteLength,
+      objects: [
+        {
+          key: 'archive/peca.png',
+          size: TINY_PNG.byteLength,
+          etag: digest('md5'),
+          md5: digest('md5'),
+          sha256: digest('sha256'),
+          httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=60' },
+          customMetadata: {},
+          storageClass: 'Standard',
+          lastModified: null,
+        },
+      ],
+    })
+  );
 });
 
 beforeEach(() => {
@@ -125,14 +159,15 @@ type Transport = 'wrangler' | 'rest';
 function run(
   script: string,
   args: string[],
-  transport: Transport
+  transport: Transport,
+  extraEnv: Record<string, string> = {}
 ): Promise<{ status: number | null; out: string; calls: string[] }> {
   const childEnv: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     // Nenhuma credencial nem conta de verdade chega ao CLI (`CF_*` são os nomes
     // antigos do Wrangler).
-    const credential =
-      /^(CLOUDFLARE_|CF_)/.test(key) || key === 'R2_BUCKET_NAME' || key === 'GABI_R2_COPY_DIR';
+    // `R2_*` cobre o `R2_BUCKET_NAME` e os `R2_SRC_*`/`R2_DST_*` da cópia do bucket (#681).
+    const credential = /^(CLOUDFLARE_|CF_|R2_)/.test(key) || key === 'GABI_R2_COPY_DIR';
     if (value !== undefined && !credential) {
       childEnv[key] = value;
     }
@@ -150,6 +185,7 @@ function run(
     R2_BUCKET_NAME: BUCKET,
     CLOUDFLARE_ACCOUNT_ID: 'conta-de-teste',
     ...(transport === 'rest' ? { CLOUDFLARE_API_TOKEN: 'token-de-teste' } : {}),
+    ...extraEnv,
   });
 
   return new Promise((resolve) => {
@@ -173,7 +209,15 @@ function run(
 }
 
 /** CLIs que gravam ou apagam no bucket remoto, com os argumentos de cada um. */
-const WRITERS: { name: string; script: string; args: () => string[]; deletes?: boolean }[] = [
+const WRITERS: {
+  name: string;
+  script: string;
+  args: () => string[];
+  deletes?: boolean;
+  /** Só a API REST: a cópia do bucket não tem caminho pelo Wrangler. */
+  restOnly?: boolean;
+  env?: Record<string, string>;
+}[] = [
   { name: 'db:push', script: 'push.ts', args: () => ['--only=showcase/langart.json'] },
   { name: 'db:reindex', script: 'reindex.ts', args: () => [] },
   { name: 'db:migrate-locales', script: 'migrate-locales.ts', args: () => [] },
@@ -187,24 +231,82 @@ const WRITERS: { name: string; script: string; args: () => string[]; deletes?: b
     args: () => ['--only=projetos', `--projetos=${projetos}`, '--allow-remove', '--prune'],
     deletes: true,
   },
+  {
+    // #681: grava no destino, com um token próprio, e nunca apaga.
+    name: 'db:bucket-copy',
+    script: 'bucket-copy.ts',
+    // O `--to` só vale com `--push`; sem ele, nada muda na simulação.
+    args: () => ['copy', `--from=${bucketBackup}`, `--to=conta-de-teste/${BUCKET}`],
+    restOnly: true,
+    env: {
+      R2_DST_ACCOUNT_ID: 'conta-de-teste',
+      R2_DST_BUCKET: BUCKET,
+      R2_DST_TOKEN: 'token-de-teste',
+    },
+  },
 ];
 
+describe('db:bucket-copy: guardas da CLI (#681)', { timeout: CLI_TIMEOUT }, () => {
+  const dst = {
+    R2_DST_ACCOUNT_ID: 'conta-de-teste',
+    R2_DST_BUCKET: BUCKET,
+    R2_DST_TOKEN: 'token-de-teste',
+  };
+  const src = { R2_SRC_ACCOUNT_ID: 'origem', R2_SRC_BUCKET: BUCKET, R2_SRC_TOKEN: 'token-src' };
+
+  it.each([
+    ['without --to', []],
+    ['with a --to that is not the destination', [`--to=outra-conta/${BUCKET}`]],
+  ])('refuses --push %s, before any call', async (_case, extra) => {
+    const { status, out, calls } = await run(
+      'bucket-copy.ts',
+      ['copy', `--from=${bucketBackup}`, '--push', ...extra],
+      'rest',
+      dst
+    );
+    expect(status, out).toBe(1);
+    expect(out).toMatch(/confirme o destino/);
+    expect(calls, out).toEqual([]);
+  });
+
+  it('refuses a backup folder inside the repository, also through a symlink', async () => {
+    const inside = path.join(PACKAGE_DIR, 'tests', 'nao-criar-backup');
+    const link = path.join(work, 'link-para-o-pacote');
+    symlinkSync(PACKAGE_DIR, link);
+    for (const out of [inside, path.join(link, 'nao-criar-backup')]) {
+      const result = await run('bucket-copy.ts', ['backup', `--out=${out}`], 'rest', src);
+      expect(result.status, result.out).toBe(1);
+      expect(result.out).toMatch(/backup dentro do repositório/);
+      expect(result.calls).toEqual([]);
+      expect(existsSync(inside)).toBe(false);
+    }
+  });
+});
+
 describe.each(['wrangler', 'rest'] as const)('transporte %s', (transport) => {
-  describe.each(WRITERS)('$name', { timeout: CLI_TIMEOUT }, ({ script, args, deletes }) => {
+  const writers = WRITERS.filter((writer) => transport === 'rest' || !writer.restOnly);
+  describe.each(writers)('$name', { timeout: CLI_TIMEOUT }, ({ script, args, deletes, env }) => {
     it('does not touch the remote bucket without --push', async () => {
-      const { status, out, calls } = await run(script, args(), transport);
+      const { status, out, calls } = await run(script, args(), transport, env);
       expect(status, out).toBe(0);
       expect(calls, out).toEqual([]);
     });
 
     it('writes to the remote bucket with --push', async () => {
-      const { status, out, calls } = await run(script, [...args(), '--push'], transport);
+      const { status, out, calls } = await run(script, [...args(), '--push'], transport, env);
       expect(status, out).toBe(0);
       expect(calls.length, out).toBeGreaterThan(0);
       expect(
         calls.every((call) => call.includes(BUCKET)),
         calls.join('\n')
       ).toBe(true);
+      // Quem não apaga (a cópia do bucket, #681, entre eles) não chama nenhum DELETE.
+      if (!deletes) {
+        expect(
+          calls.some((call) => / object delete |^rest DELETE /.test(call)),
+          calls.join('\n')
+        ).toBe(false);
+      }
       if (deletes) {
         // Wrangler: `… r2 object delete …`; REST: `rest DELETE …`.
         expect(

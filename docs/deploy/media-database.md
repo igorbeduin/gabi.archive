@@ -219,6 +219,10 @@ npx wrangler r2 bucket cors list gabi-archive-media
 
 Esperado: a mídia responde `Cache-Control: public, max-age=31536000, immutable`; com `Origin`, também `Access-Control-Allow-Origin: *` e `Vary: Origin`; o `db.json` responde `public, max-age=60`.
 
+## Cópia do bucket para outra conta (#681)
+
+A cópia verificada do bucket inteiro para a conta da Gabi (épico #676), com backup local e conferência byte a byte, tem roteiro próprio: [`bucket-copy.md`](./bucket-copy.md).
+
 ## Credenciais
 
 Escrever no R2 precisa de `CLOUDFLARE_API_TOKEN` com escopo de escrita em R2 (mais `CLOUDFLARE_ACCOUNT_ID`), no `.env` da raiz. Sem token os CLIs caem no Wrangler, que funciona depois de `npm run cf:login` mas sobe um objeto por processo — lento para centenas de arquivos.

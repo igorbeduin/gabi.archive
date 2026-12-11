@@ -96,6 +96,13 @@ describe('redirecionamento 301 (#682)', () => {
     expect(response.headers.get('Cache-Control')).toBe('max-age=3600');
   });
 
+  it('no próprio domínio novo, 500 sem cache em vez de um laço de 301', async () => {
+    const response = await worker.fetch(new Request(`${TARGET_ORIGIN}/en/about`));
+    expect(response.status).toBe(500);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('a defesa do fim manda para a raiz um resultado fora do domínio novo', () => {
     // Um Worker nunca recebe um URL assim; o caminho sem `/` inicial simula a falha que a
     // conferência barra (`https://s2gabbriela.com` + `evil@x.com` teria o host `x.com`).

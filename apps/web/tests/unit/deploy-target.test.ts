@@ -240,6 +240,7 @@ describe('alvo do deploy', () => {
         'https://beta-gabi-archive.s2gabbriela.workers.dev',
         'https://0a1b2c3d-gabi-archive.s2gabbriela.workers.dev',
         'https://beta.s2gabbriela-admin.pages.dev',
+        'https://admin.s2gabbriela.com',
         'https://gabi.archive',
       ]) {
         const refused = run(production, entryWith(site));

@@ -59,6 +59,8 @@ describe('resolveSiteOrigin', () => {
       ['https://beta-gabi-archive.s2gabbriela.workers.dev', /beta ou uma URL de versão/],
       ['https://0a1b2c3d-gabi-archive.s2gabbriela.workers.dev', /beta ou uma URL de versão/],
       ['https://BETA-gabi-archive.s2gabbriela.workers.dev/', /beta ou uma URL de versão/],
+      ['https://admin.s2gabbriela.com', /é o admin/],
+      ['https://x.admin.s2gabbriela.com', /é o admin/],
       ['https://s2gabbriela-admin.pages.dev', /é o admin/],
       ['https://beta.s2gabbriela-admin.pages.dev', /é o admin/],
       ['https://gabi.archive', /host antigo/],

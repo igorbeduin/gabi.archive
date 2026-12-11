@@ -44,6 +44,13 @@ function productionWorkerName(text: string): string[] {
   return match?.[1] ? [match[1]] : [];
 }
 
+/** Os projetos do Pages citados nos scripts do npm (`--project-name=` e `pages project create`). */
+function pagesProjects(text: string): string[] {
+  return [...text.matchAll(/(?:--project-name=|pages project create )([\w-]+)/g)].map(
+    (match) => match[1] ?? ''
+  );
+}
+
 /** O `name` do topo do `wrangler.toml` (o projeto do Pages). */
 function topLevelName(text: string): string[] {
   const match = /^name[ \t]*=[ \t]*"([^"]+)"/m.exec(text);
@@ -56,6 +63,18 @@ const CHECKS: Check[] = [
     key: 'name',
     expected: ADMIN_PAGES_PROJECT,
     read: topLevelName,
+  },
+  {
+    file: 'apps/admin/package.json',
+    key: 'pages --project-name',
+    expected: ADMIN_PAGES_PROJECT,
+    read: pagesProjects,
+  },
+  {
+    file: 'package.json',
+    key: 'pages project create',
+    expected: ADMIN_PAGES_PROJECT,
+    read: pagesProjects,
   },
   {
     file: 'apps/admin/wrangler.toml',

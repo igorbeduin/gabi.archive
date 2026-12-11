@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  ADMIN_PAGES_HOST,
   ADMIN_PRODUCTION_HOST,
   applyBetaNotice,
   BETA_ADMIN_NOTICE,
@@ -24,6 +25,8 @@ describe('isBetaAdminHost (#517)', () => {
 
   it('produção, local, E2E e outros hosts não são beta', () => {
     expect(isBetaAdminHost(ADMIN_PRODUCTION_HOST)).toBe(false);
+    // O host do projeto Pages, sem subdomínio, é a produção do Pages (ADR 020).
+    expect(isBetaAdminHost(ADMIN_PAGES_HOST)).toBe(false);
     expect(isBetaAdminHost('localhost')).toBe(false);
     expect(isBetaAdminHost('127.0.0.1')).toBe(false);
     expect(isBetaAdminHost('s2gabbriela.com')).toBe(false);

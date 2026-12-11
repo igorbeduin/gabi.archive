@@ -1,7 +1,7 @@
 /**
- * `test` dos E2E do site (#191): a mídia que o navegador pede à URL pública do R2 (`*.r2.dev`) é
+ * `test` dos E2E do site (#191): a mídia que o navegador pede à URL pública do R2 é
  * respondida aqui, com arquivos locais pequenos, sem rede. Assim a suíte não depende da velocidade
- * nem da disponibilidade do R2 (em 29/10/2026, o `r2.dev` lento fez a página de Colagens passar dos
+ * nem da disponibilidade do R2 (em 29/10/2026, o `r2.dev` de então, lento, fez a página de Colagens passar dos
  * 30 s esperando o `load`).
  *
  * Só os testes com a tag `@r2-media` (que medem a mídia real: luminância, pixels do PNG, imagens do
@@ -11,20 +11,20 @@
  * JSON pedidos pelo navegador (o manifesto do player de música, por exemplo; quem testa o player
  * tem o próprio mock) e os vídeos, que não seguram o `load`.
  *
- * O host é o da URL pública do bucket (`DEFAULT_R2_MEDIA_BASE`, `packages/catalog/src/resolve-url.ts`).
- * Se o bucket ganhar um domínio próprio (#97), este padrão tem de mudar junto, senão a mídia volta
- * a vir da rede.
+ * O host sai da URL pública do bucket (`DEFAULT_R2_MEDIA_BASE`, `packages/catalog/src/resolve-url.ts`),
+ * hoje o domínio da mídia (ADR 020): quando ela muda, o padrão muda junto, e a mídia não volta a
+ * vir da rede (`tests/unit/e2e-r2-fixture.test.ts`).
  *
  * Toda spec do site importa `test` e `expect` daqui, nunca de `@playwright/test` direto.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, test as base, type Route } from '@playwright/test';
+import { R2_PUBLIC } from './r2-media';
 
 export * from '@playwright/test';
 
-/** Qualquer host `*.r2.dev`: a URL pública do bucket de mídia (ADR 010). */
-export const R2_PUBLIC = /^https:\/\/[^/]+\.r2\.dev\//;
+export { R2_MEDIA_HOST, R2_PUBLIC } from './r2-media';
 
 const readFixture = (name: string) => readFileSync(join(import.meta.dirname, name));
 const PNG = readFixture('r2-image.png');

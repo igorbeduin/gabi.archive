@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures/test';
+import { expect, R2_MEDIA_HOST, test } from './fixtures/test';
 
 test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
   test('branding directory hover links should resolve valid image URLs and link to showcase', async ({
@@ -16,7 +16,7 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
       const trigger = triggers.nth(i);
       const videoSrc = await trigger.getAttribute('data-video-src');
       expect(videoSrc).toBeTruthy();
-      expect(videoSrc).toContain('.r2.dev/hover/');
+      expect(videoSrc).toContain(`${R2_MEDIA_HOST}/hover/`);
     }
   });
 
@@ -32,7 +32,7 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
       const trigger = triggers.nth(i);
       const videoSrc = await trigger.getAttribute('data-video-src');
       expect(videoSrc).toBeTruthy();
-      expect(videoSrc).toContain('.r2.dev/hover/');
+      expect(videoSrc).toContain(`${R2_MEDIA_HOST}/hover/`);
     }
   });
 
@@ -50,13 +50,15 @@ test.describe('Cloudflare R2 Branding & Showcase Media Resolution', () => {
 
     const avifSource = firstPicture.locator('source[type="image/avif"]');
     const avifSrcset = await avifSource.getAttribute('srcset');
-    expect(avifSrcset).toContain('.r2.dev/showcase/');
+    expect(avifSrcset).toContain(`${R2_MEDIA_HOST}/showcase/`);
 
     const firstImage = page.locator('.showcase-media__image img').first();
     await expect(firstImage).toBeVisible();
 
     const imgSrc = await firstImage.getAttribute('src');
     expect(imgSrc).toBeTruthy();
-    expect(imgSrc?.includes('.r2.dev/showcase/') || imgSrc?.includes('leticia-piercer')).toBe(true);
+    expect(
+      imgSrc?.includes(`${R2_MEDIA_HOST}/showcase/`) || imgSrc?.includes('leticia-piercer')
+    ).toBe(true);
   });
 });

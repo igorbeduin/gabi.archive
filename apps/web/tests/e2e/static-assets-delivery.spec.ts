@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, R2_PUBLIC, test } from './fixtures/test';
+import { expect, R2_MEDIA_HOST, R2_PUBLIC, test } from './fixtures/test';
 
 /**
  * Entrega dos estáticos (#546): o cache de `/images` e `/fonts` no `_headers` do `dist` e nos
@@ -70,7 +70,7 @@ test.describe('preconnect ao R2 só onde a carga pede mídia do R2 (#546)', () =
     test.skip(test.info().project.name !== 'chromium', 'o HTML não depende do navegador');
   });
 
-  const preconnectToR2 = 'link[rel="preconnect"][href*=".r2.dev"]';
+  const preconnectToR2 = `link[rel="preconnect"][href*="${R2_MEDIA_HOST}"]`;
 
   for (const path of ['/', '/en', '/about', '/contato']) {
     test(`${path} não abre conexão com o R2 nem pede nada a ele`, async ({ page }) => {

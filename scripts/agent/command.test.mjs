@@ -1885,7 +1885,7 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
 
   it('conferência do admin e corrida do rerun (#225)', () => {
     has(
-      'o deployment mais novo do projeto Pages `gabi-archive-admin` (branch `beta`) traz o `<sha>` como commit'
+      'o deployment mais novo do projeto Pages `s2gabbriela-admin` (branch `beta`) traz o `<sha>` como commit'
     );
     has('é a que está atrás do alias `beta`');
     has('a produção (`https://s2gabbriela.com`) continua na versão de antes');
@@ -1983,7 +1983,7 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
   it('a invariante 2: produção pública e só leitura, beta, versões e admin atrás do Access (#514, #666)', () => {
     assert.match(
       section,
-      /^2\. \*\*Site público e só leitura; beta, URLs de versão e admin atrás do Access\*\* \(ADR 011, ADR 018\)\. O site de produção \(`gabi-archive\.beduinigor\.workers\.dev`\) é público desde o lançamento, em 27\/11\/2026 \(#521\), e é só leitura: nenhuma rota do site grava no R2\. O beta \(`beta-gabi-archive\.beduinigor\.workers\.dev`, `beta\.gabi-archive-admin\.pages\.dev`\) e todas as URLs de versão \(as do site, `\*-gabi-archive\.beduinigor\.workers\.dev`, e os previews do admin, `\*\.gabi-archive-admin\.pages\.dev`\) ficam atrás do Access \*\*sempre, em qualquer domínio \(inclusive o próprio, #97\)\*\* \(ADR 018\), e o admin também \(invariante 1\)\. Só os hostnames de produção do site ficam fora do Access; o app do Access do site nunca é apagado\. \*Teste:\* `apps\/web\/tests\/unit\/no-r2-write\.test\.ts`\.$/m
+      /^2\. \*\*Site público e só leitura; beta, URLs de versão e admin atrás do Access\*\* \(ADR 011, ADR 018\)\. O site de produção \(`s2gabbriela\.com`, e o `gabi-archive\.s2gabbriela\.workers\.dev` do mesmo Worker\) é público desde o lançamento, em 27\/11\/2026 \(#521; no domínio próprio da conta da Gabi desde o ADR 020\), e é só leitura: nenhuma rota do site grava no R2\. O beta \(`beta-gabi-archive\.s2gabbriela\.workers\.dev`, `beta\.s2gabbriela-admin\.pages\.dev`\) e todas as URLs de versão \(as do site, `\*-gabi-archive\.s2gabbriela\.workers\.dev`, e os previews do admin, `\*\.s2gabbriela-admin\.pages\.dev`\) ficam atrás do Access \*\*sempre, em qualquer domínio \(inclusive o próprio, #97\)\*\* \(ADR 018\), e o admin também \(`admin\.s2gabbriela\.com` e `s2gabbriela-admin\.pages\.dev`, invariante 1\)\. Só os hostnames de produção do site ficam fora do Access; o app do Access do site nunca é apagado\. \*Teste:\* `apps\/web\/tests\/unit\/no-r2-write\.test\.ts`\.$/m
     );
     // O lançamento foi em 27/11/2026 (#521): a seção não fala mais dele no futuro (ADR 016, 10/12/2026).
     assert.doesNotMatch(section, /até o lançamento|depois do lançamento|No lançamento,/);
@@ -2252,7 +2252,7 @@ describe('virada do deploy para o beta (#518, ADR 018)', () => {
     assert.match(admin, /^ {6}- run: npm run pages:deploy:beta -w @gabi\/admin$/m);
     assert.match(
       admin,
-      /PUBLIC_SITE_ORIGIN: https:\/\/beta-gabi-archive\.beduinigor\.workers\.dev$/m
+      /PUBLIC_SITE_ORIGIN: https:\/\/beta-gabi-archive\.s2gabbriela\.workers\.dev$/m
     );
     // Nenhum workflow publica a produção, fora o promote.yml (pelo promote.mjs).
     for (const name of readdirSync(join(ROOT, '.github/workflows'))) {

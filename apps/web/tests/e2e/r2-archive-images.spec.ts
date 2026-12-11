@@ -1,6 +1,56 @@
+import type { Page } from '@playwright/test';
+import { archiveKeys, fetchLiveArchive, LIVE_ARCHIVE_PATH } from './fixtures/live-archive.mjs';
 import { expect, R2_MEDIA_HOST, test } from './fixtures/test';
 
+/**
+ * Acervo com a mídia real do R2. A página baixa as imagens do bucket, então as peças dela têm de ser
+ * as que existem lá: o servidor do fixture serve o `archive.manifest.json` real enquanto esta spec o
+ * liga (`live-archive.mjs`, #821). Com as chaves do fixture do git, os testes esperavam imagens que a
+ * curadoria da Gabi já tinha tirado do bucket e caíam no timeout. A troca é do servidor inteiro; por
+ * isso ela é o projeto `r2-archive` do `playwright.config.ts`, em série e depois de todos os outros
+ * (`teardown` do `media-copies`).
+ */
+test.describe.configure({ mode: 'default' });
+
+async function setLiveArchive(on: boolean): Promise<void> {
+  const res = await fetch(`http://localhost:4399${LIVE_ARCHIVE_PATH}${on ? '?on=1' : ''}`);
+  expect(res.status, `Acervo real no fixture: ${await res.text()}`).toBe(204);
+}
+
+test.beforeEach(async () => {
+  await setLiveArchive(true);
+});
+
+test.afterEach(async () => {
+  await setLiveArchive(false);
+});
+
+/**
+ * As chaves das peças na página, pelo `data-archive-src` (a URL sem a extensão), em ordem alfabética:
+ * a página as divide em duas fileiras, então a ordem do DOM não é a do manifesto.
+ */
+function renderedKeys(page: Page): Promise<string[]> {
+  return page
+    .locator('[data-archive-set] [data-archive-item]')
+    .evaluateAll((els) =>
+      els.map((el) =>
+        decodeURIComponent(new URL(el.getAttribute('data-archive-src') ?? '').pathname.slice(1))
+      )
+    )
+    .then((keys) => keys.sort());
+}
+
 test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-media' }, () => {
+  test('a página mostra as peças do manifesto real do bucket, não as do fixture (#821)', async ({
+    page,
+  }) => {
+    const live = archiveKeys(await fetchLiveArchive());
+    await page.goto('/archive');
+    await expect(page.locator('[data-archive-set] [data-archive-item]').first()).toBeVisible();
+    // Se a página voltar a ler as chaves do fixture do git, elas não batem com as do bucket.
+    expect(await renderedKeys(page)).toEqual([...live].sort());
+  });
+
   test('archive images should load successfully from Cloudflare R2 without broken icons', async ({
     page,
   }) => {
@@ -18,9 +68,10 @@ test.describe('Cloudflare R2 Archive Images & Admin Integration', { tag: '@r2-me
     const items = page.locator('[data-archive-set] [data-archive-item]');
     await expect(items.first()).toBeVisible();
 
-    // Verifica que temos peças renderizadas
+    // Todas as peças do manifesto que a página recebeu (o real; o número muda com a curadoria).
+    const served = await fetch('http://localhost:4399/catalogs/archive.manifest.json');
     const count = await items.count();
-    expect(count).toBeGreaterThan(10);
+    expect(count).toBe(archiveKeys(await served.json()).length);
     await expect(page.getByText('Animal Locomotion')).toHaveCount(0);
     const titles = await items.evaluateAll((els) =>
       els.map((el) => el.getAttribute('data-archive-title') || '')

@@ -29,12 +29,17 @@ Uma conferência a mais, independente do código: a contagem de objetos e o tama
 
 ## Tokens
 
-Dois **Account API Tokens**, um em cada conta, criados pelo dono no painel de cada conta:
+Dois **Account API Tokens de conta**, um em cada conta, criados pelo dono no painel de cada conta. No painel novo: **Settings → Access management → Account API tokens → Create token → Start from scratch**, escopo **Entire Account**:
 
-- **Origem (conta antiga):** só leitura de objetos, só no bucket `gabi-archive-media`. Permissão `Workers R2 Storage Bucket Item Read`.
-- **Destino (conta da Gabi):** escrita de objetos, só no bucket `gabi-archive-media`. Permissão `Workers R2 Storage Bucket Item Write`.
+- **Origem (conta antiga):** permissão **Workers R2 Storage**, nível **Read**. Só lê.
+- **Destino (conta da Gabi):** permissão **Workers R2 Storage**, nível **Edit**.
+- **Token expiration:** curta, para o dia (Custom) ou 7 days. Revogue os dois quando acabar.
 
-Os nomes das permissões também vêm da leitura do agente ("Accepted token permissions" das duas páginas): se o painel mostrar outros, use os de leitura e escrita de objetos do R2, presos ao bucket. Os valores ficam no Bitwarden e entram no terminal sem aparecer na tela nem no histórico. Nunca no `.env`, em issue, chat ou log.
+**Token preso ao bucket não serve** (ensaio da #683, 11/12/2026, #827). O token criado pela página do R2 ("Object Read only", "Apply to specific buckets only" = `gabi-archive-media`) levou 403 `[10000] Authentication error` no List Objects, embora o `tokens/verify` da conta o desse como `active`. O mesmo List Objects respondeu 200 com os tokens de conta acima, nas duas contas. A referência da API lista as permissões por bucket entre as aceitas, mas não foi o que aconteceu.
+
+**O risco do token de conta.** O do destino pode, enquanto vale, criar e apagar buckets e objetos de qualquer bucket da conta da Gabi. O script nunca apaga (`packages/catalog/tests/remote-write-flag.test.ts`) e só grava com `--push` e `--to=<conta>/<bucket>` iguais ao destino do ambiente. O que limita o resto é a expiração curta e a revogação no fim. O da origem só lê, mas lê todos os buckets da conta antiga.
+
+Os valores entram no terminal sem aparecer na tela nem no histórico. Nunca no `.env`, em issue, chat ou log.
 
 ```bash
 export R2_SRC_ACCOUNT_ID=370d5c101aea1e534bbffe2ef0c7850c R2_SRC_BUCKET=gabi-archive-media

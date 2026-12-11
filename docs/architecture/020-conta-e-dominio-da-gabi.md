@@ -1,6 +1,6 @@
 # ADR 020: conta Cloudflare e domínio da Gabi
 
-**Status:** proposta, vale com o merge do dono na virada (#684) · Issue: #687 · Épico: #676 · Atualiza: ADR 016 (invariante 2, Atualização de 11/12/2026), ADR 018 (hosts do beta e da produção), ADR 010 (URL pública do bucket) · Relacionadas: #678, #679, #681, #682, #683, #97, #521, #818
+**Status:** proposta, vale com o merge do dono na virada (#684) · Issue: #687 · Épico: #676 · Atualiza: ADR 016 (invariante 2, Atualização de 11/12/2026), ADR 018 (hosts do beta e da produção), ADR 010 (URL pública do bucket), ADR 011 (endereço do site), ADR 009 (projeto Pages do admin), ADR 015 (hosts do `siteEnvOf`) · Relacionadas: #678, #679, #681, #682, #683, #97, #521, #818
 
 ## Contexto
 
@@ -44,6 +44,6 @@ Os valores da conta (módulo `packages/catalog/src/cloudflare-account.ts`, #680)
 - O site de produção também responde no `gabi-archive.s2gabbriela.workers.dev`. Ele anuncia o domínio no canonical, então o Google indexa o domínio; um redirecionamento desse host fica para depois, se for preciso.
 - A mídia sai do `r2.dev`. O acesso público `r2.dev` do bucket novo nunca foi ligado.
 - O bucket da conta nova precisa da cópia verificada da #681 antes da virada: o R2 continua a única fonte do conteúdo.
-- O `CLOUDFLARE_ACCOUNT_ID` de um `.env` local passa à frente do módulo nos CLIs do catálogo (`packages/catalog/scripts/lib/r2.ts`): na virada, o dono atualiza o `.env` dele, senão um `--push` vai para a conta antiga.
+- O `CLOUDFLARE_ACCOUNT_ID` de um `.env` local passa à frente do módulo nos CLIs do catálogo (`packages/catalog/scripts/lib/r2.ts`): na virada, o dono atualiza o `.env` dele, senão um `--push` vai para a conta antiga. Do mesmo jeito, um `PUBLIC_MEDIA_BASE_URL` antigo num `.env` do `apps/web` faria o site local e os E2E buscarem a mídia no `r2.dev` antigo.
 - Os datasets do Analytics Engine (ADR 015) passam a ser gravados na conta da Gabi: o painel do Grafana precisa de um datasource com um token de leitura dela (`observability/README.md`).
 - Documentação e guardas citam os hosts novos. O histórico (`docs/history/`, ADRs anteriores e specs) fica como está.

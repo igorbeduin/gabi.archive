@@ -2,6 +2,8 @@
 
 **Status:** proposta (28/10/2026), **pendente de aprovação do dono na publicação**; o binding entra depois da publicação (ver "Implantação") · Issue: #160 (épico de observabilidade) · Relacionadas: ADR 011 (SSR na borda lendo o R2), ADR 009 (admin e Access), ADR 010 (banco de mídia no R2) · Irmã: [ADR 011 da trama](https://github.com/igorbeduin/trama/blob/main/docs/architecture/011-observabilidade.md) (igorbeduin/trama#85)
 
+> **Atualizado pelo [ADR 020](./020-conta-e-dominio-da-gabi.md) (11/12/2026):** o beta do site passa a `*-gabi-archive.s2gabbriela.workers.dev`, e os datasets do Analytics Engine são gravados na conta da Gabi.
+
 ## Contexto
 
 O gabi.archive não tem medição contínua de desempenho: só o painel nativo da Cloudflare (requisições, erros e CPU por Worker) e o `observability.enabled` do site. O site vai ser público. A cada requisição ele lê o banco no R2 (ADR 011), e o admin grava e apaga no mesmo bucket. Para otimizar e enxergar regressões, é preciso saber o tempo por tipo de página, quantas leituras do R2 cada página faz e quanto demoram as operações do admin.

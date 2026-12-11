@@ -1,9 +1,9 @@
 import { DEFAULT_R2_MEDIA_BASE } from '@gabi/catalog';
 import { expect, R2_PUBLIC, serveR2Locally, test } from './fixtures/test';
 
-// Os E2E do site não dependem do R2 (#191): com o `r2.dev` fora do ar ou lento, a mídia vem dos
+// Os E2E do site não dependem do R2 (#191): com o bucket fora do ar ou lento, a mídia vem dos
 // arquivos locais do `fixtures/test.ts`. Os testes provam o `test` que toda spec usa, a queda e o
-// atraso do r2.dev, e que os `@r2-media` continuam no R2 real.
+// atraso do bucket, e que os `@r2-media` continuam no R2 real.
 
 /** Uma peça das Colagens no bucket (266×257 no R2; a fixture local é 8×8). */
 const PIECE = `${DEFAULT_R2_MEDIA_BASE}/colagens/colagem-05.png`;
@@ -23,8 +23,8 @@ async function naturalWidth(page: import('@playwright/test').Page, src: string):
   );
 }
 
-test.describe('E2E sem depender do r2.dev (#191)', () => {
-  test('o test de toda spec responde a mídia do r2.dev com o arquivo local', async ({ page }) => {
+test.describe('E2E sem depender do bucket de mídia (#191)', () => {
+  test('o test de toda spec responde a mídia do bucket com o arquivo local', async ({ page }) => {
     await page.goto('/colagens');
     expect(await naturalWidth(page, PIECE)).toBe(FIXTURE_WIDTH);
   });
@@ -34,13 +34,13 @@ test.describe('E2E sem depender do r2.dev (#191)', () => {
     expect(await naturalWidth(page, PIECE)).toBeGreaterThan(FIXTURE_WIDTH);
   });
 
-  test('com o r2.dev fora do ar, /colagens carrega com a mídia local', async ({
+  test('com o bucket fora do ar, /colagens carrega com a mídia local', async ({
     browser,
     baseURL,
   }) => {
     const context = await browser.newContext({ locale: 'pt-BR', baseURL });
     const reached: string[] = [];
-    // Queda simulada: tudo que for para o r2.dev é abortado…
+    // Queda simulada: tudo que for para o bucket é abortado…
     await context.route(R2_PUBLIC, (route) => {
       reached.push(route.request().url());
       return route.abort('internetdisconnected');
@@ -60,7 +60,7 @@ test.describe('E2E sem depender do r2.dev (#191)', () => {
     await context.close();
   });
 
-  test('controle: sem a mídia local, o r2.dev lento segura o load', async ({
+  test('controle: sem a mídia local, o bucket lento segura o load', async ({
     browser,
     baseURL,
   }) => {

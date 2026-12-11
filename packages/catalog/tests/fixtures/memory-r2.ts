@@ -70,9 +70,23 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
      * como o undici fez no ensaio da #683 (#828).
      */
     dropConnection: new Map<string, number>(),
+    /** Quantas vezes o corpo de cada chamada (mesmo formato) é cortado no meio, depois de alguns bytes. */
+    dropBody: new Map<string, number>(),
     /** Quantas vezes cada chamada (mesmo formato) responde 503 antes de responder de verdade. */
     serverError: new Map<string, number>(),
   };
+
+  /** O mesmo status e cabeçalhos, mas o corpo cai com `terminated` depois do primeiro byte. */
+  async function cutBody(response: Response): Promise<Response> {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 1));
+        controller.error(new TypeError('terminated'));
+      },
+    });
+    return new Response(stream, { status: response.status, headers: response.headers });
+  }
 
   /** Gasta uma das falhas programadas para a chamada; `true` se ainda havia uma. */
   function takeFault(counts: Map<string, number>, call: string): boolean {
@@ -277,7 +291,12 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     if (key === null) {
       return method === 'GET' ? list(account, name, url.searchParams) : failure(405, method);
     }
-    return serveObject({ account, name, key }, method, headers, body);
+    return withBodyFault(call, await serveObject({ account, name, key }, method, headers, body));
+  }
+
+  /** Corta o corpo quando há um `dropBody` programado para a chamada. */
+  function withBodyFault(call: string, response: Response): Response | Promise<Response> {
+    return takeFault(faults.dropBody, call) ? cutBody(response) : response;
   }
 
   async function fetchImpl(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {

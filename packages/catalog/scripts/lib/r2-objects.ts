@@ -69,49 +69,86 @@ export const retryPolicy = {
   attempts: 3,
   /** Espera antes da 2ª e da 3ª tentativa. */
   delaysMs: [2_000, 8_000],
-  /** Teto por requisição, com o corpo: uma conexão parada falha e é repetida (vídeo de ~52 MB). */
-  timeoutMs: 300_000,
+  /**
+   * Teto de cada requisição, com o corpo: uma base mais o tempo do objeto a uma velocidade mínima.
+   * Um objeto pequeno parado falha em ~1 min; o vídeo de ~52 MB tem uns 17 min, para caber numa
+   * rede fraca com 4 envios ao mesmo tempo. Sem o tamanho (a lista), vale só a base.
+   */
+  baseTimeoutMs: 60_000,
+  minBytesPerSecond: 50_000,
 };
 
-/** Status que valem outra tentativa. */
+function timeoutFor(bytes: number | undefined): number {
+  const transfer = bytes === undefined ? 0 : (bytes / retryPolicy.minBytesPerSecond) * 1000;
+  return retryPolicy.baseTimeoutMs + Math.ceil(transfer);
+}
+
+/** Um 429 ou 5xx: vale outra tentativa. */
 class RetryableStatus extends Error {}
 
-function isNetworkFailure(error: unknown): boolean {
+/**
+ * Só as falhas do undici que são da rede: "terminated" (a conexão caiu no corpo) e "fetch failed"
+ * (não conectou), menos o redirecionamento recusado. Outro TypeError (cabeçalho inválido, erro de
+ * código) para na hora: a mensagem de um cabeçalho inválido traz o valor dele, o token.
+ */
+function isUndiciNetworkError(error: TypeError): boolean {
+  const cause = (error as { cause?: { message?: unknown } }).cause;
+  if (error.message === 'terminated') {
+    return true;
+  }
+  return error.message === 'fetch failed' && cause?.message !== 'unexpected redirect';
+}
+
+function isRetryable(error: unknown): boolean {
   if (error instanceof RetryableStatus) {
     return true;
   }
-  // O undici rejeita com TypeError ("fetch failed", "terminated"); o tempo esgotado do
-  // AbortSignal vem como DOMException TimeoutError (ou AbortError).
   if (error instanceof TypeError) {
-    return true;
+    return isUndiciNetworkError(error);
   }
-  const name = (error as { name?: unknown } | null)?.name;
-  return name === 'TimeoutError' || name === 'AbortError';
+  // O tempo esgotado do AbortSignal vem como DOMException TimeoutError.
+  return (error as { name?: unknown } | null)?.name === 'TimeoutError';
 }
 
-function failIfRetryableStatus(res: Response, label: string): void {
+/** A mensagem e, quando há, o código ou a mensagem da causa (`other side closed`, `ENOTFOUND`). */
+function describeFailure(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  const cause = error.cause as { code?: unknown; message?: unknown } | undefined;
+  const detail = cause?.code ?? cause?.message;
+  return typeof detail === 'string' && detail !== ''
+    ? `${error.message}: ${detail}`
+    : error.message;
+}
+
+function failIfRetryableStatus(res: Response): void {
   if (res.status === 429 || res.status >= 500) {
-    throw new RetryableStatus(`${label}: HTTP ${res.status}`);
+    throw new RetryableStatus(`HTTP ${res.status}`);
   }
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Roda `attempt` (que faz o fetch e lê o corpo inteiro) com nova tentativa em falha de rede. */
+/**
+ * Roda `attempt` (que faz o fetch e lê o corpo inteiro) com nova tentativa em falha de rede, 429
+ * ou 5xx. `bytes` é o tamanho esperado, para o teto de tempo.
+ */
 async function withRetry<T>(
   label: string,
+  bytes: number | undefined,
   attempt: (signal: AbortSignal) => Promise<T>
 ): Promise<T> {
   for (let tryNumber = 1; ; tryNumber += 1) {
     try {
-      return await attempt(AbortSignal.timeout(retryPolicy.timeoutMs));
+      return await attempt(AbortSignal.timeout(timeoutFor(bytes)));
     } catch (error) {
-      if (!isNetworkFailure(error)) {
+      if (!isRetryable(error)) {
         throw error;
       }
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = describeFailure(error);
       if (tryNumber >= retryPolicy.attempts) {
-        throw new Error(`${label}: falha de rede em ${tryNumber} tentativas (${reason})`);
+        throw new Error(`${label}: falhou em ${tryNumber} tentativas (${reason})`);
       }
       console.warn(
         `${label}: ${reason}; tentando de novo (${tryNumber + 1}/${retryPolicy.attempts})…`
@@ -187,9 +224,9 @@ async function fetchPage(endpoint: R2Endpoint, params: Record<string, string>): 
   }
   // Sem seguir redirecionamento: o token nunca vai a outro host.
   const label = `List Objects de ${describe(endpoint)}`;
-  const { res, text } = await withRetry(label, async (signal) => {
+  const { res, text } = await withRetry(label, undefined, async (signal) => {
     const res = await fetch(url, { headers: authHeaders(endpoint), redirect: 'error', signal });
-    failIfRetryableStatus(res, label);
+    failIfRetryableStatus(res);
     return { res, text: await res.text() };
   });
   let body: unknown;
@@ -333,15 +370,20 @@ export type FetchedObject = {
   cacheControl: string | null;
 };
 
-export async function getObject(endpoint: R2Endpoint, key: string): Promise<FetchedObject> {
+/** `size` (da lista ou do manifesto) só dá o teto de tempo; quem confere os bytes é quem chama. */
+export async function getObject(
+  endpoint: R2Endpoint,
+  key: string,
+  size?: number
+): Promise<FetchedObject> {
   const label = `Get Object ${JSON.stringify(key)} de ${describe(endpoint)}`;
-  return withRetry(label, async (signal) => {
+  return withRetry(label, size, async (signal) => {
     const res = await fetch(objectUrl(endpoint, key), {
       headers: authHeaders(endpoint),
       redirect: 'error',
       signal,
     });
-    failIfRetryableStatus(res, label);
+    failIfRetryableStatus(res);
     if (!res.ok) {
       throw new Error(`${label}: HTTP ${res.status}`);
     }
@@ -383,7 +425,7 @@ export async function putObjectExact(
   }
   // Regravar os mesmos bytes e cabeçalhos é idempotente: repetir o PUT é seguro.
   const label = `PUT ${JSON.stringify(key)} em ${describe(endpoint)}`;
-  await withRetry(label, async (signal) => {
+  await withRetry(label, body.byteLength, async (signal) => {
     const res = await fetch(objectUrl(endpoint, key), {
       method: 'PUT',
       headers,
@@ -391,7 +433,7 @@ export async function putObjectExact(
       redirect: 'error',
       signal,
     });
-    failIfRetryableStatus(res, label);
+    failIfRetryableStatus(res);
     if (!res.ok) {
       throw new Error(`${label}: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
     }

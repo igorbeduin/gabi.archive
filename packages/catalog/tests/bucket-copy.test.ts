@@ -453,7 +453,8 @@ describe('rede (#828)', () => {
   it('a dropped connection or a 503 is retried, and the backup comes out the same', async () => {
     seedSource();
     const key = 'archive/peca-001.jpg';
-    r2.faults.dropConnection.set(getKey('origem', SOURCE.bucket, key), 2);
+    r2.faults.dropConnection.set(getKey('origem', SOURCE.bucket, key), 1);
+    r2.faults.dropBody.set(getKey('origem', SOURCE.bucket, key), 1);
     r2.faults.serverError.set(`GET origem/${SOURCE.bucket}`, 1);
 
     const manifest = await backupBucket(SOURCE, backupDir, quiet);
@@ -474,7 +475,7 @@ describe('rede (#828)', () => {
     await backupBucket(SOURCE, backupDir, quiet);
     const manifest = await loadBackup(backupDir);
     r2.faults.dropConnection.set(`PUT destino/${DEST.bucket}/catalogs/db.json`, 1);
-    r2.faults.dropConnection.set(getKey('destino', DEST.bucket, 'archive/peca-002.jpg'), 1);
+    r2.faults.dropBody.set(getKey('destino', DEST.bucket, 'archive/peca-002.jpg'), 1);
 
     const { written } = await copyToDestination(backupDir, manifest, DEST, {
       push: true,
@@ -490,8 +491,14 @@ describe('rede (#828)', () => {
     seedSource();
     r2.faults.dropConnection.set(getKey('origem', SOURCE.bucket, 'catalogs/db.json'), 3);
     await expect(backupBucket(SOURCE, backupDir, quiet)).rejects.toThrow(
-      /Get Object "catalogs\/db\.json" .*falha de rede em 3 tentativas \(terminated\)/
+      /Get Object "catalogs\/db\.json" .*falhou em 3 tentativas \(terminated\)/
     );
+  });
+
+  it('never retries a header the fetch refuses, nor repeats the token in a warning', async () => {
+    const broken = { ...SOURCE, token: 'token-\norigem' };
+    await expect(listAllObjects(broken)).rejects.toThrow(TypeError);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it('never retries a 403 nor a checksum mismatch', async () => {

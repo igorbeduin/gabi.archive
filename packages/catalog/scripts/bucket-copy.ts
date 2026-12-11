@@ -54,6 +54,15 @@ function endpointFromEnv(side: 'SRC' | 'DST'): R2Endpoint {
   if (missing.length > 0) {
     throw new Error(`faltam no ambiente: ${missing.join(', ')}`);
   }
+  // Espaço ou caractere de controle no meio (um colar quebrado) faria o fetch recusar o cabeçalho
+  // com o valor dele na mensagem de erro, o token no terminal (#828). A mensagem não ecoa o valor.
+  const unsafe = [...endpoint.token].some((char) => {
+    const code = char.charCodeAt(0);
+    return code <= 0x20 || code === 0x7f;
+  });
+  if (unsafe) {
+    throw new Error(`R2_${side}_TOKEN tem espaço ou caractere de controle: cole o token de novo`);
+  }
   return endpoint;
 }
 

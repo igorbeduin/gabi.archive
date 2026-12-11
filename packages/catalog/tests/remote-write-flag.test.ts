@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -244,6 +245,43 @@ const WRITERS: {
     },
   },
 ];
+
+describe('db:bucket-copy: guardas da CLI (#681)', { timeout: CLI_TIMEOUT }, () => {
+  const dst = {
+    R2_DST_ACCOUNT_ID: 'conta-de-teste',
+    R2_DST_BUCKET: BUCKET,
+    R2_DST_TOKEN: 'token-de-teste',
+  };
+  const src = { R2_SRC_ACCOUNT_ID: 'origem', R2_SRC_BUCKET: BUCKET, R2_SRC_TOKEN: 'token-src' };
+
+  it.each([
+    ['without --to', []],
+    ['with a --to that is not the destination', [`--to=outra-conta/${BUCKET}`]],
+  ])('refuses --push %s, before any call', async (_case, extra) => {
+    const { status, out, calls } = await run(
+      'bucket-copy.ts',
+      ['copy', `--from=${bucketBackup}`, '--push', ...extra],
+      'rest',
+      dst
+    );
+    expect(status, out).toBe(1);
+    expect(out).toMatch(/confirme o destino/);
+    expect(calls, out).toEqual([]);
+  });
+
+  it('refuses a backup folder inside the repository, also through a symlink', async () => {
+    const inside = path.join(PACKAGE_DIR, 'tests', 'nao-criar-backup');
+    const link = path.join(work, 'link-para-o-pacote');
+    symlinkSync(PACKAGE_DIR, link);
+    for (const out of [inside, path.join(link, 'nao-criar-backup')]) {
+      const result = await run('bucket-copy.ts', ['backup', `--out=${out}`], 'rest', src);
+      expect(result.status, result.out).toBe(1);
+      expect(result.out).toMatch(/backup dentro do repositório/);
+      expect(result.calls).toEqual([]);
+      expect(existsSync(inside)).toBe(false);
+    }
+  });
+});
 
 describe.each(['wrangler', 'rest'] as const)('transporte %s', (transport) => {
   const writers = WRITERS.filter((writer) => transport === 'rest' || !writer.restOnly);

@@ -68,12 +68,12 @@ function stringMap(value: unknown, field: string, key: string): Record<string, s
     return {};
   }
   if (!isRecord(value)) {
-    throw new Error(`${field} de "${key}" não é um objeto`);
+    throw new Error(`${field} de ${JSON.stringify(key)} não é um objeto`);
   }
   const out: Record<string, string> = {};
   for (const [name, entry] of Object.entries(value)) {
     if (typeof entry !== 'string') {
-      throw new Error(`${field}.${name} de "${key}" não é texto`);
+      throw new Error(`${field}.${name} de ${JSON.stringify(key)} não é texto`);
     }
     out[name] = entry;
   }
@@ -90,18 +90,18 @@ export function parseListedObject(raw: unknown): ListedObject {
     throw new Error('item da lista sem "key"');
   }
   if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
-    throw new Error(`"size" inválido em "${key}"`);
+    throw new Error(`"size" inválido em ${JSON.stringify(key)}`);
   }
   if (typeof etag !== 'string' || etag === '') {
-    throw new Error(`"etag" ausente em "${key}"`);
+    throw new Error(`"etag" ausente em ${JSON.stringify(key)}`);
   }
   const storageClass = raw.storage_class ?? 'Standard';
   if (typeof storageClass !== 'string') {
-    throw new Error(`"storage_class" inválido em "${key}"`);
+    throw new Error(`"storage_class" inválido em ${JSON.stringify(key)}`);
   }
   const ssec = raw.ssec ?? false;
   if (typeof ssec !== 'boolean') {
-    throw new Error(`"ssec" inválido em "${key}"`);
+    throw new Error(`"ssec" inválido em ${JSON.stringify(key)}`);
   }
   return {
     key,
@@ -149,7 +149,9 @@ async function fetchPage(endpoint: R2Endpoint, params: Record<string, string>): 
 function collect(seen: Map<string, ListedObject>, page: Page, endpoint: R2Endpoint): void {
   for (const object of page.objects) {
     if (seen.has(object.key)) {
-      throw new Error(`List Objects de ${describe(endpoint)}: "${object.key}" veio duas vezes`);
+      throw new Error(
+        `List Objects de ${describe(endpoint)}: ${JSON.stringify(object.key)} veio duas vezes`
+      );
     }
     seen.set(object.key, object);
   }
@@ -270,7 +272,9 @@ export async function getObject(endpoint: R2Endpoint, key: string): Promise<Fetc
     redirect: 'error',
   });
   if (!res.ok) {
-    throw new Error(`Get Object "${key}" de ${describe(endpoint)}: HTTP ${res.status}`);
+    throw new Error(
+      `Get Object ${JSON.stringify(key)} de ${describe(endpoint)}: HTTP ${res.status}`
+    );
   }
   return {
     bytes: new Uint8Array(await res.arrayBuffer()),
@@ -311,7 +315,7 @@ export async function putObjectExact(
   });
   if (!res.ok) {
     throw new Error(
-      `PUT "${key}" em ${describe(endpoint)}: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`
+      `PUT ${JSON.stringify(key)} em ${describe(endpoint)}: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`
     );
   }
 }

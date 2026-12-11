@@ -383,13 +383,16 @@ export function assertDistinctEndpoints(manifest: BackupManifest, destination: R
 
 export type CopyResult = { plan: CopyPlan; written: string[] };
 
+const CLOCK_MARGIN_MS = 5 * 60_000;
+
 /**
  * Objetos que o destino gravou depois do início do backup: edição feita no painel novo depois dele.
  * Regravá-los com o backup apagaria esse trabalho (invariante 3). Falha fechada: sem data legível
  * do destino (ou do backup), não dá para saber, e o objeto entra na lista como se fosse mais novo.
  */
 export function newerInDestination(plan: CopyPlan, manifest: BackupManifest): string[] {
-  const backupStart = Date.parse(manifest.startedAt);
+  // A margem cobre um relógio adiantado na máquina do dono: o `last_modified` vem do R2.
+  const backupStart = Date.parse(manifest.startedAt) - CLOCK_MARGIN_MS;
   return plan.changed
     .filter((item) => {
       const modified =

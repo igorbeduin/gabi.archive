@@ -276,6 +276,32 @@ describe('copy', () => {
     expect(written).toEqual(['catalogs/db.json']);
   });
 
+  it.each([
+    [
+      'without last_modified',
+      () => {
+        r2.faults.omitLastModified = true;
+      },
+    ],
+    [
+      'with an unreadable last_modified',
+      () => {
+        r2.put('destino', DEST.bucket, 'archive/peca-001.jpg', bytes('outra'), MEDIA, {
+          lastModified: 'ontem',
+        });
+      },
+    ],
+  ])('fails closed when a changed destination object comes %s', async (_case, setup) => {
+    const old = { lastModified: '2026-01-01T00:00:00.000Z' };
+    r2.put('destino', DEST.bucket, 'archive/peca-001.jpg', bytes('outra'), MEDIA, old);
+    const manifest = await backup();
+    setup();
+    await expect(
+      copyToDestination(backupDir, manifest, DEST, { push: true, log: quiet })
+    ).rejects.toThrow(/sem data legível[\s\S]*"archive\/peca-001.jpg"/);
+    expect(writes()).toEqual([]);
+  });
+
   it('refuses to copy onto the source bucket itself', async () => {
     const manifest = await backup();
     const self = { ...SOURCE };

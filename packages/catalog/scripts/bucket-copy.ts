@@ -18,6 +18,7 @@
  * objeto que o destino gravou depois do backup (edição no painel novo), salvo com
  * `--allow-overwrite-newer`. Nada é apagado, em nenhum dos dois lados.
  */
+import { realpathSync } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,7 @@ import {
 import type { R2Endpoint } from './lib/r2-objects.ts';
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REPO_ROOT = path.resolve(PACKAGE_DIR, '..', '..');
+const REPO_ROOT = realPathOf(path.resolve(PACKAGE_DIR, '..', '..'));
 /** Fora do git (`.gitignore`): o backup tem a mídia inteira do bucket. */
 const BACKUP_ROOT = path.join(PACKAGE_DIR, '.bucket-backup');
 
@@ -76,13 +77,32 @@ async function assertEmptyDir(dir: string): Promise<void> {
   }
 }
 
+/** O caminho real (links simbólicos resolvidos) do ancestral mais próximo que existe. */
+function realPathOf(target: string): string {
+  let existing = target;
+  const rest: string[] = [];
+  while (true) {
+    try {
+      return path.join(realpathSync(existing), ...rest);
+    } catch {
+      const parent = path.dirname(existing);
+      if (parent === existing) {
+        return target;
+      }
+      rest.unshift(path.basename(existing));
+      existing = parent;
+    }
+  }
+}
+
 /**
  * O backup tem a mídia inteira: dentro do repositório, só na pasta ignorada pelo git, para um
  * `git add -A` nunca o levar a um commit.
  */
-function assertBackupOutside(out: string): void {
+function assertBackupOutside(requested: string): void {
+  const out = realPathOf(requested);
   const inside = (dir: string) => out === dir || out.startsWith(dir + path.sep);
-  if (inside(REPO_ROOT) && !inside(BACKUP_ROOT)) {
+  if (inside(REPO_ROOT) && !inside(realPathOf(BACKUP_ROOT))) {
     throw new Error(`backup dentro do repositório só em ${BACKUP_ROOT} (fora do git): ${out}`);
   }
 }

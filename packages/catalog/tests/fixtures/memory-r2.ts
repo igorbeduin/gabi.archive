@@ -57,6 +57,8 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     afterList: null as null | ((listCall: number) => void),
     /** A URL pública não manda CORS. */
     noCors: false,
+    /** A lista vem sem `last_modified`. */
+    omitLastModified: false,
     /** A lista vem sem `http_metadata` (como se a API não o devolvesse). */
     omitHttpMetadata: false,
     /** Chaves cujo Get Object manda um `Cache-Control` diferente do da lista. */
@@ -114,7 +116,7 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
         key,
         size: object.bytes.byteLength,
         etag: md5(object.bytes),
-        last_modified: object.lastModified,
+        ...(faults.omitLastModified ? {} : { last_modified: object.lastModified }),
         ...(faults.omitHttpMetadata ? {} : { http_metadata: object.httpMetadata }),
         custom_metadata: object.customMetadata,
         storage_class: object.storageClass,

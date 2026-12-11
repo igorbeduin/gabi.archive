@@ -385,15 +385,17 @@ export type CopyResult = { plan: CopyPlan; written: string[] };
 
 /**
  * Objetos que o destino gravou depois do início do backup: edição feita no painel novo depois dele.
- * Regravá-los com o backup apagaria esse trabalho (invariante 3).
+ * Regravá-los com o backup apagaria esse trabalho (invariante 3). Falha fechada: sem data legível
+ * do destino (ou do backup), não dá para saber, e o objeto entra na lista como se fosse mais novo.
  */
 export function newerInDestination(plan: CopyPlan, manifest: BackupManifest): string[] {
   const backupStart = Date.parse(manifest.startedAt);
   return plan.changed
-    .filter(
-      (item) =>
-        item.destinationModified !== null && Date.parse(item.destinationModified) > backupStart
-    )
+    .filter((item) => {
+      const modified =
+        item.destinationModified === null ? Number.NaN : Date.parse(item.destinationModified);
+      return !Number.isFinite(backupStart) || !Number.isFinite(modified) || modified > backupStart;
+    })
     .map((item) => item.key);
 }
 
@@ -426,7 +428,7 @@ export async function copyToDestination(
   const newer = newerInDestination(plan, manifest);
   if (newer.length > 0 && !options.overwriteNewer) {
     throw new Error(
-      `o destino tem objetos gravados depois do backup, e a cópia os regravaria com a versão antiga (nada foi gravado):\n  ${newer
+      `o destino tem objetos gravados depois do backup (ou sem data legível), e a cópia os regravaria com a versão antiga (nada foi gravado):\n  ${newer
         .slice(0, 50)
         .map((key) => JSON.stringify(key))
         .join('\n  ')}`

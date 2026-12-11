@@ -599,7 +599,21 @@ describe('/work-next-issue (#103)', () => {
     assert.match(block, /\*\*Só a #681\*\*/);
     assert.match(block, /Nenhuma outra issue e nenhum outro dado externo entram nela/);
     // Extensão do dono (11/12/2026): só a página Upload Object, só para o PUT da cópia (#829).
-    assert.match(block, /a página Upload Object, só para a correção do PUT da cópia \(#829/);
+    assert.match(block, /as páginas List Objects e Get Object da referência/);
+    assert.match(
+      block,
+      /a página Upload Object \(`methods\/put`\), só para a correção do PUT da cópia \(#829/
+    );
+    assert.match(block, /essas três páginas/);
+    // Nenhuma outra página da API entra por extensão silenciosa.
+    assert.doesNotMatch(
+      block,
+      /Delete Objects?|Copy Object|Multipart|Head Object|Temporary Access|S3/
+    );
+    assert.match(
+      agents,
+      /\(List e Get Object; Upload Object por extensão do dono no mesmo dia, só para o PUT da cópia, #829\)/
+    );
     assert.match(block, /\*\*lido pelo agente\*\*, nunca como conferido/);
     assert.match(block, /relê cada objeto do destino e compara bytes \(sha256\)/);
     assert.match(block, /\*\*Até a #685\*\*/);

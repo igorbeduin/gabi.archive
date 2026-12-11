@@ -66,6 +66,13 @@ const SITE_SPARKLES = /site-sparkles\.spec\.ts$/;
  */
 const MEDIA_COPIES = /media-copies\.spec\.ts$/;
 
+/**
+ * Acervo com a mídia real do R2 (#821): os `@r2-media` do Acervo baixam a mídia do bucket, e as chaves
+ * do fixture do git não existem mais nele. A spec liga no servidor do fixture o `archive.manifest.json`
+ * real do bucket. Projeto à parte, em série, depois do `media-copies`.
+ */
+const R2_ARCHIVE = /r2-archive-images\.spec\.ts$/;
+
 /** Os projetos em série que trocam o fixture, na ordem; todos os outros dependem deles. */
 const FIXTURE_SWITCH_PROJECTS = [
   'contato-variants',
@@ -73,6 +80,7 @@ const FIXTURE_SWITCH_PROJECTS = [
   'site-colors',
   'site-sparkles',
   'media-copies',
+  'r2-archive',
 ];
 
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
@@ -111,6 +119,13 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
     use: { ...devices['Desktop Chrome'] },
   },
   {
+    name: 'r2-archive',
+    testMatch: R2_ARCHIVE,
+    fullyParallel: false,
+    dependencies: ['media-copies'],
+    use: { ...devices['Desktop Chrome'] },
+  },
+  {
     name: 'chromium',
     use: { ...devices['Desktop Chrome'] },
   },
@@ -145,6 +160,7 @@ for (const project of projects) {
       SITE_COLORS,
       SITE_SPARKLES,
       MEDIA_COPIES,
+      R2_ARCHIVE,
     ];
     project.dependencies = FIXTURE_SWITCH_PROJECTS;
   }

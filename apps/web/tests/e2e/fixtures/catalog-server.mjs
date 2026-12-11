@@ -7,7 +7,8 @@
 // documento inválido do `invalid-document.mjs` (#742), que só o projeto `db-invalid-pages` liga, e
 // as cores do `site-colors.mjs` (#748), que só o projeto `site-colors` liga, e os brilhinhos do
 // `site-sparkles.mjs` (#770), que só o projeto `site-sparkles` liga, e as cópias menores do
-// `media-copies.mjs` (#696), que só o projeto `media-copies` liga.
+// `media-copies.mjs` (#696), que só o projeto `media-copies` liga, e o Acervo real do
+// `live-archive.mjs` (#821), que só o projeto `r2-archive` liga.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize, sep } from 'node:path';
@@ -28,6 +29,7 @@ import {
   INVALID_DOCUMENT_PATH,
   invalidDocument,
 } from './invalid-document.mjs';
+import { fetchLiveArchive, LIVE_ARCHIVE_PATH } from './live-archive.mjs';
 import { MEDIA_COPIES_PATH, withMediaCopies } from './media-copies.mjs';
 import { SITE_COLORS_PATH, withSiteColors } from './site-colors.mjs';
 import { SITE_SPARKLES_PATH, withSiteSparkles } from './site-sparkles.mjs';
@@ -54,6 +56,12 @@ let siteSparkles = null;
 /** Cópias menores nos manifestos do Acervo e das colagens (#696, `media-copies.mjs`). */
 let mediaCopies = false;
 
+/**
+ * O `archive.manifest.json` real do bucket (#821, `live-archive.mjs`), baixado quando a troca liga;
+ * `null` = o fixture.
+ */
+let liveArchive = null;
+
 /** Os manifestos que ganham cópias menores (#696). */
 const COPIED_MANIFESTS = ['archive.manifest.json', 'colagens.manifest.json'];
 
@@ -64,6 +72,7 @@ const FIXTURE_SWITCHES = new Map([
   [SITE_COLORS_PATH, switchSiteColors],
   [SITE_SPARKLES_PATH, switchSiteSparkles],
   [MEDIA_COPIES_PATH, switchMediaCopies],
+  [LIVE_ARCHIVE_PATH, switchLiveArchive],
 ]);
 
 createServer(async (req, res) => {
@@ -109,10 +118,13 @@ createServer(async (req, res) => {
 
 /**
  * O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa,
- * o documento inválido da vez (#742) estragado e os manifestos com as cópias menores, se ligadas
- * (#696).
+ * o documento inválido da vez (#742) estragado, os manifestos com as cópias menores, se ligadas
+ * (#696), e o Acervo real no lugar do fixture, se ligado (#821).
  */
 function documentBody(documentPath, raw) {
+  if (liveArchive !== null && documentPath === 'archive.manifest.json') {
+    return liveArchive;
+  }
   if (documentPath === invalidDocumentPath) {
     return JSON.stringify(invalidDocument(documentPath, JSON.parse(raw.toString('utf8'))));
   }
@@ -225,6 +237,30 @@ function switchMediaCopies(params, res) {
   }
   mediaCopies = on === '1';
   res.writeHead(204).end();
+}
+
+/**
+ * `?on=1` baixa o manifesto real do Acervo e passa a servi-lo (204; 502 se o bucket não responde);
+ * sem `on`, volta ao fixture. O download é na troca, não a cada página: o teste vê um Acervo só.
+ */
+async function switchLiveArchive(params, res) {
+  const on = params.get('on');
+  if (on !== null && on !== '1') {
+    res.writeHead(400).end();
+    return;
+  }
+  if (on === null) {
+    liveArchive = null;
+    res.writeHead(204).end();
+    return;
+  }
+  try {
+    liveArchive = JSON.stringify(await fetchLiveArchive());
+    res.writeHead(204).end();
+  } catch (error) {
+    liveArchive = null;
+    res.writeHead(502, { 'content-type': 'text/plain' }).end(String(error));
+  }
 }
 
 function withContacts(site, { count, siteLabel, instagrams, labels, email }) {

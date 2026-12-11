@@ -55,7 +55,7 @@ export R2_DST_ACCOUNT_ID=a33275b2ad5d7e84c10312721f51919d R2_DST_BUCKET=gabi-arc
 read -rs -p 'Token da origem: ' R2_SRC_TOKEN && export R2_SRC_TOKEN && echo
 ```
 
-E antes do passo 3 (simulação), o do destino:
+E antes do primeiro `copy` (o passo 3 do ensaio e da virada), o do destino:
 
 ```bash
 read -rs -p 'Token do destino: ' R2_DST_TOKEN && export R2_DST_TOKEN && echo

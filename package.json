@@ -36,6 +36,7 @@
     "db:check": "npm run db:check -w @gabi/catalog --",
     "db:migrate-locales": "npm run db:migrate-locales -w @gabi/catalog --",
     "db:copies": "npm run db:copies -w @gabi/catalog --",
+    "db:bucket-copy": "npm run db:bucket-copy -w @gabi/catalog --",
     "catalogs:check": "npm run db:check -w @gabi/catalog --",
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "git config core.hooksPath .githooks || true",

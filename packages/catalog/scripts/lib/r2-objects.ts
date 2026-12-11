@@ -1,0 +1,284 @@
+/**
+ * Leitura e escrita de objetos do R2 pela API REST da Cloudflare, para a cópia do bucket entre
+ * contas (#681). Cada lado tem o próprio token (`R2Endpoint`), e nada aqui lê o
+ * `CLOUDFLARE_API_TOKEN` do ambiente: quem chama diz qual conta é qual.
+ *
+ * Os campos vêm das páginas List Objects e Get Object da referência da API da Cloudflare, **lidas
+ * pelo agente** em 11/12/2026 (exceção temporária da regra de fontes externas, só na #681,
+ * `docs/agents/issue-tracker.md`). Por isso a leitura é desconfiada: uma resposta fora do formato
+ * esperado termina com erro em vez de virar um objeto pela metade, e a lista é lida de dois jeitos
+ * (`cursor` e `start_after`), que têm de dar o mesmo resultado. A prova final de que a cópia está
+ * certa não depende desta leitura: o `verify` relê cada objeto e compara os bytes com o backup.
+ *
+ * Não existe função de apagar aqui: a cópia nunca apaga nada, em nenhum dos dois lados.
+ */
+
+const API = 'https://api.cloudflare.com/client/v4';
+
+/** Uma conta, um bucket e o token daquele lado. */
+export type R2Endpoint = { accountId: string; bucket: string; token: string };
+
+/** Metadados HTTP de um objeto, como o List Objects os devolve (`contentType`, `cacheControl`…). */
+export type HttpMetadata = Record<string, string>;
+
+export type ListedObject = {
+  key: string;
+  size: number;
+  /** O hex cru, sem aspas (a página diz que a lista não as põe; tiramos se vierem). */
+  etag: string;
+  lastModified: string | null;
+  httpMetadata: HttpMetadata;
+  customMetadata: Record<string, string>;
+  storageClass: string;
+  ssec: boolean;
+};
+
+/** Teto da paginação: bem acima de qualquer bucket do projeto (271 objetos em 01/12/2026). */
+const MAX_PAGES = 10_000;
+
+function bucketUrl(endpoint: R2Endpoint): string {
+  return `${API}/accounts/${encodeURIComponent(endpoint.accountId)}/r2/buckets/${encodeURIComponent(endpoint.bucket)}/objects`;
+}
+
+/** A barra da chave vai literal; o resto, codificado (página Get Object). Igual ao `r2.ts`. */
+export function objectUrl(endpoint: R2Endpoint, key: string): string {
+  return `${bucketUrl(endpoint)}/${key.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+function authHeaders(endpoint: R2Endpoint): Record<string, string> {
+  return { Authorization: `Bearer ${endpoint.token}` };
+}
+
+function describe(endpoint: R2Endpoint): string {
+  return `${endpoint.bucket} (conta ${endpoint.accountId})`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Um mapa de strings, ou erro: um valor que não é string não pode ser copiado sem perda. */
+function stringMap(value: unknown, field: string, key: string): Record<string, string> {
+  if (value === undefined || value === null) {
+    return {};
+  }
+  if (!isRecord(value)) {
+    throw new Error(`${field} de "${key}" não é um objeto`);
+  }
+  const out: Record<string, string> = {};
+  for (const [name, entry] of Object.entries(value)) {
+    if (typeof entry !== 'string') {
+      throw new Error(`${field}.${name} de "${key}" não é texto`);
+    }
+    out[name] = entry;
+  }
+  return out;
+}
+
+/** Um item do `result` do List Objects, validado. Exportado para os testes. */
+export function parseListedObject(raw: unknown): ListedObject {
+  if (!isRecord(raw)) {
+    throw new Error('item da lista não é um objeto');
+  }
+  const { key, size, etag } = raw;
+  if (typeof key !== 'string' || key === '') {
+    throw new Error('item da lista sem "key"');
+  }
+  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
+    throw new Error(`"size" inválido em "${key}"`);
+  }
+  if (typeof etag !== 'string' || etag === '') {
+    throw new Error(`"etag" ausente em "${key}"`);
+  }
+  const storageClass = raw.storage_class ?? 'Standard';
+  if (typeof storageClass !== 'string') {
+    throw new Error(`"storage_class" inválido em "${key}"`);
+  }
+  const ssec = raw.ssec ?? false;
+  if (typeof ssec !== 'boolean') {
+    throw new Error(`"ssec" inválido em "${key}"`);
+  }
+  return {
+    key,
+    size,
+    etag: etag.replace(/^"|"$/g, ''),
+    lastModified: typeof raw.last_modified === 'string' ? raw.last_modified : null,
+    httpMetadata: stringMap(raw.http_metadata, 'http_metadata', key),
+    customMetadata: stringMap(raw.custom_metadata, 'custom_metadata', key),
+    storageClass,
+    ssec,
+  };
+}
+
+type Page = { objects: ListedObject[]; truncated: boolean; cursor: string | null };
+
+async function fetchPage(endpoint: R2Endpoint, params: Record<string, string>): Promise<Page> {
+  const url = new URL(bucketUrl(endpoint));
+  for (const [name, value] of Object.entries(params)) {
+    url.searchParams.set(name, value);
+  }
+  const res = await fetch(url, { headers: authHeaders(endpoint) });
+  const text = await res.text();
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Error(`List Objects de ${describe(endpoint)}: HTTP ${res.status}, resposta sem JSON`);
+  }
+  if (!res.ok || !isRecord(body) || body.success !== true) {
+    const errors = isRecord(body) ? JSON.stringify(body.errors ?? null) : '';
+    throw new Error(`List Objects de ${describe(endpoint)}: HTTP ${res.status} ${errors}`.trim());
+  }
+  if (!Array.isArray(body.result)) {
+    throw new Error(`List Objects de ${describe(endpoint)}: "result" não é uma lista`);
+  }
+  const info = isRecord(body.result_info) ? body.result_info : {};
+  return {
+    objects: body.result.map(parseListedObject),
+    truncated: info.is_truncated === true,
+    cursor: typeof info.cursor === 'string' && info.cursor !== '' ? info.cursor : null,
+  };
+}
+
+function collect(seen: Map<string, ListedObject>, page: Page, endpoint: R2Endpoint): void {
+  for (const object of page.objects) {
+    if (seen.has(object.key)) {
+      throw new Error(`List Objects de ${describe(endpoint)}: "${object.key}" veio duas vezes`);
+    }
+    seen.set(object.key, object);
+  }
+}
+
+/** Uma página cheia sem `is_truncated` é suspeita: pode ser lista cortada sem aviso. */
+function assertNotSilentlyCut(page: Page, perPage: number, endpoint: R2Endpoint): void {
+  if (!page.truncated && page.objects.length >= perPage) {
+    throw new Error(
+      `List Objects de ${describe(endpoint)}: página cheia (${perPage}) sem "is_truncated"; a lista pode estar cortada`
+    );
+  }
+}
+
+/** A lista inteira pelo `cursor`, em ordem de chave. */
+export async function listByCursor(endpoint: R2Endpoint, perPage = 1000): Promise<ListedObject[]> {
+  const seen = new Map<string, ListedObject>();
+  let cursor: string | null = null;
+  for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex += 1) {
+    const params: Record<string, string> = { per_page: String(perPage) };
+    if (cursor) {
+      params.cursor = cursor;
+    }
+    const page = await fetchPage(endpoint, params);
+    collect(seen, page, endpoint);
+    assertNotSilentlyCut(page, perPage, endpoint);
+    if (!page.truncated) {
+      return [...seen.values()].sort((a, b) => compareKeys(a.key, b.key));
+    }
+    if (!page.cursor || page.cursor === cursor) {
+      throw new Error(`List Objects de ${describe(endpoint)}: lista cortada sem cursor novo`);
+    }
+    cursor = page.cursor;
+  }
+  throw new Error(`List Objects de ${describe(endpoint)}: mais de ${MAX_PAGES} páginas`);
+}
+
+/** A lista inteira pelo `start_after` (a última chave da página anterior), em ordem de chave. */
+export async function listByStartAfter(
+  endpoint: R2Endpoint,
+  perPage = 100
+): Promise<ListedObject[]> {
+  const seen = new Map<string, ListedObject>();
+  let after: string | null = null;
+  for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex += 1) {
+    const params: Record<string, string> = { per_page: String(perPage) };
+    if (after !== null) {
+      params.start_after = after;
+    }
+    const page = await fetchPage(endpoint, params);
+    collect(seen, page, endpoint);
+    assertNotSilentlyCut(page, perPage, endpoint);
+    if (!page.truncated || page.objects.length === 0) {
+      return [...seen.values()].sort((a, b) => compareKeys(a.key, b.key));
+    }
+    const last =
+      page.objects
+        .map((object) => object.key)
+        .sort(compareKeys)
+        .at(-1) ?? null;
+    if (last === null || last === after) {
+      throw new Error(`List Objects de ${describe(endpoint)}: "start_after" não avançou`);
+    }
+    after = last;
+  }
+  throw new Error(`List Objects de ${describe(endpoint)}: mais de ${MAX_PAGES} páginas`);
+}
+
+/** Ordem de bytes da chave, a mesma do R2 (lexicográfica). */
+export function compareKeys(a: string, b: string): number {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b));
+}
+
+/**
+ * A lista do bucket, lida pelos dois caminhos de paginação. Se eles discordam em qualquer chave,
+ * tamanho ou etag, a leitura da API está errada (ou o bucket mudou no meio): erro.
+ */
+export async function listAllObjects(endpoint: R2Endpoint): Promise<ListedObject[]> {
+  const byCursor = await listByCursor(endpoint);
+  const byStartAfter = await listByStartAfter(endpoint);
+  const fingerprint = (objects: ListedObject[]) =>
+    objects.map((object) => `${object.key}\u0000${object.size}\u0000${object.etag}`).join('\n');
+  if (fingerprint(byCursor) !== fingerprint(byStartAfter)) {
+    throw new Error(
+      `List Objects de ${describe(endpoint)}: "cursor" (${byCursor.length}) e "start_after" (${byStartAfter.length}) dão listas diferentes`
+    );
+  }
+  return byCursor;
+}
+
+/** Os bytes de um objeto (Get Object). */
+export async function getObjectBytes(endpoint: R2Endpoint, key: string): Promise<Uint8Array> {
+  const res = await fetch(objectUrl(endpoint, key), { headers: authHeaders(endpoint) });
+  if (!res.ok) {
+    throw new Error(`Get Object "${key}" de ${describe(endpoint)}: HTTP ${res.status}`);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/** Os metadados que a cópia sabe gravar. Outro campo no objeto de origem: a cópia recusa. */
+export const COPYABLE_HTTP_METADATA = ['contentType', 'cacheControl'] as const;
+
+function toArrayBuffer(view: Uint8Array): ArrayBuffer {
+  return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
+}
+
+/**
+ * Grava um objeto com os mesmos cabeçalhos do `putViaRest` de `r2.ts` (`Content-Type` e
+ * `cf-r2-cache-control`), mas só os que a origem tem: sem `cacheControl` na origem, o destino
+ * também fica sem, em vez de ganhar o padrão da mídia.
+ */
+export async function putObjectExact(
+  endpoint: R2Endpoint,
+  key: string,
+  body: Uint8Array,
+  httpMetadata: HttpMetadata
+): Promise<void> {
+  const headers: Record<string, string> = {
+    ...authHeaders(endpoint),
+    'Content-Length': String(body.byteLength),
+  };
+  if (httpMetadata.contentType !== undefined) {
+    headers['Content-Type'] = httpMetadata.contentType;
+  }
+  if (httpMetadata.cacheControl !== undefined) {
+    headers['cf-r2-cache-control'] = httpMetadata.cacheControl;
+  }
+  const res = await fetch(objectUrl(endpoint, key), {
+    method: 'PUT',
+    headers,
+    body: toArrayBuffer(body),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `PUT "${key}" em ${describe(endpoint)}: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`
+    );
+  }
+}

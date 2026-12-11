@@ -1,0 +1,71 @@
+# Cópia do bucket para a conta da Gabi (#681)
+
+Roteiro do `npm run db:bucket-copy`, que copia o bucket de mídia `gabi-archive-media` da conta antiga (`370d5c101aea1e534bbffe2ef0c7850c`) para o bucket de mesmo nome na conta da Gabi (`a33275b2ad5d7e84c10312721f51919d`, #679). O épico é a #676. A cópia roda duas vezes: no ensaio (#683) e na virada (#684).
+
+**Só o dono roda**, no terminal dele, com um token por conta. O agente não roda nenhum subcomando, nem a simulação: todos falam com a API da Cloudflare com os tokens das duas contas.
+
+## O que garante que a cópia está certa
+
+Os campos da API de objetos do R2 (List Objects e Get Object) foram **lidos pelo agente** em 11/12/2026, numa exceção temporária da regra de fontes externas (`docs/agents/issue-tracker.md`, "Exceção temporária: #681"). Por isso a prova da cópia não depende dessa leitura. Ela vem do próprio resultado:
+
+| Salvaguarda | O que pega |
+| :--- | :--- |
+| **Backup local do bucket inteiro** antes de qualquer escrita, com `manifest.json` e `SHA256SUMS` | Sempre há uma cópia fora das duas contas. O `sha256sum -c` confere o backup sem este código. |
+| A lista é lida por dois caminhos de paginação (`cursor` e `start_after`), que têm de dar o mesmo resultado; página cheia sem `is_truncated` é erro | Paginação lida errado, ou lista cortada sem aviso. |
+| Cada download é conferido pelo tamanho e, quando o etag é um md5 simples, pelo md5 | Download corrompido ou pela metade. |
+| A origem é listada de novo no fim do backup | Alguém salvou no painel durante o backup. |
+| A cópia confere cada arquivo do backup (sha256) antes de enviar | Backup alterado no disco. |
+| A cópia recusa metadado que não sabe gravar, antes de gravar qualquer coisa | Perda silenciosa de metadado (só `contentType` e `cacheControl` são copiados). |
+| A cópia recusa quando o destino é o próprio bucket de origem | Conta ou bucket trocados no ambiente. |
+| Sem `--push`, nada é gravado. Nada é apagado, nunca, em nenhum dos dois lados | Invariante 3. |
+| O `verify` baixa cada objeto do destino e compara sha256, tamanho e metadados com o backup; falta ou sobra também é erro | Qualquer diferença entre o destino e a origem. |
+| Com `R2_SRC_*`, o `verify` confere que a origem não mudou desde o backup | Edição feita depois do backup, que a cópia final perderia. |
+| Com `--public-base`, o `verify` confere a URL pública: status, `Content-Type`, `Cache-Control` e CORS | Bucket sem política de CORS, domínio da mídia mal ligado. |
+
+Uma conferência a mais, independente do código: a contagem de objetos e o tamanho do relatório têm de bater com os da página do bucket no painel da Cloudflare (R2 → `gabi-archive-media` → Metrics), nas duas contas.
+
+## Tokens
+
+Dois **Account API Tokens**, um em cada conta, criados pelo dono em Manage Account → Account API Tokens:
+
+- **Origem (conta antiga):** só leitura de objetos, só no bucket `gabi-archive-media`. Permissão `Workers R2 Storage Bucket Item Read`.
+- **Destino (conta da Gabi):** escrita de objetos, só no bucket `gabi-archive-media`. Permissão `Workers R2 Storage Bucket Item Write`.
+
+Os nomes das permissões também vêm da leitura do agente: se o painel mostrar outros, use os de leitura e escrita de objetos do R2, presos ao bucket. Os valores ficam no Bitwarden e entram no terminal sem aparecer na tela nem no histórico. Nunca no `.env`, em issue, chat ou log.
+
+```bash
+export R2_SRC_ACCOUNT_ID=370d5c101aea1e534bbffe2ef0c7850c R2_SRC_BUCKET=gabi-archive-media
+export R2_DST_ACCOUNT_ID=a33275b2ad5d7e84c10312721f51919d R2_DST_BUCKET=gabi-archive-media
+read -rs -p 'Token da origem: ' R2_SRC_TOKEN && export R2_SRC_TOKEN && echo
+read -rs -p 'Token do destino: ' R2_DST_TOKEN && export R2_DST_TOKEN && echo
+```
+
+O script nunca lê o `CLOUDFLARE_API_TOKEN`: cada lado usa só o token dele.
+
+## Ensaio (#683)
+
+1. **Backup.** `npm run db:bucket-copy -- backup`. Cria `packages/catalog/.bucket-backup/gabi-archive-media-<data>/` (fora do git) e diz o caminho no fim. Uns 540 MB.
+2. **Confira o backup sem o script:** `(cd <pasta do backup> && sha256sum -c --quiet SHA256SUMS)`, que não imprime nada e sai com 0 quando está tudo certo. Compare `objectCount` e `totalBytes` do `manifest.json` com o painel da conta antiga.
+3. **Simulação.** `npm run db:bucket-copy -- copy --from=<pasta>`. Mostra o que falta, o que mudou, o que é igual e o que sobra, e não grava nada. No primeiro ensaio, tudo falta.
+4. **Cópia.** `npm run db:bucket-copy -- copy --from=<pasta> --push`. Grava o que falta ou mudou e roda o `verify` sozinho. Tem de terminar com `CÓPIA CONFERIDA` e código de saída 0. O relatório fica em `verify-<data>.json`, na pasta do backup.
+5. **URL pública**, depois de ligar `media.s2gabbriela.com` ao bucket novo (#97), com a política de CORS do `media-database.md`: `npm run db:bucket-copy -- verify --from=<pasta> --public-base=https://media.s2gabbriela.com`.
+6. Cole o resumo do relatório (o texto de `CÓPIA CONFERIDA` até o fim, sem os tokens) num comentário da #683.
+
+O teste do painel no ensaio (subir e apagar uma mídia, #683) grava só no bucket novo. Se alguma mídia de teste ficar lá, o `verify` da virada a mostra em "Sobram". Ela sai pelo painel, não por este script, que nunca apaga.
+
+## Virada (#684)
+
+1. A Gabi para de editar e nenhuma aba do painel antigo tem alteração pendente.
+2. **Backup novo**, numa pasta nova: `npm run db:bucket-copy -- backup`.
+3. `npm run db:bucket-copy -- copy --from=<pasta nova> --push`. Só envia o que mudou desde o ensaio, e termina com o `verify`.
+4. O `verify` desse passo já roda com `R2_SRC_*` no ambiente, então confere também que a origem não mudou desde o backup. Tem de terminar com `CÓPIA CONFERIDA`, sem sobras nem mudanças na origem.
+5. Siga a #684 (secrets, merge do #820, promoção). Depois do domínio, rode o passo 5 do ensaio de novo.
+
+Guarde a pasta do backup da virada até a #685 fechar: é a cópia do bucket fora das duas contas.
+
+## Se algo der errado
+
+- **Erro no backup:** nada foi gravado em lugar nenhum. Leia a mensagem: download que não bate, origem que mudou no meio (alguém salvou) ou chave que não vira caminho. Rode o backup de novo numa pasta nova.
+- **`copy` recusa metadado:** algum objeto da origem tem metadado além de `contentType` e `cacheControl`. Nada foi gravado. Abra uma issue com a lista: a cópia precisa aprender a gravar esse campo antes.
+- **`verify` com diferenças:** rode o `copy --push` de novo, que reenvia o que está diferente, e veja se o `verify` passa. Se a mesma diferença voltar (o mesmo metadado perdido em todo objeto, por exemplo), pare e abra uma issue: a gravação pela API não está fazendo o que o script espera.
+- **Voltar atrás:** a origem nunca é alterada. Enquanto a Gabi não editar no painel novo, basta não seguir com a virada (#684, "Voltar atrás").

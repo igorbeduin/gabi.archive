@@ -11,7 +11,7 @@ Os campos da API de objetos do R2 foram **lidos pelo agente** em 11/12/2026, num
 | Salvaguarda | O que pega |
 | :--- | :--- |
 | **Backup local do bucket inteiro** antes de qualquer escrita, com `manifest.json` e `SHA256SUMS` | Sempre há uma cópia fora das duas contas. O `sha256sum -c` confere o backup sem este código. |
-| A lista é lida por dois caminhos de paginação (`cursor` e `start_after`), que têm de dar o mesmo resultado; página cheia sem `is_truncated` é erro | Paginação lida errado, ou lista cortada sem aviso. |
+| A lista é lida por dois caminhos de paginação (`cursor` e `start_after`), que têm de dar o mesmo resultado; página cheia sem `is_truncated` seguida de mais objetos é erro | Paginação lida errado, ou lista cortada sem aviso. |
 | Todo objeto da lista tem de trazer `contentType` e `cacheControl`, senão o backup para antes de baixar | A API não devolver os metadados na lista: sem eles, o `verify` não teria com o que comparar. |
 | Cada download é conferido pelo tamanho, pelo md5 quando o etag é um md5 simples, e pelos cabeçalhos `Content-Type` e `Cache-Control` do Get Object quando vêm | Download corrompido ou pela metade; lista e objeto discordando. |
 | A origem é listada de novo no fim do backup | Alguém salvou no painel durante o backup. |
@@ -69,6 +69,7 @@ Guarde a pasta do backup da virada até a #685 fechar: é a cópia do bucket for
 - **Erro no backup:** nada foi gravado em lugar nenhum. Leia a mensagem: download que não bate, origem que mudou no meio (alguém salvou) ou chave que não vira caminho. Rode o backup de novo numa pasta nova.
 - **`copy` recusa metadado:** algum objeto da origem tem metadado além de `contentType` e `cacheControl`. Nada foi gravado. Abra uma issue com a lista: a cópia precisa aprender a gravar esse campo antes.
 - **`verify` acusa `storage_class`:** a classe de armazenamento vem da configuração do bucket de destino, e recopiar não a muda. Confira a classe padrão do bucket novo no painel (tem de ser Standard).
+- **Backup para com "Content-Type do Get Object" ou "Cache-Control do Get Object" em todo objeto, com o mesmo valor** (por exemplo `application/octet-stream` ou `no-store`): o cabeçalho é da API, não do objeto. Nada foi gravado. Abra uma issue com a mensagem, sem forçar nada: a conferência pelos cabeçalhos precisa mudar antes.
 - **Backup para com "sem contentType ou cacheControl":** algum objeto da origem não tem um dos dois (ou a API não os devolveu na lista). Nada foi baixado. Abra uma issue com a lista antes de seguir.
 - **`verify` com diferenças:** rode o `copy --push` de novo, que reenvia o que está diferente, e veja se o `verify` passa. Se a mesma diferença voltar (o mesmo metadado perdido em todo objeto, por exemplo), pare e abra uma issue: a gravação pela API não está fazendo o que o script espera.
 - **Voltar atrás:** a origem nunca é alterada. Enquanto a Gabi não editar no painel novo, basta não seguir com a virada (#684, "Voltar atrás").

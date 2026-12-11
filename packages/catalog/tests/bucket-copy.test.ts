@@ -302,6 +302,15 @@ describe('verify', () => {
     ]);
   });
 
+  it('fails when the destination Get Object headers disagree with its list', async () => {
+    const manifest = await copied();
+    r2.faults.wrongGetCacheControl.add('archive/peca-002.jpg');
+    const report = await verifyDestination(manifest, DEST, { log: quiet });
+    expect(report.ok).toBe(false);
+    expect(report.mismatched.map((item) => item.key)).toEqual(['archive/peca-002.jpg']);
+    expect(report.mismatched[0].reasons.join()).toMatch(/Cache-Control do Get Object/);
+  });
+
   it('fails on a missing object and on an extra one, without deleting the extra', async () => {
     const manifest = await copied();
     r2.buckets('destino', DEST.bucket).delete('archive/peca-000.jpg');

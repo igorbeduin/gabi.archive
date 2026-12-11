@@ -305,8 +305,9 @@ export async function putObjectExact(
     headers['Content-Type'] = httpMetadata.contentType;
   }
   if (httpMetadata.cacheControl !== undefined) {
-    // A API REST grava o `Cache-Control` padrão, como o `wrangler r2 object put` faz; o
-    // `cf-r2-cache-control` é ignorado sem erro, e o objeto fica sem o metadado (#829).
+    // Manda o `Cache-Control` padrão, como o `wrangler r2 object put` (4.151.3) faz para este
+    // endpoint. O `cf-r2-cache-control` foi ignorado sem erro no ensaio da #683, e os objetos
+    // ficaram sem o metadado (#829). Quem prova que este grava é o `verify`.
     headers['Cache-Control'] = httpMetadata.cacheControl;
   }
   const res = await fetch(objectUrl(endpoint, key), {

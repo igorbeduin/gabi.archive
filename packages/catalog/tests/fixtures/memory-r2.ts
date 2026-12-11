@@ -1,7 +1,7 @@
 /**
  * Um R2 em memória atrás de um `fetch` falso, no formato da API REST de objetos que a cópia do
  * bucket usa (#681): List Objects com `per_page`, `cursor` e `start_after`, Get Object, PUT com
- * `Content-Type` e `Cache-Control` (o `cf-r2-cache-control` é ignorado, como na API real, #829),
+ * `Content-Type` e `Cache-Control` (o `cf-r2-cache-control` é ignorado, como no ensaio da #683, #829),
  * e DELETE. Também serve uma URL pública (`publicHost`)
  * para o `verify --public-base`.
  *
@@ -181,12 +181,11 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     if (object.httpMetadata.contentType) {
       headers.set('content-type', object.httpMetadata.contentType);
     }
+    // Sem `cacheControl` gravado, a API real devolveu `no-store` no ensaio da #683.
     const cacheControl = faults.wrongGetCacheControl.has(key)
       ? 'no-store'
-      : object.httpMetadata.cacheControl;
-    if (cacheControl) {
-      headers.set('cache-control', cacheControl);
-    }
+      : (object.httpMetadata.cacheControl ?? 'no-store');
+    headers.set('cache-control', cacheControl);
     return new Response(bytes, { status: 200, headers });
   }
 
@@ -198,8 +197,8 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     const bytes = new Uint8Array(await new Response(body).arrayBuffer());
     const httpMetadata: Record<string, string> = {};
     const contentType = headers.get('content-type');
-    // Como a API real (#829): só o `Cache-Control` padrão vira metadado; o `cf-r2-cache-control`
-    // passa sem erro e sem efeito.
+    // O `cf-r2-cache-control` passa sem erro e sem efeito, como no ensaio da #683; o
+    // `Cache-Control` padrão vira metadado, como o `wrangler r2 object put` supõe (#829).
     const cacheControl = headers.get('cache-control');
     if (contentType) {
       httpMetadata.contentType = contentType;

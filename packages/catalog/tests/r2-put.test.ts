@@ -6,7 +6,7 @@ import { MEDIA_CACHE_CONTROL, putObject } from '../scripts/lib/r2.ts';
  * `db:copies` e `db:migrate-locales`) manda o `Cache-Control` padrão. A API ignora o
  * `cf-r2-cache-control` sem erro, e o objeto ficava sem o metadado (#829).
  */
-describe('putObject pela API REST', () => {
+describe('putObject over the REST API', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

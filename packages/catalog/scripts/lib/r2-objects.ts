@@ -106,14 +106,13 @@ async function withRetry<T>(
     try {
       return await attempt(AbortSignal.timeout(retryPolicy.timeoutMs));
     } catch (error) {
-      if (!isNetworkFailure(error) || tryNumber >= retryPolicy.attempts) {
-        if (isNetworkFailure(error)) {
-          const reason = error instanceof Error ? error.message : String(error);
-          throw new Error(`${label}: falha de rede em ${tryNumber} tentativas (${reason})`);
-        }
+      if (!isNetworkFailure(error)) {
         throw error;
       }
       const reason = error instanceof Error ? error.message : String(error);
+      if (tryNumber >= retryPolicy.attempts) {
+        throw new Error(`${label}: falha de rede em ${tryNumber} tentativas (${reason})`);
+      }
       console.warn(
         `${label}: ${reason}; tentando de novo (${tryNumber + 1}/${retryPolicy.attempts})…`
       );

@@ -249,6 +249,14 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     return failure(405, method);
   }
 
+  /** A falha programada para a chamada, se houver: a conexão cai (rejeita) ou um 503. */
+  function injectedFault(call: string): Response | null {
+    if (takeFault(faults.dropConnection, call)) {
+      throw new TypeError('terminated');
+    }
+    return takeFault(faults.serverError, call) ? failure(503, 'server') : null;
+  }
+
   async function serveApi(
     match: RegExpExecArray,
     request: ReturnType<typeof requestOf>,
@@ -259,11 +267,9 @@ export function createMemoryR2(options: MemoryR2Options = {}) {
     const { method, headers, url } = request;
     const call = `${method} ${account}/${name}${key === null ? '' : `/${key}`}`;
     calls.push(call);
-    if (takeFault(faults.dropConnection, call)) {
-      throw new TypeError('terminated');
-    }
-    if (takeFault(faults.serverError, call)) {
-      return failure(503, 'server');
+    const injected = injectedFault(call);
+    if (injected) {
+      return injected;
     }
     if (options.requireAuth && headers.get('authorization') !== `Bearer token-${account}`) {
       return failure(403, 'auth');

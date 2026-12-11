@@ -1,0 +1,20 @@
+// Worker de redirecionamento 301 do `workers.dev` antigo para o domínio novo (#682). Só o dono
+// publica, na virada (#684), com `--config apps/redirect/wrangler.jsonc` (passos em
+// `docs/deploy/redirecionamento-301.md`). Nenhum script, workflow nem roteiro usa esta config: o
+// site é o `apps/web/wrangler.jsonc`, e cada um só publica o seu.
+//
+// O nome é o do Worker do site na conta antiga de propósito: publicar isto substitui o site em
+// `gabi-archive.beduinigor.workers.dev` pelo 301. A conta é fixa aqui, e não a do
+// `packages/catalog/src/cloudflare-account.ts`, porque o módulo passa para a conta nova na troca
+// (#687), e o redirecionamento fica na antiga.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "gabi-archive",
+  "account_id": "370d5c101aea1e534bbffe2ef0c7850c",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // A URL `gabi-archive.beduinigor.workers.dev` continua no ar, agora com o 301.
+  "workers_dev": true,
+  // Sem URLs de versão nem o alias `beta`: só o host de produção responde.
+  "preview_urls": false
+}

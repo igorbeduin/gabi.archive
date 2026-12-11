@@ -37,6 +37,10 @@ Mudar o módulo dá `accountConfig` no `agent:risk` (está no `DEPLOY_FILES` de 
 
 O mesmo teste reprova código que executa (fora de testes) com um desses valores escrito fora de comentário.
 
+## O redirecionamento fica na conta antiga (#682)
+
+O [`apps/redirect/wrangler.jsonc`](../../apps/redirect/wrangler.jsonc) escreve o `account_id` da conta antiga e o nome `gabi-archive` **de propósito, sem comparar com o módulo**: o Worker de 301 substitui o site no `workers.dev` antigo e fica nessa conta depois da troca (#687), enquanto o módulo passa para a conta nova. O `apps/redirect/tests/redirect.test.ts` fixa os dois valores. Na troca de conta, o `git grep` abaixo lista esse arquivo; não o mude ([`redirecionamento-301.md`](./redirecionamento-301.md)).
+
 ## Fora da guarda
 
 Texto que só descreve, sem efeito no comportamento: comentários do código, os testes (que fixam o valor esperado de propósito), a documentação (`AGENTS.md`, `CONTEXT.md`, `PROJECT_HUB.md`, `docs/`, os ADRs) e a descrição do painel do Grafana (`observability/grafana/gabi.json`). Na troca de conta, acham-se com:

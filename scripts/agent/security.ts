@@ -39,6 +39,9 @@ export const PERIMETER = [
   // Fontes do admin (#351): copiadas para `public/` pelo `sync-brand-assets.mjs` e servidas pelo
   // admin atrás do Access, como os assets do site.
   'apps/admin/fonts/',
+  // O Worker de 301 do `workers.dev` antigo para o domínio novo (#682): config de conta, publicada
+  // só pelo dono, com o nome do Worker do site na conta antiga.
+  'apps/redirect/',
   'packages/catalog/scripts/',
   'packages/catalog/db/',
   // Travas de chave do R2 (`isSafeR2ObjectKey`), referências do prune e leitura do banco pelo site.

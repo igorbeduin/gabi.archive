@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { complexityCounts, type SourceFile } from './quality.ts';
 
 /**
- * Código do repositório: os dois apps (fonte, Functions, scripts, testes e Storybook), o catálogo,
+ * Código do repositório: os apps (fonte, Functions, scripts, testes e Storybook), o catálogo,
  * os estilos e os scripts da raiz. Tirar uma pasta daqui é decisão do dono (roteiro, passo 4).
  */
 export const SOURCE_DIRS = [
@@ -19,6 +19,8 @@ export const SOURCE_DIRS = [
   'apps/admin/functions',
   'apps/admin/scripts',
   'apps/admin/tests',
+  'apps/redirect/src',
+  'apps/redirect/tests',
   'packages/catalog/src',
   'packages/catalog/scripts',
   'packages/catalog/tests',

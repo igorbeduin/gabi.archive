@@ -31,8 +31,8 @@ Número, limite ou formato tirado de documentação externa (Cloudflare, GitHub,
 
 Decisão do dono no chat de uma sessão interativa, em 11/12/2026, nas palavras dele: "quero mudar essa regra especificamente para essa exceção desde que vc faça backups e adicione mecanismos de salva guarda e validação que comprove que o processo foi correto. Depois que todo o projeto da gabi estiver configurado, nós podemos restringir a regra novamente".
 
-- **Só a #681** (cópia do bucket para a conta da Gabi, épico #676) e **só os dados da API de objetos do R2**: as páginas List Objects e Get Object da referência da API da Cloudflare. Nenhuma outra issue e nenhum outro dado externo entram nela.
-- O agente pode ler essas duas páginas e implementar a partir delas. Ele cita a URL e a data como **lido pelo agente**, nunca como conferido: o resto da regra da #181 continua valendo.
+- **Só a #681** (cópia do bucket para a conta da Gabi, épico #676) e **só os dados da API de objetos do R2**: as páginas List Objects e Get Object da referência da API da Cloudflare. Extensão do dono no chat, em 11/12/2026, depois que o verify do ensaio (#683) achou os objetos sem Cache-Control: entra também a página Upload Object, só para a correção do PUT da cópia (#829, parte da #681). Nenhuma outra issue e nenhum outro dado externo entram nela.
+- O agente pode ler essas três páginas e implementar a partir delas. Ele cita a URL e a data como **lido pelo agente**, nunca como conferido: o resto da regra da #181 continua valendo.
 - **A conferência passa a ser o resultado, não a leitura.** O script da #681 faz backup local do bucket inteiro antes de qualquer escrita, só lê a origem, nunca apaga nada e, depois da cópia, relê cada objeto do destino e compara bytes (sha256), tamanho e metadados com o backup. Qualquer diferença termina com erro. Se o agente tiver lido a página errado, é essa conferência que reprova a cópia.
 - **Até a #685** (limpeza da conta antiga). Depois dela, a #825 tira este parágrafo e a frase do `AGENTS.md`.
 

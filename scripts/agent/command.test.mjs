@@ -598,6 +598,8 @@ describe('/work-next-issue (#103)', () => {
     const block = tracker.slice(start, tracker.indexOf('\n### ', start));
     assert.match(block, /\*\*Só a #681\*\*/);
     assert.match(block, /Nenhuma outra issue e nenhum outro dado externo entram nela/);
+    // Extensão do dono (11/12/2026): só a página Upload Object, só para o PUT da cópia (#829).
+    assert.match(block, /a página Upload Object, só para a correção do PUT da cópia \(#829/);
     assert.match(block, /\*\*lido pelo agente\*\*, nunca como conferido/);
     assert.match(block, /relê cada objeto do destino e compara bytes \(sha256\)/);
     assert.match(block, /\*\*Até a #685\*\*/);

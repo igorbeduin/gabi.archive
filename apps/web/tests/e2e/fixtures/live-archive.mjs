@@ -29,7 +29,11 @@ const FETCH_TIMEOUT_MS = 10_000;
  * cara de manifesto do Acervo.
  */
 export async function fetchLiveArchive() {
-  const response = await fetch(LIVE_ARCHIVE_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  // Sem seguir redirecionamento: o servidor do fixture só fala com o bucket.
+  const response = await fetch(LIVE_ARCHIVE_URL, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(`manifesto real do Acervo respondeu ${response.status}`);
   }

@@ -29,15 +29,23 @@ Uma conferência a mais, independente do código: a contagem de objetos e o tama
 
 ## Tokens
 
-Dois **Account API Tokens de conta**, um em cada conta, criados pelo dono no painel de cada conta. No painel novo: **Settings → Access management → Account API tokens → Create token → Start from scratch**, escopo **Entire Account**:
+Dois **Account API tokens**, um em cada conta, criados pelo dono no painel de cada conta (caminho e nomes vistos no painel em 11/12/2026; podem mudar): **Settings → Access management → Account API tokens → Create token → Start from scratch**, escopo **Entire Account**:
 
 - **Origem (conta antiga):** permissão **Workers R2 Storage**, nível **Read**. Só lê.
 - **Destino (conta da Gabi):** permissão **Workers R2 Storage**, nível **Edit**.
-- **Token expiration:** curta, para o dia (Custom) ou 7 days. Revogue os dois quando acabar.
+- **Token expiration:** para o dia (Custom). **Um par novo a cada execução** (o ensaio, a virada), revogado no fim dela: o par do ensaio não serve para a virada.
+- **Client IP Address Filtering** (opcional): o IP atual da máquina do dono, para um token vazado não servir de outro lugar.
 
-**Token preso ao bucket não serve** (ensaio da #683, 11/12/2026, #827). O token criado pela página do R2 ("Object Read only", "Apply to specific buckets only" = `gabi-archive-media`) levou 403 `[10000] Authentication error` no List Objects, embora o `tokens/verify` da conta o desse como `active`. O mesmo List Objects respondeu 200 com os tokens de conta acima, nas duas contas. A referência da API lista as permissões por bucket entre as aceitas, mas não foi o que aconteceu.
+Sem cofre: o token vive só aquele dia, então vai do painel direto para o `read -rs` abaixo e é revogado no fim.
 
-**O risco do token de conta.** O do destino pode, enquanto vale, criar e apagar buckets e objetos de qualquer bucket da conta da Gabi. O script nunca apaga (`packages/catalog/tests/remote-write-flag.test.ts`) e só grava com `--push` e `--to=<conta>/<bucket>` iguais ao destino do ambiente. O que limita o resto é a expiração curta e a revogação no fim. O da origem só lê, mas lê todos os buckets da conta antiga.
+**Token preso ao bucket não serve** (ensaio da #683, 11/12/2026, #827). O token criado pela página do R2 ("Object Read only", "Apply to specific buckets only" = `gabi-archive-media`) levou 403 `[10000] Authentication error` no List Objects, embora o `tokens/verify` da conta o desse como `active`. O mesmo List Objects respondeu 200 com os tokens de conta acima, nas duas contas. A referência da API do List Objects (lida pelo agente em 11/12/2026, exceção da #681) lista as permissões por bucket entre as aceitas, mas não foi o que aconteceu. Chaves S3 presas ao bucket seriam a outra saída, com outro cliente; usar ou não na virada é decisão do dono na #684.
+
+**O risco do token de conta.** O do destino alcança, enquanto vale, tudo o que a edição do R2 alcança na conta da Gabi: buckets, objetos e a configuração deles. O que for mudado nesse tempo continua depois da revogação. O da origem só lê, mas lê todos os buckets da conta antiga. Qualquer programa que rode no terminal com o token exportado o recebe, inclusive as dependências que o `npm run db:bucket-copy` carrega. O script nunca apaga (`packages/catalog/tests/remote-write-flag.test.ts`) e só grava com `--push` e `--to=<conta>/<bucket>` iguais ao destino do ambiente. O resto se limita assim:
+
+- um terminal novo, só para a cópia, fechado no fim;
+- o token do destino só entra no passo 3 (o `backup` lê só a origem);
+- expiração para o dia e revogação no fim;
+- no fim, a lista de buckets da conta da Gabi e as Settings do `gabi-archive-media` (acesso público, CORS, regras de ciclo de vida) sem mudança inesperada.
 
 Os valores entram no terminal sem aparecer na tela nem no histórico. Nunca no `.env`, em issue, chat ou log.
 
@@ -45,6 +53,11 @@ Os valores entram no terminal sem aparecer na tela nem no histórico. Nunca no `
 export R2_SRC_ACCOUNT_ID=370d5c101aea1e534bbffe2ef0c7850c R2_SRC_BUCKET=gabi-archive-media
 export R2_DST_ACCOUNT_ID=a33275b2ad5d7e84c10312721f51919d R2_DST_BUCKET=gabi-archive-media
 read -rs -p 'Token da origem: ' R2_SRC_TOKEN && export R2_SRC_TOKEN && echo
+```
+
+E antes do passo 3 (simulação), o do destino:
+
+```bash
 read -rs -p 'Token do destino: ' R2_DST_TOKEN && export R2_DST_TOKEN && echo
 ```
 

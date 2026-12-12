@@ -114,8 +114,13 @@ describe('assert-deploy-sha: só o código do sha, sem nada de fora (#765)', () 
         // Igual ao módulo (com espaço em volta, como um secret colado) segue.
         assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: ` ${ACCOUNT_ID}\n` }, args).status, 0);
       }
-      // O envio ao beta sem a variável segue: no CI ela vem do secret.
+      // O envio ao beta sem a variável segue: no CI ela vem do secret. Vazia é como ausente.
       assert.equal(run().status, 0);
+      assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: '' }).status, 0);
+      refused(
+        run({ CLOUDFLARE_ACCOUNT_ID: ' ' }, ['--emergencia']),
+        /defina CLOUDFLARE_ACCOUNT_ID=/
+      );
     });
   });
 

@@ -29,8 +29,9 @@ function strayEnvFiles() {
 
 /** A conta do ambiente contra a do módulo (#834); `null` se está certa. */
 function accountProblem(env, emergency) {
+  // Vazia conta como ausente.
   const value = env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  if (value === undefined) {
+  if (!value) {
     return emergency
       ? `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}: com o login em mais de uma conta, o wrangler não escolhe sozinho.`
       : null;

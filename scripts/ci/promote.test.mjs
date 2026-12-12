@@ -415,6 +415,9 @@ describe('decide', () => {
     assert.equal(accountRefusal({}), null);
     assert.equal(accountRefusal(undefined), null);
     assert.equal(accountRefusal({ [ACCOUNT_VAR]: ACCOUNT_ID }), null);
+    // Vazia (ou só espaço) é como ausente: os filhos recebem a do módulo.
+    assert.equal(accountRefusal({ [ACCOUNT_VAR]: '' }), null);
+    assert.equal(accountRefusal({ [ACCOUNT_VAR]: '  ' }), null);
     // Com espaço em volta (um secret colado com quebra de linha) é a mesma conta.
     assert.equal(accountRefusal({ [ACCOUNT_VAR]: ` ${ACCOUNT_ID}\n` }), null);
     const other = '0'.repeat(32);

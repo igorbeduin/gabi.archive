@@ -674,12 +674,13 @@ function callerRefusal(options, deps) {
  * aparece na mensagem com o formato de um account ID, para nunca imprimir outra coisa colada ali.
  */
 export function accountRefusal(env) {
-  const value = env?.[ACCOUNT_VAR];
-  if (value === undefined || value.trim() === ACCOUNT_ID) {
+  // Vazia conta como ausente: os filhos recebem a do módulo de qualquer jeito.
+  const value = env?.[ACCOUNT_VAR]?.trim();
+  if (!value || value === ACCOUNT_ID) {
     return null;
   }
-  const shown = /^[0-9a-f]{32}$/.test(value.trim())
-    ? value.trim()
+  const shown = /^[0-9a-f]{32}$/.test(value)
+    ? value
     : 'um valor fora do formato de account ID (não impresso)';
   return `${ACCOUNT_VAR} no ambiente é ${shown}, não ${ACCOUNT_ID}, a conta do packages/catalog/src/cloudflare-account.ts. Tire a variável ou corrija o valor.`;
 }

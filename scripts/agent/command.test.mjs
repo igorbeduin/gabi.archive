@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { CLOUDFLARE_CREDENTIALS, DEPLOY_UNSET } from '../ci/promote.mjs';
+import { ACCOUNT_ID, ACCOUNT_VAR, CLOUDFLARE_CREDENTIALS, DEPLOY_UNSET } from '../ci/promote.mjs';
 import { citedTestCheck } from './diff-source.ts';
 import { securitySection } from './security.ts';
 import { EXCLUDING_LABELS, LOCK_LABEL, MODE_LINE, MODE_RANK, PRIORITIES } from './select.mjs';
@@ -1807,8 +1807,10 @@ describe('deploy de emergência com ambiente limpo (#664, #765)', () => {
   it('o comando documentado roda num worktree novo, com o env -u completo e a trava do agente', () => {
     assert.ok(emergency, 'item do deploy de emergência no docs/deploy/README.md');
     assert.ok(
-      emergency.includes(`\`${clean} DEPLOY_SHA=<sha> npm -w @gabi/web run deploy:emergencia\``),
-      'o env -u completo do DEPLOY_UNSET na frente do deploy:emergencia'
+      emergency.includes(
+        `\`${clean} ${ACCOUNT_VAR}=${ACCOUNT_ID} DEPLOY_SHA=<sha> npm -w @gabi/web run deploy:emergencia\``
+      ),
+      'o env -u completo do DEPLOY_UNSET e a conta do módulo (#834) na frente do deploy:emergencia'
     );
     assert.match(emergency, /`git worktree add --detach \.\.\/gabi\.archive-emergencia <sha>`/);
     assert.match(emergency, /`DEPLOY_UNSET` do `scripts\/ci\/promote\.mjs`/);

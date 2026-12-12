@@ -100,6 +100,7 @@ npm run lint && npm run typecheck && npm test && npm run build:web && npm run bu
 │   ├── functions/             # upload/delete media + PUT catalogs/showcase
 │   ├── src/pages/admin/       # rotas permanecem /admin/...
 │   └── wrangler.toml          # Pages s2gabbriela-admin + R2_BUCKET
+├── apps/redirect/             # @gabi/redirect — 301 do endereço antigo (#682), publicado só pelo dono
 ├── packages/catalog/          # Zod, fetchCatalog, manifests JSON
 ├── packages/styles/           # _variables.scss, _typography.scss
 ├── docs/

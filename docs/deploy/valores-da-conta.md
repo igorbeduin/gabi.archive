@@ -16,6 +16,7 @@ Account ID, subdomínio do `workers.dev`, projeto do Pages, domínio próprio (A
 | `scripts/ci/promote.mjs` | `SITE_ORIGIN` (produção) e `WORKER` |
 | `apps/web/scripts/production-dist.mjs` | `PRODUCTION_WORKER` (trava do `dist`) |
 | `scripts/ci/upload-summary.mjs` | `BETA_URL` |
+| `apps/redirect/src/redirect.ts` | `SITE_PRODUCTION_ORIGIN` (destino do 301 do endereço antigo, embutido no bundle ao publicar) |
 
 ## Onde o valor fica escrito (não dá para importar)
 
@@ -38,6 +39,10 @@ O `packages/catalog/tests/cloudflare-account.test.ts` compara cada um com o mód
 Mudar o módulo dá `accountConfig` no `agent:risk` (está no `DEPLOY_FILES` de `scripts/agent/security.ts`): o merge é do dono.
 
 O mesmo teste reprova código que executa (fora de testes) com um desses valores escrito fora de comentário.
+
+## O redirecionamento fica na conta antiga (#682)
+
+O [`apps/redirect/wrangler.jsonc`](../../apps/redirect/wrangler.jsonc) escreve o `account_id` da conta antiga e o nome `gabi-archive` **de propósito, sem comparar com o módulo**: o Worker de 301 substitui o site no `workers.dev` antigo e fica nessa conta depois da troca (#687), enquanto o módulo passa para a conta nova. O `apps/redirect/tests/redirect.test.ts` fixa os dois valores. Na troca de conta, o `git grep` abaixo lista esse arquivo; não o mude ([`redirecionamento-301.md`](./redirecionamento-301.md)). O destino do 301, ao contrário, vem do módulo: o `apps/redirect/src/redirect.ts` importa o `SITE_PRODUCTION_ORIGIN`, e o teste confere que ele nunca é o endereço antigo.
 
 ## Fora da guarda
 

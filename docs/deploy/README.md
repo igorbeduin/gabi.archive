@@ -13,6 +13,7 @@ Estado conferido em 11/11/2026 (`wrangler pages project list`, `wrangler deploym
 | **Admin, produção** (`apps/admin`) | Pages `s2gabbriela-admin`, Direct Upload (sem Git) + Pages Functions, branch `main` | `https://admin.s2gabbriela.com/admin` (domínio próprio, ADR 020; também `https://s2gabbriela-admin.pages.dev/admin`) | `apps/admin/wrangler.toml` | Só a promoção do dono, que refaz o admin do mesmo sha (`npm -w @gabi/admin run pages:deploy -- --commit-hash <sha>`, `--branch=main`) |
 | **Admin, beta** | O mesmo projeto Pages, branch `beta` (preview; ADR 018, D2); grava no bucket de produção (D3, com o aviso da #517) | `https://beta.s2gabbriela-admin.pages.dev/admin` | o mesmo | GitHub Actions → `deploy-admin.yml` ("Deploy admin (beta)") → `npm run pages:deploy:beta -w @gabi/admin` (`astro build` + `wrangler pages deploy dist --branch=beta`) |
 | **Banco + mídia** | Bucket R2 `gabi-archive-media` | Leitura pública por `https://media.s2gabbriela.com` | — | Escrito só pelo admin (e pelo `db:ingest --push`). Ver [`media-database.md`](./media-database.md), seção "Configuração do bucket"; domínio próprio da mídia desde a virada para a conta da Gabi (ADR 020) |
+| **Redirecionamento 301** (`apps/redirect`, #682) | Worker `gabi-archive` **da conta antiga**, sem bindings, que responde 301 para `https://s2gabbriela.com` com o mesmo caminho e a mesma query | `https://gabi-archive.beduinigor.workers.dev`, depois da virada (#684) | `apps/redirect/wrangler.jsonc` (separada da do site) | Só o dono, na virada, pelo runbook [`redirecionamento-301.md`](./redirecionamento-301.md) (conta antiga explícita, sem `.env`) |
 
 Os valores da conta (Account ID, hosts, team e AUD do Access, `r2.dev`) moram num módulo só; a lista de onde cada um está escrito fica em [`valores-da-conta.md`](./valores-da-conta.md) (#680).
 
@@ -111,6 +112,7 @@ O admin é estático (sem adapter): as variáveis `PUBLIC_*` entram no `astro bu
 - [`media-database.md`](./media-database.md) — banco no R2, ingest, admin e limpeza de mídia.
 - [`cloudflare-access-admin.md`](./cloudflare-access-admin.md) — Access e Google no admin, APIs de escrita.
 - [`cloudflare-access-web.md`](./cloudflare-access-web.md) — Access do beta e das URLs de versão do site (a produção é pública desde o lançamento, 27/11/2026).
+- [`redirecionamento-301.md`](./redirecionamento-301.md) — o 301 do `workers.dev` antigo para o domínio novo (#682): publicação na virada (#684), conferência com curl e volta atrás.
 - [`site-estatico-pages.md`](./site-estatico-pages.md) — o site estático antigo no Pages: o que foi guardado e como testar uma versão estática de novo (#69).
 - ADRs [009](../architecture/009-admin-monorepo-and-cloudflare-access.md) (admin separado), [010](../architecture/010-r2-media-database.md) (banco no R2), [011](../architecture/011-ssr-edge-r2-runtime.md) (SSR na borda) e [018](../architecture/018-ambiente-beta-e-promocao.md) (beta e promoção).
 - [`/promover`](../../.claude/commands/promover.md) e [`/publicar-lote`](../../.claude/commands/publicar-lote.md) — os roteiros da promoção e da publicação do lote no beta.

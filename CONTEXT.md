@@ -8,6 +8,7 @@ Portfólio digital da Gabi, designer gráfica e artista multimídia. Dois apps n
 
 - `apps/web` — site público, renderizado por requisição num **Worker** da Cloudflare (`gabi-archive`, ADR 011)
 - `apps/admin` — painel de mídia, projeto Pages separado (`s2gabbriela-admin`, em `admin.s2gabbriela.com`), atrás do Cloudflare Access
+- `apps/redirect` — Worker mínimo que responde 301 do endereço antigo do site para o domínio novo, na conta antiga (#682); publicado só pelo dono, na virada
 
 O site público **não** serve `/admin`. Cada app tem um **beta** e uma **produção** (ver "Publicação"). Topologia e deploy: `docs/deploy/README.md`.
 

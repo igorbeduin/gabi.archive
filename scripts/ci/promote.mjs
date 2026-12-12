@@ -16,6 +16,7 @@ import { appendFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CLOUDFLARE_ACCOUNT_ID,
   SITE_PRODUCTION_ORIGIN,
   SITE_WORKER_NAME,
 } from '../../packages/catalog/src/cloudflare-account.ts';
@@ -54,6 +55,13 @@ export const CLOUDFLARE_CREDENTIALS = [
  * `apps/web/scripts/assert-deploy-sha.mjs` repete a lista (um teste confere que são iguais).
  */
 export const AGENT_VARS = ['CLAUDECODE', 'CLAUDE_CODE', 'AI_AGENT'];
+/**
+ * A conta da Cloudflare de todo wrangler da promoção (#834): a do módulo dos valores da conta. Com
+ * o login do dono em mais de uma conta, o wrangler sem ela recusa escolher sozinho. Não é segredo.
+ */
+export const ACCOUNT_VAR = 'CLOUDFLARE_ACCOUNT_ID';
+export const ACCOUNT_ID = CLOUDFLARE_ACCOUNT_ID;
+const ACCOUNT_ENV = { [ACCOUNT_VAR]: ACCOUNT_ID };
 /** Tokens do GitHub: só o `gh` os recebe (#518). */
 const GITHUB_TOKENS = ['GH_TOKEN', 'GITHUB_TOKEN'];
 /**
@@ -355,7 +363,7 @@ function checkTriggers(facts, options, since, out) {
   if (!changed.length) {
     return;
   }
-  const how = `O dono roda \`npx wrangler triggers deploy --env production\` em apps/web (o \`versions deploy\` não aplica ${changed.join(', ')}).`;
+  const how = `O dono roda \`${ACCOUNT_VAR}=${ACCOUNT_ID} npx wrangler triggers deploy --env production\` em apps/web (o \`versions deploy\` não aplica ${changed.join(', ')}).`;
   if (options.confirmTriggers) {
     out.warnings.push(`Configuração fora da versão mudou desde ${since}, confirmada. ${how}`);
   } else {
@@ -370,7 +378,7 @@ const withoutToken = (names, actions) => (actions ? names.filter((n) => n !== TO
 
 const adminDeploy = (sha, { where, actions = false } = {}) => ({
   argv: ['npm', '-w', '@gabi/admin', 'run', 'pages:deploy', '--', '--commit-hash', sha],
-  env: { PUBLIC_SITE_ORIGIN: SITE_ORIGIN },
+  env: { ...ACCOUNT_ENV, PUBLIC_SITE_ORIGIN: SITE_ORIGIN },
   unset: withoutToken(DEPLOY_UNSET, actions),
   ...(where ? { where } : {}),
 });
@@ -402,10 +410,12 @@ function buildCommands(facts, site, admin, { actions = false } = {}) {
     const worker = ['--name', WORKER, '-y', '--message'];
     commands.push({
       argv: [WRANGLER, 'versions', 'deploy', `${site.id}@100%`, ...worker, `promote ${sha}`],
+      env: ACCOUNT_ENV,
       unset: withoutToken([TOKEN], actions),
     });
     rollback.push({
       argv: [WRANGLER, 'rollback', site.productionId, ...worker, `rollback de ${sha}`],
+      env: ACCOUNT_ENV,
       unset: [TOKEN],
     });
   }
@@ -655,7 +665,24 @@ function callerRefusal(options, deps) {
   if (options.actions && !(deps.actions && deps.output)) {
     return '--actions só vale no GitHub Actions (promote.yml), com GITHUB_ACTIONS=true e GITHUB_OUTPUT.';
   }
-  return null;
+  return accountRefusal(deps.env);
+}
+
+/**
+ * Um `CLOUDFLARE_ACCOUNT_ID` no ambiente que não é o do módulo (#834): falha fechada, antes de
+ * qualquer leitura. Ausente ou igual segue (os filhos recebem o do módulo). O valor do ambiente só
+ * aparece na mensagem com o formato de um account ID, para nunca imprimir outra coisa colada ali.
+ */
+export function accountRefusal(env) {
+  // Vazia conta como ausente: os filhos recebem a do módulo de qualquer jeito.
+  const value = env?.[ACCOUNT_VAR]?.trim();
+  if (!value || value === ACCOUNT_ID) {
+    return null;
+  }
+  const shown = /^[0-9a-f]{32}$/.test(value)
+    ? value
+    : 'um valor fora do formato de account ID (não impresso)';
+  return `${ACCOUNT_VAR} no ambiente é ${shown}, não ${ACCOUNT_ID}, a conta do packages/catalog/src/cloudflare-account.ts. Tire a variável ou corrija o valor.`;
 }
 
 /** O comando inteiro; devolve o código de saída. */
@@ -713,10 +740,14 @@ export async function promote(argv, deps) {
  *   do admin, a tag local): o token da Cloudflare só no Actions (`actions`); na máquina do dono,
  *   nunca, e o wrangler usa o login do dono;
  * - `git`: nenhum token.
- * `env` acrescenta variáveis; `unset` tira.
+ * `env` acrescenta variáveis; `unset` tira. O `wrangler` e o `exec` levam sempre a conta do módulo
+ * (#834), por cima do que vier do ambiente ou do comando.
  */
 export function childEnv(base, { kind = 'exec', env = {}, unset = [], actions = false } = {}) {
   const result = { ...base, ...env };
+  if (kind === 'wrangler' || kind === 'exec') {
+    result[ACCOUNT_VAR] = ACCOUNT_ID;
+  }
   const drop = [...unset];
   if (kind !== 'gh') {
     drop.push(...GITHUB_TOKENS);

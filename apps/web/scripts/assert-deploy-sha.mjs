@@ -10,6 +10,7 @@
 //   DEPLOY_SHA=<sha> node scripts/assert-deploy-sha.mjs [--emergencia]
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
+import { CLOUDFLARE_ACCOUNT_ID } from '../../../packages/catalog/src/cloudflare-account.ts';
 
 /** As mesmas de `AGENT_VARS` do `scripts/ci/promote.mjs` (o teste confere). */
 const AGENT_VARS = ['CLAUDECODE', 'CLAUDE_CODE', 'AI_AGENT'];
@@ -24,6 +25,27 @@ const git = (...args) =>
 function strayEnvFiles() {
   const tracked = new Set(git('ls-files', '--', '.env*').split('\n').filter(Boolean));
   return readdirSync('.').filter((name) => name.startsWith('.env') && !tracked.has(name));
+}
+
+/** A conta do ambiente contra a do módulo (#834); `null` se está certa. */
+function accountProblem(env, emergency) {
+  // Vazia conta como ausente (o wrangler também a ignora). O resto vale exato: o wrangler recebe o
+  // valor cru e recusa um com espaço, então a trava recusa antes do build.
+  const value = env.CLOUDFLARE_ACCOUNT_ID;
+  if (!value) {
+    return emergency
+      ? `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}: com o login em mais de uma conta, o wrangler não escolhe sozinho.`
+      : null;
+  }
+  if (value === CLOUDFLARE_ACCOUNT_ID) {
+    return null;
+  }
+  if (value.trim() === CLOUDFLARE_ACCOUNT_ID) {
+    return 'CLOUDFLARE_ACCOUNT_ID no ambiente tem espaço ou quebra de linha em volta, que o wrangler recusa; tire-os.';
+  }
+  // Só imprime o valor do ambiente com o formato de um account ID, nunca outra coisa colada ali.
+  const shown = /^[0-9a-f]{32}$/.test(value) ? value : 'um valor fora do formato de account ID';
+  return `CLOUDFLARE_ACCOUNT_ID no ambiente é ${shown}, não ${CLOUDFLARE_ACCOUNT_ID}, a conta do packages/catalog/src/cloudflare-account.ts.`;
 }
 
 function problem(sha, env, emergency) {
@@ -50,10 +72,13 @@ function problem(sha, env, emergency) {
       return `apps/web tem ${stray.join(', ')}, fora do git, que o build leria; envie de um worktree novo.`;
     }
     const head = git('rev-parse', 'HEAD');
-    return head === sha ? null : `o HEAD é ${head}, não o DEPLOY_SHA ${sha}.`;
+    if (head !== sha) {
+      return `o HEAD é ${head}, não o DEPLOY_SHA ${sha}.`;
+    }
   } catch (error) {
     return `não li o git: ${error instanceof Error ? error.message : String(error)}`;
   }
+  return accountProblem(env, emergency);
 }
 
 const found = problem(process.env.DEPLOY_SHA, process.env, process.argv.includes('--emergencia'));

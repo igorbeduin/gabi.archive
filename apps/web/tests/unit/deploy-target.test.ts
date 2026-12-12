@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CLOUDFLARE_ACCOUNT_ID } from '../../../../packages/catalog/src/cloudflare-account.ts';
 import { PRODUCTION_WORKER, productionDistProblem } from '../../scripts/production-dist.mjs';
 import { DEFAULT_SITE_ORIGIN } from '../../src/lib/site-origin';
 
@@ -109,15 +110,21 @@ describe('alvo do deploy', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gabi-upload-beta-'));
     try {
       // Um repositório git de mentira, com `npm` e `wrangler` falsos que só registram a chamada:
-      // nada sai da máquina.
-      const repo = join(dir, 'repo');
+      // nada sai da máquina. Fica em `apps/web` com o módulo da conta em `packages/`, no mesmo
+      // caminho relativo do repositório de verdade, porque a trava o importa (#834).
+      const repo = join(dir, 'apps/web');
       const bin = join(dir, 'bin');
       const log = join(dir, 'chamadas.log');
       mkdirSync(join(repo, 'scripts'), { recursive: true });
+      mkdirSync(join(dir, 'packages/catalog/src'), { recursive: true });
       mkdirSync(bin);
       writeFileSync(
         join(repo, 'scripts/assert-deploy-sha.mjs'),
         readFileSync(join(webRoot, 'scripts/assert-deploy-sha.mjs'))
+      );
+      writeFileSync(
+        join(dir, 'packages/catalog/src/cloudflare-account.ts'),
+        readFileSync(join(repoRoot, 'packages/catalog/src/cloudflare-account.ts'))
       );
       writeFileSync(join(repo, 'scripts/assert-production-dist.mjs'), '');
       for (const tool of ['npm', 'wrangler']) {
@@ -171,7 +178,23 @@ describe('alvo do deploy', () => {
           `wrangler versions upload --preview-alias beta --tag ${head.slice(0, 7)} --message ${head}`,
         ],
       });
-      expect(run('deploy:emergencia', { DEPLOY_SHA: head })).toMatchObject({
+      // A emergência roda na máquina do dono, com o login em mais de uma conta: sem a conta no
+      // ambiente, ou com outra, recusa antes do build (#834). O beta sem ela segue (o CI a define).
+      for (const [env, message] of [
+        [{ DEPLOY_SHA: head }, `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}`],
+        [{ DEPLOY_SHA: head, CLOUDFLARE_ACCOUNT_ID: '0'.repeat(32) }, `é ${'0'.repeat(32)}, não`],
+      ] as const) {
+        const refused = run('deploy:emergencia', env);
+        expect(refused.status).not.toBe(0);
+        expect(refused.stderr).toContain(message);
+        expect(refused.calls).toEqual([]);
+      }
+      const wrongBeta = run('upload:beta', { DEPLOY_SHA: head, CLOUDFLARE_ACCOUNT_ID: 'x' });
+      expect(wrongBeta.stderr).toContain('fora do formato de account ID');
+      expect(wrongBeta.calls).toEqual([]);
+      expect(
+        run('deploy:emergencia', { DEPLOY_SHA: head, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT_ID })
+      ).toMatchObject({
         status: 0,
         calls: ['npm run build:production', `wrangler deploy --message ${head}`],
       });

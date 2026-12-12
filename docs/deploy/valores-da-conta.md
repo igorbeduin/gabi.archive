@@ -37,7 +37,7 @@ O `packages/catalog/tests/cloudflare-account.test.ts` compara cada um com o mód
 | `.env.example` | `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_MEDIA_BASE_URL`, `PUBLIC_MEDIA_MANIFEST_BASE`, `PUBLIC_SITE_ORIGIN`, `PUBLIC_CANONICAL_ORIGIN` | os mesmos |
 | `apps/admin/.env.example` | `PUBLIC_MEDIA_BASE_URL`, `PUBLIC_MEDIA_MANIFEST_BASE`, `PUBLIC_SITE_ORIGIN` | os mesmos |
 
-O comando do deploy de emergência em `docs/deploy/README.md` traz o `CLOUDFLARE_ACCOUNT_ID` escrito por extenso, para o dono copiar; o `scripts/agent/command.test.mjs` o compara com o módulo.
+Os comandos do deploy de emergência e do `triggers deploy` em `docs/deploy/README.md` trazem o `CLOUDFLARE_ACCOUNT_ID` escrito por extenso, para o dono copiar; o `scripts/agent/command.test.mjs` os compara com o módulo.
 
 Mudar o módulo dá `accountConfig` no `agent:risk` (está no `DEPLOY_FILES` de `scripts/agent/security.ts`): o merge é do dono.
 

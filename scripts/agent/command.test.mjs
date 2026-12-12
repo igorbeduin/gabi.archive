@@ -1817,6 +1817,19 @@ describe('deploy de emergência com ambiente limpo (#664, #765)', () => {
     assert.match(emergency, /`assert-deploy-sha\.mjs --emergencia`/);
     assert.match(emergency, /no terminal dele, nunca numa janela que o agente abre/);
   });
+
+  it('o triggers deploy documentado leva a conta do módulo (#834)', () => {
+    const triggers = deploy
+      .split('\n')
+      .find((line) => line.startsWith('- **Chaves fora da versão**'));
+    assert.ok(triggers, 'item das chaves fora da versão no docs/deploy/README.md');
+    assert.ok(
+      triggers.includes(
+        `\`${ACCOUNT_VAR}=${ACCOUNT_ID} npx wrangler triggers deploy --env production\``
+      ),
+      'o triggers deploy com a conta do módulo'
+    );
+  });
 });
 
 describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () => {

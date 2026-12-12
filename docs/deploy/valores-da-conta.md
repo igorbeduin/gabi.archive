@@ -16,6 +16,7 @@ Account ID, subdomínio do `workers.dev`, projeto do Pages, domínio próprio (A
 | `scripts/ci/promote.mjs` | `SITE_ORIGIN` (produção) e `WORKER` |
 | `apps/web/scripts/production-dist.mjs` | `PRODUCTION_WORKER` (trava do `dist`) |
 | `scripts/ci/upload-summary.mjs` | `BETA_URL` |
+| `apps/redirect/src/redirect.ts` | `SITE_PRODUCTION_ORIGIN` (destino do 301 do endereço antigo, embutido no bundle ao publicar) |
 
 ## Onde o valor fica escrito (não dá para importar)
 

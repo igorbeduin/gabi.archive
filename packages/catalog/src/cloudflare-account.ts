@@ -3,13 +3,15 @@
  *
  * Quem importa: o site (`site-origin.ts`, `site-env.ts`), o admin (`admin-env.ts`,
  * `astro.config.mjs`), o catálogo (`resolve-url.ts`, `scripts/lib/r2.ts`) e os scripts do agente e
- * do CI (`scripts/agent/security.ts`, `scripts/ci/promote.mjs`, `scripts/ci/upload-summary.mjs`).
+ * do CI (`scripts/agent/security.ts`, `scripts/ci/promote.mjs`, `scripts/ci/upload-summary.mjs`) e o
+ * Worker de 301 da conta antiga (`apps/redirect/src/redirect.ts`).
  * Onde não dá para importar (`wrangler.*`, workflows, `.env.example`), o
  * `tests/cloudflare-account.test.ts` compara o valor com este módulo. A lista de onde cada valor
  * mora está em `docs/deploy/valores-da-conta.md`.
  *
  * Só constantes, sem import nem sintaxe que o Node não apaga: o `site-origin.ts` e os scripts
- * rodam este arquivo direto no Node (`--experimental-strip-types`).
+ * rodam este arquivo direto no Node (`--experimental-strip-types`), e o Worker de 301 o leva no
+ * bundle, onde um import puxaria código a mais para a conta antiga.
  */
 
 /**

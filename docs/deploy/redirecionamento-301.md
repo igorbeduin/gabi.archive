@@ -8,7 +8,7 @@ Depois da virada para a conta da Gabi (#676), o endereço público antigo, `http
 
 | Item | Valor |
 | :--- | :--- |
-| Código | [`apps/redirect/src/redirect.ts`](../../apps/redirect/src/redirect.ts) (o 301) e [`apps/redirect/src/index.ts`](../../apps/redirect/src/index.ts) (o handler) |
+| Código | [`apps/redirect/src/redirect.ts`](../../apps/redirect/src/redirect.ts) (o 301), [`apps/redirect/src/index.ts`](../../apps/redirect/src/index.ts) (o handler) e o destino, `SITE_PRODUCTION_ORIGIN` de [`packages/catalog/src/cloudflare-account.ts`](../../packages/catalog/src/cloudflare-account.ts) |
 | Config | [`apps/redirect/wrangler.jsonc`](../../apps/redirect/wrangler.jsonc), separada da do site (`apps/web/wrangler.jsonc`) |
 | Worker | `gabi-archive`, o mesmo nome do site **na conta antiga** (`370d5c101aea1e534bbffe2ef0c7850c`, fixa na config) |
 | URLs | `workers_dev: true` (o host antigo continua no ar, com o 301); `preview_urls: false` (sem o alias `beta` nem URLs de versão) |
@@ -16,7 +16,7 @@ Depois da virada para a conta da Gabi (#676), o endereço público antigo, `http
 | Resposta | `301` para qualquer método (HEAD e POST inclusive), sem corpo, com `Location: https://s2gabbriela.com<caminho><query>` e `Cache-Control: max-age=3600`. Se a requisição já chegou a `s2gabbriela.com` (o Worker publicado na conta errada), `500` com `Cache-Control: no-store`, em vez de um laço de 301 |
 | Testes | [`apps/redirect/tests/redirect.test.ts`](../../apps/redirect/tests/redirect.test.ts) (`npm test -w @gabi/redirect`) |
 
-O destino é uma constante no código (`TARGET_ORIGIN`), nunca lido da requisição. O `Location` é a constante seguida do caminho e da query como chegaram: o acento codificado (`%C3%A9`) segue igual, e um caminho como `//evil.com` ou `/%2F%2Fevil.com` vira `https://s2gabbriela.com//evil.com`, um caminho do domínio novo, nunca outro host. O `Cache-Control` de uma hora existe porque um navegador guarda um 301 sem ele por tempo indeterminado: com ele, uma publicação errada some dos visitantes em até uma hora depois da volta atrás.
+O destino (`TARGET_ORIGIN`) é o `SITE_PRODUCTION_ORIGIN` do módulo dos valores da conta, embutido no bundle quando o Worker é publicado, nunca lido da requisição; o teste reprova o host antigo e qualquer `workers.dev`. O `Location` é a constante seguida do caminho e da query como chegaram: o acento codificado (`%C3%A9`) segue igual, e um caminho como `//evil.com` ou `/%2F%2Fevil.com` vira `https://s2gabbriela.com//evil.com`, um caminho do domínio novo, nunca outro host. O `Cache-Control` de uma hora existe porque um navegador guarda um 301 sem ele por tempo indeterminado: com ele, uma publicação errada some dos visitantes em até uma hora depois da volta atrás.
 
 **Cuidado com o nome.** Publicar esta config substitui o site de produção da conta antiga pelo 301. Por isso: sempre com `--config apps/redirect/wrangler.jsonc`, a partir da raiz do repositório, e só na virada. Rodar o `wrangler deploy` dentro de `apps/redirect` usa a mesma config e tem o mesmo efeito.
 

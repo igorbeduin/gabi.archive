@@ -29,8 +29,9 @@ function strayEnvFiles() {
 
 /** A conta do ambiente contra a do módulo (#834); `null` se está certa. */
 function accountProblem(env, emergency) {
-  // Vazia conta como ausente.
-  const value = env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  // Vazia conta como ausente (o wrangler também a ignora). O resto vale exato: o wrangler recebe o
+  // valor cru e recusa um com espaço, então a trava recusa antes do build.
+  const value = env.CLOUDFLARE_ACCOUNT_ID;
   if (!value) {
     return emergency
       ? `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}: com o login em mais de uma conta, o wrangler não escolhe sozinho.`
@@ -38,6 +39,9 @@ function accountProblem(env, emergency) {
   }
   if (value === CLOUDFLARE_ACCOUNT_ID) {
     return null;
+  }
+  if (value.trim() === CLOUDFLARE_ACCOUNT_ID) {
+    return 'CLOUDFLARE_ACCOUNT_ID no ambiente tem espaço ou quebra de linha em volta, que o wrangler recusa; tire-os.';
   }
   // Só imprime o valor do ambiente com o formato de um account ID, nunca outra coisa colada ali.
   const shown = /^[0-9a-f]{32}$/.test(value) ? value : 'um valor fora do formato de account ID';

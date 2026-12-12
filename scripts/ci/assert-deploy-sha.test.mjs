@@ -111,16 +111,22 @@ describe('assert-deploy-sha: só o código do sha, sem nada de fora (#765)', () 
         const pasted = run({ CLOUDFLARE_ACCOUNT_ID: 'segredo-colado-aqui' }, args);
         refused(pasted, /fora do formato de account ID/);
         assert.doesNotMatch(pasted.stderr, /segredo-colado-aqui/);
-        // Igual ao módulo (com espaço em volta, como um secret colado) segue.
-        assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: ` ${ACCOUNT_ID}\n` }, args).status, 0);
+        // Igual ao módulo segue; com espaço em volta, o wrangler recusaria depois do build: para antes.
+        assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID }, args).status, 0);
+        refused(
+          run({ CLOUDFLARE_ACCOUNT_ID: ` ${ACCOUNT_ID}\n` }, args),
+          /espaço ou quebra de linha/
+        );
       }
       // O envio ao beta sem a variável segue: no CI ela vem do secret. Vazia é como ausente.
       assert.equal(run().status, 0);
       assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: '' }).status, 0);
       refused(
-        run({ CLOUDFLARE_ACCOUNT_ID: ' ' }, ['--emergencia']),
+        run({ CLOUDFLARE_ACCOUNT_ID: '' }, ['--emergencia']),
         /defina CLOUDFLARE_ACCOUNT_ID=/
       );
+      // Só espaço não é ausente para o wrangler, que o recusaria depois do build.
+      refused(run({ CLOUDFLARE_ACCOUNT_ID: ' ' }, ['--emergencia']), /fora do formato/);
     });
   });
 

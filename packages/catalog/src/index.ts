@@ -46,6 +46,7 @@ export { crossDirectorySlugConflicts, directorySlugs } from './directory-slugs';
 export {
   type ArchiveEntry,
   type ArchiveEntryImage,
+  type ArchiveMediaKind,
   type ColagensEntry,
   type DirectoryEntry,
   listArchiveEntries,
@@ -101,6 +102,7 @@ export {
   ArchiveManifestSchema,
   archiveFormatsOf,
   archiveKeyHasExt,
+  archiveVideoExt,
   type ColagensBackground,
   ColagensBackgroundSchema,
   type ColagensItem,
@@ -122,6 +124,7 @@ export {
   type ImageFormat,
   ImageFormatSchema,
   imageFormatsOf,
+  isArchiveVideoKey,
   isCopyKeyOf,
   isShowcaseMedia,
   isVisibleShowcaseItem,

@@ -16,6 +16,7 @@ import {
   colagensFallbackKey,
   colagensFormatsOf,
   imageFormatsOf,
+  isArchiveVideoKey,
   isShowcaseMedia,
 } from '../src/schemas.ts';
 import {
@@ -27,6 +28,11 @@ import {
   readMirrorSiteConfig,
 } from './lib/mirror.ts';
 import { runQueue } from './lib/r2.ts';
+
+/** Os itens que passam em `test` e os que não passam, na ordem. */
+function partition<T>(items: readonly T[], test: (item: T) => boolean): [T[], T[]] {
+  return [items.filter(test), items.filter((item) => !test(item))];
+}
 
 const errors: string[] = [];
 const warnings: string[] = [];
@@ -82,7 +88,14 @@ async function main(): Promise<void> {
     for (const image of [item, ...(item.images ?? [])]) {
       addCopies(image.copies);
     }
-    if (archiveKeyHasExt(item.key)) {
+    // Vídeo (#814), principal ou auxiliar: a key é o objeto, com a extensão.
+    const [videos, stills] = partition([item, ...(item.images ?? [])], ({ key }) =>
+      isArchiveVideoKey(key)
+    );
+    for (const video of videos) {
+      mediaUrls.add(resolveMediaUrl(video.key));
+    }
+    if (!isArchiveVideoKey(item.key) && archiveKeyHasExt(item.key)) {
       fail(
         `archive/${id}: a key "${item.key}" tem extensão; o acervo usa key sem extensão + campo "ext"`
       );
@@ -90,13 +103,9 @@ async function main(): Promise<void> {
       mediaUrls.add(resolveMediaUrl(item.key));
       continue;
     }
-    mediaUrls.add(resolveMediaUrl(`${item.key}.${item.ext || 'jpg'}`));
-    // Só os derivados que o item declara (sem o campo: os dois do ingest).
-    for (const derivative of archiveFormatsOf(item)) {
-      mediaUrls.add(resolveMediaUrl(`${item.key}.${derivative}`));
-    }
-    // Auxiliares (#417): o upload do admin, key sem extensão como a principal.
-    for (const image of item.images ?? []) {
+    // A principal (se não é vídeo) e as auxiliares de imagem (#417, upload do admin): key sem
+    // extensão, o fallback e só os derivados que cada uma declara (sem o campo: os dois do ingest).
+    for (const image of stills) {
       for (const ext of [image.ext || 'jpg', ...archiveFormatsOf(image)]) {
         mediaUrls.add(resolveMediaUrl(`${image.key}.${ext}`));
       }

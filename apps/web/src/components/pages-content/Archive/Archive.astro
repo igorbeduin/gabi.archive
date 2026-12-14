@@ -42,6 +42,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       <div class="archive-gallery__row archive-gallery__row--top">
         {topRow.map((item, index) => (
           <ArchiveItem
+            kind={item.kind}
             src={item.src}
             ext={item.ext}
             formats={item.formats}
@@ -64,6 +65,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       <div class="archive-gallery__row archive-gallery__row--bottom">
         {bottomRow.map((item, index) => (
           <ArchiveItem
+            kind={item.kind}
             src={item.src}
             ext={item.ext}
             formats={item.formats}
@@ -152,10 +154,34 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
 </style>
 
 <script>
+  import { watchArchiveVideos } from '../../../lib/archive-video';
   import { gsap } from 'gsap';
   import { Observer } from 'gsap/Observer';
 
   gsap.registerPlugin(Observer);
+
+  // Vídeos da fila (#814): tocam como no Showcase, menos com movimento reduzido. Fora do
+  // `initArchiveScroll`, que sai cedo com movimento reduzido.
+  let disposeArchiveVideos: (() => void) | undefined;
+
+  function initArchiveVideos() {
+    disposeArchiveVideos?.();
+    const gallery = document.getElementById('archive-gallery');
+    if (!gallery) {
+      disposeArchiveVideos = undefined;
+      return;
+    }
+    const unwatch = watchArchiveVideos(gallery);
+    const cleanup = () => {
+      unwatch();
+      document.removeEventListener('astro:before-swap', cleanup);
+      if (disposeArchiveVideos === cleanup) {
+        disposeArchiveVideos = undefined;
+      }
+    };
+    disposeArchiveVideos = cleanup;
+    document.addEventListener('astro:before-swap', cleanup);
+  }
 
   // Teardown da última init (módulo persiste entre View Transitions).
   let disposeArchiveScroll: (() => void) | undefined;
@@ -220,6 +246,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
   document.addEventListener('astro:page-load', () => {
     if (document.getElementById('archive-gallery')) {
       initArchiveScroll();
+      initArchiveVideos();
     }
   });
 </script>

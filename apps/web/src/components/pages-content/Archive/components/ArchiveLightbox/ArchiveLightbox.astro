@@ -13,6 +13,11 @@
  *   dela (só a descrição rola, abaixo do "x", #483); abaixo de `$bp-desktop`, no canto superior
  *   direito da imagem (a caixa pode estar fora da tela ao abrir).
  *
+ * - **Vídeo** (#814): a principal e as auxiliares podem ser vídeo, que toca como no Showcase (mudo,
+ *   em loop, sem controles) e, com `prefers-reduced-motion`, fica parado no 1º quadro
+ *   (`lib/archive-video.ts`). Só toca o vídeo que está na tela da coluna. Fechar o Lightbox para
+ *   os vídeos dele.
+ *
  * Fecha no X, no fundo (fora da coluna e da caixa) ou com Escape. O `<dialog>` nativo cobre
  * o focus trap leve via showModal().
  */
@@ -56,6 +61,16 @@ const t = ui(Astro.locals.locale);
             decoding="async"
           />
         </picture>
+        <!-- Principal em vídeo (#814): o script mostra este ou o `<picture>`, nunca os dois. -->
+        <video
+          class="archive-lightbox__video"
+          data-archive-lightbox-video
+          data-archive-video
+          muted
+          loop
+          playsinline
+          preload="metadata"
+          hidden></video>
         <div class="archive-lightbox__extra" data-archive-lightbox-extra></div>
       </div>
     </div>
@@ -245,9 +260,17 @@ const t = ui(Astro.locals.locale);
     // As auxiliares são criadas pelo script, sem o atributo do escopo do Astro:
     // sem `:global`, elas ficavam no tamanho natural e cortadas pela coluna (#449).
     &__picture,
-    &__extra :global(picture) {
+    &__video,
+    &__extra :global(picture),
+    &__extra :global(video) {
       display: block;
       flex: none;
+    }
+
+    // O `display: block` acima venceria o `[hidden]` do navegador: imagem ou vídeo, um só (#814).
+    &__picture[hidden],
+    &__video[hidden] {
+      display: none;
     }
 
     &__extra {
@@ -262,7 +285,8 @@ const t = ui(Astro.locals.locale);
 
     // Fundo da Home e da /archive atrás de toda imagem (#718): peça transparente (PNG/SVG) não
     // fica sobre o fundo borrado. Nunca branco, que some com o branco das peças.
-    &__images :global(img) {
+    &__images :global(img),
+    &__images :global(video) {
       display: block;
       width: var(--lightbox-image-width);
       max-width: none;
@@ -278,7 +302,8 @@ const t = ui(Astro.locals.locale);
 
     // A principal nunca passa da altura máxima, mesmo com largura e altura do
     // catálogo diferentes do arquivo (ou ausentes): encolhe dentro da caixa.
-    &__img {
+    &__img,
+    &__video {
       max-height: $lightbox-max-height;
       object-fit: contain;
     }
@@ -444,6 +469,12 @@ const t = ui(Astro.locals.locale);
 </style>
 
 <script>
+  import {
+    pauseArchiveVideos,
+    watchArchiveVideos,
+    withFirstFrame,
+  } from '../../../../../lib/archive-video';
+
   type ImagePayload = {
     srcBase: string;
     ext: string;
@@ -466,7 +497,14 @@ const t = ui(Astro.locals.locale);
   };
 
   const IMAGE_FORMATS = ['avif', 'webp'] as const;
-  const FALLBACK_EXTS = new Set(['jpg', 'png', 'webp', 'avif']);
+  /**
+   * Vídeo do Acervo (#814): `<srcBase>.<ext>` é o próprio objeto, sem derivados. A `ext` vem como
+   * está na key (o R2 diferencia maiúsculas); a comparação é sem caixa.
+   */
+  const VIDEO_EXTS = new Set(['mp4', 'webm']);
+  const FALLBACK_EXTS = new Set(['jpg', 'png', 'webp', 'avif', ...VIDEO_EXTS]);
+
+  const isVideo = (image: ImagePayload) => VIDEO_EXTS.has(image.ext.toLowerCase());
 
   let disposeLightbox: (() => void) | undefined;
   let lastActive: HTMLElement | null = null;
@@ -495,7 +533,7 @@ const t = ui(Astro.locals.locale);
       if (typeof entry !== 'object' || entry === null) return [];
       const { srcBase, ext, formats, width, height } = entry as Record<string, unknown>;
       if (typeof srcBase !== 'string' || !srcBase || typeof ext !== 'string') return [];
-      if (!FALLBACK_EXTS.has(ext)) return [];
+      if (!FALLBACK_EXTS.has(ext.toLowerCase())) return [];
       return [
         {
           srcBase,
@@ -540,6 +578,42 @@ const t = ui(Astro.locals.locale);
     else img.removeAttribute('width');
     if (image.height) img.height = image.height;
     else img.removeAttribute('height');
+  }
+
+  /**
+   * Proporção do vídeo pelo catálogo (#814): sem ela, o vídeo tem 300 × 150 até os metadados
+   * chegarem, e a coluna pularia.
+   */
+  function setVideoSize(video: HTMLVideoElement, image: ImagePayload) {
+    if (image.width) video.width = image.width;
+    else video.removeAttribute('width');
+    if (image.height) video.height = image.height;
+    else video.removeAttribute('height');
+    video.style.aspectRatio = image.width && image.height ? `${image.width} / ${image.height}` : '';
+  }
+
+  /**
+   * Um vídeo do Lightbox (#814), mudo, em loop e sem controles. O nome acessível é o título da peça,
+   * como o alt das imagens (#384). Quem toca ou não é o `watchArchiveVideos`.
+   */
+  function prepareVideo(video: HTMLVideoElement, image: ImagePayload, label: string) {
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.controls = false;
+    video.setAttribute('aria-label', label);
+    setVideoSize(video, image);
+    video.src = withFirstFrame(`${image.srcBase}.${image.ext}`);
+  }
+
+  /** Uma auxiliar em vídeo (#814): só os metadados até tocar, como a imagem preguiçosa. */
+  function extraVideo(image: ImagePayload, alt: string): HTMLVideoElement {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.dataset.archiveVideo = '';
+    video.dataset.archiveLightboxExtraVideo = '';
+    prepareVideo(video, image, alt);
+    return video;
   }
 
   /** Uma auxiliar: `<picture>` com só os derivados que existem, preguiçosa (#417). */
@@ -589,8 +663,44 @@ const t = ui(Astro.locals.locale);
       : null;
   }
 
+  /**
+   * A principal em vídeo (#814): mostra o `<video>` e esconde o `<picture>`, ou o contrário. O vídeo
+   * que sai perde a `src`, para não continuar baixando nem tocando escondido.
+   */
+  function fillMainVideo(dialog: HTMLDialogElement, payload: ArchiveItemPayload): boolean {
+    const video = dialog.querySelector<HTMLVideoElement>('[data-archive-lightbox-video]');
+    const picture = dialog.querySelector<HTMLElement>('[data-archive-lightbox-picture]');
+    const asVideo = isVideo(payload);
+    if (picture) picture.hidden = asVideo;
+    if (video) {
+      video.hidden = !asVideo;
+      if (asVideo) {
+        prepareVideo(video, payload, payload.alt);
+      } else if (video.hasAttribute('src')) {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
+    }
+    return asVideo;
+  }
+
   function fillMain(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
     const img = dialog.querySelector<HTMLImageElement>('[data-archive-lightbox-img]');
+    if (fillMainVideo(dialog, payload)) {
+      // A imagem da peça anterior não fica atrás do vídeo; nem a cópia da fila (#696), nem os
+      // derivados dela nos `<source>`.
+      for (const format of IMAGE_FORMATS) {
+        dialog.querySelector(`[data-archive-lightbox-${format}]`)?.removeAttribute('srcset');
+      }
+      if (img) {
+        showPreview(img, '');
+        img.removeAttribute('src');
+        img.alt = '';
+      }
+      setRatio(dialog, payload);
+      return;
+    }
     // `<source>` sem srcset é ignorado: só aponta para derivados que existem.
     for (const format of IMAGE_FORMATS) {
       const source = dialog.querySelector<HTMLSourceElement>(`[data-archive-lightbox-${format}]`);
@@ -604,7 +714,11 @@ const t = ui(Astro.locals.locale);
       img.alt = payload.alt;
       setSize(img, payload);
     }
-    // A coluna toma a largura em que a principal cabe inteira na altura máxima (#449).
+    setRatio(dialog, payload);
+  }
+
+  /** A coluna toma a largura em que a principal cabe inteira na altura máxima (#449). */
+  function setRatio(dialog: HTMLDialogElement, payload: ArchiveItemPayload) {
     const width = positiveNumber(payload.width);
     const height = positiveNumber(payload.height);
     if (width && height) {
@@ -650,9 +764,25 @@ const t = ui(Astro.locals.locale);
     // O alt das auxiliares é o título da peça (#384).
     dialog
       .querySelector<HTMLElement>('[data-archive-lightbox-extra]')
-      ?.replaceChildren(...payload.images.map((image) => extraPicture(image, payload.alt)));
+      ?.replaceChildren(
+        ...payload.images.map((image) =>
+          isVideo(image) ? extraVideo(image, payload.alt) : extraPicture(image, payload.alt)
+        )
+      );
     const scroller = dialog.querySelector<HTMLElement>('[data-archive-lightbox-images]');
     if (scroller) scroller.scrollTop = 0;
+  }
+
+  /**
+   * Os vídeos da peça aberta (#814): tocam os que estão na tela da coluna, ou ficam no 1º quadro
+   * com movimento reduzido, também quando a preferência muda com o Lightbox aberto. O vídeo
+   * escondido (`hidden`) nunca está na tela. A limpeza é do `closeLightbox`.
+   */
+  let disposeDialogVideos: (() => void) | undefined;
+
+  function watchDialogVideos(dialog: HTMLDialogElement) {
+    disposeDialogVideos?.();
+    disposeDialogVideos = watchArchiveVideos(dialog);
   }
 
   /**
@@ -685,6 +815,7 @@ const t = ui(Astro.locals.locale);
       dialog.showModal();
     }
     syncDescriptionScroll(dialog);
+    watchDialogVideos(dialog);
     document.body.dataset.archiveLightboxOpen = '';
     dialog.querySelector<HTMLButtonElement>('[data-archive-lightbox-close]')?.focus();
   }
@@ -693,6 +824,10 @@ const t = ui(Astro.locals.locale);
     if (dialog.open) {
       dialog.close();
     }
+    // Fechado, nenhum vídeo toca por trás (#814).
+    disposeDialogVideos?.();
+    disposeDialogVideos = undefined;
+    pauseArchiveVideos(dialog);
     delete document.body.dataset.archiveLightboxOpen;
     lastActive?.focus?.();
     lastActive = null;

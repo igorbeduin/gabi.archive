@@ -9,6 +9,7 @@ import {
   type DirectoryManifest,
   type ImageFormat,
   imageFormatsOf,
+  isArchiveVideoKey,
   isShowcaseMedia,
   type MediaCopy,
   type MusicManifest,
@@ -103,12 +104,17 @@ export function mediaObjectKeys(state: MediaState): Set<string> {
 
   // Acervo (`ArchiveItem`): tira a extensão da chave e pede `<stem>.<ext ?? jpg>`.
   // As auxiliares (#417) seguem a mesma regra da principal: sem elas aqui, a limpeza as apagaria.
+  // Vídeo (#814), principal ou auxiliar: a chave é o objeto, como no Showcase.
   const archiveImages = Object.values(state.archive?.items ?? {}).flatMap((item) => [
     item,
     ...(item.images ?? []),
   ]);
   for (const image of archiveImages) {
-    add(image.key, (key) => still(key, [image.ext ?? 'jpg'], archiveFormatsOf(image)));
+    add(image.key, (key) =>
+      isArchiveVideoKey(key)
+        ? keys.add(key)
+        : still(key, [image.ext ?? 'jpg'], archiveFormatsOf(image))
+    );
     addCopies(image.copies);
   }
 

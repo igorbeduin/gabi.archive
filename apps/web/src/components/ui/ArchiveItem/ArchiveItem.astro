@@ -1,15 +1,20 @@
 ---
 import {
   type ArchiveEntryImage,
+  type ArchiveMediaKind,
+  archiveVideoExt,
   DEFAULT_IMAGE_FORMATS,
   type ImageFormat,
   type MediaCopyEntry,
 } from '@gabi/catalog';
 import { archiveDateLine, archiveTitleLine } from '../../../lib/archive-label';
+import { withFirstFrame } from '../../../lib/archive-video';
 import { fallbackLang, ui } from '../../../lib/i18n';
 import ResponsiveImage from '../ResponsiveImage/ResponsiveImage.astro';
 
 interface Props {
+  /** Imagem ou vídeo (#814): o vídeo é a `src` inteira (`.mp4`/`.webm`), sem `ext` nem derivados. */
+  kind?: ArchiveMediaKind;
   src: string;
   alt: string;
   title: string;
@@ -28,7 +33,7 @@ interface Props {
   fetchpriority?: 'high' | 'low' | 'auto';
   /** Descrição da peça (#417): só o Lightbox a mostra. */
   description?: string;
-  /** Imagens auxiliares (#417): só o Lightbox as mostra, abaixo da principal. */
+  /** Mídias auxiliares (#417, vídeo desde a #814): só o Lightbox as mostra, abaixo da principal. */
   images?: readonly ArchiveEntryImage[];
   /** O título / a descrição caiu no português na página EN (#758): sai com `lang="pt-BR"`. */
   titleFallback?: boolean;
@@ -36,6 +41,7 @@ interface Props {
 }
 
 const {
+  kind = 'image',
   src,
   alt,
   title,
@@ -76,14 +82,24 @@ const titleLine = archiveTitleLine(title);
 // Rótulo do botão no idioma da página (#405): "Abrir <título>" / "Open <título>".
 const openLabel = `${ui(Astro.locals.locale).archive.open} ${title}`;
 
+// Vídeo (#814): o Lightbox monta `<srcBase>.<ext>` como na imagem, e a extensão de vídeo diz que é
+// vídeo. Sem derivados, porque o vídeo é um objeto só.
+// A extensão vai como está na key (o R2 diferencia maiúsculas): `archiveVideoExt` só diz se é vídeo.
+const keyExt = (key: string) => key.slice(key.lastIndexOf('.') + 1);
+const videoExt = kind === 'video' && archiveVideoExt(src) ? keyExt(src) : null;
+const srcBase = src.replace(/\.[^/.]+$/, '');
+
 // Auxiliares para o Lightbox (#417), no mesmo formato da principal: stem, fallback e derivados.
 // O Astro escapa o atributo, e o Lightbox lê o JSON com `JSON.parse` (nunca vira HTML).
 const imagesPayload = images.length
   ? JSON.stringify(
       images.map((image) => ({
         srcBase: image.src.replace(/\.[^/.]+$/, ''),
-        ext: image.ext ?? 'jpg',
-        formats: image.formats,
+        ext:
+          (image.kind === 'video' && archiveVideoExt(image.src) ? keyExt(image.src) : null) ??
+          image.ext ??
+          'jpg',
+        formats: image.kind === 'video' ? [] : image.formats,
         width: image.width,
         height: image.height,
       }))
@@ -98,9 +114,9 @@ const imagesPayload = images.length
   aria-label={interactive ? openLabel : undefined}
   aria-describedby={tooltipId}
   data-archive-item={interactive ? '' : undefined}
-  data-archive-src={interactive ? src.replace(/\.[^/.]+$/, '') : undefined}
-  data-archive-ext={interactive ? (ext ?? 'jpg') : undefined}
-  data-archive-formats={interactive ? formats.join(',') : undefined}
+  data-archive-src={interactive ? srcBase : undefined}
+  data-archive-ext={interactive ? (videoExt ?? ext ?? 'jpg') : undefined}
+  data-archive-formats={interactive ? (videoExt ? '' : formats.join(',')) : undefined}
   data-archive-alt={interactive ? alt : undefined}
   data-archive-date={interactive ? dateLine : undefined}
   data-archive-title={interactive ? titleLine : undefined}
@@ -114,19 +130,40 @@ const imagesPayload = images.length
 >
   <figure class="archive-item__piece">
     <div class="archive-item__image-container">
-      <ResponsiveImage
-        src={src.replace(/\.[^/.]+$/, '')}
-        ext={ext}
-        formats={formats}
-        copies={copies}
-        sizes={sizes}
-        alt={alt}
-        width={width}
-        height={height}
-        class="archive-item__image"
-        loading={loading}
-        fetchpriority={fetchpriority}
-      />
+      {
+        videoExt ? (
+          // Como no Showcase (#814): mudo, em loop, `playsinline`, sem controles. Sem `autoplay` no
+          // HTML: o script do Acervo (`archive-video.ts`) liga a reprodução só sem
+          // `prefers-reduced-motion`; com ele, o vídeo fica parado no 1º quadro. O nome acessível
+          // é o título da peça, como o alt das imagens (#384).
+          <video
+            src={withFirstFrame(src)}
+            width={width}
+            height={height}
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            aria-label={alt}
+            class="archive-item__image archive-item__video"
+            data-archive-video
+          />
+        ) : (
+          <ResponsiveImage
+            src={srcBase}
+            ext={ext}
+            formats={formats}
+            copies={copies}
+            sizes={sizes}
+            alt={alt}
+            width={width}
+            height={height}
+            class="archive-item__image"
+            loading={loading}
+            fetchpriority={fetchpriority}
+          />
+        )
+      }
     </div>
     <figcaption
       class="archive-item__tooltip"
@@ -223,6 +260,16 @@ const imagesPayload = images.length
       :global(img) {
         background-color: $color-bg-light;
       }
+    }
+
+    // Vídeo (#814): ocupa a moldura como a imagem, inteiro (sem corte), sobre o mesmo cinza.
+    &__video {
+      height: 100%;
+      width: 100%;
+      max-width: none;
+      object-fit: contain;
+      display: block;
+      background-color: $color-bg-light;
     }
 
     // Etiqueta rosa (Figma, `image 2`): sobre o canto inferior direito da

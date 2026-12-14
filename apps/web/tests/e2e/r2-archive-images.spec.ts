@@ -8,7 +8,7 @@ import { expect, R2_MEDIA_HOST, test } from './fixtures/test';
  * liga (`live-archive.mjs`, #821). Com as chaves do fixture do git, os testes esperavam imagens que a
  * curadoria da Gabi já tinha tirado do bucket e caíam no timeout. A troca é do servidor inteiro; por
  * isso ela é o projeto `r2-archive` do `playwright.config.ts`, em série e depois de todos os outros
- * (`teardown` do `media-copies`).
+ * (`teardown` do `archive-video`).
  */
 test.describe.configure({ mode: 'default' });
 

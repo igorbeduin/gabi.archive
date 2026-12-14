@@ -68,7 +68,7 @@ function archiveManifest() {
   return {
     version: 1,
     catalog: 'archive',
-    order: ['flor', 'pequena', 'coracao'],
+    order: ['flor', 'pequena', 'coracao', 'filme'],
     items: {
       flor: item('flor', 'archive/flor', 1200, {
         campoDesconhecido: 'fica no documento',
@@ -76,6 +76,15 @@ function archiveManifest() {
       }),
       pequena: item('pequena', 'archive/pequena', 300),
       coracao: item('coracao', 'archive/coração', 1200),
+      // Vídeo (#814): a key é o objeto, sem `ext`; cópia menor é só de imagem.
+      filme: {
+        id: 'filme',
+        key: 'archive/filme-abc.mp4',
+        title: 'filme',
+        date: '2026',
+        width: 1080,
+        height: 1350,
+      },
     },
   };
 }
@@ -130,6 +139,7 @@ function fakeBucket(): FakeBucket {
     ['archive/pequena.jpg', pequena],
     ['archive/coração.jpg', flor],
     ['archive/flor-aux.jpg', auxiliar],
+    ['archive/filme-abc.mp4', new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])],
     ['colagens/ceu.png', ceu],
     ['colagens/fundo.png', fundo],
   ]);
@@ -245,6 +255,8 @@ describe('db:copies, cópia única das mídias existentes (#698)', { timeout: TI
     const reasons = Object.fromEntries(report.skipped.map((entry) => [entry.id, entry.reason]));
     expect(reasons.pequena).toMatch(/nenhuma cópia fica 10% menor/);
     expect(reasons.coracao).toMatch(/não admite cópia/);
+    expect(archive.items.filme.copies).toBeUndefined();
+    expect(reasons.filme).toBe('vídeo não tem cópia');
 
     const colagens = parseColagensManifest(json(bucket, COLAGENS_DOC));
     expect(colagens.items.ceu.copies?.map((copy) => copy.width)).toEqual([120, 200, 360, 720]);

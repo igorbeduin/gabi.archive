@@ -105,6 +105,8 @@ Arquivos fora do `order` vão para o fim. Sem `order` no `archive.json` (ou para
 
 A **descrição** e as **imagens auxiliares** de uma peça (#417, campos `description` e `images` do item) só se editam no admin: a pasta não as declara, e o `db:ingest` as preserva do manifesto anterior. Uma peça que sai da pasta leva as auxiliares junto para as chaves descartadas (`--allow-remove`).
 
+**Vídeo no Acervo (#814):** a principal e as auxiliares podem ser MP4 ou WebM, enviados pelo admin ("Trocar arquivo", peça nova, "Adicionar imagem auxiliar"; até 50 MB, a regra de vídeo da rota de upload). A key do vídeo é o próprio objeto, com a extensão (`archive/<id>-<carimbo>.mp4`), sem `ext`, `formats` nem `copies`; largura e altura vêm dos metadados do vídeo. O `db:check`, o `db:copies` (que pula o vídeo), a limpeza de órfãos e o prune contam a key como o objeto. A pasta `archive/` continua só de imagem: o ingest publica o 1º quadro de um vídeo dela como imagem parada, como antes.
+
 ### `colagens/` — peças de `/colagens`
 
 Não entra no `db:ingest` padrão. Rode à parte:

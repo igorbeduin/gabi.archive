@@ -9,6 +9,7 @@ import {
   archiveKeyHasExt,
   colagensFallbackKey,
   copyKeyOf,
+  isArchiveVideoKey,
   MEDIA_COPY_MAX_WIDTH,
   type MediaCopy,
   parseArchiveManifest,
@@ -167,6 +168,10 @@ type RawCatalog = { items?: Record<string, RawPiece>; background?: RawPiece };
 function skipReason(catalog: CopyCatalog, piece: RawPiece): string | null {
   if (Array.isArray(piece.copies) && piece.copies.length > 0) {
     return 'já tem cópias';
+  }
+  if (catalog === 'archive' && isArchiveVideoKey(String(piece.key))) {
+    // Cópia menor é de imagem (#696); o esquema recusa `copies` num vídeo (#814).
+    return 'vídeo não tem cópia';
   }
   try {
     // A chave da peça admite cópia? (acento, por exemplo, não: o `copyKeyOf` lança.)

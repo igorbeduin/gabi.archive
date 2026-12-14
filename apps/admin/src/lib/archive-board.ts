@@ -4,6 +4,7 @@ import {
   type ArchiveItem,
   type ArchiveManifest,
   imageFormatsOf,
+  isArchiveVideoKey,
   type LocalizedText,
   localize,
   parseArchiveManifest,
@@ -39,6 +40,12 @@ import {
 } from '@lib/archive-extras';
 import { ARCHIVE_GUIDE, guideTask } from '@lib/archive-guide';
 import {
+  ARCHIVE_FILE_ACCEPT,
+  type ArchiveMediaDeps,
+  applyArchiveMedia,
+  uploadArchiveMedia,
+} from '@lib/archive-media';
+import {
   ARCHIVE_FILTERS,
   type ArchiveFilter,
   archiveFilterCounts,
@@ -61,8 +68,8 @@ import { countListChanges, dataTableMarkup, pieceCellMarkup, positionLabel } fro
 import { documentVersion } from '@lib/document-version';
 import { type Guide, mountGuide } from '@lib/guide-ui';
 import { createMediaJanitor } from '@lib/media-janitor';
-import { archiveExtFromFile, readImageSize, versionedObjectStem } from '@lib/media-keys';
-import { encodeWebp, uploadStill } from '@lib/still-upload';
+import { readImageSize, readVideoSize } from '@lib/media-keys';
+import { encodeWebp } from '@lib/still-upload';
 import {
   bindBrokenImageFallback,
   focusRow,
@@ -111,7 +118,10 @@ function previewMarkup(item: ArchiveItem, emptyLabel: string, lazy = false): str
   return imagePreviewMarkup(item, pt(item.title), emptyLabel, lazy);
 }
 
-/** Miniatura de uma imagem da peça, principal ou auxiliar (#417); o alt é o título (#384). */
+/**
+ * Miniatura de uma mídia da peça, principal ou auxiliar (#417); o alt (ou o nome do vídeo) é o
+ * título (#384). O vídeo (#814) fica parado no 1º quadro, sem controles: só para reconhecer a peça.
+ */
 function imagePreviewMarkup(
   item: ArchiveImage,
   title: string,
@@ -124,6 +134,9 @@ function imagePreviewMarkup(
   }
   const alt = escapeHtml(title);
   const size = `width="${item.width}" height="${item.height}"`;
+  if (isArchiveVideoKey(item.key)) {
+    return `<video src="${escapeHtml(src)}" aria-label="${alt}" ${size} muted playsinline preload="metadata" data-preview-video></video>`;
+  }
   const img = `<img src="${escapeHtml(src)}" alt="${alt}" ${size}${lazy ? ' loading="lazy"' : ''} />`;
   if (KEY_HAS_EXT.test(item.key)) {
     return img;
@@ -179,7 +192,7 @@ export function archiveDialogMarkup(item: ArchiveItem, order: readonly string[])
     `<div class="dialog-form__preview" data-preview>${previewMarkup(item, 'Envie o arquivo')}</div>`,
     `<p class="edit-form__hint">Arquivo: <code data-file-name>${escapeHtml(fileName(item))}</code></p>`,
     `<label class="edit-form__label">${hasFile ? 'Trocar arquivo' : 'Enviar arquivo'}`,
-    '<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="file" /></label>',
+    `<input type="file" accept="${ARCHIVE_FILE_ACCEPT}" data-field="file" /></label>`,
     localizedInputs('title', 'Título', item.title),
     '<label class="edit-form__label">Data',
     `<input type="text" data-field="date" value="${escapeHtml(item.date)}" /></label>`,
@@ -208,6 +221,13 @@ function saveBlocker(current: ArchiveManifest): string | null {
 }
 
 type Action = (target: HTMLElement) => void | Promise<void>;
+
+/** Upload do Acervo no navegador: a rota do admin, o WebP do canvas e as medidas do arquivo. */
+const ARCHIVE_MEDIA_DEPS: ArchiveMediaDeps = {
+  upload: uploadMedia,
+  encode: encodeWebp,
+  readSize: (file, kind) => (kind === 'video' ? readVideoSize(file) : readImageSize(file)),
+};
 
 const ARCHIVE_COLUMNS = [
   { label: 'Seleção', className: 'data-table__check', hiddenLabel: true },
@@ -547,22 +567,11 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
   }
 
   async function replaceFile(item: ArchiveItem, file: File) {
-    // Chave sem extensão (convenção do Acervo); fallback e derivados no mesmo stem.
-    const stem = versionedObjectStem('archive', item.id);
-    const ext = archiveExtFromFile(file);
-    const size = await readImageSize(file);
-    const formats = await uploadStill(file, stem, ext, {
-      upload: uploadMedia,
-      encode: encodeWebp,
-    });
-    janitor.track(`${stem}.${ext}`);
-    item.key = stem;
-    item.width = size.width;
-    item.height = size.height;
-    item.ext = ext;
-    item.formats = formats;
-    // As cópias menores eram do arquivo anterior (#696): o janitor as apaga no save, com ele.
-    delete item.copies;
+    // Imagem: chave sem extensão, fallback e derivados no mesmo stem; vídeo (#814): a chave é o
+    // objeto, sem `ext` nem `formats` (`uploadArchiveMedia`).
+    const { media, uploaded } = await uploadArchiveMedia(file, item.id, ARCHIVE_MEDIA_DEPS);
+    janitor.track(uploaded);
+    applyArchiveMedia(item, media);
     if (item.id === selectedId) {
       requireEl(dialogBodyEl, '[data-preview]').innerHTML = previewMarkup(item, 'Envie o arquivo');
       requireEl(dialogBodyEl, '[data-file-name]').textContent = fileName(item);
@@ -577,22 +586,23 @@ export async function mountArchiveBoard(root: HTMLElement): Promise<void> {
     dialogBodyEl.querySelector<HTMLElement>(`[data-extra-images] ${focus}`)?.focus();
   }
 
-  /** Auxiliar nova (#417): mesmo upload da principal, num stem próprio da peça. */
+  /** Auxiliar nova (#417; vídeo desde a #814): mesmo upload da principal, num stem próprio. */
   async function uploadExtraImage(item: ArchiveItem, file: File) {
-    const stem = versionedObjectStem('archive', `${item.id}-aux`);
-    const ext = archiveExtFromFile(file);
-    const size = await readImageSize(file);
-    const formats = await uploadStill(file, stem, ext, {
-      upload: uploadMedia,
-      encode: encodeWebp,
-    });
-    janitor.track(`${stem}.${ext}`);
-    addExtraImage(item, { key: stem, width: size.width, height: size.height, ext, formats });
+    const { media, uploaded } = await uploadArchiveMedia(
+      file,
+      `${item.id}-aux`,
+      ARCHIVE_MEDIA_DEPS
+    );
+    janitor.track(uploaded);
+    addExtraImage(item, media);
     if (item.id === selectedId) {
       renderExtraImages('[data-field="extra-file"]');
     }
     refresh();
-    toast('Imagem auxiliar enviada.', 'success');
+    toast(
+      isArchiveVideoKey(media.key) ? 'Vídeo auxiliar enviado.' : 'Imagem auxiliar enviada.',
+      'success'
+    );
   }
 
   /** ↑ ↓ e Remover de uma auxiliar do modal aberto. */

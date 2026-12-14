@@ -1,5 +1,5 @@
 import type { ArchiveImage, ArchiveItem, ArchiveManifest, DirectoryManifest } from '../schemas.ts';
-import { archiveFormatsOf, archiveKeyHasExt } from '../schemas.ts';
+import { archiveFormatsOf, archiveKeyHasExt, isArchiveVideoKey } from '../schemas.ts';
 import { declaredOver } from './inherit.ts';
 import {
   baseImageExtOf,
@@ -70,8 +70,8 @@ function sidecarEntry(sidecar: ArchiveSidecar | undefined, file: SourceFile) {
  */
 function objectKeysForImage(image: ArchiveImage): string[] {
   const copies = (image.copies ?? []).map((copy) => copy.key);
-  if (archiveKeyHasExt(image.key)) {
-    // Pre-#41 admin upload: the key is the only object.
+  if (archiveKeyHasExt(image.key) || isArchiveVideoKey(image.key)) {
+    // Upload do admin antes da #41, ou um vídeo (#814): a key é o único objeto.
     return [image.key, ...copies];
   }
   const ext = image.ext ?? 'jpg';

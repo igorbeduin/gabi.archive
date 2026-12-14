@@ -5,6 +5,7 @@ import {
   type Locale,
   setLocalized,
 } from '@gabi/catalog';
+import { ARCHIVE_FILE_ACCEPT } from './archive-media';
 import {
   countMarkup,
   EN_FALLBACK_HINT,
@@ -115,7 +116,7 @@ export function addExtraImage(item: ArchiveItem, image: ArchiveImage): void {
 
 /**
  * Lista "Imagens auxiliares" do modal. `preview` desenha a miniatura de cada uma (a mesma do
- * arquivo principal, com só os derivados que existem). `preview` devolve markup confiável,
+ * arquivo principal, com só os derivados que existem; o vídeo da #814 no 1º quadro). `preview` devolve markup confiável,
  * montado pelo quadro com o texto já escapado.
  */
 export function extraImagesMarkup(
@@ -137,10 +138,10 @@ export function extraImagesMarkup(
     .join('');
   return `<fieldset class="archive-extras" data-extra-images>
         <legend>Imagens auxiliares</legend>
-        <p class="edit-form__hint">Aparecem no site abaixo da imagem principal, nesta ordem.</p>
+        <p class="edit-form__hint">Aparecem no site abaixo da imagem principal, nesta ordem. Imagem ou vídeo (MP4, WebM).</p>
         ${rows ? `<ol class="archive-extras__list">${rows}</ol>` : '<p class="edit-form__hint">Nenhuma imagem auxiliar.</p>'}
         <label class="edit-form__label">Adicionar imagem auxiliar
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-field="extra-file" />
+          <input type="file" accept="${ARCHIVE_FILE_ACCEPT}" data-field="extra-file" />
         </label>
       </fieldset>`;
 }

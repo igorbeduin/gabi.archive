@@ -13,11 +13,16 @@ import {
   archiveFormatsOf,
   colagensFallbackKey,
   colagensFormatsOf,
+  isArchiveVideoKey,
   migrateColagensBackground,
 } from './schemas';
 
-/** Imagem auxiliar de uma peça do Acervo (#417), já resolvida como a principal. */
+/** Imagem ou vídeo do Acervo (#814): o vídeo é a `src` inteira, sem fallback nem derivados. */
+export type ArchiveMediaKind = 'image' | 'video';
+
+/** Mídia auxiliar de uma peça do Acervo (#417), já resolvida como a principal. */
 export type ArchiveEntryImage = {
+  kind: ArchiveMediaKind;
   src: string;
   width: number;
   height: number;
@@ -29,6 +34,7 @@ export type ArchiveEntryImage = {
 export type MediaCopyEntry = { src: string; width: number };
 
 export type ArchiveEntry = {
+  kind: ArchiveMediaKind;
   src: string;
   /** Sempre o título, no idioma pedido (#384): nunca lido do manifesto. */
   alt: string;
@@ -66,9 +72,14 @@ function mediaCopyEntries(
     .map(({ key, width }) => ({ src: resolveMediaUrl(key, baseUrl), width }));
 }
 
+function archiveMediaKind(key: string): ArchiveMediaKind {
+  return isArchiveVideoKey(key) ? 'video' : 'image';
+}
+
 /** A key passou pelo `MediaKeySchema`: a URL é sempre um objeto do bucket. */
 function archiveEntryImage(image: ArchiveImage, baseUrl?: string): ArchiveEntryImage {
   return {
+    kind: archiveMediaKind(image.key),
     src: resolveMediaUrl(image.key, baseUrl),
     width: image.width,
     height: image.height,
@@ -111,6 +122,7 @@ export function listArchiveEntries(
     const item = manifest.items[id];
     const title = localize(item.title, locale);
     return {
+      kind: archiveMediaKind(item.key),
       src: resolveMediaUrl(item.key, baseUrl),
       alt: title,
       title,

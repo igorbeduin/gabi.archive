@@ -99,6 +99,7 @@ describe('listArchiveEntries — descrição e auxiliares (#417)', () => {
     const [entry] = listArchiveEntries(manifestWith({ images }), BASE, 'pt');
     expect(entry.images).toEqual([
       {
+        kind: 'image',
         src: `${BASE}/archive/flor-aux-a1`,
         width: 800,
         height: 600,
@@ -106,6 +107,7 @@ describe('listArchiveEntries — descrição e auxiliares (#417)', () => {
         formats: ['webp'],
       },
       {
+        kind: 'image',
         src: `${BASE}/archive/flor-aux-b2`,
         width: 600,
         height: 900,

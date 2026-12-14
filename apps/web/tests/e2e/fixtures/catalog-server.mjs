@@ -7,11 +7,13 @@
 // documento inválido do `invalid-document.mjs` (#742), que só o projeto `db-invalid-pages` liga, e
 // as cores do `site-colors.mjs` (#748), que só o projeto `site-colors` liga, e os brilhinhos do
 // `site-sparkles.mjs` (#770), que só o projeto `site-sparkles` liga, e as cópias menores do
-// `media-copies.mjs` (#696), que só o projeto `media-copies` liga, e o Acervo real do
+// `media-copies.mjs` (#696), que só o projeto `media-copies` liga, o vídeo no Acervo do
+// `archive-video.mjs` (#814), que só o projeto `archive-video` liga, e o Acervo real do
 // `live-archive.mjs` (#821), que só o projeto `r2-archive` liga.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, normalize, sep } from 'node:path';
+import { ARCHIVE_VIDEO_PATH, withArchiveVideo } from './archive-video.mjs';
 import {
   CONTACT_EMAIL_PATTERN,
   CONTACT_LABELS,
@@ -56,6 +58,9 @@ let siteSparkles = null;
 /** Cópias menores nos manifestos do Acervo e das colagens (#696, `media-copies.mjs`). */
 let mediaCopies = false;
 
+/** Vídeo na primeira peça do Acervo (#814, `archive-video.mjs`). */
+let archiveVideo = false;
+
 /**
  * O `archive.manifest.json` real do bucket (#821, `live-archive.mjs`), baixado quando a troca liga;
  * `null` = o fixture.
@@ -79,6 +84,7 @@ const FIXTURE_SWITCHES = new Map([
   [SITE_COLORS_PATH, switchSiteColors],
   [SITE_SPARKLES_PATH, switchSiteSparkles],
   [MEDIA_COPIES_PATH, switchMediaCopies],
+  [ARCHIVE_VIDEO_PATH, switchArchiveVideo],
   [LIVE_ARCHIVE_PATH, switchLiveArchive],
 ]);
 
@@ -126,11 +132,11 @@ createServer(async (req, res) => {
 /**
  * O arquivo do mirror como sai: o `db.json` com o case inválido, o `site.json` com a troca ativa,
  * o documento inválido da vez (#742) estragado, os manifestos com as cópias menores, se ligadas
- * (#696), e o Acervo real no lugar do fixture, se ligado (#821).
+ * (#696), o do Acervo com o vídeo (#814), e o Acervo real no lugar do fixture, se ligado (#821).
  */
 function documentBody(documentPath, raw) {
-  if (liveArchive !== null && documentPath === 'archive.manifest.json') {
-    return liveArchive;
+  if (documentPath === 'archive.manifest.json' && (liveArchive !== null || archiveVideo)) {
+    return archiveManifestBody(raw);
   }
   if (documentPath === invalidDocumentPath) {
     return JSON.stringify(invalidDocument(documentPath, JSON.parse(raw.toString('utf8'))));
@@ -139,19 +145,35 @@ function documentBody(documentPath, raw) {
     return JSON.stringify(withInvalidCase(JSON.parse(raw.toString('utf8'))));
   }
   if (documentPath === 'site.json' && (contactLinks !== null || siteColors || siteSparkles)) {
-    let site = JSON.parse(raw.toString('utf8'));
-    if (contactLinks !== null) {
-      site = withContacts(site, contactLinks);
-    }
-    if (siteSparkles) {
-      site = withSiteSparkles(site, siteSparkles);
-    }
-    return JSON.stringify(siteColors ? withSiteColors(site) : site);
+    return siteBody(raw);
   }
   if (mediaCopies && COPIED_MANIFESTS.includes(documentPath)) {
     return JSON.stringify(withMediaCopies(JSON.parse(raw.toString('utf8'))));
   }
   return raw;
+}
+
+/** O `site.json` com as trocas ligadas: contatos (#627), brilhinhos (#770) e cores (#748). */
+function siteBody(raw) {
+  let site = JSON.parse(raw.toString('utf8'));
+  if (contactLinks !== null) {
+    site = withContacts(site, contactLinks);
+  }
+  if (siteSparkles) {
+    site = withSiteSparkles(site, siteSparkles);
+  }
+  return JSON.stringify(siteColors ? withSiteColors(site) : site);
+}
+
+/**
+ * O manifesto do Acervo com uma troca ligada: o real do bucket (#821) ou o do fixture com o vídeo na
+ * primeira peça (#814). As cópias menores (#696) não se somam a estas: cada projeto liga a sua sozinho.
+ */
+function archiveManifestBody(raw) {
+  if (liveArchive !== null) {
+    return liveArchive;
+  }
+  return JSON.stringify(withArchiveVideo(JSON.parse(raw.toString('utf8'))));
 }
 
 /**
@@ -243,6 +265,17 @@ function switchMediaCopies(params, res) {
     return;
   }
   mediaCopies = on === '1';
+  res.writeHead(204).end();
+}
+
+/** `?on=1` liga o vídeo na primeira peça do Acervo; sem `on`, volta ao fixture. */
+function switchArchiveVideo(params, res) {
+  const on = params.get('on');
+  if (on !== null && on !== '1') {
+    res.writeHead(400).end();
+    return;
+  }
+  archiveVideo = on === '1';
   res.writeHead(204).end();
 }
 

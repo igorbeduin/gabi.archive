@@ -670,7 +670,9 @@ $admin-beta-notice-wrapped-height: calc(
   width: 100%;
 }
 
-.dialog-form__preview img {
+.dialog-form__preview img,
+.dialog-form__preview video {
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
@@ -871,7 +873,8 @@ $admin-beta-notice-wrapped-height: calc(
   font-size: 0.875rem;
 }
 
-.admin-dialog .dialog-form__preview img {
+.admin-dialog .dialog-form__preview img,
+.admin-dialog .dialog-form__preview video {
   max-height: 40vh;
   aspect-ratio: auto;
   object-fit: contain;
@@ -921,7 +924,8 @@ $admin-beta-notice-wrapped-height: calc(
   width: 3.5rem;
 }
 
-.archive-extras__thumb img {
+.archive-extras__thumb img,
+.archive-extras__thumb video {
   display: block;
   width: 100%;
   height: 3.5rem;

@@ -143,8 +143,40 @@ const ARCHIVE_KEY_WITH_EXT = /\.(jpe?g|png|webp|avif)$/i;
 export const ARCHIVE_DESCRIPTION_MAX_LENGTH = 1000;
 
 /**
+ * Vídeo do Acervo (#814), como principal ou auxiliar: MP4 ou WebM, as extensões de vídeo que a rota
+ * de upload aceita (`apps/admin/functions/lib/media-types.ts`). Como no Showcase, a key é o próprio
+ * objeto, **com** a extensão (`archive/<id>-<carimbo>.mp4`): um vídeo não tem fallback nem
+ * derivados, então não leva `ext`, `formats` nem `copies` (as cópias menores da #696 são de imagem).
+ * A peça é vídeo pela extensão da key, sem campo de tipo: as duas coisas nunca discordam.
+ */
+const ARCHIVE_VIDEO_KEY = /\.(mp4|webm)$/i;
+
+/** A extensão de vídeo da key do Acervo (#814), ou `null` quando a mídia é uma imagem. */
+export function archiveVideoExt(key: string): 'mp4' | 'webm' | null {
+  const match = ARCHIVE_VIDEO_KEY.exec(key);
+  return match ? (match[1].toLowerCase() as 'mp4' | 'webm') : null;
+}
+
+export function isArchiveVideoKey(key: string): boolean {
+  return archiveVideoExt(key) !== null;
+}
+
+/** A regra do vídeo (#814), na principal e nas auxiliares: nada dos campos de imagem parada. */
+const videoWithoutStillFields = {
+  check: (media: { key: string; ext?: unknown; formats?: unknown; copies?: unknown }) =>
+    !isArchiveVideoKey(media.key) ||
+    (media.ext === undefined && media.formats === undefined && media.copies === undefined),
+  message: {
+    message:
+      'vídeo do Acervo: a key é o objeto (.mp4 ou .webm) e não leva "ext", "formats" nem "copies"',
+    path: ['key'],
+  },
+};
+
+/**
  * Imagem auxiliar de uma peça do Acervo (#417): mesma convenção da principal (key sem extensão,
  * fallback em `ext`, derivados em `formats`). O site a mostra abaixo da principal, no Lightbox.
+ * Também pode ser um vídeo (#814): aí a key termina em `.mp4` ou `.webm` (`isArchiveVideoKey`).
  */
 export const ArchiveImageSchema = z
   .object({
@@ -155,16 +187,19 @@ export const ArchiveImageSchema = z
     formats: z.array(ImageFormatSchema).optional(),
     copies: mediaCopiesSchema('archive/'),
   })
-  // Sempre sem extensão (o fallback vem de `ext`): só o upload do admin cria auxiliares.
+  // Imagem: sempre sem extensão (o fallback vem de `ext`), só o upload do admin cria auxiliares.
+  // Vídeo (#814): a extensão de vídeo é a única que a key de uma auxiliar pode ter.
   .refine((image) => !ARCHIVE_KEY_WITH_EXT.test(image.key), {
     message: 'key de imagem auxiliar com extensão: use a key sem extensão e o campo "ext"',
     path: ['key'],
   })
+  .refine(videoWithoutStillFields.check, videoWithoutStillFields.message)
   .refine(copiesMatchImage.check, copiesMatchImage.message);
 
 export const ArchiveItemSchema = z
   .object({
     id: z.string().min(1),
+    /** Imagem: key sem extensão + `ext`; vídeo (#814): a key com `.mp4` ou `.webm`. */
     key: MediaKeySchema,
     /** Ignorado (#384): o alt de toda imagem é o título. Fica opcional para ler manifestos antigos. */
     alt: LocalizedTextSchema.optional(),
@@ -178,9 +213,10 @@ export const ArchiveItemSchema = z
     copies: mediaCopiesSchema('archive/'),
     /** Texto da peça no Lightbox (#417), só texto (nunca HTML). Opcional: peças antigas não têm. */
     description: localized(z.string().max(ARCHIVE_DESCRIPTION_MAX_LENGTH)).optional(),
-    /** Imagens auxiliares, na ordem de exibição (#417). A principal continua sendo `key`. */
+    /** Mídias auxiliares, na ordem de exibição (#417, vídeo desde a #814). A principal é `key`. */
     images: z.array(ArchiveImageSchema).optional(),
   })
+  .refine(videoWithoutStillFields.check, videoWithoutStillFields.message)
   .refine(copiesMatchImage.check, copiesMatchImage.message);
 
 export function archiveKeyHasExt(key: string): boolean {
@@ -199,7 +235,8 @@ export function archiveFormatsOf(item: {
   if (item.formats) {
     return item.formats;
   }
-  return archiveKeyHasExt(item.key) ? [] : DEFAULT_IMAGE_FORMATS;
+  // Vídeo (#814): um objeto só, sem derivados.
+  return archiveKeyHasExt(item.key) || isArchiveVideoKey(item.key) ? [] : DEFAULT_IMAGE_FORMATS;
 }
 
 export const ArchiveManifestSchema = z.object({

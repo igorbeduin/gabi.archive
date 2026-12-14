@@ -67,10 +67,17 @@ const SITE_SPARKLES = /site-sparkles\.spec\.ts$/;
 const MEDIA_COPIES = /media-copies\.spec\.ts$/;
 
 /**
+ * Vídeo no Acervo (#814): a spec põe a primeira peça em vídeo no manifesto servido pelo servidor
+ * do fixture (as outras specs do Acervo contam as `<img>`). Projeto à parte, em série, depois do
+ * `media-copies`; a própria spec liga e desliga o movimento reduzido.
+ */
+const ARCHIVE_VIDEO = /archive-video\.spec\.ts$/;
+
+/**
  * Acervo com a mídia real do R2 (#821): os `@r2-media` do Acervo baixam a mídia do bucket, e as chaves
  * do fixture do git não existem mais nele. A spec liga no servidor do fixture o `archive.manifest.json`
  * real do bucket. Projeto à parte, em série, que roda **depois** de todos os outros: é o `teardown` do
- * `media-copies`, de quem todos os projetos de navegador dependem. Assim a troca não cruza nenhuma
+ * `archive-video`, de quem todos os projetos de navegador dependem. Assim a troca não cruza nenhuma
  * outra spec, e um R2 lento ou fora do ar deixa vermelho só este projeto, sem pular a suíte (ele é o
  * único da série que depende de rede). Roda só no Desktop Chrome, como os outros da série: o
  * `test:e2e:mobile` não mede o Acervo real no Pixel 5.
@@ -97,6 +104,7 @@ const FIXTURE_SWITCH_PROJECTS = [
   'site-colors',
   'site-sparkles',
   'media-copies',
+  'archive-video',
 ];
 
 const projects: NonNullable<PlaywrightTestConfig['projects']> = [
@@ -132,6 +140,13 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
     testMatch: MEDIA_COPIES,
     fullyParallel: false,
     dependencies: ['site-sparkles'],
+    use: { ...devices['Desktop Chrome'] },
+  },
+  {
+    name: 'archive-video',
+    testMatch: ARCHIVE_VIDEO,
+    fullyParallel: false,
+    dependencies: ['media-copies'],
     teardown: R2_ARCHIVE_PROJECT,
     use: { ...devices['Desktop Chrome'] },
   },
@@ -176,6 +191,7 @@ for (const project of projects) {
       SITE_COLORS,
       SITE_SPARKLES,
       MEDIA_COPIES,
+      ARCHIVE_VIDEO,
       R2_ARCHIVE,
     ];
     project.dependencies = FIXTURE_SWITCH_PROJECTS;

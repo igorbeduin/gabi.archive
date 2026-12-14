@@ -157,6 +157,62 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
     }
   });
 
+  it('--remote confere o vídeo do Acervo (#814) como o objeto da key, principal e auxiliar', async () => {
+    const dir = copyFixture();
+    const file = path.join(dir, 'archive.manifest.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf8'));
+    const [first, second] = manifest.order;
+    // Principal em vídeo, sem `ext` nem `formats`; auxiliares em vídeo e em imagem.
+    const { ext: _ext, formats: _formats, ...main } = manifest.items[first];
+    manifest.items[first] = {
+      ...main,
+      key: 'archive/filme-abc.mp4',
+      images: [
+        { key: 'archive/filme-aux-def.webm', width: 1920, height: 1080 },
+        { key: 'archive/filme-aux-img', width: 800, height: 600, ext: 'jpg', formats: [] },
+      ],
+    };
+    manifest.items[second].images = [{ key: 'archive/outra-aux.mp4', width: 1080, height: 1350 }];
+    writeFileSync(file, JSON.stringify(manifest));
+
+    const asked: string[] = [];
+    const server = createServer((req, res) => {
+      asked.push((req.url ?? '').slice(1));
+      res.writeHead(200).end();
+    }).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const child = spawn(
+        process.execPath,
+        ['--experimental-strip-types', 'scripts/check.ts', '--remote'],
+        {
+          cwd: PACKAGE_DIR,
+          env: { ...process.env, GABI_DB_DIR: dir, PUBLIC_MEDIA_BASE_URL: base },
+        }
+      );
+      let stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+      });
+      const [status] = await once(child, 'close');
+      expect(stderr).not.toContain('erro:');
+      expect(status).toBe(0);
+      for (const key of [
+        'archive/filme-abc.mp4',
+        'archive/filme-aux-def.webm',
+        'archive/outra-aux.mp4',
+        'archive/filme-aux-img.jpg',
+      ]) {
+        expect(asked).toContain(key);
+      }
+      // Um vídeo não tem fallback nem derivados: nada de `<key>.jpg`, `.webp` ou `.avif`.
+      expect(asked.filter((key) => /\.(mp4|webm)\./.test(key))).toEqual([]);
+    } finally {
+      server.close();
+    }
+  });
+
   it('confere o mesmo fallback que o site pede numa colagem do admin em WebP (#196)', () => {
     // Stem com `ext: 'webp'` e sem derivado: o site pede `<stem>.webp`, e o check também.
     const piece = { key: 'colagens/ceu-abc', ext: 'webp' as const, formats: [] };

@@ -926,6 +926,53 @@ describe('cópias menores no prune e na limpeza (#696)', () => {
   });
 });
 
+describe('vídeo do Acervo no prune e na limpeza (#814)', () => {
+  const VIDEOS = ['archive/ph-1-mk1.mp4', 'archive/ph-1-aux-mk2.webm'];
+  const ORPHAN = 'archive/video-velho.mp4';
+
+  /** A principal e uma auxiliar em vídeo (a key é o objeto), e um vídeo que ninguém cita. */
+  function objectsWithVideos() {
+    const objects = dbObjects() as Record<string, { body: string; uploaded?: Date }>;
+    const archive = JSON.parse(objects['catalogs/archive.manifest.json'].body);
+    const { ext: _ext, ...item } = archive.items[archive.order[0]];
+    archive.items[archive.order[0]] = {
+      ...item,
+      key: VIDEOS[0],
+      images: [{ key: VIDEOS[1], width: 1080, height: 1350 }],
+    };
+    objects['catalogs/archive.manifest.json'] = { body: JSON.stringify(archive), uploaded: OLD };
+    for (const key of [...VIDEOS, ORPHAN]) {
+      objects[key] = { body: 'bytes', uploaded: OLD };
+    }
+    return objects;
+  }
+
+  it('o vídeo citado por uma peça não é órfão; o que ninguém cita é', async () => {
+    const res = await onOrphansGet({ env: { R2_BUCKET: listingBucket(objectsWithVideos()) } });
+    const orphans = (await readJson(res)).orphans as string[];
+    assert.ok(orphans.includes(ORPHAN));
+    for (const key of VIDEOS) {
+      assert.ok(!orphans.includes(key), key);
+    }
+  });
+
+  it('o prune nunca apaga o vídeo citado e apaga o que sobrou', async () => {
+    const bucket = listingBucket(objectsWithVideos()) as R2BucketLike & {
+      has(key: string): boolean;
+    };
+    const res = await onPrunePost({
+      request: pruneRequest([...VIDEOS, ORPHAN]),
+      env: { R2_BUCKET: bucket },
+    });
+    const body = await readJson(res);
+    assert.deepEqual(body.deleted, [ORPHAN]);
+    assert.deepEqual(body.kept, VIDEOS);
+    for (const key of VIDEOS) {
+      assert.equal(bucket.has(key), true, key);
+    }
+  });
+});
+
 describe('GET /api/media/orphans (#60)', () => {
   it('lists unused media older than 24 h, not documents nor fresh uploads', async () => {
     const res = await onOrphansGet({ env: { R2_BUCKET: listingBucket(dbObjects()) } });

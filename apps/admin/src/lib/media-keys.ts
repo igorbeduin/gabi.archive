@@ -110,26 +110,46 @@ export function versionedObjectKey(
   return `${prefix}/${safeId}-${stamp}.${extFromFile(file)}`;
 }
 
-export function readImageSize(file: File): Promise<{ width: number; height: number }> {
-  return new Promise((resolve, reject) => {
-    if (file.type.startsWith('video/')) {
-      const url = URL.createObjectURL(file);
-      const video = document.createElement('video');
-      video.preload = 'metadata';
-      video.onloadedmetadata = () => {
-        const width = video.videoWidth || 1920;
-        const height = video.videoHeight || 1080;
-        URL.revokeObjectURL(url);
-        resolve({ width, height });
-      };
-      video.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve({ width: 1920, height: 1080 });
-      };
-      video.src = url;
-      return;
-    }
+/**
+ * Vídeo do Acervo (#814): MP4 ou WebM, pela extensão do nome ou pelo tipo, e nunca com um tipo de
+ * outro grupo (um `x.mp4` que o navegador diz ser imagem não passa). `null` = não é vídeo.
+ */
+export function archiveVideoExtFromFile(file: File): 'mp4' | 'webm' | null {
+  const ext = extFromFile(file);
+  if (ext !== 'mp4' && ext !== 'webm') {
+    return null;
+  }
+  const type = file.type.split(';')[0].trim().toLowerCase();
+  return type === '' || type === 'application/octet-stream' || type.startsWith('video/')
+    ? ext
+    : null;
+}
 
+/** Largura e altura de um vídeo, pelos metadados que o navegador lê; 1920 × 1080 se não lê. */
+export function readVideoSize(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => {
+      const width = video.videoWidth || 1920;
+      const height = video.videoHeight || 1080;
+      URL.revokeObjectURL(url);
+      resolve({ width, height });
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve({ width: 1920, height: 1080 });
+    };
+    video.src = url;
+  });
+}
+
+export function readImageSize(file: File): Promise<{ width: number; height: number }> {
+  if (file.type.startsWith('video/')) {
+    return readVideoSize(file);
+  }
+  return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {

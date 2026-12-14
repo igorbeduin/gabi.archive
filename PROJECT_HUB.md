@@ -107,4 +107,4 @@ As etapas fundacionais do repositório foram implementadas, auditadas e validada
 
 - **Git Repositório**: `~/Coding/gabi.archive` (checkout principal na `main`; trabalho por issue em worktrees `../gabi.archive-<N>`)
 - **Wrapper com Assets Não-Versionados**: `~/Projects/gabi.archive/` (`repo/` é link simbólico para o git)
-- **Snapshots Históricos**: tag `ssg-pages-final` (último build estático no Pages, [`docs/deploy/site-estatico-pages.md`](docs/deploy/site-estatico-pages.md)); a antiga branch da PoC (`poc-structure`, citada no histórico) já não existe no repositório local nem em `origin`
+- **Snapshots Históricos**: tag `ssg-pages-final` (último build estático no Pages, [`docs/deploy/site-estatico-pages.md`](docs/deploy/site-estatico-pages.md)); o snapshot da PoC é o commit `2371a31` no histórico da `main` (a antiga branch `poc-structure`, citada no histórico, não existe mais, #841)

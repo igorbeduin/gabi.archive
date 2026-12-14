@@ -1789,6 +1789,7 @@ describe('AGENTS.md cita só branches que existem (#169, #841)', () => {
     assert.doesNotMatch(untouchable, /\bmaster\b/);
     assert.doesNotMatch(untouchable, /- \*\*A branch `poc-structure`\*\*/);
     assert.match(untouchable, /- \*\*O snapshot da PoC\*\* \(commit `2371a31`/);
+    assert.match(untouchable, /não a recrie nem reescreva o histórico da `main`/);
   });
 });
 

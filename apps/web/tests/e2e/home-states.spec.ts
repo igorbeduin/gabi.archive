@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { HOME_OPENING_BAND } from '../../src/components/pages-content/Home/components/HomeSection/home-state';
 import { openHomeMenu, settleHome, settleHomeState } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
@@ -21,6 +22,8 @@ const NAV_LINK = '[data-home-section="nav"] a[href]';
 type Geometry = {
   state: string | null;
   stage: { left: number; top: number; width: number; height: number };
+  /** Altura da seção `stage` em px de desenho (sem as escalas). */
+  stageDesignHeight: number;
   /** A caixa da colagem no layout de sempre: a escala `fitHome` em torno do centro do shell. */
   menuStage: { left: number; top: number; width: number; height: number };
   viewport: { w: number; h: number };
@@ -44,6 +47,7 @@ async function geometry(page: Page): Promise<Geometry> {
     return {
       state: shell.getAttribute('data-home-state'),
       stage: { left: r.left, top: r.top, width: r.width, height: r.height },
+      stageDesignHeight: stage.offsetHeight,
       menuStage: {
         left: cx + f * (stage.offsetLeft - shell.clientWidth / 2),
         top: cy + f * (stage.offsetTop + y - shell.clientHeight / 2),
@@ -61,7 +65,10 @@ async function geometry(page: Page): Promise<Geometry> {
   }, SHELL);
 }
 
-/** Abertura: a colagem a 92% da tela no eixo que limita, centrada; dica e menu escondidos e inert. */
+/**
+ * Abertura: a colagem a 92% da tela no eixo que limita, centrada na horizontal e com a faixa das
+ * peças centrada na vertical (#844); dica e menu escondidos e inert.
+ */
 function expectOpening(g: Geometry) {
   expect(g.state).toBe('opening');
   const fx = g.stage.width / g.viewport.w;
@@ -69,7 +76,10 @@ function expectOpening(g: Geometry) {
   expect(Math.max(fx, fy), JSON.stringify(g)).toBeCloseTo(FILL, 2);
   expect(Math.min(fx, fy)).toBeLessThanOrEqual(FILL + 0.005);
   expect(Math.abs(g.stage.left + g.stage.width / 2 - g.viewport.w / 2)).toBeLessThanOrEqual(2);
-  expect(Math.abs(g.stage.top + g.stage.height / 2 - g.viewport.h / 2)).toBeLessThanOrEqual(2);
+  // Na vertical, o centro é o da faixa das peças, não o da seção (#844).
+  const perPx = g.stage.height / g.stageDesignHeight;
+  const band = (HOME_OPENING_BAND.top + HOME_OPENING_BAND.bottom) / 2;
+  expect(Math.abs(g.stage.top + band * perPx - g.viewport.h / 2)).toBeLessThanOrEqual(2);
   expect(g.hidden).toEqual([
     { opacity: '0', inert: true },
     { opacity: '0', inert: true },

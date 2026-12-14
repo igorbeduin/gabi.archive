@@ -1779,15 +1779,16 @@ describe('resíduo que pede humano vira issue (#168, irmã da trama#83)', () => 
   });
 });
 
-describe('AGENTS.md cita só branches que existem (#169)', () => {
-  it('"O que não tocar" fala da poc-structure, não da master (que não existe no remoto)', () => {
+describe('AGENTS.md cita só branches que existem (#169, #841)', () => {
+  it('"O que não tocar" aponta o snapshot da PoC pelo commit, sem a master nem a poc-structure', () => {
     const start = agents.indexOf('## O que não tocar');
     const end = agents.indexOf('## Convenção de commits');
     assert.ok(start >= 0 && end > start, 'as duas seções existem, nesta ordem');
     const untouchable = agents.slice(start, end);
-    assert.match(untouchable, /- \*\*A branch `poc-structure`\*\*/);
+    // A master e a poc-structure não existem no remoto (#169, #841): o snapshot é o commit 2371a31.
     assert.doesNotMatch(untouchable, /\bmaster\b/);
-    assert.match(untouchable, /não é para trabalho novo nem é apagada/);
+    assert.doesNotMatch(untouchable, /- \*\*A branch `poc-structure`\*\*/);
+    assert.match(untouchable, /- \*\*O snapshot da PoC\*\* \(commit `2371a31`/);
   });
 });
 

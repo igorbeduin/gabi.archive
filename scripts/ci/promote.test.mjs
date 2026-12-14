@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { CLOUDFLARE_ACCOUNT_ID } from '../../packages/catalog/src/cloudflare-account.ts';
 import {
+  ACCOUNT_ID,
+  ACCOUNT_VAR,
   AGENT_VARS,
+  accountRefusal,
   betaVersion,
   CLOUDFLARE_CREDENTIALS,
   childEnv,
@@ -91,13 +95,17 @@ describe('decide', () => {
       `git tag prod/2026-11-19-1 ${SHA}`,
       'git push origin refs/tags/prod/2026-11-19-1',
     ]);
-    // Só o login do wrangler: o comando impresso e o executado tiram o token do ambiente.
-    assert.match(
+    // Só o login do wrangler: o comando impresso e o executado tiram o token do ambiente, e dizem
+    // a conta do módulo (#834): com o login em mais de uma conta, o wrangler não escolhe sozinho.
+    assert.equal(
       formatCommand(result.commands[0]),
-      /^env -u CLOUDFLARE_API_TOKEN \.\/node_modules/
+      `env -u CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID} ./node_modules/.bin/wrangler versions deploy v-new@100% --name gabi-archive -y --message 'promote ${SHA}'`
     );
     // Rollback sempre com o id da produção anterior, nunca `wrangler rollback` sem id.
-    assert.match(formatCommand(result.rollback[0]), /^env -u CLOUDFLARE_API_TOKEN /);
+    assert.match(
+      formatCommand(result.rollback[0]),
+      new RegExp(`^env -u CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID} `)
+    );
     assert.deepEqual(
       result.rollback.map((c) => c.argv.slice(1, 3)),
       [['rollback', 'v-prod']]
@@ -276,7 +284,7 @@ describe('decide', () => {
     assert.deepEqual(result.errors, []);
     assert.equal(
       formatCommand(result.commands[0]),
-      `env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN -u CLOUDFLARE_API_KEY -u CF_API_KEY -u CLOUDFLARE_EMAIL -u CF_EMAIL -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE -u PUBLIC_CANONICAL_ORIGIN PUBLIC_SITE_ORIGIN=https://s2gabbriela.com npm -w @gabi/admin run pages:deploy -- --commit-hash ${SHA}`
+      `env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN -u CLOUDFLARE_API_KEY -u CF_API_KEY -u CLOUDFLARE_EMAIL -u CF_EMAIL -u PUBLIC_DEBUG -u PUBLIC_PERF -u PUBLIC_MEDIA_BASE_URL -u PUBLIC_MEDIA_MANIFEST_BASE -u PUBLIC_CANONICAL_ORIGIN CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID} PUBLIC_SITE_ORIGIN=https://s2gabbriela.com npm -w @gabi/admin run pages:deploy -- --commit-hash ${SHA}`
     );
     assert.ok(!argvOf(result).some((c) => c.includes('wrangler')));
     // O admin sai do worktree: com --executar, só num worktree limpo no próprio sha.
@@ -300,7 +308,15 @@ describe('decide', () => {
     refused(decide(changed), /triggers deploy.*--confirmo-triggers/s);
     const confirmed = decide(changed, { confirmTriggers: true });
     assert.deepEqual(confirmed.errors, []);
-    assert.ok(confirmed.warnings.some((w) => /triggers deploy --env production/.test(w)));
+    // A instrução do triggers deploy já leva a conta do módulo (#834).
+    assert.ok(
+      confirmed.warnings.some((w) =>
+        w.includes(
+          `\`CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID} npx wrangler triggers deploy --env production\``
+        )
+      ),
+      JSON.stringify(confirmed.warnings)
+    );
     // Sem a configuração da última produção (primeira promoção, arquivo ilegível): pede a confirmação.
     refused(decide({ ...facts, wranglerBefore: null }), /sem base para comparar/);
   });
@@ -361,11 +377,57 @@ describe('decide', () => {
 
   it('o ambiente dos comandos nunca leva o token da Cloudflare', () => {
     const base = { CLOUDFLARE_API_TOKEN: 'x', PATH: '/bin', PUBLIC_DEBUG: '1' };
-    assert.deepEqual(childEnv(base), { PATH: '/bin', PUBLIC_DEBUG: '1' });
+    const account = { [ACCOUNT_VAR]: ACCOUNT_ID };
+    assert.deepEqual(childEnv(base), { PATH: '/bin', PUBLIC_DEBUG: '1', ...account });
     assert.deepEqual(childEnv(base, { env: { A: '1' }, unset: ['PUBLIC_DEBUG'] }), {
       PATH: '/bin',
       A: '1',
+      ...account,
     });
+  });
+
+  it('a conta do módulo em todo wrangler e exec, por cima do ambiente e do comando (#834)', () => {
+    assert.equal(ACCOUNT_VAR, 'CLOUDFLARE_ACCOUNT_ID');
+    assert.equal(ACCOUNT_ID, CLOUDFLARE_ACCOUNT_ID);
+    const other = 'f'.repeat(32);
+    const base = { PATH: '/bin', [ACCOUNT_VAR]: other };
+    for (const actions of [false, true]) {
+      for (const kind of ['wrangler', 'exec']) {
+        assert.equal(
+          childEnv(base, { kind, actions })[ACCOUNT_VAR],
+          ACCOUNT_ID,
+          `${kind} ${actions}`
+        );
+        const forced = childEnv(base, { kind, actions, env: { [ACCOUNT_VAR]: other } });
+        assert.equal(forced[ACCOUNT_VAR], ACCOUNT_ID, `${kind} ${actions} com env`);
+      }
+    }
+    // Os comandos da promoção e do rollback dizem a conta, para o dono que os copia também.
+    const result = decide({ ...facts, files: ['apps/web/src/x.ts', 'apps/admin/src/y.ts'] });
+    for (const command of [...result.commands, ...result.rollback]) {
+      if (command.argv[0] !== 'git') {
+        assert.equal(command.env?.[ACCOUNT_VAR], ACCOUNT_ID, command.argv.join(' '));
+      }
+    }
+  });
+
+  it('CLOUDFLARE_ACCOUNT_ID diferente no ambiente: recusa e nunca imprime um valor estranho (#834)', () => {
+    assert.equal(accountRefusal({}), null);
+    assert.equal(accountRefusal(undefined), null);
+    assert.equal(accountRefusal({ [ACCOUNT_VAR]: ACCOUNT_ID }), null);
+    // Vazia (ou só espaço) é como ausente: os filhos recebem a do módulo.
+    assert.equal(accountRefusal({ [ACCOUNT_VAR]: '' }), null);
+    assert.equal(accountRefusal({ [ACCOUNT_VAR]: '  ' }), null);
+    // Com espaço em volta (um secret colado com quebra de linha) é a mesma conta.
+    assert.equal(accountRefusal({ [ACCOUNT_VAR]: ` ${ACCOUNT_ID}\n` }), null);
+    const other = '0'.repeat(32);
+    assert.match(
+      accountRefusal({ [ACCOUNT_VAR]: other }),
+      new RegExp(`CLOUDFLARE_ACCOUNT_ID no ambiente é ${other}, não ${ACCOUNT_ID}`)
+    );
+    const pasted = accountRefusal({ [ACCOUNT_VAR]: 'token-colado-por-engano' });
+    assert.match(pasted, /fora do formato de account ID \(não impresso\)/);
+    assert.doesNotMatch(pasted, /token-colado-por-engano/);
   });
 
   it('o que cada filho recebe, na máquina do dono e no Actions (#518)', () => {
@@ -374,20 +436,25 @@ describe('decide', () => {
     // Na máquina do dono: o token do GitHub só no `gh`; o da Cloudflare em nenhum filho.
     assert.deepEqual(keys('git', false), ['PATH']);
     assert.deepEqual(keys('gh', false), ['GH_TOKEN', 'GITHUB_TOKEN', 'PATH']);
-    assert.deepEqual(keys('wrangler', false), ['PATH']);
-    assert.deepEqual(keys('exec', false), ['PATH']);
+    assert.deepEqual(keys('wrangler', false), ['CLOUDFLARE_ACCOUNT_ID', 'PATH']);
+    assert.deepEqual(keys('exec', false), ['CLOUDFLARE_ACCOUNT_ID', 'PATH']);
     // No Actions: o da Cloudflare só no wrangler e nos comandos da promoção (versions deploy, o
     // build e o envio do admin); o do GitHub continua só no `gh`.
     assert.deepEqual(keys('git', true), ['PATH']);
     assert.deepEqual(keys('gh', true), ['GH_TOKEN', 'GITHUB_TOKEN', 'PATH']);
-    assert.deepEqual(keys('wrangler', true), ['CLOUDFLARE_API_TOKEN', 'PATH']);
-    assert.deepEqual(keys('exec', true), ['CLOUDFLARE_API_TOKEN', 'PATH']);
+    assert.deepEqual(keys('wrangler', true), [
+      'CLOUDFLARE_ACCOUNT_ID',
+      'CLOUDFLARE_API_TOKEN',
+      'PATH',
+    ]);
+    assert.deepEqual(keys('exec', true), ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'PATH']);
     // O `unset` do comando continua valendo, e um `env` do comando não devolve o token do GitHub.
     const admin = childEnv(
       { ...base, PUBLIC_DEBUG: '1' },
       { env: { PUBLIC_SITE_ORIGIN: 'o' }, unset: ['PUBLIC_DEBUG'], actions: true }
     );
     assert.deepEqual(Object.keys(admin).sort(), [
+      'CLOUDFLARE_ACCOUNT_ID',
       'CLOUDFLARE_API_TOKEN',
       'PATH',
       'PUBLIC_SITE_ORIGIN',
@@ -645,6 +712,38 @@ describe('promote (git, GitHub e wrangler por stubs)', () => {
     assert.equal(await promote([], deps([PROD, NEW], executed)), 2);
     assert.deepEqual(executed, []);
     assert.throws(() => parseVersions('[{"id":"x"}]'), /fora do formato/);
+  });
+
+  it('CLOUDFLARE_ACCOUNT_ID de outra conta: recusa antes de qualquer leitura, com ou sem --executar (#834)', async () => {
+    for (const argv of [[SHA], [SHA, '--executar']]) {
+      const executed = [];
+      const wranglerCalls = [];
+      const lines = [];
+      let synced = 0;
+      const touched = [];
+      const run = {
+        ...deps([PROD, NEW], executed, wranglerCalls),
+        env: { [ACCOUNT_VAR]: 'f'.repeat(32) },
+        sync: () => synced++,
+        git: (...args) => {
+          touched.push(args.join(' '));
+          return git(...args);
+        },
+        log: (l) => lines.push(l),
+      };
+      assert.equal(await promote(argv, run), 2, argv.join(' '));
+      assert.deepEqual([executed, wranglerCalls, touched, synced], [[], [], [], 0]);
+      assert.ok(lines.some((l) => /CLOUDFLARE_ACCOUNT_ID no ambiente é f{32}/.test(l)));
+    }
+    // A mesma conta do módulo no ambiente segue, e o exec recebe o comando com a conta.
+    const commands = [];
+    const same = {
+      ...deps([PROD, NEW]),
+      env: { [ACCOUNT_VAR]: ACCOUNT_ID },
+      exec: (command) => commands.push(command),
+    };
+    assert.equal(await promote([SHA, '--executar'], same), 0);
+    assert.equal(commands[0].env[ACCOUNT_VAR], ACCOUNT_ID);
   });
 
   it('com um agente no ambiente, --executar recusa antes de qualquer comando; a conferência roda (#765)', async () => {

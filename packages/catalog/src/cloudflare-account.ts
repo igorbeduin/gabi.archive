@@ -3,8 +3,9 @@
  *
  * Quem importa: o site (`site-origin.ts`, `site-env.ts`), o admin (`admin-env.ts`,
  * `astro.config.mjs`), o catálogo (`resolve-url.ts`, `scripts/lib/r2.ts`) e os scripts do agente e
- * do CI (`scripts/agent/security.ts`, `scripts/ci/promote.mjs`, `scripts/ci/upload-summary.mjs`) e o
- * Worker de 301 da conta antiga (`apps/redirect/src/redirect.ts`).
+ * do CI (`scripts/agent/security.ts`, `scripts/ci/promote.mjs`, `scripts/ci/upload-summary.mjs`), a
+ * trava do envio (`apps/web/scripts/assert-deploy-sha.mjs`, #834) e o Worker de 301 da conta antiga
+ * (`apps/redirect/src/redirect.ts`).
  * Onde não dá para importar (`wrangler.*`, workflows, `.env.example`), o
  * `tests/cloudflare-account.test.ts` compara o valor com este módulo. A lista de onde cada valor
  * mora está em `docs/deploy/valores-da-conta.md`.

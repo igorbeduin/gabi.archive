@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { isolatedGitEnv } from '../test-support/repo-files.ts';
-import { AGENT_VARS } from './promote.mjs';
+import { ACCOUNT_ID, AGENT_VARS } from './promote.mjs';
 
 // A trava antes do build do `upload:beta` e do `deploy:emergencia` (`apps/web/scripts/
 // assert-deploy-sha.mjs`, #516, #765), rodada de verdade num repositório git temporário, com o
@@ -24,7 +24,11 @@ function baseEnv() {
     GIT_COMMITTER_EMAIL: 'agent@example.com',
   };
   for (const name of Object.keys(env)) {
-    if (AGENT_VARS.includes(name) || name.startsWith('PUBLIC_')) {
+    if (
+      AGENT_VARS.includes(name) ||
+      name.startsWith('PUBLIC_') ||
+      name === 'CLOUDFLARE_ACCOUNT_ID'
+    ) {
       delete env[name];
     }
   }
@@ -82,7 +86,7 @@ describe('assert-deploy-sha: só o código do sha, sem nada de fora (#765)', () 
       for (const name of AGENT_VARS) {
         refused(run({ [name]: '1' }, ['--emergencia']), /só o dono faz o deploy de emergência/);
       }
-      assert.equal(run({}, ['--emergencia']).status, 0);
+      assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID }, ['--emergencia']).status, 0);
     });
     // O script do `deploy:emergencia` chama a trava com `--emergencia` antes do build.
     const scripts = JSON.parse(readFileSync(WEB_PACKAGE, 'utf8')).scripts;
@@ -91,6 +95,39 @@ describe('assert-deploy-sha: só o código do sha, sem nada de fora (#765)', () 
       /^node scripts\/assert-deploy-sha\.mjs --emergencia && npm run build:production && /
     );
     assert.match(scripts['upload:beta'], /^node scripts\/assert-deploy-sha\.mjs && /);
+  });
+
+  it('a conta do ambiente é a do módulo; na emergência, obrigatória (#834)', () => {
+    withRepo((_dir, { run }) => {
+      const other = 'f'.repeat(32);
+      // Na emergência, o login do dono vê mais de uma conta: sem a variável, para.
+      refused(run({}, ['--emergencia']), new RegExp(`defina CLOUDFLARE_ACCOUNT_ID=${ACCOUNT_ID}`));
+      for (const args of [[], ['--emergencia']]) {
+        refused(
+          run({ CLOUDFLARE_ACCOUNT_ID: other }, args),
+          new RegExp(`é ${other}, não ${ACCOUNT_ID}`)
+        );
+        // Um valor fora do formato nunca aparece na mensagem.
+        const pasted = run({ CLOUDFLARE_ACCOUNT_ID: 'segredo-colado-aqui' }, args);
+        refused(pasted, /fora do formato de account ID/);
+        assert.doesNotMatch(pasted.stderr, /segredo-colado-aqui/);
+        // Igual ao módulo segue; com espaço em volta, o wrangler recusaria depois do build: para antes.
+        assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID }, args).status, 0);
+        refused(
+          run({ CLOUDFLARE_ACCOUNT_ID: ` ${ACCOUNT_ID}\n` }, args),
+          /espaço ou quebra de linha/
+        );
+      }
+      // O envio ao beta sem a variável segue: no CI ela vem do secret. Vazia é como ausente.
+      assert.equal(run().status, 0);
+      assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: '' }).status, 0);
+      refused(
+        run({ CLOUDFLARE_ACCOUNT_ID: '' }, ['--emergencia']),
+        /defina CLOUDFLARE_ACCOUNT_ID=/
+      );
+      // Só espaço não é ausente para o wrangler, que o recusaria depois do build.
+      refused(run({ CLOUDFLARE_ACCOUNT_ID: ' ' }, ['--emergencia']), /fora do formato/);
+    });
   });
 
   it('um .env ignorado em apps/web com PUBLIC_DEBUG=true para o envio', () => {

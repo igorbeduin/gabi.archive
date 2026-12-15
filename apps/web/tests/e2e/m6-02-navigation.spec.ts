@@ -337,7 +337,7 @@ function expectDrawerItem(
   item: DrawerItem,
   currentHref: string | null,
   bg: PageBg,
-  sections: boolean
+  sections = false
 ): void {
   const isCurrent = item.href === currentHref;
   const { halo: bgHalo, ink } = isCurrent ? DRAWER_COLORS[bg].current : DRAWER_COLORS[bg].other;

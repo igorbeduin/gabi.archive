@@ -263,7 +263,14 @@ test.describe('Home como no Figma (#352, #375)', () => {
       .locator('[data-home-center-portrait]')
       .evaluate((img: HTMLImageElement) => {
         const piece = img.closest<HTMLElement>('[data-collage-editor-item]');
-        return { width: img.offsetWidth, height: img.offsetHeight, piece: piece?.offsetWidth ?? 0 };
+        // O retrato toca sozinho (#845): o canvas toma o lugar do poster depois do 1º quadro.
+        const shown =
+          img.parentElement?.querySelector<HTMLElement>('canvas.gif-playback__canvas') ?? img;
+        return {
+          width: shown.offsetWidth,
+          height: shown.offsetHeight,
+          piece: piece?.offsetWidth ?? 0,
+        };
       });
     expectNear(sizes.piece, 869.42, 'peça do retrato');
     expectNear(sizes.width, sizes.piece, 'retrato largura da peça');

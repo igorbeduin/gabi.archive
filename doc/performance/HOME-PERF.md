@@ -74,8 +74,8 @@ quadro a quadro. Como no retrato, o `ImageDecoder` decodifica fora da main threa
 próprio `<img>` toca o WebP). E o relógio do GifPlayback acorda só quando o quadro atual acaba
 (`setTimeout` no tempo do quadro), não mais num `requestAnimationFrame` a cada vsync, que fazia o
 navegador produzir 60 quadros da página por segundo para uma animação de 10. A pausa guarda o
-tempo já corrido no quadro atual, para o retrato, que toca em sessões curtas de scroll, seguir
-andando. Quadros de até 10 ms valem 100 ms, como nos navegadores. Antes, a gifuct-js
+tempo já corrido no quadro atual, para o retrato, que então tocava em sessões curtas de scroll,
+seguir andando. Quadros de até 10 ms valem 100 ms, como nos navegadores. Antes, a gifuct-js
 decodificava o GIF na main thread, e o `gif-playback.*.js` era o maior custo de CPU da Home no
 Lighthouse mobile (`bootup-time` dele de 1,6 a 1,9 s no build local de 18/11/2026; depois,
 0,09 a 0,11 s na mesma máquina). O GIF tem quadros parciais, transparentes onde nada muda; o
@@ -89,6 +89,16 @@ Para refazer o WebP a partir dele (sharp do `node_modules`, sem rede), em `apps/
 ```bash
 node -e "require('sharp')('public/images/flores.gif', { animated: true }).webp({ lossless: true, effort: 6, minSize: true, loop: 0 }).toFile('public/images/flores.webp')"
 ```
+
+Desde a #845, o retrato também toca sempre, como a flor (#386): os dois usam o
+`bindGifAutoplay` (`components/ui/GifPlayback/gif-autoplay.ts`), que começa a decodificar
+depois do `load`, num momento ocioso, fica no poster com `prefers-reduced-motion: reduce` e pausa
+com a aba oculta. O `gabi.webp` (~860 KB) passa a ser baixado em toda visita, depois do `load`,
+fora do caminho crítico. Medido no build local com o banco do fixture, Chromium headless (sem
+GPU), 1920 × 1080, 10 s com a Home parada depois do `load`, 3 rodadas (CDP
+`Performance.getMetrics`): `TaskDuration` da main thread de 293 a 502 ms (só a flor) para 699 a
+952 ms (flor e retrato), com o `ScriptDuration` de 10 a 13 ms para 18 a 20 ms; o resto é pintura
+do canvas de 960 × 960 a 5 quadros por segundo, rasterizada em software no headless.
 
 ## Entrega dos estáticos (#546)
 

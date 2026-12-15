@@ -542,7 +542,8 @@ describe('GifPlayback com ImageDecoder', () => {
       await vi.advanceTimersByTimeAsync(150);
       expect(controller.getFrameIndex()).toBe(0);
 
-      // Como o retrato no scroll: para (idle) e volta a tocar no wheel seguinte.
+      // Como o retrato e a flor com a aba oculta: param e voltam a tocar ao voltar a aba (até a
+      // #845, o retrato fazia isso a cada sessão de scroll).
       controller.setPlaying(false);
       controller.setPlaying(true);
       await vi.advanceTimersByTimeAsync(150);

@@ -413,8 +413,9 @@ export function bindGifPlayback(
 
   /**
    * Guarda o tempo já corrido no quadro atual antes de parar: o relógio só soma quando o timer
-   * dispara, e sem isto cada retomada recomeçaria o quadro do zero. No retrato, que toca em
-   * sessões curtas de scroll (idle em 150 ms, quadros de 200 ms), ele quase não andava.
+   * dispara, e sem isto cada retomada recomeçaria o quadro do zero. No retrato, que até a #845
+   * tocava em sessões curtas de scroll (idle em 150 ms, quadros de 200 ms), ele quase não andava;
+   * hoje a pausa vem da aba oculta.
    */
   const savePlayedTime = () => {
     if (timerId === undefined || !scheduler) {

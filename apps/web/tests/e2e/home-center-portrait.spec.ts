@@ -22,26 +22,37 @@ const PIECE_WIDTH_BY_VIEWPORT = [
   { width: 1920, height: 1080, pieceWidth: 869 },
 ];
 
-async function wheelOnce(page: Page) {
-  await page.evaluate(() => {
-    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
-  });
+/** Assinatura do quadro pintado no canvas do retrato, com o alpha do canto e do meio. */
+function readPortraitCanvas(page: Page) {
+  return page
+    .locator(portrait)
+    .locator('xpath=ancestor::*[@data-gif-playback][1]')
+    .locator('canvas.gif-playback__canvas')
+    .evaluate((el: HTMLCanvasElement) => {
+      const data = el.getContext('2d')?.getImageData(0, 0, el.width, el.height).data;
+      let hash = 0;
+      if (data) {
+        for (let i = 0; i < data.length; i += 4099) {
+          hash = (hash * 31 + (data[i] ?? 0)) >>> 0;
+        }
+      }
+      const alphaAt = (x: number, y: number) => data?.[(y * el.width + x) * 4 + 3] ?? -1;
+      return {
+        width: el.width,
+        height: el.height,
+        corner: alphaAt(4, 4),
+        middle: alphaAt(Math.floor(el.width / 2), Math.floor(el.height / 2)),
+        hash,
+      };
+    });
 }
 
-async function wheelLoop(page: Page, deltaY: number) {
-  await page.evaluate((dy) => {
-    const w = window as unknown as { __portraitWheel?: number };
-    const fire = () =>
-      window.dispatchEvent(
-        new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true })
-      );
-    fire();
-    w.__portraitWheel = window.setInterval(fire, 30);
-  }, deltaY);
-  return () =>
-    page.evaluate(() => {
-      window.clearInterval((window as unknown as { __portraitWheel?: number }).__portraitWheel);
-    });
+/** Simula a troca de aba: o `visibilityState` do documento e o evento que o acompanha. */
+async function setTabVisibility(page: Page, state: 'visible' | 'hidden') {
+  await page.evaluate((next) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: next });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
 }
 
 test.describe('Retrato central da Home (#29)', () => {
@@ -83,9 +94,13 @@ test.describe('Retrato central da Home (#29)', () => {
           }
         }
         const visual = img.closest<HTMLElement>('.collage-editable__visual');
+        // O retrato toca sozinho (#845): depois do primeiro quadro, quem aparece é o canvas, e o
+        // `<img>` fica escondido; mede-se o que está na tela.
+        const shown =
+          img.parentElement?.querySelector<HTMLElement>('canvas.gif-playback__canvas') ?? img;
         return {
           paperFraction: (maxX - minX + 1) / canvas.width,
-          imgWidth: img.offsetWidth,
+          imgWidth: shown.offsetWidth,
           pieceWidth: visual?.offsetWidth ?? 0,
         };
       });
@@ -200,8 +215,10 @@ test.describe('Retrato central da Home (#29)', () => {
         )
       );
     const withPortrait = await shoot();
+    // Esconde o retrato inteiro: o poster e o canvas em que ele toca (#845).
     await page.locator(portrait).evaluate((img: HTMLImageElement) => {
-      img.style.visibility = 'hidden';
+      const playback = img.closest<HTMLElement>('[data-gif-playback]') ?? img;
+      playback.style.visibility = 'hidden';
     });
     const withoutPortrait = await shoot();
 
@@ -213,103 +230,73 @@ test.describe('Retrato central da Home (#29)', () => {
     }
   });
 
-  test('o WebP toca no scroll, com alpha, e para no quadro atual', async ({ page }) => {
+  test('o WebP toca sozinho, sem scroll, com alpha, e segue tocando com a página parada (#845)', async ({
+    page,
+  }) => {
     await page.goto('/');
     await settleHome(page);
 
     const playback = page.locator(portrait).locator('xpath=ancestor::*[@data-gif-playback][1]');
     const canvas = playback.locator('canvas.gif-playback__canvas');
 
-    const stop = await wheelLoop(page, 120);
-    try {
-      await expect(canvas).toBeVisible({ timeout: 8000 });
+    // Nenhum wheel: o retrato decodifica depois do `load`, num momento ocioso, e toca.
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
+    await expect(playback).toHaveAttribute('data-gif-playing', 'true');
 
-      const readCanvas = () =>
-        canvas.evaluate((el: HTMLCanvasElement) => {
-          const data = el.getContext('2d')?.getImageData(0, 0, el.width, el.height).data;
-          let hash = 0;
-          if (data) {
-            for (let i = 0; i < data.length; i += 4099) {
-              hash = (hash * 31 + (data[i] ?? 0)) >>> 0;
-            }
-          }
-          const alphaAt = (x: number, y: number) => data?.[(y * el.width + x) * 4 + 3] ?? -1;
-          return {
-            width: el.width,
-            height: el.height,
-            corner: alphaAt(4, 4),
-            middle: alphaAt(Math.floor(el.width / 2), Math.floor(el.height / 2)),
-            hash,
-          };
-        });
+    await expect
+      .poll(async () => (await readPortraitCanvas(page)).middle, { timeout: 8000 })
+      .toBe(255);
+    const first = await readPortraitCanvas(page);
+    expect(first).toMatchObject({ width: 960, height: 960, corner: 0 });
 
-      await expect.poll(async () => (await readCanvas()).middle, { timeout: 8000 }).toBe(255);
-      const first = await readCanvas();
-      expect(first).toMatchObject({ width: 960, height: 960, corner: 0 });
-
-      // Tocando: o quadro muda enquanto o scroll continua.
+    // Com a página parada, o quadro segue mudando (quadros de 200 ms), volta após volta.
+    let previous = first.hash;
+    for (let round = 0; round < 3; round += 1) {
+      const before = previous;
       await expect
-        .poll(async () => (await readCanvas()).hash, { timeout: 5000 })
-        .not.toBe(first.hash);
-
-      // Parado (idle 150 ms depois do último wheel): o quadro atual fica.
-      await stop();
-      await expect(playback).toHaveAttribute('data-gif-playing', 'false', { timeout: 3000 });
-      await page.waitForTimeout(300); // espera-fixa: deixa pintar um quadro já pedido ao decodificador
-      const frozen = (await readCanvas()).hash;
-      await page.waitForTimeout(700); // espera-fixa: o objeto do teste é o quadro não mudar parado
-      expect((await readCanvas()).hash).toBe(frozen);
-    } finally {
-      await stop().catch(() => {});
+        .poll(async () => (await readPortraitCanvas(page)).hash, { timeout: 5000 })
+        .not.toBe(before);
+      previous = (await readPortraitCanvas(page)).hash;
     }
+    await expect(playback).toHaveAttribute('data-gif-playing', 'true');
   });
 
-  test('wheels espaçados fazem o retrato andar: a pausa entre eles não zera o quadro (#545)', async ({
+  test('com a aba oculta o retrato pausa no quadro atual e volta ao voltar a aba (#845)', async ({
     page,
   }) => {
     await page.goto('/');
     await settleHome(page);
     const playback = page.locator(portrait).locator('xpath=ancestor::*[@data-gif-playback][1]');
-    const canvas = playback.locator('canvas.gif-playback__canvas');
+    await expect(playback.locator('canvas.gif-playback__canvas')).toBeVisible({ timeout: 10_000 });
+    await expect(playback).toHaveAttribute('data-gif-playing', 'true');
 
-    // O primeiro wheel decodifica; espera o canvas antes de medir.
-    await wheelOnce(page);
-    await expect(canvas).toBeVisible({ timeout: 8000 });
+    await setTabVisibility(page, 'hidden');
+    await expect(playback).toHaveAttribute('data-gif-playing', 'false');
+    await page.waitForTimeout(300); // espera-fixa: deixa pintar um quadro já pedido ao decodificador
+    const frozen = (await readPortraitCanvas(page)).hash;
+    await page.waitForTimeout(700); // espera-fixa: o objeto do teste é o quadro não mudar parado
+    expect((await readPortraitCanvas(page)).hash).toBe(frozen);
 
-    // 15 wheels a cada 300 ms: cada um toca 150 ms (o idle do ScrollObserver) e para, com quadros
-    // de 200 ms. Somando o tempo tocado entre as pausas, são ~2,2 s, umas 11 trocas de quadro. Se
-    // cada retomada recomeçasse o quadro do zero, o retrato ficaria no mesmo quadro. Conta trocas,
-    // não imagens distintas: o `gabi.webp` repete um ciclo de 6 imagens (18 quadros).
-    const changes = await canvas.evaluate(async (el: HTMLCanvasElement) => {
-      const ctx = el.getContext('2d');
-      const read = () => {
-        const data = ctx?.getImageData(0, 0, el.width, el.height).data;
-        let hash = 0;
-        if (data) {
-          for (let i = 0; i < data.length; i += 4099) {
-            hash = (hash * 31 + (data[i] ?? 0)) >>> 0;
-          }
-        }
-        return hash;
-      };
-      let last = read();
-      let count = 0;
-      for (let notch = 0; notch < 15; notch += 1) {
-        window.dispatchEvent(
-          new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })
-        );
-        const start = performance.now();
-        while (performance.now() - start < 300) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          const hash = read();
-          if (hash !== last) {
-            count += 1;
-            last = hash;
-          }
-        }
-      }
-      return count;
-    });
-    expect(changes).toBeGreaterThanOrEqual(6);
+    await setTabVisibility(page, 'visible');
+    await expect(playback).toHaveAttribute('data-gif-playing', 'true');
+    await expect
+      .poll(async () => (await readPortraitCanvas(page)).hash, { timeout: 5000 })
+      .not.toBe(frozen);
+  });
+
+  test('com prefers-reduced-motion o retrato fica no poster (#845)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await settleHome(page);
+
+    const img = page.locator(portrait);
+    const playback = img.locator('xpath=ancestor::*[@data-gif-playback][1]');
+    // Passa do teto do `requestIdleCallback` (2 s) que, sem a preferência, ligaria o retrato.
+    await page.waitForTimeout(2500); // espera-fixa: provar que o retrato não liga exige deixar o tempo passar
+
+    await expect(playback).toHaveAttribute('data-gif-playing', 'false');
+    await expect(playback.locator('canvas.gif-playback__canvas')).toHaveCount(0);
+    await expect(img).toHaveAttribute('src', /gabi-poster\.webp/);
+    await expect(img).toBeVisible();
   });
 });

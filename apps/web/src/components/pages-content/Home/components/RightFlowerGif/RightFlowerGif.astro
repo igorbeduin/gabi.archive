@@ -9,10 +9,10 @@
  * WebP fora da main thread (sem ele, o próprio `<img>` toca o arquivo); o GIF era decodificado
  * em JavaScript pela gifuct-js, na main thread, e era o maior custo de CPU da Home.
  *
- * A flor toca sempre, em loop, sem depender do scroll (#386). Para não pesar o carregamento,
- * a decodificação só começa depois do `load` da página, num momento ocioso, com o poster visível
- * até o primeiro quadro. Com `prefers-reduced-motion: reduce` fica parada no poster, e pausa
- * enquanto a aba está oculta.
+ * A flor toca sempre, em loop, sem depender do scroll (#386), pelo `bindGifAutoplay`, o mesmo do
+ * retrato central (#845): a decodificação só começa depois do `load` da página, num momento
+ * ocioso, com o poster visível até o primeiro quadro. Com `prefers-reduced-motion: reduce` fica
+ * parada no poster, e pausa enquanto a aba está oculta.
  *
  * O poster é o `flores-poster.webp` recomprimido (`flores-poster-420.webp`, mesmo tamanho, #546),
  * dentro da compressão que o Lighthouse aceita para um WebP (`image-delivery-insight`).
@@ -40,70 +40,25 @@ import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
 </GifPlayback>
 
 <script>
-  /** Teto de espera do `requestIdleCallback` antes de começar a decodificar a flor. */
-  const IDLE_TIMEOUT_MS = 2000;
-  /** Atraso usado quando o navegador não tem `requestIdleCallback` (Safari). */
-  const FALLBACK_DELAY_MS = 200;
+  import { bindGifAutoplay } from '../../../../ui/GifPlayback/gif-autoplay';
 
   let disposeRightFlowerLoop: (() => void) | undefined;
 
   function initRightFlowerLoop() {
     disposeRightFlowerLoop?.();
 
-    const img = document.querySelector<HTMLElement>('[data-home-right-flower]');
-    const playback = img?.closest<HTMLElement>('[data-gif-playback]');
+    const playback = document
+      .querySelector<HTMLElement>('[data-home-right-flower]')
+      ?.closest<HTMLElement>('[data-gif-playback]');
 
-    if (!img || !playback) {
+    if (!playback) {
       disposeRightFlowerLoop = undefined;
       return;
     }
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let ready = false;
-    let idleId: number | undefined;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
-    // O `data-gif-playing` vale antes e depois do bind do GifPlayback: antes, é o estado inicial
-    // que ele lê; depois, o MutationObserver dele aplica a troca.
-    const sync = () => {
-      const playing = ready && !reducedMotion.matches && document.visibilityState === 'visible';
-      const next = String(playing);
-      if (playback.dataset.gifPlaying !== next) {
-        playback.dataset.gifPlaying = next;
-      }
-    };
-
-    const start = () => {
-      idleId = undefined;
-      timeoutId = undefined;
-      ready = true;
-      sync();
-    };
-
-    const scheduleStart = () => {
-      window.removeEventListener('load', scheduleStart);
-      if (typeof window.requestIdleCallback === 'function') {
-        idleId = window.requestIdleCallback(start, { timeout: IDLE_TIMEOUT_MS });
-      } else {
-        timeoutId = setTimeout(start, FALLBACK_DELAY_MS);
-      }
-    };
-
-    if (document.readyState === 'complete') {
-      scheduleStart();
-    } else {
-      window.addEventListener('load', scheduleStart);
-    }
-
-    document.addEventListener('visibilitychange', sync);
-    reducedMotion.addEventListener('change', sync);
-
+    const unbind = bindGifAutoplay(playback);
     const cleanup = () => {
-      window.removeEventListener('load', scheduleStart);
-      if (idleId !== undefined) window.cancelIdleCallback(idleId);
-      if (timeoutId !== undefined) clearTimeout(timeoutId);
-      document.removeEventListener('visibilitychange', sync);
-      reducedMotion.removeEventListener('change', sync);
+      unbind();
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeRightFlowerLoop === cleanup) {
         disposeRightFlowerLoop = undefined;

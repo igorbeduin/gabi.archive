@@ -248,7 +248,7 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await scrollUp({ timeout: 5000 });
   });
 
-  test('retrato central usa o poster até o scroll decodificar', async ({ page }) => {
+  test('retrato central usa o poster e decodifica sozinho, sem scroll (#845)', async ({ page }) => {
     await page.goto('/');
 
     const gifPlaybacks = page.locator('[data-gif-playback]');
@@ -260,14 +260,12 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
     await expect(center).toHaveAttribute('data-gif-src', '/images/gabi.webp');
     await expect(center).toHaveAttribute('src', /gabi-poster\.webp/);
 
+    // Nenhum wheel: o retrato decodifica depois do `load`, como a flor.
     const centerPlayback = center.locator('xpath=ancestor::*[@data-gif-playback][1]');
-    await expect(centerPlayback.locator('canvas.gif-playback__canvas')).toHaveCount(0);
-
-    await wheelEvent(page, 120);
-
     await expect(centerPlayback.locator('canvas.gif-playback__canvas')).toBeVisible({
-      timeout: 8000,
+      timeout: 10_000,
     });
+    await expect(centerPlayback).toHaveAttribute('data-gif-playing', 'true');
   });
 
   test('flor da polaroid toca sozinha, sem scroll (#386)', async ({ page }) => {
@@ -290,11 +288,11 @@ test.describe('Home Collage Primitives: StarKeychain & GifPlayback', () => {
       previous = await flowerCanvasSignature(page);
     }
 
-    // O retrato central continua parado no poster enquanto não há scroll.
+    // O retrato central também toca sem scroll (#845).
     const centerPlayback = page
       .locator('[data-home-center-portrait]')
       .locator('xpath=ancestor::*[@data-gif-playback][1]');
-    await expect(centerPlayback).toHaveAttribute('data-gif-playing', 'false');
+    await expect(centerPlayback).toHaveAttribute('data-gif-playing', 'true');
   });
 
   test('flor da polaroid toca o WebP inteiro, sem baixar nem decodificar o GIF (#545)', async ({

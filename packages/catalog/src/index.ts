@@ -198,9 +198,12 @@ export {
   SPARKLE_GLINT_COLOR,
   SPARKLES_LIMITS,
   type Sparkles,
+  type SparklesIssue,
+  type SparklesIssueField,
   sparkleColor,
   sparkleFill,
   sparkleRadius,
   sparklesError,
   sparklesFromAttribute,
+  sparklesIssue,
 } from './sparkles';

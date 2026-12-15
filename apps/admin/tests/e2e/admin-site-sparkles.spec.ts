@@ -197,10 +197,10 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
     await card.getByLabel('Hex da cor 1', { exact: true }).fill(SILVER_SPARKLE_COLORS[0] as string);
     await expect(silver).toHaveAttribute('aria-pressed', 'true');
 
-    // Fora da regra: o resumo avisa e o save é recusado com a mesma mensagem da Function.
+    // Fora da regra: o aviso ao lado do campo e o save é recusado com a mesma mensagem da Function.
     await card.getByLabel(/Quantas vezes maior/).fill('9');
     const message = 'Brilhinhos: "Quantas vezes maior" precisa ficar entre 1,5 e 4.';
-    await expect(card.locator('[data-sparkles-summary]')).toHaveText(message);
+    await expect(card.locator('[data-sparkles-error="mixScale"]')).toHaveText(message);
     await page.locator('[data-action="save"]').click();
     await expect(page.locator('[data-toast]')).toContainText(message);
     expect(puts).toHaveLength(0);
@@ -228,10 +228,10 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
     await expect(size).toHaveAttribute('min', '1');
     await expect(card.getByText('Tamanho das pequenas (px), de 1 a 10')).toBeVisible();
 
-    // Abaixo de 1: o resumo avisa e o save é recusado com a mesma mensagem da Function.
+    // Abaixo de 1: o aviso ao lado do campo e o save recusado com a mesma mensagem da Function.
     await size.fill('0.5');
     const message = 'Brilhinhos: o tamanho das pequenas precisa ficar entre 1 e 10 px.';
-    await expect(card.locator('[data-sparkles-summary]')).toHaveText(message);
+    await expect(card.locator('[data-sparkles-error="radius"]')).toHaveText(message);
     const save = page.locator('[data-action="save"]');
     await save.click();
     await expect(page.locator('[data-toast]')).toContainText(message);
@@ -245,5 +245,81 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
     await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
     expect(puts).toHaveLength(1);
     expect(puts[0]?.sparkles).toEqual({ ...DEFAULT_SPARKLES, radius: 1 });
+  });
+
+  test('duas cores com gradiente: a prévia e o save funcionam; o aviso do tamanho fica ao lado dele (#850)', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    const puts = await mockSiteApi(page, site);
+    await page.goto('/admin/site');
+    const card = page.locator('section[data-section="sparkles"]');
+    const size = card.getByLabel(/Tamanho das pequenas/);
+    const sizeError = card.locator('[data-sparkles-error="radius"]');
+    const colorsError = card.locator('[data-sparkles-error="colors"]');
+    const summary = card.locator('[data-sparkles-summary]');
+    const save = page.locator('[data-action="save"]');
+
+    // A reprodução da gravação de 10/12/2026: cor 1 #e8d1e6, "Adicionar cor", um roxo na cor 2 e o
+    // gradiente.
+    await card.getByLabel('Hex da cor 1', { exact: true }).fill('#e8d1e6');
+    await card.getByRole('button', { name: 'Adicionar cor' }).click();
+    await card.getByLabel('Cor 2 dos brilhinhos', { exact: true }).fill('#9b59b6');
+    await card.getByLabel(/Gradiente/).check();
+    await expect(card.getByLabel('Hex da cor 2', { exact: true })).toHaveValue('#9b59b6');
+    await expect(card.locator('[data-sparkles-error]')).toHaveText(['', '', '', '']);
+    // A prévia em gradiente: na grande (a 4ª), a ponta da esquerda puxa para a cor 1 e a da direita
+    // para a cor 2; numa cor só, as duas pontas seriam iguais.
+    const sample = card.locator('[data-sparkles-sample]');
+    await expect.poll(() => samplePixel(sample, 4, 6)).not.toBeNull();
+    const left = await samplePixel(sample, 4, -6);
+    expect(left).not.toBeNull();
+    expect(left).not.toBe(await samplePixel(sample, 4, 6));
+
+    // Com o tamanho de 1 px da gravação (#848), sem aviso, e o save grava as duas cores.
+    await size.fill('1');
+    await expect(card.locator('[data-sparkles-error]')).toHaveText(['', '', '', '']);
+    await expect(summary).toHaveText(
+      'Pequenas de 1 a 2 px; a cada 4 estrelas, a 4ª sai 2,5× maior (2,5 a 5 px).'
+    );
+    await save.click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.sparkles).toEqual({
+      ...DEFAULT_SPARKLES,
+      colors: ['#e8d1e6', '#9b59b6'],
+      gradient: true,
+      radius: 1,
+    });
+
+    // Tamanho fora da regra e depois mais uma cor: o aviso continua ao lado do tamanho, não das
+    // cores, e o campo do tamanho fica marcado.
+    await size.fill('0.5');
+    const message = 'Brilhinhos: o tamanho das pequenas precisa ficar entre 1 e 10 px.';
+    await expect(sizeError).toHaveText(message);
+    await expect(size).toHaveAttribute('aria-invalid', 'true');
+    await card.getByRole('button', { name: 'Adicionar cor' }).click();
+    await expect(sizeError).toHaveText(message);
+    await expect(sizeError).toBeVisible();
+    await expect(colorsError).toHaveText('');
+    await expect(colorsError).toBeHidden();
+    await expect(summary).toHaveText('');
+    await save.click();
+    await expect(page.locator('[data-toast]')).toContainText(message);
+    expect(puts).toHaveLength(1);
+
+    // Corrigido o tamanho, o aviso some e o save passa.
+    await size.fill('1');
+    await expect(sizeError).toHaveText('');
+    await expect(size).not.toHaveAttribute('aria-invalid');
+    await save.click();
+    await expect.poll(() => puts.length).toBe(2);
+    expect(puts[1]?.sparkles).toMatchObject({
+      colors: ['#e8d1e6', '#9b59b6', '#9b59b6'],
+      gradient: true,
+      radius: 1,
+    });
+    expect(errors).toEqual([]);
   });
 });

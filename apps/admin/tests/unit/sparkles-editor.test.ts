@@ -95,10 +95,10 @@ describe('seção Brilhinhos (#770)', () => {
       applySparklesInput(config, input({ type: 'checkbox', 'data-sparkles-field': 'mix' }), ABOUT)
     ).toBe('structure');
     expect(config.sparkles).toMatchObject({ radius: 5, mixEvery: 3, mixScale: 4, mix: false });
-    expect(sparklesSummary(config.sparkles ?? DEFAULT_SPARKLES).text).toBe(
+    expect(sparklesSummary(config.sparkles ?? DEFAULT_SPARKLES)).toBe(
       'Pequenas de 5 a 10 px, todas do mesmo jeito.'
     );
-    expect(sparklesSummary(DEFAULT_SPARKLES).text).toBe(
+    expect(sparklesSummary(DEFAULT_SPARKLES)).toBe(
       'Pequenas de 3 a 6 px; a cada 4 estrelas, a 4ª sai 2,5× maior (7,5 a 15 px).'
     );
   });
@@ -110,13 +110,36 @@ describe('seção Brilhinhos (#770)', () => {
     expect(sparklesBlocker(config)).toBe(message);
     expect(siteSaveBlocker(config)).toBe(message);
     expect(previewSparkles(config)).toBeNull();
-    expect(sparklesControlsMarkup(config, ABOUT)).toContain('data-invalid="true"');
+    // O aviso vai ao lado do campo do tamanho (#850), não ao lado das cores nem no resumo.
+    const box = document.createElement('div');
+    box.innerHTML = sparklesControlsMarkup(config, ABOUT);
+    const errors = (field: string) =>
+      box.querySelector(`[data-sparkles-error="${field}"]`)?.textContent;
+    expect(errors('radius')).toBe(message);
+    expect(errors('colors')).toBe('');
+    expect(box.querySelector('[data-sparkles-summary]')?.textContent).toBe('');
+    const radius = box.querySelector('[data-sparkles-field="radius"]');
+    expect(radius?.getAttribute('aria-invalid')).toBe('true');
+    expect(radius?.getAttribute('aria-describedby')).toBe('sparkles-error-radius');
+    expect(box.querySelector('#sparkles-error-radius')?.closest('.sparkles__field')).toBe(
+      radius?.closest('.sparkles__field')
+    );
 
     applySparklesInput(config, input({ 'data-sparkles-field': 'radius' }, '4'), ABOUT);
     applySparklesInput(config, input({ 'data-sparkles-color': '0' }, '#abc'), ABOUT);
     expect(siteSaveBlocker(config)).toBe(
       'Brilhinhos: a cor 1 precisa ser um hex de 6 algarismos, como #1a2b3c.'
     );
+    // Cor errada: o aviso fica nas cores, e o resumo dos tamanhos continua.
+    box.innerHTML = sparklesControlsMarkup(config, ABOUT);
+    expect(errors('colors')).toBe(
+      'Brilhinhos: a cor 1 precisa ser um hex de 6 algarismos, como #1a2b3c.'
+    );
+    expect(errors('radius')).toBe('');
+    expect(box.querySelector('[data-sparkles-field="radius"]')?.hasAttribute('aria-invalid')).toBe(
+      false
+    );
+    expect(box.querySelector('[data-sparkles-summary]')?.textContent).toMatch(/^Pequenas de 4/);
   });
 
   it('presets, adicionar e tirar cor (até 6) e "Usar o padrão"', () => {

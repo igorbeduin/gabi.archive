@@ -8,7 +8,10 @@ import {
   type SiteConfig,
   SPARKLES_LIMITS,
   type Sparkles,
+  type SparklesIssue,
+  type SparklesIssueField,
   sparklesError,
+  sparklesIssue,
 } from '@gabi/catalog';
 import { copyHexButton, escapeHtml, removeButton, syncColorPair } from './board-ui';
 
@@ -21,6 +24,8 @@ import { copyHexButton, escapeHtml, removeButton, syncColorPair } from './board-
  * Os campos guardam no documento o que foi digitado, mesmo fora da regra (hex errado, número fora
  * do limite), para o save ser recusado com o aviso (`sparklesBlocker`, a mesma regra da Function,
  * `sparklesError`) em vez de gravar o valor anterior em silêncio. Só hex validado chega a `style`.
+ * O aviso aparece ao lado do campo de onde vem (`sparklesIssue`, #850): num resumo só, embaixo de
+ * tudo, um tamanho fora da regra parecia culpa da cor que acabou de ser adicionada.
  */
 
 /** Explicação do cartão. */
@@ -36,6 +41,8 @@ type PresetKey = keyof typeof PRESETS;
 
 /** Campos numéricos e interruptores da configuração. */
 type NumberField = 'radius' | 'mixEvery' | 'mixScale';
+/** Os campos com aviso próprio ao lado (#850): as cores e os números. */
+const ERROR_FIELDS = ['colors', 'radius', 'mixEvery', 'mixScale'] as const;
 type ToggleField = 'gradient' | 'mix';
 
 /** A configuração na tela: a do documento (como foi digitada) ou o padrão. */
@@ -85,21 +92,33 @@ function activePreset(sparkles: Sparkles): PresetKey | null {
 
 const decimal = decimalComma;
 
-/** Resumo dos tamanhos (ou o problema), embaixo dos campos. */
-export function sparklesSummary(sparkles: Sparkles): { text: string; invalid: boolean } {
-  const error = sparklesError(sparkles);
-  if (error) {
-    return { text: error, invalid: true };
+/**
+ * Resumo dos tamanhos, embaixo dos campos; vazio com um tamanho fora da regra (o aviso fica ao lado
+ * do campo, #850). Uma cor errada não o esconde: os tamanhos são conferidos sem as cores.
+ */
+export function sparklesSummary(sparkles: Sparkles): string {
+  if (sparklesIssue({ ...sparkles, colors: undefined })) {
+    return '';
   }
   const small = `Pequenas de ${decimal(sparkles.radius)} a ${decimal(sparkles.radius * 2)} px`;
   if (!sparkles.mix) {
-    return { text: `${small}, todas do mesmo jeito.`, invalid: false };
+    return `${small}, todas do mesmo jeito.`;
   }
   const big = (value: number) => decimal(Math.round(value * 100) / 100);
-  return {
-    text: `${small}; a cada ${sparkles.mixEvery} estrelas, a ${sparkles.mixEvery}ª sai ${decimal(sparkles.mixScale)}× maior (${big(sparkles.radius * sparkles.mixScale)} a ${big(sparkles.radius * 2 * sparkles.mixScale)} px).`,
-    invalid: false,
-  };
+  return `${small}; a cada ${sparkles.mixEvery} estrelas, a ${sparkles.mixEvery}ª sai ${decimal(sparkles.mixScale)}× maior (${big(sparkles.radius * sparkles.mixScale)} a ${big(sparkles.radius * 2 * sparkles.mixScale)} px).`;
+}
+
+/** O `id` do aviso de um campo, para o `aria-describedby`. */
+const errorId = (field: SparklesIssueField) => `sparkles-error-${field}`;
+
+/** O aviso de `field` (vazio quando o problema é de outro campo ou não há problema). */
+function errorText(issue: SparklesIssue | null, field: SparklesIssueField): string {
+  return issue?.field === field ? issue.message : '';
+}
+
+/** O lugar do aviso de um campo, logo depois dele; vazio, não ocupa espaço. */
+function errorSlot(field: SparklesIssueField, issue: SparklesIssue | null) {
+  return `<p class="edit-form__hint sparkles__error" id="${errorId(field)}" data-sparkles-error="${field}" aria-live="polite">${escapeHtml(errorText(issue, field))}</p>`;
 }
 
 /** Uma cor da lista: seletor, hex, "Copiar" (a cor em vigor, #849) e "Tirar". Sem a lista, a linha da cor do About (padrão). */
@@ -113,18 +132,20 @@ function colorRow(color: string | undefined, index: number, fallback: string, co
           `Tirar a cor ${index + 1}`
         )
       : '';
-  return `<div class="sparkles__color" data-sparkles-color-row="${index}"><span class="sparkles__swatch" style="background-color: ${shown}" aria-hidden="true"></span><label class="edit-form__label site-colors__picker"><span>${label}</span><input type="color" data-sparkles-color="${index}" value="${shown}" /></label><label class="edit-form__label"><span>Hex da cor ${index + 1}</span><input type="text" data-sparkles-color="${index}" value="${escapeHtml(color ?? '')}" placeholder="${shown}" maxlength="7" spellcheck="false" autocomplete="off"${color !== undefined && !isHexColor(color) ? ' aria-invalid="true"' : ''} /></label>${copyHexButton(shown, `da cor ${index + 1} dos brilhinhos`)}${remove}</div>`;
+  return `<div class="sparkles__color" data-sparkles-color-row="${index}"><span class="sparkles__swatch" style="background-color: ${shown}" aria-hidden="true"></span><label class="edit-form__label site-colors__picker"><span>${label}</span><input type="color" data-sparkles-color="${index}" value="${shown}" /></label><label class="edit-form__label"><span>Hex da cor ${index + 1}</span><input type="text" data-sparkles-color="${index}" value="${escapeHtml(color ?? '')}" placeholder="${shown}" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="${errorId('colors')}"${color !== undefined && !isHexColor(color) ? ' aria-invalid="true"' : ''} /></label>${copyHexButton(shown, `da cor ${index + 1} dos brilhinhos`)}${remove}</div>`;
 }
 
-/** Um campo de número com os limites da regra (no rótulo e nos atributos). */
+/** Um campo de número com os limites da regra (no rótulo e nos atributos) e o aviso dele ao lado. */
 function numberInput(
   field: NumberField,
   label: string,
   value: number,
   [min, max, step]: readonly [number, number, number],
+  issue: SparklesIssue | null,
   disabled = false
 ) {
-  return `<label class="edit-form__label"><span>${label}, de ${decimal(min)} a ${decimal(max)}</span><input type="number" data-sparkles-field="${field}" value="${Number.isFinite(value) ? value : ''}" min="${min}" max="${max}" step="${step}" inputmode="decimal"${disabled ? ' disabled' : ''} /></label>`;
+  const invalid = issue?.field === field ? ' aria-invalid="true"' : '';
+  return `<div class="sparkles__field"><label class="edit-form__label"><span>${label}, de ${decimal(min)} a ${decimal(max)}</span><input type="number" data-sparkles-field="${field}" value="${Number.isFinite(value) ? value : ''}" min="${min}" max="${max}" step="${step}" inputmode="decimal" aria-describedby="${errorId(field)}"${invalid}${disabled ? ' disabled' : ''} /></label>${errorSlot(field, issue)}</div>`;
 }
 
 function toggle(field: ToggleField, label: string, checked: boolean) {
@@ -143,8 +164,8 @@ export function sparklesControlsMarkup(config: SiteConfig, fallback: string): st
         `<button type="button" class="board__btn" data-action="sparkles-preset" data-preset="${key}" aria-pressed="${preset === key}">${PRESETS[key].label}</button>`
     )
     .join('');
-  const summary = sparklesSummary(sparkles);
-  return `<div class="sparkles__presets" role="group" aria-label="Cores prontas">${presets}</div><fieldset class="site-form__group"><legend>Cores</legend>${colors.map((color, i) => colorRow(color, i, fallback, colors.length)).join('')}<p class="edit-form__hint">Sem cor escolhida, usa a do About me. Com mais de uma cor, cada estrela sai com uma delas, sorteada.</p><button type="button" class="board__btn" data-action="sparkles-add-color"${colors.length >= L.colorsMax ? ' disabled' : ''}>Adicionar cor</button>${toggle('gradient', 'Gradiente: cada estrela leva todas as cores, com um brilho branco no meio (como o Prata)', sparkles.gradient)}</fieldset><fieldset class="site-form__group"><legend>Tamanho</legend>${numberInput('radius', 'Tamanho das pequenas (px)', sparkles.radius, [L.radiusMin, L.radiusMax, 0.5])}${toggle('mix', 'Misturar tamanhos', sparkles.mix)}<div class="sparkles__mix">${numberInput('mixEvery', 'Uma grande a cada', sparkles.mixEvery, [L.mixEveryMin, L.mixEveryMax, 1], !sparkles.mix)}${numberInput('mixScale', 'Quantas vezes maior', sparkles.mixScale, [L.mixScaleMin, L.mixScaleMax, 0.1], !sparkles.mix)}</div></fieldset><p class="edit-form__hint sparkles__summary" data-sparkles-summary aria-live="polite"${summary.invalid ? ' data-invalid="true"' : ''}>${escapeHtml(summary.text)}</p><button type="button" class="board__btn" data-action="sparkles-default"${config.sparkles === undefined ? ' disabled' : ''}>Usar o padrão</button>`;
+  const issue = sparklesIssue(sparkles);
+  return `<div class="sparkles__presets" role="group" aria-label="Cores prontas">${presets}</div><fieldset class="site-form__group"><legend>Cores</legend>${colors.map((color, i) => colorRow(color, i, fallback, colors.length)).join('')}${errorSlot('colors', issue)}<p class="edit-form__hint">Sem cor escolhida, usa a do About me. Com mais de uma cor, cada estrela sai com uma delas, sorteada.</p><button type="button" class="board__btn" data-action="sparkles-add-color"${colors.length >= L.colorsMax ? ' disabled' : ''}>Adicionar cor</button>${toggle('gradient', 'Gradiente: cada estrela leva todas as cores, com um brilho branco no meio (como o Prata)', sparkles.gradient)}</fieldset><fieldset class="site-form__group"><legend>Tamanho</legend>${numberInput('radius', 'Tamanho das pequenas (px)', sparkles.radius, [L.radiusMin, L.radiusMax, 0.5], issue)}${toggle('mix', 'Misturar tamanhos', sparkles.mix)}<div class="sparkles__mix">${numberInput('mixEvery', 'Uma grande a cada', sparkles.mixEvery, [L.mixEveryMin, L.mixEveryMax, 1], issue, !sparkles.mix)}${numberInput('mixScale', 'Quantas vezes maior', sparkles.mixScale, [L.mixScaleMin, L.mixScaleMax, 0.1], issue, !sparkles.mix)}</div></fieldset><p class="edit-form__hint sparkles__summary" data-sparkles-summary aria-live="polite">${escapeHtml(sparklesSummary(sparkles))}</p><button type="button" class="board__btn" data-action="sparkles-default"${config.sparkles === undefined ? ' disabled' : ''}>Usar o padrão</button>`;
 }
 
 /** A seção inteira: os controles e, ao lado, a prévia (montada por `mountSparklesPreview`). */
@@ -235,8 +256,9 @@ export function applySparklesAction(
 }
 
 /**
- * Depois de um campo mudar sem redesenhar: a amostra e os campos da cor editada, o resumo e o
- * "Usar o padrão". `source`, o campo editado, não é reescrito (o cursor não pula).
+ * Depois de um campo mudar sem redesenhar: a amostra e os campos da cor editada, os avisos ao lado
+ * dos campos, o resumo e o "Usar o padrão". `source`, o campo editado, não é reescrito (o cursor
+ * não pula).
  */
 export function syncSparklesControls(
   root: Element,
@@ -254,15 +276,38 @@ export function syncSparklesControls(
   for (const button of root.querySelectorAll<HTMLElement>('[data-preset]')) {
     button.setAttribute('aria-pressed', String(button.dataset.preset === preset));
   }
+  syncErrors(root, sparklesIssue(sparkles));
   const summary = root.querySelector('[data-sparkles-summary]');
-  const { text, invalid } = sparklesSummary(sparkles);
-  if (summary) {
+  const text = sparklesSummary(sparkles);
+  if (summary && summary.textContent !== text) {
     summary.textContent = text;
   }
-  summary?.toggleAttribute('data-invalid', invalid);
   root
     .querySelector('[data-action="sparkles-default"]')
     ?.toggleAttribute('disabled', config.sparkles === undefined);
+}
+
+/**
+ * Os avisos ao lado dos campos (#850): o do campo com problema ganha a mensagem, os outros ficam
+ * vazios; os números marcam `aria-invalid` (o hex de cada cor já o marca em `syncColorRow`).
+ */
+function syncErrors(root: Element, issue: SparklesIssue | null): void {
+  for (const field of ERROR_FIELDS) {
+    const slot = root.querySelector(`[data-sparkles-error="${field}"]`);
+    const text = errorText(issue, field);
+    // Só reescreve quando muda: a região viva não repete o aviso a cada tecla.
+    if (slot && slot.textContent !== text) {
+      slot.textContent = text;
+    }
+    const input =
+      field === 'colors' ? null : root.querySelector(`[data-sparkles-field="${field}"]`);
+    // `aria-invalid` vazio vale `false`: o valor tem de ser "true".
+    if (issue?.field === field) {
+      input?.setAttribute('aria-invalid', 'true');
+    } else {
+      input?.removeAttribute('aria-invalid');
+    }
+  }
 }
 
 /** A amostra, o seletor e o hex de uma cor; `source`, o campo editado, não é reescrito. */

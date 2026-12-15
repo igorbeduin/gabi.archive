@@ -101,39 +101,59 @@ function colorsError(colors: unknown): string | null {
 }
 
 /**
+ * O campo de onde vem o problema (#850): o admin mostra a mensagem ao lado dele, e não num resumo
+ * que parece culpar a última coisa mexida. `config` é a configuração inteira (sem os interruptores).
+ */
+export type SparklesIssueField = 'config' | 'colors' | 'radius' | 'mixEvery' | 'mixScale';
+
+/** O primeiro problema da configuração: o campo e a mensagem (a mesma de `sparklesError`). */
+export type SparklesIssue = { field: SparklesIssueField; message: string };
+
+/**
  * O primeiro problema de `value` como configuração dos brilhinhos, em português, ou `null` se ela é
  * válida. É a regra única: a Function do admin recusa o PUT com esta mensagem, a tela do admin não
  * deixa salvar, o `SiteConfigSchema` a usa e o site a refaz antes de desenhar.
  */
 export function sparklesError(value: unknown): string | null {
-  const problem = sparklesProblem(value);
-  return problem && `Brilhinhos: ${problem}`;
+  return sparklesIssue(value)?.message ?? null;
 }
 
-/** O problema, sem o prefixo "Brilhinhos: ". */
-function sparklesProblem(value: unknown): string | null {
+/** O primeiro problema de `value` com o campo de onde ele vem (#850), ou `null` se ela é válida. */
+export function sparklesIssue(value: unknown): SparklesIssue | null {
+  const problem = sparklesProblem(value);
+  return problem && { field: problem[0], message: `Brilhinhos: ${problem[1]}` };
+}
+
+/** O campo e o problema, sem o prefixo "Brilhinhos: ". */
+function sparklesProblem(value: unknown): [SparklesIssueField, string] | null {
   // Sem os interruptores em booleano, não é uma configuração (a tela nunca grava assim).
   if (!isRecord(value) || typeof value.gradient !== 'boolean' || typeof value.mix !== 'boolean') {
-    return 'configuração inválida.';
+    return ['config', 'configuração inválida.'];
   }
   const L = SPARKLES_LIMITS;
   // Com a mistura desligada, a frequência e o fator não valem: um campo desligado não bloqueia.
   const mixOff = value.mix === false;
-  const checks: [boolean, string][] = [
+  const colors = colorsError(value.colors);
+  const checks: [boolean, SparklesIssueField, string][] = [
+    [colors === null, 'colors', colors ?? ''],
     [
       inRange(value.radius, L.radiusMin, L.radiusMax),
+      'radius',
       `o tamanho das pequenas precisa ficar entre ${L.radiusMin} e ${L.radiusMax} px.`,
     ],
     [
       mixOff || validMixEvery(value.mixEvery),
+      'mixEvery',
       `"Uma grande a cada" precisa ser um número inteiro de ${L.mixEveryMin} a ${L.mixEveryMax}.`,
     ],
     [
       mixOff || validMixScale(value.mixScale),
+      'mixScale',
       `"Quantas vezes maior" precisa ficar entre ${decimalComma(L.mixScaleMin)} e ${decimalComma(L.mixScaleMax)}.`,
     ],
   ];
-  return colorsError(value.colors) ?? checks.find(([ok]) => !ok)?.[1] ?? null;
+  const failed = checks.find(([ok]) => !ok);
+  return failed ? [failed[1], failed[2]] : null;
 }
 
 /**

@@ -132,12 +132,27 @@ describe('alvo do deploy', () => {
           mode: 0o755,
         });
       }
-      const git = (...args: string[]) =>
-        spawnSync(
+      // Ambiente limpo (#586): sem `GIT_DIR`/`GIT_WORK_TREE` herdados (de um hook, por exemplo),
+      // que levariam o `add` e o `commit` ao repositório de verdade, nem a config do usuário.
+      const gitEnv = {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+        ),
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+      };
+      const git = (...args: string[]) => {
+        const result = spawnSync(
           'git',
           ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
-          { cwd: repo, encoding: 'utf8', timeout: SPAWN_TIMEOUT }
-        ).stdout.trim();
+          { cwd: repo, encoding: 'utf8', timeout: SPAWN_TIMEOUT, env: gitEnv }
+        );
+        // Um `git` que falha reprova o teste aqui, não mais adiante com um sha vazio.
+        if (result.status !== 0) {
+          throw new Error(`git ${args.join(' ')} saiu com ${result.status}: ${result.stderr}`);
+        }
+        return result.stdout.trim();
+      };
       git('init', '-q');
       git('add', '.');
       git('commit', '-q', '-m', 'a');

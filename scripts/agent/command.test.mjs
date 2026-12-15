@@ -2004,6 +2004,15 @@ describe('invariantes de segurança no AGENTS.md (#182, ADR 016)', () => {
   it('todo teste citado existe, é rastreado e diz a invariante dele; nenhum marcador sobrou', () => {
     const isCited = citedTestCheck(ROOT);
     const lines = section.split('\n').filter((l) => /^\d+\. \*\*/.test(l));
+    // Um caminho por `*Teste:*` (#586): numa lista (`a`, `b`), a regex abaixo leria só o primeiro, e
+    // os outros escapariam da conferência de existência. Cada `*Teste:*` fecha com o ponto.
+    for (const line of lines) {
+      assert.equal(
+        line.split('*Teste:*').length - 1,
+        [...line.matchAll(/\*Teste:\* `[^`]+`\./g)].length,
+        `*Teste:* com mais de um caminho ou sem o ponto: ${line.slice(0, 60)}`
+      );
+    }
     const cited = lines.flatMap((line) =>
       [...line.matchAll(/\*Teste:\* `([^`]+)`/g)].map((m) => ({
         path: m[1],

@@ -1106,6 +1106,33 @@ describe('invariantes de segurança (#247)', () => {
     expect(markerOnlyChange(before, before, check)).toBe(false);
   });
 
+  it('markerOnlyChange: *Teste:* com lista de caminhos não é troca de marcador (#586)', () => {
+    const before = '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`.';
+    for (const after of [
+      '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`, `b/other.spec.ts`.',
+      '## Segurança\n\n2. **Site.** *Teste:* `b/other.spec.ts`, `b/web.test.ts`.',
+      '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts` e `b/other.spec.ts`.',
+    ]) {
+      expect(markerOnlyChange(before, after, check)).toBe(false);
+    }
+    const marker = '## Segurança\n\n2. **Site.** *A acrescentar:* ver o ADR 011.';
+    expect(
+      markerOnlyChange(
+        marker,
+        '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`, `b/other.spec.ts`.',
+        check
+      )
+    ).toBe(false);
+    // Um por `*Teste:*`, cada um com o ponto, continua valendo.
+    expect(
+      markerOnlyChange(
+        before,
+        '## Segurança\n\n2. **Site.** *Teste:* `b/web.test.ts`. *Teste:* `b/other.spec.ts`.',
+        check
+      )
+    ).toBe(true);
+  });
+
   it('qualquer diff no CLAUDE.md ou no ADR 016 é edit; link trocado também', () => {
     const file = (path: string): ChangedFile[] => [{ path, status: 'M', added: [] }];
     expect(invariantSignal(file('CLAUDE.md'), {})).toBe('edit');

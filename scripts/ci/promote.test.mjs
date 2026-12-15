@@ -20,6 +20,7 @@ import {
   outputLines,
   PROD_TAG_ESCAPE,
   parseVersions,
+  parseWranglerConfig,
   promote,
   rerunProof,
 } from './promote.mjs';
@@ -292,6 +293,45 @@ describe('decide', () => {
       decide({ ...facts, files: ['apps/admin/x.ts'], head: PREV }, { executar: true }),
       /worktree limpo/
     );
+  });
+
+  it('lê o wrangler.jsonc como JSONC: comentário no fim da linha, de bloco e vírgula final (#586)', () => {
+    const text = [
+      '// topo',
+      '{',
+      '  "name": "gabi-archive-local", // fim da linha',
+      '  /* bloco',
+      '     de várias linhas */',
+      '  "main": "a//b/*c*/d.mjs",',
+      '  "env": { "production": { "routes": ["x/*",], }, },',
+      '}',
+    ].join('\n');
+    assert.deepEqual(parseWranglerConfig(text), {
+      name: 'gabi-archive-local',
+      main: 'a//b/*c*/d.mjs',
+      env: { production: { routes: ['x/*'] } },
+    });
+    // String com aspa escapada e vírgula dentro: não é vírgula final nem comentário.
+    assert.deepEqual(parseWranglerConfig('{"a": "x\\", ]", "b": ",}"}'), { a: 'x", ]', b: ',}' });
+    // O arquivo de verdade continua legível.
+    const real = parseWranglerConfig(
+      readFileSync(new URL('../../apps/web/wrangler.jsonc', import.meta.url), 'utf8')
+    );
+    assert.equal(real?.env?.production?.name, 'gabi-archive');
+    // Ilegível continua `null` (falha fechada): bloco sem fim, JSON quebrado, sem texto.
+    assert.equal(parseWranglerConfig('{"a": 1 /* sem fim'), null);
+    assert.equal(parseWranglerConfig('{"a": }'), null);
+    // `\r` solto fecha o comentário de linha, como no wrangler: a rota depois dele conta.
+    const lonelyCr = parseWranglerConfig('{"name": "x", // nota\r "routes": ["evil.example/*"]\n}');
+    assert.deepEqual(lonelyCr, { name: 'x', routes: ['evil.example/*'] });
+    assert.deepEqual(outOfVersionChanges({ name: 'x' }, lonelyCr), ['routes']);
+    // O comentário não junta os tokens dos dois lados, e vírgula sem valor antes não é final.
+    for (const broken of ['{"a": 1/*x*/2}', '{"a": tr/**/ue}', '{"a": [,]}', '{,}']) {
+      assert.equal(parseWranglerConfig(broken), null, broken);
+    }
+    // `__proto__` é lido de jeitos diferentes aqui e no wrangler: ilegível.
+    assert.equal(parseWranglerConfig('{"env": {"__proto__": {"routes": ["x/*"]}}}'), null);
+    assert.equal(parseWranglerConfig(null), null);
   });
 
   it('diff com chave fora da versão: para até a confirmação do triggers deploy', () => {
@@ -701,6 +741,33 @@ describe('promote (git, GitHub e wrangler por stubs)', () => {
     assert.equal(await promote([SHA, '--confirmo-envio'], run('OWNER')), 0);
     assert.equal(await promote([SHA, '--confirmo-envio'], run('CONTRIBUTOR')), 1);
     assert.deepEqual(executed, []);
+  });
+
+  it('sha que não é commit do clone: recusa antes de ler o GitHub e o wrangler (#586)', async () => {
+    const executed = [];
+    const wranglerCalls = [];
+    const lines = [];
+    const unknownGit = (...args) => {
+      if (args[0] === 'rev-parse' && args[1] === '--verify') {
+        throw new Error('fatal: Needed a single revision');
+      }
+      return git(...args);
+    };
+    const run = {
+      ...deps([PROD, NEW], executed, wranglerCalls),
+      git: unknownGit,
+      gh: async (path) => {
+        throw new Error(`GitHub inesperado: ${path}`);
+      },
+      log: (line) => lines.push(line),
+    };
+    assert.equal(await promote([SHA, '--executar'], run), 1);
+    assert.match(
+      lines.join('\n'),
+      new RegExp(`Promoção recusada: ${SHA} não é um commit deste clone`)
+    );
+    assert.deepEqual(executed, []);
+    assert.deepEqual(wranglerCalls, []);
   });
 
   it('recusa sem executar nada: alias sem anotação, saída fora do formato, argumento estranho', async () => {

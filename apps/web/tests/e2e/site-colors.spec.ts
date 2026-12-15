@@ -157,6 +157,22 @@ test.describe('cores do site.json em tempo de execução (#748)', () => {
     });
   });
 
+  test('menu da flor em Branding: cada item na cor do documento (#847)', async ({ page }) => {
+    await page.goto('/branding');
+    await page.locator('#nav-trigger').click();
+    const drawer = page.locator('#nav-drawer');
+    await expect.poll(() => drawer.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    for (const key of ['about', 'archive', 'colagens', 'trabalhos', 'contato'] as const) {
+      const floods = await page
+        .locator(`.nav-drawer__link[data-nav-href="/${key}"] [data-halo-flood]`)
+        .evaluateAll((els) => els.map((el) => getComputedStyle(el).floodColor));
+      expect(floods.length, key).toBeGreaterThan(0);
+      for (const flood of floods) {
+        expect(flood, key).toBe(rgb(CUSTOM_SITE_COLORS[key]));
+      }
+    }
+  });
+
   test('/colagens: as bandejas e a dica dos gestos na cor da bandeja', async ({ page }) => {
     await page.goto('/colagens');
     const trays = page.locator('[data-colagens-tray]');

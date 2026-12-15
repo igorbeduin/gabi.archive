@@ -13,7 +13,7 @@ npm run db:ingest -- --dry-run
 npm run db:ingest -- --push
 
 # 4. Confira o que foi ao R2, inclusive as URLs de mídia: baixe o banco do bucket para a cópia
-#    do R2 e confira a cópia (o --remote nunca lê o fixture dos testes, #795)
+#    do R2 e confira a cópia (sem GABI_DB_DIR, o --remote lê só a cópia; no fixture, recusa; #795)
 npm run db:pull
 npm run db:check -- --remote
 

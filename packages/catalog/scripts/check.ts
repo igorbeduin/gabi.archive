@@ -75,7 +75,7 @@ function checkDir(remote: boolean): string {
   if (process.env.GABI_DB_DIR) {
     if (isFixtureDir(MIRROR_DIR)) {
       throw new Error(
-        `--remote não confere o fixture dos testes (${MIRROR_DIR}) contra o bucket: as chaves dele não existem no R2 (#795). Rode "npm run db:pull" e "npm run db:check -- --remote", sem GABI_DB_DIR.`
+        `--remote não confere o fixture dos testes (${MIRROR_DIR}) contra o bucket: as chaves dele não existem no R2 (#795). A conferência do R2 é do dono: "npm run db:pull" e "npm run db:check -- --remote", sem GABI_DB_DIR.`
       );
     }
     return MIRROR_DIR;
@@ -84,7 +84,7 @@ function checkDir(remote: boolean): string {
     reportR2Copy(assertPushSource(R2_COPY_DIR));
   } catch (error) {
     throw new Error(
-      `--remote confere a cópia do R2 (${R2_COPY_DIR}), nunca o fixture dos testes (#795): rode "npm run db:pull" antes. ${error instanceof Error ? error.message : String(error)}`
+      `--remote confere a cópia do R2 (${R2_COPY_DIR}), nunca o fixture dos testes (#795): o dono roda "npm run db:pull" antes. ${error instanceof Error ? error.message : String(error)}`
     );
   }
   return R2_COPY_DIR;

@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import ffmpegStatic from 'ffmpeg-static';
 import sharp, { type Sharp } from 'sharp';
 import {
   extOf,
@@ -37,17 +36,35 @@ export function cappedSize(
   return { width: maxWidth, height: Math.max(1, Math.round((height * maxWidth) / width)) };
 }
 
-const ffmpegBin = process.env.FFMPEG_PATH || ffmpegStatic || 'ffmpeg';
+/**
+ * O `ffmpeg` do sistema (Homebrew, apt), ou o de `FFMPEG_PATH`. O pacote `ffmpeg-static` saiu
+ * do repositório (#761): o script de instalação dele baixava o binário do GitHub sem checksum.
+ */
+export function resolveFfmpegBin(env: NodeJS.ProcessEnv = process.env): string {
+  return env.FFMPEG_PATH?.trim() || 'ffmpeg';
+}
+
+/** Mensagem do erro de spawn: sem o binário (ENOENT), diz como instalar ou apontar o `ffmpeg`. */
+export function ffmpegSpawnError(bin: string, error: NodeJS.ErrnoException): Error {
+  if (error.code === 'ENOENT') {
+    return new Error(
+      `ffmpeg não encontrado (${bin}). O ingest de vídeo usa o ffmpeg do sistema: instale-o (macOS: brew install ffmpeg; Debian/Ubuntu: apt install ffmpeg) ou aponte FFMPEG_PATH para o binário.`
+    );
+  }
+  return error;
+}
+
 const posterCache = new Map<string, Buffer>();
 
 function runFfmpeg(args: string[]): Promise<{ code: number; stdout: Buffer }> {
+  const bin = resolveFfmpegBin();
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpegBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
     });
-    child.on('error', reject);
+    child.on('error', (error) => reject(ffmpegSpawnError(bin, error)));
     child.on('close', (code) => {
       resolve({ code: code ?? 1, stdout: Buffer.concat(chunks) });
     });

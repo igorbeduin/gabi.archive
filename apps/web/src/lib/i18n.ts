@@ -200,7 +200,7 @@ export type UiStrings = {
     images: string;
     /** Nome da descrição quando ela rola e entra na ordem do Tab (#483). */
     description: string;
-    /** Verbo do `aria-label` de cada peça, seguido do título (#405): "Abrir <título>". */
+    /** Verbo do `aria-label` de cada peça, seguido do texto da etiqueta (#405, #792): "Abrir 2026. <título>.". */
     open: string;
   };
   directory: { branding: string; trabalhos: string };

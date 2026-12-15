@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ABOUT_CLIENTS_MAX,
   DB_DOCUMENT,
   DB_PREFIX,
   dbObjectKey,
@@ -9,6 +10,7 @@ import {
   parseDatabaseIndex,
   parseSiteConfig,
   SITE_LOCALIZED_PATHS,
+  SiteConfigSchema,
 } from '../src/index';
 
 const index = {
@@ -72,6 +74,24 @@ describe('parseSiteConfig', () => {
     const { site, ...rest } = config;
     expect(() => parseSiteConfig(rest)).toThrow();
     expect(() => parseSiteConfig({ ...config, site: { ...site, titleTemplate: '' } })).toThrow();
+  });
+
+  it(`aceita até ${ABOUT_CLIENTS_MAX} clientes e recusa ${ABOUT_CLIENTS_MAX + 1} (#625)`, () => {
+    const withClients = (count: number) => ({
+      ...config,
+      about: {
+        ...config.about,
+        clients: Array.from({ length: count }, (_, i) => `Cliente ${i + 1}`),
+      },
+    });
+    expect(parseSiteConfig(withClients(ABOUT_CLIENTS_MAX)).about.clients).toHaveLength(
+      ABOUT_CLIENTS_MAX
+    );
+    const result = SiteConfigSchema.safeParse(withClients(ABOUT_CLIENTS_MAX + 1));
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => [issue.path.join('.'), issue.code])).toEqual([
+      ['about.clients', 'too_big'],
+    ]);
   });
 
   describe('contact (#266)', () => {

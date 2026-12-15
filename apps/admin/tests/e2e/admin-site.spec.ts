@@ -285,7 +285,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     });
   });
 
-  test('no máximo 42 clientes: o "Adicionar cliente" desliga com o aviso e o save recusa acima (#596)', async ({
+  test('no máximo 42 clientes: o "Adicionar cliente" desliga com o aviso e o save grava o limite (#596, #625)', async ({
     page,
   }) => {
     const limit = `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`;
@@ -304,7 +304,7 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     const live = page.locator('[data-limit-live="lists"]');
 
     // Um abaixo do limite: dá para adicionar, sem aviso. O que chega ao limite desliga o botão.
-    await mockSiteApi(page, withClients(ABOUT_CLIENTS_MAX - 1));
+    const calls = await mockSiteApi(page, withClients(ABOUT_CLIENTS_MAX - 1));
     await page.goto('/admin/site');
     await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX - 1);
     await expect(add).toBeEnabled();
@@ -320,23 +320,11 @@ test.describe('Admin Sobre e contato (/admin/site)', () => {
     // O branding não tem limite.
     await expect(lists.getByRole('button', { name: 'Adicionar branding' })).toBeEnabled();
 
-    // Um `site.json` que já chega acima do limite (o schema não o impõe): aviso, botão desligado
-    // e o save recusado com a mesma mensagem, sem PUT, até tirar o excedente.
-    await page.unrouteAll();
-    const calls = await mockSiteApi(page, withClients(ABOUT_CLIENTS_MAX + 1));
-    await page.goto('/admin/site');
-    await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX + 1);
-    await expect(add).toBeDisabled();
-    await expect(warning).toHaveText(limit);
-    await page.locator('[data-field="about.footer.role-en"]').fill('Designer');
-    await page.locator('[data-action="save"]').click();
-    await expect(page.locator('[data-toast]')).toHaveText(limit);
-    await expect(page.locator('[data-toast]')).toHaveAttribute('data-state', 'error');
-    expect(calls.puts).toHaveLength(0);
-    await expect(page.locator('[data-action="save"]')).toBeEnabled();
-
-    await lists.getByRole('button', { name: `Tirar cliente ${ABOUT_CLIENTS_MAX + 1}` }).click();
-    await expect(clients).toHaveCount(ABOUT_CLIENTS_MAX);
+    // No limite, o save grava os 42. Um `site.json` acima dele não chega a abrir: o schema o
+    // recusa desde a #625 (unitários em `packages/catalog` e `r2-functions`).
+    await page
+      .locator(`[data-field="about.clients.${ABOUT_CLIENTS_MAX - 1}"]`)
+      .fill('Cliente novo, Brasil');
     await page.locator('[data-action="save"]').click();
     await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
     expect(calls.puts).toHaveLength(1);

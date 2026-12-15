@@ -20,16 +20,17 @@ for (const [path, verb] of [
         label: node.getAttribute('aria-label') ?? '',
         alt: node.querySelector('img')?.getAttribute('alt') ?? null,
         lightboxAlt: node.getAttribute('data-archive-alt'),
+        date: node.getAttribute('data-archive-date') ?? '',
       }))
     );
     expect(pairs.length).toBeGreaterThan(0);
-    for (const { label, alt, lightboxAlt } of pairs) {
-      // O aria-label é `<verbo> <título>`, com o verbo no idioma da página.
-      expect(label.slice(0, verb.length + 1)).toBe(`${verb} `);
-      const title = label.slice(verb.length + 1);
-      expect(title).not.toBe('');
-      expect(alt).toBe(title);
-      expect(lightboxAlt).toBe(title);
+    for (const { label, alt, lightboxAlt, date } of pairs) {
+      // O aria-label é `<verbo> [<ano>.] <título>.`, o texto da etiqueta rosa (#792), com o verbo
+      // no idioma da página.
+      expect(alt).not.toBe('');
+      const titleLine = alt?.endsWith('.') ? alt : `${alt}.`;
+      expect(label).toBe([verb, date, titleLine].filter(Boolean).join(' '));
+      expect(lightboxAlt).toBe(alt);
     }
     expect(pairs.map((pair) => pair.alt)).not.toContain('Alt antigo gravado');
     expect(pairs.map((pair) => pair.alt)).not.toContain('Old stored alt');

@@ -71,6 +71,11 @@ function overlaps(a: string, b: string): boolean {
   return isInside(ra, rb) || isInside(rb, ra);
 }
 
+/** `dir` é o fixture dos testes, fica dentro dele ou o contém (#795). */
+export function isFixtureDir(dir: string): boolean {
+  return overlaps(dir, FIXTURE_DIR);
+}
+
 /** A cópia do R2 não pode ser o fixture, nem conter ou ficar dentro dele ou do `GABI_DB_DIR`. */
 export function assertR2CopyDir(dir: string): void {
   for (const fixture of new Set([FIXTURE_DIR, MIRROR_DIR])) {

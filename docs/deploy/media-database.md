@@ -229,7 +229,7 @@ A cópia verificada do bucket inteiro para a conta da Gabi (épico #676), com ba
 
 ## Credenciais
 
-Escrever no R2 precisa de `CLOUDFLARE_API_TOKEN` com escopo de escrita em R2 (mais `CLOUDFLARE_ACCOUNT_ID`), no `.env` da raiz. Sem token os CLIs caem no Wrangler, que funciona depois de `npm run cf:login` mas sobe um objeto por processo — lento para centenas de arquivos.
+Escrever no R2 precisa de `CLOUDFLARE_API_TOKEN` com escopo de escrita em R2 (mais `CLOUDFLARE_ACCOUNT_ID`), no `.env` da raiz. Sem token os CLIs caem no Wrangler, que funciona depois de `npm run cf:login` mas sobe um objeto por processo — lento para centenas de arquivos. O Wrangler recebe a conta do alvo (a `CLOUDFLARE_ACCOUNT_ID` do ambiente ou, sem ela, a da Gabi, de `packages/catalog/src/cloudflare-account.ts`), então um login em mais de uma conta não precisa da variável na frente do comando (#884).
 
 Leitura (`db:pull`, `db:check`) usa a URL pública e não precisa de credencial.
 

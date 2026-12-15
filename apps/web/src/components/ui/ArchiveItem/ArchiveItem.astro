@@ -27,7 +27,7 @@ interface Props {
   copies?: readonly MediaCopyEntry[];
   width?: number;
   height?: number;
-  /** false desliga ids/aria do tooltip (ex.: peça decorativa). */
+  /** false desliga o botão (`role`, `aria-label`, `data-*`) e esconde a etiqueta do leitor de tela (ex.: peça decorativa). */
   interactive?: boolean;
   loading?: 'lazy' | 'eager';
   fetchpriority?: 'high' | 'low' | 'auto';
@@ -73,14 +73,18 @@ const pieceHeightPct = aspect < BOX_ASPECT ? 100 : (BOX_ASPECT / aspect) * 100;
 // `.archive-item`, abaixo) vezes 4:5, e a imagem ocupa `pieceWidthPct` dela.
 const BOX_HEIGHT_DVH = 35.37;
 const sizes = `${((BOX_HEIGHT_DVH * BOX_ASPECT * pieceWidthPct) / 100).toFixed(2)}dvh`;
-const tooltipId = interactive ? `archive-tip-${src.replace(/[^a-z0-9_-]/gi, '')}` : undefined;
 
 // Etiqueta do Figma: duas linhas, `2026.` / `Zine Soft and Gentle.`; sem ano
 // no banco, só o título (#356).
 const dateLine = archiveDateLine(date);
 const titleLine = archiveTitleLine(title);
-// Rótulo do botão no idioma da página (#405): "Abrir <título>" / "Open <título>".
-const openLabel = `${ui(Astro.locals.locale).archive.open} ${title}`;
+// Rótulo do botão no idioma da página (#405), com o texto da etiqueta inteiro (#792): "Abrir 2026.
+// Zine Soft and Gentle." / "Open 2026. …". A etiqueta aparece no hover, no foco e no hover que o
+// celular deixa preso depois de um toque, e o nome tem de conter o que ela mostra (WCAG 2.5.3, regra
+// `label-content-name-mismatch` do axe); por isso ela também não é mais a descrição: seria lida duas vezes.
+const openLabel = [ui(Astro.locals.locale).archive.open, dateLine, titleLine]
+  .filter(Boolean)
+  .join(' ');
 
 // Vídeo (#814): o Lightbox monta `<srcBase>.<ext>` como na imagem, e a extensão de vídeo diz que é
 // vídeo. Sem derivados, porque o vídeo é um objeto só.
@@ -112,7 +116,6 @@ const imagesPayload = images.length
   role={interactive ? 'button' : 'group'}
   tabindex={interactive ? 0 : undefined}
   aria-label={interactive ? openLabel : undefined}
-  aria-describedby={tooltipId}
   data-archive-item={interactive ? '' : undefined}
   data-archive-src={interactive ? srcBase : undefined}
   data-archive-ext={interactive ? (videoExt ?? ext ?? 'jpg') : undefined}
@@ -165,12 +168,9 @@ const imagesPayload = images.length
         )
       }
     </div>
-    <figcaption
-      class="archive-item__tooltip"
-      id={tooltipId}
-      aria-hidden={interactive ? undefined : 'true'}
-    >
-      {dateLine && <span class="archive-item__date">{dateLine}</span>}
+    <figcaption class="archive-item__tooltip" aria-hidden={interactive ? undefined : 'true'}>
+      {/* O espaço separa as linhas no texto lido (o flex não o desenha): sem ele, "2026.Zine". */}
+      {dateLine && <span class="archive-item__date">{dateLine}</span>}{' '}
       <span class="archive-item__title" lang={titleLang}>{titleLine}</span>
     </figcaption>
   </figure>

@@ -73,6 +73,27 @@ export function averageLuminance(data: ArrayLike<number>): number | null {
   return sum / pixels;
 }
 
+/**
+ * Luminância relativa média de cada coluna da amostra (#766), da esquerda para a direita. A amostra
+ * é a região do título reduzida a `width` × n pixels, então cada coluna é um trecho do título. Sem
+ * pixels ou sem largura, lista vazia.
+ */
+export function columnLuminances(data: ArrayLike<number>, width: number): number[] {
+  const pixels = Math.floor(data.length / 4);
+  if (width <= 0 || pixels === 0) {
+    return [];
+  }
+  const sums = new Array<number>(width).fill(0);
+  const counts = new Array<number>(width).fill(0);
+  for (let p = 0; p < pixels; p++) {
+    const i = p * 4;
+    const column = p % width;
+    sums[column] += relativeLuminance(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
+    counts[column] += 1;
+  }
+  return sums.flatMap((sum, column) => (counts[column] ? [sum / counts[column]] : []));
+}
+
 /** RGB de 0 a 255 → hex de 6 algarismos em minúsculas, o formato que o campo salva. */
 export function rgbToHex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0')).join('')}`;
@@ -86,19 +107,35 @@ export function formatRatio(ratio: number): string {
   return `${(Math.floor(ratio * 10) / 10).toFixed(1).replace('.', ',')}:1`;
 }
 
-export type ContrastReport = { text: string; passes: boolean; ratio: number | null };
+export type ContrastReport = {
+  text: string;
+  passes: boolean;
+  ratio: number | null;
+  /** Razão do pior trecho (#766), só quando a média passa AA e um trecho fica abaixo. */
+  worst: number | null;
+};
+
+/** O fundo atrás do título: a luminância média e a de cada trecho (coluna) da amostra. */
+export type Background = { average: number; columns?: readonly number[] };
 
 /**
  * O que a prévia diz do contraste: `color` é o hex validado ou `null` ("sem cor", letra preta com
- * halo branco, que não é medida); `background` é a luminância média da região atrás do título, ou
- * `null` quando a mídia não pôde ser lida.
+ * halo branco, que não é medida); `background` é a luminância média da região atrás do título (e
+ * a de cada trecho dela), ou `null` quando a mídia não pôde ser lida.
+ *
+ * Num fundo dividido, a média pode passar AA com um trecho do título ilegível (#766): aí o texto
+ * ganha o aviso do pior trecho. O aviso é só informativo, como o de sempre (#720).
  */
-export function contrastReport(color: string | null, background: number | null): ContrastReport {
+export function contrastReport(
+  color: string | null,
+  background: Background | null
+): ContrastReport {
   if (!color) {
     return {
       text: 'Sem cor: letra preta com halo branco, como hoje. O contraste não é medido.',
       passes: true,
       ratio: null,
+      worst: null,
     };
   }
   if (background === null) {
@@ -106,12 +143,32 @@ export function contrastReport(color: string | null, background: number | null):
       text: 'Contraste indisponível: não foi possível ler a mídia de hover.',
       passes: true,
       ratio: null,
+      worst: null,
     };
   }
-  const ratio = contrastRatio(hexLuminance(color), background);
-  const passes = ratio >= AA_TEXT_RATIO;
-  const verdict = passes
-    ? 'passa AA (4,5:1).'
-    : 'abaixo de AA (4,5:1): o título pode ficar difícil de ler. Dá para salvar assim.';
-  return { text: `Contraste ${formatRatio(ratio)}, ${verdict}`, passes, ratio };
+  const text = hexLuminance(color);
+  const ratio = contrastRatio(text, background.average);
+  if (ratio < AA_TEXT_RATIO) {
+    return {
+      text: `Contraste ${formatRatio(ratio)}, abaixo de AA (4,5:1): o título pode ficar difícil de ler. Dá para salvar assim.`,
+      passes: false,
+      ratio,
+      worst: null,
+    };
+  }
+  const worst = Math.min(...(background.columns ?? []).map((l) => contrastRatio(text, l)));
+  if (worst >= AA_TEXT_RATIO) {
+    return {
+      text: `Contraste ${formatRatio(ratio)}, passa AA (4,5:1).`,
+      passes: true,
+      ratio,
+      worst: null,
+    };
+  }
+  return {
+    text: `Contraste ${formatRatio(ratio)} pela média, mas um trecho do título fica em ${formatRatio(worst)}, abaixo de AA (4,5:1): esse trecho pode ficar difícil de ler. Dá para salvar assim.`,
+    passes: false,
+    ratio,
+    worst,
+  };
 }

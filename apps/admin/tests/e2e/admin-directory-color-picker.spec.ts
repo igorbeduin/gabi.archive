@@ -163,6 +163,35 @@ test('mede só o retângulo do título e acompanha o Título PT (#764)', async (
   await expect(contrast(page)).toHaveText(/^Contraste \d/);
 });
 
+test('fundo dividido: a média passa AA, mas o pior trecho avisa, sem bloquear (#766)', async ({
+  page,
+}) => {
+  await page.goto('/admin/branding');
+  await open(page, 'Langart');
+  await hexField(page).fill('#1a1a1a');
+  // Fundo uniforme atrás do título ("Langart" todo sobre o branco): nenhum aviso a mais.
+  await expect(contrast(page)).toHaveText('Contraste 17,4:1, passa AA (4,5:1).');
+  await expect(contrast(page)).not.toHaveClass(/is-low/);
+
+  // O título longo cruza a metade preta: a média ainda passa AA, mas o trecho sobre o preto fica
+  // em 1,2:1 (#1a1a1a sobre o preto), e a tela diz isso.
+  await dialog(page).locator('[data-field="title"]').fill('Langart Langart Langart Langart');
+  await expect(contrast(page)).toHaveText(
+    /^Contraste (\d+),\d:1 pela média, mas um trecho do título fica em 1,2:1, abaixo de AA \(4,5:1\): esse trecho pode ficar difícil de ler\. Dá para salvar assim\.$/
+  );
+  const average = Number(
+    ((await contrast(page).textContent()) ?? '')
+      .match(/^Contraste (\d+,\d):1/)?.[1]
+      .replace(',', '.')
+  );
+  expect(average).toBeGreaterThanOrEqual(4.5);
+  await expect(contrast(page)).toHaveClass(/is-low/);
+
+  // Só informativo: o salvamento não é bloqueado.
+  await page.getByRole('button', { name: 'Concluir' }).click();
+  await expect(page.locator('[data-action="save"]')).toBeEnabled();
+});
+
 test('mudar a cor antes da mídia carregar continua em "Medindo o contraste…" (#764)', async ({
   page,
 }) => {

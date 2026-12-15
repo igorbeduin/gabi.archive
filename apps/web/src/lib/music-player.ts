@@ -143,8 +143,9 @@ export function mountMusicPlayer(root: HTMLElement): void {
     } catch (err) {
       // A faixa falhou (`NotSupportedError`) ou já foi trocada: quem decide é o listener `error`,
       // que avança e toca a próxima. A ordem entre ele e este `catch` muda de navegador para
-      // navegador (#793): no Chrome o `error` roda antes e a rejeição deste `play()` chega como
-      // `AbortError` da faixa trocada; na ordem inversa, o `paused` daqui segurava a faixa 2.
+      // navegador (#793): no Chrome o `error` roda antes e troca a faixa, e a rejeição deste
+      // `play()` (`NotSupportedError` ou `AbortError`) chega depois; na ordem inversa, o `paused`
+      // daqui segurava a faixa 2.
       if (loaded !== loads || (err instanceof DOMException && err.name === 'NotSupportedError')) {
         return false;
       }

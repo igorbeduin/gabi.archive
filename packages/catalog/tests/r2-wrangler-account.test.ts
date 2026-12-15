@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deleteObject, putObject, resolveTarget } from '../scripts/lib/r2.ts';
+import { CLOUDFLARE_ACCOUNT_ID } from '../src/cloudflare-account.ts';
 
 /**
  * Sem token, os CLIs do catálogo gravam pelo `wrangler`. Com o login em mais de uma conta, o
@@ -17,8 +19,6 @@ vi.mock('node:child_process', () => ({
   },
 }));
 
-const { deleteObject, putObject, resolveTarget } = await import('../scripts/lib/r2.ts');
-
 describe('wrangler com a conta do alvo (#884)', () => {
   afterEach(() => {
     calls.length = 0;
@@ -35,8 +35,7 @@ describe('wrangler com a conta do alvo (#884)', () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0].args.slice(0, 4)).toEqual(['wrangler', 'r2', 'object', 'put']);
-    expect(calls[0].env?.CLOUDFLARE_ACCOUNT_ID).toBe(target.accountId);
-    expect(target.accountId).toMatch(/^[0-9a-f]{32}$/);
+    expect(calls[0].env?.CLOUDFLARE_ACCOUNT_ID).toBe(CLOUDFLARE_ACCOUNT_ID);
   });
 
   it('o DELETE passa a conta do ambiente quando ela existe, e o resto do ambiente segue junto', async () => {

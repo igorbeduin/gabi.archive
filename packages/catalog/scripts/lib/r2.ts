@@ -54,7 +54,7 @@ function objectUrl(target: R2Target, key: string): string {
  * uma conta e sem `CLOUDFLARE_ACCOUNT_ID`, o wrangler recusa em modo não interativo; o alvo já sabe
  * a conta (a do ambiente ou a do módulo), e é ela que vai junto.
  */
-export function wranglerEnv(target: R2Target): NodeJS.ProcessEnv {
+function wranglerEnv(target: R2Target): NodeJS.ProcessEnv {
   return { ...process.env, CLOUDFLARE_ACCOUNT_ID: target.accountId };
 }
 

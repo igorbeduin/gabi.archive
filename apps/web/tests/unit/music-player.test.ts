@@ -153,9 +153,8 @@ describe('mountMusicPlayer com a 1ª faixa quebrada', () => {
       attributes: true,
       attributeFilter: ['data-state'],
     });
-    if (document.readyState !== 'complete') {
-      window.dispatchEvent(new Event('load'));
-    }
+    // O jsdom já está em `complete`: o player começa no `requestIdleCallback`, sem esperar o `load`.
+    expect(document.readyState).toBe('complete');
     mountMusicPlayer(root);
     await vi.waitFor(() => expect(FakeAudio.last.calls).toHaveLength(1));
     const audio = FakeAudio.last;

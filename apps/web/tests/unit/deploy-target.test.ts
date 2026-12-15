@@ -171,15 +171,42 @@ describe('alvo do deploy', () => {
           expect(refused.calls).toEqual([]);
         }
       }
-      expect(run('upload:beta', { DEPLOY_SHA: head })).toMatchObject({
+      const upload = {
         status: 0,
         calls: [
           'npm run build:production',
           `wrangler versions upload --preview-alias beta --tag ${head.slice(0, 7)} --message ${head}`,
         ],
-      });
+      };
+      expect(
+        run('upload:beta', { DEPLOY_SHA: head, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT_ID })
+      ).toMatchObject(upload);
+      // No Actions, o `deploy-web.yml` define a conta pelo secret: sem ela no ambiente, segue.
+      expect(run('upload:beta', { DEPLOY_SHA: head, GITHUB_ACTIONS: 'true' })).toMatchObject(
+        upload
+      );
+      // Fora do Actions (o caminho 2.3 do `/publicar-lote`), sem a conta o wrangler cairia no
+      // `CF_ACCOUNT_ID` ou na conta do cache: recusa antes do build (#836). E um `CF_ACCOUNT_ID` de
+      // outra conta recusa em qualquer modo.
+      const other = '0'.repeat(32);
+      for (const [env, message] of [
+        [{ DEPLOY_SHA: head }, `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}`],
+        [
+          { DEPLOY_SHA: head, GITHUB_ACTIONS: 'true', CF_ACCOUNT_ID: other },
+          `CF_ACCOUNT_ID no ambiente é ${other}, não`,
+        ],
+        [
+          { DEPLOY_SHA: head, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT_ID, CF_ACCOUNT_ID: other },
+          `CF_ACCOUNT_ID no ambiente é ${other}, não`,
+        ],
+      ] as const) {
+        const refused = run('upload:beta', env);
+        expect(refused.status).not.toBe(0);
+        expect(refused.stderr).toContain(message);
+        expect(refused.calls).toEqual([]);
+      }
       // A emergência roda na máquina do dono, com o login em mais de uma conta: sem a conta no
-      // ambiente, ou com outra, recusa antes do build (#834). O beta sem ela segue (o CI a define).
+      // ambiente, ou com outra, recusa antes do build (#834).
       for (const [env, message] of [
         [{ DEPLOY_SHA: head }, `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}`],
         [{ DEPLOY_SHA: head, CLOUDFLARE_ACCOUNT_ID: '0'.repeat(32) }, `é ${'0'.repeat(32)}, não`],

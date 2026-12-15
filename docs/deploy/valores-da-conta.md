@@ -14,7 +14,7 @@ Account ID, subdomínio do `workers.dev`, projeto do Pages, domínio próprio (A
 | `packages/catalog/scripts/lib/r2.ts` | Account ID padrão dos CLIs sem `CLOUDFLARE_ACCOUNT_ID` |
 | `scripts/agent/security.ts` | hosts do projeto no `ALLOWED_HOSTS` |
 | `scripts/ci/promote.mjs` | `SITE_ORIGIN` (produção), `WORKER` e `CLOUDFLARE_ACCOUNT_ID` (a conta de todo wrangler da promoção e a recusa de outra no ambiente, #834) |
-| `apps/web/scripts/assert-deploy-sha.mjs` | `CLOUDFLARE_ACCOUNT_ID` (o `upload:beta` recusa outra conta no ambiente; o `deploy:emergencia` também a exige, #834) |
+| `apps/web/scripts/assert-deploy-sha.mjs` | `CLOUDFLARE_ACCOUNT_ID` (o `upload:beta` recusa outra conta no ambiente e, fora do Actions, também a exige, #836; o `deploy:emergencia` sempre a exige, #834; um `CF_ACCOUNT_ID` de outra conta recusa os dois, #836) |
 | `apps/web/scripts/production-dist.mjs` | `PRODUCTION_WORKER` (trava do `dist`) |
 | `scripts/ci/upload-summary.mjs` | `BETA_URL` |
 | `apps/redirect/src/redirect.ts` | `SITE_PRODUCTION_ORIGIN` (destino do 301 do endereço antigo, embutido no bundle ao publicar) |

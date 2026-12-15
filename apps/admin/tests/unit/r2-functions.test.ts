@@ -1442,15 +1442,12 @@ describe('PUT site.json confere os limites de layout do admin (#636)', () => {
     return site;
   };
 
-  it(`clientes: ${ABOUT_CLIENTS_MAX} grava; ${ABOUT_CLIENTS_MAX + 1} é recusado com a frase do admin`, async () => {
+  it(`clientes: ${ABOUT_CLIENTS_MAX} grava; ${ABOUT_CLIENTS_MAX + 1} é recusado pelo schema (#625)`, async () => {
     assert.equal((await putSite(withClients(ABOUT_CLIENTS_MAX))).status, 200);
     const refused = await putSite(withClients(ABOUT_CLIENTS_MAX + 1));
     assert.equal(refused.status, 400);
     assert.equal(refused.stored, false);
-    assert.equal(
-      refused.error,
-      `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`
-    );
+    assert.match(String(refused.error), /too_big/);
   });
 
   it(`contatos: ${CONTACT_LINKS_MAX} grava; ${CONTACT_LINKS_MAX + 1} é recusado`, async () => {
@@ -1493,25 +1490,32 @@ describe('PUT site.json confere os limites de layout do admin (#636)', () => {
   });
 
   it('um PUT com mais de um problema mostra todos juntos (cor e layout)', async () => {
-    const site = withClients(ABOUT_CLIENTS_MAX + 1);
+    const site = withContacts(CONTACT_LINKS_MAX + 1);
     site.colors = { branding: '#6e6e6e' };
     const refused = await putSite(site);
     assert.equal(refused.status, 400);
     assert.equal(
       refused.error,
-      `A cor de “Branding” tem contraste abaixo de 4,5:1 com a letra preta. No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`
+      `A cor de “Branding” tem contraste abaixo de 4,5:1 com a letra preta. No máximo ${CONTACT_LINKS_MAX} contatos, somando Instagrams, sites e e-mail: mais que isso não cabe na página Contato.`
     );
   });
 
-  it('a leitura continua aceitando um site.json antigo acima dos limites (#475)', async () => {
+  it('a leitura continua aceitando um site.json antigo acima dos limites de contato (#475)', async () => {
     const old = withContacts(9);
-    old.about.clients = withClients(ABOUT_CLIENTS_MAX + 8).about.clients;
     old.contact.sites[0].label = 'W'.repeat(CONTACT_SITE_LABEL_MAX + 5);
     const store: Store = new Map([[siteKey, JSON.stringify(old)]]);
     const res = await onSiteGet({ env: { R2_BUCKET: memoryBucket(store) } });
     assert.equal(res.status, 200);
-    assert.equal(((await readJson(res)).about as { clients: unknown[] }).clients.length, 50);
+    assert.equal(((await readJson(res)).contact as { sites: unknown[] }).sites.length, 5);
     // O mesmo parse que o site usa ao ler o banco.
     assert.doesNotThrow(() => parseSiteConfig(old));
+  });
+
+  it(`a leitura recusa um site.json com mais de ${ABOUT_CLIENTS_MAX} clientes, como o site (#625)`, async () => {
+    const old = withClients(ABOUT_CLIENTS_MAX + 1);
+    const store: Store = new Map([[siteKey, JSON.stringify(old)]]);
+    const res = await onSiteGet({ env: { R2_BUCKET: memoryBucket(store) } });
+    assert.equal(res.status, 500);
+    assert.throws(() => parseSiteConfig(old));
   });
 });

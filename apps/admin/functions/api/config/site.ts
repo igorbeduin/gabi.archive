@@ -55,7 +55,8 @@ export async function onRequestPut(context: { request: Request; env: Env }): Pro
     // site; na escrita, é recusado aqui (o parse o descartaria em silêncio). Os dois problemas saem
     // juntos, para um PUT com os dois mostrar os dois. Os limites de layout (#636: clientes, contatos
     // e rótulos) são a mesma checagem que a tela faz antes do save, para uma aba antiga do admin não
-    // gravar fora do layout; também fora do schema de leitura (#475).
+    // gravar fora do layout; também fora do schema de leitura (#475), menos o máximo de clientes,
+    // que o schema impõe desde a #625 (o `parseSiteConfig` acima já recusa).
     const lowContrast = lowContrastSiteColor(config.colors);
     const sparkles = (body as { sparkles?: unknown }).sparkles;
     const problems = [

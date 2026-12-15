@@ -106,6 +106,12 @@ export function mountMusicPlayer(root: HTMLElement): void {
   let failures = 0;
   /** Quantas faixas o `load` já pôs no áudio: um `play()` de uma faixa trocada não decide nada. */
   let loads = 0;
+  /**
+   * Um `play()` foi pedido e ainda não deu certo nem foi recusado pelo navegador (#880): se a faixa
+   * quebra nesse meio, o listener `error` toca a seguinte, mesmo com o estado ainda em `waiting`
+   * (gesto já dado) ou `paused` (clique no botão).
+   */
+  let playRequested = false;
   /** Paused by a Showcase video with sound; resumes when that video stops. */
   let duckedBy: HTMLVideoElement | null = null;
 
@@ -135,8 +141,10 @@ export function mountMusicPlayer(root: HTMLElement): void {
 
   async function play(): Promise<boolean> {
     const loaded = loads;
+    playRequested = true;
     try {
       await audio.play();
+      playRequested = false;
       failures = 0;
       setState('playing');
       return true;
@@ -149,6 +157,7 @@ export function mountMusicPlayer(root: HTMLElement): void {
       if (loaded !== loads || (err instanceof DOMException && err.name === 'NotSupportedError')) {
         return false;
       }
+      playRequested = false;
       if (err instanceof DOMException && err.name === 'NotAllowedError') {
         setState('waiting');
         armGesture();
@@ -213,7 +222,8 @@ export function mountMusicPlayer(root: HTMLElement): void {
     }
     advance();
     // `hidden` aqui é a 1ª tentativa (DOM ainda em `pending`, #581): a próxima faixa tenta tocar.
-    if (state === 'playing' || state === 'hidden') {
+    // Com um `play()` pedido e não resolvido (o gesto depois do autoplay bloqueado, #880), também.
+    if (state === 'playing' || state === 'hidden' || playRequested) {
       void play();
     }
   });
@@ -221,6 +231,7 @@ export function mountMusicPlayer(root: HTMLElement): void {
   button.addEventListener('click', () => {
     if (state === 'playing') {
       audio.pause();
+      playRequested = false;
       duckedBy = null;
       writeMusicPref(safeStorage(), 'paused');
       setState('paused');

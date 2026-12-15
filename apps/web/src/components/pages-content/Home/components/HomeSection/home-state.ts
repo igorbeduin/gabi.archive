@@ -73,10 +73,26 @@ export type HomeOpening = { scale: number; x: number; y: number };
 export type HomeStageBox = { left: number; top: number; width: number; height: number };
 
 /**
+ * Faixa vertical que as peças do layout padrão (`HOME_COLLAGE_DEFAULT_ITEMS`) ocupam, em px de
+ * desenho a partir do topo da seção `stage` (#844): a caixa girada do retrato, 945 × 945 em
+ * (497, −7) da camada `gif_foto` do Figma (#375), que contém todas as outras peças. O centro dela
+ * (465,5) fica abaixo do meio da seção (433): as peças passam da borda de baixo da colagem.
+ *
+ * É uma constante, e não a medida das peças, porque o script inline de `Home.astro` põe a abertura
+ * antes da primeira pintura, quando o layout das peças (aplicado pelo módulo) ainda não existe; os
+ * dois precisam dar o mesmo valor (`home-fit.spec.ts`). O `home-vertical-center.spec.ts` mede as
+ * peças e falha se a faixa deixar de ser a delas.
+ */
+export const HOME_OPENING_BAND = { top: -7, bottom: 938 } as const;
+
+/**
  * Escala e deslocamento da abertura, por cima da escala `fit` do layout de sempre (`fitHome`).
  * `stage` é a caixa da colagem em coordenadas do shell sem escala; `width` × `height`, o shell (a
  * tela da Home). O `translate` é aplicado antes do `scale` e do `transform` (em torno do centro do
- * shell), então desloca em px de tela: leva o centro da colagem ao centro do shell.
+ * shell), então desloca em px de tela.
+ *
+ * A escala e o centro horizontal vêm da seção `stage`; o centro vertical, da faixa das peças
+ * (`HOME_OPENING_BAND`, #844). Centrar a seção deixava um vazio em cima.
  */
 export function homeOpeningFor(
   stage: HomeStageBox,
@@ -89,10 +105,11 @@ export function homeOpeningFor(
   }
   const fill = HOME_OPENING_FILL;
   const k = Math.min((fill * width) / (fit * stage.width), (fill * height) / (fit * stage.height));
+  const centerY = stage.top + (HOME_OPENING_BAND.top + HOME_OPENING_BAND.bottom) / 2;
   return {
     scale: Math.round(k * 1e4) / 1e4,
     x: Math.round(-k * fit * (stage.left + stage.width / 2 - width / 2) * 100) / 100,
-    y: Math.round(-k * fit * (stage.top + stage.height / 2 - height / 2) * 100) / 100,
+    y: Math.round(-k * fit * (centerY - height / 2) * 100) / 100,
   };
 }
 

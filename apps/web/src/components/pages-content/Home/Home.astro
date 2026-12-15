@@ -15,6 +15,7 @@ import {
   HOME_TURNED_SLACK,
 } from './components/HomeSection/home-fit';
 import {
+  HOME_OPENING_BAND,
   HOME_OPENING_FILL,
   HOME_OPENING_VARS,
   HOME_STATE_FALLBACK_MS,
@@ -138,6 +139,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       menuFit: HOME_MENU_FIT,
       scaleVar: HOME_SCALE_VAR,
       openingFill: HOME_OPENING_FILL,
+      openingBand: HOME_OPENING_BAND,
       openingVars: HOME_OPENING_VARS,
       revealedSections: REVEALED_SECTIONS,
       readyAttr: HOME_STATE_READY,
@@ -251,9 +253,11 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
           openingVars.x,
           Math.round(-k * scale * (sl + sw / 2 - w / 2) * 100) / 100 + 'px'
         );
+        // Centro vertical da faixa das peças, não da seção (#844, `HOME_OPENING_BAND`).
+        var bandCenter = st + (openingBand.top + openingBand.bottom) / 2;
         shell.style.setProperty(
           openingVars.y,
-          Math.round(-k * scale * (st + sh / 2 - h / 2) * 100) / 100 + 'px'
+          Math.round(-k * scale * (bandCenter - h / 2) * 100) / 100 + 'px'
         );
       }
       var home = shell.parentElement;

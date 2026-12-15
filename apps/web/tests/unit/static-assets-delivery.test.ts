@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
@@ -164,8 +164,8 @@ function metadataMarkers(bytes: Buffer): string[] {
 
 describe('imagem de compartilhamento da Home (#555)', () => {
   // A captura real da Home em 1200 × 630, com nome novo: o cache de `/images` é de um dia, e os apps
-  // de mensagem guardam a prévia por mais tempo. O `og-default.jpg` fica até o `site.json` do R2
-  // trocar de arquivo (troca do dono, fora do repositório).
+  // de mensagem guardam a prévia por mais tempo. O `og-default.jpg` antigo saiu na #790, depois que o
+  // `site.json` do R2 passou a apontar para esta.
   const OG_IMAGE = '/images/og-home-2026-12.jpg';
   const full = join(publicDir, OG_IMAGE);
 
@@ -212,11 +212,8 @@ describe('imagem de compartilhamento da Home (#555)', () => {
   });
 });
 
-describe('og-default.jpg (#546)', () => {
-  it('JPEG de 1200 × 630 abaixo de 300 KB', async () => {
-    const full = join(publicDir, 'images/og-default.jpg');
-    const meta = await sharp(full).metadata();
-    expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1200, 630]);
-    expect(statSync(full).size).toBeLessThan(300 * 1024);
+describe('og-default.jpg (#790)', () => {
+  it('a imagem de compartilhamento antiga saiu de public/', () => {
+    expect(existsSync(join(publicDir, 'images/og-default.jpg'))).toBe(false);
   });
 });

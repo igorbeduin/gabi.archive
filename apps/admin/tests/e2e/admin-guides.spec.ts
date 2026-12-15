@@ -30,6 +30,11 @@ const guidesBtn = (page: Page) => page.locator('[data-guide-button]');
 const card = (page: Page) => page.locator('[data-guide-card]');
 const status = (page: Page) => card(page).locator('[data-guide-status]');
 const dialog = (page: Page) => page.locator('[data-piece-dialog]');
+/**
+ * O cartão está na camada de cima (popover aberto). Leitura única: use em `expect.poll`, ou depois
+ * de esperar um texto escrito no mesmo `render` do guia (ex.: a região viva do modal).
+ */
+const isRaised = (page: Page) => card(page).evaluate((el) => el.matches(':popover-open'));
 const saveBtn = (page: Page) => page.locator('[data-action="save"]');
 /** Regiões vivas do passo: a do menu (modal fechado) e a de dentro do modal. */
 const navLive = (page: Page) => page.locator('[data-guide-live]');
@@ -61,7 +66,7 @@ const crosses = (a: Box, b: Box) =>
  * alto do modal aparece de verdade (caixa medida: o `.visually-hidden` tem 1×1). Devolve se subiu.
  */
 async function expectStepBesideDialog(page: Page): Promise<boolean> {
-  const raised = await card(page).evaluate((el) => el.matches(':popover-open'));
+  const raised = await isRaised(page);
   const dialogBox = await dialog(page).boundingBox();
   const strip = await dialogLive(page).boundingBox();
   expect(dialogBox).not.toBeNull();
@@ -247,7 +252,8 @@ test.describe('Admin Guias do Acervo (#380)', () => {
     await expect(navLive(page)).toHaveText('');
     await expectTarget(page, '[data-dialog-body] label:has(> [data-field="file"])');
     // Com o modal aberto, o cartão fica na camada de cima, visível sobre o fundo escurecido.
-    expect(await card(page).evaluate((el) => el.matches(':popover-open'))).toBe(true);
+    // A faixa acima já esperou o mesmo `render` que muda a camada; o retry é só defensivo (#824).
+    await expect.poll(() => isRaised(page)).toBe(true);
     await expect(card(page)).toBeVisible();
 
     // Próxima no meio do guia: o anel não vai para o arquivo da outra peça, só para o Concluir.
@@ -297,7 +303,8 @@ test.describe('Admin Guias do Acervo (#380)', () => {
 
     await dialog(page).getByRole('button', { name: 'Concluir' }).click();
     await expect(dialog(page)).toBeHidden();
-    expect(await card(page).evaluate((el) => el.matches(':popover-open'))).toBe(false);
+    // O `<dialog>` fecha na hora; o cartão desce da camada de cima só no quadro seguinte (#824).
+    await expect.poll(() => isRaised(page)).toBe(false);
     await expectTarget(page, '[data-action="save"]');
 
     await saveBtn(page).click();
@@ -615,7 +622,7 @@ test.describe('Admin Guias do Acervo (#380)', () => {
       .getByRole('button', { name: /^Subir uma peça nova/ })
       .click();
     await page.getByRole('button', { name: 'Nova peça' }).click();
-    const raised = () => card(page).evaluate((el) => el.matches(':popover-open'));
+    const raised = () => isRaised(page);
     await expect.poll(raised).toBe(true);
     const width = () =>
       card(page).evaluate((el) => (el as HTMLElement).style.getPropertyValue('--guide-width'));

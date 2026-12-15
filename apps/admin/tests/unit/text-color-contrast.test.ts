@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AA_TEXT_RATIO,
   averageLuminance,
+  columnLuminances,
   contrastReport,
   coverSourceRect,
   formatRatio,
@@ -29,13 +30,13 @@ describe('averageLuminance', () => {
 
 describe('contrastReport', () => {
   it('mede a cor contra o fundo e diz se passa AA', () => {
-    const black = contrastReport('#000000', 1);
+    const black = contrastReport('#000000', { average: 1 });
     expect(black).toMatchObject({ ratio: 21, passes: true });
     expect(black.text).toBe('Contraste 21,0:1, passa AA (4,5:1).');
   });
 
   it('abaixo de 4,5:1 avisa, sem bloquear', () => {
-    const white = contrastReport('#ffffff', 1);
+    const white = contrastReport('#ffffff', { average: 1 });
     expect(white.passes).toBe(false);
     expect(white.text).toContain('Contraste 1,0:1, abaixo de AA (4,5:1)');
     expect(white.text).toContain('Dá para salvar assim.');
@@ -43,18 +44,68 @@ describe('contrastReport', () => {
 
   it('o limiar é 4,5:1 e o número nunca arredonda para cima', () => {
     // #767676 sobre o branco é 4,54:1; #777777, 4,48:1.
-    expect(contrastReport('#767676', 1).passes).toBe(true);
-    const below = contrastReport('#777777', 1);
+    expect(contrastReport('#767676', { average: 1 }).passes).toBe(true);
+    const below = contrastReport('#777777', { average: 1 });
     expect(below.passes).toBe(false);
     expect(below.ratio).toBeLessThan(AA_TEXT_RATIO);
     expect(below.text).toContain('4,4:1');
   });
 
   it('sem cor (halo) ou sem leitura da mídia, não mede', () => {
-    expect(contrastReport(null, 1)).toMatchObject({ ratio: null, passes: true });
-    expect(contrastReport(null, 1).text).toContain('halo branco');
+    expect(contrastReport(null, { average: 1 })).toMatchObject({ ratio: null, passes: true });
+    expect(contrastReport(null, { average: 1 }).text).toContain('halo branco');
     expect(contrastReport('#000000', null)).toMatchObject({ ratio: null, passes: true });
     expect(contrastReport('#000000', null).text).toContain('indisponível');
+  });
+});
+
+describe('pior trecho do título (#766)', () => {
+  // Amostra 4 × 2: as duas colunas da esquerda brancas, as duas da direita pretas.
+  const W: [number, number, number] = [255, 255, 255];
+  const K: [number, number, number] = [0, 0, 0];
+  const split = rgba(W, W, K, K, W, W, K, K);
+
+  it('a luminância de cada coluna, da esquerda para a direita', () => {
+    expect(columnLuminances(split, 4)).toEqual([1, 1, 0, 0]);
+    expect(columnLuminances(rgba([255, 255, 255], [0, 0, 0]), 1)).toEqual([0.5]);
+    expect(columnLuminances([], 4)).toEqual([]);
+    expect(columnLuminances(split, 0)).toEqual([]);
+  });
+
+  it('num fundo dividido, a média passa AA mas o pior trecho avisa, sem bloquear', () => {
+    const background = {
+      average: averageLuminance(split) ?? 0,
+      columns: columnLuminances(split, 4),
+    };
+    // #1a1a1a sobre a média exata de metade branca e metade preta: 9,1:1; sobre o preto, 1,2:1.
+    const report = contrastReport('#1a1a1a', background);
+    expect(report.ratio).toBeGreaterThanOrEqual(AA_TEXT_RATIO);
+    expect(report.worst).toBeLessThan(AA_TEXT_RATIO);
+    expect(report.passes).toBe(false);
+    expect(report.text).toBe(
+      'Contraste 9,1:1 pela média, mas um trecho do título fica em 1,2:1, abaixo de AA (4,5:1): esse trecho pode ficar difícil de ler. Dá para salvar assim.'
+    );
+    // Sem as colunas, só a média: é o que dava antes da #766.
+    expect(contrastReport('#1a1a1a', { average: 0.5 }).text).toBe(
+      'Contraste 9,1:1, passa AA (4,5:1).'
+    );
+  });
+
+  it('num fundo uniforme, nenhum aviso a mais', () => {
+    const white = rgba(W, W, W, W);
+    const report = contrastReport('#1a1a1a', {
+      average: averageLuminance(white) ?? 0,
+      columns: columnLuminances(white, 4),
+    });
+    expect(report).toMatchObject({ passes: true, worst: null });
+    expect(report.text).toBe('Contraste 17,4:1, passa AA (4,5:1).');
+  });
+
+  it('com a média abaixo de AA, o aviso é o de sempre', () => {
+    const report = contrastReport('#ffffff', { average: 1, columns: [1, 0] });
+    expect(report).toMatchObject({ passes: false, worst: null });
+    expect(report.text).toContain('Contraste 1,0:1, abaixo de AA (4,5:1)');
+    expect(report.text).not.toContain('trecho');
   });
 });
 

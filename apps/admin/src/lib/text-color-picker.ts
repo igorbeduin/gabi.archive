@@ -1,6 +1,8 @@
 import { parseHexColorInput } from '@gabi/catalog';
 import {
   averageLuminance,
+  type Background,
+  columnLuminances,
   contrastReport,
   coverSourceRect,
   relativeRect,
@@ -296,8 +298,11 @@ export function bindTextColorPicker(root: ParentNode): void {
   let announceTimer: ReturnType<typeof setTimeout> | undefined;
   signal.addEventListener('abort', () => clearTimeout(announceTimer), { once: true });
 
-  /** Luminância média atrás do título; `null` sem mídia ou com o canvas contaminado. */
-  const sampleBackground = (): number | null => {
+  /**
+   * Luminância atrás do título, a média e a de cada coluna da amostra (#766); `null` sem mídia ou
+   * com o canvas contaminado.
+   */
+  const sampleBackground = (): Background | null => {
     if (!media) {
       return null;
     }
@@ -305,7 +310,10 @@ export function bindTextColorPicker(root: ParentNode): void {
     const rect = relativeRect(box, sample.getBoundingClientRect());
     const { sx, sy, sw, sh } = coverSourceRect(mediaSize(media), box, rect);
     const data = read(media, sx, sy, sw, sh, SAMPLE_SIZE);
-    return data ? averageLuminance(data) : null;
+    const average = data ? averageLuminance(data) : null;
+    return data && average !== null
+      ? { average, columns: columnLuminances(data, SAMPLE_SIZE) }
+      : null;
   };
 
   /** O texto visível muda na hora; a região viva, só quando `announce` e depois da espera. */

@@ -4,7 +4,10 @@
  * every listing entry has the Showcase case and the media keys it points at.
  *
  * Usage: npm run db:check -- [--remote]
- *   --remote also probes each media URL with a HEAD request.
+ *   Sem flag: confere o fixture dos testes (`packages/catalog/db/`) ou o `GABI_DB_DIR`.
+ *   --remote: confere a cópia do R2 que o `db:pull` baixou (ou o `GABI_DB_DIR`) e faz HEAD em cada
+ *   URL de mídia. Nunca confere o fixture contra o bucket: as chaves inventadas dele dariam 404
+ *   falsos, e um fixture que passasse diria que o R2 está íntegro sem olhar para ele (#795).
  */
 import { DB_DOCUMENT, type DirectoryCategory } from '../src/db-paths.ts';
 import { crossDirectorySlugConflicts } from '../src/directory-slugs.ts';
@@ -18,8 +21,10 @@ import {
   imageFormatsOf,
   isArchiveVideoKey,
   isShowcaseMedia,
+  migrateColagensBackground,
 } from '../src/schemas.ts';
 import {
+  MIRROR_DIR,
   readMirrorArchive,
   readMirrorCases,
   readMirrorColagens,
@@ -28,6 +33,7 @@ import {
   readMirrorSiteConfig,
 } from './lib/mirror.ts';
 import { runQueue } from './lib/r2.ts';
+import { assertPushSource, isFixtureDir, R2_COPY_DIR, reportR2Copy } from './lib/r2-copy.ts';
 
 /** Os itens que passam em `test` e os que não passam, na ordem. */
 function partition<T>(items: readonly T[], test: (item: T) => boolean): [T[], T[]] {
@@ -58,20 +64,48 @@ async function probe(urls: string[]): Promise<void> {
   }
 }
 
+/**
+ * A pasta que o check lê. Sem `--remote`, o `GABI_DB_DIR` (o fixture, sem ele). Com `--remote`, o
+ * `GABI_DB_DIR` que não é o fixture ou, sem ele, a cópia completa do R2 do `db:pull` (#795).
+ */
+function checkDir(remote: boolean): string {
+  if (!remote) {
+    return MIRROR_DIR;
+  }
+  if (process.env.GABI_DB_DIR) {
+    if (isFixtureDir(MIRROR_DIR)) {
+      throw new Error(
+        `--remote não confere o fixture dos testes (${MIRROR_DIR}) contra o bucket: as chaves dele não existem no R2 (#795). Rode "npm run db:pull" e "npm run db:check -- --remote", sem GABI_DB_DIR.`
+      );
+    }
+    return MIRROR_DIR;
+  }
+  try {
+    reportR2Copy(assertPushSource(R2_COPY_DIR));
+  } catch (error) {
+    throw new Error(
+      `--remote confere a cópia do R2 (${R2_COPY_DIR}), nunca o fixture dos testes (#795): rode "npm run db:pull" antes. ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+  return R2_COPY_DIR;
+}
+
 async function main(): Promise<void> {
   const remote = process.argv.includes('--remote');
+  const dir = checkDir(remote);
+  console.log(`db:check — banco em ${dir}`);
 
-  const site = await readMirrorSiteConfig();
+  const site = await readMirrorSiteConfig(dir);
   if (!site) {
     fail(`${DB_DOCUMENT.site} ausente no mirror`);
   }
 
-  const archive = await readMirrorArchive();
+  const archive = await readMirrorArchive(dir);
   if (!archive) {
     fail(`${DB_DOCUMENT.catalog('archive')} ausente no mirror`);
   }
 
-  const cases = await readMirrorCases();
+  const cases = await readMirrorCases(dir);
   const mediaUrls = new Set<string>();
   // As cópias menores (#696) são parte da peça: a que falta no bucket quebra a imagem no site.
   const addCopies = (copies: readonly MediaCopy[] | undefined) => {
@@ -114,7 +148,7 @@ async function main(): Promise<void> {
 
   const directories: Partial<Record<DirectoryCategory, DirectoryManifest>> = {};
   for (const category of ['branding', 'trabalhos'] as const) {
-    const manifest = await readMirrorDirectory(category);
+    const manifest = await readMirrorDirectory(category, dir);
     directories[category] = manifest ?? undefined;
     if (!manifest) {
       fail(`${DB_DOCUMENT.catalog(category)} ausente no mirror`);
@@ -139,7 +173,9 @@ async function main(): Promise<void> {
     );
   }
 
-  const colagens = await readMirrorColagens();
+  // O `background` antigo é uma peça (#34): o site, o admin e o `db.json` o contam assim (#795).
+  const stored = await readMirrorColagens(dir);
+  const colagens = stored && migrateColagensBackground(stored);
   if (!colagens) {
     fail(`${DB_DOCUMENT.catalog('colagens')} ausente no mirror`);
   } else {
@@ -163,9 +199,6 @@ async function main(): Promise<void> {
         addStill(item);
       }
     }
-    if (colagens.background) {
-      addStill(colagens.background);
-    }
   }
 
   for (const entry of Object.values(cases)) {
@@ -186,7 +219,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const index = await readMirrorIndex();
+  const index = await readMirrorIndex(dir);
   if (!index) {
     warnings.push(`${DB_DOCUMENT.index} ausente — rode "npm run db:reindex"`);
   } else {

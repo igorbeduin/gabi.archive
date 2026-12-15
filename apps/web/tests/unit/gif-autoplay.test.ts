@@ -118,4 +118,15 @@ describe('bindGifAutoplay (#845)', () => {
     setVisibility('visible');
     expect(playback.dataset.gifPlaying).toBe('false');
   });
+
+  it('depois da limpeza, esconder a aba não mexe mais no estado', () => {
+    mockReducedMotion(false);
+    const dispose = bindGifAutoplay(playback);
+    vi.advanceTimersByTime(GIF_AUTOPLAY_FALLBACK_DELAY_MS);
+    expect(playback.dataset.gifPlaying).toBe('true');
+
+    dispose();
+    setVisibility('hidden');
+    expect(playback.dataset.gifPlaying).toBe('true');
+  });
 });

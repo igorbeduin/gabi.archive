@@ -85,7 +85,7 @@ archive/
 
 O nome do arquivo vira tooltip: "título, ano" é reconhecido como `Título` + `2024` nas formas `, 2024`, `— 2024`, `_2024` e `(2024)`. Sem ano, a data fica vazia. O `id` (e portanto a chave do objeto) vem do nome do arquivo.
 
-Vídeo (`.mp4`, `.webm`, `.mov`) vira still: o ingest extrai o primeiro frame com `ffmpeg` (`ffmpeg-static` no pacote, ou `FFMPEG_PATH`) e publica só os três objetos de imagem (`jpg` + `webp` + `avif`). O arquivo de vídeo não sobe ao bucket. GIF fica de fora do Acervo.
+Vídeo (`.mp4`, `.webm`, `.mov`) vira still: o ingest extrai o primeiro frame com o `ffmpeg` do sistema (`brew install ffmpeg` no macOS, `apt install ffmpeg` no Debian/Ubuntu; ou o binário de `FFMPEG_PATH`; o pacote `ffmpeg-static` saiu na #761, porque baixava o binário no `npm ci` sem checksum) e publica só os três objetos de imagem (`jpg` + `webp` + `avif`). O arquivo de vídeo não sobe ao bucket. GIF fica de fora do Acervo.
 
 `archive.json` (opcional) sobrescreve ordem e metadados:
 

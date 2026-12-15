@@ -138,13 +138,13 @@ export async function readMirrorCases(
   return cases;
 }
 
-export async function readMirrorSiteConfig() {
-  const raw = await readMirrorJson(DB_DOCUMENT.site);
+export async function readMirrorSiteConfig(dir: string = MIRROR_DIR) {
+  const raw = await readMirrorJson(DB_DOCUMENT.site, dir);
   return raw ? parseSiteConfig(raw) : null;
 }
 
-export async function readMirrorIndex(): Promise<DatabaseIndex | null> {
-  const raw = await readMirrorJson(DB_DOCUMENT.index);
+export async function readMirrorIndex(dir: string = MIRROR_DIR): Promise<DatabaseIndex | null> {
+  const raw = await readMirrorJson(DB_DOCUMENT.index, dir);
   return raw ? parseDatabaseIndex(raw) : null;
 }
 

@@ -213,6 +213,19 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
     }
   });
 
+  it('conta o fundo antigo das colagens como peça, como o db.json, sem aviso de contagem (#795)', () => {
+    const dir = copyFixture();
+    const colagens = JSON.parse(readFileSync(path.join(dir, 'colagens.manifest.json'), 'utf8'));
+    const index = JSON.parse(readFileSync(path.join(dir, 'db.json'), 'utf8'));
+    // O fixture tem o `background` de antes da #34: o site e o reindex o contam como peça.
+    expect(colagens.background).toBeDefined();
+    expect(index.catalogs.colagens.count).toBe(colagens.order.length + 1);
+    const result = runCheck(dir);
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain('contagem de colagens');
+    expect(result.stdout).toContain(`colagens ${colagens.order.length + 1},`);
+  });
+
   it('confere o mesmo fallback que o site pede numa colagem do admin em WebP (#196)', () => {
     // Stem com `ext: 'webp'` e sem derivado: o site pede `<stem>.webp`, e o check também.
     const piece = { key: 'colagens/ceu-abc', ext: 'webp' as const, formats: [] };
@@ -231,5 +244,113 @@ describe('db:check (#61)', { timeout: CLI_TIMEOUT }, () => {
       'colagens/antiga-abc.png'
     );
     expect(colagensFallbackKey('colagens/sem-ext', undefined)).toBe('colagens/sem-ext.jpg');
+  });
+});
+
+/**
+ * `db:check --remote` contra um bucket de mentira em `127.0.0.1`, que responde 200 a tudo e anota
+ * o que foi pedido. `env` substitui o `GABI_DB_DIR` e o `GABI_R2_COPY_DIR` do processo.
+ */
+async function runRemote(env: Record<string, string | undefined>) {
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    asked.push((req.url ?? '').slice(1));
+    res.writeHead(200).end();
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { GABI_DB_DIR: _db, GABI_R2_COPY_DIR: _copy, ...inherited } = process.env;
+  const childEnv: Record<string, string> = { PUBLIC_MEDIA_BASE_URL: base };
+  for (const [key, value] of Object.entries({ ...inherited, ...env })) {
+    if (value !== undefined && key !== 'PUBLIC_MEDIA_BASE_URL') {
+      childEnv[key] = value;
+    }
+  }
+  try {
+    const child = spawn(
+      process.execPath,
+      ['--experimental-strip-types', 'scripts/check.ts', '--remote'],
+      { cwd: PACKAGE_DIR, env: childEnv }
+    );
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    const [status] = await once(child, 'close');
+    return { status, stdout, stderr, asked };
+  } finally {
+    server.close();
+  }
+}
+
+describe('db:check --remote nunca confere o fixture contra o bucket (#795)', {
+  timeout: CLI_TIMEOUT,
+}, () => {
+  const tempDir = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gabi-db-check-r2-'));
+    dirs.push(dir);
+    return dir;
+  };
+
+  it('sem GABI_DB_DIR e sem a cópia do R2, recusa e não pede nada ao bucket', async () => {
+    const result = await runRemote({ GABI_R2_COPY_DIR: path.join(tempDir(), 'r2-copy') });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('npm run db:pull');
+    expect(result.asked).toEqual([]);
+  });
+
+  it('com GABI_DB_DIR no fixture versionado, recusa e não pede nada ao bucket', async () => {
+    const result = await runRemote({
+      GABI_DB_DIR: FIXTURE_DB,
+      GABI_R2_COPY_DIR: path.join(tempDir(), 'r2-copy'),
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('não confere o fixture');
+    expect(result.asked).toEqual([]);
+  });
+
+  it('com uma cópia do R2 incompleta (db:pull pela metade), recusa', async () => {
+    const copy = path.join(tempDir(), 'r2-copy');
+    cpSync(FIXTURE_DB, copy, { recursive: true });
+    writeFileSync(
+      path.join(copy, '.r2-copy.json'),
+      JSON.stringify({
+        source: 'https://media.example',
+        pulledAt: new Date().toISOString(),
+        complete: false,
+      })
+    );
+    const result = await runRemote({ GABI_R2_COPY_DIR: copy });
+    expect(result.status).toBe(1);
+    expect(result.asked).toEqual([]);
+  });
+
+  it('sem GABI_DB_DIR, confere a cópia completa do db:pull e as URLs dela', async () => {
+    const copy = path.join(tempDir(), 'r2-copy');
+    cpSync(FIXTURE_DB, copy, { recursive: true });
+    // Uma peça que só a cópia tem: prova que o check leu a cópia, não o fixture.
+    const file = path.join(copy, 'archive.manifest.json');
+    const archive = JSON.parse(readFileSync(file, 'utf8'));
+    const first = archive.order[0];
+    archive.items[first] = { ...archive.items[first], key: 'archive/so-na-copia', ext: 'jpg' };
+    writeFileSync(file, JSON.stringify(archive));
+    writeFileSync(
+      path.join(copy, '.r2-copy.json'),
+      JSON.stringify({
+        source: 'https://media.example/catalogs',
+        pulledAt: new Date().toISOString(),
+        complete: true,
+        broken: [],
+      })
+    );
+    const result = await runRemote({ GABI_R2_COPY_DIR: copy });
+    expect(result.stderr).not.toContain('erro:');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`banco em ${copy}`);
+    expect(result.asked).toContain('archive/so-na-copia.jpg');
   });
 });

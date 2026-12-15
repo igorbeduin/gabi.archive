@@ -53,7 +53,7 @@ npm run db:ingest    # projetos/ + archive/ → R2 com --push, partindo do R2 (-
 npm run db:push      # NÃO usar (só o dono, reserva): publica UM documento da cópia do R2 (--only=<caminho>), nunca o fixture
 npm run db:pull      # só o dono: baixa o R2 para a cópia do R2 (packages/catalog/.r2-copy/, fora do git); não toca no fixture
 npm run db:reindex   # reconstrói o db.json do fixture; com --push, o da cópia do R2 (só o dono)
-npm run db:check     # valida o banco (+ --remote faz HEAD em cada mídia)
+npm run db:check     # valida o fixture; com --remote, a cópia do R2 do db:pull (nunca o fixture, #795) e faz HEAD em cada mídia dela
 npm run db:migrate-locales  # campos traduzíveis → { pt, en? } (ADR 013); lê do R2, só grava com --push
 npm run db:copies    # só o dono, mesmo a simulação: cópias menores das peças que já estão no bucket (#698); lê do R2, só grava com --push --696-em-producao
 npm run db:bucket-copy -- backup|copy|verify  # só o dono: cópia verificada do bucket para a conta da Gabi (#681, docs/deploy/bucket-copy.md); um token por conta, só grava com --push, nunca apaga

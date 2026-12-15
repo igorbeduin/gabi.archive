@@ -12,7 +12,9 @@ npm run db:ingest -- --dry-run
 # 3. Publique tudo no R2 (o fixture local só é escrito com --offline ou GABI_DB_DIR)
 npm run db:ingest -- --push
 
-# 4. Confira, inclusive as URLs de mídia
+# 4. Confira o que foi ao R2, inclusive as URLs de mídia: baixe o banco do bucket para a cópia
+#    do R2 e confira a cópia (sem GABI_DB_DIR, o --remote lê só a cópia; no fixture, recusa; #795)
+npm run db:pull
 npm run db:check -- --remote
 
 # 5. Nada a rebuildar: o site lê o banco do R2 a cada requisição (ADR 011)
@@ -241,8 +243,8 @@ São duas pastas, com papéis que não se misturam:
 
 | Pasta | O que é | Quem lê | Quem grava |
 | :--- | :--- | :--- | :--- |
-| `packages/catalog/db/` (versionada) | **Fixture** dos testes: o banco dos E2E do site (`PUBLIC_MEDIA_MANIFEST_BASE`, #191) e dos testes dos CLIs, com texto inventado em cases que existem de verdade (`showcase/a-leste.json`, #348; `showcase/fylhas-do-dragao.json`, #370) | Testes, `db:check`, `db:reindex` sem `--push`, `db:ingest --offline` | Quem muda o fixture num PR; nunca o `db:pull` |
-| `packages/catalog/.r2-copy/` (fora do git) | **Cópia do R2**: o que o `db:pull` baixou do bucket, com a marca `.r2-copy.json` (`source`, `pulledAt`, `complete`). Outra pasta com `GABI_R2_COPY_DIR`; um caminho relativo resolve a partir de `packages/catalog` (o `npm run` do workspace roda lá), então prefira um absoluto | `db:push` e `db:reindex -- --push`, só eles | `db:pull` |
+| `packages/catalog/db/` (versionada) | **Fixture** dos testes: o banco dos E2E do site (`PUBLIC_MEDIA_MANIFEST_BASE`, #191) e dos testes dos CLIs, com texto inventado em cases que existem de verdade (`showcase/a-leste.json`, #348; `showcase/fylhas-do-dragao.json`, #370) | Testes, `db:check` sem `--remote`, `db:reindex` sem `--push`, `db:ingest --offline` | Quem muda o fixture num PR; nunca o `db:pull` |
+| `packages/catalog/.r2-copy/` (fora do git) | **Cópia do R2**: o que o `db:pull` baixou do bucket, com a marca `.r2-copy.json` (`source`, `pulledAt`, `complete`). Outra pasta com `GABI_R2_COPY_DIR`; um caminho relativo resolve a partir de `packages/catalog` (o `npm run` do workspace roda lá), então prefira um absoluto | `db:push` e `db:reindex -- --push`, para gravar no R2; `db:check -- --remote`, só para conferir (#795) | `db:pull` |
 
 Nenhum script grava no R2 a partir do fixture; o `catalogs:push`, que subia os manifestos dele com o `wrangler`, saiu (ADR 009, atualização de 18/11/2026). O `db:push` e o `db:reindex -- --push` falham fechado e não gravam nada quando:
 
@@ -257,7 +259,7 @@ Antes de gravar, os dois mostram o `source` e o `pulledAt` da cópia, e avisam q
 
 ```bash
 npm run db:pull                                         # baixa o bucket para packages/catalog/.r2-copy/
-GABI_DB_DIR="$PWD/packages/catalog/.r2-copy" npm run db:check   # opcional: confere a cópia inteira
+npm run db:check -- --remote                            # confere a cópia inteira e faz HEAD em cada mídia dela no bucket
 npm run db:push -- --only=showcase/<slug>.json          # valida e mostra o que publicaria
 npm run db:push -- --only=showcase/<slug>.json --push   # grava esse documento no R2 (dono, com credencial)
 ```
@@ -354,8 +356,8 @@ Os navegadores bloqueiam áudio com som antes de uma interação. O player tenta
 | :--- | :--- |
 | Projeto novo não aparece no site | O `db.json` não lista o case (o site só publica slugs do índice): salve a board no admin (o reindex dele lista o bucket). O `db:reindex -- --push` reindexa a cópia do R2, que não tem o case novo (#476). |
 | `/showcase/<slug>` dá 404 | O case não está indexado, ou o slug não está em nenhum manifesto de Directory. |
-| Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão, ou uma cópia menor de `copies` (#696) não está no bucket. `npm run db:check -- --remote` aponta as URLs. |
+| Imagem quebrada no Acervo ou no Showcase | O item lista em `formats` (ou, sem o campo, assume `avif` + `webp`) um derivado que não está no bucket, ou a chave do Acervo foi salva com extensão, ou uma cópia menor de `copies` (#696) não está no bucket. `npm run db:pull` e depois `npm run db:check -- --remote` apontam as URLs (o `--remote` confere a cópia do R2, nunca o fixture, #795). |
 | Site mostra conteúdo velho | Hoje não há cache: o site lê o R2 a cada requisição (ADR 011; o cache de 60 s da borda só vem com domínio próprio, #49). Recarregue; se continuar, confira se o save terminou com "Salvo no R2". |
-| `db:check` reclama de contagem | `npm run db:reindex`. |
+| `db:check` reclama de contagem | No fixture, `npm run db:reindex`; na cópia do R2, salvar qualquer board no admin refaz o `db.json` do bucket. O `background` antigo das colagens (#34) conta como peça, no `db.json` e no check (#795). |
 | Todas as páginas dão 503 "fora do ar por um instante", com o log `db: "site.json" …` (`is missing from the bucket`, ou `inválido: <campo> (<código>)`) | O documento sumiu do bucket ou está inválido (#475; vale também para `db.json` e para os manifestos de catálogo, cada um nas páginas que o leem; um case inválido derruba só a página dele). O site precisa do `site.json` em toda página; restaure pelo admin ou, como dono, pela **Reserva** da linha abaixo (`site.json` corrigido na cópia do R2 e `db:push -- --only=site.json --push`). Nunca a versão do fixture, que o `db:push` recusa (#476). |
 | Toast do admin "o índice (db.json) não foi atualizado: documento inválido no bucket (`<key>`)" ou "projeto listado sem case válido no bucket: `<slug>`" | O reindex parou para o projeto não sumir do site calado (#204, #212); o `db.json` anterior continua no ar, e o que a board salvou já está no bucket. Enquanto o documento citado estiver inválido, todo save de qualquer board mostra este aviso. **Case listado fora do schema** (JSON válido, campo errado ou faltando): a board do Directory (Branding/Trabalhos) carrega mesmo assim, com um case vazio para esse projeto e o aviso "o case de `<slug>` estava inválido (motivo); salvar recria um case vazio", e já abre com **Salvar** ativo (#215). Salvar a board é o conserto (o admin pede confirmação antes): grava um case válido (sem as mídias e o texto do inválido) e o reindex volta a passar. O que o case inválido tinha se refaz no admin depois; as mídias que só ele citava ficam no bucket como órfãs, e a limpeza de órfãs do admin as apaga: se quiser reaproveitá-las, refaça o case antes de rodar a limpeza. Case com **JSON quebrado** (não é JSON) ainda trava a board, porque o admin não consegue nem ler a versão dele. **Reserva**, para o JSON quebrado, para um documento inválido que não é um case listado ou para recuperar o conteúdo do case: corrigir o objeto no bucket, que é ação do dono, pela cópia do R2 (ver "Cópia do R2 e fixture" acima). Com o admin fechado: `npm run db:pull` (um documento com JSON quebrado não é copiado: recrie-o na cópia), corrigir o documento em `packages/catalog/.r2-copy/`, conferir com `npm run db:push -- --only=<caminho>` (sem `--push` ele só valida e mostra o que publicaria) e subir com `npm run db:push -- --only=<caminho> --push`, um documento por vez. Só abra o admin depois do `db:push`, senão um save feito no meio é sobrescrito; o push precisa de credencial. Depois, salve qualquer board no admin para o reindex dele (que lista o bucket) refazer o `db.json`. O `npm run db:reindex -- --push` reindexa a cópia do R2, mas ela só tem os cases que o `db.json` antigo listava: projeto que acabou de entrar na lista falha com "projeto listado sem case na cópia do R2"; nesse caso, prefira o save do admin. O pull anota na marca (`broken` em `.r2-copy.json`) os documentos que vieram quebrados, e o `db:reindex -- --push` recusa enquanto algum deles faltar na cópia, para não publicar um `db.json` sem as colagens ou sem a playlist: conserte-o no bucket (e rode o `db:pull` de novo) ou recrie-o na cópia antes. |

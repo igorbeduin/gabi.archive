@@ -211,8 +211,10 @@ function stringEnd(text, start) {
 function commentEnd(text, start) {
   const pair = text.slice(start, start + 2);
   if (pair === '//') {
-    const end = text.indexOf('\n', start);
-    return end < 0 ? text.length : end;
+    // Como o parser do wrangler (`jsonc-parser`), a linha também acaba num `\r` solto: senão o
+    // que vem depois dele sumiria daqui e valeria para o wrangler.
+    const end = text.slice(start).search(/[\r\n]/);
+    return end < 0 ? text.length : start + end;
   }
   if (pair === '/*') {
     const end = text.indexOf('*/', start + 2);
@@ -222,8 +224,11 @@ function commentEnd(text, start) {
   return start;
 }
 
-/** Percorre `text` fora das strings: `skip(text, i)` diz onde retomar, ou `i` para manter. */
-function filterOutsideStrings(text, skip) {
+/**
+ * Percorre `text` fora das strings: `skip(text, i)` diz onde retomar, ou `i` para manter. O trecho
+ * pulado vira `filler` (um espaço no comentário, para não juntar os tokens dos dois lados).
+ */
+function filterOutsideStrings(text, skip, filler = '') {
   let out = '';
   let i = 0;
   while (i < text.length) {
@@ -235,6 +240,7 @@ function filterOutsideStrings(text, skip) {
     }
     const next = skip(text, i);
     if (next > i) {
+      out += filler;
       i = next;
       continue;
     }
@@ -249,10 +255,11 @@ function filterOutsideStrings(text, skip) {
  * strings, e depois as vírgulas finais antes de `}` ou `]`. O resto do texto não muda.
  */
 export function stripJsonc(text) {
-  const plain = filterOutsideStrings(text, commentEnd);
-  return filterOutsideStrings(plain, (t, i) =>
-    t[i] === ',' && /^\s*[}\]]/.test(t.slice(i + 1)) ? i + 1 : i
-  );
+  const plain = filterOutsideStrings(text, commentEnd, ' ');
+  // Só a vírgula depois de um valor: `[,]` e `{,}` continuam inválidos, como no wrangler.
+  const trailing = (t, i) =>
+    t[i] === ',' && /^\s*[}\]]/.test(t.slice(i + 1)) && !/[[{,]\s*$/.test(t.slice(0, i));
+  return filterOutsideStrings(plain, (t, i) => (trailing(t, i) ? i + 1 : i));
 }
 
 /** `wrangler.jsonc` lido como JSONC; `null` se não der para ler (falha fechada). */
@@ -261,7 +268,14 @@ export function parseWranglerConfig(text) {
     return null;
   }
   try {
-    return JSON.parse(stripJsonc(text));
+    // `__proto__` vira protótipo no parser do wrangler e chave comum no `JSON.parse`: as duas
+    // leituras divergiriam, então o arquivo conta como ilegível (falha fechada).
+    return JSON.parse(stripJsonc(text), (key, value) => {
+      if (key === '__proto__') {
+        throw new Error('chave __proto__');
+      }
+      return value;
+    });
   } catch {
     return null;
   }

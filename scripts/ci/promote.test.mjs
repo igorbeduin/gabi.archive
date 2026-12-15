@@ -321,6 +321,16 @@ describe('decide', () => {
     // Ilegível continua `null` (falha fechada): bloco sem fim, JSON quebrado, sem texto.
     assert.equal(parseWranglerConfig('{"a": 1 /* sem fim'), null);
     assert.equal(parseWranglerConfig('{"a": }'), null);
+    // `\r` solto fecha o comentário de linha, como no wrangler: a rota depois dele conta.
+    const lonelyCr = parseWranglerConfig('{"name": "x", // nota\r "routes": ["evil.example/*"]\n}');
+    assert.deepEqual(lonelyCr, { name: 'x', routes: ['evil.example/*'] });
+    assert.deepEqual(outOfVersionChanges({ name: 'x' }, lonelyCr), ['routes']);
+    // O comentário não junta os tokens dos dois lados, e vírgula sem valor antes não é final.
+    for (const broken of ['{"a": 1/*x*/2}', '{"a": tr/**/ue}', '{"a": [,]}', '{,}']) {
+      assert.equal(parseWranglerConfig(broken), null, broken);
+    }
+    // `__proto__` é lido de jeitos diferentes aqui e no wrangler: ilegível.
+    assert.equal(parseWranglerConfig('{"env": {"__proto__": {"routes": ["x/*"]}}}'), null);
     assert.equal(parseWranglerConfig(null), null);
   });
 

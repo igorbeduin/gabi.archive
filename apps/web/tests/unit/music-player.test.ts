@@ -134,8 +134,8 @@ describe('mountMusicPlayer com a 1ª faixa quebrada', () => {
     document.body.innerHTML = '';
   });
 
-  /** Monta o player e devolve o áudio dele, já com o `play()` da 1ª faixa pendente. */
-  async function mount() {
+  /** Monta o player e devolve o áudio dele, já com o `play()` da 1ª faixa pendente (ou pausado, com `paused`). */
+  async function mount({ paused = false } = {}) {
     const playlist = manifest('loop');
     vi.stubGlobal('Audio', FakeAudio);
     vi.stubGlobal('requestIdleCallback', (cb: () => void) => cb());
@@ -144,6 +144,9 @@ describe('mountMusicPlayer com a 1ª faixa quebrada', () => {
       vi.fn(async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(playlist)) }))
     );
     window.localStorage.removeItem(MUSIC_PREF_KEY);
+    if (paused) {
+      window.localStorage.setItem(MUSIC_PREF_KEY, 'paused');
+    }
     const root = document.createElement('div');
     root.dataset.state = 'pending';
     root.innerHTML = '<button type="button" data-music-toggle>Música</button>';
@@ -156,6 +159,10 @@ describe('mountMusicPlayer com a 1ª faixa quebrada', () => {
     // O jsdom já está em `complete`: o player começa no `requestIdleCallback`, sem esperar o `load`.
     expect(document.readyState).toBe('complete');
     mountMusicPlayer(root);
+    if (paused) {
+      await vi.waitFor(() => expect(root.dataset.state).toBe('paused'));
+      return { root, audio: FakeAudio.last, states };
+    }
     await vi.waitFor(() => expect(FakeAudio.last.calls).toHaveLength(1));
     const audio = FakeAudio.last;
     expect(audio.calls[0].src).toMatch(/music\/a\.mp3$/);
@@ -186,6 +193,67 @@ describe('mountMusicPlayer com a 1ª faixa quebrada', () => {
     await flush();
     expect(root.dataset.state).toBe('playing');
     expect(states).not.toContain('paused');
+  });
+
+  /** Autoplay bloqueado (#880): o 1º `play()` dá `NotAllowedError`, e o gesto do visitante tenta de novo. */
+  async function blockedThenGesture() {
+    const mounted = await mount();
+    const { root, audio } = mounted;
+    audio.calls[0].reject(new DOMException('sem gesto', 'NotAllowedError'));
+    await flush();
+    expect(root.dataset.state).toBe('waiting');
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(audio.calls).toHaveLength(2);
+    expect(audio.calls[1].src).toMatch(/music\/a\.mp3$/);
+    return mounted;
+  }
+
+  it('autoplay bloqueado, rejeição antes do error: o gesto toca a faixa 2 (#880)', async () => {
+    const { root, audio } = await blockedThenGesture();
+    audio.calls[1].reject(new DOMException('fonte', 'NotSupportedError'));
+    await flush();
+    audio.dispatchEvent(new Event('error'));
+    await vi.waitFor(() => expect(audio.calls).toHaveLength(3));
+    expect(audio.calls[2].src).toMatch(/music\/b\.mp3$/);
+    audio.calls[2].resolve();
+    await flush();
+    expect(root.dataset.state).toBe('playing');
+  });
+
+  it('autoplay bloqueado, error antes da rejeição: o gesto toca a faixa 2 (#880)', async () => {
+    const { root, audio } = await blockedThenGesture();
+    audio.dispatchEvent(new Event('error'));
+    expect(audio.calls).toHaveLength(3);
+    expect(audio.calls[2].src).toMatch(/music\/b\.mp3$/);
+    audio.calls[1].reject(new DOMException('trocada', 'AbortError'));
+    await flush();
+    audio.calls[2].resolve();
+    await flush();
+    expect(root.dataset.state).toBe('playing');
+  });
+
+  it('pausado, o clique no botão com a faixa quebrada toca a faixa 2 (#880)', async () => {
+    const { root, audio } = await mount({ paused: true });
+    root.querySelector('button')?.click();
+    expect(audio.calls).toHaveLength(1);
+    audio.calls[0].reject(new DOMException('fonte', 'NotSupportedError'));
+    await flush();
+    audio.dispatchEvent(new Event('error'));
+    await vi.waitFor(() => expect(audio.calls).toHaveLength(2));
+    expect(audio.calls[1].src).toMatch(/music\/b\.mp3$/);
+    audio.calls[1].resolve();
+    await flush();
+    expect(root.dataset.state).toBe('playing');
+  });
+
+  it('sem gesto, um error depois do NotAllowedError não tenta tocar a faixa seguinte', async () => {
+    const { root, audio } = await mount();
+    audio.calls[0].reject(new DOMException('sem gesto', 'NotAllowedError'));
+    await flush();
+    audio.dispatchEvent(new Event('error'));
+    await flush();
+    expect(audio.calls).toHaveLength(1);
+    expect(root.dataset.state).toBe('waiting');
   });
 
   it('AbortError da mesma faixa antes da 1ª decisão continua mostrando o controle pausado', async () => {

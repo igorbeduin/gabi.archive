@@ -165,11 +165,9 @@ function metadataMarkers(bytes: Buffer): string[] {
 describe('imagem de compartilhamento da Home (#555, #860)', () => {
   // A captura real da Home em 1200 × 630, com nome novo a cada troca: o cache de `/images` é de um
   // dia, e os apps de mensagem guardam a prévia por mais tempo. A #860 recapturou a Home depois da
-  // abertura centrada (#844). O arquivo anterior fica até o `site.json` do R2 trocar de arquivo
-  // (troca do dono, fora do repositório): a produção aponta para ele até lá. O `og-default.jpg`
-  // saiu na #790.
+  // abertura centrada (#844). A captura anterior (#555) saiu na #885, depois
+  // que o `site.json` do R2 passou a apontar para o novo (#881). O `og-default.jpg` saiu na #790.
   const OG_IMAGE = '/images/og-home-2026-12-15.jpg';
-  const PREVIOUS_OG_IMAGE = '/images/og-home-2026-12.jpg';
   const full = join(publicDir, OG_IMAGE);
 
   it('é o ogImage do site.json do fixture', () => {
@@ -177,10 +175,6 @@ describe('imagem de compartilhamento da Home (#555, #860)', () => {
       readFileSync(resolve(webRoot, '../../packages/catalog/db/site.json'), 'utf8')
     ) as { site: { ogImage: string } };
     expect(site.site.ogImage).toBe(OG_IMAGE);
-  });
-
-  it('o arquivo anterior continua publicado até a troca no R2', () => {
-    expect(statSync(join(publicDir, PREVIOUS_OG_IMAGE)).isFile()).toBe(true);
   });
 
   it('é JPEG de verdade (não PNG renomeado), 1200 × 630, abaixo de 300 KB e sem metadados', async () => {
@@ -216,6 +210,12 @@ describe('imagem de compartilhamento da Home (#555, #860)', () => {
     const com = Buffer.concat([Buffer.from([0xff, 0xfe, 0, text.length + 2]), text]);
     const withComment = Buffer.concat([plain.subarray(0, 2), com, plain.subarray(2)]);
     expect(metadataMarkers(withComment)).toEqual(['COM']);
+  });
+});
+
+describe('og-home-2026-12.jpg (#885)', () => {
+  it('a captura anterior da Home saiu de public/', () => {
+    expect(existsSync(join(publicDir, 'images/og-home-2026-12.jpg'))).toBe(false);
   });
 });
 

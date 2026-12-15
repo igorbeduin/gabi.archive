@@ -35,11 +35,13 @@ for (const { from, to } of [
       // O estado do bug: o toque no menu deixa o hover preso na peça que fica sob o dedo, e a
       // etiqueta dela entra (transição de opacidade). O axe antes dela terminar não a vê.
       await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const tag = document.querySelector('.archive-item:hover .archive-item__tooltip');
-            return tag ? getComputedStyle(tag).opacity : null;
-          })
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const tag = document.querySelector('.archive-item:hover .archive-item__tooltip');
+              return tag ? getComputedStyle(tag).opacity : null;
+            }),
+          { message: 'nenhuma peça do Acervo ficou sob o toque no menu, com a etiqueta à mostra' }
         )
         .toBe('1');
     }

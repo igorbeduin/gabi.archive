@@ -27,7 +27,7 @@ interface Props {
   copies?: readonly MediaCopyEntry[];
   width?: number;
   height?: number;
-  /** false desliga ids/aria do tooltip (ex.: peça decorativa). */
+  /** false desliga o botão (`role`, `aria-label`, `data-*`) e esconde a etiqueta do leitor de tela (ex.: peça decorativa). */
   interactive?: boolean;
   loading?: 'lazy' | 'eager';
   fetchpriority?: 'high' | 'low' | 'auto';

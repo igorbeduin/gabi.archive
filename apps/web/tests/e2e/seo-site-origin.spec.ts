@@ -17,8 +17,8 @@ const PAGES = [
   { path: '/showcase/leticia-piercer', home: '/', about: '/about', type: 'CreativeWork' },
 ] as const;
 
-/** A imagem padrão de compartilhamento (#555): captura da Home, publicada com nome novo. */
-const OG_IMAGE = '/images/og-home-2026-12.jpg';
+/** A imagem padrão de compartilhamento (#555, #860): captura da Home, publicada com nome novo. */
+const OG_IMAGE = '/images/og-home-2026-12-15.jpg';
 
 const at = (path: string) => new URL(path, ORIGIN).toString();
 
@@ -47,8 +47,8 @@ test.describe('origem anunciada (#653)', () => {
 
       const ogImage = await attr(page, 'meta[property="og:image"]', 'content');
       expect(await attr(page, 'meta[name="twitter:image"]', 'content')).toBe(ogImage);
-      // A imagem padrão é um arquivo do próprio site (`/images/og-home-2026-12.jpg` no site.json do
-      // fixture, a captura da Home da #555); a do case, uma chave do banco servida pelo CDN.
+      // A imagem padrão é um arquivo do próprio site (`/images/og-home-2026-12-15.jpg` no site.json
+      // do fixture, a captura da Home da #860); a do case, uma chave do banco servida pelo CDN.
       if (route.type === 'WebSite') {
         expect(ogImage).toBe(at(OG_IMAGE));
       } else {

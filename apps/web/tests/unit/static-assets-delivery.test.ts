@@ -162,11 +162,13 @@ function metadataMarkers(bytes: Buffer): string[] {
   return found;
 }
 
-describe('imagem de compartilhamento da Home (#555)', () => {
-  // A captura real da Home em 1200 × 630, com nome novo: o cache de `/images` é de um dia, e os apps
-  // de mensagem guardam a prévia por mais tempo. O `og-default.jpg` fica até o `site.json` do R2
-  // trocar de arquivo (troca do dono, fora do repositório).
-  const OG_IMAGE = '/images/og-home-2026-12.jpg';
+describe('imagem de compartilhamento da Home (#555, #860)', () => {
+  // A captura real da Home em 1200 × 630, com nome novo a cada troca: o cache de `/images` é de um
+  // dia, e os apps de mensagem guardam a prévia por mais tempo. A #860 recapturou a Home depois da
+  // abertura centrada (#844). O arquivo anterior fica até o `site.json` do R2 trocar de arquivo
+  // (troca do dono, fora do repositório): a produção aponta para ele até lá.
+  const OG_IMAGE = '/images/og-home-2026-12-15.jpg';
+  const PREVIOUS_OG_IMAGE = '/images/og-home-2026-12.jpg';
   const full = join(publicDir, OG_IMAGE);
 
   it('é o ogImage do site.json do fixture', () => {
@@ -174,6 +176,10 @@ describe('imagem de compartilhamento da Home (#555)', () => {
       readFileSync(resolve(webRoot, '../../packages/catalog/db/site.json'), 'utf8')
     ) as { site: { ogImage: string } };
     expect(site.site.ogImage).toBe(OG_IMAGE);
+  });
+
+  it('o arquivo anterior continua publicado até a troca no R2', () => {
+    expect(statSync(join(publicDir, PREVIOUS_OG_IMAGE)).isFile()).toBe(true);
   });
 
   it('é JPEG de verdade (não PNG renomeado), 1200 × 630, abaixo de 300 KB e sem metadados', async () => {

@@ -30,7 +30,10 @@ const guidesBtn = (page: Page) => page.locator('[data-guide-button]');
 const card = (page: Page) => page.locator('[data-guide-card]');
 const status = (page: Page) => card(page).locator('[data-guide-status]');
 const dialog = (page: Page) => page.locator('[data-piece-dialog]');
-/** O cartão está na camada de cima (popover aberto). Leitura única: use dentro de `expect.poll`. */
+/**
+ * O cartão está na camada de cima (popover aberto). Leitura única: use em `expect.poll`, ou depois
+ * de esperar um texto escrito no mesmo `render` do guia (ex.: a região viva do modal).
+ */
 const isRaised = (page: Page) => card(page).evaluate((el) => el.matches(':popover-open'));
 const saveBtn = (page: Page) => page.locator('[data-action="save"]');
 /** Regiões vivas do passo: a do menu (modal fechado) e a de dentro do modal. */
@@ -249,8 +252,7 @@ test.describe('Admin Guias do Acervo (#380)', () => {
     await expect(navLive(page)).toHaveText('');
     await expectTarget(page, '[data-dialog-body] label:has(> [data-field="file"])');
     // Com o modal aberto, o cartão fica na camada de cima, visível sobre o fundo escurecido.
-    // A camada muda no `requestAnimationFrame` do guia (`sync` → `render`), então a leitura
-    // espera com retry, como no teste da janela que muda de tamanho (#824).
+    // A faixa acima já esperou o mesmo `render` que muda a camada; o retry é só defensivo (#824).
     await expect.poll(() => isRaised(page)).toBe(true);
     await expect(card(page)).toBeVisible();
 

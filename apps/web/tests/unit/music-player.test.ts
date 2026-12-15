@@ -1,8 +1,9 @@
 import { parseMusicManifest } from '@gabi/catalog';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchMusicManifest,
   MUSIC_PREF_KEY,
+  mountMusicPlayer,
   musicManifestUrl,
   playOrder,
   readMusicPref,
@@ -89,5 +90,109 @@ describe('fetchMusicManifest', () => {
     expect(await fetchMusicManifest(missing)).toBeNull();
     expect(await fetchMusicManifest(broken)).toBeNull();
     expect(await fetchMusicManifest(down)).toBeNull();
+  });
+});
+
+/**
+ * Primeira faixa quebrada (#793): o `catch` do `play()` e o listener `error` do áudio podem rodar em
+ * qualquer ordem. Nas duas, o player pula para a faixa seguinte e toca, sem passar por `paused`.
+ */
+describe('mountMusicPlayer com a 1ª faixa quebrada', () => {
+  interface PlayCall {
+    src: string;
+    resolve: () => void;
+    reject: (err: unknown) => void;
+  }
+
+  class FakeAudio extends EventTarget {
+    static last: FakeAudio;
+    src = '';
+    loop = false;
+    preload = '';
+    calls: PlayCall[] = [];
+    constructor() {
+      super();
+      FakeAudio.last = this;
+    }
+    play(): Promise<void> {
+      return new Promise((resolve, reject) => {
+        this.calls.push({ src: this.src, resolve, reject });
+      });
+    }
+    pause() {}
+    removeAttribute(name: string) {
+      if (name === 'src') {
+        this.src = '';
+      }
+    }
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  /** Monta o player e devolve o áudio dele, já com o `play()` da 1ª faixa pendente. */
+  async function mount() {
+    const playlist = manifest('loop');
+    vi.stubGlobal('Audio', FakeAudio);
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => cb());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(playlist)) }))
+    );
+    window.localStorage.removeItem(MUSIC_PREF_KEY);
+    const root = document.createElement('div');
+    root.dataset.state = 'pending';
+    root.innerHTML = '<button type="button" data-music-toggle>Música</button>';
+    document.body.append(root);
+    const states: string[] = [];
+    new MutationObserver(() => states.push(root.dataset.state ?? '')).observe(root, {
+      attributes: true,
+      attributeFilter: ['data-state'],
+    });
+    if (document.readyState !== 'complete') {
+      window.dispatchEvent(new Event('load'));
+    }
+    mountMusicPlayer(root);
+    await vi.waitFor(() => expect(FakeAudio.last.calls).toHaveLength(1));
+    const audio = FakeAudio.last;
+    expect(audio.calls[0].src).toMatch(/music\/a\.mp3$/);
+    return { root, audio, states };
+  }
+
+  it('rejeição do play() antes do error: toca a faixa 2', async () => {
+    const { root, audio, states } = await mount();
+    audio.calls[0].reject(new DOMException('fonte', 'NotSupportedError'));
+    await flush();
+    audio.dispatchEvent(new Event('error'));
+    await vi.waitFor(() => expect(audio.calls).toHaveLength(2));
+    expect(audio.calls[1].src).toMatch(/music\/b\.mp3$/);
+    audio.calls[1].resolve();
+    await flush();
+    expect(root.dataset.state).toBe('playing');
+    expect(states).not.toContain('paused');
+  });
+
+  it('error antes da rejeição (Chrome): toca a faixa 2 sem passar por paused', async () => {
+    const { root, audio, states } = await mount();
+    audio.dispatchEvent(new Event('error'));
+    expect(audio.calls).toHaveLength(2);
+    expect(audio.calls[1].src).toMatch(/music\/b\.mp3$/);
+    audio.calls[0].reject(new DOMException('trocada', 'AbortError'));
+    await flush();
+    audio.calls[1].resolve();
+    await flush();
+    expect(root.dataset.state).toBe('playing');
+    expect(states).not.toContain('paused');
+  });
+
+  it('AbortError da mesma faixa antes da 1ª decisão continua mostrando o controle pausado', async () => {
+    const { root, audio } = await mount();
+    audio.calls[0].reject(new DOMException('abortado', 'AbortError'));
+    await flush();
+    expect(root.dataset.state).toBe('paused');
   });
 });

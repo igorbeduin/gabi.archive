@@ -72,6 +72,19 @@ body[data-bg-color='pink'] .nav-drawer__link .halo-title {
   --halo-color: #{$nav-drawer-halo-white};
 }
 
+// Em Trabalhos Selecionados, em Branding e nos cases dessas listas (o `Layout` põe a seção em
+// `body[data-nav-current]`, inclusive no case, pelo `navSection`), cada item tem a cor da sua seção,
+// a mesma do menu da Home (`--nav-<chave>`, do `site.json` ou a paleta da #702; #847): o rosa do
+// conjunto sumia sobre os topos escuros dos cases (Djs Gostosas). A letra continua a escura, como
+// na Home. O item atual fica com a regra dele (abaixo, #628), sem mudança.
+@each $key, $_ in $nav-colors {
+  body:is([data-nav-current='/branding'], [data-nav-current='/trabalhos'])
+    .nav-drawer__link[data-nav-href='/#{$key}']:not(.nav-drawer__link--current)
+    .halo-title {
+    --halo-color: var(--nav-#{$key});
+  }
+}
+
 // Folha não-scoped: a classe também é ligada/desligada no persist (NavMenu JS).
 // Item atual: deixa de ser link e fica com a cor invertida do halo (decisão da Gabi e do dono,
 // #628), sem contorno, aro nem sombra; no fundo claro o halo some no fundo, e é esse o destaque.

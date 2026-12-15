@@ -51,6 +51,19 @@ const DRAWER_COLORS: Record<PageBg, { other: LabelColors; current: LabelColors }
   },
 };
 
+/**
+ * Em Trabalhos, Branding e nos cases deles, cada item que não é o atual tem a cor da sua seção, a
+ * paleta da #702 do menu da Home (#847); o atual continua com a regra do fundo.
+ */
+const SECTION_COLORS: Record<string, LabelColors['halo']> = {
+  '/about': PINK,
+  '/archive': { hex: '#d5d3e5', rgb: 'rgb(213, 211, 229)' },
+  '/colagens': { hex: '#e8d1e6', rgb: 'rgb(232, 209, 230)' },
+  '/branding': { hex: '#ae90ba', rgb: 'rgb(174, 144, 186)' },
+  '/trabalhos': { hex: '#95b7b7', rgb: 'rgb(149, 183, 183)' },
+  '/contato': { hex: '#bccacb', rgb: 'rgb(188, 202, 203)' },
+};
+
 async function openDrawer(page: Page) {
   await page.locator('#nav-trigger').click();
   const drawer = page.locator('#nav-drawer');
@@ -320,9 +333,15 @@ function readDrawerItems(page: Page): Promise<DrawerItem[]> {
  * Item atual: classe, `aria-current`, a outra cor e 120%; os demais, sem os dois, com a cor do
  * fundo e sem `transform`. Confere a variável e a cor pintada pelo filtro.
  */
-function expectDrawerItem(item: DrawerItem, currentHref: string | null, bg: PageBg): void {
+function expectDrawerItem(
+  item: DrawerItem,
+  currentHref: string | null,
+  bg: PageBg,
+  sections: boolean
+): void {
   const isCurrent = item.href === currentHref;
-  const { halo, ink } = isCurrent ? DRAWER_COLORS[bg].current : DRAWER_COLORS[bg].other;
+  const { halo: bgHalo, ink } = isCurrent ? DRAWER_COLORS[bg].current : DRAWER_COLORS[bg].other;
+  const halo = sections && !isCurrent ? SECTION_COLORS[item.href] : bgHalo;
   expect(item.current, item.href).toBe(isCurrent);
   expect(item.ariaCurrent, item.href).toBe(isCurrent ? 'page' : null);
   expect(item.tag, item.href).toBe(isCurrent ? 'span' : 'a');
@@ -344,13 +363,19 @@ async function settleCurrentScale(page: Page) {
   }
 }
 
-const DRAWER_ROUTES: ReadonlyArray<{ path: string; current: string | null; bg: PageBg }> = [
+const DRAWER_ROUTES: ReadonlyArray<{
+  path: string;
+  current: string | null;
+  bg: PageBg;
+  /** Itens nas cores das seções (#847). */
+  sections?: true;
+}> = [
   { path: '/archive', current: '/archive', bg: 'light' },
-  { path: '/branding', current: '/branding', bg: 'light' },
-  { path: '/trabalhos', current: '/trabalhos', bg: 'light' },
+  { path: '/branding', current: '/branding', bg: 'light', sections: true },
+  { path: '/trabalhos', current: '/trabalhos', bg: 'light', sections: true },
   { path: '/colagens', current: '/colagens', bg: 'light' },
-  { path: '/showcase/langart', current: '/branding', bg: 'light' },
-  { path: '/showcase/djs-gostosas', current: '/trabalhos', bg: 'light' },
+  { path: '/showcase/langart', current: '/branding', bg: 'light', sections: true },
+  { path: '/showcase/djs-gostosas', current: '/trabalhos', bg: 'light', sections: true },
   { path: '/en/archive', current: '/archive', bg: 'light' },
   { path: '/about', current: '/about', bg: 'pink' },
   { path: '/en/about', current: '/about', bg: 'pink' },
@@ -364,7 +389,13 @@ const DRAWER_ROUTES: ReadonlyArray<{ path: string; current: string | null; bg: P
  * 404), as cores e o tamanho de cada um, as duas linhas de "Trabalhos / Selecionados" e nenhum
  * reforço visual a mais no atual.
  */
-async function expectDrawerRoute(page: Page, path: string, current: string | null, bg: PageBg) {
+async function expectDrawerRoute(
+  page: Page,
+  path: string,
+  current: string | null,
+  bg: PageBg,
+  sections = false
+) {
   await page.goto(path);
   await expect(page.locator('body')).toHaveAttribute('data-bg-color', bg);
   await openDrawer(page);
@@ -377,7 +408,7 @@ async function expectDrawerRoute(page: Page, path: string, current: string | nul
     current ? [current] : []
   );
   for (const item of items) {
-    expectDrawerItem(item, current, bg);
+    expectDrawerItem(item, current, bg, sections);
   }
   // As duas linhas de "Trabalhos / Selecionados" têm sempre a mesma cor.
   const trabalhos = items.find((item) => item.href === '/trabalhos');
@@ -397,8 +428,8 @@ test.describe('Menu da flor: halo pela cor da página e item atual invertido (#6
     test(`halos no fundo ${bg}`, async ({ page, isMobile }) => {
       test.skip(isMobile, 'medido a 1920 × 1080');
       test.setTimeout(90_000);
-      for (const { path, current } of DRAWER_ROUTES.filter((route) => route.bg === bg)) {
-        await test.step(path, () => expectDrawerRoute(page, path, current, bg));
+      for (const { path, current, sections } of DRAWER_ROUTES.filter((route) => route.bg === bg)) {
+        await test.step(path, () => expectDrawerRoute(page, path, current, bg, sections));
       }
     });
   }

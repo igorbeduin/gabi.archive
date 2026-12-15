@@ -94,11 +94,14 @@ const decimal = decimalComma;
 
 /**
  * Resumo dos tamanhos, embaixo dos campos; vazio com um tamanho fora da regra (o aviso fica ao lado
- * do campo, #850). Uma cor errada não o esconde: os tamanhos são conferidos sem as cores.
+ * do campo, #850). Uma cor errada não o esconde: os tamanhos são conferidos sem as cores. Uma
+ * configuração inválida, sem campo próprio, é avisada aqui.
  */
 export function sparklesSummary(sparkles: Sparkles): string {
-  if (sparklesIssue({ ...sparkles, colors: undefined })) {
-    return '';
+  const sizes = sparklesIssue({ ...sparkles, colors: undefined });
+  if (sizes) {
+    // Sem campo onde mostrar (os interruptores fora de booleano, que a tela nunca grava): aqui.
+    return sizes.field === 'config' ? sizes.message : '';
   }
   const small = `Pequenas de ${decimal(sparkles.radius)} a ${decimal(sparkles.radius * 2)} px`;
   if (!sparkles.mix) {
@@ -132,7 +135,7 @@ function colorRow(color: string | undefined, index: number, fallback: string, co
           `Tirar a cor ${index + 1}`
         )
       : '';
-  return `<div class="sparkles__color" data-sparkles-color-row="${index}"><span class="sparkles__swatch" style="background-color: ${shown}" aria-hidden="true"></span><label class="edit-form__label site-colors__picker"><span>${label}</span><input type="color" data-sparkles-color="${index}" value="${shown}" /></label><label class="edit-form__label"><span>Hex da cor ${index + 1}</span><input type="text" data-sparkles-color="${index}" value="${escapeHtml(color ?? '')}" placeholder="${shown}" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="${errorId('colors')}"${color !== undefined && !isHexColor(color) ? ' aria-invalid="true"' : ''} /></label>${copyHexButton(shown, `da cor ${index + 1} dos brilhinhos`)}${remove}</div>`;
+  return `<div class="sparkles__color" data-sparkles-color-row="${index}"><span class="sparkles__swatch" style="background-color: ${shown}" aria-hidden="true"></span><label class="edit-form__label site-colors__picker"><span>${label}</span><input type="color" data-sparkles-color="${index}" value="${shown}" aria-describedby="${errorId('colors')}" /></label><label class="edit-form__label"><span>Hex da cor ${index + 1}</span><input type="text" data-sparkles-color="${index}" value="${escapeHtml(color ?? '')}" placeholder="${shown}" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="${errorId('colors')}"${color !== undefined && !isHexColor(color) ? ' aria-invalid="true"' : ''} /></label>${copyHexButton(shown, `da cor ${index + 1} dos brilhinhos`)}${remove}</div>`;
 }
 
 /** Um campo de número com os limites da regra (no rótulo e nos atributos) e o aviso dele ao lado. */

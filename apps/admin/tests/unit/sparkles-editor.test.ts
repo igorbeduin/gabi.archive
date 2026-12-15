@@ -140,6 +140,16 @@ describe('seção Brilhinhos (#770)', () => {
       false
     );
     expect(box.querySelector('[data-sparkles-summary]')?.textContent).toMatch(/^Pequenas de 4/);
+    // O seletor de cada cor também aponta para o aviso das cores.
+    expect(
+      box
+        .querySelector('input[type="color"][data-sparkles-color="0"]')
+        ?.getAttribute('aria-describedby')
+    ).toBe('sparkles-error-colors');
+    // Sem campo próprio (interruptor fora de booleano), o aviso vai ao resumo.
+    expect(sparklesSummary({ ...DEFAULT_SPARKLES, mix: 'sim' } as never)).toBe(
+      'Brilhinhos: configuração inválida.'
+    );
   });
 
   it('presets, adicionar e tirar cor (até 6) e "Usar o padrão"', () => {

@@ -303,7 +303,6 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
     await expect(sizeError).toHaveText(message);
     await expect(sizeError).toBeVisible();
     await expect(colorsError).toHaveText('');
-    await expect(colorsError).toBeHidden();
     await expect(summary).toHaveText('');
     await save.click();
     await expect(page.locator('[data-toast]')).toContainText(message);

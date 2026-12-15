@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expectMusicState } from './fixtures/corner';
+import { gotoAndSettle } from './fixtures/settle';
 import { expect, type Page, test } from './fixtures/test';
 
 /**
@@ -159,7 +160,9 @@ test.describe('Âncoras com href e nome com o texto visível (#548)', () => {
   test('item atual do menu é <span aria-current>; o idioma é um link só, para o outro', async ({
     page,
   }) => {
-    await page.goto('/about');
+    // O menu é persistido e marca o item atual no `astro:page-load` (`syncCurrentNavItem`): a
+    // espera é pelo evento, não pelos 5 s do `expect` depois do `goto` (#785).
+    await gotoAndSettle(page, '/about');
     const current = page.locator('#nav-drawer [data-nav-href="/about"]');
     await expect(current).toHaveJSProperty('localName', 'span');
     await expect(current).toHaveAttribute('aria-current', 'page');

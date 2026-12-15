@@ -1,3 +1,4 @@
+import { gotoAndSettle, settleRouterNavigation } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -38,19 +39,22 @@ test.describe('Home Debug toggle visibility', () => {
   });
 
   test('?debug=1 via View Transition keeps the router history usable', async ({ page }) => {
-    await page.goto('/about');
+    await gotoAndSettle(page, '/about');
     // Marca que só sobrevive se não houver reload completo.
     await page.evaluate(() => {
       (window as unknown as { __noReload?: boolean }).__noReload = true;
     });
 
-    // O ClientRouter intercepta cliques em <a> do documento.
-    await page.evaluate(() => {
-      const a = document.createElement('a');
-      a.href = '/?debug=1';
-      document.body.append(a);
-      a.click();
-    });
+    // O ClientRouter intercepta cliques em <a> do documento. O `?debug=1` sai da URL no
+    // `astro:page-load` da Home: a espera é por ele, não por tempo (#785).
+    await settleRouterNavigation(page, () =>
+      page.evaluate(() => {
+        const a = document.createElement('a');
+        a.href = '/?debug=1';
+        document.body.append(a);
+        a.click();
+      })
+    );
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#home-debug-toggle')).toBeVisible();
@@ -62,11 +66,11 @@ test.describe('Home Debug toggle visibility', () => {
     // o "avançar" de volta para a Home é ignorado pelo ClientRouter.
     expect(await page.evaluate(() => typeof history.state?.index)).toBe('number');
 
-    await page.goBack();
+    await settleRouterNavigation(page, () => page.goBack());
     await expect(page).toHaveURL(/\/about$/);
     await expect(page.locator('#home-container')).toHaveCount(0);
 
-    await page.goForward();
+    await settleRouterNavigation(page, () => page.goForward());
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#home-debug-toggle')).toBeVisible();
   });

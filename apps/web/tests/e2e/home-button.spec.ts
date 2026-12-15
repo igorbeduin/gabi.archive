@@ -1,5 +1,5 @@
 import { expectMusicState, flowerReserveEnd, mockMusic } from './fixtures/corner';
-import { settleNavigation } from './fixtures/settle';
+import { settleRouterNavigation } from './fixtures/settle';
 import { expect, type Page, test } from './fixtures/test';
 
 /**
@@ -33,18 +33,17 @@ test.describe('Casinha da Home no canto (#707)', () => {
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', home);
 
-      await link.click();
+      await settleRouterNavigation(page, () => link.click());
       await expect.poll(() => new URL(page.url()).pathname.replace(/(.)\/$/, '$1')).toBe(home);
       // Persistida, ela some ao chegar na Home pela navegação do ClientRouter.
       await expect(homeButton(page)).toBeHidden();
       await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
 
       // Voltar do navegador: na página interna de novo, a casinha volta a aparecer.
-      await page.goBack();
-      await expect.poll(() => new URL(page.url()).pathname).toBe(path);
       // A URL muda no `popstate`, antes de a página ser buscada e trocada: a casinha só volta na
-      // troca (`astro:after-swap`). Espera a navegação acabar, com prazo para o WebKit carregado.
-      await settleNavigation(page);
+      // troca (`astro:after-swap`). Espera o `astro:page-load` da rota e o fim da transição (#785).
+      await settleRouterNavigation(page, () => page.goBack());
+      await expect.poll(() => new URL(page.url()).pathname).toBe(path);
       await expect(page.locator('body')).toHaveAttribute('data-path', path);
       await expect(homeButton(page)).toBeVisible();
       await expect(page.getByRole('link', { name, exact: true })).toHaveId('home-button');

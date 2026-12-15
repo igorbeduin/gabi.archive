@@ -1448,9 +1448,29 @@ $admin-beta-notice-wrapped-height: calc(
   gap: $admin-space-2;
 }
 
-.sparkles__summary[data-invalid] {
+// Um número dos brilhinhos com o aviso dele logo embaixo (#850).
+.sparkles__field {
+  display: flex;
+  flex-direction: column;
+  gap: $admin-space-1;
+}
+
+// O aviso de um campo fora da regra, logo depois dele (#850). Vazio, sai da tela mas fica na
+// árvore de acessibilidade: com `display: none`, a região viva que aparece já com o texto não é lida.
+.sparkles__error {
+  margin: 0;
   color: $admin-text-pink;
   font-weight: 600;
+
+  // As mesmas regras do `.visually-hidden` do admin (`admin-global.scss`).
+  &:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
 }
 
 .sparkles__preview {

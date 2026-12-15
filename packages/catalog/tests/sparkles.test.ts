@@ -15,6 +15,7 @@ import {
   sparkleRadius,
   sparklesError,
   sparklesFromAttribute,
+  sparklesIssue,
 } from '../src/index';
 
 /**
@@ -157,6 +158,29 @@ describe('limites da regra (#770)', () => {
         'Brilhinhos: a cor 2 precisa ser um hex de 6 algarismos, como #1a2b3c.'
       );
     }
+  });
+
+  it('o problema diz de que campo vem, com a mesma mensagem (#850)', () => {
+    const cases: [unknown, string][] = [
+      [valid({ radius: 0.5 }), 'radius'],
+      [valid({ mixEvery: 1 }), 'mixEvery'],
+      [valid({ mixScale: 9 }), 'mixScale'],
+      [valid({ colors: ['#e8d1e6', '#9b5'] }), 'colors'],
+      [valid({ colors: [] }), 'colors'],
+      [{ ...valid(), mix: 'sim' }, 'config'],
+      // Cor e tamanho errados: vale o primeiro problema, o das cores (a ordem da mensagem).
+      [valid({ colors: ['x'], radius: 0.5 }), 'colors'],
+    ];
+    for (const [value, field] of cases) {
+      expect(sparklesIssue(value), JSON.stringify(value)).toEqual({
+        field,
+        message: sparklesError(value),
+      });
+    }
+    // A reprodução da #850 (cor 1, uma cor a mais e o gradiente) é válida.
+    const twoColors = valid({ colors: ['#e8d1e6', '#9b59b6'], gradient: true, radius: 1 });
+    expect(sparklesIssue(twoColors)).toBeNull();
+    expect(sparklesError(twoColors)).toBeNull();
   });
 
   it('o parse guarda só os campos conhecidos e os hex em minúsculas', () => {

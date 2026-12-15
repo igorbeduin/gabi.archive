@@ -1960,7 +1960,7 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     );
     // O valor da conta vem escrito por extenso e é o do módulo (#836), não um marcador para o dono
     // preencher: sem ele, o wrangler cairia no `CF_ACCOUNT_ID` ou na conta do cache.
-    has(`Passe-o explícito logo depois dos \`-u\``);
+    has('Passe-o explícito logo depois dos `-u`');
     has(`\`env -u CLOUDFLARE_API_TOKEN … ${ACCOUNT_VAR}=${ACCOUNT_ID} npm -w … run …\``);
     assert.ok(!actionsDown.includes('<id da conta>'), 'sem marcador da conta');
     assert.ok(!actionsDown.includes('pode passá-lo'), 'a conta não é opcional');

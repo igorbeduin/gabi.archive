@@ -99,24 +99,16 @@ export async function armAttributePulse(page: Page, selector: string, name: stri
     );
 }
 
-/**
- * Espera a navegação do `ClientRouter` terminar: o Astro põe `data-astro-transition` no `<html>` ao
- * começar e só o tira quando a view transition acaba. No WebKit, durante a transição a página fica
- * por baixo da camada da transição (o `elementFromPoint` devolve o `<html>`) e a pintura é suspensa;
- * com a máquina carregada, a volta pelo histórico (busca da página e troca) passou dos 5 s (#707).
- */
-export async function settleNavigation(page: Page, timeout = 15_000) {
-  await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/, {
-    timeout,
-  });
-}
+/** Prazo das esperas de navegação: com a máquina carregada, a volta pelo histórico passou dos 5 s (#707). */
+const NAVIGATION_TIMEOUT = 15_000;
 
 /**
  * Arma, antes do clique que navega pelo `ClientRouter`, a espera do `astro:page-load` da rota nova.
  * A URL e o `body` mudam no swap, mas o `astro:page-load` só sai depois de o Astro rodar os scripts
  * da página nova, e o `syncWithRoute` do menu da flor fecha o menu nele. Um clique na flor entre o
  * swap e o `astro:page-load` abre um menu que o evento fecha logo depois; com a máquina carregada,
- * esse intervalo cresce (#750). Devolve a função que espera o evento.
+ * esse intervalo cresce (#750). Devolve a função que espera o evento. Chame com a página assentada:
+ * a marca é uma só, e o `astro:page-load` de uma navegação anterior ainda pendente a levantaria.
  */
 export async function armPageLoad(page: Page) {
   await page.evaluate(() => {
@@ -130,14 +122,35 @@ export async function armPageLoad(page: Page) {
       { once: true }
     );
   });
-  // 15 s, como o `settleNavigation`: se a navegação virar um reload completo, o evento armado não
-  // chega e o erro sai aqui, não no timeout genérico do teste.
+  // 15 s, como o `settleRouterNavigation`: se a navegação virar um reload completo, o evento
+  // armado não chega e o erro sai aqui, não no timeout genérico do teste.
   return () =>
     page.waitForFunction(
       () => (window as unknown as { __armedPageLoad?: boolean }).__armedPageLoad === true,
       undefined,
-      { timeout: 15_000 }
+      { timeout: NAVIGATION_TIMEOUT }
     );
+}
+
+/**
+ * Faz uma navegação do `ClientRouter` (clique, `goBack`, `goForward`) e espera ela acabar (#785):
+ * primeiro o `astro:page-load` da rota nova, armado antes da ação, depois o fim da view transition
+ * (o Astro tira `data-astro-transition` do `<html>` quando ela acaba; no WebKit a página fica por
+ * baixo da camada da transição até lá, #707).
+ *
+ * Esperar só a ausência de `data-astro-transition` não basta: o Astro só põe o atributo **depois**
+ * de buscar a página nova (`transition()` do router). Logo depois do `goBack`, a URL já mudou no
+ * `popstate`, mas a busca ainda corre e o atributo ainda não existe; com a máquina carregada a busca
+ * passa dos 5 s do `expect` seguinte, que via o `body` da rota anterior. O evento é o sinal de que a
+ * troca aconteceu e os scripts da rota nova rodaram.
+ */
+export async function settleRouterNavigation(page: Page, navigate: () => Promise<unknown>) {
+  const pageLoad = await armPageLoad(page);
+  await navigate();
+  await pageLoad();
+  await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/, {
+    timeout: NAVIGATION_TIMEOUT,
+  });
 }
 
 /** Espera a troca de estado da Home acabar (#705): o `data-home-switching` sai no fim dela. */

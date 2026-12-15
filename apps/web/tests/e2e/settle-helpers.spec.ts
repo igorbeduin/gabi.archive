@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hoverUntilMediaLoaded } from './fixtures/directory';
-import { armAttributePulse, settleScrollTweens } from './fixtures/settle';
+import { armAttributePulse, settleRouterNavigation, settleScrollTweens } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
-// Os helpers de espera dos E2E (#329), numa página mínima: sem servidor nem banco.
+// Os helpers de espera dos E2E (#329), numa página mínima, sem servidor nem banco; o da navegação do
+// `ClientRouter` (#785) usa o site.
 const PNG = readFileSync(join(import.meta.dirname, 'fixtures/r2-image.png'));
 const HOVER_A = 'https://media.example.r2.dev/hover/card-a.jpg';
 const HOVER_B = 'https://media.example.r2.dev/hover/card-b.jpg';
@@ -129,5 +130,47 @@ test.describe('helpers de espera dos E2E', () => {
     release();
     await waiting;
     expect(await bgPath()).toBe(new URL(HOVER_B).pathname);
+  });
+
+  test('settleRouterNavigation espera a troca da rota, não só a ausência da transição (#785)', async ({
+    page,
+  }) => {
+    await page.goto('/about');
+    await settleRouterNavigation(page, () => page.locator('#home-button').click());
+    await expect(page.locator('body')).toHaveAttribute('data-path', '/');
+
+    // A busca da /about na volta pelo histórico fica presa até o teste soltar: é o servidor lento da
+    // máquina carregada, sem relógio.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requested = false;
+    await page.route(
+      (url) => url.pathname === '/about',
+      async (route) => {
+        requested = true;
+        await held;
+        await route.continue();
+      }
+    );
+
+    // O caminho do `body` no instante em que o helper volta.
+    const settledPath = settleRouterNavigation(page, () => page.goBack()).then(() =>
+      page.locator('body').getAttribute('data-path')
+    );
+    await expect.poll(() => requested).toBe(true);
+    // A URL já é a da /about e o `<html>` ainda não tem `data-astro-transition`: o Astro só o põe
+    // depois da busca. Uma espera só pela ausência dele voltaria aqui, com o `body` da Home.
+    expect(new URL(page.url()).pathname).toBe('/about');
+    await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition');
+    expect(await page.locator('body').getAttribute('data-path')).toBe('/');
+
+    // Dá ao helper a chance de voltar antes da hora; o certo é ele continuar esperando. O prazo só
+    // limita a detecção do defeito: com o helper certo, a soltura vem sempre depois dele.
+    await Promise.race([settledPath, new Promise((resolve) => setTimeout(resolve, 2_000))]);
+    release();
+    expect(await settledPath).toBe('/about');
+    expect(await page.locator('html').getAttribute('data-astro-transition')).toBeNull();
   });
 });

@@ -107,7 +107,7 @@ do canvas de 960 × 960 a 5 quadros por segundo, rasterizada em software no head
 `dist/client/_headers`. Os nomes de `public/` não têm hash, então o cache é moderado: um arquivo
 trocado no mesmo caminho chega a todos em no máximo um dia (mais uma revalidação em segundo
 plano). Arte nova pede nome novo. Hash exigiria tirar os arquivos de `public/` (import pelo
-Astro), e as folhas de estilo e o `site.json` do banco (`/images/og-home-2026-12.jpg`) apontam para
+Astro), e as folhas de estilo e o `site.json` do banco (`/images/og-home-2026-12-15.jpg`) apontam para
 os caminhos fixos; o admin (`sync-brand-assets.mjs`) copia daqui a
 `/fonts/pfpixelscript.woff2` e os favicons. A única exceção ao "nome novo" foi o
 `og-default.jpg`, trocado no mesmo caminho na #546: antes ele saía com `max-age=0`, e o
@@ -161,7 +161,8 @@ About, Contato e 404 não pedem.
 **Imagem de compartilhamento.** `og-default.jpg` era um PNG de 1448 × 1343 (774 KB) com a
 extensão `.jpg`. Virou JPEG de 1200 × 630 (~59 KB): a margem transparente cortada e o resto,
 inteiro, centrado sobre o fundo da Home (`#f2f2f2`), `quality` 85 (mozjpeg). A captura da Home
-(`og-home-2026-12.jpg`, #555) o substituiu, e ele saiu do `public/` na #790.
+(#555) o substituiu, e ele saiu do `public/` na #790; a recaptura da #860
+(`og-home-2026-12-15.jpg`) substituiu a da #555, que saiu na #885.
 
 ## Efeitos depois da primeira pintura (#550)
 

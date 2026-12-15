@@ -90,13 +90,14 @@ describe('cópias menores (#696)', () => {
   it('a peça do Acervo leva o sizes da caixa dela, e o Lightbox continua no original', async () => {
     const item = { ...base, title: 'Flor', date: '2026', ext: 'png' as const };
     const html = await container.renderToString(ArchiveItem, { props: { ...item, copies } });
-    // 4:5 enche a caixa: 35,37% da altura da tela × 4/5.
-    expect(html).toContain('sizes="28.30dvh"');
+    // 4:5 enche a caixa: 35,37% da altura da tela × 4/5. O `vh` é o fallback de quem não tem
+    // `dvh` (#793): sem ele, o navegador descarta o `sizes` e cai em `100vw`.
+    expect(html).toContain('sizes="28.30dvh, 28.30vh"');
     const tall = await container.renderToString(ArchiveItem, {
       props: { ...item, copies, width: 1080, height: 1920 },
     });
     // 9:16 é limitada pela altura da caixa: 35,37% × 9/16.
-    expect(tall).toContain('sizes="19.90dvh"');
+    expect(tall).toContain('sizes="19.90dvh, 19.90vh"');
     const lightbox = [...html.matchAll(/data-archive-[a-z-]+="[^"]*"/g)].map(([attr]) => attr);
     expect(lightbox.some((attr) => attr.includes('flor"'))).toBe(true);
     expect(lightbox.join(' ')).not.toContain('copias');

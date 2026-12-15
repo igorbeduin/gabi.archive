@@ -71,8 +71,11 @@ const pieceWidthPct = aspect < BOX_ASPECT ? (aspect / BOX_ASPECT) * 100 : 100;
 const pieceHeightPct = aspect < BOX_ASPECT ? 100 : (BOX_ASPECT / aspect) * 100;
 // A largura da peça na tela (#696): a caixa é `0.3537` da altura da tela (o `height` do
 // `.archive-item`, abaixo) vezes 4:5, e a imagem ocupa `pieceWidthPct` dela.
+// O `vh` depois do `dvh` é o fallback (#793): um navegador sem `dvh` pula a entrada inválida e
+// fica com a seguinte, em vez de descartar o `sizes` e cair em `100vw` (a cópia maior).
 const BOX_HEIGHT_DVH = 35.37;
-const sizes = `${((BOX_HEIGHT_DVH * BOX_ASPECT * pieceWidthPct) / 100).toFixed(2)}dvh`;
+const pieceHeight = ((BOX_HEIGHT_DVH * BOX_ASPECT * pieceWidthPct) / 100).toFixed(2);
+const sizes = `${pieceHeight}dvh, ${pieceHeight}vh`;
 
 // Etiqueta do Figma: duas linhas, `2026.` / `Zine Soft and Gentle.`; sem ano
 // no banco, só o título (#356).

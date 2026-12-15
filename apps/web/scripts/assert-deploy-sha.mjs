@@ -6,6 +6,9 @@
 // Com `--emergencia` (o `deploy:emergencia`), recusa também quando acha um agente no ambiente: só o
 // dono faz o deploy de emergência (invariante 7). O `upload:beta` não tem essa trava: roda no CI e
 // no caminho 2.3 do `/publicar-lote`, pelo dono.
+// A conta é sempre a do `packages/catalog/src/cloudflare-account.ts` (#834, #836): fora do Actions
+// (na emergência, sempre) o `CLOUDFLARE_ACCOUNT_ID` é obrigatório, porque sem ele o wrangler cai no
+// alias `CF_ACCOUNT_ID` ou na conta do cache dele; e um `CF_ACCOUNT_ID` de outra conta recusa sempre.
 //
 //   DEPLOY_SHA=<sha> node scripts/assert-deploy-sha.mjs [--emergencia]
 import { execFileSync } from 'node:child_process';
@@ -27,15 +30,33 @@ function strayEnvFiles() {
   return readdirSync('.').filter((name) => name.startsWith('.env') && !tracked.has(name));
 }
 
-/** A conta do ambiente contra a do módulo (#834); `null` se está certa. */
+/** Mostra o valor do ambiente só com o formato de um account ID, nunca outra coisa colada ali. */
+const shownAccount = (value) =>
+  /^[0-9a-f]{32}$/.test(value) ? value : 'um valor fora do formato de account ID';
+
+/**
+ * A conta do ambiente contra a do módulo (#834, #836); `null` se está certa. O wrangler escolhe a
+ * conta pelo `CLOUDFLARE_ACCOUNT_ID`, depois pelo alias `CF_ACCOUNT_ID` e por fim pelo cache dele.
+ */
 function accountProblem(env, emergency) {
+  // O alias antigo só vale sem a variável, mas um de outra conta no shell recusa em qualquer modo:
+  // é sinal de ambiente da conta antiga.
+  const alias = env.CF_ACCOUNT_ID;
+  if (alias && alias !== CLOUDFLARE_ACCOUNT_ID) {
+    return `CF_ACCOUNT_ID no ambiente é ${shownAccount(alias)}, não ${CLOUDFLARE_ACCOUNT_ID}, a conta do packages/catalog/src/cloudflare-account.ts; tire-o do ambiente.`;
+  }
   // Vazia conta como ausente (o wrangler também a ignora). O resto vale exato: o wrangler recebe o
   // valor cru e recusa um com espaço, então a trava recusa antes do build.
   const value = env.CLOUDFLARE_ACCOUNT_ID;
   if (!value) {
-    return emergency
-      ? `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}: com o login em mais de uma conta, o wrangler não escolhe sozinho.`
-      : null;
+    // No Actions o `deploy-web.yml` a define pelo secret; fora dele (a máquina do dono), o wrangler
+    // sem ela usaria o alias ou a conta do cache, sem aviso.
+    if (emergency) {
+      return `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}: com o login em mais de uma conta, o wrangler não escolhe sozinho.`;
+    }
+    return env.GITHUB_ACTIONS === 'true'
+      ? null
+      : `defina CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}: fora do Actions, sem ela o wrangler usaria o CF_ACCOUNT_ID ou a conta do cache dele.`;
   }
   if (value === CLOUDFLARE_ACCOUNT_ID) {
     return null;
@@ -43,9 +64,7 @@ function accountProblem(env, emergency) {
   if (value.trim() === CLOUDFLARE_ACCOUNT_ID) {
     return 'CLOUDFLARE_ACCOUNT_ID no ambiente tem espaço ou quebra de linha em volta, que o wrangler recusa; tire-os.';
   }
-  // Só imprime o valor do ambiente com o formato de um account ID, nunca outra coisa colada ali.
-  const shown = /^[0-9a-f]{32}$/.test(value) ? value : 'um valor fora do formato de account ID';
-  return `CLOUDFLARE_ACCOUNT_ID no ambiente é ${shown}, não ${CLOUDFLARE_ACCOUNT_ID}, a conta do packages/catalog/src/cloudflare-account.ts.`;
+  return `CLOUDFLARE_ACCOUNT_ID no ambiente é ${shownAccount(value)}, não ${CLOUDFLARE_ACCOUNT_ID}, a conta do packages/catalog/src/cloudflare-account.ts.`;
 }
 
 function problem(sha, env, emergency) {

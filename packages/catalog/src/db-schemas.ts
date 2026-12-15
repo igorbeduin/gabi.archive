@@ -80,15 +80,16 @@ const AboutJobSchema = z.object({
  * colunas acima do rodapé no pior caso, 1920 × 1080, com os nomes de hoje (medido em 20/11/2026;
  * em telas mais altas que 16:9 cabe mais). O admin desliga o "Adicionar cliente" e recusa o save
  * acima dele; `apps/web/src/lib/about-clients.ts` o reexporta para o E2E que mede o layout.
- * O schema não o impõe: um `site.json` inválido derruba o site inteiro (#475), e a contagem da
- * produção ainda não foi conferida.
+ * O schema também o impõe (#625): a produção tinha 23 clientes na contagem do dono (07/12/2026).
+ * Como um `site.json` inválido derruba o site inteiro (#475), um documento acima dele dá 503 em
+ * todas as páginas e o admin não o abre: o conserto é a Reserva (`docs/deploy/media-database.md`).
  */
 export const ABOUT_CLIENTS_MAX = 42;
 
 /** Texto comum a `/about` e `/contato`. */
 export const AboutContentSchema = z.object({
   manifesto: z.array(AboutBlockSchema),
-  clients: z.array(LocalizedTextSchema),
+  clients: z.array(LocalizedTextSchema).max(ABOUT_CLIENTS_MAX),
   branding: z.array(LocalizedTextSchema),
   trajectory: z.array(AboutJobSchema),
   footer: z.object({

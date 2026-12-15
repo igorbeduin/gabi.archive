@@ -49,9 +49,18 @@ function objectUrl(target: R2Target, key: string): string {
   return `https://api.cloudflare.com/client/v4/accounts/${target.accountId}/r2/buckets/${target.bucket}/objects/${encoded}`;
 }
 
-function run(command: string, args: string[]): Promise<void> {
+/**
+ * Ambiente do `wrangler`: o do processo, com a conta do alvo fixada (#884). Com o login em mais de
+ * uma conta e sem `CLOUDFLARE_ACCOUNT_ID`, o wrangler recusa em modo não interativo; o alvo já sabe
+ * a conta (a do ambiente ou a do módulo), e é ela que vai junto.
+ */
+export function wranglerEnv(target: R2Target): NodeJS.ProcessEnv {
+  return { ...process.env, CLOUDFLARE_ACCOUNT_ID: target.accountId };
+}
+
+function run(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'], shell: false });
+    const proc = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'], shell: false, env });
     let stderr = '';
     proc.stderr.on('data', (chunk) => {
       stderr += String(chunk);
@@ -100,17 +109,21 @@ async function putViaWrangler(
   const file = path.join(dir, path.basename(key) || 'object');
   try {
     await writeFile(file, body);
-    await run('npx', [
-      'wrangler',
-      'r2',
-      'object',
-      'put',
-      `${target.bucket}/${key}`,
-      `--file=${file}`,
-      `--content-type=${contentType}`,
-      `--cache-control=${cacheControl}`,
-      '--remote',
-    ]);
+    await run(
+      'npx',
+      [
+        'wrangler',
+        'r2',
+        'object',
+        'put',
+        `${target.bucket}/${key}`,
+        `--file=${file}`,
+        `--content-type=${contentType}`,
+        `--cache-control=${cacheControl}`,
+        '--remote',
+      ],
+      wranglerEnv(target)
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -140,7 +153,11 @@ export async function deleteObject(target: R2Target, key: string): Promise<void>
     }
     return;
   }
-  await run('npx', ['wrangler', 'r2', 'object', 'delete', `${target.bucket}/${key}`, '--remote']);
+  await run(
+    'npx',
+    ['wrangler', 'r2', 'object', 'delete', `${target.bucket}/${key}`, '--remote'],
+    wranglerEnv(target)
+  );
 }
 
 /** Runs `worker` over `items` with bounded concurrency, reporting progress. */

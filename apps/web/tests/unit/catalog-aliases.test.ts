@@ -62,3 +62,31 @@ describe('catalogAliases', () => {
     expect(() => catalogAliases(exports, DIR)).toThrow(message);
   });
 });
+
+/**
+ * O `paths` do tsconfig do site e o `exports` do pacote são o mesmo mapa (#793): o typecheck aceita
+ * exatamente os subpaths que o Vite resolve (`catalogAliases`). Um curinga (`@gabi/catalog/*`)
+ * deixava o `./ingest`, em `src/ingest/index.ts`, fora do typecheck, e aceitava subpath que o
+ * build não acha.
+ */
+describe('paths do @gabi/catalog no tsconfig do site', () => {
+  const web = path.resolve(__dirname, '../..');
+  const catalog = path.resolve(web, '../../packages/catalog');
+
+  it('tem uma entrada por export, para o mesmo arquivo, e nenhuma a mais', () => {
+    const { exports } = JSON.parse(readFileSync(path.join(catalog, 'package.json'), 'utf8'));
+    const tsconfig = JSON.parse(readFileSync(path.join(web, 'tsconfig.json'), 'utf8'));
+    const fromTsconfig = Object.fromEntries(
+      Object.entries(tsconfig.compilerOptions.paths as Record<string, string[]>)
+        .filter(([alias]) => alias === '@gabi/catalog' || alias.startsWith('@gabi/catalog/'))
+        .map(([alias, targets]) => [alias, targets.map((target) => path.resolve(web, target))])
+    );
+    const fromExports = Object.fromEntries(
+      Object.entries(exports as Record<string, string>).map(([subpath, file]) => [
+        `@gabi/catalog${subpath.slice(1)}`,
+        [path.resolve(catalog, file)],
+      ])
+    );
+    expect(fromTsconfig).toEqual(fromExports);
+  });
+});

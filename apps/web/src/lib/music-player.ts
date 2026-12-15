@@ -104,6 +104,8 @@ export function mountMusicPlayer(root: HTMLElement): void {
   // `hidden` também quer dizer "ainda sem decisão", até o `start()` chamar o `setState`.
   let state: MusicPlayerState = 'hidden';
   let failures = 0;
+  /** Quantas faixas o `load` já pôs no áudio: um `play()` de uma faixa trocada não decide nada. */
+  let loads = 0;
   /** Paused by a Showcase video with sound; resumes when that video stops. */
   let duckedBy: HTMLVideoElement | null = null;
 
@@ -125,25 +127,35 @@ export function mountMusicPlayer(root: HTMLElement): void {
   }
 
   function load(track: MusicTrack) {
+    loads += 1;
     audio.src = resolveMediaUrl(track.key);
     audio.loop = manifest?.mode === 'single';
     button.title = track.artist ? `${track.title} — ${track.artist}` : track.title;
   }
 
   async function play(): Promise<boolean> {
+    const loaded = loads;
     try {
       await audio.play();
       failures = 0;
       setState('playing');
       return true;
     } catch (err) {
+      // A faixa falhou (`NotSupportedError`) ou já foi trocada: quem decide é o listener `error`,
+      // que avança e toca a próxima. A ordem entre ele e este `catch` muda de navegador para
+      // navegador (#793): no Chrome o `error` roda antes e troca a faixa, e a rejeição deste
+      // `play()` (`NotSupportedError` ou `AbortError`) chega depois; na ordem inversa, o `paused`
+      // daqui segurava a faixa 2.
+      if (loaded !== loads || (err instanceof DOMException && err.name === 'NotSupportedError')) {
+        return false;
+      }
       if (err instanceof DOMException && err.name === 'NotAllowedError') {
         setState('waiting');
         armGesture();
       } else if (root.dataset.state === 'pending') {
-        // Outra falha antes da 1ª decisão (`AbortError`, ou a de uma faixa que o `error` do áudio
-        // já trata): a playlist existe, então o controle aparece pausado, para o visitante tentar
-        // de novo, em vez de deixar o lugar reservado vazio para sempre (#581).
+        // Outra falha antes da 1ª decisão (um `AbortError` da mesma faixa): a playlist existe,
+        // então o controle aparece pausado, para o visitante tentar de novo, em vez de deixar o
+        // lugar reservado vazio para sempre (#581).
         setState('paused');
       }
       return false;

@@ -84,6 +84,21 @@ describe('limites da regra (#770)', () => {
     }
   });
 
+  it('o tamanho das pequenas vai de 1 px (#848): 1 vale, abaixo de 1 é recusado', () => {
+    expect(SPARKLES_LIMITS.radiusMin).toBe(1);
+    expect(sparklesError(valid({ radius: 1 }))).toBeNull();
+    for (const radius of [0.5, 0.99, 0]) {
+      expect(sparklesError(valid({ radius }))).toBe(
+        'Brilhinhos: o tamanho das pequenas precisa ficar entre 1 e 10 px.'
+      );
+    }
+    // O site lê do `data-sparkles` e desenha com raio base 1: cada pequena entre 1 e 2 px.
+    const tiny = sparklesFromAttribute(JSON.stringify(valid({ radius: 1, mix: false })));
+    expect(tiny.radius).toBe(1);
+    expect(sparkleRadius(tiny, 1, () => 0)).toBe(1);
+    expect(sparkleRadius(tiny, 2, () => 0.999_999)).toBeLessThan(2);
+  });
+
   it('com a mistura desligada, a frequência e o fator não bloqueiam e voltam ao padrão', () => {
     for (const off of [
       valid({ mix: false, mixEvery: 1, mixScale: 9 }),
@@ -103,7 +118,7 @@ describe('limites da regra (#770)', () => {
 
   it('recusa o que sai dos limites, com a mensagem do campo', () => {
     const cases: [unknown, RegExp][] = [
-      [valid({ radius: 1.99 }), /tamanho/],
+      [valid({ radius: 0.99 }), /tamanho/],
       [valid({ radius: 10.5 }), /tamanho/],
       [valid({ radius: Number.NaN }), /tamanho/],
       [valid({ mixEvery: 1 }), /Uma grande a cada/],

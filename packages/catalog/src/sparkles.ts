@@ -19,7 +19,7 @@ export const SPARKLES_LIMITS = {
   /** Cores da lista: de 1 a 6. */
   colorsMax: 6,
   /** Raio base das estrelas pequenas (px): cada uma sai com raio entre o base e o dobro dele. */
-  radiusMin: 2,
+  radiusMin: 1,
   radiusMax: 10,
   /** Mistura de tamanhos: 1 estrela grande a cada N (inteiro). */
   mixEveryMin: 2,
@@ -43,7 +43,7 @@ export type Sparkles = {
   colors?: string[];
   /** Pinta cada estrela num gradiente diagonal pelas cores, com o brilho branco (o "Prata"). */
   gradient: boolean;
-  /** Raio base das pequenas (px), de 2 a 10: cada uma tem raio entre `radius` e `2 × radius`. */
+  /** Raio base das pequenas (px), de 1 a 10 (#848): cada uma tem raio entre `radius` e `2 × radius`. */
   radius: number;
   /** Mistura de tamanhos ligada. */
   mix: boolean;

@@ -106,7 +106,7 @@ describe('seção Brilhinhos (#770)', () => {
   it('o save é recusado fora da regra, com a mensagem; a prévia guarda a última válida', () => {
     const config = fixture();
     applySparklesInput(config, input({ 'data-sparkles-field': 'radius' }, '12'), ABOUT);
-    const message = 'Brilhinhos: o tamanho das pequenas precisa ficar entre 2 e 10 px.';
+    const message = 'Brilhinhos: o tamanho das pequenas precisa ficar entre 1 e 10 px.';
     expect(sparklesBlocker(config)).toBe(message);
     expect(siteSaveBlocker(config)).toBe(message);
     expect(previewSparkles(config)).toBeNull();

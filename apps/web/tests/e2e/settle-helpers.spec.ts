@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hoverUntilMediaLoaded } from './fixtures/directory';
-import {
-  armAttributePulse,
-  gotoAndSettle,
-  settleRouterNavigation,
-  settleScrollTweens,
-} from './fixtures/settle';
+import { armAttributePulse, settleRouterNavigation, settleScrollTweens } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 // Os helpers de espera dos E2E (#329), numa página mínima, sem servidor nem banco; o da navegação do
@@ -140,7 +135,7 @@ test.describe('helpers de espera dos E2E', () => {
   test('settleRouterNavigation espera a troca da rota, não só a ausência da transição (#785)', async ({
     page,
   }) => {
-    await gotoAndSettle(page, '/about');
+    await page.goto('/about');
     await settleRouterNavigation(page, () => page.locator('#home-button').click());
     await expect(page.locator('body')).toHaveAttribute('data-path', '/');
 

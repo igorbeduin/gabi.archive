@@ -107,7 +107,8 @@ const NAVIGATION_TIMEOUT = 15_000;
  * A URL e o `body` mudam no swap, mas o `astro:page-load` só sai depois de o Astro rodar os scripts
  * da página nova, e o `syncWithRoute` do menu da flor fecha o menu nele. Um clique na flor entre o
  * swap e o `astro:page-load` abre um menu que o evento fecha logo depois; com a máquina carregada,
- * esse intervalo cresce (#750). Devolve a função que espera o evento.
+ * esse intervalo cresce (#750). Devolve a função que espera o evento. Chame com a página assentada:
+ * a marca é uma só, e o `astro:page-load` de uma navegação anterior ainda pendente a levantaria.
  */
 export async function armPageLoad(page: Page) {
   await page.evaluate(() => {
@@ -150,29 +151,6 @@ export async function settleRouterNavigation(page: Page, navigate: () => Promise
   await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/, {
     timeout: NAVIGATION_TIMEOUT,
   });
-}
-
-/**
- * Abre `path` com `page.goto` e espera o `astro:page-load` da primeira carga (#785): o script
- * persistido do menu (`NavMenu`) e os das páginas rodam nele. O ouvinte entra por `addInitScript`,
- * antes de qualquer script da página, para não perder o evento.
- */
-export async function gotoAndSettle(page: Page, path: string) {
-  await page.addInitScript(() => {
-    document.addEventListener(
-      'astro:page-load',
-      () => {
-        (window as unknown as { __initialPageLoad?: boolean }).__initialPageLoad = true;
-      },
-      { once: true }
-    );
-  });
-  await page.goto(path);
-  await page.waitForFunction(
-    () => (window as unknown as { __initialPageLoad?: boolean }).__initialPageLoad === true,
-    undefined,
-    { timeout: NAVIGATION_TIMEOUT }
-  );
 }
 
 /** Espera a troca de estado da Home acabar (#705): o `data-home-switching` sai no fim dela. */

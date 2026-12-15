@@ -1,4 +1,4 @@
-import { gotoAndSettle, settleRouterNavigation } from './fixtures/settle';
+import { settleRouterNavigation } from './fixtures/settle';
 import { expect, test } from './fixtures/test';
 
 /**
@@ -39,7 +39,7 @@ test.describe('Home Debug toggle visibility', () => {
   });
 
   test('?debug=1 via View Transition keeps the router history usable', async ({ page }) => {
-    await gotoAndSettle(page, '/about');
+    await page.goto('/about');
     // Marca que só sobrevive se não houver reload completo.
     await page.evaluate(() => {
       (window as unknown as { __noReload?: boolean }).__noReload = true;

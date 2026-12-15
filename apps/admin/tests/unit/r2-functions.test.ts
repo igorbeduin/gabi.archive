@@ -1442,12 +1442,15 @@ describe('PUT site.json confere os limites de layout do admin (#636)', () => {
     return site;
   };
 
-  it(`clientes: ${ABOUT_CLIENTS_MAX} grava; ${ABOUT_CLIENTS_MAX + 1} é recusado pelo schema (#625)`, async () => {
+  it(`clientes: ${ABOUT_CLIENTS_MAX} grava; ${ABOUT_CLIENTS_MAX + 1} é recusado com a frase do admin (#596, #625)`, async () => {
     assert.equal((await putSite(withClients(ABOUT_CLIENTS_MAX))).status, 200);
     const refused = await putSite(withClients(ABOUT_CLIENTS_MAX + 1));
     assert.equal(refused.status, 400);
     assert.equal(refused.stored, false);
-    assert.match(String(refused.error), /too_big/);
+    assert.equal(
+      refused.error,
+      `No máximo ${ABOUT_CLIENTS_MAX} clientes: mais que isso não cabe na página Sobre.`
+    );
   });
 
   it(`contatos: ${CONTACT_LINKS_MAX} grava; ${CONTACT_LINKS_MAX + 1} é recusado`, async () => {

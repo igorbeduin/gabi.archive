@@ -12,7 +12,8 @@ import { storedText } from './board-ui';
  * Limites de layout do `site.json` (#596, #630, #714): uma checagem só, usada pela tela "Sobre e
  * contato" antes do save (`siteSaveBlocker`) e pela Function do PUT (#636), para uma aba antiga do
  * admin não gravar fora do layout. Os números são do `@gabi/catalog`; o schema de leitura não os
- * impõe, porque um `site.json` inválido derruba o site inteiro (#475).
+ * impõe, porque um `site.json` inválido derruba o site inteiro (#475), salvo o máximo de clientes,
+ * que ele impõe desde a #625 (contando também as linhas vazias, que a tela tira antes do save).
  */
 
 export const INSTAGRAM_FIELDS = ['instagram', 'studioInstagram', 'archiveInstagram'] as const;

@@ -10,7 +10,7 @@ import {
   type Sparkles,
   sparklesError,
 } from '@gabi/catalog';
-import { escapeHtml, removeButton, syncColorPair } from './board-ui';
+import { copyHexButton, escapeHtml, removeButton, syncColorPair } from './board-ui';
 
 /**
  * Seção "Brilhinhos" do `/admin/site` (#770): as cores e os tamanhos do rastro do cursor e das
@@ -102,7 +102,7 @@ export function sparklesSummary(sparkles: Sparkles): { text: string; invalid: bo
   };
 }
 
-/** Uma cor da lista: seletor, hex e "Tirar". Sem a lista, a linha da cor do About (padrão). */
+/** Uma cor da lista: seletor, hex, "Copiar" (a cor em vigor, #849) e "Tirar". Sem a lista, a linha da cor do About (padrão). */
 function colorRow(color: string | undefined, index: number, fallback: string, count: number) {
   const shown = isHexColor(color) ? color : fallback;
   const label = `Cor ${index + 1} dos brilhinhos`;
@@ -113,7 +113,7 @@ function colorRow(color: string | undefined, index: number, fallback: string, co
           `Tirar a cor ${index + 1}`
         )
       : '';
-  return `<div class="sparkles__color" data-sparkles-color-row="${index}"><span class="sparkles__swatch" style="background-color: ${shown}" aria-hidden="true"></span><label class="edit-form__label site-colors__picker"><span>${label}</span><input type="color" data-sparkles-color="${index}" value="${shown}" /></label><label class="edit-form__label"><span>Hex da cor ${index + 1}</span><input type="text" data-sparkles-color="${index}" value="${escapeHtml(color ?? '')}" placeholder="${shown}" maxlength="7" spellcheck="false" autocomplete="off"${color !== undefined && !isHexColor(color) ? ' aria-invalid="true"' : ''} /></label>${remove}</div>`;
+  return `<div class="sparkles__color" data-sparkles-color-row="${index}"><span class="sparkles__swatch" style="background-color: ${shown}" aria-hidden="true"></span><label class="edit-form__label site-colors__picker"><span>${label}</span><input type="color" data-sparkles-color="${index}" value="${shown}" /></label><label class="edit-form__label"><span>Hex da cor ${index + 1}</span><input type="text" data-sparkles-color="${index}" value="${escapeHtml(color ?? '')}" placeholder="${shown}" maxlength="7" spellcheck="false" autocomplete="off"${color !== undefined && !isHexColor(color) ? ' aria-invalid="true"' : ''} /></label>${copyHexButton(shown, `da cor ${index + 1} dos brilhinhos`)}${remove}</div>`;
 }
 
 /** Um campo de número com os limites da regra (no rótulo e nos atributos). */

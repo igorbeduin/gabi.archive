@@ -42,9 +42,48 @@ export function removeButton(attrs: string, label: string): string {
 }
 
 /**
+ * Botão "Copiar" de uma cor (#849): copia `hex` (sempre um hex validado, a cor em vigor) para a área
+ * de transferência; quem copia é `copyHex`. `of` completa o nome acessível ("de “About me”"), em
+ * texto puro (escapado aqui). O nome começa com o texto visível, "Copiar" (WCAG 2.5.3).
+ */
+export function copyHexButton(hex: string, of: string): string {
+  return `<button type="button" class="board__btn" data-action="copy-hex" data-hex="${hex}" aria-label="${escapeHtml(`Copiar o hex ${of}`)}">Copiar</button>`;
+}
+
+/** Mensagem do toast depois de copiar (#849), com o hex copiado. */
+export function copiedHexMessage(hex: string): string {
+  return `Copiado: ${hex}`;
+}
+
+/** Mensagem do toast quando o navegador não deixa copiar (#849): o hex fica à vista. */
+export function copyHexFailedMessage(hex: string): string {
+  return `Não deu para copiar. O hex é ${hex}.`;
+}
+
+/**
+ * Copia o hex do botão "Copiar" (`copyHexButton`) e avisa no toast (e na região viva dele). `false`
+ * quando o botão não é de copiar.
+ */
+export function copyHex(root: HTMLElement, button: HTMLElement): boolean {
+  const hex = button.dataset.hex;
+  if (button.dataset.action !== 'copy-hex' || hex === undefined) {
+    return false;
+  }
+  const done = () => showToast(root, copiedHexMessage(hex), 'success');
+  const failed = () => showToast(root, copyHexFailedMessage(hex), 'error', 5000);
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(hex).then(done, failed);
+  } else {
+    failed();
+  }
+  return true;
+}
+
+/**
  * O seletor (`type="color"`) e o hex (`type="text"`) de uma cor dentro de `row`: o seletor e o
  * exemplo do hex mostram `shown`, o hex recebe `typed` e o `aria-invalid`. `source`, o campo editado,
  * não é reescrito (o cursor não pula); sem `source` (a mudança veio de fora), o hex não é reescrito.
+ * O "Copiar" da linha (#849) passa a copiar `shown`.
  */
 export function syncColorPair(
   row: Element | null | undefined,
@@ -53,6 +92,7 @@ export function syncColorPair(
   invalid: boolean,
   source: HTMLInputElement | null
 ): void {
+  row?.querySelector('[data-action="copy-hex"]')?.setAttribute('data-hex', shown);
   for (const input of row?.querySelectorAll('input') ?? []) {
     if (input.type === 'color' && input !== source) {
       input.value = shown;

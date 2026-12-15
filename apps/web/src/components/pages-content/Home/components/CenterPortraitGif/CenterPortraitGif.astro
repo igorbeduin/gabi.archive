@@ -13,80 +13,67 @@
  * A conta nunca subestima a peça. Em 1280 × 657 dá ~534 px (baixa o de 960 em DPR 1). O
  * `home-image-sizes.test.ts` (#481) refaz a conta da largura da peça
  * (SCSS), da escala do `main` e das seções padrão e falha se este `sizes` ficar abaixo dela.
- * Composes ScrollObserver + GifPlayback internally. Home wraps only with
- * CollageEditable id=`main`.
+ *
+ * O retrato toca sempre, em loop, como a flor da polaroid (#845; antes só tocava enquanto havia
+ * scroll): o `bindGifAutoplay` começa a decodificar depois do `load` da página, num momento
+ * ocioso, com o poster visível até o primeiro quadro. Com `prefers-reduced-motion: reduce` fica
+ * parado no poster, e pausa enquanto a aba está oculta.
+ *
+ * Usa o GifPlayback por dentro. Home envolve com CollageEditable id=`main`.
  */
 import GifPlayback from '../../../../ui/GifPlayback/GifPlayback.astro';
-import ScrollObserver from '../../../../ui/ScrollObserver/ScrollObserver.astro';
 import { homeImageSizes } from '../HomeSection/home-fit';
 ---
 
-<ScrollObserver>
-  <GifPlayback playing={false}>
-    <img
-      src="/images/gabi-poster.webp"
-      srcset="/images/gabi-poster-480.webp 480w, /images/gabi-poster.webp 960w"
-      sizes={homeImageSizes(869.42)}
-      data-gif-src="/images/gabi.webp"
-      alt="Gabi"
-      fetchpriority="high"
-      loading="eager"
-      draggable="false"
-      data-home-center-portrait
-      width="960"
-      height="960"
-    />
-  </GifPlayback>
-</ScrollObserver>
+<GifPlayback playing={false}>
+  <img
+    src="/images/gabi-poster.webp"
+    srcset="/images/gabi-poster-480.webp 480w, /images/gabi-poster.webp 960w"
+    sizes={homeImageSizes(869.42)}
+    data-gif-src="/images/gabi.webp"
+    alt="Gabi"
+    fetchpriority="high"
+    loading="eager"
+    draggable="false"
+    data-home-center-portrait
+    width="960"
+    height="960"
+  />
+</GifPlayback>
 
 <script>
-  import { GIF_PLAYBACK_EVENTS } from '../../../../ui/GifPlayback/gif-playback';
-  import { SCROLL_OBSERVER_EVENTS } from '../../../../ui/ScrollObserver/scroll-observer';
+  import { bindGifAutoplay } from '../../../../ui/GifPlayback/gif-autoplay';
 
-  let disposeCenterPortraitScroll: (() => void) | undefined;
+  let disposeCenterPortraitLoop: (() => void) | undefined;
 
-  function setGifPlaying(host: HTMLElement, playing: boolean) {
-    host.dispatchEvent(
-      new CustomEvent(GIF_PLAYBACK_EVENTS.set, {
-        detail: { playing },
-      })
-    );
-  }
+  function initCenterPortraitLoop() {
+    disposeCenterPortraitLoop?.();
 
-  function initCenterPortraitScroll() {
-    disposeCenterPortraitScroll?.();
+    const playback = document
+      .querySelector<HTMLElement>('[data-home-center-portrait]')
+      ?.closest<HTMLElement>('[data-gif-playback]');
 
-    const img = document.querySelector<HTMLElement>('[data-home-center-portrait]');
-    const observer = img?.closest<HTMLElement>('[data-scroll-observer]');
-    const playback = img?.closest<HTMLElement>('[data-gif-playback]');
-
-    if (!img || !observer || !playback) {
-      disposeCenterPortraitScroll = undefined;
+    if (!playback) {
+      disposeCenterPortraitLoop = undefined;
       return;
     }
 
-    const onScroll = () => setGifPlaying(playback, true);
-    const onIdle = () => setGifPlaying(playback, false);
-
-    observer.addEventListener(SCROLL_OBSERVER_EVENTS.scroll, onScroll);
-    observer.addEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
-
+    const unbind = bindGifAutoplay(playback);
     const cleanup = () => {
-      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.scroll, onScroll);
-      observer.removeEventListener(SCROLL_OBSERVER_EVENTS.idle, onIdle);
+      unbind();
       document.removeEventListener('astro:before-swap', cleanup);
-      if (disposeCenterPortraitScroll === cleanup) {
-        disposeCenterPortraitScroll = undefined;
+      if (disposeCenterPortraitLoop === cleanup) {
+        disposeCenterPortraitLoop = undefined;
       }
     };
 
-    disposeCenterPortraitScroll = cleanup;
+    disposeCenterPortraitLoop = cleanup;
     document.addEventListener('astro:before-swap', cleanup);
   }
 
   const tryInit = () => {
     if (!document.getElementById('home-container')) return;
-    initCenterPortraitScroll();
+    initCenterPortraitLoop();
   };
 
   document.addEventListener('astro:page-load', tryInit);

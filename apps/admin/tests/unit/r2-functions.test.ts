@@ -1226,10 +1226,12 @@ describe('save from a stale tab (#93)', () => {
     const cases: [unknown, number, string?][] = [
       [ok, 200],
       [{ ...ok, colors: ['#F7F9FB', '#b9c0c9', '#6e7681'], gradient: true }, 200],
+      // O mínimo é 1 px desde a #848.
+      [{ ...ok, radius: 1 }, 200],
       [
-        { ...ok, radius: 1 },
+        { ...ok, radius: 0.5 },
         400,
-        'Brilhinhos: o tamanho das pequenas precisa ficar entre 2 e 10 px.',
+        'Brilhinhos: o tamanho das pequenas precisa ficar entre 1 e 10 px.',
       ],
       [{ ...ok, radius: 11 }, 400],
       [{ ...ok, mixEvery: 1 }, 400],
@@ -1303,7 +1305,7 @@ describe('save from a stale tab (#93)', () => {
     assert.equal(store.size, 0);
     assert.equal(
       (await readJson(res)).error,
-      'A cor de “Branding” tem contraste abaixo de 4,5:1 com a letra preta. Brilhinhos: o tamanho das pequenas precisa ficar entre 2 e 10 px.'
+      'A cor de “Branding” tem contraste abaixo de 4,5:1 com a letra preta. Brilhinhos: o tamanho das pequenas precisa ficar entre 1 e 10 px.'
     );
   });
 

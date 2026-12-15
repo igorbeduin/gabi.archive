@@ -215,4 +215,33 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
       mixScale: 3,
     });
   });
+
+  test('aceita o tamanho de 1 px e salva; abaixo de 1 recusa com a mensagem (#848)', async ({
+    page,
+  }) => {
+    const puts = await mockSiteApi(page, site);
+    await page.goto('/admin/site');
+    const card = page.locator('section[data-section="sparkles"]');
+    const size = card.getByLabel(/Tamanho das pequenas/);
+    await expect(size).toHaveAttribute('min', '1');
+    await expect(card.getByText('Tamanho das pequenas (px), de 1 a 10')).toBeVisible();
+
+    // Abaixo de 1: o resumo avisa e o save é recusado com a mesma mensagem da Function.
+    await size.fill('0.5');
+    const message = 'Brilhinhos: o tamanho das pequenas precisa ficar entre 1 e 10 px.';
+    await expect(card.locator('[data-sparkles-summary]')).toHaveText(message);
+    const save = page.locator('[data-action="save"]');
+    await save.click();
+    await expect(page.locator('[data-toast]')).toContainText(message);
+    expect(puts).toHaveLength(0);
+
+    await size.fill('1');
+    await expect(card.locator('[data-sparkles-summary]')).toHaveText(
+      'Pequenas de 1 a 2 px; a cada 4 estrelas, a 4ª sai 2,5× maior (2,5 a 5 px).'
+    );
+    await save.click();
+    await expect(page.locator('[data-toast]')).toContainText('Salvo no R2');
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.sparkles).toEqual({ ...DEFAULT_SPARKLES, radius: 1 });
+  });
 });

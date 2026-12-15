@@ -23,6 +23,8 @@ import {
 } from '@gabi/catalog';
 import { AdminApiError, type BaseVersion, fetchSiteConfigFromR2, putSiteConfig } from './admin-api';
 import {
+  copyHex,
+  copyHexButton,
   escapeHtml,
   localizedInputs,
   localizedTextareas,
@@ -632,7 +634,7 @@ function trayPalette(config: SiteConfig): string {
 
 /**
  * Uma cor (#748): a amostra (o rótulo em preto sobre a cor; na bandeja, só a cor), o seletor, o
- * hex, a explicação com o contraste e "Usar o padrão". Toda cor que entra em `style` é hex validado
+ * hex, "Copiar" (a cor em vigor, #849), a explicação com o contraste e "Usar o padrão". Toda cor que entra em `style` é hex validado
  * (`siteColorOf`); o texto digitado vai escapado.
  */
 function colorItem(config: SiteConfig, field: ColorField): string {
@@ -651,6 +653,7 @@ function colorItem(config: SiteConfig, field: ColorField): string {
         <label class="edit-form__label"><span>Hex de “${label}”</span>
           <input type="text" data-site-color="${field}" value="${escapeHtml(stored ?? '')}" placeholder="${color}" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="${hintId}"${invalid} />
         </label>
+        ${copyHexButton(color, `de “${COLOR_LABELS[field]}”`)}
         <button type="button" class="board__btn" data-action="color-default" data-color="${field}"${stored === undefined ? ' disabled' : ''}>Usar o padrão</button>
         <p class="edit-form__hint site-colors__hint" id="${hintId}" data-site-color-hint="${field}">${escapeHtml(hint.text)}</p>
         ${tray ? trayPalette(config) : ''}
@@ -1162,6 +1165,10 @@ export async function mountSiteBoard(root: HTMLElement): Promise<void> {
     }
     if (action === 'save') {
       void save();
+      return;
+    }
+    // "Copiar" das cores do menu e dos brilhinhos (#849): só lê, não muda o documento.
+    if (copyHex(root, target)) {
       return;
     }
     if (!config) {

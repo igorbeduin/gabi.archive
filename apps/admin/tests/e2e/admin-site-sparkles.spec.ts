@@ -97,10 +97,10 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
     expect(await samplePixel(sample, 8, 6)).toBe(ABOUT);
 
     // Cor nova pelo hex: a amostra acompanha na hora.
-    const hex = card.getByLabel('Hex da cor 1');
+    const hex = card.getByLabel('Hex da cor 1', { exact: true });
     await hex.fill('#4A7FD0');
     await expect.poll(() => samplePixel(sample, 1)).toBe('#4a7fd0');
-    await expect(card.getByLabel('Cor 1 dos brilhinhos')).toHaveValue('#4a7fd0');
+    await expect(card.getByLabel('Cor 1 dos brilhinhos', { exact: true })).toHaveValue('#4a7fd0');
 
     // Tamanho maior: a pequena passa a ter cor a 5 px do centro (raio 9; antes, 4,5).
     expect(await samplePixel(sample, 3, 5)).toBeNull();
@@ -164,8 +164,8 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
     const puts = await mockSiteApi(page, stored);
     await page.goto('/admin/site');
     const card = page.locator('section[data-section="sparkles"]');
-    await expect(card.getByLabel('Hex da cor 1')).toHaveValue('#a8d8ea');
-    await expect(card.getByLabel('Hex da cor 2')).toHaveValue('#4a7fd0');
+    await expect(card.getByLabel('Hex da cor 1', { exact: true })).toHaveValue('#a8d8ea');
+    await expect(card.getByLabel('Hex da cor 2', { exact: true })).toHaveValue('#4a7fd0');
     await expect(card.getByLabel('Misturar tamanhos')).not.toBeChecked();
     await expect(card.getByLabel(/Uma grande a cada/)).toBeDisabled();
     // A amostra passa pelas cores em sequência.
@@ -186,13 +186,15 @@ test.describe('Brilhinhos em /admin/site (#770)', () => {
       'aria-pressed',
       'true'
     );
-    await expect(card.getByLabel('Hex da cor 3')).toHaveValue(SILVER_SPARKLE_COLORS[2] as string);
+    await expect(card.getByLabel('Hex da cor 3', { exact: true })).toHaveValue(
+      SILVER_SPARKLE_COLORS[2] as string
+    );
     await expect(card.getByLabel(/Gradiente/)).toBeChecked();
     // Editar uma cor do Prata tira o Prata de pressionado, sem redesenhar; voltar a cor o devolve.
     const silver = card.getByRole('button', { name: 'Prata' });
-    await card.getByLabel('Hex da cor 1').fill('#000000');
+    await card.getByLabel('Hex da cor 1', { exact: true }).fill('#000000');
     await expect(silver).toHaveAttribute('aria-pressed', 'false');
-    await card.getByLabel('Hex da cor 1').fill(SILVER_SPARKLE_COLORS[0] as string);
+    await card.getByLabel('Hex da cor 1', { exact: true }).fill(SILVER_SPARKLE_COLORS[0] as string);
     await expect(silver).toHaveAttribute('aria-pressed', 'true');
 
     // Fora da regra: o resumo avisa e o save é recusado com a mesma mensagem da Function.

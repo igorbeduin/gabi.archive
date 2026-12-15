@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  copiedHexMessage,
+  copyHexButton,
+  copyHexFailedMessage,
   countMarkup,
   EN_FALLBACK_HINT,
   escapeHtml,
@@ -61,5 +64,21 @@ describe('localizedInputs', () => {
 
     expect(html).toContain('data-field="title" value="Cartaz &quot;A&quot;"');
     expect(html).toContain(`data-field="title-en" value="" placeholder="${EN_FALLBACK_HINT}"`);
+  });
+});
+
+describe('copiar o hex de uma cor (#849)', () => {
+  it('o botão leva o hex e o nome acessível começa com o texto visível, escapado', () => {
+    expect(copyHexButton('#e1a8d6', 'de “About me”')).toBe(
+      '<button type="button" class="board__btn" data-action="copy-hex" data-hex="#e1a8d6" aria-label="Copiar o hex de “About me”">Copiar</button>'
+    );
+    expect(copyHexButton('#e1a8d6', HOSTILE)).toContain(
+      `aria-label="Copiar o hex ${HOSTILE_ESCAPED}"`
+    );
+  });
+
+  it('o aviso diz o hex copiado, ou o mostra quando não deu para copiar', () => {
+    expect(copiedHexMessage('#e1a8d6')).toBe('Copiado: #e1a8d6');
+    expect(copyHexFailedMessage('#e1a8d6')).toBe('Não deu para copiar. O hex é #e1a8d6.');
   });
 });

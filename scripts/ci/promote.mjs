@@ -198,18 +198,70 @@ export function nextProdTag(tags, today) {
   return `prod/${today}-${Math.max(0, ...numbers) + 1}`;
 }
 
-/** `wrangler.jsonc` sem as linhas de comentário; `null` se não der para ler (falha fechada). */
+/** Fim de uma string JSON aberta em `start` (o índice depois da aspa que a fecha). */
+function stringEnd(text, start) {
+  let i = start + 1;
+  while (i < text.length && text[i] !== '"') {
+    i += text[i] === '\\' ? 2 : 1;
+  }
+  return i + 1;
+}
+
+/** Fim de um comentário de JSONC em `start`, ou `start` se ali não começa comentário. */
+function commentEnd(text, start) {
+  const pair = text.slice(start, start + 2);
+  if (pair === '//') {
+    const end = text.indexOf('\n', start);
+    return end < 0 ? text.length : end;
+  }
+  if (pair === '/*') {
+    const end = text.indexOf('*/', start + 2);
+    // Comentário de bloco sem fim: o resto fica como está e o `JSON.parse` recusa (falha fechada).
+    return end < 0 ? start : end + 2;
+  }
+  return start;
+}
+
+/** Percorre `text` fora das strings: `skip(text, i)` diz onde retomar, ou `i` para manter. */
+function filterOutsideStrings(text, skip) {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '"') {
+      const end = stringEnd(text, i);
+      out += text.slice(i, end);
+      i = end;
+      continue;
+    }
+    const next = skip(text, i);
+    if (next > i) {
+      i = next;
+      continue;
+    }
+    out += text[i];
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * JSONC → JSON (#586): tira os comentários de linha e de bloco em qualquer ponto da linha, fora das
+ * strings, e depois as vírgulas finais antes de `}` ou `]`. O resto do texto não muda.
+ */
+export function stripJsonc(text) {
+  const plain = filterOutsideStrings(text, commentEnd);
+  return filterOutsideStrings(plain, (t, i) =>
+    t[i] === ',' && /^\s*[}\]]/.test(t.slice(i + 1)) ? i + 1 : i
+  );
+}
+
+/** `wrangler.jsonc` lido como JSONC; `null` se não der para ler (falha fechada). */
 export function parseWranglerConfig(text) {
   if (typeof text !== 'string') {
     return null;
   }
   try {
-    return JSON.parse(
-      text
-        .split('\n')
-        .filter((line) => !/^\s*\/\//.test(line))
-        .join('\n')
-    );
+    return JSON.parse(stripJsonc(text));
   } catch {
     return null;
   }

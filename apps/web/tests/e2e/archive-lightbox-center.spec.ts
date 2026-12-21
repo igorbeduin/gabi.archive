@@ -408,18 +408,29 @@ for (const viewport of [
 
 for (const viewport of [
   { width: 768, height: 1024 },
+  { width: 390, height: 844 },
   { width: 375, height: 667 },
 ]) {
-  test.describe(`"x" no canto da imagem em ${viewport.width} × ${viewport.height} (#480)`, () => {
+  test.describe(`Lightbox mobile alinhado com legenda no topo em ${viewport.width} × ${viewport.height} (#890)`, () => {
     test.use({ viewport });
 
-    test('abaixo do desktop o "x" fica no canto superior direito da imagem', async ({ page }) => {
+    test('faixa rosa no topo com "x" no canto, barra alinhada e margens simétricas', async ({
+      page,
+    }) => {
       await page.goto('/archive');
       const m = await measure(page, WITH_EXTRA);
-      expect(Math.abs(m.close.right - m.img.right)).toBeLessThanOrEqual(1);
-      expect(Math.abs(m.close.top - m.img.top)).toBeLessThanOrEqual(1);
-      // A caixa rosa fica abaixo das imagens, não ao lado do "x".
-      expect(m.caption.top).toBeGreaterThan(m.close.bottom);
+      // Caixa rosa no topo, acima da coluna de imagens, e "x" no canto superior direito dela.
+      expect(m.caption.bottom).toBeLessThanOrEqual(m.column.top + 1);
+      expect(Math.abs(m.close.right - m.caption.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(m.close.top - m.caption.top)).toBeLessThanOrEqual(1);
+      expectTextClearOfClose(m);
+      // Coluna de imagens (com barra rosa por dentro) alinhada à largura exata da legenda.
+      expect(Math.abs(m.column.left - m.caption.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(m.column.right - m.caption.right)).toBeLessThanOrEqual(1);
+      // Margens horizontais simétricas na viewport.
+      const leftMargin = m.column.left;
+      const rightMargin = viewport.width - m.column.right;
+      expect(Math.abs(leftMargin - rightMargin)).toBeLessThanOrEqual(2);
     });
   });
 }

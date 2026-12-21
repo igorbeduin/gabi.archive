@@ -172,19 +172,33 @@ for (const viewport of [
   });
 }
 
-test.describe('celular (#417)', () => {
-  test.use({ viewport: { width: 320, height: 640 } });
+test.describe('celular (#417, #890)', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
 
-  test('a caixa vai para baixo das imagens, sem rolagem horizontal', async ({ page }) => {
+  test('a faixa rosa fica no topo alinhada às imagens, sem rolagem horizontal e com alvo de 44 px no fechar', async ({
+    page,
+  }) => {
     await page.goto('/archive');
     const { dialog } = await openPiece(page, WITH_EXTRA);
     const media = await box(page, '[data-archive-lightbox-media]');
     const caption = await box(page, '[data-archive-lightbox-caption]');
-    expect(caption.top).toBeGreaterThanOrEqual(media.bottom - 1);
-    expect(caption.bottom).toBeLessThanOrEqual(640);
+    expect(caption.bottom).toBeLessThanOrEqual(media.top + 1);
+    expect(Math.abs(caption.left - media.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(caption.right - media.right)).toBeLessThanOrEqual(1);
+    expect(media.bottom).toBeLessThanOrEqual(640);
     expect(media.right).toBeLessThanOrEqual(320);
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(320);
-    await expect(dialog.locator('[data-archive-lightbox-close]')).toBeInViewport();
+    const close = dialog.locator('[data-archive-lightbox-close]');
+    await expect(close).toBeInViewport();
+    const hit = await close.evaluate((el) => {
+      const after = getComputedStyle(el, '::after');
+      return {
+        width: Number.parseFloat(after.width),
+        height: Number.parseFloat(after.height),
+      };
+    });
+    expect(hit.width).toBeGreaterThanOrEqual(44);
+    expect(hit.height).toBeGreaterThanOrEqual(44);
   });
 });

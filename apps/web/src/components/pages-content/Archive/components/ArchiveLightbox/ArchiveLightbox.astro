@@ -401,9 +401,9 @@ const t = ui(Astro.locals.locale);
       display: none;
     }
 
-    // Tablet e celular: a caixa desce para baixo das imagens, que encolhem para
-    // as duas caberem na tela; a caixa rola só aqui, se não couber.
-    // A barra fica do lado de fora da peça (margem negativa), como antes da #449.
+    // Tablet e celular (#890, opção C escolhida pelo dono): faixa rosa no topo com data, título e
+    // "x" no canto superior direito (como no desktop, nunca cobrindo a arte), e coluna de imagens
+    // com a barra rosa alinhada por dentro na mesma largura da legenda (margens simétricas).
     @media (max-width: calc(#{$bp-desktop} - 1px)) {
       --lightbox-image-width: 100%;
 
@@ -415,10 +415,24 @@ const t = ui(Astro.locals.locale);
         box-sizing: border-box;
       }
 
-      // "x" no canto superior direito da imagem, como antes da #480: a coluna começa
-      // depois do padding do `__shell` e ocupa a largura dele.
+      // "x" no canto superior direito da faixa rosa no topo (#890), sem cobrir a arte.
       &__close {
         top: $lightbox-gap;
+        right: 0;
+        border-radius: 0;
+
+        // Área de toque >= 44 × 44 px no celular (#890), mantendo o desenho de 36 px.
+        @media (pointer: coarse) {
+          &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: max(100%, #{$touch-target-min});
+            height: max(100%, #{$touch-target-min});
+            transform: translate(-50%, -50%);
+          }
+        }
       }
 
       &__media {
@@ -429,25 +443,36 @@ const t = ui(Astro.locals.locale);
       }
 
       &__images {
-        width: calc(100% + #{$archive-scrollbar-size});
-        margin-right: -$archive-scrollbar-size;
+        width: 100%;
+        margin-right: 0;
         max-height: 100%;
         min-height: 0;
-        scrollbar-gutter: stable;
+        scrollbar-gutter: auto;
       }
 
       &__caption {
+        order: -1;
         flex: none;
         align-self: stretch;
         width: auto;
         max-width: none;
         max-height: 40dvh;
-        overflow-y: auto;
+        overflow: hidden;
       }
 
-      &__date,
-      &__title {
-        padding-right: 0;
+      // Descrição longa rola abaixo do "x" também no celular (#890, mesmo padrão da #483).
+      &__description {
+        max-width: none;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0.5rem (-$caption-padding-inline) (-$caption-padding-block) 0;
+        padding: 0 $caption-padding-inline $caption-padding-block 0;
+
+        &:focus-visible {
+          outline: 2px solid $color-text-dark;
+          outline-offset: -2px;
+        }
       }
     }
   }

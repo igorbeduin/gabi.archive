@@ -15,15 +15,31 @@
 
 // Até o `$bp-tablet` (o celular em retrato e o celular pequeno deitado, como o de 667 × 375): a
 // coluna usa o `xl` do `HaloTitle`, diminuído pelo `$nav-drawer-scale` (#707), como a letra da linha
-// acima do tablet.
+// acima do tablet. No celular em retrato (#889, opção C abaixo da flor), a largura é livre e a letra
+// cresce 50% para leitura e toque mais confortáveis.
 $nav-drawer-font-size-compact: calc(#{$text-xl} * #{$nav-drawer-scale});
+$nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1.5);
 
 @media (max-width: $bp-tablet) {
-  // A coluna começa abaixo da fileira do canto superior direito (#707): sem o "Home", o 1º item
-  // ("About me") é mais largo e passava por baixo do "voltar" em 390 px. A fileira mora no mesmo
-  // `$gutter` do topo, e o alvo de toque dela (44 px centrado no ícone de 26) termina antes disto.
-  .nav-drawer {
-    padding-top: $touch-target-min;
+  // #889 (opção C): a caixa do diálogo usa `margin-top` (e não `padding-top`) para não cobrir
+  // os controles do canto superior direito (`Voltar` / casinha). Em telas baixas deitadas
+  // (`max-height: 479px`) fica abaixo da fileira do canto; no retrato (`min-height: 480px`),
+  // abre logo abaixo da flor.
+  #nav-drawer {
+    padding-top: 0;
+    margin-top: $touch-target-min;
+
+    @media (min-height: 480px) {
+      margin-top: 0.5rem;
+      margin-left: 0.5rem;
+    }
+  }
+
+  // Na coluna mobile o item atual cresce para a direita (sem invadir a flor à esquerda)
+  // e ganha respiro vertical para não encostar no item abaixo (#889).
+  #nav-drawer .nav-drawer__link--current {
+    transform-origin: left center;
+    margin-block: 4px;
   }
 
   .nav-drawer .nav-drawer__link {
@@ -33,8 +49,48 @@ $nav-drawer-font-size-compact: calc(#{$text-xl} * #{$nav-drawer-scale});
     }
   }
 
-  .nav-drawer .nav-drawer__link--stacked {
+  // Em coluna no celular (#889), "Trabalhos / Selecionados" (e "Selected / Works") fica
+  // alinhado à esquerda como os demais itens e sem o deslocamento fixo de `-18,75 px`
+  // calibrado para os 57 px da Home (que colava as duas palavras no mobile).
+  #nav-drawer .nav-drawer__link--stacked {
     --nav-size-token: #{$nav-drawer-font-size-compact};
+    align-items: flex-start;
+    padding-left: 0;
+    min-height: 52px;
+
+    > .halo-title:first-child {
+      left: 0;
+    }
+  }
+
+  #nav-drawer .nav-drawer__trabalhos-stacked {
+    transform: none;
+    margin-top: -0.18em;
+  }
+
+  // Retrato no celular (#889): itens 50% maiores abaixo da flor, com respiro proporcional.
+  @media (min-height: 480px) {
+    #nav-drawer .nav-drawer__list {
+      gap: 4px;
+    }
+
+    #nav-drawer .nav-drawer__link {
+      min-height: 48px;
+
+      .dynamic-title__pixel,
+      .dynamic-title__display {
+        font-size: $nav-drawer-font-size-mobile-portrait;
+      }
+    }
+
+    #nav-drawer .nav-drawer__link--current {
+      margin-block: 6px;
+    }
+
+    #nav-drawer .nav-drawer__link--stacked {
+      --nav-size-token: #{$nav-drawer-font-size-mobile-portrait};
+      min-height: 70px;
+    }
   }
 }
 

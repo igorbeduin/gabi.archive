@@ -338,6 +338,13 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
         @media (max-width: $nav-drawer-row-min) {
             align-items: flex-start;
         }
+
+        // Celular em retrato (#889, opção C): o menu abre abaixo da flor, com largura
+        // livre e longe dos controles do canto superior direito. Em telas baixas deitadas
+        // (`max-height: 479px`, ex. 667 × 375) continua ao lado para caber na altura.
+        @media (max-width: $bp-tablet) and (min-height: 480px) {
+            flex-direction: column;
+        }
     }
 
     .nav-trigger {

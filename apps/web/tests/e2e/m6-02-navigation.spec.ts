@@ -114,6 +114,7 @@ test.describe('Nav Drawer label overlap', () => {
 
   test('trabalhos selecionados stack matches home (z-index, left offset, gap)', async ({
     page,
+    isMobile,
   }) => {
     await page.goto('/archive');
     await page.locator('#nav-trigger').click();
@@ -155,12 +156,20 @@ test.describe('Nav Drawer label overlap', () => {
     expect(topMetrics.zIndex).toBe('auto');
     expect(bottomMetrics.zIndex).toBeGreaterThan(topMetrics.haloZ);
     expect(topMetrics.fillZ).toBeGreaterThan(bottomMetrics.zIndex);
-    // Mesmo leading da Home: (0.875 − 1) × 150px = −18,75px (#510).
-    expect(bottomMetrics.marginTop).toBeCloseTo(-18.75, 1);
-    // Home: translateX(−1 × size token) — matrix e* deve ser negativo.
-    expect(bottomMetrics.transform).toMatch(/matrix\(/);
-    const tx = Number(bottomMetrics.transform.split(',')[4]);
-    expect(tx).toBeLessThan(0);
+    if (isMobile) {
+      // No celular (#889, opção C), o item empilhado fica alinhado à esquerda sem o
+      // deslocamento fixo de −18,75 px da Home.
+      expect(bottomMetrics.marginTop).toBeLessThan(0);
+      expect(bottomMetrics.marginTop).toBeGreaterThan(-10);
+      expect(bottomMetrics.transform).toBe('none');
+    } else {
+      // Mesmo leading da Home no desktop: (0.875 − 1) × 150px = −18,75px (#510).
+      expect(bottomMetrics.marginTop).toBeCloseTo(-18.75, 1);
+      // Home: translateX(−1 × size token) — matrix e* deve ser negativo.
+      expect(bottomMetrics.transform).toMatch(/matrix\(/);
+      const tx = Number(bottomMetrics.transform.split(',')[4]);
+      expect(tx).toBeLessThan(0);
+    }
     // Item inativo no fundo claro: halo rosa (não o verde da Home, #628).
     expect(hex(topMetrics.halo)).toBe(PINK.hex);
   });

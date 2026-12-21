@@ -272,7 +272,11 @@ test.describe('Trabalhos / Selecionados: posição aprovada (#510)', () => {
       expectApprovedStack(await stackGeometry(link, '.collage__nav-trabalhos-stacked'));
     });
 
-    test(`menu da flor${prefix || ' PT'}: linhas na posição aprovada`, async ({ page }) => {
+    test(`menu da flor${prefix || ' PT'}: linhas na posição aprovada (desktop)`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'no celular vale o alinhamento à esquerda abaixo da flor (#889)');
       await page.goto(`${prefix}/about`);
       await page.locator('#nav-trigger').click();
       const drawer = page.locator('#nav-drawer');
@@ -282,5 +286,90 @@ test.describe('Trabalhos / Selecionados: posição aprovada (#510)', () => {
       await settle(page, link);
       expectApprovedStack(await stackGeometry(link, '.nav-drawer__trabalhos-stacked'));
     });
+  }
+});
+
+test.describe('NavDrawer no celular (#889, opção C: abaixo da flor)', () => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 360, height: 640 },
+  ]) {
+    for (const prefix of ['', '/en']) {
+      test(`${prefix || '/'}about (${viewport.width} × ${viewport.height}): abre abaixo da flor, sem sobreposição no item empilhado nem no item atual`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(`${prefix}/about`);
+        await page.locator('#nav-trigger').click();
+        const drawer = page.locator('#nav-drawer');
+        await expect(drawer).toHaveClass(/is-open/);
+        await expect(drawer).toHaveCSS('opacity', '1');
+
+        const stackedLink = page.locator('.nav-drawer__link--stacked');
+        await settle(page, stackedLink);
+
+        const metrics = await page.evaluate(() => {
+          const rect = (sel: string) => {
+            const el = document.querySelector(sel);
+            if (!el) {
+              return null;
+            }
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height };
+          };
+          const stackedLines = [
+            ...document.querySelectorAll('.nav-drawer__link--stacked > .halo-title'),
+          ].map((el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height };
+          });
+          return {
+            flower: rect('#nav-trigger'),
+            drawer: rect('#nav-drawer'),
+            corner: rect('.global-return'),
+            current: rect('.nav-drawer__link--current'),
+            archive: rect('.nav-drawer__link[data-nav-href="/archive"]'),
+            stackedLines,
+            heights: [...document.querySelectorAll('.nav-drawer__link')].map(
+              (el) => el.getBoundingClientRect().height
+            ),
+          };
+        });
+
+        const { flower, drawer: drawerBox, corner, current, archive } = metrics;
+        expect(flower).not.toBeNull();
+        expect(drawerBox).not.toBeNull();
+        expect(corner).not.toBeNull();
+        expect(current).not.toBeNull();
+        expect(archive).not.toBeNull();
+        expect(metrics.stackedLines).toHaveLength(2);
+        if (!flower || !drawerBox || !corner || !current || !archive) {
+          return;
+        }
+
+        // Drawer abre abaixo da flor, dentro da tela e fora dos controles do canto superior.
+        expect(drawerBox.top).toBeGreaterThanOrEqual(flower.bottom);
+        expect(drawerBox.bottom).toBeLessThanOrEqual(viewport.height);
+        expect(drawerBox.top).toBeGreaterThan(corner.bottom);
+
+        // Item atual não invade a flor nem o item seguinte ("Archive").
+        expect(current.top).toBeGreaterThanOrEqual(flower.bottom);
+        expect(current.bottom).toBeLessThanOrEqual(archive.top + 1);
+
+        // "Trabalhos / Selecionados" e "Selected / Works" alinhados à esquerda e sem colisão.
+        const [first, second] = metrics.stackedLines;
+        expect(Math.abs(first.left - second.left)).toBeLessThanOrEqual(1);
+        expect(second.top).toBeGreaterThanOrEqual(first.top + first.height * 0.7);
+
+        // Todos os 6 itens com alvo de toque >= 44 px.
+        expect(metrics.heights).toHaveLength(6);
+        for (const h of metrics.heights) {
+          expect(h).toBeGreaterThanOrEqual(44);
+        }
+
+        // Tinta intacta nas duas linhas do item empilhado.
+        await expectBothLinesIntact(page, stackedLink, '.nav-drawer__trabalhos-stacked');
+      });
+    }
   }
 });

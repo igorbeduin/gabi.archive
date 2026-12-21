@@ -56,6 +56,40 @@ for (const { width, height, gutter } of FLOWER_SIZES) {
   });
 }
 
+test.describe('Flor proporcional no celular e faixa com blur no /about (#891)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('ícone de 80 × 80 (botão 96 × 96) e faixa translúcida com blur no topo do /about', async ({
+    page,
+  }) => {
+    await page.goto('/about');
+
+    const button = await page.locator('#nav-trigger').boundingBox();
+    expect(button).not.toBeNull();
+    expect(Math.abs((button?.width ?? 0) - 96)).toBeLessThanOrEqual(1);
+    expect(Math.abs((button?.height ?? 0) - 96)).toBeLessThanOrEqual(1);
+
+    const icon = await page.locator('.nav-trigger__icon').boundingBox();
+    expect(icon).not.toBeNull();
+    expect(Math.abs((icon?.width ?? 0) - 80)).toBeLessThanOrEqual(1);
+    expect(Math.abs((icon?.height ?? 0) - 80)).toBeLessThanOrEqual(1);
+
+    const veil = await page.locator('.about-panel').evaluate((el) => {
+      const before = getComputedStyle(el, '::before');
+      return {
+        content: before.content,
+        position: before.position,
+        height: Number.parseFloat(before.height),
+        backdropFilter: before.backdropFilter,
+      };
+    });
+    expect(veil.content).not.toBe('none');
+    expect(veil.position).toBe('fixed');
+    expect(veil.height).toBeGreaterThanOrEqual(100);
+    expect(veil.backdropFilter).toContain('blur(');
+  });
+});
+
 /**
  * Menu aberto no desktop: uma linha à direita da flor, centrada na altura do
  * botão, com a letra da #355 diminuída pela #707. Os 6 itens do site (sem Home, #707) cabem na tela.

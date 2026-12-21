@@ -129,6 +129,31 @@ const t = ui(Astro.locals.locale);
     // `1:360`). O NavMenu marca o body enquanto o drawer está aberto.
     :global(body[data-nav-open]) & {
       filter: blur(8px);
+
+      &::before {
+        opacity: 0;
+      }
+    }
+
+    // Celular (<= $bp-tablet, #891 opção C): acompanha a flor de 80 px e protege a leitura do
+    // topo com faixa translúcida em blur rosa quando o painel rola, sem afetar o desktop.
+    @media (max-width: $bp-tablet) {
+      padding-top: $nav-flower-reserve-mobile;
+
+      &::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: calc(#{$gutter} + #{$nav-flower-icon-size-mobile} + 2 * #{$nav-trigger-padding} + 6px);
+        z-index: #{$nav-z-index - 1};
+        pointer-events: none;
+        background: color-mix(in srgb, #{$color-pink} 78%, transparent);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+        transition: opacity $transition-default $ease-default;
+      }
     }
 
     &__manifesto {

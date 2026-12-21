@@ -85,6 +85,10 @@ $nav-flower-icon-size:   120px;
 $nav-trigger-padding:    8px;
 $nav-flower-clearance:   16px;
 $nav-flower-reserve:     calc(#{$gutter} + #{$nav-flower-icon-size} + 2 * #{$nav-trigger-padding} + #{$nav-flower-clearance});
+// Flor no celular (<= $bp-tablet, #891 opção C): 80 px (botão 96 × 96 px, bem acima dos 44 px de
+// toque), sem alterar os 120 px do desktop.
+$nav-flower-icon-size-mobile: 80px;
+$nav-flower-reserve-mobile:   calc(#{$gutter} + #{$nav-flower-icon-size-mobile} + 2 * #{$nav-trigger-padding} + #{$nav-flower-clearance});
 // Folga do topo do Contato no celular (#472, #627): o título "Let’s talk!" e a lista de links ficam
 // centrados na altura entre a área reservada da flor e o `$gutter` de baixo. O título girado ocupa a
 // largura da tela, então começa abaixo da área inteira (antes da #627 a folga era 56 px menor, com o

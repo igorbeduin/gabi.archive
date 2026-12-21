@@ -372,6 +372,13 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             :global(body[data-bg-color='pink']) & {
                 filter: url('#nav-flower-tint-white');
             }
+
+            // No celular (<= $bp-tablet, #891 opção C), a flor fica proporcional (80 px), sem
+            // alterar o tamanho de 120 px no desktop.
+            @media (max-width: $bp-tablet) {
+                width: $nav-flower-icon-size-mobile;
+                height: $nav-flower-icon-size-mobile;
+            }
         }
     }
 

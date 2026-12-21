@@ -210,7 +210,7 @@ function expectDrawerClear(layout: Layout, width: number, height: number) {
   }
 }
 
-/** A flor não diminuiu (#707): ícone de 120 px (largura de layout, sem o `scale` do hover). */
+/** Tamanho da flor por largura: 80 px no celular (<= 768 px, #891) e 120 px no desktop (#707). */
 const flowerWidth = (layout: Layout) => layout.iconWidth;
 
 for (const { width, height, touch } of [
@@ -229,16 +229,17 @@ for (const { width, height, touch } of [
       test.skip(isMobile, 'a largura é a do teste');
       await openWithMusic(page, '/archive');
 
+      const expectedFlower = width <= 768 ? 80 : 120;
       const closed = await cornerLayout(page);
       expectRowClear(closed, width);
-      expect(flowerWidth(closed)).toBeCloseTo(120, 0);
+      expect(flowerWidth(closed)).toBeCloseTo(expectedFlower, 0);
 
       await page.locator('#nav-trigger').click();
       await expect
         .poll(() => page.locator('#nav-drawer').evaluate((el) => getComputedStyle(el).opacity))
         .toBe('1');
       const open = await cornerLayout(page);
-      expect(flowerWidth(open)).toBeCloseTo(120, 0);
+      expect(flowerWidth(open)).toBeCloseTo(expectedFlower, 0);
       expectDrawerClear(open, width, height);
     });
   });

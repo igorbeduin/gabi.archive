@@ -293,3 +293,60 @@ test.describe('Acervo sem hover (toque, #396)', () => {
     await expect(piece).toHaveCSS('transform', 'none');
   });
 });
+
+test.describe('Acervo no celular em grade vertical 2 colunas (#892, opção C)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('começa na margem de 16 px abaixo da flor, em 2 colunas na ordem do catálogo e rola na vertical', async ({
+    page,
+  }) => {
+    await page.goto('/archive');
+    const gallery = page.locator('#archive-gallery');
+    await expect(gallery).toBeVisible();
+
+    const layout = await page.evaluate(() => {
+      const flower = document.getElementById('nav-trigger')?.getBoundingClientRect();
+      const galleryEl = document.getElementById('archive-gallery') as HTMLElement;
+      const before = getComputedStyle(galleryEl, '::before');
+      const items = [...document.querySelectorAll<HTMLElement>('[data-archive-set] .archive-item')]
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            order: Number(getComputedStyle(el).order),
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            width: r.width,
+          };
+        })
+        .sort((a, b) => a.order - b.order);
+      return {
+        flowerBottom: flower?.bottom ?? 0,
+        scrollWidth: galleryEl.scrollWidth,
+        clientWidth: galleryEl.clientWidth,
+        scrollHeight: galleryEl.scrollHeight,
+        clientHeight: galleryEl.clientHeight,
+        veilContent: before.content,
+        veilBackdrop: before.backdropFilter,
+        items,
+      };
+    });
+
+    expect(layout.items.length).toBeGreaterThanOrEqual(4);
+    // Sem recuo morto à esquerda (margem de 16 px) e sem overflow horizontal.
+    expect(Math.abs(layout.items[0].left - 16)).toBeLessThanOrEqual(2);
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
+    // Começa abaixo da flor (80 px -> botão 96 px -> bottom 112 px).
+    expect(layout.items[0].top).toBeGreaterThanOrEqual(layout.flowerBottom);
+    // 2 colunas lado a lado na ordem do catálogo (0 à esquerda, 1 à direita, 2 abaixo de 0).
+    expect(Math.abs(layout.items[0].top - layout.items[1].top)).toBeLessThanOrEqual(1);
+    expect(layout.items[1].left).toBeGreaterThan(layout.items[0].right);
+    expect(layout.items[2].top).toBeGreaterThan(layout.items[0].bottom);
+    expect(Math.abs(layout.items[2].left - layout.items[0].left)).toBeLessThanOrEqual(1);
+    // Rola na vertical nativamente e possui faixa com blur no topo.
+    expect(layout.scrollHeight).toBeGreaterThan(layout.clientHeight);
+    expect(layout.veilContent).not.toBe('none');
+    expect(layout.veilBackdrop).toContain('blur(');
+  });
+});

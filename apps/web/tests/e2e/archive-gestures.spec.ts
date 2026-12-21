@@ -5,7 +5,8 @@ import { expect, test } from './fixtures/test';
  * Roda/trackpad: delta positivo avança. Arrasto: o conteúdo segue o ponteiro.
  */
 test.describe('Archive gesture direction', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no celular (<= 768 px) o Acervo usa grade vertical nativa (#892)');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/archive');
     await expect(page.locator('#archive-gallery')).toBeVisible();

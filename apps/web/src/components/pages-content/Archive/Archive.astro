@@ -57,7 +57,8 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
             titleFallback={item.titleFallback}
             descriptionFallback={item.descriptionFallback}
             images={item.images}
-            loading={index < 2 ? 'eager' : 'lazy'}
+            order={index * 2}
+            loading={index < 4 ? 'eager' : 'lazy'}
             fetchpriority={index === 0 ? 'high' : undefined}
           />
         ))}
@@ -80,7 +81,8 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
             titleFallback={item.titleFallback}
             descriptionFallback={item.descriptionFallback}
             images={item.images}
-            loading={index < 2 ? 'eager' : 'lazy'}
+            order={index * 2 + 1}
+            loading={index < 4 ? 'eager' : 'lazy'}
             fetchpriority={index === 0 ? 'high' : undefined}
           />
         ))}
@@ -150,6 +152,51 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       align-items: center;
       gap: $archive-column-gap;
     }
+
+    // Celular (<= $bp-tablet, #892 opção C): grade vertical 2 colunas com rolagem vertical nativa,
+    // sem o recuo lateral vazio de 168 px e com faixa translúcida em blur claro protegendo a flor
+    // e os controles do topo. Zero alteração no desktop (> $bp-tablet).
+    @media (max-width: $bp-tablet) {
+      overflow-x: hidden;
+      overflow-y: auto;
+
+      &::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: calc(#{$gutter} + #{$nav-flower-icon-size-mobile} + 2 * #{$nav-trigger-padding} + 6px);
+        z-index: #{$nav-z-index - 1};
+        pointer-events: none;
+        background: color-mix(in srgb, #{$color-bg-light} 78%, transparent);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+        transition: opacity $transition-default $ease-default;
+      }
+
+      :global(body[data-nav-open]) &::before {
+        opacity: 0;
+      }
+
+      &__track {
+        width: 100%;
+        height: auto;
+        padding: $nav-flower-reserve-mobile $gutter calc(#{$gutter} + 1rem);
+        box-sizing: border-box;
+      }
+
+      &__set {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        width: 100%;
+      }
+
+      &__row {
+        display: contents;
+      }
+    }
   }
 </style>
 
@@ -190,15 +237,29 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
     disposeArchiveScroll?.();
 
     const galleryEl = document.getElementById('archive-gallery');
-    if (!(galleryEl instanceof HTMLElement)) return;
+    if (!(galleryEl instanceof HTMLElement)) {
+      return;
+    }
     const gallery = galleryEl;
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Celular (<= $bp-tablet, #892 opção C): grade vertical 2 colunas usa rolagem vertical nativa,
+    // sem o Observer horizontal. Se a janela cruzar 768 px, o listener religa/desliga o Observer.
+    const mobileQuery = window.matchMedia('(max-width: 768px)');
+    const onViewportChange = () => initArchiveScroll();
+    mobileQuery.addEventListener('change', onViewportChange);
 
-    // Com reduced-motion: rolagem nativa horizontal (item 7.13).
-    // Sem Observer interceptando a roda/gesto.
-    if (prefersReduced) {
-      disposeArchiveScroll = undefined;
+    // Com reduced-motion ou grade vertical mobile: rolagem nativa sem Observer interceptando.
+    if (prefersReduced || mobileQuery.matches) {
+      const cleanup = () => {
+        mobileQuery.removeEventListener('change', onViewportChange);
+        document.removeEventListener('astro:before-swap', cleanup);
+        if (disposeArchiveScroll === cleanup) {
+          disposeArchiveScroll = undefined;
+        }
+      };
+      disposeArchiveScroll = cleanup;
+      document.addEventListener('astro:before-swap', cleanup);
       return;
     }
 
@@ -214,11 +275,15 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       // esquerda ou para cima revela o que está à direita.
       onChangeY: (self) => {
         // Lightbox aberto: não roubar o gesto do modal.
-        if (document.body.dataset.archiveLightboxOpen != null) return;
+        if (document.body.dataset.archiveLightboxOpen != null) {
+          return;
+        }
         gallery.scrollLeft += self.event.type === 'wheel' ? self.deltaY : -self.deltaY;
       },
       onChangeX: (self) => {
-        if (document.body.dataset.archiveLightboxOpen != null) return;
+        if (document.body.dataset.archiveLightboxOpen != null) {
+          return;
+        }
         gallery.scrollLeft += self.event.type === 'wheel' ? self.deltaX : -self.deltaX;
       },
     });
@@ -232,6 +297,7 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
 
     const cleanup = () => {
       observer.kill();
+      mobileQuery.removeEventListener('change', onViewportChange);
       gallery.removeEventListener('dragstart', preventNativeDrag);
       document.removeEventListener('astro:before-swap', cleanup);
       if (disposeArchiveScroll === cleanup) {

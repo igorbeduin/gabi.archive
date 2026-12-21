@@ -53,10 +53,12 @@ for (const phone of PHONES) {
           }),
         MIN_VISIBLE_FRACTION
       );
-      // Uma peça por fileira na primeira tela; a primeira do documento (a de cima) entre elas.
-      expect(pieces.filter((piece) => piece.visible)).toHaveLength(2);
+      // Na grade vertical 2 colunas no celular (#892), as duas primeiras peças (1ª linha)
+      // mantêm prioridade alta para o LCP e nenhuma peça visível na 1ª dobra é lazy.
+      expect(pieces.filter((piece) => piece.visible).length).toBeGreaterThanOrEqual(4);
       expect(pieces[0]).toMatchObject({ visible: true, high: true, lazy: false });
-      expect(pieces.map((piece) => piece.high)).toEqual(pieces.map((piece) => piece.visible));
+      expect(pieces.filter((piece) => piece.high)).toHaveLength(2);
+      expect(pieces.filter((piece) => piece.high && !piece.visible)).toEqual([]);
       expect(pieces.filter((piece) => piece.visible && piece.lazy)).toEqual([]);
     });
   });

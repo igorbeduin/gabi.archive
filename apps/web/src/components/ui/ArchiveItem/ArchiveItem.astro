@@ -38,6 +38,8 @@ interface Props {
   /** O título / a descrição caiu no português na página EN (#758): sai com `lang="pt-BR"`. */
   titleFallback?: boolean;
   descriptionFallback?: boolean;
+  /** Índice no catálogo para manter a ordem exata na grade vertical mobile (#892). */
+  order?: number;
 }
 
 const {
@@ -58,6 +60,7 @@ const {
   images = [],
   titleFallback = false,
   descriptionFallback = false,
+  order,
 } = Astro.props;
 const titleLang = fallbackLang(titleFallback);
 const descriptionLang = fallbackLang(descriptionFallback);
@@ -132,7 +135,7 @@ const imagesPayload = images.length
   data-archive-description={interactive && description ? description : undefined}
   data-archive-description-lang={interactive && description ? descriptionLang : undefined}
   data-archive-images={interactive ? imagesPayload : undefined}
-  style={`--piece-width: ${pieceWidthPct.toFixed(3)}%; --piece-height: ${pieceHeightPct.toFixed(3)}%;`}
+  style={`--piece-width: ${pieceWidthPct.toFixed(3)}%; --piece-height: ${pieceHeightPct.toFixed(3)}%;${order !== undefined ? ` --archive-order: ${order};` : ''}`}
 >
   <figure class="archive-item__piece">
     <div class="archive-item__image-container">
@@ -192,6 +195,14 @@ const imagesPayload = images.length
     align-items: center;
     justify-content: center;
     cursor: pointer;
+
+    // Celular (<= $bp-tablet, #892 opção C): preenche a célula da grade vertical 2 colunas
+    // preservando a proporção 4:5 e a ordem exata do catálogo, sem alterar o desktop.
+    @media (max-width: $bp-tablet) {
+      width: 100%;
+      height: auto;
+      order: var(--archive-order, 0);
+    }
 
     &:focus-visible {
       outline: none;

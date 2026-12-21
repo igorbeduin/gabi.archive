@@ -213,6 +213,7 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
         return {
           left: r.left,
           right: r.right,
+          height: r.height,
           scrollWidth: n.scrollWidth,
           clientWidth: n.clientWidth,
         };
@@ -224,6 +225,7 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
     for (const name of m.names) {
       expect(name.left).toBeGreaterThanOrEqual(0);
       expect(name.right).toBeLessThanOrEqual(390);
+      expect(name.height).toBeGreaterThanOrEqual(44);
       expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
     }
   });

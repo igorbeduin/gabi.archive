@@ -122,6 +122,13 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
     &--current {
       border-color: currentColor;
     }
+
+    // Alvo de toque mínimo de 44 px no celular (#893), mantendo o desktop (`> $bp-tablet`) intocado.
+    @media (max-width: $bp-tablet) {
+      min-height: $touch-target-min;
+      padding-block: 0.55em;
+      align-content: center;
+    }
   }
 
   // Hover mínimo: só o sublinhado, sem caixa nem cor (a caixinha rosa saiu na reunião, #724).

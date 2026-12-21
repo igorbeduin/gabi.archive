@@ -305,6 +305,61 @@ test.describe('Canto superior direito em ícones (#539)', () => {
       await open(page, '/about', 'paused');
       await expectTargets(page, 24);
     });
+
+    test('nos Showcases no desktop, a fileira do canto segue transparente (#893)', async ({
+      page,
+    }) => {
+      await open(page, '/showcase/a-leste', 'paused');
+      const style = await page.locator('.global-return').evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          backgroundColor: cs.backgroundColor,
+          backdropFilter: cs.backdropFilter,
+        };
+      });
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(style.backdropFilter).toBe('none');
+    });
+  });
+
+  test.describe('Contraste dos controles do canto nos Showcases no celular (#893)', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
+
+    for (const path of ['/showcase/a-leste', '/en/showcase/a-leste']) {
+      test(`${path}: retângulo reto translúcido com blur e controles fora da área da flor`, async ({
+        page,
+      }) => {
+        await open(page, path, 'paused');
+        const style = await page.locator('.global-return').evaluate((el) => {
+          const cs = getComputedStyle(el);
+          return {
+            backgroundColor: cs.backgroundColor,
+            borderRadius: cs.borderRadius,
+            backdropFilter: cs.backdropFilter,
+          };
+        });
+        expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+        expect(style.borderRadius).toBe('0px');
+        expect(style.backdropFilter).toContain('blur(8px)');
+        await expectTargets(page, 44);
+      });
+    }
+
+    test('fora de Showcase (/about), a fileira do canto segue transparente no celular', async ({
+      page,
+    }) => {
+      await open(page, '/about', 'paused');
+      const style = await page.locator('.global-return').evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          backgroundColor: cs.backgroundColor,
+          backdropFilter: cs.backdropFilter,
+        };
+      });
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(style.backdropFilter).toBe('none');
+    });
   });
 
   for (const width of [320, 360, 375, 390, 1440]) {

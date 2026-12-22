@@ -71,7 +71,9 @@ export function homeImageSizes(width: number): string {
   const up = (value: number) => Math.ceil(value * 10 - 1e-9) / 10;
   const vw = up((max / HOME_STAGE.width) * 100);
   const vh = up((max / HOME_STAGE.height) * 100);
-  return `min(${vw}vw, ${vh}vh)`;
+  const pVw = up((max / HOME_PORTRAIT_STAGE.width) * 100);
+  const pVh = up((max / HOME_PORTRAIT_STAGE.height) * 100);
+  return `${HOME_PORTRAIT_MEDIA} min(${pVw}vw, ${pVh}vh), min(${vw}vw, ${vh}vh)`;
 }
 
 /**

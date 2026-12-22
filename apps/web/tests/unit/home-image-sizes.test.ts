@@ -3,6 +3,8 @@ import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   HOME_MENU_FIT,
+  HOME_PORTRAIT_MEDIA,
+  HOME_PORTRAIT_STAGE,
   HOME_STAGE,
   homeImageSizes,
 } from '../../src/components/pages-content/Home/components/HomeSection/home-fit';
@@ -190,9 +192,23 @@ function scssImageWidth(selector: string, widthVar?: string): number {
   return Number(piece[1]) * (img ? arithmetic(img[1]) : 1);
 }
 
-/** Valor em px de um `sizes` `min(a px, b vw, c vh)` (ou um termo só) numa janela `w × h`. */
+/**
+ * Valor em px de um `sizes` com ramos opcionais de media query (suporta `HOME_PORTRAIT_MEDIA`)
+ * seguidos de `min(a px, b vw, c vh)` (ou um termo só) numa janela `w × h`.
+ */
 function evaluateSizes(sizes: string, w: number, h: number): number {
-  const inner = /^min\((.+)\)$/.exec(sizes.trim())?.[1] ?? sizes;
+  const portraitPrefix = `${HOME_PORTRAIT_MEDIA} `;
+  let active = sizes.trim();
+  if (active.startsWith(portraitPrefix)) {
+    const rest = active.slice(portraitPrefix.length);
+    const splitAt = findTopLevelComma(rest);
+    if (splitAt < 0) {
+      throw new Error(`sizes retrato sem fallback desktop: "${sizes}"`);
+    }
+    const isPortraitMobile = w <= 768 && h >= w;
+    active = (isPortraitMobile ? rest.slice(0, splitAt) : rest.slice(splitAt + 1)).trim();
+  }
+  const inner = /^min\((.+)\)$/.exec(active)?.[1] ?? active;
   const terms = inner.split(',').map((term) => {
     const match = /^\s*([\d.]+)(px|vw|vh)\s*$/.exec(term);
     if (!match) {
@@ -205,6 +221,21 @@ function evaluateSizes(sizes: string, w: number, h: number): number {
     return (value / 100) * (match[2] === 'vw' ? w : h);
   });
   return Math.min(...terms);
+}
+
+/** Posição da primeira vírgula fora de parênteses (separa itens de uma lista `sizes`). */
+function findTopLevelComma(source: string): number {
+  let depth = 0;
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '(') {
+      depth++;
+    } else if (source[i] === ')') {
+      depth--;
+    } else if (source[i] === ',' && depth === 0) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 const stage = {
@@ -229,6 +260,13 @@ const ownScale = (piece: Piece) => HOME_COLLAGE_DEFAULT_ITEMS[piece.id]?.scale ?
  * abertura, a colagem (`stage`) a `HOME_OPENING_FILL` da tela no eixo que limita, sem teto.
  */
 function maxCssWidth(imageWidth: number, scale: number, w: number, h: number): number {
+  if (w <= 768 && h >= w) {
+    // No celular retrato (#894 opção C), o palco retrato (`HOME_PORTRAIT_STAGE`) vai até
+    // `HOME_OPENING_FILL` da tela na abertura (sempre ≥ escala no estado "menu").
+    const portraitOpening =
+      HOME_OPENING_FILL * Math.min(w / HOME_PORTRAIT_STAGE.width, h / HOME_PORTRAIT_STAGE.height);
+    return imageWidth * scale * portraitOpening;
+  }
   const menu = HOME_MENU_FIT * Math.min(1, w / frame.width, h / frame.height);
   const opening = HOME_OPENING_FILL * Math.min(w / stage.width, h / stage.height);
   return imageWidth * scale * Math.max(menu, opening);

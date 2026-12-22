@@ -44,7 +44,7 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
         <img
             src={FLOWER_IMAGE.src}
             srcset={FLOWER_IMAGE.srcset}
-            sizes="120px"
+            sizes="(max-width: 768px) 80px, 120px"
             alt=""
             width="120"
             height="107"

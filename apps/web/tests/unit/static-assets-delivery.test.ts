@@ -130,11 +130,15 @@ describe('imagens da Home no tamanho exibido (#546)', () => {
     expect(statSync(full).size).toBeLessThanOrEqual((420 * 525) / 6 + 4096);
   });
 
-  it('o sizes segue a escala da Home, com a mesma conta do retrato (#390)', () => {
-    // Desde a #705 o maior estado é a abertura: a colagem (1920 × 866 de desenho) a 92% da tela no
-    // eixo que limita, sem teto em px (na #769 era o quadro do Figma em escala até 1).
-    expect(homeImageSizes(869.42)).toBe('min(41.7vw, 92.4vh)');
-    expect(homeImageSizes(540)).toBe('min(25.9vw, 57.4vh)');
+  it('o sizes segue a escala da Home, com a mesma conta do retrato (#390) e o palco retrato mobile (#894)', () => {
+    // Desde a #705 o maior estado é a abertura: a colagem (1920 × 866 no desktop; 1080 × 1160 no
+    // celular retrato, #894) a 92% da tela no eixo que limita, sem teto em px.
+    expect(homeImageSizes(869.42)).toBe(
+      '(max-width: 768px) and (orientation: portrait) min(74.1vw, 69vh), min(41.7vw, 92.4vh)'
+    );
+    expect(homeImageSizes(540)).toBe(
+      '(max-width: 768px) and (orientation: portrait) min(46vw, 42.9vh), min(25.9vw, 57.4vh)'
+    );
   });
 });
 

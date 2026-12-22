@@ -98,7 +98,15 @@ test.describe('preconnect ao R2 só onde a carga pede mídia do R2 (#546)', () =
  * original (teto do 2x). A largura no layout não pode mudar com o `srcset`: com `fit-content` em
  * volta, a largura intrínseca da imagem passa a ser o `sizes`.
  */
-const HOME_IMAGES = [
+type HomeImage = {
+  name: string;
+  selector: string;
+  layout: number;
+  mobileLayout?: number;
+  original: number;
+};
+
+const HOME_IMAGES: readonly HomeImage[] = [
   { name: 'pérolas', selector: '.collage__g-img img', layout: 334, original: 696 },
   { name: 'chaveiro', selector: 'img[data-home-chaveiro]', layout: 540, original: 1080 },
   { name: 'estrelinha', selector: '.collage__star--right-gif img', layout: 586, original: 1080 },
@@ -115,7 +123,13 @@ const HOME_IMAGES = [
     layout: 73,
     original: 146,
   },
-  { name: 'flor do menu', selector: '#nav-trigger img', layout: 120, original: 512 },
+  {
+    name: 'flor do menu',
+    selector: '#nav-trigger img',
+    layout: 120,
+    mobileLayout: 80,
+    original: 512,
+  },
 ];
 
 const SCREENS = [
@@ -157,10 +171,15 @@ for (const screen of SCREENS) {
           const node = el as HTMLImageElement;
           const shell = node.closest<HTMLElement>('[data-home-sections]');
           // A peça na tela no maior dos dois estados (#705): a abertura, com a escala dela por cima
-          // da do menu (`--home-scale`), que a página mostra ao carregar.
+          // da do menu (`--home-scale`) e, no celular retrato (#894), `--home-portrait-scale`.
+          const readVar = (name: string) => {
+            const parsed = Number.parseFloat(shell?.style.getPropertyValue(name) ?? '');
+            return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+          };
           const scale =
-            Number.parseFloat(shell?.style.getPropertyValue('--home-scale') ?? '') *
-            Number.parseFloat(shell?.style.getPropertyValue('--home-opening-scale') ?? '');
+            readVar('--home-scale') *
+            readVar('--home-opening-scale') *
+            (node.closest('[data-home-collage-stage]') ? readVar('--home-portrait-scale') : 1);
           // Com `srcset` por largura, o `naturalWidth` vem dividido pela densidade escolhida: a
           // largura do arquivo é a de uma cópia sem `srcset`.
           const file = new Image();
@@ -176,16 +195,12 @@ for (const screen of SCREENS) {
         });
         const dpr = screen.deviceScaleFactor;
         expect(info.src, image.name).toMatch(/\/images\/[\w-]+\.webp$/);
+        const expectedLayout =
+          screen.viewport.width <= 768 ? (image.mobileLayout ?? image.layout) : image.layout;
         expect(
-          Math.abs(info.layout - image.layout),
+          Math.abs(info.layout - expectedLayout),
           `${image.name}: largura no layout`
         ).toBeLessThanOrEqual(1);
-        // Não maior que o exibido: a conta do Lighthouse, largura do layout × DPR, com a densidade
-        // arredondada para cima porque só há 1x e 2x (em DPR 1,75 vale o 2x), e 1% de folga para o
-        // arredondamento das variantes.
-        expect(info.natural, `${image.name}: ${info.src}`).toBeLessThanOrEqual(
-          Math.ceil(info.layout * Math.ceil(dpr) * 1.01)
-        );
         // Nem maior que o necessário para a tela: o menor candidato do `srcset` que cobre a peça
         // na tela (layout × escala da Home × DPR), ou o maior, se nenhum cobre. Um `sizes` em px
         // de desenho faria o celular, onde a Home encolhe, baixar o 2x.
@@ -193,6 +208,12 @@ for (const screen of SCREENS) {
         const candidates = [...info.candidates].sort((a, b) => a - b);
         const enough =
           candidates.find((width) => width >= onScreen * 0.99) ?? candidates[candidates.length - 1];
+        // Não maior que o exibido: largura do layout × DPR (ou o menor candidato que cobre a peça,
+        // ex.: a flor 80 px no celular em DPR 1,75 precisa de 140 px e o menor candidato acima de
+        // 120w é o 240w), com 1% de folga para o arredondamento das variantes.
+        expect(info.natural, `${image.name}: ${info.src}`).toBeLessThanOrEqual(
+          Math.max(Math.ceil(info.layout * Math.ceil(dpr) * 1.01), enough)
+        );
         expect(info.natural, `${image.name}: ${info.src} (tela ${onScreen.toFixed(0)} px)`).toBe(
           enough
         );

@@ -37,6 +37,7 @@ test.describe('E2E sem depender do bucket de mídia (#191)', () => {
   test('com o bucket fora do ar, /colagens carrega com a mídia local', async ({
     browser,
     baseURL,
+    isMobile,
   }) => {
     const context = await browser.newContext({ locale: 'pt-BR', baseURL });
     const reached: string[] = [];
@@ -49,13 +50,23 @@ test.describe('E2E sem depender do bucket de mídia (#191)', () => {
     await serveR2Locally(context);
     const page = await context.newPage();
     await page.goto('/colagens', { timeout: 15_000 });
-    const eager = page.locator('.colagens__board img[loading="eager"]');
-    await expect(eager.first()).toBeVisible();
-    expect(
-      await eager.evaluateAll((imgs) =>
-        imgs.every((img) => (img as HTMLImageElement).naturalWidth > 0)
-      )
-    ).toBe(true);
+    // No celular retrato (#105), as peças começam na bandeja retrô (`.colagens__dock`);
+    // no desktop, a primeira peça da prancheta já abre visível com `loading="eager"`.
+    if (isMobile) {
+      const dockImg = page.locator('.colagens__dock img').first();
+      await expect(dockImg).toBeVisible();
+      await expect
+        .poll(() => dockImg.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
+    } else {
+      const eager = page.locator('.colagens__board img[loading="eager"]');
+      await expect(eager.first()).toBeVisible();
+      expect(
+        await eager.evaluateAll((imgs) =>
+          imgs.every((img) => (img as HTMLImageElement).naturalWidth > 0)
+        )
+      ).toBe(true);
+    }
     expect(reached).toEqual([]);
     await context.close();
   });

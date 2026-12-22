@@ -32,9 +32,14 @@ test.describe('Home collage adjustments (M6-05)', () => {
       if (!(star instanceof HTMLElement) || !shell) {
         throw new Error('estrela do DESIGNER ou .home-shell ausente');
       }
+      const portraitScale = Number.parseFloat(
+        shell.style.getPropertyValue('--home-portrait-scale')
+      );
       return {
         width: star.getBoundingClientRect().width,
-        scale: Number(shell.dataset.homeScale ?? '1'),
+        scale:
+          Number(shell.dataset.homeScale ?? '1') *
+          (Number.isFinite(portraitScale) && portraitScale > 0 ? portraitScale : 1),
       };
     });
 

@@ -66,7 +66,8 @@ const t = ui(Astro.locals.locale).colagens;
 const TITLE_LINES = t.titleLines;
 
 function pieceStyle(layout: PieceLayout): string {
-  return `left:${layout.left}%;top:${layout.top}%;width:${layout.width}%;z-index:${layout.z}`;
+  const mobileWidth = Math.min(38, Math.max(22, Math.round(32 * Math.sqrt(layout.crop.aspect))));
+  return `left:${layout.left}%;top:${layout.top}%;width:${layout.width}%;z-index:${layout.z};--mobile-w:${mobileWidth}%`;
 }
 ---
 
@@ -178,6 +179,47 @@ function pieceStyle(layout: PieceLayout): string {
       }
     </div>
   </div>
+  {/* Bandeja retrô horizontal exibida apenas no celular em retrato (#105, opção A); oculta no desktop. */}
+  <div class="colagens__dock" data-colagens-dock>
+    <div class="colagens__dock-bar" aria-hidden="true">
+      <span class="colagens__dock-title">{t.dockTitle}</span>
+      <span class="colagens__dock-btns">
+        <span />
+        <span />
+        <span />
+      </span>
+    </div>
+    <div class="colagens__dock-strip" role="group" aria-label={t.dockTitle}>
+      {
+        pieces.map((piece) => {
+          const copies = pieceCopies(piece);
+          return (
+            <button
+              type="button"
+              class="colagens__dock-item"
+              data-colagens-dock-item={piece.id}
+              aria-label={`${t.addPiece} ${piece.alt}`}
+            >
+              <picture>
+                {copies && <source srcset={copies} sizes="62px" type="image/webp" />}
+                {piece.sources.map((source) => (
+                  <source srcset={source.srcset} type={source.type} />
+                ))}
+                <img
+                  src={piece.src}
+                  alt=""
+                  width={piece.width}
+                  height={piece.height}
+                  draggable="false"
+                  loading="lazy"
+                />
+              </picture>
+            </button>
+          );
+        })
+      }
+    </div>
+  </div>
 </section>
 
 <script>
@@ -191,6 +233,7 @@ function pieceStyle(layout: PieceLayout): string {
   import { bindGestureTip } from './colagens-gesture-tip';
   import {
     initColagensCompositions,
+    placeColagensPieceOnSheet,
     resetColagensCompositions,
   } from '../../ui/DragComposition/colagens-compositions';
   import {
@@ -221,26 +264,63 @@ function pieceStyle(layout: PieceLayout): string {
     const tipEl = root.querySelector<HTMLElement>('[data-colagens-gesture-tip]');
     const tip = tipEl ? bindGestureTip(tipEl) : undefined;
     const isTouch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY, {
+    const syncDock = () => {
+      const looseIds = new Set(
+        [...root.querySelectorAll<HTMLElement>('[data-colagens-piece][data-loose="true"]')].map(
+          (el) => el.dataset.colagensPiece ?? ''
+        )
+      );
+      for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-colagens-dock-item]')) {
+        const used = looseIds.has(btn.dataset.colagensDockItem ?? '');
+        btn.dataset.used = String(used);
+        btn.setAttribute('aria-pressed', String(used));
+      }
+      if (looseIds.size === 0) {
+        delete root.dataset.editing;
+      }
+    };
+
+    const compositionOptions = {
       dropTarget: () => root.querySelector('[data-colagens-sheet]'),
       onEdit: () => {
         root.dataset.editing = 'true';
       },
       // A peça agarrada ou solta na folha usa o original (#696). No toque, ele já fica carregado
       // com CORS, como as outras peças no ócio.
-      onUse: async (piece) => {
+      onUse: async (piece: HTMLElement) => {
         const src = await showOriginal(piece);
         if (src && isTouch) {
           loadCorsImage(src).catch(() => undefined);
         }
       },
+      onChange: syncDock,
       hold: tip,
-    });
+    };
+
+    const unbind = initColagensCompositions(root, COLAGENS_STORAGE_KEY, compositionOptions);
+    syncDock();
+
+    const dockEl = root.querySelector<HTMLElement>('[data-colagens-dock]');
+    const onDockClick = (event: MouseEvent) => {
+      const target = event.target;
+      const btn =
+        target instanceof Element
+          ? target.closest<HTMLButtonElement>('[data-colagens-dock-item]')
+          : null;
+      const id = btn?.dataset.colagensDockItem;
+      if (!id) {
+        return;
+      }
+      placeColagensPieceOnSheet(root, id, COLAGENS_STORAGE_KEY, compositionOptions);
+    };
+    dockEl?.addEventListener('click', onDockClick);
+
     const resetBtn = root.querySelector<HTMLButtonElement>('[data-colagens-reset]');
     const onReset = () => {
       tip?.end();
       resetColagensCompositions(root, COLAGENS_STORAGE_KEY);
       delete root.dataset.editing;
+      syncDock();
     };
     resetBtn?.addEventListener('click', onReset);
 
@@ -327,6 +407,7 @@ function pieceStyle(layout: PieceLayout): string {
     }
 
     const cleanup = () => {
+      dockEl?.removeEventListener('click', onDockClick);
       resetBtn?.removeEventListener('click', onReset);
       exportBtn?.removeEventListener('click', onExport);
       exportBtn?.removeEventListener('pointerenter', preload);

@@ -65,18 +65,24 @@ function pieceCentreHits(page: Page) {
 }
 
 test.describe('Colagens playground', () => {
-  test('renders catalog pieces from the media base, not Home leftovers', async ({ page }) => {
+  test('renders catalog pieces from the media base, not Home leftovers', async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto('/colagens');
 
     await expect(page.locator('body')).toHaveAttribute('data-bg-color', 'light');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 242, 242)');
     await expect(page.locator('.colagens__board')).toHaveCSS('border-radius', '0px');
-    // Sem fundo de céu: o palco é 16:9 e o céu é peça (#34).
+    // Sem fundo de céu: o palco é 16:9 no desktop (#34) e 2:3 no celular em retrato (#105).
     await expect(page.locator('.colagens__backdrop')).toHaveCount(0);
     await expect(page.locator('[data-colagens-piece="colagem12"]')).toHaveCount(1);
     const boardBox = await page.locator('.colagens__board').boundingBox();
     expect(boardBox).toBeTruthy();
-    expect((boardBox?.width ?? 0) / (boardBox?.height ?? 1)).toBeCloseTo(16 / 9, 1);
+    expect((boardBox?.width ?? 0) / (boardBox?.height ?? 1)).toBeCloseTo(
+      isMobile ? 2 / 3 : 16 / 9,
+      1
+    );
     await expect(page.locator('h1.visually-hidden')).toHaveText('Colagens');
     await expect(page.locator('.colagens__board [data-colagens-piece]')).toHaveCount(
       pieceIds.length
@@ -486,13 +492,17 @@ test.describe('Colagens playground', () => {
     isMobile,
   }) => {
     if (isMobile) {
-      // O mobile não muda até a #105: sem as janelas.
+      // No celular retrato (#105, opção A): as janelas laterais seguem ocultas e entra a bandeja retrô horizontal na base.
       await page.goto('/colagens');
       await expect(page.locator('[data-colagens-tray]').first()).toBeHidden();
+      await expect(page.locator('[data-colagens-dock]')).toBeVisible();
+      await expect(page.locator('[data-colagens-dock-item]')).toHaveCount(pieceIds.length);
       return;
     }
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto('/colagens');
+    // A bandeja retrô horizontal é exclusiva do celular retrato (#105): invisível no desktop.
+    await expect(page.locator('[data-colagens-dock]')).toBeHidden();
     // O protótipo por query string saiu: só existe a janela escolhida.
     await expect(page.locator('[data-tray-variant]')).toHaveCount(0);
     const trays = page.locator('[data-colagens-tray]');
@@ -707,5 +717,157 @@ test.describe('Colagens playground', () => {
     expect(alpha(2, sheetTop + 2)).toBe(0);
     const i = ((info.height - 100) * info.width + 1000) * 4;
     expect([data[i], data[i + 1], data[i + 2], data[i + 3]]).toEqual([255, 255, 255, 255]);
+  });
+
+  test.describe('Colagens no celular em retrato (#105)', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
+
+    test('prancheta 2:3 grande sem colidir com a flor, bandeja retrô na base e ações >= 44 px (PT e EN)', async ({
+      page,
+    }) => {
+      for (const { path: url, dockTitle, resetLabel, saveLabel } of [
+        {
+          path: '/colagens',
+          dockTitle: 'peças — toque para colar',
+          resetLabel: 'recomeçar',
+          saveLabel: 'salvar imagem',
+        },
+        {
+          path: '/en/colagens',
+          dockTitle: 'pieces — tap to place',
+          resetLabel: 'start over',
+          saveLabel: 'save image',
+        },
+      ]) {
+        await page.goto(url);
+        await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+        await page.reload();
+
+        const flower = (await page.locator('#nav-trigger').boundingBox()) as Box;
+        const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+        const dock = (await page.locator('[data-colagens-dock]').boundingBox()) as Box;
+        expect(sheet.width).toBeGreaterThanOrEqual(220);
+        expect(sheet.width / sheet.height).toBeCloseTo(2 / 3, 1);
+        expect(sheet.y).toBeGreaterThanOrEqual(flower.y + flower.height);
+        expect(dock.y).toBeGreaterThanOrEqual(sheet.y + sheet.height);
+        await expect(page.locator('.colagens__dock-title')).toHaveText(dockTitle);
+
+        // Bandeja com rolagem horizontal e miniaturas tocáveis >= 44 px.
+        const stripScroll = await page
+          .locator('.colagens__dock-strip')
+          .evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+        expect(stripScroll.scrollWidth).toBeGreaterThan(stripScroll.clientWidth);
+        const firstThumb = (await page
+          .locator('[data-colagens-dock-item]')
+          .first()
+          .boundingBox()) as Box;
+        expect(firstThumb.width).toBeGreaterThanOrEqual(44);
+        expect(firstThumb.height).toBeGreaterThanOrEqual(44);
+
+        for (const label of [resetLabel, saveLabel]) {
+          const btn = (await page.getByRole('button', { name: label }).boundingBox()) as Box;
+          expect(btn.height, `${url} ${label}`).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+
+    test('toque coloca na folha, controles só na peça selecionada, pinça/giro 2 dedos, persiste e recomeçar limpa', async ({
+      page,
+    }) => {
+      test.skip(pieceIds.length < 2, 'catalog needs at least two pieces');
+      await page.goto('/colagens');
+      await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+      await page.reload();
+
+      const firstId = pieceIds[0] as string;
+      const secondId = pieceIds[1] as string;
+      const firstPiece = page.locator(`[data-colagens-piece="${firstId}"]`);
+      const secondPiece = page.locator(`[data-colagens-piece="${secondId}"]`);
+      const firstThumb = page.locator(`[data-colagens-dock-item="${firstId}"]`);
+      const secondThumb = page.locator(`[data-colagens-dock-item="${secondId}"]`);
+
+      await firstThumb.click();
+      await expect(firstPiece).toHaveAttribute('data-loose', 'true');
+      await expect(firstPiece).toHaveAttribute('data-selected', 'true');
+      await expect(firstThumb).toHaveAttribute('data-used', 'true');
+      await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '0');
+      await expect(firstPiece.locator('[data-colagens-rotate]')).toBeVisible();
+
+      // Segunda peça passa a ser a selecionada; os controles da primeira se escondem (híbrido).
+      await secondThumb.click();
+      await expect(secondPiece).toHaveAttribute('data-loose', 'true');
+      await expect(secondPiece).toHaveAttribute('data-selected', 'true');
+      await expect(firstPiece).not.toHaveAttribute('data-selected', 'true');
+      await expect(secondPiece.locator('[data-colagens-rotate]')).toBeVisible();
+      await expect(firstPiece.locator('[data-colagens-rotate]')).toBeHidden();
+
+      // Pinça + giro com dois dedos (TouchEvent) redimensiona e gira a peça selecionada.
+      const beforePinch = await secondPiece.evaluate((el) => ({
+        scale: Number(el.dataset.scale ?? '1'),
+        rotation: Number(el.dataset.rotation ?? '0'),
+      }));
+      await secondPiece.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const makeTouch = (id: number, x: number, y: number) =>
+          new Touch({ identifier: id, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+        const startTouches = [makeTouch(1, cx - 30, cy), makeTouch(2, cx + 30, cy)];
+        const moveTouches = [makeTouch(1, cx - 50, cy - 30), makeTouch(2, cx + 50, cy + 30)];
+        el.dispatchEvent(
+          new TouchEvent('touchstart', {
+            bubbles: true,
+            cancelable: true,
+            touches: startTouches,
+            targetTouches: startTouches,
+            changedTouches: startTouches,
+          })
+        );
+        el.dispatchEvent(
+          new TouchEvent('touchmove', {
+            bubbles: true,
+            cancelable: true,
+            touches: moveTouches,
+            targetTouches: moveTouches,
+            changedTouches: moveTouches,
+          })
+        );
+        el.dispatchEvent(
+          new TouchEvent('touchend', {
+            bubbles: true,
+            cancelable: true,
+            touches: [],
+            targetTouches: [],
+            changedTouches: moveTouches,
+          })
+        );
+      });
+      const afterPinch = await secondPiece.evaluate((el) => ({
+        scale: Number(el.dataset.scale ?? '1'),
+        rotation: Number(el.dataset.rotation ?? '0'),
+      }));
+      expect(afterPinch.scale).toBeGreaterThan(beforePinch.scale + 0.3);
+      expect(Math.abs(afterPinch.rotation - beforePinch.rotation)).toBeGreaterThan(15);
+
+      // Recarregar mantém as peças coladas na folha e a escala/rotação salvas.
+      await page.reload();
+      await expect(firstPiece).toHaveAttribute('data-loose', 'true');
+      await expect(secondPiece).toHaveAttribute('data-loose', 'true');
+      await expect(firstThumb).toHaveAttribute('data-used', 'true');
+      const restored = await secondPiece.evaluate((el) => ({
+        scale: Number(el.dataset.scale ?? '1'),
+        rotation: Number(el.dataset.rotation ?? '0'),
+      }));
+      expect(restored.scale).toBeCloseTo(afterPinch.scale, 1);
+      expect(restored.rotation).toBeCloseTo(afterPinch.rotation, 0);
+
+      // Recomeçar limpa tudo e restaura o título e a bandeja.
+      await page.getByRole('button', { name: 'recomeçar' }).click();
+      await expect(firstPiece).not.toHaveAttribute('data-loose', 'true');
+      await expect(secondPiece).not.toHaveAttribute('data-loose', 'true');
+      await expect(firstThumb).toHaveAttribute('data-used', 'false');
+      await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '1');
+    });
   });
 });

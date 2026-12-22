@@ -190,6 +190,10 @@ export type UiStrings = {
     saveError: string;
     titleLines: readonly string[];
     region: string;
+    /** Título da bandeja retrô horizontal no celular em retrato (#105). */
+    dockTitle: string;
+    /** Prefixo acessível de cada miniatura na bandeja mobile ("Adicionar <peça>", #105). */
+    addPiece: string;
     /** Tooltip dos gestos da roda ao segurar uma peça (#509): teclas e ações. */
     gestures: { scroll: string; shift: string; rotate: string; resize: string };
   };
@@ -291,6 +295,8 @@ export const UI: Record<Locale, UiStrings> = {
       saveError: 'não deu, tente de novo',
       titleLines: ['Faça', 'Sua', 'Colagem'],
       region: 'Colagem interativa',
+      dockTitle: 'peças — toque para colar',
+      addPiece: 'Adicionar',
       gestures: { scroll: 'scroll', shift: 'shift', rotate: 'rotacionar', resize: 'redimensionar' },
     },
     archive: {
@@ -370,6 +376,8 @@ export const UI: Record<Locale, UiStrings> = {
       saveError: 'that failed, try again',
       titleLines: ['Make', 'A', 'Collage'],
       region: 'Interactive collage',
+      dockTitle: 'pieces — tap to place',
+      addPiece: 'Add',
       gestures: { scroll: 'scroll', shift: 'shift', rotate: 'rotate', resize: 'resize' },
     },
     archive: {

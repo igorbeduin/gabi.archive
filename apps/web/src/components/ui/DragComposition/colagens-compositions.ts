@@ -59,6 +59,8 @@ export type ColagensOptions = {
   onEdit?: () => void;
   /** A peça foi agarrada ou ficou solta na folha: daqui em diante usa o original (#696). */
   onUse?: (piece: HTMLElement) => void;
+  /** Disparado sempre que o conjunto de peças soltas na folha muda (colar, devolver, restaurar, #105). */
+  onChange?: () => void;
   /** Peça segura pelo arraste (#509): a tooltip dos gestos da roda acompanha o ponteiro. */
   hold?: {
     start: (event: PointerEvent) => void;
@@ -253,7 +255,20 @@ function restorePieceOrigin(el: HTMLElement): void {
   state.x = 0;
   state.y = 0;
   delete el.dataset.loose;
+  delete el.dataset.selected;
   applyVisual(el, state);
+}
+
+/** Marca uma única peça como selecionada (no celular os controles aparecem só nela, #105). */
+function selectPiece(board: HTMLElement, active: HTMLElement | null): void {
+  for (const el of board.querySelectorAll<HTMLElement>('[data-colagens-piece][data-selected]')) {
+    if (el !== active) {
+      delete el.dataset.selected;
+    }
+  }
+  if (active) {
+    active.dataset.selected = 'true';
+  }
 }
 
 /** O centro do desenho da peça está dentro da folha? */
@@ -270,11 +285,13 @@ function settle(el: HTMLElement, options: ColagensOptions | undefined): void {
   const target = options?.dropTarget?.();
   if (target && !centerInside(el, target)) {
     restorePieceOrigin(el);
+    options?.onChange?.();
     return;
   }
   el.dataset.loose = 'true';
   options?.onEdit?.();
   options?.onUse?.(el);
+  options?.onChange?.();
 }
 
 function pointerAngleDeg(el: HTMLElement, clientX: number, clientY: number): number {
@@ -457,6 +474,7 @@ function bindPiece(
   const startRotateSession = (event: PointerEvent, captureTarget: HTMLElement) => {
     event.preventDefault();
     event.stopPropagation();
+    selectPiece(board, el);
     bringToFront(el, board);
     ensurePixelPosition(el, board, state);
 
@@ -542,6 +560,27 @@ function bindPiece(
     // O palco não muda de tamanho no meio de um arraste: mede uma vez.
     let boardSize: BoardSize = { width: 0, height: 0 };
 
+    const cancelDrag = () => {
+      if (!dragging) {
+        return;
+      }
+      dragging = false;
+      const prevId = pointerId;
+      pointerId = null;
+      el.classList.remove('is-dragging');
+      options?.hold?.end();
+      if (prevId !== null) {
+        try {
+          visual.releasePointerCapture(prevId);
+        } catch {
+          // jsdom / lost capture
+        }
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    };
+
     const onPointerMove = (event: PointerEvent) => {
       if (!dragging || event.pointerId !== pointerId) {
         return;
@@ -558,18 +597,7 @@ function bindPiece(
       if (!dragging || event.pointerId !== pointerId) {
         return;
       }
-      dragging = false;
-      pointerId = null;
-      el.classList.remove('is-dragging');
-      options?.hold?.end();
-      try {
-        visual.releasePointerCapture(event.pointerId);
-      } catch {
-        // jsdom / lost capture
-      }
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', endDrag);
-      window.removeEventListener('pointercancel', endDrag);
+      cancelDrag();
       settle(el, options);
       persist?.commit('now');
     };
@@ -589,6 +617,7 @@ function bindPiece(
         }
         event.preventDefault();
         event.stopPropagation();
+        selectPiece(board, el);
         bringToFront(el, board);
         ensurePixelPosition(el, board, state);
         dragging = true;
@@ -613,20 +642,85 @@ function bindPiece(
       { signal }
     );
 
+    // Pinça + giro com dois dedos no toque (#105): ativa só em peça solta na folha,
+    // interrompendo o arraste de 1 dedo sem salto e sem alterar o desktop.
+    let pinching = false;
+    let pinchStartDist = 0;
+    let pinchStartAngle = 0;
+    let pinchStartScale = 1;
+    let pinchStartRot = 0;
+
+    const touchPair = (touches: TouchList) => {
+      const a = touches[0];
+      const b = touches[1];
+      if (!a || !b) {
+        return null;
+      }
+      const dx = b.clientX - a.clientX;
+      const dy = b.clientY - a.clientY;
+      return {
+        dist: Math.hypot(dx, dy),
+        angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+      };
+    };
+
+    el.addEventListener(
+      'touchstart',
+      (event) => {
+        if (el.dataset.loose !== 'true' || event.touches.length !== 2) {
+          return;
+        }
+        const pair = touchPair(event.touches);
+        if (!pair || pair.dist < 8) {
+          return;
+        }
+        cancelDrag();
+        selectPiece(board, el);
+        bringToFront(el, board);
+        pinching = true;
+        pinchStartDist = pair.dist;
+        pinchStartAngle = pair.angle;
+        pinchStartScale = state.scale;
+        pinchStartRot = state.rotation;
+        event.preventDefault();
+      },
+      { passive: false, signal }
+    );
+
+    el.addEventListener(
+      'touchmove',
+      (event) => {
+        if (!pinching || event.touches.length !== 2) {
+          return;
+        }
+        const pair = touchPair(event.touches);
+        if (!pair) {
+          return;
+        }
+        event.preventDefault();
+        applyScale(el, state, pinchStartScale * (pair.dist / pinchStartDist));
+        applyRotation(el, state, pinchStartRot + (pair.angle - pinchStartAngle));
+        persist?.commit('soon');
+      },
+      { passive: false, signal }
+    );
+
+    const endPinch = () => {
+      if (!pinching) {
+        return;
+      }
+      pinching = false;
+      persist?.commit('now');
+    };
+    el.addEventListener('touchend', endPinch, { signal });
+    el.addEventListener('touchcancel', endPinch, { signal });
+
     // A tooltip some também quando a captura do ponteiro se perde (#509).
     visual.addEventListener('lostpointercapture', () => options?.hold?.end(), { signal });
 
     signal.addEventListener('abort', () => {
-      if (!dragging) {
-        return;
-      }
-      dragging = false;
-      pointerId = null;
-      el.classList.remove('is-dragging');
-      options?.hold?.end();
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', endDrag);
-      window.removeEventListener('pointercancel', endDrag);
+      pinching = false;
+      cancelDrag();
     });
   }
 
@@ -634,6 +728,7 @@ function bindPiece(
     'pointerdown',
     (event) => {
       event.stopPropagation();
+      selectPiece(board, el);
       // Só o `z-index`: reinserir a peça no DOM no meio do `pointerdown`
       // cancela o gesto do range, e o clique e o arraste do mouse não mudam
       // o valor (#271). O `z-index` novo já é o maior do palco.
@@ -697,6 +792,14 @@ export function initColagensCompositions(
     : undefined;
 
   const flushPersist = () => persist?.commit('now');
+  const onBoardPointerDown = (event: PointerEvent) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('[data-colagens-piece]')) {
+      return;
+    }
+    selectPiece(board, null);
+  };
+  board.addEventListener('pointerdown', onBoardPointerDown);
 
   for (const item of items) {
     bindPiece(item, board, persist, options);
@@ -712,6 +815,7 @@ export function initColagensCompositions(
 
   return () => {
     window.clearTimeout(persistTimer);
+    board.removeEventListener('pointerdown', onBoardPointerDown);
     if (persistKey) {
       window.removeEventListener('pagehide', flushPersist);
     }
@@ -720,6 +824,68 @@ export function initColagensCompositions(
       boundCleanups.delete(item);
     }
   };
+}
+
+/**
+ * Coloca uma peça direto na folha branca (toque na bandeja retrô do celular, #105).
+ * Se a peça já estiver solta na folha, apenas a traz para frente e seleciona.
+ */
+export function placeColagensPieceOnSheet(
+  root: ParentNode,
+  pieceId: string,
+  persistKey?: string,
+  options?: ColagensOptions
+): boolean {
+  const board = findBoard(root);
+  if (!board) {
+    return false;
+  }
+  const el = board.querySelector<HTMLElement>(`[data-colagens-piece="${CSS.escape(pieceId)}"]`);
+  const sheet = options?.dropTarget?.() ?? root.querySelector('[data-colagens-sheet]');
+  if (!el || !sheet) {
+    return false;
+  }
+
+  if (el.dataset.loose === 'true') {
+    selectPiece(board, el);
+    bringToFront(el, board);
+    if (persistKey) {
+      writeCollagePlayPersist(persistKey, snapshotLayout(board));
+    }
+    return true;
+  }
+
+  const boardRect = board.getBoundingClientRect();
+  const sheetRect = sheet.getBoundingClientRect();
+  if (!(boardRect.width > 0 && boardRect.height > 0 && sheetRect.width > 0)) {
+    return false;
+  }
+
+  const looseCount = board.querySelectorAll('[data-colagens-piece][data-loose="true"]').length;
+  const offsetX = ((looseCount % 3) - 1) * Math.min(26, sheetRect.width * 0.1);
+  const offsetY = ((Math.floor(looseCount / 3) % 3) - 1) * Math.min(26, sheetRect.height * 0.08);
+
+  const state = getState(el);
+  el.dataset.loose = 'true';
+  selectPiece(board, el);
+  bringToFront(el, board);
+
+  // Mede a peça já no tamanho solto da folha para centrar o desenho com precisão.
+  const rect = el.getBoundingClientRect();
+  const pieceW = rect.width || sheetRect.width * 0.32;
+  const pieceH = rect.height || pieceW;
+  state.x = sheetRect.left + sheetRect.width / 2 + offsetX - pieceW / 2 - boardRect.left;
+  state.y = sheetRect.top + sheetRect.height / 2 + offsetY - pieceH / 2 - boardRect.top;
+  state.positioned = true;
+  applyLockedPosition(el, board, state);
+  applyVisual(el, state);
+  options?.onEdit?.();
+  options?.onUse?.(el);
+  options?.onChange?.();
+  if (persistKey) {
+    writeCollagePlayPersist(persistKey, snapshotLayout(board));
+  }
+  return true;
 }
 
 export function resetColagensCompositions(root: ParentNode, persistKey?: string): void {

@@ -72,13 +72,15 @@ const BOX_ASPECT = 4 / 5;
 const aspect = width && height && height > 0 ? width / height : BOX_ASPECT;
 const pieceWidthPct = aspect < BOX_ASPECT ? (aspect / BOX_ASPECT) * 100 : 100;
 const pieceHeightPct = aspect < BOX_ASPECT ? 100 : (BOX_ASPECT / aspect) * 100;
-// A largura da peça na tela (#696): a caixa é `0.3537` da altura da tela (o `height` do
-// `.archive-item`, abaixo) vezes 4:5, e a imagem ocupa `pieceWidthPct` dela.
-// O `vh` depois do `dvh` é o fallback (#793): um navegador sem `dvh` pula a entrada inválida e
-// fica com a seguinte, em vez de descartar o `sizes` e cair em `100vw` (a cópia maior).
+// A largura da peça na tela (#696): no desktop (> 768 px) a caixa é `0.3537` da altura da tela
+// vezes 4:5 e a imagem ocupa `pieceWidthPct` dela; no celular (`<= 768 px`, #892) a grade vertical
+// de 2 colunas tem padding `$gutter` (16 px até 768 px) de cada lado e vão de 12 px (`50vw - 22px`).
+// O `vh` depois do `dvh` é o fallback (#793) para navegadores sem `dvh`.
 const BOX_HEIGHT_DVH = 35.37;
 const pieceWidthVh = ((BOX_HEIGHT_DVH * BOX_ASPECT * pieceWidthPct) / 100).toFixed(2);
-const sizes = `${pieceWidthVh}dvh, ${pieceWidthVh}vh`;
+const mobileWidthVw = (pieceWidthPct / 2).toFixed(3);
+const mobileTrimPx = ((22 * pieceWidthPct) / 100).toFixed(2);
+const sizes = `(max-width: 768px) calc(${mobileWidthVw}vw - ${mobileTrimPx}px), ${pieceWidthVh}dvh, ${pieceWidthVh}vh`;
 
 // Etiqueta do Figma: duas linhas, `2026.` / `Zine Soft and Gentle.`; sem ano
 // no banco, só o título (#356).

@@ -36,20 +36,30 @@ const currentSrc = (page: Page, selector: string) =>
     .evaluate((img: HTMLImageElement) => img.currentSrc);
 
 /** A largura que o `sizes` diz e a da caixa na tela, de cada imagem com cópias. */
-function declaredAndReal(page: Page) {
-  return page.locator('picture:has(source[data-copies])').evaluateAll((pictures) =>
-    pictures.map((picture) => {
-      const sizes = picture.querySelector('source')?.sizes ?? '';
-      const value = sizes
-        .split(',')
-        .map((entry) => entry.trim())
-        .map((entry) => /^(?:(\(.*\)) )?([\d.]+)(vw|dvh)$/.exec(entry))
-        .find((match) => match && (!match[1] || matchMedia(match[1]).matches));
-      const unit = value?.[3] === 'vw' ? innerWidth : innerHeight;
-      const img = picture.querySelector('img') as HTMLImageElement;
-      return { sizes, declared: (Number(value?.[2]) / 100) * unit, real: img.offsetWidth };
-    })
-  );
+function declaredAndReal(page: Page, selector = 'picture:has(source[data-copies])') {
+  return page.locator(selector).evaluateAll((pictures) => {
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;top:-9999px;left:0;height:0;visibility:hidden;pointer-events:none;';
+    document.body.appendChild(probe);
+    try {
+      return pictures.map((picture) => {
+        const sizes = picture.querySelector('source')?.sizes ?? '';
+        const chosen = sizes
+          .split(',')
+          .map((entry) => entry.trim())
+          .map((entry) => /^(?:(\(.*\))\s+)?(.+)$/.exec(entry))
+          .find((match) => match && (!match[1] || matchMedia(match[1]).matches));
+        const expr = chosen?.[2] ?? '0px';
+        probe.style.width = expr;
+        const declared = probe.getBoundingClientRect().width;
+        const img = picture.querySelector('img') as HTMLImageElement;
+        return { sizes, declared, real: img.offsetWidth };
+      });
+    } finally {
+      probe.remove();
+    }
+  });
 }
 
 /** Caixa de cada imagem, no pixel inteiro do layout. */
@@ -69,10 +79,11 @@ async function open(page: Page, path: string): Promise<void> {
 
 const SCREENS = [
   // [tela, DPR, cópia da primeira peça do Acervo: a caixa × DPR]
-  { name: 'celular do Lighthouse', width: 412, height: 823, dpr: 1.75, copy: 480 }, // 233 → 408
-  { name: 'celular com DPR 3', width: 375, height: 812, dpr: 3, copy: 800 }, // 230 → 689
+  // Em <= 768 px o Acervo é grade vertical 2 colunas (`50vw - 22px`, #892):
+  { name: 'celular do Lighthouse', width: 412, height: 823, dpr: 1.75, copy: 480 }, // 184 → 322
+  { name: 'celular com DPR 3', width: 375, height: 812, dpr: 3, copy: 800 }, // 165.5 → 496.5 (sem 640w no archive → 800w)
   { name: 'desktop', width: 1920, height: 1080, dpr: 1, copy: 320 }, // 306
-  { name: 'janela alta e estreita', width: 768, height: 1024, dpr: 1, copy: 320 }, // 290
+  { name: 'janela alta e estreita', width: 768, height: 1024, dpr: 1, copy: 480 }, // 362
   // Mais larga que 16:9: o palco das colagens passa a sair da altura.
   { name: 'janela larga', width: 1366, height: 600, dpr: 1, copy: 320 }, // 170
 ] as const;
@@ -110,6 +121,31 @@ for (const screen of SCREENS) {
       const asked: string[] = [];
       page.on('request', (request) => asked.push(request.url()));
       await open(page, '/colagens');
+      const isPortraitMobile = screen.width <= 768 && screen.height > screen.width;
+      if (isPortraitMobile) {
+        // No celular retrato (#105, opção A), as peças visíveis ficam na bandeja retrô horizontal
+        // da base (miniaturas `52 px` com `loading="lazy"`): as visíveis usam cópias e nenhum
+        // original é baixado antes de colar na folha.
+        const firstDockImgs = page.locator('[data-colagens-dock-item] img');
+        const visibleCount = await firstDockImgs.evaluateAll(
+          (imgs) =>
+            imgs.filter((img) => img.getBoundingClientRect().left < window.innerWidth).length
+        );
+        expect(visibleCount).toBeGreaterThan(0);
+        await expect
+          .poll(async () => {
+            const srcs = await firstDockImgs.evaluateAll((imgs) =>
+              imgs.map((img) => (img as HTMLImageElement).currentSrc)
+            );
+            return srcs.filter((src) => COPY_URL.test(src)).length;
+          })
+          .toBeGreaterThanOrEqual(visibleCount);
+        expect(
+          asked.filter((url) => R2_PUBLIC.test(url) && !COPY_URL.test(url) && /colagem/.test(url))
+        ).toEqual([]);
+        return;
+      }
+
       const pieces = page.locator('[data-colagens-piece] img');
       const count = await pieces.count();
       const sources = () =>
@@ -129,9 +165,13 @@ for (const screen of SCREENS) {
     });
 
     test('as caixas são as mesmas com e sem cópias', async ({ page }) => {
+      const isPortraitMobile = screen.width <= 768 && screen.height > screen.width;
+      const colagensSelector = isPortraitMobile
+        ? '[data-colagens-dock-item] img'
+        : '[data-colagens-piece] img';
       for (const [path, selector] of [
         ['/archive', '.archive-item img'],
-        ['/colagens', '[data-colagens-piece] img'],
+        ['/colagens', colagensSelector],
       ] as const) {
         await setCopies(true);
         await open(page, path);

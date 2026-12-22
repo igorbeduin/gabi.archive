@@ -201,7 +201,7 @@ function pieceStyle(layout: PieceLayout): string {
               aria-label={`${t.addPiece} ${piece.alt}`}
             >
               <picture>
-                {copies && <source srcset={copies} sizes="62px" type="image/webp" />}
+                {copies && <source srcset={copies} sizes="52px" type="image/webp" />}
                 {piece.sources.map((source) => (
                   <source srcset={source.srcset} type={source.type} />
                 ))}

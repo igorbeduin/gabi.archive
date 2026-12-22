@@ -172,6 +172,66 @@ function toSheet(rect: DOMRect | SheetRect, sheet: DOMRect | SheetRect): SheetRe
   };
 }
 
+function overlapsSheet(drawn: DOMRect, sheetRect: DOMRect): boolean {
+  return (
+    drawn.width > 0 &&
+    drawn.height > 0 &&
+    drawn.right > sheetRect.left &&
+    drawn.left < sheetRect.right &&
+    drawn.bottom > sheetRect.top &&
+    drawn.top < sheetRect.bottom
+  );
+}
+
+function measurePieceLayer(
+  el: HTMLElement,
+  order: number,
+  sheetRect: DOMRect
+): (Measured & { layer: ExportLayer }) | null {
+  const img = el.querySelector<HTMLImageElement>('img');
+  // O `<img>` fica dentro de um `<picture>` (#192): o recorte é o `.colagens__crop`, não o pai.
+  const crop = img?.closest<HTMLElement>('.colagens__crop');
+  if (!img || !crop) {
+    return null;
+  }
+  const style = getComputedStyle(el);
+  // Peça oculta (no celular retrato ainda na bandeja, #105) não entra na exportação.
+  if (style.visibility === 'hidden' || crop.offsetWidth <= 0 || crop.offsetHeight <= 0) {
+    return null;
+  }
+  // Caixa sem transform: o giro/escala estão no `[data-colagens-visual]`, então
+  // a medida parte da peça (que não gira) mais os offsets de layout.
+  const visual = el.querySelector<HTMLElement>('[data-colagens-visual]');
+  if (!overlapsSheet((visual ?? crop).getBoundingClientRect(), sheetRect)) {
+    return null;
+  }
+  const pieceRect = el.getBoundingClientRect();
+  const box = {
+    x: pieceRect.x + (visual?.offsetLeft ?? 0) + crop.offsetLeft,
+    y: pieceRect.y + (visual?.offsetTop ?? 0) + crop.offsetTop,
+    width: crop.offsetWidth,
+    height: crop.offsetHeight,
+  };
+  const image = {
+    x: box.x + img.offsetLeft,
+    y: box.y + img.offsetTop,
+    width: img.offsetWidth,
+    height: img.offsetHeight,
+  };
+  const z = Number.parseInt(style.zIndex, 10);
+  return {
+    z: Number.isFinite(z) ? z : 0,
+    order,
+    layer: {
+      src: originalSrc(img),
+      box: toSheet(box, sheetRect),
+      image: toSheet(image, sheetRect),
+      rotation: Number.parseFloat(el.dataset.rotation ?? '0') || 0,
+      scale: Number.parseFloat(el.dataset.scale ?? '1') || 1,
+    },
+  };
+}
+
 /**
  * Lê o plano do DOM do `/colagens`: a folha (`[data-colagens-sheet]`), o
  * alfinete e cada peça (`[data-colagens-piece]`, caixa sem transform, `img`
@@ -212,50 +272,10 @@ export function planFromDom(root: ParentNode): ExportPlan | null {
 
   const pieces: (Measured & { layer: ExportLayer })[] = [];
   root.querySelectorAll<HTMLElement>('[data-colagens-piece]').forEach((el, order) => {
-    const img = el.querySelector<HTMLImageElement>('img');
-    // O `<img>` fica dentro de um `<picture>` (#192): o recorte é o `.colagens__crop`, não o pai.
-    const crop = img?.closest<HTMLElement>('.colagens__crop');
-    if (!img || !crop) {
-      return;
+    const measured = measurePieceLayer(el, order, sheetRect);
+    if (measured) {
+      pieces.push(measured);
     }
-    // Caixa sem transform: o giro/escala estão no `[data-colagens-visual]`, então
-    // a medida parte da peça (que não gira) mais os offsets de layout.
-    const visual = el.querySelector<HTMLElement>('[data-colagens-visual]');
-    const pieceRect = el.getBoundingClientRect();
-    const box = {
-      x: pieceRect.x + (visual?.offsetLeft ?? 0) + crop.offsetLeft,
-      y: pieceRect.y + (visual?.offsetTop ?? 0) + crop.offsetTop,
-      width: crop.offsetWidth,
-      height: crop.offsetHeight,
-    };
-    const image = {
-      x: box.x + img.offsetLeft,
-      y: box.y + img.offsetTop,
-      width: img.offsetWidth,
-      height: img.offsetHeight,
-    };
-    // Peça inteira fora da folha (nas bandejas) não entra: nem carrega a imagem.
-    const drawn = (visual ?? crop).getBoundingClientRect();
-    if (
-      drawn.right <= sheetRect.left ||
-      drawn.left >= sheetRect.right ||
-      drawn.bottom <= sheetRect.top ||
-      drawn.top >= sheetRect.bottom
-    ) {
-      return;
-    }
-    const z = Number.parseInt(getComputedStyle(el).zIndex, 10);
-    pieces.push({
-      z: Number.isFinite(z) ? z : 0,
-      order,
-      layer: {
-        src: originalSrc(img),
-        box: toSheet(box, sheetRect),
-        image: toSheet(image, sheetRect),
-        rotation: Number.parseFloat(el.dataset.rotation ?? '0') || 0,
-        scale: Number.parseFloat(el.dataset.scale ?? '1') || 1,
-      },
-    });
   });
 
   pieces.sort((a, b) => a.z - b.z || a.order - b.order);

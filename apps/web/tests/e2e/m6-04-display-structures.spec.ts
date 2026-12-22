@@ -39,7 +39,14 @@ test.describe('Archive item proportions (M6-04)', () => {
     expect(Math.abs(bottomLeft - topLeft)).toBeLessThan(2);
   });
 
-  test('rows should be vertically centered without the old 120px top padding', async ({ page }) => {
+  test('rows should be vertically centered without the old 120px top padding', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(
+      isMobile,
+      'no celular <= 768px o /archive usa grade vertical com topo reservado à flor (#892)'
+    );
     await page.goto('/archive');
 
     const metrics = await page.evaluate(() => {
@@ -181,7 +188,11 @@ test.describe('Archive tooltip (M6-04)', () => {
 });
 
 test.describe('Archive finite track (M6-04)', () => {
-  test('should stop at the end of the track without looping', async ({ page }) => {
+  test('should stop at the end of the track without looping', async ({ page, isMobile }) => {
+    test.skip(
+      isMobile,
+      'trilho horizontal é só desktop; no celular <= 768px a rolagem é vertical (#892)'
+    );
     await page.goto('/archive');
 
     const gallery = page.locator('#archive-gallery');
@@ -221,7 +232,11 @@ test.describe('Archive finite track (M6-04)', () => {
     expect(edges.endGap).toBeGreaterThan(24);
   });
 
-  test('should re-init archive scroll after client navigation away and back', async ({ page }) => {
+  test('should re-init archive scroll after client navigation away and back', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Observer horizontal desligado no celular <= 768px (#892)');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/archive');
     await expect(page.locator('#archive-gallery')).toBeVisible();

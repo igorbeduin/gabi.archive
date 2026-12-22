@@ -466,4 +466,23 @@ describe('planFromDom (#36)', () => {
     expect(plan?.layers[1]?.box.width).toBeCloseTo(0.25);
     expect(plan?.layers[1]?.box.height).toBeCloseTo(50 / 300);
   });
+
+  it('ignora peças ocultas ou com caixa 0×0 dentro da folha (peças não coladas no celular, #105)', () => {
+    const root = document.createElement('div');
+    const sheet = document.createElement('div');
+    sheet.dataset.colagensSheet = '';
+    sheet.getBoundingClientRect = () => rect(100, 100, 200, 300);
+
+    const hiddenPiece = piece('oculta', '10', [150, 150, 0, 0]);
+    hiddenPiece.style.visibility = 'hidden';
+    const zeroAreaPiece = piece('zero', '11', [160, 160, 0, 0]);
+    const placedPiece = piece('colada', '20', [130, 130, 60, 60]);
+
+    root.append(sheet, hiddenPiece, zeroAreaPiece, placedPiece);
+    document.body.append(root);
+    const result = planFromDom(root);
+    root.remove();
+
+    expect(result?.layers.map((layer) => layer.src.split('/').pop())).toEqual(['colada.png']);
+  });
 });

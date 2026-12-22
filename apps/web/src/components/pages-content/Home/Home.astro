@@ -174,9 +174,8 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
               ) * 1e4
             ) / 1e4;
           shell.style.setProperty(portraitScaleVar, String(pScale));
-          var psy = Number.parseFloat(stage.style.getPropertyValue('--home-section-y'));
           var psl = stage.offsetLeft;
-          var pst = stage.offsetTop + (Number.isFinite(psy) ? psy : 0);
+          var pst = stage.offsetTop;
           var psw = stage.offsetWidth;
           var psh = stage.offsetHeight;
           var pk = Math.min((openingFill * w) / psw, (openingFill * h) / psh);

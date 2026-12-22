@@ -321,6 +321,9 @@ function applyRotation(el: HTMLElement, state: PieceState, next: number): void {
 }
 
 function applyScale(el: HTMLElement, state: PieceState, next: number): void {
+  if (!Number.isFinite(next)) {
+    return;
+  }
   state.scale = clampNumber(round(next), COLAGENS_SCALE_MIN, COLAGENS_SCALE_MAX);
   applyVisual(el, state);
 }
@@ -370,6 +373,10 @@ function restoreSavedPiece(
     state.x = piece.x * ratio.sx;
     state.y = piece.y * ratio.sy;
     state.positioned = true;
+    // Marca como solta antes do `settle`: no celular retrato (#105), sem `data-loose` a peça
+    // mede 0 × 0 e `centerInside` usaria o canto (left, top) em vez do centro real da peça.
+    // Se estiver fora da folha, `restorePieceOrigin` dentro de `settle` remove `data-loose`.
+    el.dataset.loose = 'true';
     applyLockedPosition(el, board, state);
   }
   applyRotation(el, state, piece.rotation);
@@ -671,7 +678,7 @@ function bindPiece(
           return;
         }
         const pair = touchPair(event.touches);
-        if (!pair || pair.dist < 8) {
+        if (!pair || !(pair.dist >= 8)) {
           return;
         }
         cancelDrag();
@@ -723,6 +730,17 @@ function bindPiece(
       cancelDrag();
     });
   }
+
+  // Foco por teclado numa peça solta também a seleciona para exibir os controles no celular (#105).
+  el.addEventListener(
+    'focusin',
+    () => {
+      if (el.dataset.loose === 'true') {
+        selectPiece(board, el);
+      }
+    },
+    { signal }
+  );
 
   scaleInput?.addEventListener(
     'pointerdown',

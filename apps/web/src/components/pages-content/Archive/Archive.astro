@@ -21,11 +21,11 @@ const items = listArchiveEntries(Astro.props.manifest, undefined, Astro.locals.l
   })
 );
 
-// Duas fileiras explícitas (pares em cima, ímpares embaixo), gap uniforme
+// Duas fileiras explícitas no desktop (pares em cima, ímpares embaixo), gap uniforme
 // entre fileiras e entre itens; cada peça mantém a própria proporção.
-// Prioridade alta só na primeira peça de cada fileira (#696): no celular (412 × 823, 375 × 812 e o
-// Pixel 5, 393 × 727) só elas estão na tela; a segunda coluna começa na borda (x ~411) ou entra
-// poucos px nela (Pixel 5).
+// Prioridade alta só na primeira peça de cada fileira (#696), enquanto `loading="eager"` cobre até
+// o 4º par (`index < 4`, #892) para que as 4 primeiras fileiras da grade vertical 2 colunas no
+// celular (ex.: iPhone 375 × 812) não fiquem acima da dobra em `lazy`.
 const topRow = items.filter((_, i) => i % 2 === 0);
 const bottomRow = items.filter((_, i) => i % 2 === 1);
 ---
@@ -243,14 +243,19 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
     const gallery = galleryEl;
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      disposeArchiveScroll = undefined;
+      return;
+    }
+
     // Celular (<= $bp-tablet, #892 opção C): grade vertical 2 colunas usa rolagem vertical nativa,
     // sem o Observer horizontal. Se a janela cruzar 768 px, o listener religa/desliga o Observer.
     const mobileQuery = window.matchMedia('(max-width: 768px)');
     const onViewportChange = () => initArchiveScroll();
     mobileQuery.addEventListener('change', onViewportChange);
 
-    // Com reduced-motion ou grade vertical mobile: rolagem nativa sem Observer interceptando.
-    if (prefersReduced || mobileQuery.matches) {
+    // Grade vertical mobile: rolagem nativa sem Observer interceptando.
+    if (mobileQuery.matches) {
       const cleanup = () => {
         mobileQuery.removeEventListener('change', onViewportChange);
         document.removeEventListener('astro:before-swap', cleanup);

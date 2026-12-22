@@ -6,12 +6,11 @@
  *   peça de ~1018 px do Figma): a principal cabe inteira em até ~960 × ~820 px e, abaixo, vêm as
  *   auxiliares, na ordem do catálogo, coladas umas nas outras, sem espaço (#717). Rola na
  *   vertical, com a barra rosa "anos 2000" ao lado da peça.
- * - **Caixa rosa** de cantos retos, colada à direita da coluna e alinhada em cima: data, título e
- *   descrição (só texto). O conjunto coluna + caixa fica centralizado na tela. Abaixo de
- *   `$bp-desktop`, a caixa vai para baixo das imagens.
- * - **"x" pixelado:** no desktop, no canto superior direito da caixa rosa (#480), fora da rolagem
- *   dela (só a descrição rola, abaixo do "x", #483); abaixo de `$bp-desktop`, no canto superior
- *   direito da imagem (a caixa pode estar fora da tela ao abrir).
+ * - **Caixa rosa** de cantos retos, colada à direita da coluna e alinhada em cima no desktop: data,
+ *   título e descrição (só texto). O conjunto coluna + caixa fica centralizado na tela. Abaixo de
+ *   `$bp-desktop` (#890), a faixa rosa sobe para o topo acima das imagens.
+ * - **"x" pixelado:** no canto superior direito da caixa rosa (#480, #890), fora da rolagem dela
+ *   (só a descrição rola, abaixo do "x", #483), mantendo os cantos arredondados (`$archive-label-radius`).
  *
  * - **Vídeo** (#814): a principal e as auxiliares podem ser vídeo, que toca como no Showcase (mudo,
  *   em loop, sem controles) e, com `prefers-reduced-motion`, fica parado no 1º quadro
@@ -378,7 +377,7 @@ const t = ui(Astro.locals.locale);
     // sempre tem uma linha), então nem a barra nem o texto rolado passam por baixo dele. As
     // margens negativas levam a barra à borda direita e ao pé da caixa, como era a da caixa; o
     // padding devolve o respiro (sem o `max-width: 100%`, que no border-box o comeria), e quando
-    // cabe nada muda. Abaixo de `$bp-desktop` a caixa rola. Quando rola, entra no Tab como a
+    // cabe nada muda. Abaixo de `$bp-desktop` (#890) a descrição também rola abaixo do "x". Quando rola, entra no Tab como a
     // coluna das imagens, com o contorno por dentro (as margens negativas cortariam o de fora).
     @media (min-width: $bp-desktop) {
       &__description {
@@ -415,11 +414,11 @@ const t = ui(Astro.locals.locale);
         box-sizing: border-box;
       }
 
-      // "x" no canto superior direito da faixa rosa no topo (#890), sem cobrir a arte.
+      // "x" no canto superior direito da faixa rosa no topo (#890), sem cobrir a arte,
+      // mantendo o `$archive-label-radius` (8 px, #700).
       &__close {
         top: $lightbox-gap;
         right: 0;
-        border-radius: 0;
 
         // Área de toque >= 44 × 44 px no celular (#890), mantendo o desenho de 36 px.
         @media (pointer: coarse) {

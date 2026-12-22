@@ -265,7 +265,11 @@ function expectApprovedStack(geo: {
 
 test.describe('Trabalhos / Selecionados: posição aprovada (#510)', () => {
   for (const prefix of ['', '/en']) {
-    test(`Home${prefix || ' PT'}: linhas na posição aprovada`, async ({ page }) => {
+    test(`Home${prefix || ' PT'}: linhas na posição aprovada`, async ({ page, isMobile }) => {
+      test.skip(
+        isMobile,
+        'no celular retrato o menu da Home fica em coluna editorial centrada (#894)'
+      );
       await page.goto(prefix || '/');
       const link = page.locator('.collage__nav-trabalhos');
       await settle(page, link);

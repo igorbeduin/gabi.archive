@@ -869,5 +869,60 @@ test.describe('Colagens playground', () => {
       await expect(firstThumb).toHaveAttribute('data-used', 'false');
       await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '1');
     });
+
+    test('peça perto da borda esquerda/topo sobrevive ao reload, arrastar fora devolve e exportação ignora peças não coladas (#105)', async ({
+      page,
+    }) => {
+      await page.goto('/colagens');
+      await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+      await page.reload();
+
+      const pieceId = pieceIds[0] as string;
+      const piece = page.locator(`[data-colagens-piece="${pieceId}"]`);
+      const thumb = page.locator(`[data-colagens-dock-item="${pieceId}"]`);
+      await thumb.click();
+      await expect(piece).toHaveAttribute('data-loose', 'true');
+
+      // Arrasta para perto da borda esquerda/topo da folha (left < 0, centro dentro da folha).
+      const sheet = (await page.locator('[data-colagens-sheet]').boundingBox()) as Box;
+      await dragPieceTo(page, pieceId, sheet.x + 12, sheet.y + 12);
+      await expect(piece).toHaveAttribute('data-loose', 'true');
+
+      // Reload mantém a peça na folha (não some por causa do centro medido em 0×0).
+      await page.reload();
+      await expect(piece).toHaveAttribute('data-loose', 'true');
+      await expect(thumb).toHaveAttribute('data-used', 'true');
+
+      // Exportação no celular inclui apenas o alfinete + a única peça solta (ignora as ocultas).
+      const exportedPieces = await page.evaluate(() => {
+        const sheetEl = document.querySelector<HTMLElement>('[data-colagens-sheet]');
+        if (!sheetEl) {
+          return -1;
+        }
+        const s = sheetEl.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>('[data-colagens-piece]')].filter((el) => {
+          if (getComputedStyle(el).visibility === 'hidden') {
+            return false;
+          }
+          const visual = el.querySelector<HTMLElement>('[data-colagens-visual]');
+          const drawn = (visual ?? el).getBoundingClientRect();
+          return (
+            drawn.width > 0 &&
+            drawn.height > 0 &&
+            drawn.right > s.left &&
+            drawn.left < s.right &&
+            drawn.bottom > s.top &&
+            drawn.top < s.bottom
+          );
+        }).length;
+      });
+      expect(exportedPieces).toBe(1);
+
+      // Arrastar para fora da folha devolve a peça à bandeja e volta o título.
+      await dragPieceTo(page, pieceId, 8, sheet.y + sheet.height + 60);
+      await expect(piece).not.toHaveAttribute('data-loose', 'true');
+      await expect(thumb).toHaveAttribute('data-used', 'false');
+      await expect(page.locator('.colagens__title')).toHaveCSS('opacity', '1');
+    });
   });
 });

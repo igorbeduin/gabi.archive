@@ -140,10 +140,6 @@ export function homeScaleFor(
 /** Escala atual da Home para um elemento dentro dela (1 fora da Home ou sem escala). */
 export function homeScaleOf(el: Element): number {
   const shell = el.closest<HTMLElement>('[data-home-sections]');
-  const portrait = Number.parseFloat(shell?.style.getPropertyValue(HOME_PORTRAIT_SCALE_VAR) ?? '');
-  if (Number.isFinite(portrait) && portrait > 0) {
-    return portrait;
-  }
   const value = Number.parseFloat(shell?.style.getPropertyValue(HOME_SCALE_VAR) ?? '');
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
@@ -260,7 +256,7 @@ export function fitHome(shell: HTMLElement): number {
       shell.style.setProperty(HOME_PORTRAIT_SCALE_VAR, String(portraitScale));
       const box = {
         left: stage.offsetLeft,
-        top: stage.offsetTop + sectionY(stage),
+        top: stage.offsetTop,
         width: stage.offsetWidth,
         height: stage.offsetHeight,
       };

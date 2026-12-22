@@ -81,3 +81,41 @@
 .collage__nav-trabalhos-stacked {
   @include stacked-nav-label-second-line;
 }
+
+// Menu editorial em coluna única no celular retrato (#894, opção C): letras maiores e alvos de
+// toque >= 44 px, sem alterar a linha única do desktop (`> $bp-tablet`) nem o modo landscape.
+@media (max-width: $bp-tablet) and (orientation: portrait) {
+  .collage__nav {
+    --nav-size-token: clamp(24px, 7.2vw, 32px);
+    position: static;
+    top: 0;
+    width: 100%;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: clamp(2px, 0.5dvh, 5px);
+  }
+
+  .collage__nav-link {
+    justify-content: center;
+    align-items: center;
+    min-height: $touch-target-min;
+    padding: 2px 14px;
+  }
+
+  // Centraliza "Trabalhos / Selecionados" (e "Selected / Works") na coluna sem deslocamento
+  // lateral nem sobreposição vertical excessiva.
+  .collage__nav-trabalhos {
+    padding-left: 14px;
+    margin-inline: 0;
+    --nav-trabalhos-stack-shift: 0px;
+
+    > .halo-title:first-child {
+      left: 0;
+    }
+  }
+
+  .collage__nav-trabalhos-stacked {
+    margin-top: calc(var(--nav-size-token) * -0.14);
+    transform: none;
+  }
+}

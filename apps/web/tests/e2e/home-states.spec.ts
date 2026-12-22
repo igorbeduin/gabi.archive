@@ -76,10 +76,16 @@ function expectOpening(g: Geometry) {
   expect(Math.max(fx, fy), JSON.stringify(g)).toBeCloseTo(FILL, 2);
   expect(Math.min(fx, fy)).toBeLessThanOrEqual(FILL + 0.005);
   expect(Math.abs(g.stage.left + g.stage.width / 2 - g.viewport.w / 2)).toBeLessThanOrEqual(2);
-  // Na vertical, o centro é o da faixa das peças, não o da seção (#844).
-  const perPx = g.stage.height / g.stageDesignHeight;
-  const band = (HOME_OPENING_BAND.top + HOME_OPENING_BAND.bottom) / 2;
-  expect(Math.abs(g.stage.top + band * perPx - g.viewport.h / 2)).toBeLessThanOrEqual(2);
+  // Na vertical: no retrato mobile (#894) o palco retrato já enquadra as peças e centra no meio;
+  // no desktop e em landscape vale a faixa das peças no quadro de 1920 × 866 (#844).
+  const isPortraitMobile = g.viewport.w <= 768 && g.viewport.h > g.viewport.w;
+  if (isPortraitMobile) {
+    expect(Math.abs(g.stage.top + g.stage.height / 2 - g.viewport.h / 2)).toBeLessThanOrEqual(2);
+  } else {
+    const perPx = g.stage.height / g.stageDesignHeight;
+    const band = (HOME_OPENING_BAND.top + HOME_OPENING_BAND.bottom) / 2;
+    expect(Math.abs(g.stage.top + band * perPx - g.viewport.h / 2)).toBeLessThanOrEqual(2);
+  }
   expect(g.hidden).toEqual([
     { opacity: '0', inert: true },
     { opacity: '0', inert: true },

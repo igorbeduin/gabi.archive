@@ -911,3 +911,37 @@ $collage-hud-z-collapsed: 10000;
 .collage__text--artista.collage-editable .starred-label__star {
   object-fit: contain;
 }
+
+// Reorganização retrato da colagem da Home no celular (`<= $bp-tablet` em retrato, #894 opção C):
+// usa a propriedade `translate` isolada para deslocar cada peça do quadro 1920 × 866 para o palco
+// retrato 1080 × 1160, mantendo `left`/`top` intactos (arraste em play mode continua funcionando e
+// o desktop `> $bp-tablet` não sofre nenhum impacto).
+@media (max-width: $bp-tablet) and (orientation: portrait) {
+  .collage__main-img.collage-editable[data-collage-editor-bound='true'] {
+    translate: -430.19px 119.11px;
+  }
+
+  .collage__g-img.collage-editable[data-collage-editor-bound='true'] {
+    translate: -559.02px 6.58px;
+  }
+
+  .collage__text--designer.collage-editable[data-collage-editor-bound='true'] {
+    translate: -317px -115px;
+  }
+
+  .collage__chaveiro.collage-editable[data-collage-editor-bound='true'] {
+    translate: -318.8px 105px;
+  }
+
+  .collage__text--artista.collage-editable[data-collage-editor-bound='true'] {
+    translate: -72px 503px;
+  }
+
+  .collage__polaroid.collage-editable[data-collage-editor-bound='true'] {
+    translate: -737px 279.75px;
+  }
+
+  .collage__star--right-gif.collage-editable[data-collage-editor-bound='true'] {
+    translate: -760.84px 156.37px;
+  }
+}

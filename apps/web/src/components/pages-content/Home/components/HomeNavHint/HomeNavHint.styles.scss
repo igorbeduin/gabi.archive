@@ -31,4 +31,13 @@
   &[data-text-size='xl'] {
     font-size: 48px;
   }
+
+  // Dica legível no celular retrato (#894, opção C), mantendo os px de desenho no desktop.
+  @media (max-width: $bp-tablet) and (orientation: portrait) {
+    &[data-text-size] {
+      font-size: clamp(13px, 3.6vw, 15px);
+      line-height: 1.25;
+      text-align: center;
+    }
+  }
 }

@@ -98,14 +98,16 @@ export function homeOpeningFor(
   stage: HomeStageBox,
   fit: number,
   width: number,
-  height: number
+  height: number,
+  verticalCenter?: number
 ): HomeOpening {
   if (!(stage.width > 0 && stage.height > 0 && width > 0 && height > 0 && fit > 0)) {
     return { scale: 1, x: 0, y: 0 };
   }
   const fill = HOME_OPENING_FILL;
   const k = Math.min((fill * width) / (fit * stage.width), (fill * height) / (fit * stage.height));
-  const centerY = stage.top + (HOME_OPENING_BAND.top + HOME_OPENING_BAND.bottom) / 2;
+  const centerY =
+    verticalCenter ?? stage.top + (HOME_OPENING_BAND.top + HOME_OPENING_BAND.bottom) / 2;
   return {
     scale: Math.round(k * 1e4) / 1e4,
     x: Math.round(-k * fit * (stage.left + stage.width / 2 - width / 2) * 100) / 100,

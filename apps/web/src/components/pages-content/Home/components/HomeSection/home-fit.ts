@@ -43,6 +43,15 @@ export const HOME_FRAME = { width: 1920, height: 1080 } as const;
 export const HOME_STAGE = { width: 1920, height: 866 } as const;
 
 /**
+ * Media query e palco retrato da Home no celular (`<= $bp-tablet` em retrato, #894 opção C):
+ * mantém o shell em escala 1 (dica e menu legíveis e tocáveis) e escala apenas a colagem retrato
+ * (`1080 × 1160`), sem alterar o quadro horizontal de `1920 × 1080` do desktop.
+ */
+export const HOME_PORTRAIT_MEDIA = '(max-width: 768px) and (orientation: portrait)';
+export const HOME_PORTRAIT_STAGE = { width: 1080, height: 1160 } as const;
+export const HOME_PORTRAIT_SCALE_VAR = '--home-portrait-scale';
+
+/**
  * `sizes` de uma imagem da Home com `width` px de desenho (#546; a mesma conta do retrato, #390):
  * a largura na tela no maior dos dois estados (#705). A abertura é sempre o maior: a colagem padrão
  * (`HOME_STAGE`) a `HOME_OPENING_FILL` da tela, `width × min(0,92 × janela / colagem)`, contra
@@ -131,6 +140,10 @@ export function homeScaleFor(
 /** Escala atual da Home para um elemento dentro dela (1 fora da Home ou sem escala). */
 export function homeScaleOf(el: Element): number {
   const shell = el.closest<HTMLElement>('[data-home-sections]');
+  const portrait = Number.parseFloat(shell?.style.getPropertyValue(HOME_PORTRAIT_SCALE_VAR) ?? '');
+  if (Number.isFinite(portrait) && portrait > 0) {
+    return portrait;
+  }
   const value = Number.parseFloat(shell?.style.getPropertyValue(HOME_SCALE_VAR) ?? '');
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
@@ -228,6 +241,38 @@ function measureContent(shell: HTMLElement): [content: HomeFitBox, turned: HomeF
 }
 
 export function fitHome(shell: HTMLElement): number {
+  const isPortraitMobile =
+    typeof window !== 'undefined' && window.matchMedia(HOME_PORTRAIT_MEDIA).matches;
+  const stage = shell.querySelector<HTMLElement>(':scope > [data-home-section="stage"]');
+
+  if (isPortraitMobile) {
+    shell.style.setProperty(HOME_SCALE_VAR, '1');
+    shell.style.removeProperty('transform');
+    shell.dataset.homeScale = '1';
+    if (stage && stage.clientWidth > 0 && stage.clientHeight > 0) {
+      const portraitScale =
+        Math.round(
+          Math.min(
+            stage.clientWidth / HOME_PORTRAIT_STAGE.width,
+            stage.clientHeight / HOME_PORTRAIT_STAGE.height
+          ) * 1e4
+        ) / 1e4;
+      shell.style.setProperty(HOME_PORTRAIT_SCALE_VAR, String(portraitScale));
+      const box = {
+        left: stage.offsetLeft,
+        top: stage.offsetTop + sectionY(stage),
+        width: stage.offsetWidth,
+        height: stage.offsetHeight,
+      };
+      applyHomeOpening(
+        shell,
+        homeOpeningFor(box, 1, shell.clientWidth, shell.clientHeight, box.top + box.height / 2)
+      );
+    }
+    return 1;
+  }
+
+  shell.style.removeProperty(HOME_PORTRAIT_SCALE_VAR);
   const boxes = measureContent(shell);
   const scale = boxes ? homeScaleFor(...boxes, shell.clientWidth, shell.clientHeight) : 1;
   shell.style.setProperty(HOME_SCALE_VAR, String(scale));
@@ -238,7 +283,6 @@ export function fitHome(shell: HTMLElement): number {
   }
   shell.dataset.homeScale = String(scale);
   // Abertura (#705): a colagem a partir deste layout, na fração da tela (`homeOpeningFor`).
-  const stage = shell.querySelector<HTMLElement>(':scope > [data-home-section="stage"]');
   if (stage) {
     const box = {
       left: stage.offsetLeft,
@@ -283,6 +327,7 @@ export function initHomeFit(shell: HTMLElement): () => void {
       document.removeEventListener(type, schedule, true);
     }
     shell.style.removeProperty(HOME_SCALE_VAR);
+    shell.style.removeProperty(HOME_PORTRAIT_SCALE_VAR);
     shell.style.removeProperty('transform');
     for (const name of Object.values(HOME_OPENING_VARS)) {
       shell.style.removeProperty(name);

@@ -305,10 +305,10 @@ test.describe('Home como no Figma (#352, #375)', () => {
     }
   });
 
-  test('em 768 px a escala da #330 também vale: dica e menu na largura do quadro (#312)', async ({
+  test('em 1024 × 768 (landscape > $bp-tablet) o quadro do Figma de 1920 segue intacto (#312, #894)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto('/');
     await settleHome(page);
     // O layout de sempre é o estado "menu", depois de um gesto (#705).

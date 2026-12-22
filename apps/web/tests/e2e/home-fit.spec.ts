@@ -20,6 +20,7 @@ type Box = {
   left: number;
   right: number;
   width: number;
+  height: number;
   /** O link é o que recebe o clique no centro da própria caixa (nada por cima). */
   hit: boolean;
 };
@@ -35,14 +36,18 @@ async function measureHome(page: import('@playwright/test').Page) {
         left: r.left,
         right: r.right,
         width: r.width,
+        height: r.height,
         hit: target != null && (target === el || el.contains(target)),
       };
     };
     const stage = document.querySelector('[data-home-section="stage"]');
     const hint = document.querySelector('[data-home-section="hint"]');
+    const hintBody = document.querySelector('.home-nav-hint .text-composition__body');
     const links = [...document.querySelectorAll('.collage__nav a')];
     return {
       viewport: { w: window.innerWidth, h: window.innerHeight },
+      scrollWidth: document.documentElement.scrollWidth,
+      hintFontSize: hintBody ? Number.parseFloat(getComputedStyle(hintBody).fontSize) : 0,
       stage: stage ? toBox(stage) : null,
       hint: hint ? toBox(hint) : null,
       links: links.map(toBox),
@@ -139,15 +144,24 @@ test.describe('Home no celular (#312)', () => {
         await openHomeMenu(page);
 
         const m = await measureHome(page);
+        expect(m.scrollWidth).toBeLessThanOrEqual(m.viewport.w);
         expect(m.links.length).toBeGreaterThanOrEqual(6);
-        for (const link of m.links) {
+        for (const [i, link] of m.links.entries()) {
           expect(inside(link, m.viewport), JSON.stringify(link)).toBe(true);
           expect(link.hit, JSON.stringify(link)).toBe(true);
+          // Layout retrato (#894, opção C): alvos >= 44 px, sem sobreposição vertical.
+          expect(link.height, `link ${i} altura`).toBeGreaterThanOrEqual(44);
+          if (i > 0) {
+            expect(link.top, `link ${i} sobreposto ao anterior`).toBeGreaterThanOrEqual(
+              m.links[i - 1].bottom - 0.5
+            );
+          }
         }
 
-        // O botão de contato do canto, que podia cobrir a dica, saiu (#540).
+        // O botão de contato do canto, que podia cobrir a dica, saiu (#540); dica legível (#894).
         expect(m.hint).not.toBeNull();
         expect(m.hint && inside(m.hint, m.viewport)).toBe(true);
+        expect(m.hintFontSize).toBeGreaterThanOrEqual(13);
       });
     }
   }
@@ -319,20 +333,31 @@ test.describe('Escala antes da primeira pintura no celular (#332)', () => {
   test.use({ hasTouch: true, isMobile: true });
   test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
 
-  test('carga direta em 393×727: o HTML já chega escalado', async ({ page }) => {
+  test('carga direta em 393×727: o HTML já chega com a escala retrato (#332, #894)', async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
       localStorage.setItem('gabi-debug', '0');
     });
     await page.setViewportSize({ width: 393, height: 727 });
     await page.goto('/en');
     await settleHome(page);
-    const final = await shellScale(page);
-    expect(Number(final.scale)).toBeLessThan(1);
+    const readPortrait = () =>
+      page.locator('[data-home-sections]').evaluate((el: HTMLElement) => ({
+        scale: el.dataset.homeScale ?? null,
+        variable: el.style.getPropertyValue('--home-scale'),
+        portraitScale: el.style.getPropertyValue('--home-portrait-scale'),
+        transform: el.style.transform,
+      }));
+    const final = await readPortrait();
+    expect(final.scale).toBe('1');
+    expect(Number(final.portraitScale)).toBeGreaterThan(0);
+    expect(Number(final.portraitScale)).toBeLessThan(1);
 
     await page.route(/\/_astro\/.*\.js(\?.*)?$/, (route) => route.abort());
     await page.goto('/en');
     await expect(page.locator('[data-home-section-bound]')).toHaveCount(0);
-    expect(await shellScale(page)).toEqual(final);
+    expect(await readPortrait()).toEqual(final);
   });
 });
 

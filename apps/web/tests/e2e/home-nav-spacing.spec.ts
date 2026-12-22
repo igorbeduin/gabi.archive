@@ -33,8 +33,8 @@ const FIGMA_SCREEN_TOLERANCE = 4;
 const VIEWPORTS = [
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
-  // No celular o menu é o mesmo quadro encolhido, numa linha só (#312).
-  { width: 390, height: 844 },
+  // Em landscape o menu mantém a linha única do quadro de desktop (#894 altera apenas retrato <= 768 px).
+  { width: 844, height: 390 },
 ];
 
 /** Vãos entre itens vizinhos, em px de tela, e a escala da Home. */

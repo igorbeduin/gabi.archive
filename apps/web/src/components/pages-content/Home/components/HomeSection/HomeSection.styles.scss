@@ -54,6 +54,32 @@
   }
 }
 
+// Layout retrato da Home no celular (#894, opção C): desacopla dica e menu da escala 1920 × 1080
+// e reserva um palco retrato proporcional para a colagem, sem impactar desktop (`> $bp-tablet`).
+@media (max-width: $bp-tablet) and (orientation: portrait) {
+  .home-section--stage {
+    width: auto !important;
+    max-width: 100%;
+    height: clamp(185px, 33dvh, 295px) !important;
+    aspect-ratio: 1080 / 1160;
+    overflow: visible;
+    transform: none;
+
+    .home-section__body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+
+  .home-section--hint,
+  .home-section--nav {
+    width: 100%;
+    height: auto !important;
+    transform: none;
+  }
+}
+
 // Abertura da Home (#705, home-state.ts). O shell (`.home-shell`) põe a colagem centrada na fração
 // da tela, por cima da escala de `fitHome`: `scale` e `translate` vêm antes do `transform` dela, em
 // torno do mesmo centro. A dica e o menu ficam abaixo, transparentes e `inert`; ao ir ao menu, sobem

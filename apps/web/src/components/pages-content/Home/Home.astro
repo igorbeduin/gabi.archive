@@ -11,6 +11,9 @@ import HomeScrollDebug from './components/HomeScrollDebug/HomeScrollDebug.astro'
 import HomeSection from './components/HomeSection/HomeSection.astro';
 import {
   HOME_MENU_FIT,
+  HOME_PORTRAIT_MEDIA,
+  HOME_PORTRAIT_SCALE_VAR,
+  HOME_PORTRAIT_STAGE,
   HOME_SCALE_VAR,
   HOME_TURNED_SLACK,
 } from './components/HomeSection/home-fit';
@@ -138,6 +141,9 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       turnedSlack: HOME_TURNED_SLACK,
       menuFit: HOME_MENU_FIT,
       scaleVar: HOME_SCALE_VAR,
+      portraitMedia: HOME_PORTRAIT_MEDIA,
+      portraitStage: HOME_PORTRAIT_STAGE,
+      portraitScaleVar: HOME_PORTRAIT_SCALE_VAR,
       openingFill: HOME_OPENING_FILL,
       openingBand: HOME_OPENING_BAND,
       openingVars: HOME_OPENING_VARS,
@@ -153,6 +159,38 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       var w = shell.clientWidth;
       var h = shell.clientHeight;
       if (!(w > 0 && h > 0)) return;
+      var stage = shell.querySelector(':scope > [data-home-section="stage"]');
+      var isPortraitMobile =
+        typeof window !== 'undefined' && window.matchMedia(portraitMedia).matches;
+      if (isPortraitMobile) {
+        shell.style.setProperty(scaleVar, '1');
+        shell.dataset.homeScale = '1';
+        if (stage && stage.offsetWidth > 0 && stage.offsetHeight > 0) {
+          var pScale =
+            Math.round(
+              Math.min(
+                stage.clientWidth / portraitStage.width,
+                stage.clientHeight / portraitStage.height
+              ) * 1e4
+            ) / 1e4;
+          shell.style.setProperty(portraitScaleVar, String(pScale));
+          var psy = Number.parseFloat(stage.style.getPropertyValue('--home-section-y'));
+          var psl = stage.offsetLeft;
+          var pst = stage.offsetTop + (Number.isFinite(psy) ? psy : 0);
+          var psw = stage.offsetWidth;
+          var psh = stage.offsetHeight;
+          var pk = Math.min((openingFill * w) / psw, (openingFill * h) / psh);
+          shell.style.setProperty(openingVars.scale, String(Math.round(pk * 1e4) / 1e4));
+          shell.style.setProperty(
+            openingVars.x,
+            Math.round(-pk * (psl + psw / 2 - w / 2) * 100) / 100 + 'px'
+          );
+          shell.style.setProperty(
+            openingVars.y,
+            Math.round(-pk * (pst + psh / 2 - h / 2) * 100) / 100 + 'px'
+          );
+        }
+      } else {
       var empty = function () {
         return { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
       };
@@ -240,7 +278,6 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
       if (scale < 1) shell.style.transform = 'scale(' + scale + ')';
       shell.dataset.homeScale = String(scale);
       // Abertura (#705): mesma conta de `homeOpeningFor` (home-state.ts), mesma ordem e arredondamento.
-      var stage = shell.querySelector(':scope > [data-home-section="stage"]');
       if (stage && stage.offsetWidth > 0 && stage.offsetHeight > 0) {
         var sy = Number.parseFloat(stage.style.getPropertyValue('--home-section-y'));
         var sl = stage.offsetLeft;
@@ -259,6 +296,7 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
           openingVars.y,
           Math.round(-k * scale * (bandCenter - h / 2) * 100) / 100 + 'px'
         );
+      }
       }
       var home = shell.parentElement;
       var debug = home && home.dataset.debugActive === 'true';
@@ -298,6 +336,8 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
 </div>
 
 <style lang="scss">
+  @use '@gabi/styles' as *;
+
   .home-container {
     position: relative;
     display: flex;
@@ -326,6 +366,28 @@ const debugToolsVisible = publicDebug || import.meta.env.DEV;
     display: block;
     width: 100%;
     height: 100%;
+  }
+
+  // Layout retrato da Home no celular (#894, opção C): restrito a `<= $bp-tablet` em retrato,
+  // mantendo o quadro 1920 × 1080 do desktop 100% intocado.
+  @media (max-width: $bp-tablet) and (orientation: portrait) {
+    .home-container {
+      overflow: hidden;
+    }
+
+    .home-shell {
+      box-sizing: border-box;
+      padding: 46px 16px 14px;
+      gap: clamp(4px, 1dvh, 8px);
+    }
+
+    .collage__stage {
+      flex: 0 0 auto;
+      width: 1080px;
+      height: 1160px;
+      transform: scale(var(--home-portrait-scale, 0.24));
+      transform-origin: center center;
+    }
   }
 </style>
 

@@ -345,9 +345,10 @@ video {
 // Ícones do canto superior direito (voltar, casinha, idioma e música; #771, decisão do dono de
 // 08/12/2026): a mesma lógica do nome do trabalho, sem halo e na cor do título do case em foco,
 // nas mesmas condições da lista (mouse com o fundo, ou teclado). Sem hover, ou num case sem cor,
-// ficam na cor do texto da página, e também na página do case (a regra só vale com a mídia de
-// hover atrás; no fundo liso a cor de destaque não teria contraste). O contraste é de quem escolhe
-// a cor no admin (#764). Em cores forçadas o navegador troca a `color` pela do sistema. O selo do
+// ficam na cor do texto da página. Na página de um case com cor, ficam na cor dele (#896, decisão do
+// dono de 22/12/2026): o `Layout` a põe no `body` no servidor. Só acima de `$bp-tablet`: no celular
+// a fileira tem a faixa clara da #893, em que uma cor clara sumiria, e fica na cor do texto. O
+// contraste é de quem escolhe a cor no admin (#764). Em cores forçadas o navegador troca a `color` pela do sistema. O selo do
 // beta tem fundo e cor próprios e não muda. Nada transiciona a cor, como na lista.
 @mixin corner-accent-color {
     .global-return {
@@ -363,6 +364,12 @@ video {
 
 body:has(.directory.directory--text-color .video-hover-trigger:focus-visible) {
     @include corner-accent-color;
+}
+
+@media (min-width: #{$bp-tablet + 1px}) {
+    body[data-case-accent] {
+        @include corner-accent-color;
+    }
 }
 
 // Contato (#800, pedido do dono no walkthrough de 09/12/2026): no preto da página (#627) o canto

@@ -157,7 +157,9 @@ test.describe('cores do site.json em tempo de execução (#748)', () => {
     });
   });
 
-  test('menu da flor em Branding: cada item na cor do documento (#847)', async ({ page }) => {
+  test('menu da flor em Branding: os itens na cor do About do documento (#628, #896)', async ({
+    page,
+  }) => {
     await page.goto('/branding');
     await page.locator('#nav-trigger').click();
     const drawer = page.locator('#nav-drawer');
@@ -168,7 +170,7 @@ test.describe('cores do site.json em tempo de execução (#748)', () => {
         .evaluateAll((els) => els.map((el) => getComputedStyle(el).floodColor));
       expect(floods.length, key).toBeGreaterThan(0);
       for (const flood of floods) {
-        expect(flood, key).toBe(rgb(CUSTOM_SITE_COLORS[key]));
+        expect(flood, key).toBe(ABOUT);
       }
     }
   });

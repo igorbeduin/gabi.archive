@@ -8,7 +8,7 @@ import { expect, type Locator, type Page, test } from './fixtures/test';
  * no hover das listas (#720): enquanto um case com cor de destaque (`textColor`) está em hover ou
  * foco em Branding e Trabalhos, eles ficam na cor do título desse case; sem hover, ou num case sem
  * cor, na cor normal do texto da página. Nunca há halo (o `CornerHalo` do #703 saiu), sombra nem a
- * troca clara/escura por luminância da mídia (#757, saiu junto). Na página do case, a cor normal.
+ * troca clara/escura por luminância da mídia (#757, saiu junto). Na página do case, a cor dele (#896).
  * Em cores forçadas, a cor do sistema.
  *
  * No fixture, só o terceiro case de cada lista tem cor (o mesmo do `directory-text-color.spec.ts`).
@@ -71,6 +71,13 @@ async function openList(page: Page, path: string) {
   const cards = page.locator('.directory .video-hover-trigger');
   await expect(cards.nth(0)).toHaveAttribute('data-hover-bound', 'true');
   return cards;
+}
+
+async function openCase(page: Page, path: string) {
+  await mockMusic(page, 'paused');
+  await page.goto(path);
+  await settlePage(page);
+  await expectMusicState(page, MUSIC_SHOWN);
 }
 
 async function hoverCase(page: Page, cards: Locator, index: number) {
@@ -152,37 +159,43 @@ test.describe('Ícones do canto na cor de destaque do case (#771)', () => {
     await expectNoHalo(page);
   });
 
-  // Na página do case a cor de destaque não vale (decisão do orquestrador na #771): a regra do dono
-  // é a do nome do trabalho no hover, com a mídia de hover atrás; no fundo liso do case um
-  // `#ffd166` daria ~1,3:1, e o seletor da #764 mede a cor contra a mídia de hover.
-  for (const slug of ['catarine-camargo', 'langart']) {
-    test(`/showcase/${slug}: na página do case, a cor normal, sem halo`, async ({ page }) => {
-      await mockMusic(page, 'paused');
-      await page.goto(`/showcase/${slug}`);
-      await settlePage(page);
-      await expectMusicState(page, MUSIC_SHOWN);
-      await expectControlsColor(page, DARK);
-      await expectNoHalo(page);
-    });
-  }
-
-  test('do case com cor em foco na lista ao case pelo Enter, a cor não vai junto', async ({
+  test('da lista ao case com cor pelo Enter, e dele a páginas sem cor, a cor segue a rota (#896)', async ({
     page,
   }) => {
     const cards = await openList(page, '/branding');
-    // Só o teclado: o mouse não passa por outro case, que tiraria a cor antes da navegação.
     await tabTo(page, cards.nth(2));
     await expectControlsColor(page, 'rgb(255, 209, 102)');
-    expect(
-      await page.evaluate(() => document.body.style.getPropertyValue('--case-accent-color'))
-    ).toBe('#ffd166');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/showcase\/catarine-camargo$/);
     await settlePage(page);
+    await expectControlsColor(page, 'rgb(255, 209, 102)');
+    await expectNoHalo(page);
+
+    // De um case com cor a outro sem cor, pela navegação do fim do case.
+    await page.locator('.showcase-case-nav a[href="/showcase/leticia-piercer"]').click();
+    await expect(page).toHaveURL(/\/showcase\/leticia-piercer$/);
+    await settlePage(page);
     await expectControlsColor(page, DARK);
-    expect(
-      await page.evaluate(() => document.body.style.getPropertyValue('--case-accent-color'))
-    ).toBe('');
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/showcase\/catarine-camargo$/);
+    await settlePage(page);
+    await expectControlsColor(page, 'rgb(255, 209, 102)');
+
+    // Do case à lista: em repouso, a cor do texto.
+    await page.mouse.move(2, 400);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/branding$/);
+    await settlePage(page);
+    await expectControlsColor(page, DARK);
+  });
+
+  test('cores forçadas: na página do case com cor, a cor do sistema (#896)', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await openCase(page, '/showcase/catarine-camargo');
+    for (const [name, locator] of Object.entries(controls(page))) {
+      await expect(locator, `${name}: cor do sistema`).not.toHaveCSS('color', 'rgb(255, 209, 102)');
+    }
   });
 
   for (const path of ['/', '/about', '/contato', '/archive']) {
@@ -194,4 +207,31 @@ test.describe('Ícones do canto na cor de destaque do case (#771)', () => {
       await expectNoHalo(page);
     });
   }
+});
+
+// Na página do case (#896, decisão do dono de 22/12/2026): a cor da fonte dele, a mesma do hover na
+// lista, já no HTML do servidor. No celular a fileira tem a faixa clara da #893 e fica na do texto.
+test.describe('Ícones do canto na página do case (#896)', () => {
+  for (const { path, color } of [
+    { path: '/showcase/catarine-camargo', color: 'rgb(255, 209, 102)' },
+    { path: '/showcase/djs-gostosas', color: 'rgb(154, 209, 212)' },
+    { path: '/en/showcase/djs-gostosas', color: 'rgb(154, 209, 212)' },
+    { path: '/showcase/langart', color: DARK },
+  ]) {
+    test(`${path}: os ícones na cor do case no desktop, na do texto no celular, sem halo`, async ({
+      page,
+      isMobile,
+    }) => {
+      await openCase(page, path);
+      await expectControlsColor(page, isMobile ? DARK : color);
+      await expectNoHalo(page);
+    });
+  }
+
+  test('a cor do case vem no HTML do servidor', async ({ request }) => {
+    const bodyTag = async (path: string) =>
+      (await (await request.get(path)).text()).match(/<body[^>]*>/)?.[0] ?? '';
+    expect(await bodyTag('/showcase/catarine-camargo')).toContain('--case-accent-color: #ffd166');
+    expect(await bodyTag('/showcase/langart')).not.toContain('--case-accent-color');
+  });
 });

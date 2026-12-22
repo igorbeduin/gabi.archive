@@ -4,13 +4,25 @@
 // A escala fluida e a PF Pixel Script valem para o site e para o admin. As famílias de corpo e
 // título ficam no `_typography.scss`: Archivo Narrow (#351), que o admin também usa desde a #541.
 
+// Emissão dos `@font-face` controlada pelo ponto de entrada: `packages/styles/_index.scss`
+// (`@gabi/styles`, usado em dezenas de componentes do site) desliga a emissão automática para não
+// repetir os mesmos `@font-face` em cada componente; `global.scss` chama `@include site-font-faces`
+// uma única vez. O admin importa `_typography.scss` direto (folha única) e continua com `true`.
+$emit-font-faces: true !default;
+
 // --- @font-face: PF Pixel Script (primeira letra do DynamicTitle) ---
-@font-face {
-    font-family: 'PF Pixel Script';
-    src: url('/fonts/pfpixelscript.woff2') format('woff2');
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
+@mixin pixel-font-face {
+    @font-face {
+        font-family: 'PF Pixel Script';
+        src: url('/fonts/pfpixelscript.woff2') format('woff2');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+    }
+}
+
+@if $emit-font-faces {
+    @include pixel-font-face;
 }
 
 $font-pixel: 'PF Pixel Script', monospace;

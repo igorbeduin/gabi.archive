@@ -1,4 +1,7 @@
 @use '@gabi/styles' as *;
+// Declara os `@font-face` compartilhados uma única vez no bundle global (`Layout.*.css` e Storybook),
+// evitando repetição a cada componente que importa `@gabi/styles`.
+@include site-font-faces;
 // ==============================================
 // Reset e Estilos Globais — gabi.archive
 // ==============================================

@@ -1,6 +1,9 @@
 // Ponto de entrada dos tokens compartilhados (#185): cada folha SCSS do web faz o `@use` explícito
 // deste arquivo, sem `additionalData`. Assim o site, o Storybook e os builds dele compilam igual.
+// Os `@font-face` ficam desligados por padrão aqui para não se repetirem em cada componente;
+// `apps/web/src/styles/global.scss` (carregado pelo `Layout` e pelo Storybook) chama
+// `@include site-font-faces` uma única vez.
 @forward 'variables';
-@forward 'typography';
+@forward 'typography' with ($emit-font-faces: false);
 @forward 'mixins';
 @forward 'figma-frame';

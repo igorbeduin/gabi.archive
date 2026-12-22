@@ -3,7 +3,11 @@
 // ==============================================
 // Escala e PF Pixel Script vêm de `_type-tokens.scss` (compartilhadas com o admin). Aqui ficam só
 // as famílias de corpo e título do site: Archivo Narrow (#351).
-@forward 'type-tokens';
+$emit-font-faces: true !default;
+// O `@font-face` de `type-tokens` sai junto no `site-font-faces` abaixo, sem duplicar quando
+// `_typography.scss` é carregado direto (ex.: `apps/admin`).
+@forward 'type-tokens' with ($emit-font-faces: false);
+@use 'type-tokens' as _tt;
 
 // --- @font-face: Archivo Narrow (corpo e títulos, #351) ---
 // Fonte variável (eixo `wght` 400–700), auto-hospedada em `apps/web/public/fonts/`.
@@ -12,22 +16,30 @@
 // (#457) e o `site-fonts.test.ts` fixa o sha256 de cada arquivo igual ao do pacote.
 // Dois subconjuntos, com o `unicode-range` do Fontsource: o navegador só baixa o
 // latin-ext quando a página tem um caractere dele.
-@font-face {
-    font-family: 'Archivo Narrow';
-    src: url('/fonts/archivo-narrow-latin-wght-normal.woff2') format('woff2');
-    font-weight: 400 700;
-    font-style: normal;
-    font-display: swap;
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+@mixin site-font-faces {
+    @include _tt.pixel-font-face;
+
+    @font-face {
+        font-family: 'Archivo Narrow';
+        src: url('/fonts/archivo-narrow-latin-wght-normal.woff2') format('woff2');
+        font-weight: 400 700;
+        font-style: normal;
+        font-display: swap;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+
+    @font-face {
+        font-family: 'Archivo Narrow';
+        src: url('/fonts/archivo-narrow-latin-ext-wght-normal.woff2') format('woff2');
+        font-weight: 400 700;
+        font-style: normal;
+        font-display: swap;
+        unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
 }
 
-@font-face {
-    font-family: 'Archivo Narrow';
-    src: url('/fonts/archivo-narrow-latin-ext-wght-normal.woff2') format('woff2');
-    font-weight: 400 700;
-    font-style: normal;
-    font-display: swap;
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+@if $emit-font-faces {
+    @include site-font-faces;
 }
 
 // --- Font Stacks ---

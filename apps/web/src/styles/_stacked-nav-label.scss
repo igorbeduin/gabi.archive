@@ -3,9 +3,9 @@
 // HomeNav props: `--nav-trabalhos-line-height` (default 0.875 ≡ −18,75px),
 // `--nav-trabalhos-stacked-offset` (default −1 × `--nav-size-token`) e
 // `--nav-trabalhos-first-offset` (default −0.06 × `--nav-size-token`, 1ª linha).
-// Valores aprovados pelo dono num teste local nos dois menus (#510).
-// Os defaults moram só nos fallbacks deste mixin (#532): os menus não definem as variáveis, então
-// elas herdam. Só o HomeNav (props) pode defini-las; nenhum ancestral deve, senão vale nos dois menus.
+// Valores aprovados pelo dono num teste local (#510) e em uso na Home.
+// Os defaults moram só nos fallbacks deste mixin (#532). O HomeNav (props) e o NavDrawer (no próprio
+// link, #799) podem definir as variáveis; nenhum ancestral deve, senão vale nos dois menus.
 //
 // Camadas (#264): os dois halos por baixo e as duas tintas por cima.
 // As linhas se sobrepõem de propósito (sem faixa branca entre os halos),
@@ -83,7 +83,8 @@
 // `margin-top` (não `line-height` no pai): filhos HaloTitle são flex items
 // com `line-height: 1` próprio — o leading do wrapper era ignorado.
 // Escala: (lh - 1) * 150px → lh 0.875 ≡ −18,75px (#510; antes 0.94 ≡ −9px).
-// Px fixos de propósito: a mesma distância nos dois menus, aprovada pelo dono.
+// Px fixos, afinados para a letra de 57 px da Home. O NavDrawer, de letra menor, troca este
+// `margin-top` por um fator da letra (#799).
 @mixin stacked-nav-label-second-line {
   position: relative;
   z-index: 2;

@@ -113,6 +113,8 @@ async function sharedInk(page: Page) {
 
 test.describe('menu da flor em linha: "Trabalhos / Selecionados" (#799)', () => {
   test.skip(({ isMobile }) => isMobile, 'em coluna no celular (#889)');
+  // A 1×, a tinta em comum são poucos pixels de antialias: a 2×, a fração fica mais estável.
+  test.use({ deviceScaleFactor: 2 });
 
   for (const prefix of ['', '/en']) {
     for (const viewport of VIEWPORTS) {

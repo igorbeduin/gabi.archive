@@ -9,7 +9,8 @@
 // letra de 57 px da Home; aqui, com a letra pela metade, as duas palavras se sobrepunham.
 // - `stacked-leading`: a 2ª linha sobe isto, a partir da base da 1ª;
 // - `stacked-trim-*`: a sobra da caixa em volta da tinta, descontada para o vão até os vizinhos ser
-//   o dos outros itens. O E2E `nav-drawer-spacing.spec.ts` acusa se a fonte ou os rótulos mudarem.
+//   o dos outros itens. O E2E `nav-drawer-spacing.spec.ts` acusa se a fonte ou os rótulos mudarem;
+//   são as mesmas sobras do `STACKED_LABEL_TRIM` da Home (`lib/home-nav.ts`), que mudam junto.
 .nav-drawer__link--stacked {
   @include stacked-nav-label-layout;
   --nav-size-token: #{$text-xl};
@@ -170,14 +171,14 @@ body[data-bg-color='pink'] .nav-drawer__link .halo-title {
 // `$nav-drawer-row-min`) o "About me" fica no topo, à direita da flor, a uns 47 px dela, e a regra não
 // vale ali.
 @media (min-width: #{$nav-drawer-row-min + 1px}) {
+  .nav-drawer__item:first-child > .nav-drawer__link--current {
+    margin-left: $nav-drawer-current-first-offset;
+  }
+
   // Em linha, o vão até "Branding" e "Contato" é o dos outros itens (#799).
   .nav-drawer__link--stacked {
     margin-inline: calc(-1 * var(--nav-size-token) * var(--nav-drawer-stacked-trim-start))
       calc(-1 * var(--nav-size-token) * var(--nav-drawer-stacked-trim-end));
-  }
-
-  .nav-drawer__item:first-child > .nav-drawer__link--current {
-    margin-left: $nav-drawer-current-first-offset;
   }
 }
 

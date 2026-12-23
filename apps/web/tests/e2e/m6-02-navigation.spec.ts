@@ -99,7 +99,7 @@ test.describe('Nav Drawer label overlap', () => {
     }
   });
 
-  test('trabalhos selecionados stack matches home (z-index, left offset, gap)', async ({
+  test('trabalhos selecionados stack: layers as on home, own offset and gap (#799)', async ({
     page,
     isMobile,
   }) => {
@@ -150,9 +150,11 @@ test.describe('Nav Drawer label overlap', () => {
       expect(bottomMetrics.marginTop).toBeGreaterThan(-10);
       expect(bottomMetrics.transform).toBe('none');
     } else {
-      // Mesmo leading da Home no desktop: (0.875 − 1) × 150px = −18,75px (#510).
-      expect(bottomMetrics.marginTop).toBeCloseTo(-18.75, 1);
-      // Home: translateX(−1 × size token) — matrix e* deve ser negativo.
+      // Distância própria do menu da flor, em fator da letra (#799): bem menor que os 18,75 px
+      // da Home, que sobrepunham as palavras. O valor exato está em `stacked-nav-label.spec.ts`.
+      expect(bottomMetrics.marginTop).toBeLessThan(0);
+      expect(bottomMetrics.marginTop).toBeGreaterThan(-12);
+      // translateX negativo (recuo da 2ª linha): o `e` da matrix.
       expect(bottomMetrics.transform).toMatch(/matrix\(/);
       const tx = Number(bottomMetrics.transform.split(',')[4]);
       expect(tx).toBeLessThan(0);

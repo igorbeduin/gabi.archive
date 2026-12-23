@@ -1,16 +1,34 @@
 @use '@gabi/styles' as *;
-// Empilhamento Trabalhos / Selecionados — mesmos números da Home.
+// Empilhamento Trabalhos / Selecionados: as camadas e a 1ª linha são as da Home (mixin); a distância
+// entre as linhas e o recuo da 2ª são só daqui (#799).
 // Folha não-scoped: HaloTitle é child component (Astro não aplica hash).
-// Deslocamentos e leading: vale o default do mixin (fonte única, #532).
 @use '../../../styles/stacked-nav-label' as *;
 
+// Valores aprovados pelo dono num protótipo local (#799), em fator da letra (`--nav-size-token`) e
+// por idioma, porque a largura das palavras muda. Os -18,75 px fixos do mixin foram afinados para a
+// letra de 57 px da Home; aqui, com a letra pela metade, as duas palavras se sobrepunham.
+// - `stacked-leading`: a 2ª linha sobe isto, a partir da base da 1ª;
+// - `stacked-trim-*`: a sobra da caixa em volta da tinta, descontada para o vão até os vizinhos ser
+//   o dos outros itens. O E2E `nav-drawer-spacing.spec.ts` acusa se a fonte ou os rótulos mudarem.
 .nav-drawer__link--stacked {
   @include stacked-nav-label-layout;
   --nav-size-token: #{$text-xl};
+  --nav-trabalhos-stacked-offset: -1.1;
+  --nav-drawer-stacked-leading: -0.26;
+  --nav-drawer-stacked-trim-start: 0;
+  --nav-drawer-stacked-trim-end: 0.61;
+
+  &:lang(en) {
+    --nav-trabalhos-stacked-offset: -1.18;
+    --nav-drawer-stacked-leading: -0.24;
+    --nav-drawer-stacked-trim-start: 0.118;
+    --nav-drawer-stacked-trim-end: 0.06;
+  }
 }
 
 .nav-drawer__trabalhos-stacked {
   @include stacked-nav-label-second-line;
+  margin-top: calc(var(--nav-size-token) * var(--nav-drawer-stacked-leading));
 }
 
 // Até o `$bp-tablet` (o celular em retrato e o celular pequeno deitado, como o de 667 × 375): a
@@ -50,8 +68,7 @@ $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1
   }
 
   // Em coluna no celular (#889), "Trabalhos / Selecionados" (e "Selected / Works") fica
-  // alinhado à esquerda como os demais itens e sem o deslocamento fixo de `-18,75 px`
-  // calibrado para os 57 px da Home (que colava as duas palavras no mobile).
+  // alinhado à esquerda como os demais itens, com distância própria entre as palavras.
   #nav-drawer .nav-drawer__link--stacked {
     --nav-size-token: #{$nav-drawer-font-size-compact};
     align-items: flex-start;
@@ -153,6 +170,12 @@ body[data-bg-color='pink'] .nav-drawer__link .halo-title {
 // `$nav-drawer-row-min`) o "About me" fica no topo, à direita da flor, a uns 47 px dela, e a regra não
 // vale ali.
 @media (min-width: #{$nav-drawer-row-min + 1px}) {
+  // Em linha, o vão até "Branding" e "Contato" é o dos outros itens (#799).
+  .nav-drawer__link--stacked {
+    margin-inline: calc(-1 * var(--nav-size-token) * var(--nav-drawer-stacked-trim-start))
+      calc(-1 * var(--nav-size-token) * var(--nav-drawer-stacked-trim-end));
+  }
+
   .nav-drawer__item:first-child > .nav-drawer__link--current {
     margin-left: $nav-drawer-current-first-offset;
   }

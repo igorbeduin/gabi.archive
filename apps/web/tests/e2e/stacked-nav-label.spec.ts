@@ -193,13 +193,18 @@ test.describe('Trabalhos / Selecionados: halo não cobre a outra linha (#264)', 
 });
 
 /**
- * Posição das duas linhas aprovada pelo dono num teste local (#510): "Trabalhos" −0.06 × letra,
- * "Selecionados" −1 × letra e a 2ª linha 18,75 px acima da base da 1ª, nos dois menus.
- * Antes: 1ª linha em 0 e sobreposição de 9 px.
+ * Posição das duas linhas aprovada pelo dono em testes locais. "Trabalhos" fica a −0.06 × letra nos
+ * dois menus. Na Home (#510), "Selecionados" fica a −1 × letra e 18,75 px acima da base da 1ª linha.
+ * No menu da flor (#799), o recuo e a distância são por idioma e em fator da letra: com os 18,75 px
+ * da Home, a letra menor fazia as duas palavras se sobreporem.
  */
 const FIRST_OFFSET = -0.06;
-const STACKED_OFFSET = -1;
-const OVERLAP_PX = -18.75;
+type ApprovedStack = { offset: number; gap: (token: number) => number };
+const HOME_STACK: ApprovedStack = { offset: -1, gap: () => -18.75 };
+const DRAWER_STACK: Record<string, ApprovedStack> = {
+  '': { offset: -1.1, gap: (token) => -0.26 * token },
+  '/en': { offset: -1.18, gap: (token) => -0.24 * token },
+};
 
 /**
  * Mede em px de layout (a Home fica num quadro escalado, #330): o deslocamento lateral da 1ª
@@ -245,25 +250,26 @@ async function stackGeometry(link: Locator, secondLine: string) {
   }, secondLine);
 }
 
-function expectApprovedStack(geo: {
-  token: number;
-  firstShift: number;
-  relativeShift: number;
-  gap: number;
-}) {
+function expectApprovedStack(
+  geo: { token: number; firstShift: number; relativeShift: number; gap: number },
+  approved: ApprovedStack
+) {
   expect(geo.token).toBeGreaterThan(0);
   expect(
     Math.abs(geo.firstShift - FIRST_OFFSET),
     `deslocamento de "Trabalhos" no link = ${geo.firstShift.toFixed(3)} × letra`
   ).toBeLessThan(0.02);
   expect(
-    Math.abs(geo.relativeShift - (STACKED_OFFSET - FIRST_OFFSET)),
+    Math.abs(geo.relativeShift - (approved.offset - FIRST_OFFSET)),
     `deslocamento "Selecionados" − "Trabalhos" = ${geo.relativeShift.toFixed(3)} × letra`
   ).toBeLessThan(0.02);
-  expect(geo.gap, 'distância vertical entre as linhas (px)').toBeCloseTo(OVERLAP_PX, 0);
+  expect(geo.gap, 'distância vertical entre as linhas (px)').toBeCloseTo(
+    approved.gap(geo.token),
+    0
+  );
 }
 
-test.describe('Trabalhos / Selecionados: posição aprovada (#510)', () => {
+test.describe('Trabalhos / Selecionados: posição aprovada (#510, #799)', () => {
   for (const prefix of ['', '/en']) {
     test(`Home${prefix || ' PT'}: linhas na posição aprovada`, async ({ page, isMobile }) => {
       test.skip(
@@ -273,7 +279,7 @@ test.describe('Trabalhos / Selecionados: posição aprovada (#510)', () => {
       await page.goto(prefix || '/');
       const link = page.locator('.collage__nav-trabalhos');
       await settle(page, link);
-      expectApprovedStack(await stackGeometry(link, '.collage__nav-trabalhos-stacked'));
+      expectApprovedStack(await stackGeometry(link, '.collage__nav-trabalhos-stacked'), HOME_STACK);
     });
 
     test(`menu da flor${prefix || ' PT'}: linhas na posição aprovada (desktop)`, async ({
@@ -288,7 +294,10 @@ test.describe('Trabalhos / Selecionados: posição aprovada (#510)', () => {
       await expect(drawer).toHaveCSS('opacity', '1');
       const link = page.locator('.nav-drawer__link--stacked');
       await settle(page, link);
-      expectApprovedStack(await stackGeometry(link, '.nav-drawer__trabalhos-stacked'));
+      expectApprovedStack(
+        await stackGeometry(link, '.nav-drawer__trabalhos-stacked'),
+        DRAWER_STACK[prefix]
+      );
     });
   }
 });

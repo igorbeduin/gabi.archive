@@ -211,6 +211,7 @@ test.describe('Nav Menu visibility per route', () => {
    */
   test('should sync visibility across client-side navigation and close an open drawer', async ({
     page,
+    isMobile,
   }) => {
     await page.goto('/');
     // O menu aparece no estado "menu", depois de um gesto (#705).
@@ -227,7 +228,12 @@ test.describe('Nav Menu visibility per route', () => {
     await page.locator('#nav-trigger').click();
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
 
-    await page.locator('#return-button').click();
+    if (isMobile) {
+      // Com o menu aberto, o desfoque da tela cobre o "voltar" (#903): a volta é a do aparelho.
+      await page.goBack();
+    } else {
+      await page.locator('#return-button').click();
+    }
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('.nav-menu-wrapper')).toHaveClass(HIDDEN_WRAPPER);

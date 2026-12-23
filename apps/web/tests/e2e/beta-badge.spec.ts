@@ -1,4 +1,4 @@
-import { expectMusicState, mockMusic } from './fixtures/corner';
+import { expectMusicState, flowerReserveEnd, mockMusic } from './fixtures/corner';
 import { expect, type Page, test } from './fixtures/test';
 
 /** #515: o selo "BETA" só aparece no host do beta; no build do E2E (host local), nunca. */
@@ -74,8 +74,11 @@ for (const viewport of [
       return;
     }
     expect(overlaps(badge, trigger)).toBe(false);
-    // Nada da fileira começa na área reservada da flor (#364): o botão mais a folga de 16 px.
-    expect(badge.left, `selo em ${badge.left}`).toBeGreaterThanOrEqual(trigger.right + 16);
+    // Nada da fileira começa na área reservada da flor (#364): o botão mais a folga de 16 px
+    // ou, com a flor embaixo (#903), a borda da tela.
+    expect(badge.left, `selo em ${badge.left}`).toBeGreaterThanOrEqual(
+      await flowerReserveEnd(page)
+    );
     // Não passa da altura do "voltar" (a fileira não desce) e fica antes dele, na mesma linha.
     expect(badge.top).toBeGreaterThanOrEqual(back.top - 0.5);
     expect(badge.bottom).toBeLessThanOrEqual(back.bottom + 0.5);

@@ -43,14 +43,18 @@ test.describe('Sem botão nem caixa de contato flutuante (#540)', () => {
           };
           // O botão Debug da Home fica nesse canto, mas só aparece em `astro dev`, com
           // `PUBLIC_DEBUG` ou `/?debug=1`: não é contato e fica de fora.
-          return [...document.querySelectorAll('a, button')]
-            .filter((el) => el.id !== 'home-debug-toggle')
-            .filter((el) => el.checkVisibility() && fixed(el))
-            .filter((el) => {
-              const box = el.getBoundingClientRect();
-              return box.right > width - 240 && box.bottom > height - 160;
-            })
-            .map((el) => el.outerHTML.slice(0, 120));
+          return (
+            [...document.querySelectorAll('a, button')]
+              .filter((el) => el.id !== 'home-debug-toggle')
+              // No celular em retrato, a flor do menu e a coluna dela ficam embaixo (#903).
+              .filter((el) => !el.closest('.global-nav'))
+              .filter((el) => el.checkVisibility() && fixed(el))
+              .filter((el) => {
+                const box = el.getBoundingClientRect();
+                return box.right > width - 240 && box.bottom > height - 160;
+              })
+              .map((el) => el.outerHTML.slice(0, 120))
+          );
         });
         expect(corner).toEqual([]);
       });

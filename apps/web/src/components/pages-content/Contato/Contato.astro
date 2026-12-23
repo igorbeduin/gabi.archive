@@ -188,8 +188,8 @@ const itemStyle = (i: number, label: string) => {
     @include clear-bottom-flower;
 
     // Com a flor embaixo (#903): `--reserve` é o que a página perde de altura além do `$gutter` já
-    // descontado na letra dos links, e o vão entre o título e a lista cede em tela baixa, para o
-    // máximo de links caber.
+    // descontado na letra dos links, e o vão entre o título e a lista é menor em todo celular
+    // em retrato (quanto mais baixa a tela, mais ele cede), para o máximo de links caber.
     @media #{$nav-flower-bottom} {
       gap: clamp(0.5rem, min(4dvh, 8dvh - 2.5rem), 3.5rem);
       --reserve: calc(#{$corner-row-reserve} + #{$nav-flower-reserve-mobile} - #{$gutter});

@@ -333,6 +333,11 @@ $colagens-hint-size: max(
     padding: calc(#{$nav-flower-reserve-mobile} + 4px) 12px 14px;
     gap: 10px;
     @include clear-bottom-flower;
+
+    // A página não rola: os botões chegam mais perto da flor para sobrar altura para a folha.
+    @media #{$nav-flower-bottom} {
+      padding-bottom: calc(#{$nav-flower-reserve-mobile} - 12px);
+    }
   }
 
   .colagens__board {
@@ -349,9 +354,9 @@ $colagens-hint-size: max(
     container-type: inline-size;
 
     // Com a flor embaixo (#903), os botões ficam acima dela: em tela baixa a folha encolhe para tudo
-    // caber (376 px = topo, bandeja, botões, vãos e a área da flor).
+    // caber (364 px = topo, bandeja, botões, vãos e a área da flor).
     @media #{$nav-flower-bottom} {
-      height: clamp(180px, min(47dvh, 100dvh - 376px), 415px);
+      height: min(47dvh, 100dvh - 364px, 415px);
     }
   }
 

@@ -94,6 +94,7 @@ $nav-flower-reserve-mobile:   calc(#{$gutter} + #{$nav-flower-icon-size-mobile} 
 // centrados na altura entre a área reservada da flor e o `$gutter` de baixo. O título girado ocupa a
 // largura da tela, então começa abaixo da área inteira (antes da #627 a folga era 56 px menor, com o
 // card mais estreito). Deriva da área: se a flor mudar de tamanho, o Contato acompanha.
+// Com a flor embaixo (#903), vale o `$corner-row-reserve`.
 $contato-top-padding: $nav-flower-reserve;
 // Menu aberto (#355): a linha de itens ocupa uma faixa de 136 de altura em 1920
 // (Figma). A letra cresce só até a linha caber na tela.
@@ -132,7 +133,8 @@ $corner-gap: 0.75rem;
 // a música visível: com o vão de 12 px, o alvo de 44 px da seta sai da área da flor a partir de
 // 362 px, mas no beta o selo (com a fonte de fallback) só a partir de 373 px; o corte fica em 374
 // (em 375 px, o iPhone, a folga do alvo da seta é de 13,6 px). Em 320 px, com o vão compacto, a
-// folga do alvo da seta é de 2,2 px.
+// folga do alvo da seta é de 2,2 px. Desde a #903 a flor não divide a fileira no celular em retrato:
+// o corte é o de antes e pode ser revisto na #801.
 $corner-row-compact-max: 374px;
 $corner-gap-compact: 6px;
 // Largura reservada para a sigla do idioma na fileira do canto (#689): a de "en" (a mais larga) na

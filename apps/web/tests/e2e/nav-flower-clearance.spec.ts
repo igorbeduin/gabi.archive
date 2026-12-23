@@ -23,6 +23,8 @@ const BOTTOM_VIEWPORTS = [
   { width: 768, height: 1024 },
   { width: 393, height: 727 },
   { width: 320, height: 568 },
+  // A altura mínima do corte: a menor em que a flor fica embaixo.
+  { width: 320, height: 480 },
 ];
 
 /** Rotas com o menu e conteúdo perto do canto (a Home esconde a flor). */
@@ -161,12 +163,13 @@ test.describe('Área reservada da flor do menu (#364)', () => {
         await page.goto(route);
         await settlePage(page);
         await expect(page.locator('#nav-trigger')).toBeInViewport({ ratio: 1 });
-        // A mídia adiada muda a altura ao carregar: rola de novo até o fim a cada leitura.
+        // A mídia adiada muda a altura ao carregar: rola de novo até o fim a cada leitura. Só o que
+        // a pessoa consegue rolar: conteúdo preso num `overflow: hidden` tem de aparecer como falha.
         await expect
           .poll(async () => {
             await page.evaluate(() => {
               for (const el of document.querySelectorAll('#main-content, #main-content *')) {
-                if (el.scrollHeight > el.clientHeight) {
+                if (/auto|scroll/.test(getComputedStyle(el).overflowY)) {
                   el.scrollTop = el.scrollHeight;
                 }
               }

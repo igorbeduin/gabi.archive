@@ -164,6 +164,20 @@ test.describe('Flor embaixo no celular em retrato (#903)', () => {
       await expect.poll(isPiece).toBe(true);
     });
 
+    test('o toque no fundo fecha o menu mesmo sem chegar ao document (Safari do iPhone)', async ({
+      page,
+    }) => {
+      await page.goto('/archive');
+      await openMenu(page);
+      // O Safari do iPhone não gera `click` para um listener que só existe no `document`: barrar a
+      // propagação acima do menu deixa valer só o listener do próprio fundo.
+      await page
+        .locator('.global-nav')
+        .evaluate((el) => el.addEventListener('click', (event) => event.stopPropagation()));
+      await page.mouse.click(60, 300);
+      await expect(page.locator('#nav-trigger')).toHaveAttribute('aria-expanded', 'false');
+    });
+
     test('no About, o texto não é desfocado duas vezes', async ({ page }) => {
       await page.goto('/about');
       await openMenu(page);
@@ -173,10 +187,15 @@ test.describe('Flor embaixo no celular em retrato (#903)', () => {
     test('com movimento reduzido, a coluna abre sem crescer da flor', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/archive');
-      const duration = await page
-        .locator('#nav-drawer nav')
-        .evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration));
-      expect(duration).toBeLessThan(0.001);
+      const nav = page.locator('#nav-drawer nav');
+      await expect(nav).toHaveCSS('transform', 'matrix(0.15, 0, 0, 0.15, 0, 0)');
+      // 100 ms depois do clique a coluna já está no tamanho final (sem a preferência, leva 0,5 s).
+      const transform = await nav.evaluate(async (el) => {
+        document.getElementById('nav-trigger')?.click();
+        await new Promise((done) => setTimeout(done, 100));
+        return getComputedStyle(el).transform;
+      });
+      expect(transform).toBe('none');
     });
   });
 });

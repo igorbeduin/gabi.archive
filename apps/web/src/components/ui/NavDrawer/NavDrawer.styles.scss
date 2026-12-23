@@ -69,7 +69,8 @@ $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1
   }
 
   // Em coluna no celular (#889), "Trabalhos / Selecionados" (e "Selected / Works") fica
-  // alinhado à esquerda como os demais itens, com distância própria entre as palavras.
+  // alinhado à esquerda como os demais itens, com distância própria entre as palavras. No celular em
+  // retrato, a coluna toda é centrada (bloco da #903).
   #nav-drawer .nav-drawer__link--stacked {
     --nav-size-token: #{$nav-drawer-font-size-compact};
     align-items: flex-start;
@@ -86,7 +87,7 @@ $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1
     margin-top: -0.18em;
   }
 
-  // Retrato no celular (#889): itens 50% maiores abaixo da flor, com respiro proporcional.
+  // Tela com altura (#889), como o celular em retrato: itens 50% maiores, com respiro proporcional.
   @media (min-height: 480px) {
     #nav-drawer .nav-drawer__list {
       gap: 4px;

@@ -285,6 +285,15 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             }
         });
 
+        // Toque no fundo desfocado do celular (#903, o `::before` do wrapper): o Safari do iPhone só
+        // gera `click` num elemento com listener próprio, e o do `document` acima não conta. Fora do
+        // celular em retrato o wrapper não recebe o ponteiro, e isto nunca roda.
+        wrapper?.addEventListener("click", (e) => {
+            if (isOpen && e.target === wrapper) {
+                closeDrawer();
+            }
+        });
+
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape" && isOpen) {
                 closeDrawer();

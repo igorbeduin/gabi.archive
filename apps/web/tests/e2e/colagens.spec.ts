@@ -749,7 +749,8 @@ test.describe('Colagens playground', () => {
         const dock = (await page.locator('[data-colagens-dock]').boundingBox()) as Box;
         expect(sheet.width).toBeGreaterThanOrEqual(220);
         expect(sheet.width / sheet.height).toBeCloseTo(2 / 3, 1);
-        expect(sheet.y).toBeGreaterThanOrEqual(flower.y + flower.height);
+        const corner = (await page.locator('.global-return').boundingBox()) as Box;
+        expect(sheet.y).toBeGreaterThanOrEqual(corner.y + corner.height);
         expect(dock.y).toBeGreaterThanOrEqual(sheet.y + sheet.height);
         await expect(page.locator('.colagens__dock-title')).toHaveText(dockTitle);
 
@@ -768,6 +769,8 @@ test.describe('Colagens playground', () => {
         for (const label of [resetLabel, saveLabel]) {
           const btn = (await page.getByRole('button', { name: label }).boundingBox()) as Box;
           expect(btn.height, `${url} ${label}`).toBeGreaterThanOrEqual(44);
+          // A flor fica embaixo (#903) e não cobre os botões.
+          expect(btn.y + btn.height, `${url} ${label}`).toBeLessThanOrEqual(flower.y);
         }
       }
     });

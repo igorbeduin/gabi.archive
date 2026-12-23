@@ -81,6 +81,7 @@ $nav-z-index:     1000;
 // canto de `$gutter`. A área reservada (#364) vai do canto da tela até o fim
 // do botão, mais uma folga que cobre o `scale(1.1)` do hover: nenhuma peça de
 // conteúdo nem elemento clicável começa dentro dela, em nenhuma rota com o menu.
+// No celular em retrato a flor fica embaixo, no centro (`$nav-flower-bottom`, #903).
 $nav-flower-icon-size:   120px;
 $nav-trigger-padding:    8px;
 $nav-flower-clearance:   16px;
@@ -93,6 +94,7 @@ $nav-flower-reserve-mobile:   calc(#{$gutter} + #{$nav-flower-icon-size-mobile} 
 // centrados na altura entre a área reservada da flor e o `$gutter` de baixo. O título girado ocupa a
 // largura da tela, então começa abaixo da área inteira (antes da #627 a folga era 56 px menor, com o
 // card mais estreito). Deriva da área: se a flor mudar de tamanho, o Contato acompanha.
+// Com a flor embaixo (#903), vale o `$corner-row-reserve`.
 $contato-top-padding: $nav-flower-reserve;
 // Menu aberto (#355): a linha de itens ocupa uma faixa de 136 de altura em 1920
 // (Figma). A letra cresce só até a linha caber na tela.
@@ -131,7 +133,8 @@ $corner-gap: 0.75rem;
 // a música visível: com o vão de 12 px, o alvo de 44 px da seta sai da área da flor a partir de
 // 362 px, mas no beta o selo (com a fonte de fallback) só a partir de 373 px; o corte fica em 374
 // (em 375 px, o iPhone, a folga do alvo da seta é de 13,6 px). Em 320 px, com o vão compacto, a
-// folga do alvo da seta é de 2,2 px.
+// folga do alvo da seta é de 2,2 px. Desde a #903 a flor não divide a fileira no celular em retrato:
+// o corte é o de antes e pode ser revisto na #801.
 $corner-row-compact-max: 374px;
 $corner-gap-compact: 6px;
 // Largura reservada para a sigla do idioma na fileira do canto (#689): a de "en" (a mais larga) na
@@ -194,6 +197,17 @@ $bp-mobile:  480px;
 $bp-tablet:  768px;
 $bp-desktop: 1024px;
 $bp-wide:    1440px;
+
+// --- Flor do menu embaixo, no celular em retrato (#903) ---
+// A flor fica no centro da borda de baixo, e o menu abre em coluna acima dela, com a tela inteira
+// desfocada. Fora deste corte (tablet deitado, celular deitado, desktop) ela segue no canto de cima.
+// O `min-height` é o da coluna do menu mais a flor; em retrato, porque a janela deitada do Contato e
+// das Colagens tem desenho próprio ao lado da flor.
+$nav-flower-bottom: '(max-width: #{$bp-tablet}) and (min-height: 480px) and (orientation: portrait)';
+// Topo das páginas com a flor embaixo: só a fileira de ícones do canto e um respiro.
+$corner-row-reserve: calc(#{$gutter} + #{$touch-target-min} + 12px);
+// Desfoque da tela atrás do que abre por cima dela: a peça do Acervo (#32) e o menu da flor (#903).
+$overlay-blur: blur(24px);
 
 // --- Quadro da Home (#352) ---
 // Largura do quadro de desenho do Figma (1920 × 1080). A Home é composta nele em px e

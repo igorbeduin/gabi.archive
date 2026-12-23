@@ -144,8 +144,8 @@ test.describe('Nav Drawer label overlap', () => {
     expect(bottomMetrics.zIndex).toBeGreaterThan(topMetrics.haloZ);
     expect(topMetrics.fillZ).toBeGreaterThan(bottomMetrics.zIndex);
     if (isMobile) {
-      // No celular (#889, opção C), o item empilhado fica alinhado à esquerda sem o
-      // deslocamento fixo de −18,75 px da Home.
+      // No celular (#889, #903), as duas linhas do item empilhado ficam centradas, sem o recuo da
+      // 2ª nem os −18,75 px fixos da Home.
       expect(bottomMetrics.marginTop).toBeLessThan(0);
       expect(bottomMetrics.marginTop).toBeGreaterThan(-10);
       expect(bottomMetrics.transform).toBe('none');

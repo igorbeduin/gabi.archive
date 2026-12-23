@@ -185,6 +185,15 @@ const itemStyle = (i: number, label: string) => {
     padding: $contato-top-padding clamp(1.5rem, 8vw, 9rem) $gutter;
     overflow: hidden;
     color: $color-pink;
+    @include clear-bottom-flower;
+
+    // Com a flor embaixo (#903): `--reserve` é o que a página perde de altura além do `$gutter` já
+    // descontado na letra dos links, e o vão entre o título e a lista é menor em todo celular
+    // em retrato (quanto mais baixa a tela, mais ele cede), para o máximo de links caber.
+    @media #{$nav-flower-bottom} {
+      gap: clamp(0.5rem, min(4dvh, 8dvh - 2.5rem), 3.5rem);
+      --reserve: calc(#{$corner-row-reserve} + #{$nav-flower-reserve-mobile} - #{$gutter});
+    }
   }
 
   .contato-card__title {
@@ -636,8 +645,8 @@ const itemStyle = (i: number, label: string) => {
       // A composição fechada não muda (nada reservado embaixo, #627/#714): aberta e sem espaço, a
       // lista inteira sobe só o que falta para a caixinha caber (opção B do dono). Nenhum link passa
       // do topo (o `padding` do card, que guarda a flor e o canto) nem encosta no título; no
-      // celular, com o título em cima da lista, o título sobe junto até a flor do menu. Se nem assim
-      // couber, o card rola só nesse estado (ver o CSS de `data-email-scroll`).
+      // celular, com o título em cima da lista, o título sobe junto até a flor do menu ou, com ela
+      // embaixo (celular em retrato, #903), até a fileira do canto. Se nem assim couber, o card rola só nesse estado (ver o CSS de `data-email-scroll`).
       const fit = () => {
         place();
         delete card.dataset.emailScroll;
@@ -648,9 +657,14 @@ const itemStyle = (i: number, label: string) => {
         if (!details.open) {
           return;
         }
-        const overflow =
-          box.getBoundingClientRect().bottom -
-          (Math.min(window.innerHeight, card.getBoundingClientRect().bottom) - EDGE);
+        const flower = document.getElementById('nav-trigger')?.getBoundingClientRect();
+        const flowerBelow = flower !== undefined && flower.top > window.innerHeight / 2;
+        const floor = Math.min(
+          window.innerHeight,
+          card.getBoundingClientRect().bottom,
+          flowerBelow ? flower.top : Number.POSITIVE_INFINITY
+        );
+        const overflow = box.getBoundingClientRect().bottom - (floor - EDGE);
         if (overflow <= 0) {
           return;
         }
@@ -663,9 +677,9 @@ const itemStyle = (i: number, label: string) => {
         let shift: number;
         let titleShift = 0;
         if (title.bottom <= linkTop + 1) {
-          const flower = document.getElementById('nav-trigger')?.getBoundingClientRect().bottom ?? 0;
+          const ceiling = flowerBelow ? CORNER : (flower?.bottom ?? 0);
           const gap = Math.max(0, linkTop - title.bottom - EDGE);
-          const titleRoom = Math.max(0, title.top - flower - EDGE);
+          const titleRoom = Math.max(0, title.top - ceiling - EDGE);
           titleShift = Math.min(Math.max(0, overflow - gap), titleRoom);
           shift = Math.min(overflow, gap + titleShift);
         } else {

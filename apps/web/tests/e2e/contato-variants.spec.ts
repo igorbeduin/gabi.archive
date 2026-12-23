@@ -359,6 +359,29 @@ async function flowerQuad(page: Page): Promise<Quad> {
   ];
 }
 
+/**
+ * Os controles do canto no celular em retrato (#903): com a flor embaixo, são eles que o título não
+ * pode alcançar. Nas outras telas a área da flor já guarda essa altura.
+ */
+async function cornerQuads(page: Page, viewport: { width: number; height: number }) {
+  if (viewport.width > 768 || viewport.width > viewport.height) {
+    return [];
+  }
+  const boxes = await page
+    .locator('.global-return :is(a, button):visible')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  expect(boxes.length).toBeGreaterThan(0);
+  return boxes.map(({ left, right, top, bottom }, i) => ({
+    name: `controle do canto ${i + 1}`,
+    quad: [
+      [left, top],
+      [right, top],
+      [right, bottom],
+      [left, bottom],
+    ] as Quad,
+  }));
+}
+
 test.describe('/contato cabe na tela travada sem nada encostar (#540, #627)', () => {
   for (const path of ['/contato', '/en/contato']) {
     for (const viewport of VIEWPORTS) {
@@ -377,11 +400,12 @@ test.describe('/contato cabe na tela travada sem nada encostar (#540, #627)', ()
 
           const shapes = [
             { name: 'flor do menu', quad: await flowerQuad(page) },
+            ...(await cornerQuads(page, viewport)),
             { name: 'título', quad: title.quad },
             ...links.map((link, i) => ({ name: `link ${i + 1}`, quad: link.quad })),
           ];
           expectApart(shapes);
-          for (const shape of shapes.slice(1)) {
+          for (const shape of shapes) {
             expectInside(shape.quad, viewport, shape.name);
           }
           for (const [i, link] of links.entries()) {
@@ -600,11 +624,12 @@ test.describe('/contato com o máximo de contatos e rótulos de 12 caracteres (#
           });
           const shapes = [
             { name: 'flor do menu', quad: await flowerQuad(page) },
+            ...(await cornerQuads(page, viewport)),
             { name: 'título', quad: title.quad },
             ...links.map((link, i) => ({ name: `link ${i + 1}`, quad: link.quad })),
           ];
           expectApart(shapes);
-          for (const shape of shapes.slice(1)) {
+          for (const shape of shapes) {
             expectInside(shape.quad, viewport, shape.name);
           }
           expectReadable(letters, `${CONTACT_LINKS_MAX} links "${label}"`);
@@ -646,9 +671,11 @@ test.describe('/contato com o máximo de contatos e rótulos de 14 caracteres (#
           // que passam aqui; repensar se entrarem links novos). A 360 × 640, 7 rótulos só de letras
           // largas empurram o título para cima, sobre a flor do menu. Já falhava com 12 "W" antes
           // da #779 (título 10 px dentro da flor; com 14 "W", 24 px); 12 "M" passava e 14 "M" não.
+          // Com a flor embaixo (#903) a mesma falta de altura aparece no título sobre o "voltar" ("M")
+          // e no último link sobre a flor ("W").
           test.fail(
             viewport.width === 360 && viewport.height === 640 && /^[WM]+$/.test(label),
-            'título sobre a flor do menu com 7 rótulos largos a 360 × 640 (#779)'
+            '7 rótulos largos não cabem entre o canto e a flor a 360 × 640 (#779)'
           );
           await page.setViewportSize(viewport);
           await gotoContato(page, path, CONTACT_LINKS_MAX, label, [], true);
@@ -664,11 +691,12 @@ test.describe('/contato com o máximo de contatos e rótulos de 14 caracteres (#
           });
           const shapes = [
             { name: 'flor do menu', quad: await flowerQuad(page) },
+            ...(await cornerQuads(page, viewport)),
             { name: 'título', quad: title.quad },
             ...links.map((link, i) => ({ name: `link ${i + 1}`, quad: link.quad })),
           ];
           expectApart(shapes);
-          for (const shape of shapes.slice(1)) {
+          for (const shape of shapes) {
             expectInside(shape.quad, viewport, shape.name);
           }
           expectReadable(letters, `${CONTACT_LINKS_MAX} links "${label}"`);

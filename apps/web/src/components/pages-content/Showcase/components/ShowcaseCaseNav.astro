@@ -92,6 +92,11 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
     font-size: $text-xl;
     line-height: 1;
     letter-spacing: $letter-spacing-body;
+
+    // A folga de baixo já é a da flor (`Showcase.astro`, #903).
+    @media #{$nav-flower-bottom} {
+      padding-bottom: 0;
+    }
   }
 
   // Os nomes quebram em quantas linhas precisarem, sem passar da tela.

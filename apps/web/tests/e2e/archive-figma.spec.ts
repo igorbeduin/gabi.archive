@@ -297,7 +297,7 @@ test.describe('Acervo sem hover (toque, #396)', () => {
 test.describe('Acervo no celular em grade vertical 2 colunas (#892, opção C)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('começa na margem de 16 px abaixo da flor, em 2 colunas na ordem do catálogo e rola na vertical', async ({
+  test('começa na margem de 16 px abaixo dos ícones do canto, em 2 colunas na ordem do catálogo e rola na vertical', async ({
     page,
   }) => {
     await page.goto('/archive');
@@ -305,7 +305,7 @@ test.describe('Acervo no celular em grade vertical 2 colunas (#892, opção C)',
     await expect(gallery).toBeVisible();
 
     const layout = await page.evaluate(() => {
-      const flower = document.getElementById('nav-trigger')?.getBoundingClientRect();
+      const corner = document.querySelector('.global-return')?.getBoundingClientRect();
       const galleryEl = document.getElementById('archive-gallery') as HTMLElement;
       const before = getComputedStyle(galleryEl, '::before');
       const items = [...document.querySelectorAll<HTMLElement>('[data-archive-set] .archive-item')]
@@ -322,7 +322,7 @@ test.describe('Acervo no celular em grade vertical 2 colunas (#892, opção C)',
         })
         .sort((a, b) => a.order - b.order);
       return {
-        flowerBottom: flower?.bottom ?? 0,
+        cornerBottom: corner?.bottom ?? Number.POSITIVE_INFINITY,
         scrollWidth: galleryEl.scrollWidth,
         clientWidth: galleryEl.clientWidth,
         scrollHeight: galleryEl.scrollHeight,
@@ -337,8 +337,9 @@ test.describe('Acervo no celular em grade vertical 2 colunas (#892, opção C)',
     // Sem recuo morto à esquerda (margem de 16 px) e sem overflow horizontal.
     expect(Math.abs(layout.items[0].left - 16)).toBeLessThanOrEqual(2);
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
-    // Começa abaixo da flor (80 px -> botão 96 px -> bottom 112 px).
-    expect(layout.items[0].top).toBeGreaterThanOrEqual(layout.flowerBottom);
+    // Começa logo abaixo da fileira do canto: a flor fica embaixo (#903) e não reserva o topo.
+    expect(layout.items[0].top).toBeGreaterThanOrEqual(layout.cornerBottom);
+    expect(layout.items[0].top).toBeLessThan(layout.cornerBottom + 32);
     // 2 colunas lado a lado na ordem do catálogo (0 à esquerda, 1 à direita, 2 abaixo de 0).
     expect(Math.abs(layout.items[0].top - layout.items[1].top)).toBeLessThanOrEqual(1);
     expect(layout.items[1].left).toBeGreaterThan(layout.items[0].right);

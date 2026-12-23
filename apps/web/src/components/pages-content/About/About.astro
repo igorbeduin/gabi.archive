@@ -156,6 +156,20 @@ const t = ui(Astro.locals.locale);
       }
     }
 
+    // Com a flor embaixo (#903), a faixa só protege os ícones do canto, e o desfoque do menu aberto
+    // é o da tela inteira (`NavMenu`).
+    @include clear-bottom-flower;
+
+    @media #{$nav-flower-bottom} {
+      &::before {
+        height: calc(#{$corner-row-reserve} - 8px);
+      }
+
+      :global(body[data-nav-open]) & {
+        filter: none;
+      }
+    }
+
     &__manifesto {
       display: flex;
       flex-direction: column;

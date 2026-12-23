@@ -34,7 +34,7 @@
 
 // Até o `$bp-tablet` (o celular em retrato e o celular pequeno deitado, como o de 667 × 375): a
 // coluna usa o `xl` do `HaloTitle`, diminuído pelo `$nav-drawer-scale` (#707), como a letra da linha
-// acima do tablet. No celular em retrato (#889, opção C abaixo da flor), a largura é livre e a letra
+// acima do tablet. No celular em retrato (#889, #903), a largura é livre e a letra
 // cresce 50% para leitura e toque mais confortáveis.
 $nav-drawer-font-size-compact: calc(#{$text-xl} * #{$nav-drawer-scale});
 $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1.5);
@@ -42,8 +42,8 @@ $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1
 @media (max-width: $bp-tablet) {
   // #889 (opção C): a caixa do diálogo usa `margin-top` (e não `padding-top`) para não cobrir
   // os controles do canto superior direito (`Voltar` / casinha). Em telas baixas deitadas
-  // (`max-height: 479px`) fica abaixo da fileira do canto; no retrato (`min-height: 480px`),
-  // abre logo abaixo da flor.
+  // (`max-height: 479px`) fica abaixo da fileira do canto; com altura (`min-height: 480px`),
+  // abre logo abaixo da flor. O celular em retrato tem posição própria, no bloco da #903.
   #nav-drawer {
     padding-top: 0;
     margin-top: $touch-target-min;
@@ -69,7 +69,8 @@ $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1
   }
 
   // Em coluna no celular (#889), "Trabalhos / Selecionados" (e "Selected / Works") fica
-  // alinhado à esquerda como os demais itens, com distância própria entre as palavras.
+  // alinhado à esquerda como os demais itens, com distância própria entre as palavras. No celular em
+  // retrato, a coluna toda é centrada (bloco da #903).
   #nav-drawer .nav-drawer__link--stacked {
     --nav-size-token: #{$nav-drawer-font-size-compact};
     align-items: flex-start;
@@ -86,7 +87,7 @@ $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1
     margin-top: -0.18em;
   }
 
-  // Retrato no celular (#889): itens 50% maiores abaixo da flor, com respiro proporcional.
+  // Tela com altura (#889), como o celular em retrato: itens 50% maiores, com respiro proporcional.
   @media (min-height: 480px) {
     #nav-drawer .nav-drawer__list {
       gap: 4px;
@@ -109,6 +110,42 @@ $nav-drawer-font-size-mobile-portrait: calc(#{$nav-drawer-font-size-compact} * 1
       --nav-size-token: #{$nav-drawer-font-size-mobile-portrait};
       min-height: 70px;
     }
+  }
+}
+
+// Celular em retrato (#903): coluna centrada, logo acima da flor, que fica embaixo no centro da tela.
+// Vem depois do bloco do `$bp-tablet`, de onde herda a letra e a altura dos itens.
+@media #{$nav-flower-bottom} {
+  $flower-button: calc(#{$nav-flower-icon-size-mobile} + 2 * #{$nav-trigger-padding});
+
+  #nav-drawer {
+    position: fixed;
+    inset: auto 0 $nav-flower-reserve-mobile;
+    width: fit-content;
+    margin: 0 auto;
+    // O GSAP do `NavMenu` desliza a caixa 20 px na horizontal; aqui quem se move é o `nav`.
+    transform: none !important;
+
+    // A coluna cresce do centro da flor e volta para ele.
+    nav {
+      transform: scale(0.15);
+      transform-origin: 50% calc(100% + #{$nav-flower-clearance} + #{$flower-button} / 2);
+      transition: transform 0.3s cubic-bezier(0.5, 0, 0.75, 0);
+    }
+
+    .nav-drawer__list,
+    .nav-drawer__link--stacked {
+      align-items: center;
+    }
+
+    .nav-drawer__link--current {
+      transform-origin: center;
+    }
+  }
+
+  body[data-nav-open] #nav-drawer nav {
+    transform: none;
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 

@@ -9,6 +9,8 @@
  * cor do halo do menu da página (`$nav-drawer-halo-*`), e a do About segue o `site.json` sem
  * deploy. A troca de rota escolhe o filtro só com CSS. As flores só de contorno da #355 e da #627
  * saíram. Sem halo no trigger: os halos ficam nos links.
+ * No celular em retrato (#903) a flor fica embaixo, no centro (posição no `Layout.astro`), e o menu
+ * abre em coluna acima dela, com a tela inteira desfocada.
  * O PNG de 512 px sai em WebP de 120 e 240 px, o tamanho do ícone em 1x e 2x (#546).
  *
  * Fora da Home a flor sai com `fetchpriority="high"` (#602): no celular ela é o LCP de
@@ -283,6 +285,15 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             }
         });
 
+        // Toque no fundo desfocado do celular (#903, o `::before` do wrapper): o Safari do iPhone só
+        // gera `click` num elemento com listener próprio, e o do `document` acima não conta. Fora do
+        // celular em retrato o wrapper não recebe o ponteiro, e isto nunca roda.
+        wrapper?.addEventListener("click", (e) => {
+            if (isOpen && e.target === wrapper) {
+                closeDrawer();
+            }
+        });
+
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape" && isOpen) {
                 closeDrawer();
@@ -339,11 +350,41 @@ const flowerPriority = isHomePath(Astro.url.pathname) ? undefined : 'high';
             align-items: flex-start;
         }
 
-        // Celular em retrato (#889, opção C): o menu abre abaixo da flor, com largura
+        // Janela estreita e deitada, com altura (#889; o celular em retrato é o bloco seguinte, da
+        // #903): o menu abre abaixo da flor, com largura
         // livre e longe dos controles do canto superior direito. Em telas baixas deitadas
         // (`max-height: 479px`, ex. 667 × 375) continua ao lado para caber na altura.
         @media (max-width: $bp-tablet) and (min-height: 480px) {
             flex-direction: column;
+        }
+
+        // Celular em retrato (#903): com o menu aberto, a tela inteira fica desfocada como no Acervo
+        // (`ArchiveLightbox`), sem tinta, por baixo da flor e do menu e por cima do resto. Recebe o
+        // toque, para fechar o menu ("clique fora") sem acionar o que está atrás.
+        @media #{$nav-flower-bottom} {
+            &::before {
+                content: '';
+                position: fixed;
+                inset: 0;
+                z-index: -1;
+                // Prefixo antes do padrão, como no `ArchiveLightbox`.
+                -webkit-backdrop-filter: $overlay-blur;
+                backdrop-filter: $overlay-blur;
+                opacity: 0;
+                visibility: hidden;
+                transition: opacity 0.3s $ease-default, visibility 0s 0.3s;
+
+                @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+                    background: rgba($color-bg-light, 0.9);
+                }
+            }
+
+            :global(body[data-nav-open]) &::before {
+                opacity: 1;
+                visibility: visible;
+                pointer-events: auto;
+                transition: opacity 0.4s $ease-default;
+            }
         }
     }
 

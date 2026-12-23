@@ -15,8 +15,17 @@ const VIEWPORTS = [
   { width: 1920, height: 1080 },
 ];
 
-/** Nas rotas, também o tablet em retrato e o celular, em que o About e o Trabalhos empilham. */
-const ROUTE_VIEWPORTS = [...VIEWPORTS, { width: 768, height: 1024 }, { width: 393, height: 727 }];
+/**
+ * Tablet em retrato e celular, com a flor embaixo (#903): nas páginas que rolam, o conteúdo passa por
+ * trás dela durante a rolagem, e a área livre é a do fim da rolagem.
+ */
+const BOTTOM_VIEWPORTS = [
+  { width: 768, height: 1024 },
+  { width: 393, height: 727 },
+  { width: 320, height: 568 },
+  // A altura mínima do corte: a menor em que a flor fica embaixo.
+  { width: 320, height: 480 },
+];
 
 /** Rotas com o menu e conteúdo perto do canto (a Home esconde a flor). */
 const ROUTES = [
@@ -131,7 +140,7 @@ test.describe('Área reservada da flor do menu (#364)', () => {
   }
 
   // Um teste por rota × tela: a falha fica isolada e cada um visita uma página só.
-  for (const viewport of ROUTE_VIEWPORTS) {
+  for (const viewport of VIEWPORTS) {
     for (const route of ROUTES) {
       test(`${route} em ${viewport.width} × ${viewport.height}: nada sob a flor`, async ({
         page,
@@ -141,6 +150,33 @@ test.describe('Área reservada da flor do menu (#364)', () => {
         await settlePage(page);
         await expect(page.locator('#nav-trigger')).toBeVisible();
         expect(await contentUnderFlower(page)).toEqual([]);
+      });
+    }
+  }
+
+  for (const viewport of BOTTOM_VIEWPORTS) {
+    for (const route of ROUTES) {
+      test(`${route} em ${viewport.width} × ${viewport.height}: nada sob a flor no fim da rolagem (#903)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(route);
+        await settlePage(page);
+        await expect(page.locator('#nav-trigger')).toBeInViewport({ ratio: 1 });
+        // A mídia adiada muda a altura ao carregar: rola de novo até o fim a cada leitura. Só o que
+        // a pessoa consegue rolar: conteúdo preso num `overflow: hidden` tem de aparecer como falha.
+        await expect
+          .poll(async () => {
+            await page.evaluate(() => {
+              for (const el of document.querySelectorAll('#main-content, #main-content *')) {
+                if (/auto|scroll/.test(getComputedStyle(el).overflowY)) {
+                  el.scrollTop = el.scrollHeight;
+                }
+              }
+            });
+            return contentUnderFlower(page);
+          })
+          .toEqual([]);
       });
     }
   }

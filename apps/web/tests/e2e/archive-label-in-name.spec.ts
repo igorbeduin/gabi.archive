@@ -27,7 +27,11 @@ for (const { from, to } of [
     await page.goto(from);
     await page.locator('#nav-trigger').click();
     await expect(page.locator('#nav-drawer')).toHaveClass(/is-open/);
-    await page.locator('#nav-drawer a[data-nav-href="/archive"]').click();
+    // Perto da borda esquerda do item: com a coluna centrada do celular (#903), o meio dele cai no
+    // vão entre as duas colunas do Acervo.
+    await page
+      .locator('#nav-drawer a[data-nav-href="/archive"]')
+      .click({ position: { x: 10, y: 20 } });
     await page.waitForURL((url) => url.pathname === to);
     await expect(page.locator('[data-archive-set] [data-archive-item]').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

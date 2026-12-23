@@ -167,6 +167,29 @@ test.describe('/contato: o Email abre a caixinha rosa com o endereço (#713)', (
     await expect(trigger(page)).toBeFocused();
   });
 
+  // Celular em retrato, com a flor embaixo (#903): a caixinha sobe ou rola até ficar acima dela.
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+    { width: 320, height: 480 },
+  ]) {
+    test(`em ${viewport.width} × ${viewport.height}, a caixinha aberta fica acima da flor do menu (#903)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/contato');
+      await trigger(page).click();
+      await expect(box(page)).toBeVisible();
+      const flower = await bounds(page.locator('#nav-trigger'));
+      await expect
+        .poll(async () => {
+          const rect = await bounds(box(page));
+          return rect.y + rect.height;
+        })
+        .toBeLessThanOrEqual(flower.y);
+    });
+  }
+
   test('volta à /contato pela navegação do cliente: a caixinha continua funcionando', async ({
     page,
   }) => {

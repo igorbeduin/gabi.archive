@@ -135,8 +135,8 @@ const t = ui(Astro.locals.locale);
     background: transparent;
     // Prefixo antes do padrão: na ordem inversa o minificador descarta o
     // `backdrop-filter` e o Chrome fica sem blur.
-    -webkit-backdrop-filter: blur(24px);
-    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: $overlay-blur;
+    backdrop-filter: $overlay-blur;
     color: $color-text-dark;
     z-index: calc(#{$nav-z-index} + 50);
     // Largura das imagens: a da principal inteira na caixa acima. A proporção

@@ -192,9 +192,15 @@ test.describe('Ícones do canto na cor de destaque do case (#771)', () => {
 
   test('cores forçadas: na página do case com cor, a cor do sistema (#896)', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
+    // A referência é um case sem cor: a mesma cor do sistema nos dois.
+    await openCase(page, '/showcase/langart');
+    const system: Record<string, string> = {};
+    for (const [name, locator] of Object.entries(controls(page))) {
+      system[name] = await locator.evaluate((el) => getComputedStyle(el).color);
+    }
     await openCase(page, '/showcase/catarine-camargo');
     for (const [name, locator] of Object.entries(controls(page))) {
-      await expect(locator, `${name}: cor do sistema`).not.toHaveCSS('color', 'rgb(255, 209, 102)');
+      await expect(locator, `${name}: cor do sistema`).toHaveCSS('color', system[name]);
     }
   });
 
@@ -210,7 +216,7 @@ test.describe('Ícones do canto na cor de destaque do case (#771)', () => {
 });
 
 // Na página do case (#896, decisão do dono de 22/12/2026): a cor da fonte dele, a mesma do hover na
-// lista, já no HTML do servidor. No celular a fileira tem a faixa clara da #893 e fica na do texto.
+// lista, já no HTML do servidor, em qualquer largura.
 test.describe('Ícones do canto na página do case (#896)', () => {
   for (const { path, color } of [
     { path: '/showcase/catarine-camargo', color: 'rgb(255, 209, 102)' },
@@ -218,12 +224,9 @@ test.describe('Ícones do canto na página do case (#896)', () => {
     { path: '/en/showcase/djs-gostosas', color: 'rgb(154, 209, 212)' },
     { path: '/showcase/langart', color: DARK },
   ]) {
-    test(`${path}: os ícones na cor do case no desktop, na do texto no celular, sem halo`, async ({
-      page,
-      isMobile,
-    }) => {
+    test(`${path}: os ícones na cor do case, sem halo`, async ({ page }) => {
       await openCase(page, path);
-      await expectControlsColor(page, isMobile ? DARK : color);
+      await expectControlsColor(page, color);
       await expectNoHalo(page);
     });
   }

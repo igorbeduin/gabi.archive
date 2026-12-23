@@ -322,26 +322,23 @@ test.describe('Canto superior direito em ícones (#539)', () => {
     });
   });
 
-  test.describe('Contraste dos controles do canto nos Showcases no celular (#893)', () => {
+  // A faixa clara atrás da fileira nos cases (#893) saiu na #896, por decisão do dono.
+  test.describe('Fileira do canto no celular (#893, #896)', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     test.skip(({ browserName }) => browserName === 'firefox', 'o Firefox não aceita isMobile');
 
     for (const path of ['/showcase/a-leste', '/en/showcase/a-leste']) {
-      test(`${path}: retângulo reto translúcido com blur e controles fora da área da flor`, async ({
-        page,
-      }) => {
+      test(`${path}: sem faixa atrás, com alvos de 44 px`, async ({ page }) => {
         await open(page, path, 'paused');
         const style = await page.locator('.global-return').evaluate((el) => {
           const cs = getComputedStyle(el);
           return {
             backgroundColor: cs.backgroundColor,
-            borderRadius: cs.borderRadius,
             backdropFilter: cs.backdropFilter,
           };
         });
-        expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-        expect(style.borderRadius).toBe('0px');
-        expect(style.backdropFilter).toContain('blur(8px)');
+        expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(style.backdropFilter).toBe('none');
         await expectTargets(page, 44);
       });
     }

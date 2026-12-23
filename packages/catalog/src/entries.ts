@@ -94,7 +94,10 @@ export type DirectoryEntry = {
   videoSrc: string;
   /** Ano do case (#721); sem ano, a lista não mostra nada no lugar. */
   year?: number;
-  /** Cor da fonte da lista no hover deste case (#720), hex validado; sem cor, `undefined`. */
+  /**
+   * Cor da fonte da lista no hover deste case (#720) e dos ícones do canto na página dele (#896),
+   * hex validado; sem cor, `undefined`.
+   */
   textColor?: string;
 };
 

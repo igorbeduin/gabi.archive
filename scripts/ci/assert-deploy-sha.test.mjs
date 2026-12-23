@@ -14,7 +14,10 @@ import { ACCOUNT_ID, AGENT_VARS } from './promote.mjs';
 const SCRIPT = new URL('../../apps/web/scripts/assert-deploy-sha.mjs', import.meta.url).pathname;
 const WEB_PACKAGE = new URL('../../apps/web/package.json', import.meta.url);
 
-/** O ambiente base: git isolado, sem agente nem `PUBLIC_*` herdados de quem roda o teste. */
+/**
+ * O ambiente base: git isolado, sem agente, `PUBLIC_*`, conta nem `GITHUB_ACTIONS` herdados de quem
+ * roda o teste (o CI do GitHub define `GITHUB_ACTIONS=true`).
+ */
 function baseEnv() {
   const env = {
     ...isolatedGitEnv(),
@@ -27,7 +30,7 @@ function baseEnv() {
     if (
       AGENT_VARS.includes(name) ||
       name.startsWith('PUBLIC_') ||
-      name === 'CLOUDFLARE_ACCOUNT_ID'
+      ['CLOUDFLARE_ACCOUNT_ID', 'CF_ACCOUNT_ID', 'GITHUB_ACTIONS'].includes(name)
     ) {
       delete env[name];
     }
@@ -66,6 +69,9 @@ function withRepo(body) {
   }
 }
 
+/** A conta do módulo, que o envio fora do Actions exige (#836). */
+const ACCOUNT = { CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID };
+
 const refused = (result, pattern) => {
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /^Envio recusado/);
@@ -75,9 +81,9 @@ const refused = (result, pattern) => {
 describe('assert-deploy-sha: só o código do sha, sem nada de fora (#765)', () => {
   it('worktree limpo no sha passa, também o envio ao beta com um agente no ambiente', () => {
     withRepo((_dir, { run }) => {
-      assert.equal(run().status, 0, run().stderr);
+      assert.equal(run(ACCOUNT).status, 0, run(ACCOUNT).stderr);
       // O `upload:beta` não tem a trava do agente: roda no CI e no caminho 2.3, pelo dono.
-      assert.equal(run({ CLAUDECODE: '1' }).status, 0);
+      assert.equal(run({ ...ACCOUNT, CLAUDECODE: '1' }).status, 0);
     });
   });
 
@@ -118,15 +124,52 @@ describe('assert-deploy-sha: só o código do sha, sem nada de fora (#765)', () 
           /espaço ou quebra de linha/
         );
       }
-      // O envio ao beta sem a variável segue: no CI ela vem do secret. Vazia é como ausente.
-      assert.equal(run().status, 0);
-      assert.equal(run({ CLOUDFLARE_ACCOUNT_ID: '' }).status, 0);
+      // No Actions, o envio ao beta sem a variável segue: ela vem do secret. Vazia é como ausente.
+      assert.equal(run({ GITHUB_ACTIONS: 'true' }).status, 0);
+      assert.equal(run({ GITHUB_ACTIONS: 'true', CLOUDFLARE_ACCOUNT_ID: '' }).status, 0);
       refused(
         run({ CLOUDFLARE_ACCOUNT_ID: '' }, ['--emergencia']),
         /defina CLOUDFLARE_ACCOUNT_ID=/
       );
       // Só espaço não é ausente para o wrangler, que o recusaria depois do build.
       refused(run({ CLOUDFLARE_ACCOUNT_ID: ' ' }, ['--emergencia']), /fora do formato/);
+    });
+  });
+
+  it('upload:beta fora do Actions exige a conta do módulo; CF_ACCOUNT_ID de outra conta recusa (#836)', () => {
+    withRepo((_dir, { run }) => {
+      const missing = new RegExp(`defina CLOUDFLARE_ACCOUNT_ID=${ACCOUNT_ID}: fora do Actions`);
+      // Na máquina do dono, sem a variável o wrangler cairia no alias ou na conta do cache.
+      refused(run(), missing);
+      refused(run({ CLOUDFLARE_ACCOUNT_ID: '' }), missing);
+      // Só o `true` exato do Actions dispensa a variável.
+      refused(run({ GITHUB_ACTIONS: 'false' }), missing);
+      refused(run({ GITHUB_ACTIONS: '1' }), missing);
+      assert.equal(run({ GITHUB_ACTIONS: 'true' }).status, 0);
+
+      const other = 'e'.repeat(32);
+      // O alias de outra conta recusa em qualquer modo, mesmo com a variável certa (que o venceria).
+      for (const extra of [
+        {},
+        ACCOUNT,
+        { GITHUB_ACTIONS: 'true' },
+        { GITHUB_ACTIONS: 'true', ...ACCOUNT },
+      ]) {
+        for (const args of [[], ['--emergencia']]) {
+          refused(
+            run({ ...extra, CF_ACCOUNT_ID: other }, args),
+            new RegExp(`CF_ACCOUNT_ID no ambiente é ${other}, não ${ACCOUNT_ID}`)
+          );
+        }
+      }
+      const pasted = run({ ...ACCOUNT, CF_ACCOUNT_ID: 'segredo-colado-aqui' });
+      refused(pasted, /CF_ACCOUNT_ID no ambiente é um valor fora do formato de account ID/);
+      assert.doesNotMatch(pasted.stderr, /segredo-colado-aqui/);
+      // O alias igual ao módulo, ou vazio, não atrapalha.
+      assert.equal(run({ ...ACCOUNT, CF_ACCOUNT_ID: ACCOUNT_ID }).status, 0);
+      assert.equal(run({ ...ACCOUNT, CF_ACCOUNT_ID: '' }).status, 0);
+      // O alias certo não substitui a variável: fora do Actions ela continua obrigatória.
+      refused(run({ CF_ACCOUNT_ID: ACCOUNT_ID }), missing);
     });
   });
 

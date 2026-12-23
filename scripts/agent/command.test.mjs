@@ -1877,7 +1877,9 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     has(`\`${noToken} npm ci\``);
     // Desde a virada (#518), o caminho 2.3 envia ao beta com o mesmo script do deploy-web.yml,
     // que confere o sha, o worktree e o dist antes do `wrangler versions upload`.
-    has(`\`${noToken} DEPLOY_SHA=<sha> npm -w @gabi/web run upload:beta\``);
+    has(
+      `\`${noToken} ${ACCOUNT_VAR}=${ACCOUNT_ID} DEPLOY_SHA=<sha> npm -w @gabi/web run upload:beta\``
+    );
     has('assert-production-dist.mjs`, #193');
     has('assert-deploy-sha.mjs`, #516');
     assert.match(
@@ -1888,7 +1890,9 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
     // Sem a origem do deploy-admin.yml, o worktree limpo (sem apps/admin/.env) quebra os links do admin.
     const origin = 'PUBLIC_SITE_ORIGIN=https://beta-gabi-archive.s2gabbriela.workers.dev';
     // Mesmo motivo do --message do site: o -w entrega o --commit-hash ao wrangler (#225).
-    has(`\`${noToken} ${origin} npm -w @gabi/admin run pages:deploy:beta -- --commit-hash <sha>\``);
+    has(
+      `\`${noToken} ${ACCOUNT_VAR}=${ACCOUNT_ID} ${origin} npm -w @gabi/admin run pages:deploy:beta -- --commit-hash <sha>\``
+    );
     assert.match(
       read('apps/admin/package.json'),
       /"pages:deploy:beta": "npm run pages:build && wrangler pages deploy dist [^"]*--branch=beta"/
@@ -1954,7 +1958,17 @@ describe('publicar-lote sem Actions disponível (#220, irmã da trama#183)', () 
       step(1),
       /issue `Rerun do CI de …` aberta e o rerun dela já disparado .* espere ele terminar antes de publicar/
     );
-    has('`env -u CLOUDFLARE_API_TOKEN … CLOUDFLARE_ACCOUNT_ID=<id da conta> npm -w … run …`');
+    // O valor da conta vem escrito por extenso e é o do módulo (#836), não um marcador para o dono
+    // preencher: sem ele, o wrangler cairia no `CF_ACCOUNT_ID` ou na conta do cache.
+    has('Passe-o explícito logo depois dos `-u`');
+    has(`\`env -u CLOUDFLARE_API_TOKEN … ${ACCOUNT_VAR}=${ACCOUNT_ID} npm -w … run …\``);
+    assert.ok(!actionsDown.includes('<id da conta>'), 'sem marcador da conta');
+    assert.ok(!actionsDown.includes('pode passá-lo'), 'a conta não é opcional');
+    const accounts = actionsDown.match(/CLOUDFLARE_ACCOUNT_ID=\S+/g) ?? [];
+    assert.ok(accounts.length >= 3, 'a conta aparece nos comandos');
+    for (const found of accounts) {
+      assert.equal(found.replace(/`$/, ''), `${ACCOUNT_VAR}=${ACCOUNT_ID}`);
+    }
   });
 
   it('conferência do beta pelo dono e rerun obrigatório numa issue ready-for-human', () => {

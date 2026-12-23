@@ -14,7 +14,7 @@ Account ID, subdomínio do `workers.dev`, projeto do Pages, domínio próprio (A
 | `packages/catalog/scripts/lib/r2.ts` | Account ID padrão dos CLIs sem `CLOUDFLARE_ACCOUNT_ID` |
 | `scripts/agent/security.ts` | hosts do projeto no `ALLOWED_HOSTS` |
 | `scripts/ci/promote.mjs` | `SITE_ORIGIN` (produção), `WORKER` e `CLOUDFLARE_ACCOUNT_ID` (a conta de todo wrangler da promoção e a recusa de outra no ambiente, #834) |
-| `apps/web/scripts/assert-deploy-sha.mjs` | `CLOUDFLARE_ACCOUNT_ID` (o `upload:beta` recusa outra conta no ambiente; o `deploy:emergencia` também a exige, #834) |
+| `apps/web/scripts/assert-deploy-sha.mjs` | `CLOUDFLARE_ACCOUNT_ID` (o `upload:beta` recusa outra conta no ambiente e, fora do Actions, também a exige, #836; o `deploy:emergencia` sempre a exige, #834; um `CF_ACCOUNT_ID` de outra conta recusa os dois, #836) |
 | `apps/web/scripts/production-dist.mjs` | `PRODUCTION_WORKER` (trava do `dist`) |
 | `scripts/ci/upload-summary.mjs` | `BETA_URL` |
 | `apps/redirect/src/redirect.ts` | `SITE_PRODUCTION_ORIGIN` (destino do 301 do endereço antigo, embutido no bundle ao publicar) |
@@ -37,7 +37,7 @@ O `packages/catalog/tests/cloudflare-account.test.ts` compara cada um com o mód
 | `.env.example` | `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_MEDIA_BASE_URL`, `PUBLIC_MEDIA_MANIFEST_BASE`, `PUBLIC_SITE_ORIGIN`, `PUBLIC_CANONICAL_ORIGIN` | os mesmos |
 | `apps/admin/.env.example` | `PUBLIC_MEDIA_BASE_URL`, `PUBLIC_MEDIA_MANIFEST_BASE`, `PUBLIC_SITE_ORIGIN` | os mesmos |
 
-Os comandos do deploy de emergência e do `triggers deploy` em `docs/deploy/README.md` trazem o `CLOUDFLARE_ACCOUNT_ID` escrito por extenso, para o dono copiar; o `scripts/agent/command.test.mjs` os compara com o módulo.
+Os comandos do deploy de emergência e do `triggers deploy` em `docs/deploy/README.md` e os do envio ao beta do site e do admin no passo 2.3 do `.claude/commands/publicar-lote.md` (#836) trazem o `CLOUDFLARE_ACCOUNT_ID` escrito por extenso, para o dono copiar; o `scripts/agent/command.test.mjs` os compara com o módulo.
 
 Mudar o módulo dá `accountConfig` no `agent:risk` (está no `DEPLOY_FILES` de `scripts/agent/security.ts`): o merge é do dono.
 

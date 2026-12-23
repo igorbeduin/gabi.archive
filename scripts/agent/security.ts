@@ -373,6 +373,8 @@ export function securitySection(text: string): string {
 /** Confere se `path` é um teste rastreado (índice do git) que cita "Invariante N". */
 export type CitedTestCheck = (path: string, invariant: number) => boolean;
 
+// Um caminho por `*Teste:*` (#586): numa lista (`a`, `b`) só o primeiro é lido, e a linha não sai de
+// trocas de marcador (`reachable`), então a lista é `edit` (lado seguro). O `command.test.mjs` a recusa.
 const TEST_CITATION = /\*Teste:\* `([^`]+)`/g;
 // A cláusula vai até o fim da frase: o ponto fecha a linha ou abre a próxima cláusula `*…*`.
 // Frase com ponto interno não casa, e a troca dela é `edit` (lado seguro).

@@ -160,6 +160,11 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
       overflow-x: hidden;
       overflow-y: auto;
 
+      // Com a flor embaixo (#903), a peça em foco para fora dos ícones do canto e da flor.
+      @media #{$nav-flower-bottom} {
+        scroll-padding-block: $corner-row-reserve $nav-flower-reserve-mobile;
+      }
+
       &::before {
         content: '';
         position: fixed;
@@ -173,6 +178,11 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
         -webkit-backdrop-filter: blur(10px);
         backdrop-filter: blur(10px);
         transition: opacity $transition-default $ease-default;
+
+        // Com a flor embaixo (#903), a faixa só protege os ícones do canto.
+        @media #{$nav-flower-bottom} {
+          height: calc(#{$corner-row-reserve} - 8px);
+        }
       }
 
       :global(body[data-nav-open]) &::before {
@@ -184,6 +194,11 @@ const bottomRow = items.filter((_, i) => i % 2 === 1);
         height: auto;
         padding: $nav-flower-reserve-mobile $gutter calc(#{$gutter} + 1rem);
         box-sizing: border-box;
+
+        @media #{$nav-flower-bottom} {
+          padding-top: $corner-row-reserve;
+          padding-bottom: $nav-flower-reserve-mobile;
+        }
       }
 
       &__set {

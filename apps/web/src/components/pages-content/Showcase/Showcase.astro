@@ -55,6 +55,12 @@ const { caseData, fallbacks = new Set<string>(), listEntries } = Astro.props;
     overflow-x: hidden;
     overflow-y: auto;
 
+    // Com a flor embaixo (#903), o fim da rolagem termina acima dela. O topo segue da mídia.
+    @media #{$nav-flower-bottom} {
+      padding-bottom: $nav-flower-reserve-mobile;
+      scroll-padding-block: $corner-row-reserve $nav-flower-reserve-mobile;
+    }
+
     // Vão só entre itens consecutivos (nunca antes da primeira mídia nem nas laterais): mostra o
     // fundo da página, como o cinza entre as mídias no Figma da S2 Studio.
     &__items {

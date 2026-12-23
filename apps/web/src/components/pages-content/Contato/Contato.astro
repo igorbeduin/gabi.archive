@@ -185,6 +185,13 @@ const itemStyle = (i: number, label: string) => {
     padding: $contato-top-padding clamp(1.5rem, 8vw, 9rem) $gutter;
     overflow: hidden;
     color: $color-pink;
+    @include clear-bottom-flower;
+
+    // Com a flor embaixo (#903), o que a página perde de altura além do `$gutter` já descontado na
+    // letra dos links.
+    @media #{$nav-flower-bottom} {
+      --reserve: calc(#{$corner-row-reserve} + #{$nav-flower-reserve-mobile} - #{$gutter});
+    }
   }
 
   .contato-card__title {

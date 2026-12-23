@@ -215,6 +215,16 @@ const caseAccent = isHexColor(accentColor) ? accentColor : undefined;
 
     .global-nav {
         left: $gutter;
+
+        // Celular em retrato (#903): a flor fica embaixo, no centro, e um nível acima dos ícones do
+        // canto, que o desfoque do menu aberto cobre. Centrada por margem, sem `transform`: ele
+        // viraria a referência do menu e do desfoque, que são `fixed`.
+        @media #{$nav-flower-bottom} {
+            inset: auto 0 $gutter;
+            width: fit-content;
+            margin-inline: auto;
+            z-index: #{$nav-z-index + 1};
+        }
     }
 
     // Da direita para a esquerda: música, idioma, casinha da Home (#707), voltar (e o selo do

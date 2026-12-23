@@ -60,3 +60,13 @@
   white-space: nowrap;
   border: 0;
 }
+
+/// Página com a flor do menu embaixo (#903): o topo reserva só os ícones do canto, e o conteúdo (ou o
+/// fim da rolagem) termina acima da flor. O foco pelo teclado também para fora das duas áreas.
+@mixin clear-bottom-flower {
+  @media #{$nav-flower-bottom} {
+    padding-top: $corner-row-reserve;
+    padding-bottom: $nav-flower-reserve-mobile;
+    scroll-padding-block: $corner-row-reserve $nav-flower-reserve-mobile;
+  }
+}

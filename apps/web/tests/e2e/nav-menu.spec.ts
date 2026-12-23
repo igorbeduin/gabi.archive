@@ -59,7 +59,7 @@ for (const { width, height, gutter } of FLOWER_SIZES) {
 test.describe('Flor proporcional no celular e faixa com blur no /about (#891)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('ícone de 80 × 80 (botão 96 × 96) e faixa translúcida com blur no topo do /about', async ({
+  test('ícone de 80 × 80 (botão 96 × 96) e faixa translúcida com blur sob os ícones do canto no /about', async ({
     page,
   }) => {
     await page.goto('/about');
@@ -85,7 +85,11 @@ test.describe('Flor proporcional no celular e faixa com blur no /about (#891)', 
     });
     expect(veil.content).not.toBe('none');
     expect(veil.position).toBe('fixed');
-    expect(veil.height).toBeGreaterThanOrEqual(100);
+    // Com a flor embaixo (#903), a faixa cobre só a fileira de ícones do canto.
+    const corner = await page.locator('.global-return').boundingBox();
+    expect(corner).not.toBeNull();
+    expect(veil.height).toBeGreaterThanOrEqual((corner?.y ?? 0) + (corner?.height ?? 0));
+    expect(veil.height).toBeLessThan(100);
     expect(veil.backdropFilter).toContain('blur(');
   });
 });

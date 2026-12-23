@@ -286,7 +286,7 @@ test.describe('Trabalhos / Selecionados: posição aprovada (#510, #799)', () =>
       page,
       isMobile,
     }) => {
-      test.skip(isMobile, 'no celular vale o alinhamento à esquerda abaixo da flor (#889)');
+      test.skip(isMobile, 'no celular a coluna é centrada, acima da flor (#903)');
       await page.goto(`${prefix}/about`);
       await page.locator('#nav-trigger').click();
       const drawer = page.locator('#nav-drawer');
@@ -302,13 +302,13 @@ test.describe('Trabalhos / Selecionados: posição aprovada (#510, #799)', () =>
   }
 });
 
-test.describe('NavDrawer no celular (#889, opção C: abaixo da flor)', () => {
+test.describe('NavDrawer no celular (#889, #903: acima da flor)', () => {
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 360, height: 640 },
   ]) {
     for (const prefix of ['', '/en']) {
-      test(`${prefix || '/'}about (${viewport.width} × ${viewport.height}): abre abaixo da flor, sem sobreposição no item empilhado nem no item atual`, async ({
+      test(`${prefix || '/'}about (${viewport.width} × ${viewport.height}): abre acima da flor, sem sobreposição no item empilhado nem no item atual`, async ({
         page,
       }) => {
         await page.setViewportSize(viewport);
@@ -320,6 +320,8 @@ test.describe('NavDrawer no celular (#889, opção C: abaixo da flor)', () => {
 
         const stackedLink = page.locator('.nav-drawer__link--stacked');
         await settle(page, stackedLink);
+        // A coluna cresce do centro da flor (#903): mede só com ela parada.
+        await settleTransitions(drawer.locator('nav'));
 
         const metrics = await page.evaluate(() => {
           const rect = (sel: string) => {
@@ -360,18 +362,17 @@ test.describe('NavDrawer no celular (#889, opção C: abaixo da flor)', () => {
           return;
         }
 
-        // Drawer abre abaixo da flor, dentro da tela e fora dos controles do canto superior.
-        expect(drawerBox.top).toBeGreaterThanOrEqual(flower.bottom);
-        expect(drawerBox.bottom).toBeLessThanOrEqual(viewport.height);
+        // Drawer abre acima da flor (#903), dentro da tela e fora dos controles do canto superior.
+        expect(drawerBox.bottom).toBeLessThanOrEqual(flower.top);
         expect(drawerBox.top).toBeGreaterThan(corner.bottom);
 
-        // Item atual não invade a flor nem o item seguinte ("Archive").
-        expect(current.top).toBeGreaterThanOrEqual(flower.bottom);
+        // Item atual não invade o item seguinte ("Archive").
         expect(current.bottom).toBeLessThanOrEqual(archive.top + 1);
 
-        // "Trabalhos / Selecionados" e "Selected / Works" alinhados à esquerda e sem colisão.
+        // "Trabalhos / Selecionados" e "Selected / Works" centrados entre si e sem colisão.
         const [first, second] = metrics.stackedLines;
-        expect(Math.abs(first.left - second.left)).toBeLessThanOrEqual(1);
+        const centre = (line: typeof first) => (line.left + line.right) / 2;
+        expect(Math.abs(centre(first) - centre(second))).toBeLessThanOrEqual(1);
         expect(second.top).toBeGreaterThanOrEqual(first.top + first.height * 0.7);
 
         // Todos os 6 itens com alvo de toque >= 44 px.

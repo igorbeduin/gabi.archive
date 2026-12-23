@@ -81,6 +81,7 @@ $nav-z-index:     1000;
 // canto de `$gutter`. A área reservada (#364) vai do canto da tela até o fim
 // do botão, mais uma folga que cobre o `scale(1.1)` do hover: nenhuma peça de
 // conteúdo nem elemento clicável começa dentro dela, em nenhuma rota com o menu.
+// No celular em retrato a flor fica embaixo, no centro (`$nav-flower-bottom`, #903).
 $nav-flower-icon-size:   120px;
 $nav-trigger-padding:    8px;
 $nav-flower-clearance:   16px;
@@ -194,6 +195,17 @@ $bp-mobile:  480px;
 $bp-tablet:  768px;
 $bp-desktop: 1024px;
 $bp-wide:    1440px;
+
+// --- Flor do menu embaixo, no celular em retrato (#903) ---
+// A flor fica no centro da borda de baixo, e o menu abre em coluna acima dela, com a tela inteira
+// desfocada. Fora deste corte (tablet deitado, celular deitado, desktop) ela segue no canto de cima.
+// O `min-height` é o da coluna do menu mais a flor; em retrato, porque a janela deitada do Contato e
+// das Colagens tem desenho próprio ao lado da flor.
+$nav-flower-bottom: '(max-width: #{$bp-tablet}) and (min-height: 480px) and (orientation: portrait)';
+// Topo das páginas com a flor embaixo: só a fileira de ícones do canto e um respiro.
+$corner-row-reserve: calc(#{$gutter} + #{$touch-target-min} + 12px);
+// Desfoque da tela atrás do que abre por cima dela: a peça do Acervo (#32) e o menu da flor (#903).
+$overlay-blur: blur(24px);
 
 // --- Quadro da Home (#352) ---
 // Largura do quadro de desenho do Figma (1920 × 1080). A Home é composta nele em px e

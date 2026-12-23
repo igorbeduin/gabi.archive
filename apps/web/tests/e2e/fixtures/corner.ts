@@ -81,6 +81,12 @@ export async function expectMusicState(page: Page, state: string | RegExp) {
   });
 }
 
-/** Fim da área reservada da flor do menu (#364): o fim do botão da flor mais a folga de 16 px. */
+/**
+ * Fim da área reservada da flor do menu na fileira do canto (#364): o fim do botão da flor mais a
+ * folga de 16 px. Com a flor embaixo (celular em retrato, #903), a fileira tem a largura toda: 0.
+ */
 export const flowerReserveEnd = (page: Page) =>
-  page.locator('#nav-trigger').evaluate((el) => el.getBoundingClientRect().right + 16);
+  page.locator('#nav-trigger').evaluate((el) => {
+    const flower = el.getBoundingClientRect();
+    return flower.top > innerHeight / 2 ? 0 : flower.right + 16;
+  });

@@ -2,6 +2,7 @@
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.scss';
 import { getMediaBaseUrl, localizeDocument, type SiteConfig } from '@gabi/catalog';
+import { isHexColor } from '@gabi/catalog/hex-color';
 import BetaBadge from '@ui/BetaBadge/BetaBadge.astro';
 import GlobalBackgroundMedia from '@ui/GlobalBackgroundMedia/GlobalBackgroundMedia.astro';
 import HomeButton from '@ui/HomeButton/HomeButton.astro';
@@ -31,6 +32,11 @@ interface Props {
    * `trabalhos` so the flower drawer disables the parent item.
    */
   navSection?: NavSection;
+  /**
+   * Cor da fonte do case (`textColor` da listagem, #720) na página dele (#896): os ícones do canto
+   * superior direito a usam, como no hover da lista (#771). Sem cor, a do texto da página.
+   */
+  accentColor?: string;
   /** Fora dos buscadores (404): `noindex` e sem alternates de idioma. */
   noindex?: boolean;
   /**
@@ -49,6 +55,7 @@ const {
   type,
   bgColor = 'light',
   navSection,
+  accentColor,
   noindex,
   preconnectMedia = false,
 } = Astro.props;
@@ -65,6 +72,8 @@ const rumSample = Astro.locals.rumSample ?? undefined;
 // Cores do menu e das bandejas editadas no admin (#748): variáveis CSS no `<html>`, validadas de
 // novo em `siteColorStyle`; sem elas, a paleta da #702 do `:root`.
 const colorStyle = siteColorStyle(siteDocument.colors);
+// Só um hex validado vira variável CSS, como no `ProjectCard`.
+const caseAccent = isHexColor(accentColor) ? accentColor : undefined;
 ---
 
 <html lang={htmlLang} data-rum-sample={rumSample} style={colorStyle}>
@@ -124,6 +133,8 @@ const colorStyle = siteColorStyle(siteDocument.colors);
         data-path={currentPath}
         data-nav-current={navCurrent || undefined}
         data-bg-color={bgColor}
+        data-case-accent={caseAccent ? '' : undefined}
+        style={caseAccent && `--case-accent-color: ${caseAccent}`}
     >
         <a href="#main-content" class="skip-link">{t.skipLink}</a>
         
@@ -218,20 +229,6 @@ const colorStyle = siteColorStyle(siteDocument.colors);
         // Tela estreita (#707): a fileira com a casinha só cabe fora da área da flor com o vão menor.
         @media (max-width: $corner-row-compact-max) {
             gap: $corner-gap-compact;
-        }
-    }
-
-    // Contraste dos controles do canto sobre mídia cheia nos Showcases no celular (#893, opção B):
-    // retângulo reto translúcido claro com blur, restrito a `<= $bp-tablet` para não alterar o desktop.
-    @media (max-width: $bp-tablet) {
-        body:is([data-path^='/showcase/'], [data-path^='/en/showcase/']) .global-return {
-            top: calc(#{$gutter} - 5px);
-            right: calc(#{$gutter} - 8px);
-            padding: 5px 10px;
-            border-radius: 0;
-            background: color-mix(in srgb, #{$color-bg-light} 84%, transparent);
-            -webkit-backdrop-filter: blur(8px);
-            backdrop-filter: blur(8px);
         }
     }
 

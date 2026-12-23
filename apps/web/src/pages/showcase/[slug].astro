@@ -25,6 +25,8 @@ const [listManifest, site] = await Promise.all([
   Astro.locals.db.site(),
 ]);
 const listEntries = listDirectoryEntries(listManifest);
+// A cor da fonte do case é do item da listagem (#720): os ícones do canto a usam aqui (#896).
+const accentColor = listEntries.find((entry) => entry.slug === caseData.slug)?.textColor;
 const firstImage = caseData.media
   .filter(isShowcaseMedia)
   .find((m) => m.type === 'image' || m.type === 'gif')?.src;
@@ -38,6 +40,7 @@ const ogImage = firstImage ? resolveMediaUrl(firstImage) : undefined;
   image={ogImage}
   type="article"
   navSection={caseData.category}
+  accentColor={accentColor}
   preconnectMedia
 >
   <Showcase caseData={caseData} fallbacks={fallbacks} listEntries={listEntries} />

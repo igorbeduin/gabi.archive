@@ -316,7 +316,8 @@ export const DirectoryItemSchema = z.object({
   /**
    * Cor da fonte da lista no hover deste case (#720): títulos, números, anos e linhas de todos os
    * cases enquanto o fundo dele aparece. Opcional: os manifestos de antes do campo e o case sem cor
-   * não têm (no hover dele, a lista fica como antes: letra preta e halo branco).
+   * não têm (no hover dele, a lista fica como antes: letra preta e halo branco). Na página do case,
+   * é também a cor dos ícones do canto (#896).
    */
   textColor: HexColorSchema.optional(),
 });

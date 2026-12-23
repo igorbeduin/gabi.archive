@@ -48,8 +48,8 @@ $color-pink-veil: var(--pink-veil);
 // Halo dos rótulos do menu da flor pela cor da página (#628, substitui a regra da #30 e da #387,
 // como no PDF do portfólio): rosa no fundo claro e nos pretos (Contato e 404), o branco do fundo
 // do site no rosa do About. O item atual tem a outra cor e fica 120% maior; no Contato, halo preto
-// ($color-bg-black) e letra rosa ($color-pink). Em Trabalhos, Branding e nos cases deles, cada item
-// tem a cor da sua seção (`--nav-<chave>`, como na Home, #847). Regras em `NavDrawer.styles.scss`.
+// ($color-bg-black) e letra rosa ($color-pink). As cores das seções ficam só no menu da Home (#896,
+// desfaz a #847). Regras em `NavDrawer.styles.scss`.
 $nav-drawer-halo-pink:     $color-pink;
 $nav-drawer-halo-white:    $color-bg-light;
 $nav-drawer-current-scale: 1.2;

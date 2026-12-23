@@ -13,9 +13,8 @@
  * halos das duas linhas por baixo e tintas por cima (#264). Halo pela cor da página (#628):
  * rosa no fundo claro e nos pretos, o branco do site no rosa do About; o item da rota atual
  * (`--current`, #387) tem a outra cor e fica 120% maior, e no Contato tem halo preto e letra
- * rosa. Em Trabalhos Selecionados, em Branding e nos cases dessas listas (`body[data-nav-current]`
- * `/trabalhos` ou `/branding`), cada item tem a cor da sua seção, como no menu da Home (#847: o
- * rosa sumia nos cases com o topo escuro). Cores em `NavDrawer.styles.scss`.
+ * rosa. As cores por rota do HomeNav ficam só na Home, também em Trabalhos, Branding e nos cases
+ * (#896, desfaz a #847). Cores em `NavDrawer.styles.scss`.
  */
 import { localizePath, type NavKey, navLangOf, ui } from '../../../lib/i18n';
 import { NAV_CURRENT_CLASS, type NavDrawerHref, resolveNavCurrent } from '../../../lib/nav-current';

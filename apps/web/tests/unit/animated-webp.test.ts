@@ -501,21 +501,34 @@ describe('GifPlayback com ImageDecoder', () => {
     host.appendChild(img);
     document.body.appendChild(host);
 
-    const controller = bindGifPlayback(host, { playing: true });
+    // Decodifica parado e só então liga o relógio falso: com o relógio real, numa máquina
+    // carregada o timer dos 60 ms dispara depois dos 120 ms, o relógio pula do quadro 0 para o 2
+    // e o 1 nunca é pedido (#907).
+    const controller = bindGifPlayback(host, { playing: false, lazy: false });
     await vi.waitFor(() => expect(host.querySelector('canvas')).not.toBeNull());
-    const mountedAt = performance.now();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      controller.setPlaying(true);
 
-    // O quadro 1 é pedido ao decodificador quando o quadro 0 acaba (60 ms), pelo relógio.
-    await vi.waitFor(() => expect(fake.pending.map((p) => p.frameIndex)).toContain(1));
-    expect(performance.now() - mountedAt).toBeGreaterThanOrEqual(50);
-    await vi.waitFor(() => expect(controller.getFrameIndex()).toBe(2));
-    expect(raf).not.toHaveBeenCalled();
+      // O quadro 1 é pedido ao decodificador quando o quadro 0 acaba (60 ms), pelo relógio.
+      await vi.advanceTimersByTimeAsync(59);
+      expect(controller.getFrameIndex()).toBe(0);
+      expect(fake.pending.map((p) => p.frameIndex)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(controller.getFrameIndex()).toBe(1);
+      expect(fake.pending.map((p) => p.frameIndex)).toEqual([1]);
+      await vi.advanceTimersByTimeAsync(60);
+      expect(controller.getFrameIndex()).toBe(2);
+      expect(raf).not.toHaveBeenCalled();
 
-    // Parado, o relógio não avança mais: o quadro atual fica (tocando, o 2 viraria 3 em 400 ms).
-    controller.setPlaying(false);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(controller.getFrameIndex()).toBe(2);
-    controller.dispose();
+      // Parado, o relógio não avança mais: o quadro atual fica (tocando, o 2 viraria 3 em 400 ms).
+      controller.setPlaying(false);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(controller.getFrameIndex()).toBe(2);
+    } finally {
+      controller.dispose();
+      vi.useRealTimers();
+    }
   });
 
   it('a pausa guarda o tempo já corrido do quadro: 150 ms + pausa + 150 ms passam de um quadro de 200 ms (#545)', async () => {

@@ -137,10 +137,6 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
     border: 1px solid transparent;
     color: inherit;
     font-size: var(--size);
-    // Aqui, e não no `nav`: em `em`, o valor herdado seria o da letra do pai. Até 1024 px, um pouco
-    // mais junto que o `$letter-spacing-body`: com ele, o terceiro nome cai de linha em parte das
-    // telas de celular (#905).
-    letter-spacing: -0.065em;
     text-decoration: none;
     overflow-wrap: anywhere;
 
@@ -153,6 +149,15 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
       min-height: $touch-target-min;
       padding-block: 0.55em;
       align-content: center;
+    }
+  }
+
+  // Até 1024 px, letras um pouco mais juntas que o -5% do site: com ele, o terceiro nome cai de linha
+  // em parte das telas de celular (#905). No nome e no número: o -5% vale em cada elemento (#456).
+  @media (max-width: $bp-desktop) {
+    .showcase-case-nav__name,
+    .showcase-case-nav__name > span {
+      letter-spacing: -0.065em;
     }
   }
 
@@ -177,7 +182,6 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
     }
 
     .showcase-case-nav__name {
-      letter-spacing: $letter-spacing-body;
       padding: figma-u(18) figma-u(15);
       border-width: max(1px, #{figma-u(1.5)});
     }

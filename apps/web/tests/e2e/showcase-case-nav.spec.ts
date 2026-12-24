@@ -92,19 +92,11 @@ type NameRow = { count: number; centerOffset: number; gaps: number[]; left: numb
 
 /**
  * As linhas de nomes como aparecem na tela: quantos nomes, o desvio do centro da linha para o centro
- * da coluna e as distâncias entre as caixas vizinhas. `total` repete ou tira itens para simular uma
- * lista de outro tamanho (o fixture tem 3 por lista); o CSS é o da página.
+ * da coluna e as distâncias entre as caixas vizinhas.
  */
-async function nameRows(page: Page, total?: number): Promise<NameRow[]> {
+async function nameRows(page: Page): Promise<NameRow[]> {
   await page.evaluate(() => document.fonts.ready);
-  return page.locator('.showcase-case-nav').evaluate((nav, wanted) => {
-    const list = nav.querySelector('ol') as HTMLElement;
-    if (wanted) {
-      const originals = [...list.children];
-      list.replaceChildren(
-        ...Array.from({ length: wanted }, (_, i) => originals[i % originals.length].cloneNode(true))
-      );
-    }
+  return page.locator('.showcase-case-nav').evaluate((nav) => {
     const column = nav.getBoundingClientRect();
     const rows = new Map<number, DOMRect[]>();
     for (const name of nav.querySelectorAll('.showcase-case-nav__name')) {
@@ -123,6 +115,19 @@ async function nameRows(page: Page, total?: number): Promise<NameRow[]> {
         right,
       };
     });
+  });
+}
+
+/**
+ * Simula uma lista com `total` nomes, repetindo os itens que a página trouxe (o fixture tem 3 por
+ * lista). O CSS é o da página.
+ */
+async function repeatNames(page: Page, total: number) {
+  await page.locator('.showcase-case-nav__list').evaluate((list, wanted) => {
+    const items = [...list.children];
+    list.replaceChildren(
+      ...Array.from({ length: wanted }, (_, i) => items[i % items.length].cloneNode(true))
+    );
   }, total);
 }
 
@@ -248,7 +253,7 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
   test('os três nomes ficam numa linha só, centralizados e com a mesma distância (#905)', async ({
     page,
   }) => {
-    // A lista mais larga do fixture (Trabalhos), com os títulos reais.
+    // Trabalhos: no fixture, a lista com os títulos reais (a de Branding tem nomes mais largos).
     await page.goto('/showcase/fylhas-do-dragao');
     await settlePage(page);
     for (const [width, height] of [
@@ -268,6 +273,34 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
         const rows = await nameRows(page);
         expect(rows.map((row) => row.count)).toEqual([3]);
         expectCenteredRows(rows, width);
+        // A margem negativa da lista não cria rolagem lateral no case.
+        const overflow = await page
+          .locator('.showcase-layout')
+          .evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+      });
+    }
+  });
+
+  test('letra e distâncias são as escolhidas pelo dono no protótipo (#905)', async ({ page }) => {
+    await page.goto('/showcase/fylhas-do-dragao');
+    await settlePage(page);
+    // Dois nomes na segunda linha, para medir também a distância entre linhas.
+    await repeatNames(page, 5);
+    for (const { width, height, font, gap, rowGap } of [
+      { width: 375, height: 812, font: 18.5, gap: 6, rowGap: 4 },
+      { width: 1920, height: 1080, font: 62, gap: 120, rowGap: 24 },
+    ]) {
+      await test.step(`${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        const [first] = await nameRows(page);
+        expect(first.gaps[0]).toBeCloseTo(gap, 0);
+        const measured = await page.locator('.showcase-case-nav__name').evaluateAll((names) => ({
+          font: Number.parseFloat(getComputedStyle(names[0]).fontSize),
+          rowGap: names[3].getBoundingClientRect().top - names[0].getBoundingClientRect().bottom,
+        }));
+        expect(measured.font).toBeCloseTo(font, 1);
+        expect(measured.rowGap).toBeCloseTo(rowGap, 0);
       });
     }
   });
@@ -275,24 +308,24 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
   test('com mais cases, no máximo três por linha, e a última linha centralizada (#905)', async ({
     page,
   }) => {
-    // Títulos mais curtos que a coluna em toda largura: a quebra é a do terceiro nome, não a da tela.
-    await page.goto('/showcase/leticia-piercer');
-    await settlePage(page);
-    for (const [width, height] of [
-      [390, 844],
-      [768, 1024],
-      [1920, 1080],
-    ]) {
-      await page.setViewportSize({ width, height });
-      for (const [total, expected] of [
-        [4, [3, 1]],
-        [5, [3, 2]],
-        [6, [3, 3]],
-        [7, [3, 3, 1]],
-        [2, [2]],
-      ] as const) {
+    for (const [total, expected] of [
+      [2, [2]],
+      [4, [3, 1]],
+      [5, [3, 2]],
+      [7, [3, 3, 1]],
+    ] as const) {
+      // Página nova a cada tamanho: `repeatNames` parte dos três itens originais.
+      await page.goto('/showcase/fylhas-do-dragao');
+      await settlePage(page);
+      await repeatNames(page, total);
+      for (const [width, height] of [
+        [390, 844],
+        [768, 1024],
+        [1920, 1080],
+      ]) {
         await test.step(`${total} nomes em ${width} × ${height}`, async () => {
-          const rows = await nameRows(page, total);
+          await page.setViewportSize({ width, height });
+          const rows = await nameRows(page);
           expect(rows.map((row) => row.count)).toEqual(expected);
           expectCenteredRows(rows, width);
         });

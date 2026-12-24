@@ -105,11 +105,13 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
   // - Cada nome tem meio vão de cada lado (`--gap` e `--row`); a margem negativa da lista devolve o
   //   meio vão das pontas. O `font-size: 0` tira o espaço de texto entre os itens.
   // - Até 1024 px, letra e distância acompanham a largura da coluna (valores para 375): com 18,5, os
-  //   três nomes de hoje cabem numa linha do celular (com os 24 do `$text-xl`, não).
+  //   três nomes de hoje cabem numa linha do celular (com os 24 do `$text-xl`, não). A letra para de
+  //   crescer no `$text-xl`, e o piso (abaixo da letra de uma tela de 320) existe para o zoom do
+  //   navegador, que encolhe a coluna, ainda aumentar o texto.
   .showcase-case-nav__list {
     --gap: calc(6 * 100cqw / 375);
     --row: 4px;
-    --size: min(#{$text-xl}, calc(18.5 * 100cqw / 375));
+    --size: clamp(0.9375rem, calc(18.5 * 100cqw / 375), #{$text-xl});
     margin: calc(var(--row) / -2) calc(var(--gap) / -2);
     padding: 0;
     list-style: none;
@@ -164,7 +166,8 @@ const hasOtherCase = entries.some((entry) => entry.slug !== caseData.slug);
   @media (min-width: #{$bp-desktop + 1px}) {
     .showcase-case-nav {
       --u: calc(100cqw / 1920);
-      padding: calc(#{figma-u(65)} - #{$showcase-media-gap}) figma-u(55) figma-u(65);
+      // Dos lados, o meio vão que a margem negativa da lista ocupa: a lista não passa da coluna.
+      padding: calc(#{figma-u(65)} - #{$showcase-media-gap}) figma-u(60) figma-u(65);
     }
 
     .showcase-case-nav__list {

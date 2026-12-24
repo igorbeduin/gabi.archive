@@ -15,7 +15,8 @@ import { expect, test } from './fixtures/test';
  *
  * Medidas do desktop (px do quadro de 1920 do Figma, ESTIMADAS do print do fim da S2 Studio,
  * `ShowcaseCaseNav.astro`): moldura a 65 do fim da última mídia, ~100 de altura e 65 até o fim da
- * página; nomes de margem a margem (55 à esquerda, 65 à direita); letra de 62.
+ * página; letra de 62. Em toda largura, os nomes ficam centralizados, com a mesma distância entre
+ * eles e até 3 por linha (#905), e não de margem a margem como no Figma.
  */
 
 const DB = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/catalog/db');
@@ -86,6 +87,56 @@ async function frames(page: Page) {
 }
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+
+type NameRow = { count: number; centerOffset: number; gaps: number[]; left: number; right: number };
+
+/**
+ * As linhas de nomes como aparecem na tela: quantos nomes, o desvio do centro da linha para o centro
+ * da coluna e as distâncias entre as caixas vizinhas. `total` repete ou tira itens para simular uma
+ * lista de outro tamanho (o fixture tem 3 por lista); o CSS é o da página.
+ */
+async function nameRows(page: Page, total?: number): Promise<NameRow[]> {
+  await page.evaluate(() => document.fonts.ready);
+  return page.locator('.showcase-case-nav').evaluate((nav, wanted) => {
+    const list = nav.querySelector('ol') as HTMLElement;
+    if (wanted) {
+      const originals = [...list.children];
+      list.replaceChildren(
+        ...Array.from({ length: wanted }, (_, i) => originals[i % originals.length].cloneNode(true))
+      );
+    }
+    const column = nav.getBoundingClientRect();
+    const rows = new Map<number, DOMRect[]>();
+    for (const name of nav.querySelectorAll('.showcase-case-nav__name')) {
+      const rect = name.getBoundingClientRect();
+      const top = Math.round(rect.top);
+      rows.set(top, [...(rows.get(top) ?? []), rect]);
+    }
+    return [...rows.values()].map((rects) => {
+      const left = rects[0].left;
+      const right = rects[rects.length - 1].right;
+      return {
+        count: rects.length,
+        centerOffset: (left + right) / 2 - (column.left + column.width / 2),
+        gaps: rects.slice(1).map((rect, i) => rect.left - rects[i].right),
+        left,
+        right,
+      };
+    });
+  }, total);
+}
+
+/** Toda linha no centro da coluna, dentro da tela e com a mesma distância entre os nomes. */
+function expectCenteredRows(rows: NameRow[], viewportWidth: number) {
+  const gaps = rows.flatMap((row) => row.gaps);
+  for (const row of rows) {
+    expect(Math.abs(row.centerOffset)).toBeLessThanOrEqual(1);
+    expect(row.left).toBeGreaterThanOrEqual(0);
+    expect(row.right).toBeLessThanOrEqual(viewportWidth);
+  }
+  expect(Math.min(...gaps)).toBeGreaterThan(0);
+  expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(0.5);
+}
 
 test.describe('Showcase: navegação do fim do case (#724)', () => {
   test('num case de Trabalhos, os Trabalhos na ordem da lista, em PT e em EN', async ({ page }) => {
@@ -174,8 +225,6 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
         lastItemBottom: items.at(-1)?.getBoundingClientRect().bottom ?? 0,
         layoutBottom: el.getBoundingClientRect().bottom,
         frame: current?.getBoundingClientRect().toJSON() as DOMRect,
-        firstLeft: names[0].left,
-        lastRight: names.at(-1)?.right ?? 0,
         tops: names.map((r) => Math.round(r.top)),
         fontSize: Number.parseFloat(getComputedStyle(current as Element).fontSize),
       };
@@ -186,14 +235,91 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
     expect(m.frame.top - m.lastItemBottom).toBeCloseTo(65, -1);
     expect(m.frame.height).toBeCloseTo(100, -1);
     expect(m.layoutBottom - m.frame.bottom).toBeCloseTo(65, -1);
-    // Lado a lado, de margem a margem (55 do quadro à esquerda, 65 à direita, como no Figma).
     expect(new Set(m.tops).size).toBe(1);
-    expect(m.firstLeft).toBeCloseTo(55, 0);
-    expect(m.lastRight).toBeCloseTo(1920 - 65, 0);
     expect(m.fontSize).toBeCloseTo(62, 0);
+    // Centralizados, a 120 do quadro um do outro (#905), não de margem a margem.
+    const [row] = await nameRows(page);
+    expect(row.gaps).toHaveLength(2);
+    for (const gap of row.gaps) {
+      expect(gap).toBeCloseTo(120, 0);
+    }
   });
 
-  test('no celular (390 × 844), os nomes quebram linha sem passar da tela', async ({ page }) => {
+  test('os três nomes ficam numa linha só, centralizados e com a mesma distância (#905)', async ({
+    page,
+  }) => {
+    // A lista mais larga do fixture (Trabalhos), com os títulos reais.
+    await page.goto('/showcase/fylhas-do-dragao');
+    await settlePage(page);
+    for (const [width, height] of [
+      [320, 640],
+      [344, 882],
+      [360, 640],
+      [390, 844],
+      [430, 932],
+      [768, 1024],
+      [844, 390],
+      [1024, 768],
+      [1280, 720],
+      [1920, 1080],
+    ]) {
+      await test.step(`${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        const rows = await nameRows(page);
+        expect(rows.map((row) => row.count)).toEqual([3]);
+        expectCenteredRows(rows, width);
+      });
+    }
+  });
+
+  test('com mais cases, no máximo três por linha, e a última linha centralizada (#905)', async ({
+    page,
+  }) => {
+    // Títulos mais curtos que a coluna em toda largura: a quebra é a do terceiro nome, não a da tela.
+    await page.goto('/showcase/leticia-piercer');
+    await settlePage(page);
+    for (const [width, height] of [
+      [390, 844],
+      [768, 1024],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const [total, expected] of [
+        [4, [3, 1]],
+        [5, [3, 2]],
+        [6, [3, 3]],
+        [7, [3, 3, 1]],
+        [2, [2]],
+      ] as const) {
+        await test.step(`${total} nomes em ${width} × ${height}`, async () => {
+          const rows = await nameRows(page, total);
+          expect(rows.map((row) => row.count)).toEqual(expected);
+          expectCenteredRows(rows, width);
+        });
+      }
+    }
+  });
+
+  test('um nome longo demais para a linha quebra, centralizado e sem passar da tela (#905)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/showcase/fylhas-do-dragao');
+    await settlePage(page);
+    await page
+      .locator('.showcase-case-nav__name')
+      .first()
+      .evaluate((name) => {
+        name.append(' e mais um pedaço de título que sozinho passa da largura da tela');
+      });
+    const rows = await nameRows(page);
+    expect(rows.map((row) => row.count)).toEqual([1, 2]);
+    expectCenteredRows(rows, 390);
+  });
+
+  test('no celular (390 × 844), os nomes têm alvo de toque de 44 px e não passam da tela', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/showcase/fylhas-do-dragao');
     await settlePage(page);

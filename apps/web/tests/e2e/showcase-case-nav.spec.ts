@@ -305,18 +305,39 @@ test.describe('Showcase: navegação do fim do case (#724)', () => {
     }
   });
 
+  test('na lista de Branding, os nomes também ficam centralizados, até três por linha (#905)', async ({
+    page,
+  }) => {
+    await page.goto('/showcase/leticia-piercer');
+    await settlePage(page);
+    for (const { width, height, oneRow } of [
+      // Os títulos do fixture são mais largos que os reais: no celular, o terceiro pode descer.
+      { width: 390, height: 844, oneRow: false },
+      { width: 768, height: 1024, oneRow: true },
+      { width: 1920, height: 1080, oneRow: true },
+    ]) {
+      await test.step(`${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        const rows = await nameRows(page);
+        expect(rows.length).toBeLessThanOrEqual(oneRow ? 1 : 2);
+        expect(Math.max(...rows.map((row) => row.count))).toBeLessThanOrEqual(3);
+        expectCenteredRows(rows, width);
+      });
+    }
+  });
+
   test('com mais cases, no máximo três por linha, e a última linha centralizada (#905)', async ({
     page,
   }) => {
+    await page.goto('/showcase/fylhas-do-dragao');
+    await settlePage(page);
+    // Do maior para o menor: cada lista é o começo da anterior, na ordem dos três itens originais.
     for (const [total, expected] of [
-      [2, [2]],
-      [4, [3, 1]],
-      [5, [3, 2]],
       [7, [3, 3, 1]],
+      [5, [3, 2]],
+      [4, [3, 1]],
+      [2, [2]],
     ] as const) {
-      // Página nova a cada tamanho: `repeatNames` parte dos três itens originais.
-      await page.goto('/showcase/fylhas-do-dragao');
-      await settlePage(page);
       await repeatNames(page, total);
       for (const [width, height] of [
         [390, 844],

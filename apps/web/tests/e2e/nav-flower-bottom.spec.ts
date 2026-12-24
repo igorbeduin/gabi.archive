@@ -185,17 +185,26 @@ test.describe('Flor embaixo no celular em retrato (#903)', () => {
     });
 
     test('com movimento reduzido, a coluna abre sem crescer da flor', async ({ page }) => {
+      const nav = page.locator('#nav-drawer nav');
+      /** Duração, em segundos, da transição da coluna com o menu aberto. */
+      const openDuration = async () => {
+        await page.locator('#nav-trigger').click();
+        await expect(page.locator('body')).toHaveAttribute('data-nav-open', 'true');
+        return nav.evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration));
+      };
+
+      // Sem a preferência, a coluna cresce da flor em 0,5 s: é essa a duração que a regra zera.
+      await page.goto('/archive');
+      await expect(nav).toHaveCSS('transform', 'matrix(0.15, 0, 0, 0.15, 0, 0)');
+      expect(await openDuration()).toBe(0.5);
+
+      // Com a preferência, a regra global de movimento reduzido alcança a coluna. Mede a duração, e
+      // não um prazo depois do clique: numa máquina lenta a página desenha poucos quadros nele (#909).
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/archive');
-      const nav = page.locator('#nav-drawer nav');
       await expect(nav).toHaveCSS('transform', 'matrix(0.15, 0, 0, 0.15, 0, 0)');
-      // 100 ms depois do clique a coluna já está no tamanho final (sem a preferência, leva 0,5 s).
-      const transform = await nav.evaluate(async (el) => {
-        document.getElementById('nav-trigger')?.click();
-        await new Promise((done) => setTimeout(done, 100));
-        return getComputedStyle(el).transform;
-      });
-      expect(transform).toBe('none');
+      expect(await openDuration()).toBeLessThan(0.001);
+      await expect(nav).toHaveCSS('transform', 'none');
     });
   });
 });
